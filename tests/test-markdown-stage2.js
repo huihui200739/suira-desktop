@@ -140,7 +140,7 @@ const TINY_PNG = Buffer.from(
   assert.equal(readingMinutes('中'.repeat(900)), 3);
 
   // 3. Local-First folder workspace, createInFolder, unmountFolder, and assets/ image save
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'suira-md-stage2-'));
+  const root = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'suira-md-stage2-'));
   const notesDir = path.join(root, 'notes');
   const subDir = path.join(notesDir, 'sub');
   const gitDir = path.join(notesDir, '.git');
