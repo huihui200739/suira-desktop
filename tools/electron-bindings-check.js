@@ -40,6 +40,7 @@ async function until(fn) {
       evidence.pickerOptions.push({title:options?.title,buttonLabel:options?.buttonLabel,properties:options?.properties,hasFilters:Object.prototype.hasOwnProperty.call(options||{},'filters')});
       save();
       pickStep+=1;
+      await new Promise(resolve=>setTimeout(resolve,80));
       if(options?.properties?.includes('openDirectory')){
         return {canceled:false,filePaths:[pickStep===2?${JSON.stringify(bigFolder)}:${JSON.stringify(sample)}]};
       }
@@ -93,9 +94,13 @@ async function until(fn) {
   await main.evaluate('window.suira.quick.show()');await wait(100);
   const picked=await panel.evaluate(`window.suira.panel.pickPath({type:'file'})`);
   assert.equal(picked.canceled,true);
-  const pickedFolder=await panel.evaluate(`window.suira.panel.pickPath({type:'folder',defaultPath:${JSON.stringify(tmp)}})`);
+  const badPick=await panel.evaluate(`window.suira.panel.pickPath({type:{bad:true}})`);
+  assert.equal(badPick.ok,false);
+  const [pickedFolder,concurrentPick]=await panel.evaluate(`Promise.all([window.suira.panel.pickPath({type:'folder',defaultPath:${JSON.stringify(tmp)}}),window.suira.panel.pickPath({type:'folder'})])`);
   assert.equal(pickedFolder.ok,true);
   assert.equal(pickedFolder.path,path.resolve(bigFolder));
+  assert.equal(concurrentPick.ok,false);
+  assert.match(concurrentPick.error,/请先完成/);
   const pickedInvalidFolder=await panel.evaluate(`window.suira.panel.pickPath({type:'folder'})`);
   assert.equal(pickedInvalidFolder.ok,false);
   assert.match(pickedInvalidFolder.error,/文件夹/);

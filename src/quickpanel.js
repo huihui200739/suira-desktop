@@ -387,24 +387,54 @@ function updateFolderControls(){
 function navigateBindingFolder(dirPath,{focusSearch=false}={}){
   if(bindingState.busy)return;
   $('#binding-folder-search').value='';
+  if(focusSearch)$('#binding-folder-search')?.focus({preventScroll:true});
   bindingFolderRevision++;clearTimeout(bindingFolderTimer);
   Object.assign(bindingFolderState,{dir:dirPath,current:null,parentPath:'',folders:[],index:0,total:0,truncated:false,loading:true});
   updateFolderControls();
   renderBindingFolders();
-  refreshBindingFolders(dirPath,{focusSearch});
+  refreshBindingFolders(dirPath);
 }
 
 function renderBindingFolderRoots(){
   const host=$('#binding-folder-roots');
   const currentKey=String(bindingFolderState.current?.path||'').toLowerCase();
-  host.innerHTML=bindingFolderState.roots.map((root,index)=>{
-    const active=currentKey&&root.path.toLowerCase()===currentKey;
-    return `<button type="button" class="binding-folder-root ${active?'is-active':''}" data-root-index="${index}" title="${escapeHtml(root.path)}">${escapeHtml(root.label)}</button>`;
-  }).join('');
-  $$('#binding-folder-roots button').forEach(button=>listen(button,'click',()=>{
-    const root=bindingFolderState.roots[Number(button.dataset.rootIndex)];
-    if(root)navigateBindingFolder(root.path,{focusSearch:true});
-  }));
+  const focusedKey=document.activeElement?.closest?.('#binding-folder-roots button')?.dataset?.rootKey||'';
+  const existing=new Map([...host.querySelectorAll('button[data-root-key]')].map(btn=>[btn.dataset.rootKey,btn]));
+  const nextKeys=new Set();
+  const ordered=[];
+  bindingFolderState.roots.forEach((root,index)=>{
+    const key=String(root.path||'').toLowerCase();
+    if(!key||nextKeys.has(key))return;
+    nextKeys.add(key);
+    const active=Boolean(currentKey&&key===currentKey);
+    let button=existing.get(key);
+    if(!button){
+      button=document.createElement('button');
+      button.type='button';
+      button.className='binding-folder-root';
+      button.dataset.rootKey=key;
+      listen(button,'click',()=>{
+        const entry=bindingFolderState.roots[Number(button.dataset.rootIndex)];
+        if(entry)navigateBindingFolder(entry.path,{focusSearch:true});
+      });
+    }
+    button.dataset.rootIndex=String(index);
+    button.title=root.path;
+    if(button.textContent!==root.label)button.textContent=root.label;
+    button.classList.toggle('is-active',active);
+    button.disabled=bindingState.busy;
+    ordered.push(button);
+  });
+  for(const [key,btn] of existing){
+    if(!nextKeys.has(key))btn.remove();
+  }
+  ordered.forEach((button,index)=>{
+    if(host.children[index]!==button)host.insertBefore(button,host.children[index]||null);
+  });
+  if(focusedKey){
+    const target=ordered.find(btn=>btn.dataset.rootKey===focusedKey);
+    if(target&&document.activeElement!==target&&!target.disabled)target.focus({preventScroll:true});
+  }
 }
 
 function renderBindingFolders(){
@@ -425,7 +455,7 @@ function renderBindingFolders(){
   }));
 }
 
-async function refreshBindingFolders(dirPath=bindingFolderState.dir,{focusSearch=false}={}){
+async function refreshBindingFolders(dirPath=bindingFolderState.dir){
   const revision=++bindingFolderRevision;
   bindingFolderState.loading=true;
   updateFolderControls();
@@ -443,7 +473,6 @@ async function refreshBindingFolders(dirPath=bindingFolderState.dir,{focusSearch
       renderBindingFolderRoots();updateFolderControls();renderBindingFolders();
       $('#binding-folder-status').textContent=result?.error||'无法读取这个文件夹，可改用下方系统窗口选择';
       positionBindingEditor();
-      if(focusSearch)$('#binding-folder-search')?.focus({preventScroll:true});
       return;
     }
     bindingFolderState.dir=result.current?.path||'';
@@ -455,6 +484,7 @@ async function refreshBindingFolders(dirPath=bindingFolderState.dir,{focusSearch
     bindingFolderState.truncated=Boolean(result.truncated);
     renderBindingFolderRoots();updateFolderControls();renderBindingFolders();
     if(looksLikeFolderPath(rawQuery)){
+      bindingFolderState.folders=[];bindingFolderState.index=0;renderBindingFolders();
       $('#binding-folder-status').textContent='按回车直接绑定输入的文件夹路径';
     }else if(bindingFolderState.folders.length){
       const extra=bindingFolderState.truncated?`（显示前 ${bindingFolderState.folders.length} / 共 ${bindingFolderState.total} 个）`:'';
@@ -472,7 +502,6 @@ async function refreshBindingFolders(dirPath=bindingFolderState.dir,{focusSearch
     $('#binding-folder-status').textContent=error?.message||'读取失败，可改用下方系统窗口选择';
   }
   positionBindingEditor();
-  if(focusSearch)$('#binding-folder-search')?.focus({preventScroll:true});
 }
 
 async function bindFolderFromInput(){
@@ -1702,6 +1731,10 @@ function installEvents() {
         }
       }
     }
+    if (!$('#panel-guide')?.hidden) {
+      if (event.key === 'Escape') { event.preventDefault(); closeGuide(true); }
+      return;
+    }
     if (event.key === '/' || event.key === 'F3') { event.preventDefault(); focusSearch(); return; }
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key.length === 1) {
@@ -1864,6 +1897,8 @@ function installEvents() {
     bindingFolderRevision++; clearTimeout(bindingFolderTimer);
     if (looksLikeFolderPath(raw)) {
       bindingFolderState.loading = false;
+      bindingFolderState.folders = []; bindingFolderState.index = 0;
+      renderBindingFolders();
       updateFolderControls();
       $('#binding-folder-status').textContent = '按回车直接绑定输入的文件夹路径';
       return;
@@ -1877,7 +1912,7 @@ function installEvents() {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (bindingFolderState.loading || !bindingFolderState.folders.length) return;
+      if (bindingFolderState.loading || looksLikeFolderPath($('#binding-folder-search').value) || !bindingFolderState.folders.length) return;
       bindingFolderState.index = Math.max(0, Math.min(bindingFolderState.folders.length - 1, bindingFolderState.index + (event.key === 'ArrowDown' ? 1 : -1)));
       $$('#binding-folder-list .binding-folder-row').forEach((row, index) => {
         const active = index === bindingFolderState.index;

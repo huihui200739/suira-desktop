@@ -4262,13 +4262,20 @@ function registerIpc() {
   });
   windowIpc.handle('panel:binding:pick', async (_event, options) => {
     if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
+    const rawType = options && typeof options === 'object' ? options.type : undefined;
+    if (rawType !== undefined && typeof rawType !== 'string') {
+      return { ok: false, error: '无效的选择类型' };
+    }
+    const type = rawType && ['folder', 'app', 'file'].includes(rawType) ? rawType : 'file';
+    const requested = options && typeof options === 'object' && typeof options.defaultPath === 'string'
+      ? options.defaultPath
+      : '';
+    let owner = null;
     panelBindingPickerOpen = true;
-    const owner = BrowserWindow.fromWebContents(_event.sender);
-    const type = String(options?.type || 'file');
     try {
+      owner = BrowserWindow.fromWebContents(_event.sender);
       let defaultPath = '';
       if (type === 'folder') {
-        const requested = typeof options?.defaultPath === 'string' ? options.defaultPath : '';
         if (requested) {
           const checked = await resolveExistingDirectory(requested);
           if (checked.ok) defaultPath = checked.path;

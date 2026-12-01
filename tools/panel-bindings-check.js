@@ -249,8 +249,14 @@ async function checkBindings({ send, evaluate, capture }) {
     if(width===640||width===800){
       await open('1');
       await ev(`document.getElementById('binding-folder').click(),true`);await wait(140);await within();
-      const btnContrast=await ev(`(()=>{const b=document.getElementById('binding-folder-bind-current');const s=getComputedStyle(b);return {color:s.color,bg:s.backgroundColor};})()`);
-      assert.notEqual(btnContrast.color,btnContrast.bg,'绑定当前按钮文字色不能与背景色相同');
+      const ratio=await ev(`(()=>{
+        const b=document.getElementById('binding-folder-bind-current'),s=getComputedStyle(b);
+        const parse=v=>{const m=String(v).match(/[\\d.]+/g)||[];return m.slice(0,3).map(Number);};
+        const lum=([r,g,bl])=>[r,g,bl].map(c=>{const x=c/255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4);}).reduce((a,c,i)=>a+c*[0.2126,0.7152,0.0722][i],0);
+        const l1=lum(parse(s.color)),l2=lum(parse(s.backgroundColor));
+        return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);
+      })()`);
+      assert.ok(ratio>=4.5,`绑定当前按钮 WCAG 对比度不足：${ratio.toFixed(2)}:1`);
       await close();
     }
     if(width===1160&&scheme==='dark'){
@@ -297,6 +303,19 @@ async function checkBindings({ send, evaluate, capture }) {
   assert.equal(await ev(`window.__bindings.A.name`),'截图工具');
 
   await open('Q');await ev(`document.getElementById('binding-folder').click(),true`);await wait(120);
+  await ev(`window.__folderDelay=140;document.querySelector('[data-folder-enter="0"]').click();true`);
+  assert.equal(await ev(`document.activeElement?.id`),'binding-folder-search','开始切换目录时立即把焦点放回搜索框');
+  await ev(`document.querySelector('#binding-folder-roots button[data-root-index="1"]').focus(),true`);
+  await wait(200);
+  assert.equal(await ev(`document.activeElement?.dataset?.rootIndex`),'1','异步目录加载返回后常用目录按钮必须保留焦点');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',text:'\r',unmodifiedText:'\r',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
+  await ev(`document.getElementById('binding-folder-browse').focus(),true`);
+  await wait(200);
+  assert.equal(await ev(`document.activeElement?.id`),'binding-folder-browse','异步目录加载返回后不能抢走用户已移走的焦点');
+  assert.equal(await ev(`document.getElementById('binding-folder-path').textContent`),'Documents','保留焦点的常用目录按钮可用 Enter 激活切换');
+  await ev('window.__folderDelay=0;true');
+  await ev(`document.querySelector('#binding-folder-roots button[data-root-index="0"]').click(),true`);await wait(100);
   await ev(`document.querySelector('[data-folder-enter="0"]').click(),true`);await wait(100);
   assert.equal(await ev(`document.getElementById('binding-folder-path').textContent`),'截图工具');
   await ev(`document.getElementById('binding-folder-bind-current').click(),true`);await wait(80);
@@ -304,7 +323,11 @@ async function checkBindings({ send, evaluate, capture }) {
   assert.equal(await ev(`window.__bindings.Q.target`),DEMO_BIG_FOLDER);
 
   await open('E');await ev(`document.getElementById('binding-folder').click(),true`);await wait(120);
-  await ev(`(()=>{const i=document.getElementById('binding-folder-search');i.value=${JSON.stringify(`"${DEMO_BIG_FOLDER}"`)};i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return true;})()`);await wait(100);
+  await ev(`(()=>{const i=document.getElementById('binding-folder-search');i.value=${JSON.stringify(`"${DEMO_BIG_FOLDER}"`)};i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
+  assert.equal(await ev(`document.querySelectorAll('.binding-folder-row').length`),0,'粘贴完整路径进入路径模式时必须清空旧候选');
+  await ev(`document.getElementById('binding-folder-search').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true})),true`);
+  assert.equal(await ev(`document.getElementById('binding-folder-status').textContent`),'按回车直接绑定输入的文件夹路径','路径模式下按方向键不能播报旧候选');
+  await ev(`document.getElementById('binding-folder-search').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})),true`);await wait(100);
   assert.equal(await ev(`window.__bindings.E.type`),'folder');
   assert.equal(await ev(`window.__bindings.E.target`),DEMO_BIG_FOLDER);
 

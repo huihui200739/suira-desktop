@@ -205,6 +205,15 @@ async function test(name, fn) {
       assert.deepEqual(listed.roots.map(r => r.id), ['good']);
       assert.deepEqual(listed.folders.map(f => f.name), ['local-link1']);
       assert.equal(statCalls.some(p => /net-root|hop1|hop2|fileserver|nas/i.test(p)), false);
+
+      // 5. 浏览本地符号链接目录时，readdir 必须读取已解析的真实目录路径而非原链接路径
+      readdirCalls.length = 0;
+      const listedViaLink = await listBindableFolders({
+        dirPath: 'C:\\Users\\Demo\\local-link1',
+        fs: mockFs
+      });
+      assert.equal(listedViaLink.ok, true);
+      assert.deepEqual(readdirCalls, [path.resolve(bigProject)], 'readdir 应使用解析后的真实本地路径，避免二次跟随链接');
     });
 
     await test('盘符根目录名称保留盘符本身', () => {
