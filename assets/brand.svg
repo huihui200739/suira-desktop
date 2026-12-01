@@ -6,46 +6,45 @@
       <stop offset="100%" stop-color="#0B163B"/>
     </linearGradient>
     <radialGradient id="top-glow" cx="25%" cy="18%" r="60%">
-      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.46"/>
-      <stop offset="60%" stop-color="#3B82F6" stop-opacity="0.08"/>
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.48"/>
+      <stop offset="58%" stop-color="#3B82F6" stop-opacity="0.09"/>
       <stop offset="100%" stop-color="#0B163B" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="bot-glow" cx="78%" cy="82%" r="52%">
-      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.35"/>
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.36"/>
       <stop offset="100%" stop-color="#0B163B" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="bezel" x1="28" y1="28" x2="484" y2="484" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0.42"/>
+      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0.46"/>
       <stop offset="50%" stop-color="#93C5FD" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.32"/>
     </linearGradient>
     <linearGradient id="wing-top-fill" x1="580" y1="740" x2="1740" y2="1480" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFFFFF"/>
       <stop offset="100%" stop-color="#E2EEFF"/>
     </linearGradient>
     <linearGradient id="wing-bot-fill" x1="420" y1="1260" x2="1580" y2="2010" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E0F2FE" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0.68"/>
+      <stop offset="0%" stop-color="#E0F2FE" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0.72"/>
     </linearGradient>
     <path id="wing-top" d="M776.310193011 1494.314420967A133.92 133.92 0 0 1 585.793360212 1331.425360212L658.748379468 1129.844382869A234.36 234.36 0 0 1 812.427301227 984.929811656L1620.577414812 745.032776424A100.44 100.44 0 0 1 1743.153531253 876.723526414L1682.339608763 1038.179608763A178.56 178.56 0 0 1 1556.636727215 1148.935090823L822.354340942 1323.936511412A100.44 100.44 0 0 0 776.310193011 1494.314420967Z"/>
     <path id="wing-bot" d="M1383.689806989 1259.685579033A133.92 133.92 0 0 1 1574.206641479 1422.574635115L1501.251621194 1624.155615302A234.36 234.36 0 0 1 1347.572698773 1769.070188344L539.422595374 2008.967220552A100.44 100.44 0 0 1 416.84646926 1877.276472223L477.660390301 1715.820393723A178.56 178.56 0 0 1 603.363267007 1605.064910554L1337.645659058 1430.063488588A100.44 100.44 0 0 0 1383.689806989 1259.685579033Z"/>
+    <clipPath id="clip-top"><use href="#wing-top"/></clipPath>
+    <clipPath id="clip-bot"><use href="#wing-bot"/></clipPath>
+    <filter id="wing-shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="15" stdDeviation="14" flood-color="#040A22" flood-opacity="0.5"/>
+    </filter>
   </defs>
   <rect x="28" y="28" width="456" height="456" rx="109" fill="url(#bg)"/>
   <rect x="28" y="28" width="456" height="456" rx="109" fill="url(#top-glow)"/>
   <rect x="28" y="28" width="456" height="456" rx="109" fill="url(#bot-glow)"/>
   <rect x="30.5" y="30.5" width="451" height="451" rx="106.5" fill="none" stroke="url(#bezel)" stroke-width="5"/>
-  <g transform="translate(256,272) scale(0.236) translate(-1080,-1377)" fill="#050B24">
-    <use href="#wing-top" opacity="0.42"/>
-    <use href="#wing-bot" opacity="0.36"/>
-  </g>
-  <g transform="translate(256,264) scale(0.236) translate(-1080,-1377)" fill="#050B24">
-    <use href="#wing-top" opacity="0.22"/>
-    <use href="#wing-bot" opacity="0.18"/>
-  </g>
-  <g transform="translate(256,256) scale(0.236) translate(-1080,-1377)">
-    <use href="#wing-bot" fill="url(#wing-bot-fill)"/>
-    <use href="#wing-bot" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="12"/>
-    <use href="#wing-top" fill="url(#wing-top-fill)"/>
-    <use href="#wing-top" fill="none" stroke="#FFFFFF" stroke-width="10"/>
+  <g filter="url(#wing-shadow)">
+    <g transform="translate(256,256) scale(0.236) translate(-1080,-1377)">
+      <use href="#wing-bot" fill="url(#wing-bot-fill)"/>
+      <use href="#wing-bot" fill="none" stroke="#FFFFFF" stroke-opacity="0.62" stroke-width="18" clip-path="url(#clip-bot)"/>
+      <use href="#wing-top" fill="url(#wing-top-fill)"/>
+      <use href="#wing-top" fill="none" stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="14" clip-path="url(#clip-top)"/>
+    </g>
   </g>
 </svg>
