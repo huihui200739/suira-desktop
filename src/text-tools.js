@@ -29,7 +29,7 @@
     cleared=null;
     invalidate();mode=next==='translate'?'translate':'convert';const token=revision,generation=++modeRevision;
     window.history.replaceState(null,'','text-tools.html?mode='+mode);document.title='随序 · 文字工具';$('tool-title').textContent='文字工具';
-    $('tool-mark').innerHTML=window.SuiraToolArt?.render(mode==='translate'?'translate':'text-clean')||'';
+    $('tool-mark').innerHTML=window.SuiraToolArt?.render('translate')||'';
     document.querySelectorAll('[data-tool-mode]').forEach(button=>{const active=button.dataset.toolMode===mode;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;});
     $('tool-content').setAttribute('aria-labelledby','tab-'+mode);$('language-capsule').hidden=mode!=='translate';$('tool-configure').hidden=mode!=='translate';$('operation-label').hidden=mode!=='convert';
     $('tool-run').textContent=mode==='translate'?'翻译':'转换';$('result-label').textContent=mode==='translate'?'译文':'转换结果';$('tool-hint').textContent=mode==='translate'?'停止输入后自动翻译 · Ctrl + Enter 立即翻译':'Ctrl + Enter 转换 · 可以继续处理结果';

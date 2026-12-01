@@ -19,7 +19,7 @@ async function checkKeycapMaterial({send,evaluate}) {
       borders:keys.every(key=>getComputedStyle(key.querySelector('.key-card')).borderTopWidth==='0px')
     };
   })()`);
-  assert.equal(facts.count,15);assert.equal(facts.objects,true);assert.equal(facts.inside,true);
+  assert.equal(facts.count, Object.keys(require('../lib/keybindings').DEFAULT_KEY_BINDINGS).length);assert.equal(facts.objects,true);assert.equal(facts.inside,true);
   assert.equal(facts.faceColors,1,'All tool keys use one neutral surface');
   assert.equal(facts.borders,true,'Old colored key outlines must not leak through');
   assert.equal(await ev('new Set([...document.querySelectorAll(".key.is-bound .suira-art")].map(n=>[...n.classList].find(c=>c.startsWith("family-")))).size'),6,'The keyboard has Blue, Jade, Orange, Amber, Iris and Slate families');

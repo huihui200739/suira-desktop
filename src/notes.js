@@ -78,11 +78,12 @@ function renderCount(text) {
   $('#note-count').textContent = `${(text || '').length} 字`;
 }
 
-function noteToneIndex(id) {
+function noteToneIndex(id, orderIndex = -1) {
+  if (Number.isInteger(orderIndex) && orderIndex >= 0) return orderIndex % 6;
   const value = String(id || '');
   let hash = 0;
   for (let i = 0; i < value.length; i += 1) hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
-  return hash % 5;
+  return hash % 6;
 }
 
 function formatNoteTime(timestamp) {
@@ -99,9 +100,9 @@ function formatNoteTime(timestamp) {
 
 function syncActiveMeta(note) {
   if (!note) return;
-  const tone = noteToneIndex(note.id);
-  $('#note').dataset.tone = String(tone);
   const idx = indexNotes.findIndex((entry) => entry.id === note.id);
+  const tone = noteToneIndex(note.id, idx);
+  $('#note').dataset.tone = String(tone);
   $('#note-meta-page').textContent = `第 ${idx >= 0 ? idx + 1 : 1} 页`;
   $('#note-meta-time').textContent = formatNoteTime(note.updatedAt || note.createdAt || Date.now());
   $('#note-meta-pin').hidden = !state.pinned;
@@ -492,7 +493,7 @@ function renderIndex() {
   list.innerHTML = notes.length ? notes.map(({note,page}) => {
     const text = (note.text || '').trim();
     const preview = (note.customTitle ? text : text.split(/\r?\n/).slice(1).join(' ')).trim();
-    const tone = noteToneIndex(note.id);
+    const tone = noteToneIndex(note.id, page - 1);
     const metaLabel = text.length ? `${text.length} 字` : '空白';
     return `<button type="button" data-id="${escapeHtml(note.id)}" data-tone="${tone}" data-pinned="${Boolean(note.pinned)}" aria-current="${note.id === state.id}">
       <div class="note-page-top">

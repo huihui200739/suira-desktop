@@ -15,7 +15,10 @@
   if(document.getElementById('ocr-result')){
     const result=document.getElementById('ocr-result'),host=document.createElement('div');host.id='ocr-action-strip';result.append(host);
     const getItem=()=>({...textItem(document.getElementById('ocr-translation-text').value.trim()?document.getElementById('ocr-translation-text').value:document.getElementById('ocr-result-text').value),qrUrl:result.dataset.qrUrl||''});
-    mount(host,getItem,{onResult:result=>{if(result.output){const area=document.getElementById('ocr-translation-text');area.value=result.output.text;area.dispatchEvent(new Event('input'));}}});
+    mount(host,getItem,{
+      includeAction: action => !['output.copy', 'text.translate'].includes(action.id),
+      onResult:result=>{if(result.output){const area=document.getElementById('ocr-translation-text');area.value=result.output.text;area.dispatchEvent(new Event('input'));}}
+    });
   }
   if(document.getElementById('tool-result')){
     const host=document.createElement('div');host.id='tool-action-strip';document.querySelector('.text-tool-foot').before(host);

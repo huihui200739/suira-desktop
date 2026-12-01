@@ -100,6 +100,7 @@ const { keyLayout, TOOLBOX_TOOLS, PANEL_ACTIONS, DEFAULT_KEY_BINDINGS, KEY_ROWS,
 const { createPanelActions } = require('./lib/panel-actions');
 // 38 键面板的自定义键位绑定：清洗与换位是纯模型，主进程只负责落盘与执行
 const { assignPanelBinding, movePanelBinding, effectiveBinding } = require('./lib/panel-bindings');
+const { buildBindingDialogOptions, resolveExistingDirectory, listBindableFolders } = require('./lib/panel-folder-picker');
 const { PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
 // 第三批：按住型唤起用常驻 PowerShell 助手拿「松开」事件；浮引岛纯模型负责暂存语义
 const { KeyWatchProbe } = require('./lib/key-watch');
@@ -194,6 +195,8 @@ let islandWakeReady = Promise.resolve();
 const islandUndoStack = [];
 // 剪贴板历史条（屏幕底部浮层）
 let clipboardBarWindow = null;
+let clipboardPreviewWindow = null;
+let clipboardPreviewState = { itemIds: [], index: 0 };
 let quickShowRevision = 0;
 let clipboardShowRevision = 0;
 let clipboardShowPending = false;
@@ -1545,7 +1548,7 @@ function createClipboardBarWindow() {
     });
   }
   win.on('blur', () => {
-    if (!win.__shelfPinned && !win.__savingImage && !win.__pastingHistory && !isCaptureSurfaceActive()) hideClipboardBar();
+    if (!win.__shelfPinned && !win.__savingImage && !win.__pastingHistory && !win.__previewOpen && !isCaptureSurfaceActive()) hideClipboardBar();
   });
   win.on('closed', () => {
     clipboardBarWindow = null;
@@ -1594,12 +1597,91 @@ function hideClipboardBar() {
   clipboardShowPending = false;
   clipboardSessionTarget = null;
   clipboardClickTarget = null;
+  closeClipboardPreview(false);
   if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) {
     clipboardBarWindow.__shelfPinned = false;
+    clipboardBarWindow.__previewOpen = false;
     clipboardBarWindow.hide();
     scheduleIdleTeardown(clipboardBarWindow, '剪贴板', HOT_LAUNCHER_IDLE_MS);
   }
   return { ok: true, visible: false };
+}
+
+async function buildClipboardPreviewPayload() {
+  const { itemIds, index } = clipboardPreviewState;
+  const id = itemIds[index];
+  const item = id ? store.getItem(id) : null;
+  if (!item) return { ok: false, error: '内容已不存在' };
+  let imageDataUrl = '';
+  if (item.kind === 'image' && item.filePath) {
+    try {
+      const loaded = await imageEditor.loadImage(item.filePath, nativeImage);
+      imageDataUrl = loaded?.dataUrl || '';
+    } catch {
+      imageDataUrl = item.thumbnail || '';
+    }
+  }
+  return { ok: true, item, index, total: itemIds.length, imageDataUrl };
+}
+
+function closeClipboardPreview(restoreBarFocus = true) {
+  if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) {
+    clipboardBarWindow.__previewOpen = false;
+  }
+  if (clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed()) {
+    clipboardPreviewWindow.hide();
+  }
+  if (restoreBarFocus && clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isVisible()) {
+    clipboardBarWindow.focus();
+  }
+}
+
+async function openClipboardPreview(payload = {}) {
+  const rawId = String(payload?.itemId || '');
+  const list = Array.isArray(payload?.itemIds)
+    ? payload.itemIds.map(id => String(id || '')).filter(Boolean)
+    : [];
+  const itemIds = list.length ? list : (rawId ? [rawId] : []);
+  const index = Math.max(0, itemIds.indexOf(rawId));
+  if (!itemIds.length || !store.getItem(itemIds[index])) {
+    return { ok: false, error: '找不到要预览的记录' };
+  }
+  clipboardPreviewState = { itemIds, index };
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.min(880, Math.max(460, area.width - 64));
+  const height = Math.min(640, Math.max(360, area.height - 120));
+  const x = Math.round(area.x + (area.width - width) / 2);
+  const y = Math.round(area.y + Math.max(24, (area.height - height) / 2 - 48));
+  if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed()) {
+    clipboardPreviewWindow = windowIpc.create('clipboardPreview', {
+      x, y, width, height,
+      show: false, frame: false, thickFrame: false, hasShadow: false, transparent: true,
+      backgroundColor: '#00000000', alwaysOnTop: true, skipTaskbar: true,
+      title: '随序 · 剪贴板预览', icon: assetPath('icon.ico'),
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false
+      }
+    });
+    clipboardPreviewWindow.setAlwaysOnTop(true, 'floating');
+    clipboardPreviewWindow.__loaded = clipboardPreviewWindow.loadFile(path.join(__dirname, 'src', 'clipboard-preview.html'));
+    clipboardPreviewWindow.setMenuBarVisibility(false);
+    clipboardPreviewWindow.on('closed', () => {
+      clipboardPreviewWindow = null;
+      if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) clipboardBarWindow.__previewOpen = false;
+    });
+  } else {
+    clipboardPreviewWindow.setBounds({ x, y, width, height });
+  }
+  if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) {
+    clipboardBarWindow.__previewOpen = true;
+  }
+  await clipboardPreviewWindow.__loaded;
+  if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed()) return { ok: false };
+  clipboardPreviewWindow.show();
+  clipboardPreviewWindow.focus();
+  clipboardPreviewWindow.webContents.send('clipboard-preview:shown');
+  return { ok: true };
 }
 
 function toggleClipboardBar() {
@@ -2820,11 +2902,11 @@ async function openImageEditor(options = {}) {
     if (payload && options.tool === 'select') payload.tool = 'select';
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const compact = Boolean(sourceItem);
-    const width = Math.min(1120, area.width, compact ? Math.max(660, payload.size.width + 16) : 1120);
-    const previewHeight = compact ? Math.min(payload.size.height, (width - 16) * payload.size.height / payload.size.width) : 0;
-    const height = Math.min(800, area.height, compact ? Math.max(140, Math.ceil(previewHeight) + 64) : 800);
+    const width = Math.min(1120, area.width, compact ? Math.max(660, payload.size.width + 24) : 1120);
+    const previewHeight = compact ? Math.min(payload.size.height, (width - 24) * payload.size.height / payload.size.width) : 0;
+    const height = Math.min(820, area.height, compact ? Math.max(210, Math.ceil(previewHeight) + 116) : 800);
     const win = windowIpc.create('editor', {
-      width, height, minWidth:Math.min(640, area.width), minHeight:Math.min(compact ? 140 : 480, area.height),
+      width, height, minWidth:Math.min(640, area.width), minHeight:Math.min(compact ? 210 : 480, area.height),
       show:false,frame:false,thickFrame:false,hasShadow:false,transparent:compact,
       backgroundColor:compact?'#00000000':(nativeTheme.shouldUseDarkColors?'#18191b':'#f0f0f3'),
       title:'随序 · 改图',icon:assetPath('icon.ico'),
@@ -2979,7 +3061,7 @@ async function runBindingKey(key, options) {
   if (!binding.target || !fs.existsSync(binding.target)) {
     return { ok: false, error: `「${binding.name || binding.target}」不存在或已被移动` };
   }
-  if (binding.type === 'app' || /\.(exe|lnk)$/i.test(binding.target)) {
+  if (binding.type === 'app' || (binding.type === 'file' && /\.(exe|lnk)$/i.test(binding.target))) {
     const launched = await appLauncher.launch(binding.target, { displayName: binding.name || '' });
     if (!launched.ok) return { ok: false, error: launched.error || '启动失败' };
     return {
@@ -3355,8 +3437,28 @@ function registerIpc() {
       return { ok: false, error: error.message || '复制失败' };
     }
   });
-  windowIpc.handle('clipboard-bar:save-image', async (event, id) => {
+  windowIpc.handle('clipboard-bar:open-preview', async (event, payload) => {
     const win = clipboardBarWindow;
+    if (!win || win.isDestroyed() || !win.isVisible() || event.sender !== win.webContents) {
+      return { ok: false, error: '请从剪贴板历史操作' };
+    }
+    return openClipboardPreview(payload);
+  });
+  windowIpc.handle('clipboard-preview:data', () => buildClipboardPreviewPayload());
+  windowIpc.handle('clipboard-preview:navigate', (_event, delta) => {
+    const total = clipboardPreviewState.itemIds.length;
+    if (!total) return { ok: false, error: '没有可切换的记录' };
+    const step = Number(delta) < 0 ? -1 : 1;
+    clipboardPreviewState.index = Math.max(0, Math.min(total - 1, clipboardPreviewState.index + step));
+    return buildClipboardPreviewPayload();
+  });
+  windowIpc.handle('clipboard-preview:close', () => {
+    closeClipboardPreview(true);
+    return { ok: true };
+  });
+  windowIpc.handle('clipboard-bar:save-image', async (event, id) => {
+    const fromPreview = clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed() && event.sender === clipboardPreviewWindow.webContents;
+    const win = fromPreview ? clipboardPreviewWindow : clipboardBarWindow;
     if (!win || win.isDestroyed() || !win.isVisible() || event.sender !== win.webContents || win.__savingImage) {
       return { ok: false, error: '请从剪贴板历史操作' };
     }
@@ -3662,23 +3764,62 @@ function registerIpc() {
     }
     return { ok: true, message: outcome.message };
   }));
+  function panelQuickFolderRoots() {
+    const entries = [
+      ['desktop', '桌面', 'desktop'],
+      ['documents', '文档', 'documents'],
+      ['downloads', '下载', 'downloads'],
+      ['home', '用户目录', 'home']
+    ];
+    return entries.map(([id, label, key]) => {
+      try { return { id, label, path: app.getPath(key) }; } catch { return null; }
+    }).filter(Boolean);
+  }
+  windowIpc.handle('panel:folders:list', async (_event, options) => {
+    try {
+      return await listBindableFolders({
+        dirPath: typeof options?.dirPath === 'string' ? options.dirPath : '',
+        query: typeof options?.query === 'string' ? options.query.slice(0, 260) : '',
+        quickRoots: panelQuickFolderRoots()
+      });
+    } catch (error) {
+      return { ok: false, error: error.message || '无法读取文件夹列表', roots: [] };
+    }
+  });
+  windowIpc.handle('panel:folders:resolve', async (_event, target) => {
+    try {
+      return await resolveExistingDirectory(typeof target === 'string' ? target.slice(0, 4096) : '');
+    } catch (error) {
+      return { ok: false, error: error.message || '无法识别这个文件夹路径' };
+    }
+  });
   windowIpc.handle('panel:binding:pick', async (_event, options) => {
     if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
     const owner = BrowserWindow.fromWebContents(_event.sender);
     const type = String(options?.type || 'file');
-    const properties = type === 'folder' ? ['openDirectory', 'promptToCreate'] : ['openFile'];
-    const filters = type === 'app'
-      ? [{ name: '应用与快捷方式', extensions: ['exe', 'lnk', 'url'] }, { name: '所有文件', extensions: ['*'] }]
-      : undefined;
+    let defaultPath = '';
+    if (type === 'folder') {
+      const requested = typeof options?.defaultPath === 'string' ? options.defaultPath : '';
+      if (requested) {
+        const checked = await resolveExistingDirectory(requested);
+        if (checked.ok) defaultPath = checked.path;
+      }
+      if (!defaultPath) {
+        try { defaultPath = app.getPath('desktop'); } catch { defaultPath = ''; }
+      }
+    }
+    const dialogOptions = buildBindingDialogOptions(type, { defaultPath });
     try {
       panelBindingPickerOpen = true;
-      const result = await dialog.showOpenDialog(owner, {
-        title: type === 'folder' ? '选择要绑定的文件夹' : type === 'app' ? '选择要绑定的应用' : '选择要绑定的文件',
-        properties,
-        filters
-      });
+      const result = await dialog.showOpenDialog(owner, dialogOptions);
       if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
-      return { ok: true, path: result.filePaths[0] };
+      const selected = result.filePaths[0];
+      if (type === 'folder') {
+        const checked = await resolveExistingDirectory(selected, { allowUnc: true });
+        if (!checked.ok) return { ok: false, error: checked.error };
+        return { ok: true, path: checked.path };
+      }
+      return { ok: true, path: selected };
     } catch (error) {
       return { ok: false, error: error.message || '无法打开选择窗口' };
     } finally {

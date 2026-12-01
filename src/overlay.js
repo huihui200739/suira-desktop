@@ -366,7 +366,9 @@ function positionDock() {
     measureDock();
     const left = clamp((metrics.width-dockMetrics.width)/2, 12-metrics.left, innerWidth-metrics.left-dockMetrics.width-12);
     toolDock.style.left = `${left}px`;
-    toolDock.style.top = `${metrics.height+(document.body.classList.contains('editor-compact') ? 8 : 16)}px`;
+    toolDock.style.top = `${metrics.height+(document.body.classList.contains('editor-compact') ? 8 : 14)}px`;
+    state.dockSide = 'bottom';
+    positionSubBars();
     return;
   }
   const s = state.selection;
@@ -402,18 +404,32 @@ function positionSubBars() {
   const dockTop = editorMode ? parseFloat(toolDock.style.top) || 0 : (Number.isFinite(lastDock.top) ? lastDock.top : 12);
   const dockH = dockMetrics.height || 46;
   const dockW = dockMetrics.width || 720;
+  const viewBottom = editorMode ? (innerHeight - metrics.top - 6) : (metrics.height - 8);
+  const viewMinLeft = editorMode ? (12 - metrics.left) : 12;
+  const viewMaxRight = editorMode ? (innerWidth - metrics.left - 12) : (metrics.width - 12);
   if (!toolOptions.hidden) {
-    const optTop = state.dockSide === 'top'
-      ? Math.max(8, dockTop - 44)
-      : (dockTop + dockH + 44 <= metrics.height - 8 ? dockTop + dockH + 8 : Math.max(8, dockTop - 44));
-    const optLeft = clamp(dockLeft, 12, Math.max(12, metrics.width - 360));
+    const optH = 36;
+    const optGap = 6;
+    const optW = Math.min(380, Math.max(200, viewMaxRight - viewMinLeft));
+    let optTop;
+    if (editorMode) {
+      optTop = dockTop + dockH + optGap <= viewBottom - optH
+        ? dockTop + dockH + optGap
+        : Math.max(8, viewBottom - optH);
+    } else {
+      optTop = state.dockSide === 'top'
+        ? Math.max(8, dockTop - optH - optGap)
+        : (dockTop + dockH + optH + optGap <= viewBottom ? dockTop + dockH + optGap : Math.max(8, dockTop - optH - optGap));
+    }
+    const optLeft = clamp(dockLeft, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - optW));
     toolOptions.style.left = `${optLeft}px`;
     toolOptions.style.top = `${optTop}px`;
   }
   if (!beautifyPopover.hidden) {
     const popW = 276, popH = 336;
-    const popLeft = clamp(dockLeft + dockW - popW, 12, Math.max(12, metrics.width - popW - 12));
-    const popTop = dockTop - popH - 10 >= 8 ? dockTop - popH - 10 : clamp(dockTop + dockH + 10, 8, Math.max(8, metrics.height - popH - 8));
+    const popLeft = clamp(dockLeft + dockW - popW, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - popW));
+    const minTop = editorMode ? (8 - metrics.top) : 8;
+    const popTop = dockTop - popH - 10 >= minTop ? dockTop - popH - 10 : clamp(dockTop + dockH + 10, minTop, Math.max(minTop, viewBottom - popH));
     beautifyPopover.style.left = `${popLeft}px`;
     beautifyPopover.style.top = `${popTop}px`;
   }
@@ -1291,13 +1307,26 @@ function updateBeautifyPreview() {
 function compositeSelection(options = {}) {
   if (!hasSelection() || !state.image) return null;
   const s = state.selection;
-  const tile=state.rawTiles?.find(t=>s.x>=t.x&&s.y>=t.y&&s.x+s.w<=t.x+t.width+.01&&s.y+s.h<=t.y+t.height+.01);
-  const image=tile?.image||state.image, x=tile?s.x-tile.x:s.x,y=tile?s.y-tile.y:s.y;
-  const width=tile?.width||metrics.width,height=tile?.height||metrics.height;
+  const vbW = !editorMode && state.payload?.bounds?.width ? state.payload.bounds.width : metrics.width;
+  const vbH = !editorMode && state.payload?.bounds?.height ? state.payload.bounds.height : metrics.height;
+  const rx = metrics.width > 0 ? vbW / metrics.width : 1;
+  const ry = metrics.height > 0 ? vbH / metrics.height : 1;
+  const vs = { x: s.x * rx, y: s.y * ry, w: s.w * rx, h: s.h * ry };
+  const tile = state.rawTiles?.find(t =>
+    vs.x >= t.x - 0.5 && vs.y >= t.y - 0.5 && vs.x + vs.w <= t.x + t.width + 0.5 && vs.y + vs.h <= t.y + t.height + 0.5
+  );
+  const image = tile?.image || state.image;
+  const x = tile ? Math.max(0, vs.x - tile.x) : s.x;
+  const y = tile ? Math.max(0, vs.y - tile.y) : s.y;
+  const selW = tile ? vs.w : s.w;
+  const selH = tile ? vs.h : s.h;
+  const width = tile?.width || metrics.width, height = tile?.height || metrics.height;
   // 对齐源图像素边界；drawImage 的源、目标尺寸相同，避免分数坐标插值模糊文字。
-  const sx=Math.max(0,Math.round(x/width*image.width)),sy=Math.max(0,Math.round(y/height*image.height));
-  const right=Math.min(image.width,Math.round((x+s.w)/width*image.width)),bottom=Math.min(image.height,Math.round((y+s.h)/height*image.height));
-  const sw=Math.max(1,right-sx),sh=Math.max(1,bottom-sy);
+  const sx = Math.max(0, Math.round((x / width) * image.width));
+  const sy = Math.max(0, Math.round((y / height) * image.height));
+  const right = Math.min(image.width, Math.round(((x + selW) / width) * image.width));
+  const bottom = Math.min(image.height, Math.round(((y + selH) / height) * image.height));
+  const sw = Math.max(1, right - sx), sh = Math.max(1, bottom - sy);
   const output = document.createElement('canvas');
   output.width = Math.max(1, Math.round(sw));
   output.height = Math.max(1, Math.round(sh));
@@ -1578,17 +1607,20 @@ function updateSelectionPreview(p) {
 }
 
 function startMove(event) {
+  if (editorMode) refreshMetrics();
   const p = point(event);
+  const handleEl = event.target.closest?.('.handle');
   // 已有选区上的移动 / 缩放：工具栏保持可见并跟随
   state.selecting = false;
   state.drawing = {
     type: 'move',
     start: p,
     origin: { ...state.selection },
-    handle: event.target.dataset.handle || ''
+    handle: handleEl?.dataset.handle || ''
   };
-  root.style.cursor = event.target.dataset.handle ? `${event.target.dataset.handle}-resize` : 'move';
+  root.style.cursor = state.drawing.handle ? `${state.drawing.handle}-resize` : 'move';
   setMagnifierVisible(false);
+  try { root.setPointerCapture?.(event.pointerId); } catch { }
 }
 
 function startAnnotation(event, p) {

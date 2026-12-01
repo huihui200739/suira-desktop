@@ -349,14 +349,64 @@ body { font-weight:400; font-variant-numeric:tabular-nums; }
 }
 :root {
   --writing-paper: #ffffff;
-  --writing-side: #f7f7f7;
-  --writing-line: #e5e5e5;
-  --writing-hover: #eeeeee;
-  --writing-selected: #e4e4e4;
-  --writing-ink: #252525;
-  --writing-muted: #646464;
-  --writing-focus: #757575;
-  --writing-scrim: #20202030;
+  --writing-side: #f7f8fa;
+  --writing-line: #e6e8ec;
+  --writing-hover: #eef0f4;
+  --writing-selected: #e4e7ee;
+  --writing-ink: #1f242c;
+  --writing-muted: #646c78;
+  --writing-focus: #6c7482;
+  --writing-scrim: #18202c2e;
+
+  /* 速记本柔和彩色渐变色卡（6 组高颜值低饱和粉彩渐变：晴空 / 蜜桃 / 薄荷 / 薰衣草 / 樱粉 / 晨光） */
+  --note-tone-0-bg: linear-gradient(135deg, #f2f8ff 0%, #e4f0ff 100%);
+  --note-tone-0-bg-active: linear-gradient(135deg, #e7f3ff 0%, #d4e8ff 100%);
+  --note-tone-0-edge: rgba(59, 130, 246, 0.22);
+  --note-tone-0-edge-active: rgba(37, 99, 235, 0.42);
+  --note-tone-0-accent: #2563eb;
+  --note-tone-0-pill: rgba(37, 99, 235, 0.10);
+  --note-tone-0-glow: 0 6px 18px -8px rgba(37, 99, 235, 0.34);
+
+  --note-tone-1-bg: linear-gradient(135deg, #fff6f0 0%, #ffe9dc 100%);
+  --note-tone-1-bg-active: linear-gradient(135deg, #ffefe4 0%, #ffdec9 100%);
+  --note-tone-1-edge: rgba(249, 115, 22, 0.22);
+  --note-tone-1-edge-active: rgba(234, 88, 12, 0.42);
+  --note-tone-1-accent: #ea580c;
+  --note-tone-1-pill: rgba(234, 88, 12, 0.10);
+  --note-tone-1-glow: 0 6px 18px -8px rgba(234, 88, 12, 0.32);
+
+  --note-tone-2-bg: linear-gradient(135deg, #effcf6 0%, #dcf7eb 100%);
+  --note-tone-2-bg-active: linear-gradient(135deg, #e3f9ee 0%, #c8f1df 100%);
+  --note-tone-2-edge: rgba(16, 185, 129, 0.24);
+  --note-tone-2-edge-active: rgba(13, 148, 136, 0.42);
+  --note-tone-2-accent: #0d9488;
+  --note-tone-2-pill: rgba(13, 148, 136, 0.11);
+  --note-tone-2-glow: 0 6px 18px -8px rgba(13, 148, 136, 0.32);
+
+  --note-tone-3-bg: linear-gradient(135deg, #f6f3ff 0%, #eae3ff 100%);
+  --note-tone-3-bg-active: linear-gradient(135deg, #eee8ff 0%, #ddd2ff 100%);
+  --note-tone-3-edge: rgba(139, 92, 246, 0.22);
+  --note-tone-3-edge-active: rgba(124, 58, 237, 0.42);
+  --note-tone-3-accent: #7c3aed;
+  --note-tone-3-pill: rgba(124, 58, 237, 0.10);
+  --note-tone-3-glow: 0 6px 18px -8px rgba(124, 58, 237, 0.32);
+
+  --note-tone-4-bg: linear-gradient(135deg, #fff2f6 0%, #ffe3ec 100%);
+  --note-tone-4-bg-active: linear-gradient(135deg, #ffe8f0 0%, #ffd4e2 100%);
+  --note-tone-4-edge: rgba(244, 63, 94, 0.22);
+  --note-tone-4-edge-active: rgba(225, 29, 72, 0.40);
+  --note-tone-4-accent: #e11d48;
+  --note-tone-4-pill: rgba(225, 29, 72, 0.10);
+  --note-tone-4-glow: 0 6px 18px -8px rgba(225, 29, 72, 0.30);
+
+  --note-tone-5-bg: linear-gradient(135deg, #fefbec 0%, #fdf1c8 100%);
+  --note-tone-5-bg-active: linear-gradient(135deg, #fdf6dc 0%, #fce8a8 100%);
+  --note-tone-5-edge: rgba(234, 179, 8, 0.26);
+  --note-tone-5-edge-active: rgba(202, 138, 4, 0.44);
+  --note-tone-5-accent: #b45309;
+  --note-tone-5-pill: rgba(202, 138, 4, 0.13);
+  --note-tone-5-glow: 0 6px 18px -8px rgba(202, 138, 4, 0.30);
+  --note-card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .liquid-ui.tool-window[data-tool="markdown"]:not(.md-home) {
   --md-page: var(--writing-paper);
@@ -503,7 +553,7 @@ body { font-weight:400; font-variant-numeric:tabular-nums; }
 .panel .key[data-action="translate"],.panel .key[data-action="calendar"] {
   --key-glint: #ff9f87;
 }
-.panel .key[data-action="markdown"],.panel .key[data-action="clipboard"],.panel .key[data-action="note"] {
+.panel .key[data-action="markdown"],.panel .key[data-action="clipboard"],.panel .key[data-action="note"],.panel .key[data-action="shelf"] {
   --key-glint: #ffd16b;
 }
 .panel .key[data-action="edit-image"],.panel .key[data-action="desktop"],.panel .key[data-action="lock"] {

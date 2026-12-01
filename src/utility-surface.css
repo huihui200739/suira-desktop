@@ -496,6 +496,11 @@ select:focus-visible {
 .text-tool-split header button {
   color: var(--accent);
 }
+#tool-action-strip.action-strip {
+  padding: 10px var(--space-5) 2px;
+  border-top: 0;
+  background: transparent;
+}
 #tool-next > div {
   min-width: 128px;
 }

@@ -1,0 +1,209 @@
+$ErrorActionPreference = 'Stop'
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+Add-Type -AssemblyName System.Drawing
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType = WindowsRuntime]
+$null = [Windows.Storage.StorageFile, Windows.Foundation, ContentType = WindowsRuntime]
+$null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
+
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+  $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+})[0]
+
+function Await-WinRt($WinRtTask, $ResultType) {
+  $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
+  $netTask = $asTask.Invoke($null, @($WinRtTask))
+  $netTask.Wait(-1) | Out-Null
+  return $netTask.Result
+}
+
+function Select-OcrEngine([string]$PreferLang) {
+  $available = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages)
+  if ($available.Count -eq 0) { return $null }
+  $candidates = @()
+  if ($PreferLang) { $candidates += $PreferLang }
+  $candidates += @('zh-Hans-CN', 'zh-Hans', 'zh-CN', 'zh-Hant-TW', 'zh-Hant', 'en-US', 'en')
+  foreach ($tag in $candidates) {
+    $match = $available | Where-Object { $_.LanguageTag -ieq $tag -or $_.LanguageTag.StartsWith($tag, [System.StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
+    if ($match) {
+      $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($match)
+      if ($eng) { return $eng }
+    }
+  }
+  $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+  if ($eng) { return $eng }
+  return [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($available[0])
+}
+
+function Prepare-OcrImage([string]$SourcePath) {
+  $srcBmp = [System.Drawing.Bitmap]::FromFile($SourcePath)
+  try {
+    $w = $srcBmp.Width
+    $h = $srcBmp.Height
+    if ($w -lt 1 -or $h -lt 1) { return $null }
+
+    # Upscale low-DPI / small external-monitor crops so small screen fonts (10-16px) become crisp 28-40px characters.
+    $scale = 1.0
+    $maxDim = [Math]::Max($w, $h)
+    $minDim = [Math]::Min($w, $h)
+    if ($minDim -lt 48 -and $maxDim * 3 -le 2600) {
+      $scale = 3.0
+    } elseif ($maxDim -lt 1400) {
+      $scale = [Math]::Min(2.5, [Math]::Floor((2400.0 / [Math]::Max(1, $maxDim)) * 2) / 2)
+      if ($scale -lt 2.0 -and $maxDim * 2 -le 2600) { $scale = 2.0 }
+      if ($scale -lt 1.0) { $scale = 1.0 }
+    }
+
+    $pad = 24
+    $outW = [int][Math]::Max(1, [Math]::Round($w * $scale)) + ($pad * 2)
+    $outH = [int][Math]::Max(1, [Math]::Round($h * $scale)) + ($pad * 2)
+
+    # Sample border pixels so dark-mode and light-mode crops both get a seamless margin color.
+    $c1 = $srcBmp.GetPixel(0, 0)
+    $c2 = $srcBmp.GetPixel($w - 1, 0)
+    $c3 = $srcBmp.GetPixel(0, $h - 1)
+    $c4 = $srcBmp.GetPixel($w - 1, $h - 1)
+    $bgR = [int](($c1.R + $c2.R + $c3.R + $c4.R) / 4)
+    $bgG = [int](($c1.G + $c2.G + $c3.G + $c4.G) / 4)
+    $bgB = [int](($c1.B + $c2.B + $c3.B + $c4.B) / 4)
+    $bgColor = [System.Drawing.Color]::FromArgb(255, $bgR, $bgG, $bgB)
+
+    $dest = New-Object System.Drawing.Bitmap($outW, $outH, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    try {
+      $g = [System.Drawing.Graphics]::FromImage($dest)
+      try {
+        $g.Clear($bgColor)
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+        $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+        $g.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+        $drawW = $outW - ($pad * 2)
+        $drawH = $outH - ($pad * 2)
+        $g.DrawImage($srcBmp, (New-Object System.Drawing.Rectangle($pad, $pad, $drawW, $drawH)), (New-Object System.Drawing.Rectangle(0, 0, $w, $h)), [System.Drawing.GraphicsUnit]::Pixel)
+      } finally {
+        $g.Dispose()
+      }
+      $tmpPath = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "suira-winocr-$([Guid]::NewGuid().ToString('N')).png")
+      $dest.Save($tmpPath, [System.Drawing.Imaging.ImageFormat]::Png)
+      return $tmpPath
+    } finally {
+      $dest.Dispose()
+    }
+  } finally {
+    $srcBmp.Dispose()
+  }
+}
+
+$engineCache = @{}
+$defaultEngine = Select-OcrEngine 'zh-Hans-CN'
+if ($null -eq $defaultEngine) {
+  [Console]::Out.WriteLine('{"ready":false,"error":"no-winrt-ocr-language"}')
+  [Console]::Out.Flush()
+  exit 2
+}
+$engineCache[$defaultEngine.RecognizerLanguage.LanguageTag] = $defaultEngine
+$readyPayload = @{ ready = $true; language = $defaultEngine.RecognizerLanguage.LanguageTag } | ConvertTo-Json -Compress
+[Console]::Out.WriteLine($readyPayload)
+[Console]::Out.Flush()
+
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  if ($null -eq $line) { break }
+  if ($line -eq 'quit') { break }
+  if ([string]::IsNullOrWhiteSpace($line)) { continue }
+
+  $reqId = ''
+  $tmpFile = $null
+  try {
+    $req = $line | ConvertFrom-Json
+    $reqId = [string]$req.id
+    $filePath = [string]$req.path
+    if (-not $filePath -or -not (Test-Path -LiteralPath $filePath)) {
+      throw 'file-not-found'
+    }
+    $eng = $defaultEngine
+    $tmpFile = Prepare-OcrImage $filePath
+    $targetPath = if ($tmpFile) { $tmpFile } else { $filePath }
+
+    $storageFile = Await-WinRt ([Windows.Storage.StorageFile]::GetFileFromPathAsync($targetPath)) ([Windows.Storage.StorageFile])
+    $stream = Await-WinRt ($storageFile.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+    try {
+      $decoder = Await-WinRt ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+      $softwareBitmap = Await-WinRt ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+      try {
+        $ocrResult = Await-WinRt ($eng.RecognizeAsync($softwareBitmap)) ([Windows.Media.Ocr.OcrResult])
+        $lineItems = @()
+        foreach ($ocrLine in $ocrResult.Lines) {
+          $minX = [double]::PositiveInfinity
+          $minY = [double]::PositiveInfinity
+          $maxY = [double]::NegativeInfinity
+          foreach ($word in $ocrLine.Words) {
+            $r = $word.BoundingRect
+            if ($r.X -lt $minX) { $minX = $r.X }
+            if ($r.Y -lt $minY) { $minY = $r.Y }
+            if (($r.Y + $r.Height) -gt $maxY) { $maxY = $r.Y + $r.Height }
+          }
+          if ([double]::IsInfinity($minX)) { $minX = 0; $minY = 0; $maxY = 0 }
+          $lineItems += [PSCustomObject]@{
+            Text = [string]$ocrLine.Text
+            X = $minX
+            Top = $minY
+            Bottom = $maxY
+            Height = [Math]::Max(1.0, $maxY - $minY)
+            MidY = ($minY + $maxY) / 2.0
+          }
+        }
+        $sorted = @($lineItems | Sort-Object -Property Top, X)
+        $rows = @()
+        foreach ($item in $sorted) {
+          $placed = $false
+          for ($ri = $rows.Count - 1; $ri -ge 0; $ri--) {
+            $row = $rows[$ri]
+            $tol = [Math]::Max($row.Height, $item.Height) * 0.52
+            if ([Math]::Abs($item.MidY - $row.MidY) -le $tol) {
+              $row.Items += $item
+              $placed = $true
+              break
+            }
+          }
+          if (-not $placed) {
+            $rows += [PSCustomObject]@{ MidY = $item.MidY; Height = $item.Height; Items = @($item) }
+          }
+        }
+        $linesOut = @()
+        foreach ($row in $rows) {
+          $parts = @($row.Items | Sort-Object -Property X | ForEach-Object { $_.Text.Trim() } | Where-Object { $_ })
+          if ($parts.Count -gt 0) { $linesOut += ($parts -join ' ') }
+        }
+        $resp = @{
+          id = $reqId
+          ok = $true
+          text = ($linesOut -join "`n")
+          lines = $linesOut
+          language = $eng.RecognizerLanguage.LanguageTag
+        } | ConvertTo-Json -Compress
+        [Console]::Out.WriteLine($resp)
+        [Console]::Out.Flush()
+      } finally {
+        $softwareBitmap.Dispose()
+      }
+    } finally {
+      $stream.Dispose()
+    }
+  } catch {
+    $errResp = @{
+      id = $reqId
+      ok = $false
+      error = $_.Exception.Message
+    } | ConvertTo-Json -Compress
+    [Console]::Out.WriteLine($errResp)
+    [Console]::Out.Flush()
+  } finally {
+    if ($tmpFile -and (Test-Path -LiteralPath $tmpFile)) {
+      Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
+    }
+  }
+}

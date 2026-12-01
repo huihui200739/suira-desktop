@@ -59,13 +59,25 @@
   window.SuiraEditorUI = {
     report,
     layout(image) {
-      const top = compact ? 6 : 62;
-      const bottomReserve = compact ? 58 : 112;
+      const top = compact ? 14 : 62;
+      const bottomReserve = compact ? 102 : 112;
       const availableHeight = Math.max(1, innerHeight - top - bottomReserve);
-      const availableWidth = Math.max(1, innerWidth - (compact ? 16 : 56));
+      const availableWidth = Math.max(1, innerWidth - (compact ? 24 : 56));
       const scale = Math.min(Math.max(1,160/Math.max(image.width,image.height)),availableWidth/image.width,availableHeight/image.height);
       const width = Math.max(1,Math.round(image.width*scale)),height = Math.max(1,Math.round(image.height*scale));
-      Object.assign(document.getElementById('capture-root').style,{left:`${(innerWidth-width)/2}px`,top:`${top+(availableHeight-height)/2}px`,width:`${width}px`,height:`${height}px`});
+      const left = Math.round((innerWidth - width) / 2);
+      const rootTop = Math.round(top + (availableHeight - height) / 2);
+      Object.assign(document.getElementById('capture-root').style,{left:`${left}px`,top:`${rootTop}px`,width:`${width}px`,height:`${height}px`});
+      if (compact) {
+        const head = shell.querySelector('.editor-head');
+        if (head) {
+          const closeLeft = Math.max(8, Math.min(innerWidth - 36, left + width - 38));
+          const closeTop = Math.max(8, Math.min(innerHeight - 36, rootTop + 12));
+          head.style.left = `${closeLeft}px`;
+          head.style.top = `${closeTop}px`;
+          head.style.right = 'auto';
+        }
+      }
       document.getElementById('editor-size').textContent = `${image.width} × ${image.height} · 预览 ${Math.round(scale*100)}%`;
     },
     loaded(image,payload) {

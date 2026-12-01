@@ -34,8 +34,8 @@
 
   const CARD_ACTIONS = {
     select: ['选中这条记录', '<circle cx="12" cy="12" r="8"/><path class="card-select-check" d="m8.5 12 2.4 2.4 4.6-4.8"/>'],
+    preview: ['放大预览（Space）', '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4M11 8v6M8 11h6"/>'],
     share: ['分享', '<path d="M12 15V3m-4 4 4-4 4 4M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/>'],
-    crop: ['改图 · 裁剪', '<path d="M7 3v12a2 2 0 0 0 2 2h12M3 7h12a2 2 0 0 1 2 2v12"/>'],
     open: ['在浏览器打开链接', '<path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1-1"/>'],
     copy: ['复制（Ctrl+C）', '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>'],
     plain: ['纯文本粘贴（Shift+Enter）', '<path d="M5 7h14M12 7v11M8 18h8M4 19 20 5"/>'],
@@ -47,7 +47,7 @@
     more: ['更多操作（Ctrl+K）', '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>']
   };
 
-  const IMAGE_ACTIONS = ['crop', 'edit', 'pin', 'save'];
+  const IMAGE_ACTIONS = ['edit', 'pin', 'save'];
   const SOURCE_LABELS = { screenshot: '随序截图', clipboard: '剪贴板', derived: '随序', user: '手动添加' };
   const sizeFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
   const encoder = new TextEncoder();
@@ -235,7 +235,7 @@
     const [label, icon] = CARD_ACTIONS[action];
     const name = action === 'select' && item.kind === 'image' ? '勾选图片以分享'
       : action === 'favorite' && item.pinned ? '取消收藏'
-      : action === 'edit' && item.kind === 'image' ? '编辑 · 标注' : label;
+      : action === 'edit' && item.kind === 'image' ? '改图 · 裁剪与标注' : label;
     const extra = action === 'favorite' ? ` aria-pressed="${item.pinned}"`
       : action === 'select' ? ' class="card-select" aria-pressed="false"'
       : action === 'tag' ? ` aria-haspopup="dialog" aria-controls="bar-tag-popover" aria-expanded="false"${item.tags?.length ? ' aria-pressed="true"' : ''}`
@@ -276,11 +276,11 @@
       visual = `<p class="card-snippet">${escapeHtml(textSummary(item))}</p>`;
     }
 
-    const actions = [];
+    const actions = ['preview'];
     if (item.kind === 'image') {
       if (state.barApi?.saveImage) actions.push('save');
       if (state.returnApi) actions.push('share');
-      if (window.suira?.imageEditor?.open) actions.push('crop', 'edit');
+      if (window.suira?.imageEditor?.open) actions.push('edit');
       if (window.suira?.actions?.run) actions.push('pin');
     } else if (item.kind === 'text' || item.kind === 'link') {
       if (item.kind === 'link' && window.suira?.actions?.run) actions.push('open');
@@ -1090,6 +1090,19 @@
   }
   async function previewSelected(edit = false){
     const selected=state.items[state.selected];if(!selected)return;
+    if (!edit && typeof state.barApi?.openPreview === 'function') {
+      try {
+        const result = await state.barApi.openPreview({
+          itemId: selected.id,
+          itemIds: state.items.map(entry => entry.id)
+        });
+        if (result?.ok) return;
+        throw new Error(result?.error || '预览打开失败');
+      } catch (error) {
+        showNotice(errorText(error, '预览失败'), true);
+        return;
+      }
+    }
     const revision=++previewRevision;
     try{
       const raw=typeof state.contentApi?.get==='function'?await state.contentApi.get(selected.id):selected;
@@ -1293,7 +1306,8 @@
     if (action === 'select') {
       if (!button) card.focus({ preventScroll: true });
       if (!toggleBatchImage(state.items[index])) card.focus({ preventScroll: true });
-    } else if (action === 'share') openShare(state.items[index], button);
+    } else if (action === 'preview') previewSelected(false);
+    else if (action === 'share') openShare(state.items[index], button);
     else if (action === 'tag') openTagPopover(state.items[index], button);
     else if (action === 'plain') submitSelected({ plainText: true });
     else if (action === 'open') openLink(state.items[index]);
@@ -1314,8 +1328,8 @@
     state.imageActionBusy = true;
     syncSelection();
     try {
-      const result = ['crop', 'edit'].includes(action)
-        ? await window.suira.imageEditor.open({ itemId: item.id, ...(action === 'crop' ? { tool: 'select' } : {}) })
+      const result = action === 'edit'
+        ? await window.suira.imageEditor.open({ itemId: item.id })
         : action === 'pin' ? await window.suira.actions.run(item.id, 'image.pin')
         : await state.barApi.saveImage(item.id);
       if (result?.canceled) return;

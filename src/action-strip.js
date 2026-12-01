@@ -124,7 +124,7 @@
       const directKey=directItems.map(a=>`${a.id}:${a.label}:${a.hint||''}`).join('|');
       if (!menuOnly && directKey!==lastDirectKey) {
         lastDirectKey=directKey;
-        direct.replaceChildren(...directItems.map((action,i)=>button(action,i,{withIcon:false})));
+        direct.replaceChildren(...directItems.map((action,i)=>button(action,i,{withIcon:true})));
       }
       const q=search.value.trim().toLowerCase();
       const filtered=actions.map((action,i)=>({action,i})).filter(({action})=>!q||(action.label+' '+(action.hint||'')).toLowerCase().includes(q));

@@ -31,7 +31,42 @@ html.notes-window {
   border:1px solid var(--note-line); border-radius:12px;
   background:var(--note-paper); color:var(--note-ink);
 }
-.note[data-tone], .note-pages button[data-tone] { --note-tone:var(--writing-ink); --note-tone-soft:var(--writing-hover); }
+.note[data-tone="0"], .note-pages button[data-tone="0"] {
+  --note-tone: var(--note-tone-0-accent); --note-tone-soft: var(--note-tone-0-pill);
+  --note-card-bg: var(--note-tone-0-bg); --note-card-bg-active: var(--note-tone-0-bg-active);
+  --note-card-edge: var(--note-tone-0-edge); --note-card-edge-active: var(--note-tone-0-edge-active);
+  --note-card-glow: var(--note-tone-0-glow);
+}
+.note[data-tone="1"], .note-pages button[data-tone="1"] {
+  --note-tone: var(--note-tone-1-accent); --note-tone-soft: var(--note-tone-1-pill);
+  --note-card-bg: var(--note-tone-1-bg); --note-card-bg-active: var(--note-tone-1-bg-active);
+  --note-card-edge: var(--note-tone-1-edge); --note-card-edge-active: var(--note-tone-1-edge-active);
+  --note-card-glow: var(--note-tone-1-glow);
+}
+.note[data-tone="2"], .note-pages button[data-tone="2"] {
+  --note-tone: var(--note-tone-2-accent); --note-tone-soft: var(--note-tone-2-pill);
+  --note-card-bg: var(--note-tone-2-bg); --note-card-bg-active: var(--note-tone-2-bg-active);
+  --note-card-edge: var(--note-tone-2-edge); --note-card-edge-active: var(--note-tone-2-edge-active);
+  --note-card-glow: var(--note-tone-2-glow);
+}
+.note[data-tone="3"], .note-pages button[data-tone="3"] {
+  --note-tone: var(--note-tone-3-accent); --note-tone-soft: var(--note-tone-3-pill);
+  --note-card-bg: var(--note-tone-3-bg); --note-card-bg-active: var(--note-tone-3-bg-active);
+  --note-card-edge: var(--note-tone-3-edge); --note-card-edge-active: var(--note-tone-3-edge-active);
+  --note-card-glow: var(--note-tone-3-glow);
+}
+.note[data-tone="4"], .note-pages button[data-tone="4"] {
+  --note-tone: var(--note-tone-4-accent); --note-tone-soft: var(--note-tone-4-pill);
+  --note-card-bg: var(--note-tone-4-bg); --note-card-bg-active: var(--note-tone-4-bg-active);
+  --note-card-edge: var(--note-tone-4-edge); --note-card-edge-active: var(--note-tone-4-edge-active);
+  --note-card-glow: var(--note-tone-4-glow);
+}
+.note[data-tone="5"], .note-pages button[data-tone="5"] {
+  --note-tone: var(--note-tone-5-accent); --note-tone-soft: var(--note-tone-5-pill);
+  --note-card-bg: var(--note-tone-5-bg); --note-card-bg-active: var(--note-tone-5-bg-active);
+  --note-card-edge: var(--note-tone-5-edge); --note-card-edge-active: var(--note-tone-5-edge-active);
+  --note-card-glow: var(--note-tone-5-glow);
+}
 .note :where(button,input,textarea) { font-family:inherit; }
 .note button { border:0; background:transparent; cursor:pointer; }
 .note-page {
@@ -61,9 +96,9 @@ html.notes-window {
 /* Editor canvas with subtle stationery page identity */
 .note-writing { grid-area:writing; min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px; padding:18px var(--note-inset) 12px; }
 .note-page-meta { display:flex; align-items:center; gap:8px; flex:none; font-size:12px; color:var(--note-muted); }
-.note-meta-dot { width:6px; height:6px; border-radius:50%; background:var(--note-line); flex:none; }
+.note-meta-dot { width:7px; height:7px; border-radius:50%; background:var(--note-tone); flex:none; box-shadow:0 0 0 3px var(--note-tone-soft); }
 .note[data-pinned="true"] .note-meta-dot { background:var(--action-amber); }
-.note-meta-page { color:var(--note-muted); font-weight:500; font-size:12px; font-variant-numeric:tabular-nums; }
+.note-meta-page { padding:1px 8px; border-radius:999px; background:var(--note-tone-soft); color:var(--note-tone); font-weight:600; font-size:11.5px; font-variant-numeric:tabular-nums; }
 .note-meta-time { color:var(--note-muted); font-size:12px; font-variant-numeric:tabular-nums; }
 .note-meta-pin { padding:1px 7px; border-radius:999px; background:var(--amber-3); color:var(--action-amber); font-weight:500; font-size:12px; }
 .note-meta-pin[hidden] { display:none; }
@@ -161,7 +196,7 @@ html.notes-window {
   padding:0 4px; border-block-end:1px solid var(--note-line);
   -webkit-app-region:drag; user-select:none;
 }
-.note-index-badge { width:8px; height:8px; border-radius:2.5px; background:var(--note-muted); opacity:.55; flex:none; }
+.note-index-badge { width:9px; height:9px; border-radius:3px; background:var(--note-tone); opacity:.9; flex:none; box-shadow:0 0 0 3px var(--note-tone-soft); }
 .note-index-title { font-size:13.5px; font-weight:650; color:var(--note-ink); }
 .note-index-count {
   margin-inline-start:auto; padding:1px 7px; border-radius:999px;
@@ -177,31 +212,40 @@ html.notes-window {
 .note-index input { min-width:0; width:100%; height:100%; padding:0; border:0; outline:none; background:transparent; color:var(--note-ink); font-size:12.5px; }
 .note-index input:focus-visible { outline:none; }
 .note-index input::placeholder { color:var(--note-muted); }
-.note-pages { flex:1; min-height:0; overflow-y:auto; padding-inline-end:2px; scrollbar-width:thin; }
+.note-pages { flex:1; min-height:0; overflow-y:auto; padding:2px 2px 4px 0; scrollbar-width:thin; }
 .note .note-pages button {
-  position:relative; display:grid; gap:3px; min-width:0; width:100%;
-  margin-block-end:4px; padding:9px 11px 9px 12px;
-  border:1px solid transparent; border-radius:9px;
-  background:transparent; color:var(--note-ink); text-align:start;
-  transition:background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  position:relative; display:grid; gap:4px; min-width:0; width:100%;
+  margin-block-end:7px; padding:10px 11px 10px 14px;
+  border:1px solid var(--note-card-edge, var(--note-line)); border-radius:11px;
+  background:var(--note-card-bg, var(--note-paper));
+  box-shadow:var(--note-card-highlight);
+  color:var(--note-ink); text-align:start;
+  transition:transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
 }
 .note .note-pages button::before {
-  content:""; position:absolute; left:4px; top:11px; bottom:11px; width:2.5px;
-  border-radius:999px; background:var(--note-ink); opacity:0;
-  transition:opacity var(--dur-fast) var(--ease-out);
+  content:""; position:absolute; left:5px; top:11px; bottom:11px; width:3px;
+  border-radius:999px; background:var(--note-tone); opacity:.48;
+  transition:opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.note .note-pages button:hover { background:var(--note-tint); }
-.note .note-pages button[aria-current="true"]::before { opacity:.72; }
+.note .note-pages button:hover {
+  border-color:var(--note-card-edge-active, var(--note-line));
+  box-shadow:var(--note-card-highlight), var(--note-card-glow, var(--shadow-card));
+  transform:translateY(-1px);
+}
+.note .note-pages button:hover::before { opacity:.85; }
+.note .note-pages button[aria-current="true"]::before { opacity:1; }
 .note .note-pages button[aria-current="true"] {
-  border-color:var(--note-line); background:var(--note-paper);
-  box-shadow:var(--shadow-card); color:var(--note-ink);
+  border-color:var(--note-card-edge-active, var(--note-line));
+  background:var(--note-card-bg-active, var(--note-paper));
+  box-shadow:var(--note-card-highlight), var(--note-card-glow, var(--shadow-card));
+  color:var(--note-ink);
 }
 .note-page-top { display:flex; align-items:center; gap:6px; min-width:0; }
 .note-page-pill {
-  padding:0; border-radius:0; background:transparent;
-  color:var(--note-muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; flex:none;
+  padding:1px 7px; border-radius:999px; background:var(--note-tone-soft);
+  color:var(--note-tone); font-size:11.5px; font-weight:600; font-variant-numeric:tabular-nums; flex:none;
 }
-.note-pages button[aria-current="true"] .note-page-pill { color:var(--note-ink); }
+.note-pages button[aria-current="true"] .note-page-pill { color:var(--note-tone); }
 .note-pages button[data-pinned="true"] .note-page-pill { color:var(--action-amber); }
 .note-page-chars { margin-inline-start:auto; font-size:12px; color:var(--note-muted); font-variant-numeric:tabular-nums; flex:none; }
 .note-pages b { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

@@ -110,7 +110,9 @@ contextBridge.exposeInMainWorld('suira', {
     // 自定义键位绑定：设置/清除（binding 传 null 表示清除）与选择本机目标
     setBinding: (payload) => ipcRenderer.invoke('panel:binding:set', payload),
     moveBinding: (payload) => ipcRenderer.invoke('panel:binding:move', payload),
-    pickPath: (options) => ipcRenderer.invoke('panel:binding:pick', options)
+    pickPath: (options) => ipcRenderer.invoke('panel:binding:pick', options),
+    listFolders: (options) => ipcRenderer.invoke('panel:folders:list', options),
+    resolveFolder: (target) => ipcRenderer.invoke('panel:folders:resolve', target)
   },
   // 应用面板：开始菜单应用目录（图标按需取，保证首帧快）
   apps: {
@@ -169,7 +171,14 @@ contextBridge.exposeInMainWorld('suira', {
     copyImages: ids => ipcRenderer.invoke('clipboard-bar:copy-images', ids),
     copyText: text => ipcRenderer.invoke('clipboard-bar:copy-text', { text }),
     saveImage: id => ipcRenderer.invoke('clipboard-bar:save-image', id),
+    openPreview: payload => ipcRenderer.invoke('clipboard-bar:open-preview', payload),
     onShown: (callback) => subscribe('clipboard-bar:shown', callback)
+  },
+  clipboardPreview: {
+    getData: () => ipcRenderer.invoke('clipboard-preview:data'),
+    navigate: delta => ipcRenderer.invoke('clipboard-preview:navigate', delta),
+    close: () => ipcRenderer.invoke('clipboard-preview:close'),
+    onShown: (callback) => subscribe('clipboard-preview:shown', callback)
   },
   content: {
     list: (options) => ipcRenderer.invoke('content:list', options),
@@ -300,7 +309,9 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   if (process.platform !== 'win32') return;
   const page = location.pathname.split('/').pop();
-  if (!['index.html', 'notes.html'].includes(page) && !(page === 'overlay.html' && new URLSearchParams(location.search).get('mode') === 'image-editor')) return;
+  const searchParams = new URLSearchParams(location.search);
+  const isCompactEditor = page === 'overlay.html' && searchParams.get('mode') === 'image-editor' && searchParams.get('compact') === '1';
+  if (!['index.html', 'notes.html'].includes(page) && !(page === 'overlay.html' && searchParams.get('mode') === 'image-editor' && !isCompactEditor)) return;
   const style = document.createElement('style');
   style.textContent = `.suira-resize{position:fixed;z-index:2147483647;-webkit-app-region:no-drag;touch-action:none}
   .suira-resize[data-edge=n],.suira-resize[data-edge=s]{left:24px;right:24px;height:6px;cursor:ns-resize}

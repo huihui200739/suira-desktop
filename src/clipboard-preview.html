@@ -1,0 +1,63 @@
+<!doctype html>
+<html data-theme="mist" lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>随序 · 剪贴板预览</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="ui-motion.css">
+  <link rel="stylesheet" href="clipboard-preview.css">
+</head>
+<body>
+  <main class="preview-shell" id="preview-shell" aria-label="剪贴板放大预览">
+    <header class="preview-head">
+      <div class="preview-meta">
+        <span class="preview-badge" id="preview-kind">预览</span>
+        <h1 class="preview-title" id="preview-title">正在读取…</h1>
+        <span class="preview-sub" id="preview-sub"></span>
+      </div>
+      <div class="preview-controls">
+        <div class="preview-nav" id="preview-nav" role="group" aria-label="切换记录">
+          <button type="button" id="preview-prev" title="上一条 (←)" aria-label="上一条"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+          <span class="preview-index" id="preview-index">1 / 1</span>
+          <button type="button" id="preview-next" title="下一条 (→)" aria-label="下一条"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div>
+        <div class="preview-zoom" id="preview-zoom-group" role="group" aria-label="缩放">
+          <button type="button" id="preview-zoom-out" title="缩小 (-)" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <button type="button" id="preview-zoom-reset" class="preview-zoom-val" title="适应窗口 / 重置 (0)">100%</button>
+          <button type="button" id="preview-zoom-in" title="放大 (+)" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <button type="button" id="preview-close" class="preview-close" title="关闭 (Esc / Space)" aria-label="关闭预览"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </header>
+
+    <section class="preview-stage" id="preview-stage" tabindex="0">
+      <div class="preview-image-wrap" id="preview-image-wrap" hidden>
+        <img id="preview-image" alt="图片放大预览" draggable="false">
+      </div>
+      <div class="preview-text-wrap" id="preview-text-wrap" hidden>
+        <pre id="preview-text" class="preview-text"></pre>
+      </div>
+      <div class="preview-files-wrap" id="preview-files-wrap" hidden>
+        <ul id="preview-files" class="preview-files"></ul>
+      </div>
+      <div class="preview-empty" id="preview-empty" hidden>暂无可预览的内容</div>
+    </section>
+
+    <footer class="preview-foot">
+      <span class="preview-hint" id="preview-hint">滚轮或 +/- 缩放 · ←/→ 切换记录 · Space / Esc 关闭</span>
+      <span class="preview-toast" id="preview-toast" role="status" aria-live="polite" hidden></span>
+      <div class="preview-actions">
+        <button type="button" id="act-open" hidden>打开链接</button>
+        <button type="button" id="act-edit" hidden>改图</button>
+        <button type="button" id="act-pin" hidden>钉在桌面</button>
+        <button type="button" id="act-save" hidden>另存原图</button>
+        <button type="button" id="act-copy" class="is-primary">复制</button>
+      </div>
+    </footer>
+  </main>
+  <script src="ui-motion.js"></script>
+  <script src="clipboard-preview.js"></script>
+</body>
+</html>

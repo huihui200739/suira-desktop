@@ -37,16 +37,20 @@ kbd {
 .bar-search input::placeholder { color: var(--slate-11); }
 .bar-filters { display: flex; align-items: center; flex: 1 1 0; gap: 4px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .bar-filters button, .bar-tools button {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 8px; white-space: nowrap;
-  height: 32px; padding: 0 8px; border-radius: 8px; font-size: var(--text-1); color: var(--slate-11);
+  display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 6px; white-space: nowrap;
+  height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 9px; font-size: var(--text-1); color: var(--slate-11);
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .bar-filters button:hover, .bar-tools button:hover {
   color: var(--slate-12); background: var(--slate-4);
 }
 .bar-filters button[aria-pressed="true"] {
-  background: var(--accent-9); color: var(--on-accent); font-weight: 600;
+  background: var(--slate-1); color: var(--slate-12); border-color: var(--slate-6);
+  box-shadow: var(--control-shadow); font-weight: 600;
 }
-.bar-filters button[aria-pressed="true"]::before { background: var(--on-accent); }
+.bar-filters button[aria-pressed="true"]:hover {
+  background: var(--slate-1); color: var(--slate-12);
+}
 .bar-tools { position: relative; display: flex; align-items: center; gap: 4px; flex: none; margin-inline-start: auto; }
 .bar-tools svg { width: 16px; height: 16px; flex: none; }
 .bar-tools .bar-icon-button, #bar-refresh-retry { width: 32px; padding: 0; }

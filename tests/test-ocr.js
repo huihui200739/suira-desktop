@@ -19,6 +19,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const { OcrService, ENGINE_VERSION } = require('../lib/ocr');
+const { postProcessOcrText } = require('../lib/win-ocr');
 
 let pass = 0, fail = 0;
 const t = (name, fn) => {
@@ -87,6 +88,10 @@ for (const lang of ['chi_sim', 'eng']) {
 t('ENGINE_VERSION 标明引擎与语言包版本', () => {
   assert.match(ENGINE_VERSION, /tesseract\.js@\d/);
   assert.match(ENGINE_VERSION, /tessdata/);
+});
+t('postProcessOcrText 清洗全角小数点、序号与中英间距', () => {
+  assert.strictEqual(postProcessOcrText('2 ． 用 Astra 6 ． 2 的 MAX 模 式 （ 没 错 ）'), '2. 用 Astra 6.2 的 MAX 模式（没错）');
+  assert.strictEqual(postProcessOcrText('Dan McAteer · 9 小 时'), 'Dan McAteer · 9小时');
 });
 
 /* ---------- 识别引擎闲置回收（后台内存：worker 不能永久占住几百 MB） ---------- */

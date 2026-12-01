@@ -61,11 +61,13 @@ t('默认截图位于 C，与 Alt+C 的主键一致；提取文字在 O', () => 
   assert.strictEqual(DEFAULT_KEY_BINDINGS.P, 'pin');
 });
 
-t('默认 V=剪贴板与 Alt+V 一致，X=文本转换、B=截图翻译、L=锁屏', () => {
+t('默认 V=剪贴板与 Alt+V 一致，X=文本转换、B=截图翻译、L=锁屏、J=任务匣', () => {
   assert.strictEqual(DEFAULT_KEY_BINDINGS.V, 'clipboard');
   assert.strictEqual(DEFAULT_KEY_BINDINGS.X, 'text-clean');
   assert.strictEqual(DEFAULT_KEY_BINDINGS.B, 'capture-translate');
   assert.strictEqual(DEFAULT_KEY_BINDINGS.L, 'lock');
+  assert.strictEqual(DEFAULT_KEY_BINDINGS.J, 'shelf');
+  assert.ok(implementedPanelActions().some(action => action.id === 'shelf'));
 });
 
 t('annotate 仍然可以绑定，但不占默认键位', () => {
