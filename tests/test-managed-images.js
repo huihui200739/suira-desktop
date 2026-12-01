@@ -9,7 +9,7 @@ const { createManagedImages } = require('../lib/managed-images');
 const { createRemovalUndo } = require('../lib/removal-undo');
 
 async function run() {
-  const owner = path.resolve(os.tmpdir());
+  const owner = await fs.realpath(os.tmpdir());
   const root = await fs.mkdtemp(path.join(owner, 'suira-reclaim-'));
   try {
     const captures = path.join(root, 'captures');
