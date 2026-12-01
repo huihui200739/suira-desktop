@@ -500,6 +500,23 @@ async function idleTests() {
     assert.ok(partialSymMatches[0].x + partialSymMatches[0].w >= 0.86, '右缘应覆盖完整词框 0.86');
   });
 
+  // 回归：字符框与词框均不完整时，保守覆盖整行框，不做字符比例猜测
+  const incompleteBothMatches = findSensitiveBoxes([{
+    text: '联系邮箱 alice@example.com',
+    x: 0.04, y: 0.2, w: 0.84, h: 0.3,
+    words: [
+      { start: 5, end: 15, x: 0.52, y: 0.2, w: 0.20, h: 0.3 }
+    ],
+    symbols: [
+      { start: 8, end: 12, x: 0.58, y: 0.2, w: 0.08, h: 0.3 }
+    ]
+  }]);
+  t('字符与词坐标均不完整时保守覆盖整行框，杜绝字符比例估算漏遮', () => {
+    assert.strictEqual(incompleteBothMatches.length, 1);
+    assert.ok(incompleteBothMatches[0].x <= 0.04, '左缘应覆盖整行起点 0.04，实际: ' + incompleteBothMatches[0].x);
+    assert.ok(incompleteBothMatches[0].x + incompleteBothMatches[0].w >= 0.88, '右缘应覆盖整行终点 0.88');
+  });
+
   // 回归：词坐标分支必须保留全角句点归一化并同步映射坐标（如 192．168．10．10）
   const ipv4Png = makeTestPng(600, 100);
   const ipv4Service = new OcrService({ langPath: langDir, cachePath: cacheDir });

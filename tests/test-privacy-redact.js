@@ -33,16 +33,30 @@ async function t(name, fn) {
     assert.equal(findSensitiveSpans('今天下午三点开产品评审会议，共 12 人参加。').length, 0);
   });
 
-  await t('将敏感片段映射到归一化坐标子框', () => {
-    const boxes = [
-      { text: 'Tel: 13812345678', x: 0.1, y: 0.2, w: 0.5, h: 0.05 },
+  await t('将敏感片段映射到归一化坐标子框（有词框精准定位，无词框保守覆盖整行避免漏遮）', () => {
+    const withWords = findSensitiveBoxes([
+      {
+        text: 'Tel: 13812345678',
+        x: 0.1, y: 0.2, w: 0.5, h: 0.05,
+        words: [
+          { start: 0, end: 4, x: 0.1, y: 0.2, w: 0.12, h: 0.05 },
+          { start: 5, end: 16, x: 0.25, y: 0.2, w: 0.35, h: 0.05 }
+        ]
+      },
       { text: 'Normal line', x: 0.1, y: 0.3, w: 0.4, h: 0.05 }
-    ];
-    const rects = findSensitiveBoxes(boxes);
-    assert.equal(rects.length, 1);
-    assert.equal(rects[0].kind, 'phone');
-    assert.ok(rects[0].x > 0.2 && rects[0].x < 0.4);
-    assert.ok(rects[0].w > 0.2 && rects[0].h >= 0.05);
+    ]);
+    assert.equal(withWords.length, 1);
+    assert.equal(withWords[0].kind, 'phone');
+    assert.ok(withWords[0].x <= 0.25 && withWords[0].x > 0.2);
+    assert.ok(withWords[0].x + withWords[0].w >= 0.6 && withWords[0].h >= 0.05);
+
+    const lineOnly = findSensitiveBoxes([
+      { text: 'Tel: 13812345678', x: 0.1, y: 0.2, w: 0.5, h: 0.05 }
+    ]);
+    assert.equal(lineOnly.length, 1);
+    assert.equal(lineOnly[0].kind, 'phone');
+    assert.ok(lineOnly[0].x <= 0.1, '缺少词框时应覆盖整行起点 0.1');
+    assert.ok(lineOnly[0].x + lineOnly[0].w >= 0.6, '缺少词框时应覆盖整行终点 0.6');
   });
 
   await t('默认 Tesseract 5.x 路径从 blocks[].paragraphs[].lines[] 提取真实行坐标并匹配敏感区域', async () => {
