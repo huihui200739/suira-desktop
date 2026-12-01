@@ -875,13 +875,19 @@ function positionQuickPanel(win, mode = store?.getSettings().panelPresentation |
 
 function clipFloatingSurface(win) {
   if (process.platform !== 'win32' || !win || win.isDestroyed()) return;
+  const square = win.isMaximized() || win.isFullScreen() || win.__launchpadFullscreen;
   if(win.__systemGlass){
     updateWindowMaterial(win);
-    win.__glassFrameReady=windowMaterial.prepareSystemGlass(win,{square:win.isMaximized()||win.isFullScreen()||win.__launchpadFullscreen});
+    win.__glassFrameReady=windowMaterial.prepareSystemGlass(win,{square});
+    return;
+  }
+  if (!win.__desktopWindow && SYSTEM_GLASS && windowMaterial.applyNativeCorners(win, { square })) {
+    try { win.setShape([]); } catch {}
+    if (win.__allowNativeBlur) updateWindowMaterial(win);
     return;
   }
   const bounds=win.getBounds(),{width,height}=bounds;
-  let shape=roundedWindowShape(width,height,win.isMaximized()||win.isFullScreen()||win.__launchpadFullscreen?0:(win.__surfaceRadius||24));
+  let shape=roundedWindowShape(width,height,square?0:(win.__surfaceRadius||12));
   if(win.__desktopWindow){
     const areas=screen.getAllDisplays().map(display=>{
       const a={...display.workArea},b=display.bounds;
@@ -902,14 +908,14 @@ function clipFloatingSurface(win) {
 function updateWindowMaterial(win) {
   const enabled = shouldEnableBlur({ reducedTransparency:nativeTheme.prefersReducedTransparency,
     highContrast:nativeTheme.shouldUseHighContrastColors, fullscreen:win.__launchpadFullscreen,
-    material:store?.getSettings().panelMaterial, radius:win.__surfaceRadius || 24,systemGlass:win.__systemGlass });
+    material:store?.getSettings().panelMaterial, radius:win.__surfaceRadius || 12,systemGlass:win.__systemGlass });
   win.__nativeBlur = windowMaterial.apply(win, enabled);
 }
 nativeTheme.on('updated', () => {
   for (const win of BrowserWindow.getAllWindows()) if (win.__allowNativeBlur && !win.isDestroyed()) updateWindowMaterial(win);
 });
 
-function prepareFloatingSurface(win, radius = 24, blur = false) {
+function prepareFloatingSurface(win, radius = 12, blur = false) {
   if (process.platform !== 'win32') return;
   win.__systemGlass = blur&&SYSTEM_GLASS;
   if(win.__systemGlass){win.contentView.setBackgroundColor('#00000000');for(const view of win.contentView.children){if(view.webContents===win.webContents)view.setBackgroundColor('#00000000');}}
@@ -1023,7 +1029,7 @@ function createQuickWindow() {
     }
   });
   quickWindow.setAlwaysOnTop(true, 'floating');
-  prepareFloatingSurface(quickWindow, 24, true);
+  prepareFloatingSurface(quickWindow, 12, true);
   quickWindow.__instantTransitions=panelNative.disableTransitions(quickWindow);
   quickWindow.on('will-resize',event=>event.preventDefault());
   quickWindow.__loaded=quickWindow.loadFile(path.join(__dirname, 'src', 'quickpanel.html'));
@@ -1519,7 +1525,7 @@ function createClipboardBarWindow() {
     }
   });
   // 仅悬浮板保留原生透明磨砂，剪贴板历史条使用清晰纯色表面避免 Windows 透明发灰
-  prepareFloatingSurface(clipboardBarWindow, 24, false);
+  prepareFloatingSurface(clipboardBarWindow, 12, false);
   clipboardBarWindow.__instantTransitions = panelNative.disableTransitions(clipboardBarWindow);
   clipboardBarWindow.setAlwaysOnTop(true, 'floating');
   clipboardBarWindow.on('will-resize',event=>event.preventDefault());
@@ -1936,7 +1942,7 @@ function showWorkspaceWindow(type) {
   win=windowIpc.create(type,{width:Math.min(type==='markdown'?1300:1180,area.width-40),height:Math.min(860,area.height-40),minWidth:800,minHeight:600,show:false,frame:false,thickFrame:SYSTEM_GLASS,
     title:type==='markdown'?'Markdown · 随序':'日历 · 随序',transparent:true,backgroundColor:'#00000000',hasShadow:SYSTEM_GLASS,roundedCorners:true,icon:assetPath('suira-icon-runtime.png'),
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
-  prepareFloatingSurface(win, 24, false);
+  prepareFloatingSurface(win, 12, false);
   prepareDesktopWindow(win);
   workspaceWindows.set(type,win);win.__tool=type;
 
@@ -1983,7 +1989,7 @@ function createMainWindow() {
       spellcheck: false
     }
   });
-  prepareFloatingSurface(mainWindow, 24, false);
+  prepareFloatingSurface(mainWindow, 12, false);
   if(saved?.physicalWidth&&saved?.physicalHeight)mainWindow.__restorePhysicalSize={width:saved.physicalWidth,height:saved.physicalHeight,scale:saved.scaleFactor};
   prepareDesktopWindow(mainWindow);
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
@@ -2091,7 +2097,7 @@ async function openTextTools(mode='convert',input,operation='compact'){
   if(fresh){
     win=windowIpc.create('text',{width:960,height:680,minWidth:640,minHeight:440,show:false,frame:false,thickFrame:SYSTEM_GLASS,transparent:true,backgroundColor:'#00000000',title:mode==='translate'?'随序 · 翻译':'随序 · 文本转换',icon:assetPath('suira-icon-runtime.png'),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
     textToolWindows.set('text',win);win.__textTool={mode,text,operation,selectionPaste:Boolean(selection)};
-    prepareFloatingSurface(win,24,false);prepareDesktopWindow(win);panelNative.disableTransitions(win);
+    prepareFloatingSurface(win,12,false);prepareDesktopWindow(win);panelNative.disableTransitions(win);
     win.__loaded=win.loadFile(path.join(__dirname,'src','text-tools.html'),{query:{mode}});win.on('closed',()=>{if(textToolWindows.get('text')===win)textToolWindows.delete('text');});win.setMenuBarVisibility(false);
     await win.__loaded;
   }else{await win.__loaded;if(win.isDestroyed()||request!==textToolRequest)return {ok:true};win.__textTool={mode,text,operation,selectionPaste:Boolean(selection)};win.webContents.send('text-tools:input',{...win.__textTool,switchOnly:typeof input!=='string'&&!selection});}
@@ -2814,16 +2820,17 @@ async function openImageEditor(options = {}) {
     if (payload && options.tool === 'select') payload.tool = 'select';
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const compact = Boolean(sourceItem);
-    const width = Math.min(1120, area.width, compact ? Math.max(680, payload.size.width + 32) : 1120);
-    const previewHeight = compact ? Math.min(payload.size.height, (width - 32) * payload.size.height / payload.size.width) : 0;
-    const height = Math.min(800, area.height, compact ? Math.max(172, Math.ceil(previewHeight) + 112) : 800);
+    const width = Math.min(1120, area.width, compact ? Math.max(660, payload.size.width + 16) : 1120);
+    const previewHeight = compact ? Math.min(payload.size.height, (width - 16) * payload.size.height / payload.size.width) : 0;
+    const height = Math.min(800, area.height, compact ? Math.max(140, Math.ceil(previewHeight) + 64) : 800);
     const win = windowIpc.create('editor', {
-      width, height, minWidth:Math.min(640, area.width), minHeight:Math.min(compact ? 172 : 480, area.height),
-      show:false,frame:false,thickFrame:false,hasShadow:false,backgroundColor:nativeTheme.shouldUseDarkColors?'#18191b':'#f0f0f3',
+      width, height, minWidth:Math.min(640, area.width), minHeight:Math.min(compact ? 140 : 480, area.height),
+      show:false,frame:false,thickFrame:false,hasShadow:false,transparent:compact,
+      backgroundColor:compact?'#00000000':(nativeTheme.shouldUseDarkColors?'#18191b':'#f0f0f3'),
       title:'随序 · 改图',icon:assetPath('icon.ico'),
       webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}
     });
-    prepareFloatingSurface(win);
+    if (!compact) prepareFloatingSurface(win);
     const session = {win,payload,filePath,sourceId:sourceItem?.id||'',busy:false};
     const editorId=win.webContents.id;
     editorWindows.set(editorId,session);
@@ -3915,8 +3922,12 @@ function registerIpc() {
   windowIpc.handle('workspace:recent',async(_event,action,id)=>{
     if(!['clear','open'].includes(action))return {ok:false,error:'无效操作'};
     const items=workspace.list('markdown');
-    for(const item of items)if(action==='clear'||item.id===id)item.meta.recentHidden=action==='clear';
-    await store.save();return {ok:true};
+    const now=Date.now();
+    for(const item of items){
+      if(action==='clear'){item.meta.recentHidden=true;}
+      else if(item.id===id){item.meta.recentHidden=false;item.meta.openedAt=now;}
+    }
+    await store.save();return {ok:true,openedAt:now};
   });
   windowIpc.handle('text-tools:open',(_event,payload)=>openTextTools(payload?.mode,payload?.text,require('./lib/text-tools').OPERATIONS.has(payload?.operation)?payload.operation:'compact'));
   windowIpc.handle('text-tools:capture', async (event, payload) => {

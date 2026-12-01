@@ -88,13 +88,23 @@
 
     <dialog class="note-ledger-dialog" id="note-ledger-dialog" aria-labelledby="note-ledger-title">
       <form id="note-ledger-form">
-        <h2 id="note-ledger-title">记一笔</h2>
-        <fieldset><legend>收支类型</legend>
-          <label><input type="radio" name="kind" value="支出" checked> 支出</label>
-          <label><input type="radio" name="kind" value="收入"> 收入</label>
+        <div class="note-ledger-head">
+          <h2 id="note-ledger-title">记一笔</h2>
+          <span class="note-ledger-sub">插入到当前速记</span>
+        </div>
+        <fieldset class="note-ledger-kind"><legend>收支类型</legend>
+          <div class="note-ledger-seg">
+            <label><input type="radio" name="kind" value="支出" checked><span>支出</span></label>
+            <label><input type="radio" name="kind" value="收入"><span>收入</span></label>
+          </div>
         </fieldset>
-        <label>金额（元）<input name="amount" type="number" min="0.01" max="999999999.99" step="0.01" required autofocus></label>
-        <label>备注<input name="memo" maxlength="100" placeholder="选填"></label>
+        <label class="note-ledger-field"><span>金额</span>
+          <div class="note-ledger-money">
+            <span class="note-ledger-currency" aria-hidden="true">¥</span>
+            <input name="amount" type="number" min="0.01" max="999999999.99" step="0.01" placeholder="0.00" required autofocus>
+          </div>
+        </label>
+        <label class="note-ledger-field"><span>备注</span><input name="memo" maxlength="100" placeholder="选填，例如午餐、打车"></label>
         <div class="note-ledger-actions"><button type="button" id="note-ledger-cancel">取消</button><button type="submit">插入速记</button></div>
       </form>
     </dialog>

@@ -182,12 +182,49 @@ async function evaluate(send, expression) {
     check('富文本同样使用加密信封', (raw.notes || []).some(note => typeof note.richText === 'object' && note.richText !== null));
     check('磁盘上不出现刚写的明文', !fs.readFileSync(dataFile, 'utf8').includes('真实 Electron 速记'));
 
+    console.log('\n== 反向置顶与多页独立置顶回归 ==');
+    const createdB = await evaluate(connection.send, `window.suira.notes.create()`);
+    const noteB = createdB && createdB.id;
+    const pinB = await evaluate(connection.send, `window.suira.notes.togglePin(${JSON.stringify(noteB)})`);
+    const bUpdatedBefore = pinB && pinB.note && pinB.note.updatedAt;
+    const curTarget = (await listTargets()).find(target => target.url.endsWith('/notes.html'));
+    const curConn = await connect(curTarget.webSocketDebuggerUrl);
+    try { await evaluate(curConn.send, `window.suira.notes.hideWindow()`); } finally { curConn.ws.close(); }
+    await sleep(400);
+    // 分别置顶 A 与 B 后，取消 A 置顶不得影响 B 的置顶状态与 updatedAt
+    await evaluate(connection.send, `window.suira.notes.togglePin(${JSON.stringify(noteId)})`);
+    await evaluate(connection.send, `window.suira.notes.open(${JSON.stringify(noteId)})`);
+    await sleep(600);
+    const revTarget = (await listTargets()).find(target => target.url.endsWith('/notes.html'));
+    const revConn = await connect(revTarget.webSocketDebuggerUrl);
+    try {
+      await evaluate(revConn.send, `(async()=>{
+        document.getElementById('note-pin').click();
+        await new Promise(r => setTimeout(r, 300));
+        return true;
+      })()`);
+      const bAfterUnpinA = await evaluate(connection.send, `window.suira.notes.get(${JSON.stringify(noteB)})`);
+      check('取消当前页置顶不会清除其他速记已保存的置顶状态或改写 updatedAt',
+        Boolean(bAfterUnpinA && bAfterUnpinA.pinned === true && bAfterUnpinA.updatedAt === bUpdatedBefore),
+        JSON.stringify({ bUpdatedBefore, bAfterUnpinA }));
+      const beforePin = await evaluate(revConn.send, `document.getElementById('note-pin').getAttribute('aria-pressed')`);
+      const afterPin = await evaluate(revConn.send, `(async()=>{
+        window.confirm = () => true;
+        document.getElementById('note-delete').click();
+        await new Promise(r => setTimeout(r, 400));
+        return { pressed: document.getElementById('note-pin').getAttribute('aria-pressed'), pinned: document.getElementById('note').dataset.pinned };
+      })()`);
+      check('删除未置顶页切到已置顶页后按钮同步为已置顶',
+        beforePin === 'false' && afterPin.pressed === 'true' && afterPin.pinned === 'true',
+        JSON.stringify({ beforePin, afterPin }));
+    } finally { revConn.ws.close(); }
+
     console.log('\n== 清理 ==');
-    const removed = await evaluate(connection.send, `window.suira.notes.remove(${JSON.stringify(noteId)})`);
+    const removed = await evaluate(connection.send, `window.suira.notes.remove(${JSON.stringify(noteB)})`);
     check('删除返回 ok', Boolean(removed && removed.ok), JSON.stringify(removed));
     await sleep(600);
     const after = await evaluate(connection.send, `window.suira.notes.list()`);
-    check('删除后列表里不再有这条', !(after || []).some((note) => note.id === noteId), JSON.stringify(after));
+    check('删除后列表里不再有这条', !(after || []).some((note) => note.id === noteB), JSON.stringify(after));
     const gone = await listTargets();
     check('删除后窗口已关闭',
       !(gone || []).some((target) => target.url.includes('notes.html')),

@@ -14,6 +14,22 @@
 .has-shared-selection > button[aria-pressed="true"], .has-shared-selection > button.is-active { background: transparent; border-color: transparent; box-shadow: none; }
 .has-shared-selection > .shared-selection { border-radius: 9px; }
 .nav.has-shared-selection > .shared-selection { border-radius: 11px; }
+.has-shared-hover { isolation: isolate; }
+.shared-hover {
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+  border-radius: var(--hover-radius, 7px);
+  background: var(--hover-fill, var(--surface-hover));
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-out);
+  will-change: transform, width, height, opacity;
+}
+.shared-hover.is-visible { opacity: 1; }
+.shared-hover.is-gliding {
+  transition: transform var(--dur-fast) var(--ease-out), width var(--dur-fast) var(--ease-out), height var(--dur-fast) var(--ease-out), opacity var(--dur-quick) var(--ease-out);
+}
+.has-shared-hover > :not(.shared-hover) { position: relative; z-index: 1; }
+.has-shared-hover.is-hover-active > button:hover,
+.has-shared-hover.is-hover-active > button:focus-visible { background: transparent !important; }
 .bar-filters { --selection-fill: var(--shelf-selected); --selection-edge: var(--shelf-highlight); --selection-light: var(--shelf-line); }
 [data-glass] { position: relative; }
 [data-glass]::after {

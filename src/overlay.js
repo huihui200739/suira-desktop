@@ -517,6 +517,7 @@ function showAction(message, type = '') {
 }
 
 function setTool(tool) {
+  if (!textEditor.hidden) confirmText();
   if (tool === 'select') {
     state.mode = 'select';
     state.tool = 'pen';
@@ -542,11 +543,83 @@ function setTool(tool) {
   renderAnnotations();
 }
 
+function measureCanvasText(str, fontSize) {
+  annotationCtx.save();
+  annotationCtx.font = `600 ${fontSize}px "Microsoft YaHei UI", sans-serif`;
+  const width = annotationCtx.measureText(String(str || '')).width;
+  annotationCtx.restore();
+  return width;
+}
+
+function syncTextEditorStyle() {
+  if (!textEditor) return;
+  const size = Math.max(14, (state.lineWidth || 4) * 4);
+  textEditor.style.setProperty('--text-editor-color', state.color);
+  textEditor.style.setProperty('--text-editor-size', `${size}px`);
+  if (!textEditor.hidden) autoGrowTextInput();
+}
+
+function autoGrowTextInput() {
+  textInput.style.height = 'auto';
+  const nextHeight = Math.max(22, Math.min(260, textInput.scrollHeight));
+  textInput.style.height = `${nextHeight}px`;
+  if (!textEditor.hidden && state.selection) {
+    const s = state.selection;
+    const minTop = Math.max(4, Math.floor(s.y));
+    const currentTop = parseFloat(textEditor.style.top) || minTop;
+    const neededBottom = currentTop + nextHeight + 6;
+    const selBottom = s.y + s.h;
+    if (neededBottom > selBottom && currentTop > minTop) {
+      const shiftedTop = Math.max(minTop, Math.floor(selBottom - nextHeight - 6));
+      textEditor.style.top = `${shiftedTop}px`;
+      if (state.textAnchor) state.textAnchor.y = shiftedTop + 2;
+    }
+  }
+}
+
+function openInlineTextEditor({ x, y, text = '', editingId = null, maxWidth = 0, color = state.color, lineWidth = state.lineWidth }) {
+  const s = state.selection || { x: 0, y: 0, w: metrics.width, h: metrics.height };
+  const maxAllowedInSel = Math.max(48, Math.floor(s.w - 8));
+  const minW = Math.min(120, maxAllowedInSel);
+  const availW = Math.max(minW, Math.floor((s.x + s.w) - x - 8));
+  const preferred = maxWidth ? Math.min(maxWidth, maxAllowedInSel) : Math.min(280, availW);
+  const boxWidth = clamp(Math.round(preferred), minW, Math.max(minW, Math.min(420, maxAllowedInSel, metrics.width - 24)));
+  const minLeft = Math.max(8, Math.floor(s.x));
+  const maxLeft = Math.max(minLeft, Math.min(metrics.width - boxWidth - 18, Math.floor(s.x + s.w - boxWidth - 8)));
+  const editorLeft = clamp(x - 4, minLeft, maxLeft);
+  const lineHeight = Math.ceil(Math.max(14, (lineWidth || 4) * 4) * 1.35);
+  const minTop = Math.max(4, Math.floor(s.y));
+  const maxTop = Math.max(minTop, Math.min(metrics.height - 64, Math.floor(s.y + s.h - lineHeight - 6)));
+  const editorTop = clamp(y - 2, minTop, maxTop);
+  state.editingTextId = editingId;
+  // Align committed canvas anchor with the actual placed editor box so edge edits never shift on confirm.
+  state.textAnchor = { x: editorLeft + 4, y: editorTop + 2 };
+  state.color = color;
+  state.lineWidth = lineWidth;
+  textEditor.hidden = false;
+  textEditor.style.width = `${boxWidth + 10}px`;
+  textEditor.style.left = `${editorLeft}px`;
+  textEditor.style.top = `${editorTop}px`;
+  textInput.style.width = `${boxWidth}px`;
+  textInput.value = text;
+  syncTextEditorStyle();
+  if (editingId) renderAnnotations();
+  textInput.focus();
+  if (text) textInput.select();
+}
+
 function setColor(color) {
+  const tokenKey = color.startsWith('drawing-') ? color : '';
   if (color.startsWith('drawing-')) color = themePaint(color);
   state.color = color;
   colorDot.style.background = color;
+  $$('[data-color]', colorPopover).forEach((btn) => {
+    const active = tokenKey ? btn.dataset.color === tokenKey : themePaint(btn.dataset.color) === color;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
   colorPopover.hidden = true;
+  syncTextEditorStyle();
   const selected = selectedAnnotation();
   if (selected && selected.color !== color) {
     pushUndoSnapshot();
@@ -560,6 +633,7 @@ function setColor(color) {
 function setLineWidth(width) {
   const next = clamp(Number(width) || 4, 2, 12);
   state.lineWidth = next;
+  syncTextEditorStyle();
   const selected = selectedAnnotation();
   if (selected && selected.width !== next) {
     pushUndoSnapshot();
@@ -822,7 +896,7 @@ function drawSpotlightLayer(ctx, items, boundsRect) {
 function drawSelectionIndicator(ctx) {
   const item = selectedAnnotation();
   if (!item || !OverlayTools) return;
-  const b = OverlayTools.annotationBounds(item);
+  const b = OverlayTools.annotationBounds(item, measureCanvasText);
   if (!b) return;
   ctx.save();
   ctx.strokeStyle = themePaint('overlay-select-ring');
@@ -980,11 +1054,19 @@ function drawAnnotation(item, ctx = annotationCtx) {
     ctx.textBaseline = 'middle';
     ctx.fillText(String(item.number), item.x, item.y + 0.5);
   } else if (item.type === 'text') {
-    const size = Math.max(14 * (item.unit || 1), item.width * 4);
+    if (state.editingTextId && item.id === state.editingTextId && !textEditor.hidden && ctx === annotationCtx) {
+      ctx.restore();
+      return;
+    }
+    const unit = item.unit || 1;
+    const size = Math.max(14 * unit, item.width * 4);
     ctx.font = `600 ${size}px "Microsoft YaHei UI", sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const lines = String(item.text || '').split('\n');
+    const wrapLimit = Number(item.maxWidth) > 0 ? Number(item.maxWidth) * unit : 0;
+    const lines = OverlayTools?.wrapTextLines
+      ? OverlayTools.wrapTextLines(item.text || '', wrapLimit, size, (s) => ctx.measureText(s).width)
+      : String(item.text || '').split('\n');
     lines.forEach((line, idx) => ctx.fillText(line, item.x, item.y + idx * size * 1.35));
   }
   ctx.restore();
@@ -1252,7 +1334,7 @@ function compositeSelection(options = {}) {
 
 function annotationIntersectsSelection(item) {
   const s = state.selection;
-  const box = OverlayTools ? OverlayTools.annotationBounds(item) : null;
+  const box = OverlayTools ? OverlayTools.annotationBounds(item, measureCanvasText) : null;
   if (!box) return false;
   return box.x + box.w >= s.x && box.y + box.h >= s.y && box.x <= s.x + s.w && box.y <= s.y + s.h;
 }
@@ -1277,6 +1359,7 @@ function dataUrlOfSelection(options) {
 }
 
 async function finish(action = 'copy') {
+  if (!textEditor.hidden) confirmText();
   let dataUrl = dataUrlOfSelection();
   if (!dataUrl) {
     showAction('请先拖拽选择一个区域', 'error');
@@ -1348,6 +1431,7 @@ function layoutOcrResult() {
   ocrResult.classList.toggle('is-stacked', width < 600);
 }
 async function startOcr() {
+  if (!textEditor.hidden) confirmText();
   const dataUrl = dataUrlOfSelection();
   if (!dataUrl) { showAction('请先拖拽选择一个区域', 'error'); return null; }
   ocrText.value = '';ocrResult.dataset.qrUrl='';
@@ -1435,9 +1519,10 @@ function beginDrag(event) {
   // 否则会静默清空已有选区与全部标注。
   if (event.target.closest('.tool-dock, .tool-options, .beautify-popover, .capture-hint, .text-editor, .color-popover, .ocr-result, .original-viewer, .loading-state')) return;
   if (event.target.closest('.handle')) return;
+  if (!textEditor.hidden) confirmText();
   const p = point(event);
   if (hasSelection() && state.mode === 'select' && OverlayTools) {
-    const hit = OverlayTools.hitTestAnnotations(state.annotations, p);
+    const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 8, measureCanvasText);
     if (hit) {
       state.selectedAnnotationId = hit.id;
       state.drawing = {
@@ -1510,14 +1595,29 @@ function startAnnotation(event, p) {
   if (!state.selection) return;
   const s = state.selection;
   if (state.tool === 'text') {
+    if (!textEditor.hidden) {
+      confirmText();
+    }
+    if (OverlayTools) {
+      const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 8, measureCanvasText);
+      if (hit && hit.type === 'text') {
+        state.selectedAnnotationId = hit.id;
+        state.drawing = {
+          type: 'move-annotation',
+          id: hit.id,
+          start: p,
+          prev: p,
+          moved: false,
+          snapshot: { annotations: cloneAnnotations(), steps: state.steps }
+        };
+        root.style.cursor = 'grabbing';
+        renderAnnotations();
+        syncToolOptions();
+        return;
+      }
+    }
     if (p.x < s.x || p.x > s.x + s.w || p.y < s.y || p.y > s.y + s.h) return;
-    state.editingTextId = null;
-    state.textAnchor = p;
-    textEditor.hidden = false;
-    textEditor.style.left = `${clamp(p.x, 8, metrics.width - 270)}px`;
-    textEditor.style.top = `${clamp(p.y, 8, metrics.height - 120)}px`;
-    textInput.value = '';
-    textInput.focus();
+    openInlineTextEditor({ x: p.x, y: p.y });
     return;
   }
   if (p.x < s.x || p.x > s.x + s.w || p.y < s.y || p.y > s.y + s.h) return;
@@ -1687,30 +1787,36 @@ function endAnnotation() {
 
 function confirmText() {
   const text = textInput.value.trim();
+  const maxWidth = Math.max(48, Math.round(textInput.clientWidth || parseFloat(textInput.style.width) || 260));
   if (state.editingTextId) {
     const target = state.annotations.find((item) => item.id === state.editingTextId);
     if (target) {
-      if (text && text !== target.text) {
+      const nextX = state.textAnchor ? state.textAnchor.x : target.x;
+      const nextY = state.textAnchor ? state.textAnchor.y : target.y;
+      if (text && (text !== target.text || maxWidth !== target.maxWidth || state.color !== target.color || state.lineWidth !== target.width || nextX !== target.x || nextY !== target.y)) {
         pushUndoSnapshot();
         target.text = text;
-        renderAnnotations();
-        updateBeautifyPreview();
+        target.x = nextX;
+        target.y = nextY;
+        target.maxWidth = maxWidth;
+        target.color = state.color;
+        target.width = state.lineWidth;
       } else if (!text) {
         pushUndoSnapshot();
         state.annotations = state.annotations.filter((item) => item.id !== state.editingTextId);
         state.selectedAnnotationId = null;
-        renderAnnotations();
         syncToolOptions();
-        updateBeautifyPreview();
       }
     }
   } else if (text && state.textAnchor) {
-    addAnnotation({ type: 'text', x: state.textAnchor.x, y: state.textAnchor.y, text, color: state.color, width: state.lineWidth });
+    addAnnotation({ type: 'text', x: state.textAnchor.x, y: state.textAnchor.y, text, maxWidth, color: state.color, width: state.lineWidth });
   }
   textEditor.hidden = true;
   state.textAnchor = null;
   state.editingTextId = null;
   textInput.blur();
+  renderAnnotations();
+  updateBeautifyPreview();
 }
 
 function setupEvents() {
@@ -1756,17 +1862,18 @@ function setupEvents() {
   root.addEventListener('dblclick', (event) => {
     if (event.target.closest('.tool-dock, .tool-options, .beautify-popover, .text-editor, .ocr-result, .original-viewer')) return;
     if (!hasSelection() || !OverlayTools) return;
-    const hit = OverlayTools.hitTestAnnotations(state.annotations, point(event));
+    const hit = OverlayTools.hitTestAnnotations(state.annotations, point(event), 8, measureCanvasText);
     if (hit && hit.type === 'text') {
       state.selectedAnnotationId = hit.id;
-      state.editingTextId = hit.id;
-      state.textAnchor = { x: hit.x, y: hit.y };
-      textEditor.hidden = false;
-      textEditor.style.left = `${clamp(hit.x, 8, metrics.width - 270)}px`;
-      textEditor.style.top = `${clamp(hit.y, 8, metrics.height - 120)}px`;
-      textInput.value = hit.text || '';
-      textInput.focus();
-      textInput.select();
+      openInlineTextEditor({
+        x: hit.x,
+        y: hit.y,
+        text: hit.text || '',
+        editingId: hit.id,
+        maxWidth: hit.maxWidth || 260,
+        color: hit.color || state.color,
+        lineWidth: hit.width || state.lineWidth
+      });
     }
   });
 
@@ -1864,9 +1971,11 @@ function setupEvents() {
     button.removeAttribute('title');
   });
   $$('[data-color]', colorPopover).forEach((button, index) => {
+    const label = button.getAttribute('aria-label') || '';
     button.dataset.colorKey = String(index + 1);
-    button.textContent = String(index + 1);
-    button.setAttribute('aria-label', `${button.getAttribute('aria-label')} (${index + 1})`);
+    button.textContent = '';
+    button.dataset.hint = `${label} (${index + 1})`;
+    button.setAttribute('aria-label', `${label} (${index + 1})`);
   });
 
   $$('.tool-button[data-tool]').forEach((button) => {
@@ -2020,11 +2129,19 @@ function setupEvents() {
   $('#text-cancel').addEventListener('click', () => {
     textEditor.hidden = true;
     state.textAnchor = null;
+    state.editingTextId = null;
+    renderAnnotations();
   });
+  textInput.addEventListener('input', autoGrowTextInput);
   textInput.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
       textEditor.hidden = true;
       state.textAnchor = null;
+      state.editingTextId = null;
+      renderAnnotations();
     } else if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       confirmText();

@@ -48,7 +48,7 @@
       status.textContent = message;
       onStatus?.(message, error);
     };
-    let actions=[],revision=0,busy=false,returnFocus=null,destroyed=false,openedByShortcut=false;
+    let actions=[],revision=0,busy=false,returnFocus=null,destroyed=false,openedByShortcut=false,lastDirectKey='',lastListKey='';
     function available(node){if(!node?.isConnected||!node.getClientRects().length||node.closest('[hidden],[inert],[aria-hidden="true"]'))return false;const style=getComputedStyle(node);return style.visibility!=='hidden'&&style.visibility!=='collapse';}
     function syncCompact(){
       const compact=menuOnly && !openedByShortcut && actions.length<=5 && !search.value;
@@ -120,10 +120,20 @@
       return b;
     }
     function render(){
-      if (!menuOnly) direct.replaceChildren(...actions.slice(0,3).map((action,i)=>button(action,i,{withIcon:false})));
+      const directItems=actions.slice(0,3);
+      const directKey=directItems.map(a=>`${a.id}:${a.label}:${a.hint||''}`).join('|');
+      if (!menuOnly && directKey!==lastDirectKey) {
+        lastDirectKey=directKey;
+        direct.replaceChildren(...directItems.map((action,i)=>button(action,i,{withIcon:false})));
+      }
       const q=search.value.trim().toLowerCase();
       const filtered=actions.map((action,i)=>({action,i})).filter(({action})=>!q||(action.label+' '+(action.hint||'')).toLowerCase().includes(q));
-      list.replaceChildren(...filtered.map(({action,i})=>button(action,i,{withIcon:true})));
+      const listKey=filtered.map(({action,i})=>`${i}:${action.id}:${action.label}:${action.hint||''}`).join('|');
+      if (listKey!==lastListKey) {
+        lastListKey=listKey;
+        list.replaceChildren(...filtered.map(({action,i})=>button(action,i,{withIcon:true})));
+        window.SuiraUI?.attachHoverGroup?.(list, 'button');
+      }
       more.hidden=actions.length===0 && (!menuOnly || !host.dataset.itemId);
       if (more.open && menu.matches(':popover-open')) { syncCompact(); positionMenu(); }
     }

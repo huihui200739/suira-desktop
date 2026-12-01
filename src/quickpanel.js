@@ -1162,7 +1162,10 @@ function installEvents() {
   window.addEventListener('resize', () => { cancelKeyDrag(); positionBindingEditor(); });
   $('#panel-body').addEventListener('scroll', positionBindingEditor, true);
   const input = $('#search');
-  input.addEventListener('input', (event) => updateSearch(event.target.value));
+  input.addEventListener('input', (event) => {
+    if (event.target.value) closeRecentContext(false);
+    updateSearch(event.target.value);
+  });
   input.addEventListener('compositionstart', () => { state.composing = true; });
   input.addEventListener('compositionend', () => { state.composing = false; });
   input.addEventListener('keydown', (event) => {

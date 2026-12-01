@@ -94,7 +94,7 @@ const tokens = [
   /--violet-9:\s*#6e56cf/i,
   /--text-1:\s*12px/,
   /Segoe UI/,
-  /--radius-panel:\s*24px/,
+  /--radius-panel:\s*12px/,
   /--gap:\s*var\(--space-2\)/,
   /--space-2:\s*8px/
 ];

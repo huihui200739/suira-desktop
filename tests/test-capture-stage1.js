@@ -154,6 +154,15 @@ function makeValidPngBuffer(w = 4, h = 4) {
   assert.equal(tools.hitTestAnnotations(items, { x: 604, y: 122 })?.id, 7);
   assert.equal(tools.hitTestAnnotations(items, { x: 620, y: 210 })?.id, 8);
 
+  // Wrapped text lines & multiline bounds
+  const wrappedCjk = tools.wrapTextLines('这是一段很长的中文自动换行测试文本', 110, 18);
+  assert.ok(wrappedCjk.length >= 2, 'Long CJK text wraps within maxWidth');
+  const wrappedEn = tools.wrapTextLines('hello world wrap nicely', 100, 18);
+  assert.ok(wrappedEn.length >= 2 && wrappedEn[0].startsWith('hello'), 'English text wraps on word boundary');
+  const wrappedItem = { id: 9, type: 'text', x: 50, y: 50, text: '这是一段很长的中文自动换行测试文本', maxWidth: 110, width: 4 };
+  const wrappedBox = tools.annotationBounds(wrappedItem);
+  assert.ok(wrappedBox.w <= 110 && wrappedBox.h > 40, 'Wrapped text bounds reflect wrapped width and multi-line height');
+
   const cloned = tools.cloneAnnotation(items[5]);
   tools.translateAnnotation(cloned, 25, -10);
   assert.deepEqual(cloned.from, { x: 425, y: 330 });

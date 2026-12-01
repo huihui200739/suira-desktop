@@ -53,7 +53,7 @@ const js = fs.readFileSync(path.join(ROOT, 'src', 'notes.js'), 'utf8');
 check('HTML 引用 notes.css', html.includes('href="notes.css"'));
 check('HTML 引用 notes.js', html.includes('src="notes.js"'));
 check('HTML 引用共享主题层 theme.css', html.includes('href="theme.css"'));
-check('速记恢复圆角白色画布与透明窗口底', /\.note\s*\{[^}]*border-radius:\s*22px/.test(css) && /html,body\s*\{[^}]*background:\s*transparent/.test(css));
+check('速记恢复圆角白色画布与透明窗口底', /\.note\s*\{[^}]*border-radius:\s*12px/.test(css) && /html,body\s*\{[^}]*background:\s*transparent/.test(css));
 check('页面不引用任何网络资源', !/https?:\/\//i.test(html + css + js));
 check('渲染层不使用网络 API', !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(js));
 check('渲染层不用 eval / new Function', !/\beval\s*\(|new\s+Function\s*\(/.test(js));
@@ -244,6 +244,8 @@ const PROBE = `
     document.getElementById('note-attach').click();
     await sleep(110);
     document.getElementById('note-ledger').click();
+    var ledgerBox = document.getElementById('note-ledger-dialog');
+    output.ledgerNoOverflow = ledgerBox.scrollWidth <= ledgerBox.clientWidth;
     document.querySelector('#note-ledger-form [name=amount]').value = '12.50';
     document.getElementById('note-ledger-form').requestSubmit();
     document.getElementById('note-close').click();
@@ -613,8 +615,8 @@ async function runScenario(send, scenario, width, height) {
     const toolbar = await runScenario(browser.send, 'toolbar', 760, 550);
     check('四个文字格式都写入所选正文', ['strong','em','u','s'].every(tag => toolbar.markup?.includes('<'+tag+'>')), JSON.stringify(toolbar));
     check('大标题、小标题、正文与项目符号可切换', toolbar.large && toolbar.small && toolbar.paragraph && toolbar.bullets);
-    check('关窗补保存后重开仍有已勾选清单、附件和账目', toolbar.reopened?.checked && toolbar.reopened?.attachment === '发票.pdf'
-      && toolbar.reopened?.text.includes('支出 ¥12.50') && toolbar.reopened?.hidden === 1, JSON.stringify({saved:toolbar.savedToolbar,reopened:toolbar.reopened}));
+    check('关窗补保存后重开仍有已勾选清单、附件和账目', toolbar.ledgerNoOverflow === true && toolbar.reopened?.checked && toolbar.reopened?.attachment === '发票.pdf'
+      && toolbar.reopened?.text.includes('支出 ¥12.50') && toolbar.reopened?.hidden === 1, JSON.stringify({ledgerNoOverflow:toolbar.ledgerNoOverflow,saved:toolbar.savedToolbar,reopened:toolbar.reopened}));
 
     console.log('\n== 失败路径 ==');
     const pinError = await runScenario(browser.send, 'pinerror', 380, 460);

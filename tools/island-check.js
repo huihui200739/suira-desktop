@@ -84,7 +84,7 @@ const tokens = [
   /--blue-9:\s*#0090ff/i,
   /--text-1:\s*12px/i,
   /Segoe UI/,
-  /--radius-panel:\s*24px/,
+  /--radius-panel:\s*12px/,
   /--gap:\s*var\(--space-2\)/,
   /--space-2:\s*8px/
 ];

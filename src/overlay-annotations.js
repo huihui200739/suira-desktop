@@ -89,7 +89,44 @@
     return stack;
   }
 
-  function annotationBounds(item) {
+  function estimateTextWidth(str, fontSize) {
+    let units = 0;
+    for (const ch of String(str || '')) units += ch.charCodeAt(0) > 255 ? 1 : 0.58;
+    return units * fontSize;
+  }
+
+  function wrapTextLines(text, maxWidth, fontSize = 18, measureFn = null) {
+    const rawLines = String(text || '').split(/\r?\n/);
+    const limit = Number(maxWidth);
+    if (!Number.isFinite(limit) || limit <= 0) return rawLines;
+    const measure = typeof measureFn === 'function' ? measureFn : (s) => estimateTextWidth(s, fontSize);
+    const out = [];
+    for (const raw of rawLines) {
+      if (!raw) { out.push(''); continue; }
+      let line = '';
+      let lastBreak = -1;
+      for (const ch of raw) {
+        const next = line + ch;
+        if (measure(next) > limit && line.length > 0) {
+          if (lastBreak > 0 && ch !== ' ' && /\S/.test(ch)) {
+            out.push(line.slice(0, lastBreak).trimEnd());
+            line = line.slice(lastBreak + 1) + ch;
+          } else {
+            out.push(line.trimEnd());
+            line = ch === ' ' ? '' : ch;
+          }
+          lastBreak = line.lastIndexOf(' ');
+        } else {
+          line = next;
+          if (ch === ' ') lastBreak = line.length - 1;
+        }
+      }
+      if (line.length > 0) out.push(line);
+    }
+    return out.length ? out : [''];
+  }
+
+  function annotationBounds(item, measureFn = null) {
     if (!item) return null;
     if (item.type === 'pen' || item.type === 'highlighter') {
       if (!item.points?.length) return null;
@@ -118,13 +155,11 @@
     if (item.type === 'text') {
       const unit = item.unit || 1;
       const fontSize = Math.max(14 * unit, (item.width || 4) * 4);
-      const lines = String(item.text || '').split('\n');
-      const maxChars = Math.max(1, ...lines.map((line) => {
-        let units = 0;
-        for (const ch of line) units += ch.charCodeAt(0) > 255 ? 1 : 0.6;
-        return units;
-      }));
-      const width = Math.max(28 * unit, Math.ceil(maxChars * fontSize));
+      const wrapLimit = Number(item.maxWidth) > 0 ? Number(item.maxWidth) * unit : 0;
+      const measure = typeof measureFn === 'function' ? (str) => measureFn(str, fontSize) : (str) => estimateTextWidth(str, fontSize);
+      const lines = wrapTextLines(item.text || '', wrapLimit, fontSize, measure);
+      const measuredMax = Math.max(28 * unit, ...lines.map((line) => Math.ceil(measure(line))));
+      const width = wrapLimit > 0 ? Math.min(Math.max(measuredMax, 28 * unit), Math.ceil(wrapLimit)) : measuredMax;
       const height = Math.max(fontSize * 1.35, lines.length * fontSize * 1.35);
       return { x: item.x, y: item.y, w: width, h: height };
     }
@@ -142,7 +177,7 @@
     return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
   }
 
-  function hitTestSingle(item, p, tolerance = 8) {
+  function hitTestSingle(item, p, tolerance = 8, measureFn = null) {
     if (!item || !p) return false;
     if (item.type === 'pen' || item.type === 'highlighter') {
       const pts = item.points || [];
@@ -162,7 +197,7 @@
       return Math.hypot(p.x - item.x, p.y - item.y) <= r;
     }
     if (item.type === 'rect') {
-      const b = annotationBounds(item);
+      const b = annotationBounds(item, measureFn);
       const hit = Math.max(tolerance, (item.width || 4) / 2 + 4);
       const inOuter = p.x >= b.x - hit && p.x <= b.x + b.w + hit && p.y >= b.y - hit && p.y <= b.y + b.h + hit;
       if (!inOuter) return false;
@@ -171,7 +206,7 @@
       return !inInner;
     }
     if (item.type === 'ellipse') {
-      const b = annotationBounds(item);
+      const b = annotationBounds(item, measureFn);
       const rx = b.w / 2, ry = b.h / 2;
       if (rx < 1 || ry < 1) return false;
       const cx = b.x + rx, cy = b.y + ry;
@@ -182,15 +217,15 @@
       const nxInner = (p.x - cx) / (rx - hit), nyInner = (p.y - cy) / (ry - hit);
       return nxInner * nxInner + nyInner * nyInner >= 1;
     }
-    const b = annotationBounds(item);
+    const b = annotationBounds(item, measureFn);
     if (!b) return false;
     return p.x >= b.x - 4 && p.x <= b.x + b.w + 4 && p.y >= b.y - 4 && p.y <= b.y + b.h + 4;
   }
 
-  function hitTestAnnotations(annotations, p, tolerance = 8) {
+  function hitTestAnnotations(annotations, p, tolerance = 8, measureFn = null) {
     if (!Array.isArray(annotations)) return null;
     for (let i = annotations.length - 1; i >= 0; i -= 1) {
-      if (hitTestSingle(annotations[i], p, tolerance)) return annotations[i];
+      if (hitTestSingle(annotations[i], p, tolerance, measureFn)) return annotations[i];
     }
     return null;
   }
@@ -287,6 +322,7 @@
 
   const api = {
     buildSnapStack,
+    wrapTextLines,
     annotationBounds,
     hitTestSingle,
     hitTestAnnotations,

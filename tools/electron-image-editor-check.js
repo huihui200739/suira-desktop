@@ -53,7 +53,7 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   assert.ok(derived);
   assert.equal((await main.evaluate(`window.suira.imageEditor.open({itemId:${JSON.stringify(output.item.id)}})`)).ok,true);
   const pages=await(await fetch(`http://127.0.0.1:${port}/json/list`)).json();assert.equal(pages.filter(t=>t.url.includes('mode=image-editor')).length,2);
-  assert.equal(await main.evaluate('window.suira.capture.getData()'),null);
+  const captureCheck=await main.evaluate('window.suira.capture.getData()');assert.ok(captureCheck===null||captureCheck?.code==='IPC_FORBIDDEN',JSON.stringify(captureCheck));
   assert.equal((await main.evaluate(`window.suira.imageEditor.open({filePath:${JSON.stringify(path.join(tmp,'missing.png'))}})`)).ok,false);
   assert.deepEqual(fs.readFileSync(source),original);
   console.log('PASS 历史图片进入编辑、新窗口保留已有标注、不调用桌面截图、缺失图片报错、原图未修改');

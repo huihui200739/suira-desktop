@@ -59,9 +59,10 @@
   window.SuiraEditorUI = {
     report,
     layout(image) {
-      const top = compact ? 44 : 62;
-      const availableHeight = Math.max(1, innerHeight - top - (compact ? 68 : 112));
-      const availableWidth = Math.max(1, innerWidth - (compact ? 32 : 56));
+      const top = compact ? 6 : 62;
+      const bottomReserve = compact ? 58 : 112;
+      const availableHeight = Math.max(1, innerHeight - top - bottomReserve);
+      const availableWidth = Math.max(1, innerWidth - (compact ? 16 : 56));
       const scale = Math.min(Math.max(1,160/Math.max(image.width,image.height)),availableWidth/image.width,availableHeight/image.height);
       const width = Math.max(1,Math.round(image.width*scale)),height = Math.max(1,Math.round(image.height*scale));
       Object.assign(document.getElementById('capture-root').style,{left:`${(innerWidth-width)/2}px`,top:`${top+(availableHeight-height)/2}px`,width:`${width}px`,height:`${height}px`});

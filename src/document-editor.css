@@ -1,8 +1,36 @@
 /* The three panes come from the Windows port. Adapt the surrounding Electron window here. */
 .tool-window[data-tool="markdown"] #page-markdown { padding:0; }
 .liquid-ui.tool-window[data-tool="markdown"] .app-shell { grid-template-rows:34px minmax(0,1fr); }
-.tool-window[data-tool="markdown"] .titlebar { background:var(--md-side); backdrop-filter:none; padding-inline:14px 8px; box-shadow:none; }
+.tool-window[data-tool="markdown"] .titlebar { background:var(--md-side); backdrop-filter:none; padding-inline:14px 8px; box-shadow:none; gap:8px; }
+.tool-window[data-tool="markdown"] .titlebar #md-panes {
+  -webkit-app-region:no-drag;
+  width:26px; height:26px; flex:none; margin-inline-start:6px;
+  display:grid; place-items:center; border:0; border-radius:6px;
+  background:transparent; color:var(--md-muted); cursor:pointer;
+  transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.tool-window[data-tool="markdown"] .titlebar #md-panes:hover { background:var(--md-hover); color:var(--md-text); }
+.tool-window[data-tool="markdown"] .titlebar #md-panes[aria-pressed="true"] { background:var(--md-selected); color:var(--md-text); }
+.tool-window[data-tool="markdown"] .titlebar #md-panes svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
 .tool-window[data-tool="markdown"] .titlebar .window-actions { margin-inline-start:auto; }
+.mia-location-count { margin-inline-start:auto; font-size:11.5px; color:var(--mia-muted); font-variant-numeric:tabular-nums; }
+.mia-compact-locations {
+  display:none; flex:none; align-items:center; gap:4px;
+  padding:2px 10px 8px; overflow-x:auto; scrollbar-width:none;
+  border-bottom:1px solid var(--mia-line);
+}
+.mia-compact-locations::-webkit-scrollbar { display:none; }
+.mia-shell.mia-hide-library .mia-compact-locations { display:flex; }
+@media (max-width: 540px) {
+  .mia-shell.mia-notes-only .mia-compact-locations { display:flex; }
+}
+.mia-compact-loc {
+  flex:none; height:24px; padding:0 9px; border:0; border-radius:6px;
+  background:transparent; color:var(--mia-muted); font:inherit; font-size:12px; cursor:pointer;
+  white-space:nowrap; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.mia-compact-loc:hover { background:var(--mia-hover); color:var(--mia-ink); }
+.mia-compact-loc[aria-pressed="true"] { background:var(--mia-selected); color:var(--mia-ink); font-weight:600; }
 .tool-window[data-tool="markdown"] .titlebar .tool-kind { width:22px; height:22px; }
 .liquid-ui.tool-window[data-tool="markdown"] .glass-window>.glass-scene { background:var(--md-page)!important; box-shadow:none; }
 .tool-window[data-tool="markdown"] .mia-shell {

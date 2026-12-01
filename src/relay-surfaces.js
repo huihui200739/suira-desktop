@@ -63,6 +63,7 @@
   if (!mounts.length) return;
   let refreshTimer;const refresh=()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{mounts.forEach(instance=>instance.refresh());dateRefresh();},100);};
   document.addEventListener('input',refresh);
-  new MutationObserver(records=>{if(records.some(record=>!record.target.closest?.('.action-strip')&&!record.target.parentElement?.closest('.action-strip')))refresh();}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-selected']});
+  const ignoreMutation=node=>{const el=node?.nodeType===1?node:node?.parentElement;return Boolean(el?.closest?.('.action-strip,.surface-hint,.tool-tooltip,.magnifier,.shared-hover,.shared-selection'));};
+  new MutationObserver(records=>{if(records.some(record=>!ignoreMutation(record.target)))refresh();}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-selected']});
   window.addEventListener('beforeunload',()=>mounts.forEach(instance=>instance.destroy()));
 })();

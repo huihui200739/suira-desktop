@@ -107,10 +107,18 @@ function syncActiveMeta(note) {
   $('#note-meta-pin').hidden = !state.pinned;
 }
 
-function renderNote(note) {
+function applyPinnedUi(pinned) {
+  state.pinned = Boolean(pinned);
+  $('#note').dataset.pinned = String(state.pinned);
+  $('#note-pin').setAttribute('aria-pressed', String(state.pinned));
+  $('#note-pin').setAttribute('title', state.pinned ? '取消窗口置顶' : '置顶速记窗口');
+  $('#note-meta-pin').hidden = !state.pinned;
+}
+
+function renderNote(note, { windowPinned } = {}) {
   if (!note) return;
   state.id = note.id;
-  state.pinned = Boolean(note.pinned);
+  const resolvedPinned = typeof windowPinned === 'boolean' ? windowPinned : Boolean(note.pinned);
   document.title = `随序 ${note.title || '速记'}`;
   $('#note-title').textContent = note.text || note.customTitle ? (note.title || '速记') : '随序速记';
   $('#note-page-title').value = note.customTitle || '';
@@ -125,10 +133,8 @@ function renderNote(note) {
   }
   renderCount(editor.text());
   renderFormats();
-  $('#note').dataset.pinned = String(state.pinned);
   $('#note').dataset.state = 'ready';
-  $('#note-pin').setAttribute('aria-pressed', String(state.pinned));
-  $('#note-pin').setAttribute('title',state.pinned?'取消置顶':'钉在桌面上');
+  applyPinnedUi(resolvedPinned);
   syncActiveMeta(note);
 }
 
@@ -264,7 +270,7 @@ async function boot() {
     }
     return true;
   }
-  async function switchToNote(noteOrId, { focus = true, token = ++switchRevision, autoIndex = false } = {}) {
+  async function switchToNote(noteOrId, { focus = true, token = ++switchRevision, autoIndex = false, windowPinned } = {}) {
     const fromId = state.id;
     const versionBefore = editVersion;
     const targetId = typeof noteOrId === 'string' ? noteOrId : noteOrId?.id;
@@ -302,7 +308,7 @@ async function boot() {
     clearTimeout(saveTimer);
     state.dirty = false;
     titleDirty = bodyDirty = false;
-    renderNote(note);
+    renderNote(note, { windowPinned });
     setSaved('已保存');
     showError('');
     if (autoIndex && innerWidth >= 620) {
@@ -337,7 +343,7 @@ async function boot() {
             return;
           }
         }
-        await switchToNote(result.note || targetId, { token });
+        await switchToNote(result.note || targetId, { token, windowPinned: result.windowPinned });
       } else {
         editor.focusEnd();
       }
@@ -368,11 +374,9 @@ async function boot() {
     try {
       const result = await window.suira.notes.togglePin(state.id);
       if (!result || result.ok === false) throw new Error((result && result.error) || '切换失败');
-      state.pinned = Boolean(result.note && result.note.pinned);
-      $('#note').dataset.pinned = String(state.pinned);
-      $('#note-pin').setAttribute('aria-pressed', String(state.pinned));
-      $('#note-pin').setAttribute('title',state.pinned?'取消置顶':'钉在桌面上');
-      $('#note-meta-pin').hidden = !state.pinned;
+      const nextPinned = typeof result.windowPinned === 'boolean' ? result.windowPinned : Boolean(result.note && result.note.pinned);
+      if (result.note && state.source?.id === result.note.id) state.source = { ...state.source, pinned: Boolean(result.note.pinned) };
+      applyPinnedUi(nextPinned);
     } catch (error) {
       showError(error.message || '切换失败');
     }
@@ -395,7 +399,7 @@ async function boot() {
             return;
           }
         }
-        await switchToNote(created, { token });
+        await switchToNote(created, { token, windowPinned: result.windowPinned });
       }
     } catch (error) {
       showError(error.message || '新建失败');
@@ -415,7 +419,7 @@ async function boot() {
       state.dirty = false;
       titleDirty = bodyDirty = false;
       if (result.nextNote || result.nextId) {
-        await switchToNote(result.nextNote || result.nextId, { token });
+        await switchToNote(result.nextNote || result.nextId, { token, windowPinned: result.windowPinned });
       } else {
         await window.suira.notes.hideWindow();
       }
@@ -439,7 +443,7 @@ async function boot() {
       }
     }
     try {
-      await switchToNote(id, { token, autoIndex: !fromId });
+      await switchToNote(id, { token, autoIndex: !fromId, windowPinned: payload.windowPinned });
     } catch (error) {
       showError(error.message || '读取速记失败');
     }
@@ -448,14 +452,16 @@ async function boot() {
   // 别的窗口改了同一条时同步过来，但不打断正在输入的光标
   window.suira.notes.onChanged((notes) => {
     if (!state.id) return;
-    const mine = (notes || []).find((note) => note.id === state.id);
+    const allNotes = notes || [];
+    const mine = allNotes.find((note) => note.id === state.id);
     if (!mine) return;
-    state.pinned = Boolean(mine.pinned);
-    $('#note').dataset.pinned = String(state.pinned);
-    $('#note-pin').setAttribute('aria-pressed', String(state.pinned));
-    $('#note-pin').setAttribute('title',state.pinned?'取消置顶':'钉在桌面上');
-    if (!state.dirty && !saveInFlight && (mine.text !== state.source?.text || mine.richText !== state.source?.richText || mine.customTitle !== state.source?.customTitle)) renderNote(mine);
-    if (!$('#note-index').hidden) { indexNotes = notes || []; renderIndex(); }
+    const prevNotePinned = Boolean(state.source?.pinned);
+    if (Boolean(mine.pinned) !== prevNotePinned) {
+      if (state.source?.id === mine.id) state.source = { ...state.source, pinned: Boolean(mine.pinned) };
+      applyPinnedUi(Boolean(mine.pinned));
+    }
+    if (!state.dirty && !saveInFlight && (mine.text !== state.source?.text || mine.richText !== state.source?.richText || mine.customTitle !== state.source?.customTitle)) renderNote(mine, { windowPinned: state.pinned });
+    if (!$('#note-index').hidden) { indexNotes = allNotes; renderIndex(); }
   });
 }
 
@@ -488,7 +494,7 @@ function renderIndex() {
     const preview = (note.customTitle ? text : text.split(/\r?\n/).slice(1).join(' ')).trim();
     const tone = noteToneIndex(note.id);
     const metaLabel = text.length ? `${text.length} 字` : '空白';
-    return `<button type="button" data-id="${escapeHtml(note.id)}" data-tone="${tone}" aria-current="${note.id === state.id}">
+    return `<button type="button" data-id="${escapeHtml(note.id)}" data-tone="${tone}" data-pinned="${Boolean(note.pinned)}" aria-current="${note.id === state.id}">
       <div class="note-page-top">
         <span class="note-page-pill">第 ${page} 页${note.pinned ? ' · 置顶' : ''}</span>
         <span class="note-page-chars">${escapeHtml(metaLabel)}</span>

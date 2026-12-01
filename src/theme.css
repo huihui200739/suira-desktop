@@ -149,7 +149,7 @@
   --edge-danger: var(--danger);
 
   /* 形状：嵌套处用同心圆角（内层 = 外层 − 间距） */
-  --radius-panel: 24px;
+  --radius-panel: 12px;
   --radius-card: 12px;
   --radius-inner: 8px;
   --radius-sm: 6px;

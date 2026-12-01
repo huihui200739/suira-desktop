@@ -25,17 +25,13 @@ html.notes-window {
   --note-line: var(--writing-line);
   --note-tint: var(--writing-hover);
   --note-accent: var(--writing-focus);
-  --note-tone: var(--note-accent-0);
-  --note-tone-soft: var(--note-accent-0-soft);
+  --note-tone: var(--writing-ink);
+  --note-tone-soft: var(--writing-hover);
   display:flex; position:relative; isolation:isolate; height:100%; overflow:hidden;
-  border:1px solid var(--note-line); border-radius:22px;
+  border:1px solid var(--note-line); border-radius:12px;
   background:var(--note-paper); color:var(--note-ink);
 }
-.note[data-tone="0"], .note-pages button[data-tone="0"] { --note-tone:var(--note-accent-0); --note-tone-soft:var(--note-accent-0-soft); }
-.note[data-tone="1"], .note-pages button[data-tone="1"] { --note-tone:var(--note-accent-1); --note-tone-soft:var(--note-accent-1-soft); }
-.note[data-tone="2"], .note-pages button[data-tone="2"] { --note-tone:var(--note-accent-2); --note-tone-soft:var(--note-accent-2-soft); }
-.note[data-tone="3"], .note-pages button[data-tone="3"] { --note-tone:var(--note-accent-3); --note-tone-soft:var(--note-accent-3-soft); }
-.note[data-tone="4"], .note-pages button[data-tone="4"] { --note-tone:var(--note-accent-4); --note-tone-soft:var(--note-accent-4-soft); }
+.note[data-tone], .note-pages button[data-tone] { --note-tone:var(--writing-ink); --note-tone-soft:var(--writing-hover); }
 .note :where(button,input,textarea) { font-family:inherit; }
 .note button { border:0; background:transparent; cursor:pointer; }
 .note-page {
@@ -58,17 +54,18 @@ html.notes-window {
 .note-tools-sep { width:1px; height:16px; margin:0 4px; background:var(--note-line); }
 .note .note-tools > button, .note .note-tools .action-strip > .action-strip-more > summary, .note-foot button { display:grid; place-items:center; padding:0 6px; min-width:28px; height:30px; border-radius:7px; color:var(--note-muted); }
 .note .note-tools > button:hover,.note .note-tools > button[aria-pressed="true"],.note .note-tools .action-strip > .action-strip-more > summary:hover,.note .note-tools .action-strip > .action-strip-more[open] > summary,.note-foot button:hover { background:var(--note-tint); color:var(--note-ink); }
-.note .note-tools #note-pin[aria-pressed="true"] { color:var(--note-tone); background:var(--note-tone-soft); }
+.note .note-tools #note-pin[aria-pressed="true"] { color:var(--action-amber); background:var(--amber-3); }
 .note .note-tools .note-delete-btn:hover { background:var(--danger-soft); color:var(--danger); }
 .note :is(button,input,summary):focus-visible { outline:2px solid var(--note-accent); outline-offset:-2px; }
 
 /* Editor canvas with subtle stationery page identity */
 .note-writing { grid-area:writing; min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px; padding:18px var(--note-inset) 12px; }
 .note-page-meta { display:flex; align-items:center; gap:8px; flex:none; font-size:12px; color:var(--note-muted); }
-.note-meta-dot { width:8px; height:8px; border-radius:50%; background:var(--note-tone); flex:none; }
-.note-meta-page { padding:1px 7px; border-radius:999px; background:var(--note-tone-soft); color:var(--note-tone); font-weight:600; font-size:12px; }
-.note-meta-time { color:var(--note-muted); font-size:12px; }
-.note-meta-pin { padding:1px 7px; border-radius:999px; background:var(--note-side); border:1px solid var(--note-line); color:var(--note-ink); font-size:12px; }
+.note-meta-dot { width:6px; height:6px; border-radius:50%; background:var(--note-line); flex:none; }
+.note[data-pinned="true"] .note-meta-dot { background:var(--action-amber); }
+.note-meta-page { color:var(--note-muted); font-weight:500; font-size:12px; font-variant-numeric:tabular-nums; }
+.note-meta-time { color:var(--note-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.note-meta-pin { padding:1px 7px; border-radius:999px; background:var(--amber-3); color:var(--action-amber); font-weight:500; font-size:12px; }
 .note-meta-pin[hidden] { display:none; }
 .note-page-title,.note .note-body { display:block; width:100%; min-width:0; padding:0; margin:0; border:0; background:transparent; color:var(--note-ink); caret-color:var(--note-tone); }
 .note-page-title { flex:none; border-radius:4px; font-size:clamp(21px,4.2vw,26px); font-weight:650; letter-spacing:-0.01em; }
@@ -109,18 +106,34 @@ html.notes-window {
   .note-format-group + .note-format-group { border-inline-start:0; padding-inline-start:0; }
 }
 
-/* Ledger dialog */
-.note-ledger-dialog { width:min(310px,calc(100% - 24px)); padding:14px; max-height:calc(100% - 20px); overflow:auto; border:1px solid var(--note-line); border-radius:12px; background:var(--note-paper); color:var(--note-ink); }
+/* Ledger dialog: clean stationery card, zero horizontal overflow */
+.note-ledger-dialog, .note-ledger-dialog * { box-sizing:border-box; }
+.note-ledger-dialog { width:min(320px,calc(100% - 24px)); padding:18px; max-height:calc(100% - 20px); overflow-x:hidden; overflow-y:auto; border:1px solid var(--note-line); border-radius:14px; background:var(--note-paper); color:var(--note-ink); box-shadow:var(--shadow-float); }
 .note-ledger-dialog::backdrop { background:var(--writing-scrim); }
-.note-ledger-dialog form { display:grid; gap:10px; }
-.note-ledger-dialog h2 { font-size:17px; margin:0; }
-.note-ledger-dialog fieldset { display:flex; gap:12px; padding:0; margin:0; border:0; }
-.note-ledger-dialog legend { padding:0; font-size:12px; color:var(--note-muted); }
-.note-ledger-dialog label:has(input:not([type="radio"])) { display:grid; gap:4px; font-size:12px; }
-.note-ledger-dialog input:not([type="radio"]) { width:100%; border:1px solid var(--note-line); border-radius:6px; padding:6px 8px; color:var(--note-ink); }
-.note-ledger-actions { display:flex; justify-content:flex-end; gap:6px; }
-.note-ledger-actions button { padding:6px 9px; border-radius:6px; color:var(--note-ink); }
-.note-ledger-actions button:is(:hover,[type="submit"]) { background:var(--note-tint); }
+.note-ledger-dialog form { display:grid; gap:14px; }
+.note-ledger-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.note-ledger-dialog h2 { font-size:15px; font-weight:650; margin:0; letter-spacing:-0.01em; }
+.note-ledger-sub { font-size:12px; color:var(--note-muted); }
+.note-ledger-kind { display:grid; gap:6px; padding:0; margin:0; border:0; min-width:0; }
+.note-ledger-dialog legend { padding:0; font-size:12px; font-weight:500; color:var(--note-muted); }
+.note-ledger-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:3px; border:1px solid var(--note-line); border-radius:9px; background:var(--note-side); }
+.note-ledger-seg label { position:relative; display:flex; align-items:center; justify-content:center; height:30px; border-radius:6px; font-size:13px; font-weight:500; color:var(--note-muted); cursor:pointer; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.note-ledger-seg input[type="radio"] { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
+.note-ledger-seg label:has(input:checked) { background:var(--note-paper); color:var(--note-ink); box-shadow:var(--shadow-card); }
+.note-ledger-seg label:has(input:focus-visible) { outline:2px solid var(--note-accent); outline-offset:-1px; }
+.note-ledger-field { display:grid; gap:6px; font-size:12px; font-weight:500; color:var(--note-muted); min-width:0; }
+.note-ledger-money { display:flex; align-items:center; gap:6px; width:100%; height:36px; padding:0 10px; border:1px solid var(--note-line); border-radius:8px; background:var(--note-paper); transition:border-color var(--dur-fast) var(--ease-out); }
+.note-ledger-money:focus-within { border-color:var(--note-ink); }
+.note-ledger-currency { font-size:14px; font-weight:600; color:var(--note-muted); flex:none; }
+.note-ledger-money input { width:100%; min-width:0; height:100%; border:0; padding:0; outline:none; background:transparent; color:var(--note-ink); font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; appearance:textfield; }
+.note-ledger-money input::-webkit-inner-spin-button, .note-ledger-money input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+.note-ledger-field > input { width:100%; min-width:0; height:34px; border:1px solid var(--note-line); border-radius:8px; padding:0 10px; background:var(--note-paper); color:var(--note-ink); font-size:13px; outline:none; transition:border-color var(--dur-fast) var(--ease-out); }
+.note-ledger-field > input:focus { border-color:var(--note-ink); }
+.note-ledger-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:2px; }
+.note-ledger-actions button { height:32px; padding:0 14px; border-radius:8px; font-size:12.5px; font-weight:500; color:var(--note-muted); transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.note-ledger-actions button:hover { background:var(--note-tint); color:var(--note-ink); }
+.note-ledger-actions button[type="submit"] { background:var(--accent-9); color:var(--on-accent); }
+.note-ledger-actions button[type="submit"]:hover { background:var(--accent-10); color:var(--on-accent); }
 
 /* Full-height stationary sidebar: nav stays still while the page slides over it */
 .note .note-index {
@@ -148,7 +161,7 @@ html.notes-window {
   padding:0 4px; border-block-end:1px solid var(--note-line);
   -webkit-app-region:drag; user-select:none;
 }
-.note-index-badge { width:9px; height:9px; border-radius:3px; background:var(--note-tone); flex:none; }
+.note-index-badge { width:8px; height:8px; border-radius:2.5px; background:var(--note-muted); opacity:.55; flex:none; }
 .note-index-title { font-size:13.5px; font-weight:650; color:var(--note-ink); }
 .note-index-count {
   margin-inline-start:auto; padding:1px 7px; border-radius:999px;
@@ -166,28 +179,30 @@ html.notes-window {
 .note-index input::placeholder { color:var(--note-muted); }
 .note-pages { flex:1; min-height:0; overflow-y:auto; padding-inline-end:2px; scrollbar-width:thin; }
 .note .note-pages button {
-  position:relative; display:grid; gap:4px; min-width:0; width:100%;
-  margin-block-end:6px; padding:9px 10px 9px 13px;
-  border:1px solid transparent; border-radius:10px;
+  position:relative; display:grid; gap:3px; min-width:0; width:100%;
+  margin-block-end:4px; padding:9px 11px 9px 12px;
+  border:1px solid transparent; border-radius:9px;
   background:transparent; color:var(--note-ink); text-align:start;
   transition:background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .note .note-pages button::before {
-  content:""; position:absolute; left:4px; top:10px; bottom:10px; width:3px;
-  border-radius:999px; background:var(--note-tone); opacity:.55;
+  content:""; position:absolute; left:4px; top:11px; bottom:11px; width:2.5px;
+  border-radius:999px; background:var(--note-ink); opacity:0;
   transition:opacity var(--dur-fast) var(--ease-out);
 }
 .note .note-pages button:hover { background:var(--note-tint); }
-.note .note-pages button:hover::before, .note .note-pages button[aria-current="true"]::before { opacity:1; }
+.note .note-pages button[aria-current="true"]::before { opacity:.72; }
 .note .note-pages button[aria-current="true"] {
   border-color:var(--note-line); background:var(--note-paper);
   box-shadow:var(--shadow-card); color:var(--note-ink);
 }
 .note-page-top { display:flex; align-items:center; gap:6px; min-width:0; }
 .note-page-pill {
-  padding:1px 6px; border-radius:999px; background:var(--note-tone-soft);
-  color:var(--note-tone); font-size:12px; font-weight:600; flex:none;
+  padding:0; border-radius:0; background:transparent;
+  color:var(--note-muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; flex:none;
 }
+.note-pages button[aria-current="true"] .note-page-pill { color:var(--note-ink); }
+.note-pages button[data-pinned="true"] .note-page-pill { color:var(--action-amber); }
 .note-page-chars { margin-inline-start:auto; font-size:12px; color:var(--note-muted); font-variant-numeric:tabular-nums; flex:none; }
 .note-pages b { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .note-pages .note-page-preview { font-size:12px; color:var(--note-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

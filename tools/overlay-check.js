@@ -707,6 +707,48 @@ const check = (name, cond, detail) => {
     await evaluate(send, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'y',ctrlKey:true,bubbles:true,cancelable:true})),true`);
     check('Ctrl Y 恢复撤销的标注',await annotationPixels()>0);
 
+    // 文字标注透明内联编辑、自动换行与直接拖拽 + 纯净色板无数字
+    const textPolish = await evaluate(send, `(async()=>{
+      const pause = () => new Promise(r => setTimeout(r, 60));
+      const noDigits = [...document.querySelectorAll('#color-popover [data-color]')].every(b => b.textContent.trim() === '');
+      document.querySelector('[data-tool="text"]').click();
+      const rootEl = document.getElementById('capture-root');
+      rootEl.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 160, clientY: 140, bubbles: true, pointerId: 51 }));
+      rootEl.dispatchEvent(new PointerEvent('pointerup', { clientX: 160, clientY: 140, bubbles: true, pointerId: 51 }));
+      await pause();
+      const ed = document.getElementById('text-editor');
+      const transparentBg = getComputedStyle(ed).backgroundColor === 'rgba(0, 0, 0, 0)';
+      const ta = document.getElementById('text-input');
+      ta.value = '这是一段自动换行测试文字用来验证宽边界换行和直接拖拽功能';
+      document.getElementById('text-confirm').click();
+      await pause();
+      const item = state.annotations.filter(a => a.type === 'text').at(-1);
+      const startX = item?.x, startY = item?.y;
+      const hasMaxWidth = Number(item?.maxWidth) >= 120;
+      // 仍在 text 工具下，直接按住已有文字并拖拽即可移动
+      rootEl.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: startX + 12, clientY: startY + 10, bubbles: true, pointerId: 52 }));
+      rootEl.dispatchEvent(new PointerEvent('pointermove', { clientX: startX + 52, clientY: startY + 35, bubbles: true, pointerId: 52 }));
+      rootEl.dispatchEvent(new PointerEvent('pointerup', { clientX: startX + 52, clientY: startY + 35, bubbles: true, pointerId: 52 }));
+      await pause();
+      const moved = item && item.x > startX + 20 && item.y > startY + 15 && ed.hidden;
+      // 输入法组合态 Enter 不提前关闭，直接点「完成」不漏文字草稿
+      rootEl.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 220, clientY: 160, bubbles: true, pointerId: 53 }));
+      rootEl.dispatchEvent(new PointerEvent('pointerup', { clientX: 220, clientY: 160, bubbles: true, pointerId: 53 }));
+      await pause();
+      ta.value = 'DRAFT';
+      ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }));
+      await pause();
+      const imeKeptOpen = !ed.hidden;
+      window.__finish = null;
+      document.querySelector('[data-action="copy"]').click();
+      await pause();
+      const draftCommittedOnFinish = ed.hidden && state.annotations.some(a => a.type === 'text' && a.text === 'DRAFT') && window.__finish?.action === 'copy';
+      return { noDigits, transparentBg, hasMaxWidth, moved, imeKeptOpen, draftCommittedOnFinish };
+    })()`);
+    check('色板圆点去掉丑陋数字、T 文字工具透明内联自动换行、可直接拖拽、IME 安全且完成自动提交草稿',
+      textPolish.noDigits && textPolish.transparentBg && textPolish.hasMaxWidth && textPolish.moved && textPolish.imeKeptOpen && textPolish.draftCommittedOnFinish,
+      JSON.stringify(textPolish));
+
     // 「完成」按钮（.complete-button）点击后应真的提交截图
     await evaluate(send, `(function(){
       document.getElementById('ocr-result-close').click();

@@ -826,6 +826,7 @@
     const url = link.getAttribute('href');
     if (/^(?:https?:\/\/|suira-image:\/\/[-\w]+$)/i.test(url)) safe(() => checked(api.openLink(url)))();
   });
+  let compactLocations = null;
   function docList({ revealActive = false } = {}) {
     if (documentLayout) {
       const folders = new Map();
@@ -837,16 +838,27 @@
         const folder = documentFolder(doc);
         if (folder && !folders.has(folder.toLowerCase())) folders.set(folder.toLowerCase(), folder);
       }
+      const countFor = (id) => {
+        if (id === 'all') return docs.length;
+        if (id === 'recent') return docs.filter((doc) => !doc.meta?.recentHidden).length;
+        if (id === 'local') return docs.filter((doc) => !doc.meta?.externalPath).length;
+        const target = id.slice(7);
+        return docs.filter((doc) => {
+          const dir = documentFolder(doc).toLowerCase();
+          return dir === target || dir.startsWith(target + '/');
+        }).length;
+      };
       const locations = [
-        { id: 'all', label: '全部', icon: 'library' },
-        { id: 'recent', label: '最近打开', icon: 'recent' },
-        { id: 'local', label: '随序文档', icon: 'files' },
+        { id: 'all', label: '全部', icon: 'library', count: countFor('all') },
+        { id: 'recent', label: '最近打开', icon: 'recent', count: countFor('recent') },
+        { id: 'local', label: '随序文档', icon: 'files', count: countFor('local') },
         ...[...folders]
           .sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'))
           .map(([key, folder]) => ({
             id: 'folder:' + key,
             label: folder.split('/').at(-1) || folder,
-            title: folder
+            title: folder,
+            count: countFor('folder:' + key)
           }))
       ];
       if (!locations.some((item) => item.id === documentLocation)) documentLocation = 'all';
@@ -858,6 +870,31 @@
           documentLocation,
           switchDocumentLocation
         );
+        const rendered = documentLayout.sections.querySelectorAll('.mia-location');
+        rendered.forEach((btn, idx) => {
+          const item = locations[idx];
+          if (!item) return;
+          const badge = document.createElement('small');
+          badge.className = 'mia-location-count';
+          badge.textContent = String(item.count);
+          btn.append(badge);
+        });
+        window.SuiraUI?.attachHoverGroup?.(documentLayout.sections, '.mia-location');
+        if (compactLocations) {
+          compactLocations.replaceChildren(
+            ...locations.map((item) => {
+              const chip = document.createElement('button');
+              chip.type = 'button';
+              chip.className = 'mia-compact-loc';
+              chip.dataset.location = item.id;
+              chip.title = item.title || item.label;
+              chip.setAttribute('aria-pressed', String(item.id === documentLocation));
+              chip.textContent = item.label;
+              chip.onclick = () => switchDocumentLocation(item.id);
+              return chip;
+            })
+          );
+        }
         locationsKey = key;
       }
       syncFolderControls();
@@ -873,6 +910,9 @@
       }
       return !query || doc.title.toLowerCase().includes(query) || doc.text.toLowerCase().includes(query);
     });
+    if (documentLocation === 'recent') {
+      visible.sort((a, b) => (b.meta?.openedAt || b.updatedAt || 0) - (a.meta?.openedAt || a.updatedAt || 0));
+    }
     const list = $('md-list');
     const previousFocus = list.contains(document.activeElement) ? document.activeElement : null;
     const previousScroll = list.scrollTop;
@@ -943,13 +983,20 @@
       clearTimeout(timer);
     }
   }
-  async function selectDoc(id) {
+  async function selectDoc(id, { recordOpen = true } = {}) {
     await flush();
     const item = docs.find((doc) => doc.id === id);
-    if (item?.meta?.recentHidden) {
-      await checked(api.recent('open', item.id));
-      item.meta.recentHidden = false;
-      await flush();
+    if (recordOpen && item) {
+      const openedAt = Date.now();
+      if (item.meta?.recentHidden) {
+        await checked(api.recent('open', item.id));
+        item.meta.recentHidden = false;
+        item.meta.openedAt = openedAt;
+        await flush();
+      } else {
+        item.meta = { ...(item.meta || {}), recentHidden: false, openedAt };
+        api.recent?.('open', item.id)?.catch?.(() => {});
+      }
     }
     clearTimeout(previewTimer);
     closeDocumentFind(false);
@@ -997,9 +1044,12 @@
     mountedFolders = (await api.folders?.().catch(() => [])) || [];
     docs = await api.list('markdown');
     const opened = await api.openedFile?.();
+    const fallbackRecent = [...docs]
+      .filter((doc) => !doc.meta?.recentHidden)
+      .sort((a, b) => (b.meta?.openedAt || b.updatedAt || 0) - (a.meta?.openedAt || a.updatedAt || 0))[0]?.id;
     await selectDoc(
-      opened ||
-        (docs.some((doc) => doc.id === current) ? current : docs.find((doc) => !doc.meta?.recentHidden)?.id)
+      opened || (docs.some((doc) => doc.id === current) ? current : fallbackRecent),
+      { recordOpen: Boolean(opened) }
     );
   }
   function dirty(updatePreview = true) {
@@ -1146,7 +1196,7 @@
       const next = index < 0 ? undefined : rows[index + 1] || rows[index - 1];
       await checked(api.remove('markdown', id));
       docs = docs.filter((doc) => doc.id !== id);
-      if (current === id) await selectDoc(next);
+      if (current === id) await selectDoc(next, { recordOpen: false });
       else docList();
       dialog.close();
       const nextRow = [...$('md-list').querySelectorAll('[data-document]')].find(
@@ -2232,9 +2282,16 @@
       matchMedia('(max-width: 540px)').addEventListener('change', syncMarkdownSidebarInert);
       syncMarkdownSidebarInert();
       documentLayout.listHead.prepend(back);
+      compactLocations = document.createElement('div');
+      compactLocations.id = 'md-compact-locations';
+      compactLocations.className = 'mia-compact-locations';
+      compactLocations.setAttribute('role', 'group');
+      compactLocations.setAttribute('aria-label', '文档位置筛选');
+      documentLayout.listHead.after(compactLocations);
       top.remove();
       const shortTitle = document.querySelector('.brand b');
       shortTitle.textContent = 'Markdown';
+      document.querySelector('.titlebar .brand')?.after(panes);
       const view = document.querySelector('.markdown-toolbar .view-switch');
       for (const button of view.querySelectorAll('button')) {
         const mode = button.dataset.mdView;
@@ -2341,7 +2398,7 @@
         toolbar.hidden = !toolbar.hidden;
         format.setAttribute('aria-expanded', String(!toolbar.hidden));
       };
-      actions.append(panes, outline, view, pptToggle, focus, format, more);
+      actions.append(outline, view, pptToggle, focus, format, more);
       const compactMore = action('md-empty-more', 'more', '文档库操作');
       compactMore.setAttribute('aria-controls', menu.id);
       compactMore.setAttribute('aria-expanded', 'false');

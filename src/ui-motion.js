@@ -6,6 +6,7 @@
   const feedback = new WeakMap();
   const selectionGroups = [];
   const initializedGroups = new WeakSet();
+  const initializedHovers = new WeakSet();
   const revealCleanups = new WeakMap();
   const revealing = new Set();
   const revealed = new WeakSet();
@@ -407,6 +408,71 @@
     return reset;
   }
 
+  function attachHoverGroup(container, selector = 'button:not(:disabled)') {
+    if (!container || initializedHovers.has(container)) return;
+    initializedHovers.add(container);
+    if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+    const pill = document.createElement('span');
+    pill.className = 'shared-hover';
+    pill.setAttribute('aria-hidden', 'true');
+    container.classList.add('has-shared-hover');
+    container.prepend(pill);
+    let shown = false;
+    let activeItem = null;
+
+    const place = (item, glide) => {
+      if (!item || !isVisible(container) || !isVisible(item)) { hide(); return; }
+      const rect = item.getBoundingClientRect();
+      const parent = container.getBoundingClientRect();
+      const x = rect.left - parent.left + container.scrollLeft - container.clientLeft;
+      const y = rect.top - parent.top + container.scrollTop - container.clientTop;
+      const canGlide = Boolean(glide && shown && activeItem !== item && !reduce.matches);
+      pill.classList.toggle('is-gliding', canGlide);
+      if (!canGlide) pill.getBoundingClientRect();
+      pill.style.width = `${rect.width}px`;
+      pill.style.height = `${rect.height}px`;
+      pill.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      pill.classList.add('is-visible');
+      container.classList.add('is-hover-active');
+      shown = true;
+      activeItem = item;
+    };
+
+    const hide = () => {
+      shown = false;
+      activeItem = null;
+      pill.classList.remove('is-visible', 'is-gliding');
+      container.classList.remove('is-hover-active');
+    };
+
+    const matchItem = target => {
+      const el = target?.closest?.(selector);
+      return el && el.parentElement === container ? el : null;
+    };
+
+    container.addEventListener('pointerover', event => {
+      if (event.pointerType === 'touch') return;
+      const item = matchItem(event.target);
+      if (item) place(item, shown);
+    });
+    container.addEventListener('pointerleave', hide);
+    container.addEventListener('focusin', event => {
+      const item = matchItem(event.target);
+      if (item && item.matches(':focus-visible')) place(item, shown);
+    });
+    container.addEventListener('focusout', event => {
+      if (!container.contains(event.relatedTarget)) hide();
+    });
+    container.addEventListener('scroll', () => {
+      if (shown && activeItem) place(activeItem, false);
+    }, { passive: true });
+    new MutationObserver(() => {
+      if (!container.isConnected) return;
+      if (pill.parentNode !== container) container.prepend(pill);
+      if (activeItem && !activeItem.isConnected) hide();
+    }).observe(container, { childList: true });
+  }
+
   function init() {
     document.addEventListener('pointerdown', stopAllReveals, true);
     document.addEventListener('pointermove', stopAllReveals, {capture:true, passive:true});
@@ -422,6 +488,7 @@
     });
     window.SuiraUI.dismissHints = installHints();
     document.querySelectorAll('[data-selection-group]').forEach(selectionGroup);
+    document.querySelectorAll('[data-hover-group], .action-strip-menu-list, .panel-more-menu, .panel-more-submenu, .mia-sections, .md-file-menu').forEach(node => attachHoverGroup(node));
     document.querySelectorAll('.bar-search, .capture-chip, .shortcut-pill').forEach(node => node.setAttribute('data-glass',''));
     reduce.addEventListener('change', () => {
       if (!reduce.matches) return;
@@ -434,7 +501,7 @@
     });
   }
   // The launcher resets reveal state during preparation; duplicate shown events do not replay it.
-  window.SuiraUI = { openDialog, notify, copyFeedback, reveal, resetReveal, syncSelections };
+  window.SuiraUI = { openDialog, notify, copyFeedback, reveal, resetReveal, syncSelections, attachHoverGroup, selectionGroup };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();

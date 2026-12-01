@@ -13,7 +13,7 @@
 }
 .liquid-ui body { background:transparent!important; }
 html { background:transparent!important; color-scheme:normal!important; }
-.liquid-ui .glass-window { background:transparent!important; position:relative; isolation:isolate; overflow:hidden; border-radius:24px; clip-path:inset(0 round 24px); border:1px solid var(--glass-edge); box-shadow:var(--glass-liquid-ui-glass-window-shadow); }
+.liquid-ui .glass-window { background:transparent!important; position:relative; isolation:isolate; overflow:hidden; border-radius:12px; clip-path:inset(0 round 12px); border:1px solid var(--glass-edge); box-shadow:var(--glass-liquid-ui-glass-window-shadow); }
 .liquid-ui :is(.panel,.bar) { position:absolute; inset:0; width:100%; height:100%; }
 .liquid-ui .panel[data-presentation="fullscreen"] { border-radius:0; clip-path:none; }
 .glass-scene { position:absolute; inset:0; z-index:-1; overflow:hidden; border-radius:inherit; pointer-events:none; background:var(--glass-glass-scene-surface); box-shadow:var(--glass-glass-scene-shadow); }

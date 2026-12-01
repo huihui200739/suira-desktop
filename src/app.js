@@ -320,7 +320,7 @@ function taskItemCard(item) {
           <button type="button" data-copy="${escapeHtml(child.id)}">复制结果</button><button type="button" data-preview-item="${escapeHtml(child.id)}">详情</button>
         </div>
       </div>
-      <p>${escapeHtml(SuiraTextSpacing.compactCapture(child.text || child.title || '').slice(0, 220))}</p>
+      <p>${escapeHtml(SuiraTextSpacing.compactCapture(child.text || child.title || '').slice(0, 20000))}</p>
     </div>
   `).join('');
   return `
@@ -332,7 +332,7 @@ function taskItemCard(item) {
       </header>
       ${item.kind === 'image' && item.thumbnail
         ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="">`
-        : `<p class="shelf-text">${escapeHtml(SuiraTextSpacing.compactCapture(item.text || item.filePath || '').slice(0, 300))}</p>`}
+        : `<p class="shelf-text">${escapeHtml(SuiraTextSpacing.compactCapture(item.text || item.filePath || '').slice(0, 20000))}</p>`}
       ${childHtml ? `<div class="derived-wrap">${childHtml}</div>` : ''}
       <footer class="shelf-card-actions"><button type="button" data-preview-item="${escapeHtml(item.id)}">查看详情</button>
         <button type="button" data-copy="${escapeHtml(item.id)}">${children.length ? '复制原文' : '复制'}</button>
