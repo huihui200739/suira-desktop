@@ -209,7 +209,11 @@
 
   $('act-copy').onclick = async () => {
     if (!current?.item) return;
-    const res = await window.suira?.returnTo?.commit({ itemId: current.item.id, intent: 'copy-only' });
+    const res = await window.suira?.returnTo?.commit({
+      itemId: current.item.id,
+      intent: 'copy-only',
+      previewSession: current.session
+    });
     if (res?.ok) notify('已复制到剪贴板');
     else notify(res?.error || '复制失败', true);
   };

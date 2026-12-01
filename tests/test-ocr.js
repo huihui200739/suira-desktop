@@ -167,7 +167,7 @@ async function idleTests() {
   });
 
   console.log('\n== WinRT Worker 超时重启、断管隔离与临时目录清理 ==');
-  function createFakeChild({ respondDelayMs = 0, hang = false, emitEpipeOnWrite = false, emitEpipeOnEnd = false, writeTempPng = false, tempDir = '', onRequest } = {}) {
+  function createFakeChild({ respondDelayMs = 0, hang = false, emitEpipeOnWrite = false, emitEpipeOnEnd = false, writeTempPng = false, tempDir = '', onRequest, onTempPngCreated, onEndEpipe } = {}) {
     const child = new EventEmitter();
     child.exitCode = null;
     child.killed = false;
@@ -183,6 +183,7 @@ async function idleTests() {
         const line = String(chunk).trim();
         if (line === 'quit') {
           if (emitEpipeOnEnd) {
+            if (onEndEpipe) onEndEpipe();
             setImmediate(() => cb(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })));
             return;
           }
@@ -196,7 +197,9 @@ async function idleTests() {
         const req = JSON.parse(line);
         if (onRequest) onRequest(req);
         if (writeTempPng && tempDir && fs.existsSync(tempDir)) {
-          fs.writeFileSync(path.join(tempDir, 'suira-winocr-stuck.png'), Buffer.from('fake-png'));
+          const p = path.join(tempDir, 'suira-winocr-stuck.png');
+          fs.writeFileSync(p, Buffer.from('fake-png'));
+          if (onTempPngCreated) onTempPngCreated(p);
         }
         cb();
         if (hang) return;
@@ -229,6 +232,7 @@ async function idleTests() {
   const spawned = [];
   const seenRequests = [];
   const tempDirs = [];
+  let tempPngPath = '';
   const fakeScript = path.join(tmp, 'fake-win-ocr.ps1');
   fs.writeFileSync(fakeScript, '# stub');
   const winWorker = new WinOcrWorker({
@@ -244,7 +248,8 @@ async function idleTests() {
         writeTempPng: idx === 0,
         tempDir: td,
         respondDelayMs: idx === 1 ? 40 : 0,
-        onRequest: (req) => seenRequests.push(req)
+        onRequest: (req) => seenRequests.push(req),
+        onTempPngCreated: (p) => { tempPngPath = p; }
       });
       spawned.push(child);
       return child;
@@ -276,6 +281,7 @@ async function idleTests() {
   });
   t('超时强杀子进程退出后自动清理该子进程专属临时目录与遗留预处理图', () => {
     assert.ok(tempDirs[0], '应为子进程创建专属临时目录');
+    assert.ok(tempPngPath, '超时前应已实际创建遗留预处理图片');
     assert.strictEqual(fs.existsSync(tempDirs[0]), false, '超时退出后临时目录应被删除: ' + tempDirs[0]);
   });
   winWorker.kill();
@@ -304,16 +310,18 @@ async function idleTests() {
       assert.strictEqual(epipeWriteWorker.child, null);
     });
 
+    let endEpipeFired = false;
     const epipeEndWorker = new WinOcrWorker({
       scriptPath: fakeScript,
       timeoutMs: 120,
       forceAvailable: true,
-      spawn: () => createFakeChild({ emitEpipeOnEnd: true })
+      spawn: () => createFakeChild({ emitEpipeOnEnd: true, onEndEpipe: () => { endEpipeFired = true; } })
     });
     await epipeEndWorker.ensureStarted();
     epipeEndWorker.kill();
     await new Promise((r) => setTimeout(r, 50));
     t('关闭/清理期 stdin 异步 EPIPE 不抛出未捕获异常', () => {
+      assert.strictEqual(endEpipeFired, true, '必须实际触发关闭期 EPIPE 注入点');
       assert.strictEqual(uncaughtSeen, null);
       assert.strictEqual(epipeEndWorker.child, null);
     });
@@ -377,6 +385,114 @@ async function idleTests() {
     assert.strictEqual(biBufRes.text, '双语 Tesseract 结果 Hello');
   });
 
+  const { findSensitiveBoxes } = require('../lib/privacy-redact');
+  // 200x100 最小合法 PNG（仅用于验证 IHDR 尺寸解析与归一化坐标输出）
+  const bboxPng = (() => {
+    const w = 200, h = 100;
+    const raw = Buffer.alloc(h * (1 + w * 4));
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(w, 0);
+    ihdr.writeUInt32BE(h, 4);
+    ihdr[8] = 8; ihdr[9] = 6;
+    const crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); crcTable[n] = c >>> 0; }
+    const chunk = (type, data) => {
+      const tBuf = Buffer.from(type, 'ascii');
+      const body = Buffer.concat([tBuf, data]);
+      let c = 0xffffffff;
+      for (let i = 0; i < body.length; i++) c = crcTable[(c ^ body[i]) & 0xff] ^ (c >>> 8);
+      const len = Buffer.alloc(4); len.writeUInt32BE(data.length, 0);
+      const crc = Buffer.alloc(4); crc.writeUInt32BE((c ^ 0xffffffff) >>> 0, 0);
+      return Buffer.concat([len, body, crc]);
+    };
+    return Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', zlib.deflateSync(raw)),
+      chunk('IEND', Buffer.alloc(0))
+    ]);
+  })();
+  const bboxPngPath = path.join(tmp, 'redact-sample.png');
+  fs.writeFileSync(bboxPngPath, bboxPng);
+  const redactService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  redactService.worker = {
+    async recognize() {
+      return {
+        data: {
+          text: '联系邮箱 alice@example.com',
+          confidence: 92,
+          lines: [{ text: '联系邮箱 alice@example.com', bbox: { x0: 20, y0: 10, x1: 180, y1: 40 } }],
+          blocks: [{ text: '联系邮箱 alice@example.com', confidence: 92, bbox: { x0: 20, y0: 10, x1: 180, y1: 40 } }]
+        }
+      };
+    },
+    async terminate() {}
+  };
+  redactService.workerLangs = 'chi_sim+eng';
+  const redactBufRes = await redactService.recognizeBuffer(bboxPng, 'chi_sim+eng');
+  const redactFileRes = await redactService.recognizeFile(bboxPngPath, 'chi_sim+eng');
+  const redactMatches = findSensitiveBoxes(redactBufRes.boxes);
+  t('默认双语 Tesseract（缓冲与文件）均输出归一化 boxes，智能脱敏能准确命中邮箱', () => {
+    assert.strictEqual(Array.isArray(redactBufRes.boxes), true);
+    assert.strictEqual(redactBufRes.boxes.length, 1);
+    assert.strictEqual(redactBufRes.boxes[0].x, 0.1);
+    assert.strictEqual(redactBufRes.boxes[0].y, 0.1);
+    assert.strictEqual(redactBufRes.boxes[0].w, 0.8);
+    assert.strictEqual(redactBufRes.boxes[0].h, 0.3);
+    assert.strictEqual(redactFileRes.boxes.length, 1);
+    assert.strictEqual(redactMatches.length, 1);
+    assert.strictEqual(redactMatches[0].kind, 'email');
+  });
+
+  // 临时目录清理遇到 EBUSY 时有限重试，成功则移除记录；持续失败则保留记录并上报诊断
+  const cleanupGuard = setInterval(() => {}, 100);
+  try {
+    let ebusyAttempts = 0;
+    const retryWorker = new WinOcrWorker({
+      scriptPath: fakeScript,
+      forceAvailable: true,
+      cleanupRetries: 3,
+      cleanupRetryDelayMs: 10,
+      rm: async (dir, opts) => {
+        ebusyAttempts += 1;
+        if (ebusyAttempts < 3) throw Object.assign(new Error('resource busy'), { code: 'EBUSY' });
+        return fs.promises.rm(dir, opts);
+      }
+    });
+    const retryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-ebusy-ok-'));
+    const retryOk = await retryWorker._cleanupTempDir(retryDir);
+    t('临时目录清理遇 EBUSY 后有限重试并最终清理干净', () => {
+      assert.strictEqual(retryOk, true);
+      assert.strictEqual(ebusyAttempts, 3);
+      assert.strictEqual(fs.existsSync(retryDir), false);
+      assert.strictEqual(retryWorker.pendingCleanupDirs.has(retryDir), false);
+    });
+
+    const diagLogs = [];
+    const failCleanWorker = new WinOcrWorker({
+      scriptPath: fakeScript,
+      forceAvailable: true,
+      cleanupRetries: 2,
+      cleanupRetryDelayMs: 5,
+      onDiagnostic: (area, err, meta) => diagLogs.push({ area, code: err?.code, dir: meta?.dir }),
+      rm: async () => { throw Object.assign(new Error('still busy'), { code: 'EBUSY' }); }
+    });
+    const stuckDir = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-ebusy-fail-'));
+    const stuckOk = await failCleanWorker._cleanupTempDir(stuckDir);
+    t('临时目录重试后仍失败时保留记录并上报诊断，不静默吞错', () => {
+      assert.strictEqual(stuckOk, false);
+      assert.strictEqual(failCleanWorker.pendingCleanupDirs.has(stuckDir), true);
+      assert.strictEqual(failCleanWorker.lastCleanupError?.dir, stuckDir);
+      assert.strictEqual(diagLogs.length, 1);
+      assert.strictEqual(diagLogs[0].area, 'win-ocr-cleanup');
+      assert.strictEqual(diagLogs[0].code, 'EBUSY');
+    });
+    fs.rmSync(stuckDir, { recursive: true, force: true });
+  } finally {
+    clearInterval(cleanupGuard);
+  }
+
+  await redactService.terminate();
   await fallbackService.terminate();
   await bilingualService.terminate();
 }

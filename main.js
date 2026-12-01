@@ -1636,9 +1636,9 @@ function hideClipboardBar() {
   return { ok: true, visible: false };
 }
 
-function resolveClipboardPreviewState(step = 0) {
-  const origIds = Array.isArray(clipboardPreviewState.itemIds) ? clipboardPreviewState.itemIds : [];
-  const origIndex = Math.max(0, Math.min(origIds.length - 1, Number(clipboardPreviewState.index) || 0));
+function resolveClipboardPreviewState(state, step = 0) {
+  const origIds = Array.isArray(state?.itemIds) ? state.itemIds : [];
+  const origIndex = Math.max(0, Math.min(origIds.length - 1, Number(state?.index) || 0));
   const liveIds = origIds.filter(id => Boolean(store.getItem(id)));
   if (!liveIds.length) return { itemIds: [], index: 0 };
 
@@ -1673,16 +1673,26 @@ function resolveClipboardPreviewState(step = 0) {
   return { itemIds: liveIds, index };
 }
 
-async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequestSeq) {
+async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequestSeq, step = 0) {
+  const session = clipboardPreviewSession;
+  let candidateBase = clipboardPreviewState;
+  let currentStep = step;
   for (let pass = 0; pass < 3; pass++) {
-    const resolved = resolveClipboardPreviewState(0);
-    clipboardPreviewState = resolved;
+    const resolved = resolveClipboardPreviewState(candidateBase, currentStep);
     if (!resolved.itemIds.length) {
-      return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq };
+      if (expectedSeq !== clipboardPreviewRequestSeq || session !== clipboardPreviewSession) {
+        return { ok: false, stale: true, seq: expectedSeq };
+      }
+      clipboardPreviewState = { itemIds: [], index: 0 };
+      return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq, session };
     }
     const id = resolved.itemIds[resolved.index];
     const item = store.getItem(id);
-    if (!item) continue;
+    if (!item) {
+      candidateBase = resolved;
+      currentStep = 0;
+      continue;
+    }
     let imageDataUrl = '';
     if (item.kind === 'image' && item.filePath) {
       try {
@@ -1692,15 +1702,23 @@ async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequ
         imageDataUrl = item.thumbnail || '';
       }
     }
-    if (expectedSeq !== clipboardPreviewRequestSeq) {
+    if (expectedSeq !== clipboardPreviewRequestSeq || session !== clipboardPreviewSession) {
       return { ok: false, stale: true, seq: expectedSeq };
     }
-    // 异步解码完成后复核条目与列表存活状态，避免返回解码期间被删掉的旧记录或过期总数
+    // 异步解码完成后复核条目与列表存活状态，仅在提交给渲染层时更新已显示状态，避免解码期间按键跳过相邻项
     const freshItem = store.getItem(id);
-    if (!freshItem) continue;
-    const freshLiveIds = clipboardPreviewState.itemIds.filter(itemId => Boolean(store.getItem(itemId)));
+    if (!freshItem) {
+      candidateBase = resolved;
+      currentStep = 0;
+      continue;
+    }
+    const freshLiveIds = resolved.itemIds.filter(itemId => Boolean(store.getItem(itemId)));
     const freshIndex = freshLiveIds.indexOf(id);
-    if (freshIndex < 0) continue;
+    if (freshIndex < 0) {
+      candidateBase = resolved;
+      currentStep = 0;
+      continue;
+    }
     clipboardPreviewState = { itemIds: freshLiveIds, index: freshIndex };
     return {
       ok: true,
@@ -1708,11 +1726,15 @@ async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequ
       index: freshIndex,
       total: freshLiveIds.length,
       imageDataUrl,
-      seq: expectedSeq
+      seq: expectedSeq,
+      session
     };
   }
+  if (expectedSeq !== clipboardPreviewRequestSeq || session !== clipboardPreviewSession) {
+    return { ok: false, stale: true, seq: expectedSeq };
+  }
   clipboardPreviewState = { itemIds: [], index: 0 };
-  return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq };
+  return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq, session };
 }
 
 function closeClipboardPreview(restoreBarFocus = true) {
@@ -1760,7 +1782,17 @@ async function openClipboardPreview(payload = {}) {
     });
     clipboardPreviewWindow = created;
     created.setAlwaysOnTop(true, 'floating');
-    created.__loaded = created.loadFile(path.join(__dirname, 'src', 'clipboard-preview.html'));
+    // 共享加载 Promise 上挂唯一失败清理器：多次并发打开共用同一失败加载时统一清理窗口与当前会话，避免锁住 __previewOpen
+    created.__loaded = created.loadFile(path.join(__dirname, 'src', 'clipboard-preview.html')).catch(error => {
+      if (clipboardPreviewWindow === created) {
+        clipboardPreviewWindow = null;
+        clipboardPreviewSession++;
+        clipboardPreviewRequestSeq++;
+        if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) clipboardBarWindow.__previewOpen = false;
+      }
+      if (!created.isDestroyed()) created.destroy();
+      throw error;
+    });
     created.__loaded.catch(() => {});
     created.setMenuBarVisibility(false);
     created.on('closed', () => {
@@ -1781,15 +1813,6 @@ async function openClipboardPreview(payload = {}) {
   try {
     await win.__loaded;
   } catch (error) {
-    if (clipboardPreviewWindow === win) {
-      clipboardPreviewWindow = null;
-      if (session === clipboardPreviewSession) {
-        clipboardPreviewSession++;
-        clipboardPreviewRequestSeq++;
-        if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) clipboardBarWindow.__previewOpen = false;
-      }
-    }
-    if (!win.isDestroyed()) win.destroy();
     return { ok: false, error: error?.message || '预览窗口加载失败' };
   }
   if (
@@ -3735,16 +3758,11 @@ function registerIpc() {
     }
     return openClipboardPreview(payload);
   });
-  windowIpc.handle('clipboard-preview:data', () => buildClipboardPreviewPayload(++clipboardPreviewRequestSeq));
+  windowIpc.handle('clipboard-preview:data', () => buildClipboardPreviewPayload(++clipboardPreviewRequestSeq, 0));
   windowIpc.handle('clipboard-preview:navigate', (_event, delta) => {
     const seq = ++clipboardPreviewRequestSeq;
     const step = Number(delta) < 0 ? -1 : 1;
-    const nextState = resolveClipboardPreviewState(step);
-    clipboardPreviewState = nextState;
-    if (!nextState.itemIds.length) {
-      return { ok: true, empty: true, item: null, index: 0, total: 0, seq };
-    }
-    return buildClipboardPreviewPayload(seq);
+    return buildClipboardPreviewPayload(seq, step);
   });
   windowIpc.handle('clipboard-preview:close', () => {
     closeClipboardPreview(true);
@@ -4485,13 +4503,16 @@ function registerIpc() {
       }
     } else if (fromPreview) {
       const previewWin = clipboardPreviewWindow;
-      const previewSession = clipboardPreviewSession;
+      const reqSession = Number(payload?.previewSession);
       const currentPreviewId = clipboardPreviewState.itemIds[clipboardPreviewState.index];
       if (!previewWin || previewWin.isDestroyed() || !previewWin.isVisible()) {
         return { ok: false, error: '预览窗口已关闭' };
       }
       if (intent !== 'copy-only') {
         return { ok: false, error: '预览窗口仅支持复制操作' };
+      }
+      if (!Number.isSafeInteger(reqSession) || reqSession !== clipboardPreviewSession) {
+        return { ok: false, error: '预览会话已过期，请重新操作' };
       }
       if (!currentPreviewId || currentPreviewId !== item.id) {
         return { ok: false, error: '预览记录已切换或失效' };
@@ -4500,8 +4521,8 @@ function registerIpc() {
         fileClipboardWindow: previewWin,
         plainText
       });
-      if (previewSession !== clipboardPreviewSession && decision.copyFailed) {
-        return { ok: false, error: '预览会话已关闭' };
+      if (reqSession !== clipboardPreviewSession) {
+        return { ok: false, error: '预览会话已过期' };
       }
     } else {
       decision = await tryReturnToTarget(item, intent, {
@@ -4528,6 +4549,9 @@ function registerIpc() {
       const result = await ocr.recognizeBuffer(buffer, store?.getSettings()?.ocrLangs || 'chi_sim+eng');
       const { findSensitiveBoxes } = require('./lib/privacy-redact');
       const boxes = Array.isArray(result?.boxes) ? result.boxes : [];
+      if (!boxes.length && String(result?.text || '').trim()) {
+        return { ok: false, error: '当前文字识别引擎未返回定位坐标，无法自动定位打码' };
+      }
       const matches = findSensitiveBoxes(boxes);
       return { ok: true, boxes, matches, total: matches.length };
     } catch (error) {
@@ -4980,6 +5004,7 @@ async function initialize() {
   ocr = new OcrService({
     langPath: assetPath('tessdata'),
     cachePath: tessdataCacheDir(),
+    onDiagnostic: (area, error) => reportDiagnostic('warn', area, error),
     logger: (message) => {
       if (message?.status === 'recognizing text') broadcast('ocr:progress', { progress: message.progress, status: message.status });
     }
