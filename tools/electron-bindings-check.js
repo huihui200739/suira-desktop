@@ -22,6 +22,9 @@ async function until(fn) {
   const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const port=server.address().port;await new Promise(resolve=>server.close(resolve));
   const entry=path.join(tmp,'app.js'),sample=path.join(tmp,'sample.txt'),logFile=path.join(tmp,'result.json');
+  const bigFolder=path.join(tmp,'桌面大文件夹'),nestedFolder=path.join(bigFolder,'子目录'),exeNamedFolder=path.join(tmp,'工具包.exe');
+  fs.mkdirSync(nestedFolder,{recursive:true});fs.mkdirSync(exeNamedFolder,{recursive:true});
+  fs.writeFileSync(path.join(nestedFolder,'leaf.txt'),'nested leaf');
   fs.writeFileSync(sample,'isolated fixture');
   fs.mkdirSync(path.join(tmp,'profile'),{recursive:true});
   fs.writeFileSync(path.join(tmp,'profile','suira-data.json'),JSON.stringify({version:1,items:[],tasks:[],executions:[],panelBindings:{C:{type:'file',target:sample,name:'旧文件'}},settings:{shortcutCapture:'Alt+C',shortcutClipboardBar:'Alt+V'}}));
@@ -29,9 +32,19 @@ async function until(fn) {
     app.setPath('userData',${JSON.stringify(path.join(tmp,'profile'))});
     clipboard.read=async()=>[];clipboard.readText=async()=>'';
     const registered=new Map();globalShortcut.register=(key,handler)=>{if(key==='Alt+Y')return false;registered.set(key,handler);return true;};globalShortcut.unregister=key=>registered.delete(key);globalShortcut.unregisterAll=()=>registered.clear();globalShortcut.isRegistered=key=>registered.has(key);
-    const evidence={opens:[],pickerParents:[]};const save=()=>require('fs').writeFileSync(${JSON.stringify(logFile)},JSON.stringify(evidence));
+    const evidence={opens:[],pickerParents:[],pickerOptions:[]};const save=()=>require('fs').writeFileSync(${JSON.stringify(logFile)},JSON.stringify(evidence));
     shell.openPath=async target=>{evidence.opens.push(target);save();return '';};
-    dialog.showOpenDialog=async(parent,options)=>{evidence.pickerParents.push(Boolean(parent&&!parent.isDestroyed()&&parent.getTitle().includes('动作面板')));save();return {canceled:true,filePaths:[]};};
+    let pickStep=0;
+    dialog.showOpenDialog=async(parent,options)=>{
+      evidence.pickerParents.push(Boolean(parent&&!parent.isDestroyed()&&parent.getTitle().includes('动作面板')));
+      evidence.pickerOptions.push({title:options?.title,buttonLabel:options?.buttonLabel,properties:options?.properties,hasFilters:Object.prototype.hasOwnProperty.call(options||{},'filters')});
+      save();
+      pickStep+=1;
+      if(options?.properties?.includes('openDirectory')){
+        return {canceled:false,filePaths:[pickStep===2?${JSON.stringify(bigFolder)}:${JSON.stringify(sample)}]};
+      }
+      return {canceled:true,filePaths:[]};
+    };
     require(${JSON.stringify(path.join(root,'main.js'))});`);
   const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
   const log=fs.openSync(path.join(tmp,'app.log'),'w');
@@ -63,10 +76,10 @@ async function until(fn) {
   const layout=await panel.evaluate('window.suira.panel.state()');
   assert.equal(layout.keys.find(k=>k.key==='C').state,'unbound');
   assert.equal(layout.keys.find(k=>k.key==='R').actionId,'capture');
-  assert.equal((await panel.evaluate('window.suira.shortcuts.get()')).bindings.capture,'Alt+R');
+  assert.equal((await main.evaluate('window.suira.shortcuts.get()')).bindings.capture,'Alt+R');
   const collision=await panel.evaluate(`window.suira.panel.moveBinding({fromKey:'R',toKey:'Y'})`);
   assert.equal(collision.ok,false);
-  assert.equal((await panel.evaluate('window.suira.shortcuts.get()')).bindings.capture,'Alt+R');
+  assert.equal((await main.evaluate('window.suira.shortcuts.get()')).bindings.capture,'Alt+R');
   assert.equal((await panel.evaluate('window.suira.panel.state()')).keys.find(k=>k.key==='R').actionId,'capture');
   const blocked=await panel.evaluate(`window.suira.panel.moveBinding({fromKey:'R',toKey:'X'})`);
   assert.equal(blocked.ok,false);
@@ -80,8 +93,38 @@ async function until(fn) {
   await main.evaluate('window.suira.quick.show()');await wait(100);
   const picked=await panel.evaluate(`window.suira.panel.pickPath({type:'file'})`);
   assert.equal(picked.canceled,true);
-  assert.deepEqual(JSON.parse(fs.readFileSync(logFile,'utf8')).pickerParents,[true]);
-  console.log('PASS  真实 Electron 左键移动、preload / IPC、新键模型、占位保护、自定义目标执行及文件选择父窗口');
+  const pickedFolder=await panel.evaluate(`window.suira.panel.pickPath({type:'folder',defaultPath:${JSON.stringify(tmp)}})`);
+  assert.equal(pickedFolder.ok,true);
+  assert.equal(pickedFolder.path,path.resolve(bigFolder));
+  const pickedInvalidFolder=await panel.evaluate(`window.suira.panel.pickPath({type:'folder'})`);
+  assert.equal(pickedInvalidFolder.ok,false);
+  assert.match(pickedInvalidFolder.error,/文件夹/);
+  const listed=await panel.evaluate(`window.suira.panel.listFolders({dirPath:${JSON.stringify(tmp)}})`);
+  assert.equal(listed.ok,true);
+  assert.ok(listed.folders.some(item=>item.name==='桌面大文件夹'&&item.path===path.resolve(bigFolder)));
+  assert.equal(listed.folders.some(item=>item.name==='sample.txt'),false);
+  const resolved=await panel.evaluate(`window.suira.panel.resolveFolder(${JSON.stringify(`"${bigFolder}"`)})`);
+  assert.equal(resolved.ok,true);
+  assert.equal(resolved.path,path.resolve(bigFolder));
+  const rejectedFileAsFolder=await panel.evaluate(`window.suira.panel.setBinding({key:'W',binding:{type:'folder',target:${JSON.stringify(sample)}}})`);
+  assert.equal(rejectedFileAsFolder.ok,false);
+  assert.match(rejectedFileAsFolder.error,/文件夹/);
+  const bindFolder=await panel.evaluate(`window.suira.panel.setBinding({key:'W',binding:{type:'folder',target:${JSON.stringify(exeNamedFolder)}}})`);
+  assert.equal(bindFolder.ok,true);
+  const openFolder=await panel.evaluate(`window.suira.panel.run('binding:W')`);
+  assert.equal(openFolder.ok,true);
+  fs.rmSync(exeNamedFolder,{recursive:true,force:true});
+  fs.writeFileSync(exeNamedFolder,'replaced by file');
+  const replacedRun=await panel.evaluate(`window.suira.panel.run('binding:W')`);
+  assert.equal(replacedRun.ok,false);
+  assert.match(replacedRun.error,/文件夹/);
+  const finalEvidence=JSON.parse(fs.readFileSync(logFile,'utf8'));
+  assert.deepEqual(finalEvidence.pickerParents,[true,true,true]);
+  assert.deepEqual(finalEvidence.pickerOptions[1].properties,['openDirectory']);
+  assert.equal(finalEvidence.pickerOptions[1].buttonLabel,'绑定此文件夹');
+  assert.equal(finalEvidence.pickerOptions[1].hasFilters,false);
+  assert.deepEqual(finalEvidence.opens,[sample,exeNamedFolder]);
+  console.log('PASS  真实 Electron 左键移动、preload / IPC、新键模型、占位保护、大文件夹直接绑定/浏览/弹窗校验及执行');
 
   // Recreate the process, with the same isolated profile, to verify persistence.
   for(const ws of sockets)ws.close();sockets.length=0;

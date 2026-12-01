@@ -6,6 +6,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
+const DEMO_ROOT = 'C:\\Users\\Demo';
+const DEMO_DESKTOP = 'C:\\Users\\Demo\\Desktop';
+const DEMO_BIG_FOLDER = 'C:\\Users\\Demo\\Desktop\\截图工具';
+const DEMO_WORK_FOLDER = 'C:\\Users\\Demo\\Desktop\\工作资料';
+const DEMO_SUB_FOLDER = 'C:\\Users\\Demo\\Desktop\\截图工具\\src';
+const DEMO_DOCS = 'C:\\Users\\Demo\\Documents';
 const bindingFixture = `
 window.__keyModel = (() => {const module={exports:{}};
 ${fs.readFileSync(path.join(root, 'lib/keybindings.js'), 'utf8')}
@@ -39,7 +45,31 @@ window.suira.panel.moveBinding=async p=>{
  window.__applyBinding(result);
  return {ok:result.ok,error:result.error,message:result.message};
 };
-window.suira.panel.pickPath=async()=>window.__picked||{ok:false,canceled:true};
+window.suira.panel.pickPath=async o=>{window.__pickRequests=(window.__pickRequests||[]).concat(o);return window.__picked||{ok:false,canceled:true};};
+window.__folderTree=${JSON.stringify({
+  [DEMO_DESKTOP]: { name: 'Desktop', parentPath: DEMO_ROOT, folders: [{ name: '截图工具', path: DEMO_BIG_FOLDER }, { name: '工作资料', path: DEMO_WORK_FOLDER }] },
+  [DEMO_BIG_FOLDER]: { name: '截图工具', parentPath: DEMO_DESKTOP, folders: [{ name: 'src', path: DEMO_SUB_FOLDER }] },
+  [DEMO_DOCS]: { name: 'Documents', parentPath: DEMO_ROOT, folders: [] }
+})};
+window.__folderRoots=${JSON.stringify([
+  { id: 'desktop', label: '桌面', path: DEMO_DESKTOP },
+  { id: 'documents', label: '文档', path: DEMO_DOCS }
+])};
+window.suira.panel.listFolders=async o=>{
+ if(window.__folderDelay)await new Promise(r=>setTimeout(r,window.__folderDelay));
+ const dir=(o&&o.dirPath)||${JSON.stringify(DEMO_DESKTOP)};
+ const node=window.__folderTree[dir];
+ if(!node)return {ok:false,error:'该文件夹不存在',roots:window.__folderRoots};
+ const q=String((o&&o.query)||'').trim().toLowerCase();
+ const folders=node.folders.filter(f=>!q||f.name.toLowerCase().includes(q));
+ return {ok:true,current:{path:dir,name:node.name},parentPath:node.parentPath,roots:window.__folderRoots,total:folders.length,truncated:false,folders};
+};
+window.suira.panel.resolveFolder=async raw=>{
+ const clean=String(raw||'').trim().replace(/^["']|["']$/g,'');
+ const node=window.__folderTree[clean];
+ if(!node)return {ok:false,error:'请选择文件夹而非单个文件'};
+ return {ok:true,path:clean,name:node.name};
+};
 `;
 
 async function checkBindings({ send, evaluate, capture }) {
@@ -216,6 +246,13 @@ async function checkBindings({ send, evaluate, capture }) {
       await ev(`document.getElementById('binding-tools').click(),true`);await wait(140);await within();
       await close();
     }
+    if(width===640||width===800){
+      await open('1');
+      await ev(`document.getElementById('binding-folder').click(),true`);await wait(140);await within();
+      const btnContrast=await ev(`(()=>{const b=document.getElementById('binding-folder-bind-current');const s=getComputedStyle(b);return {color:s.color,bg:s.backgroundColor};})()`);
+      assert.notEqual(btnContrast.color,btnContrast.bg,'绑定当前按钮文字色不能与背景色相同');
+      await close();
+    }
     if(width===1160&&scheme==='dark'){
       await open('1');await capture(send,'26-panel-binding-menu-dark.png');await close();
     }
@@ -242,6 +279,39 @@ async function checkBindings({ send, evaluate, capture }) {
   assert.equal(await ev(`document.getElementById('binding-apps-view').hidden`),true);
   assert.equal(await ev(`document.getElementById('binding-categories').hidden`),false);await ev('window.__appSearchDelay=0;true');await close();
   console.log('  PASS  搜索绑定带图标、拼音查询、候选输入不误绑、异步新查询清空旧结果、失败重试与迟到响应保护');
+
+  await open('A');await ev(`document.getElementById('binding-folder').click(),true`);await wait(120);await within();
+  assert.equal(await ev(`document.getElementById('binding-folders-view').hidden`),false);
+  assert.equal(await ev(`document.querySelectorAll('.binding-folder-row').length`),2);
+  await ev(`(()=>{const i=document.getElementById('binding-folder-search');i.value='不存在的目录';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return true;})()`);await wait(40);
+  assert.equal(await ev(`document.getElementById('binding-editor').hidden`),false,'筛选未完成时按回车不能误绑当前目录');
+  await wait(150);
+  assert.equal(await ev(`document.querySelectorAll('.binding-folder-row').length`),0);
+  await ev(`document.getElementById('binding-folder-search').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})),true`);await wait(40);
+  assert.equal(await ev(`document.getElementById('binding-editor').hidden`),false,'筛选零结果时按回车不能误绑当前目录');
+  await ev(`(()=>{const i=document.getElementById('binding-folder-search');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);await wait(150);
+  await ev(`document.querySelector('[data-folder-bind="0"]').click(),true`);await wait(80);
+  assert.equal(await state('A'),'custom');
+  assert.equal(await ev(`window.__bindings.A.type`),'folder');
+  assert.equal(await ev(`window.__bindings.A.target`),DEMO_BIG_FOLDER);
+  assert.equal(await ev(`window.__bindings.A.name`),'截图工具');
+
+  await open('Q');await ev(`document.getElementById('binding-folder').click(),true`);await wait(120);
+  await ev(`document.querySelector('[data-folder-enter="0"]').click(),true`);await wait(100);
+  assert.equal(await ev(`document.getElementById('binding-folder-path').textContent`),'截图工具');
+  await ev(`document.getElementById('binding-folder-bind-current').click(),true`);await wait(80);
+  assert.equal(await ev(`window.__bindings.Q.type`),'folder');
+  assert.equal(await ev(`window.__bindings.Q.target`),DEMO_BIG_FOLDER);
+
+  await open('E');await ev(`document.getElementById('binding-folder').click(),true`);await wait(120);
+  await ev(`(()=>{const i=document.getElementById('binding-folder-search');i.value=${JSON.stringify(`"${DEMO_BIG_FOLDER}"`)};i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return true;})()`);await wait(100);
+  assert.equal(await ev(`window.__bindings.E.type`),'folder');
+  assert.equal(await ev(`window.__bindings.E.target`),DEMO_BIG_FOLDER);
+
+  await open('=');await ev(`window.__folderDelay=180;document.getElementById('binding-folder').click();document.getElementById('binding-back').click();true`);await wait(250);
+  assert.equal(await ev(`document.getElementById('binding-folders-view').hidden`),true);
+  assert.equal(await ev(`document.getElementById('binding-categories').hidden`),false);await ev('window.__folderDelay=0;true');await close();
+  console.log('  PASS  悬浮板直接单击绑定桌面大文件夹、筛选无匹配不误绑、进入后点绑定当前、粘贴路径回车绑定与迟到响应保护');
   assert.deepEqual(await ev('window.__errs'),[]);
 }
 

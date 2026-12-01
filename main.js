@@ -3088,6 +3088,13 @@ async function runBindingKey(key, options) {
   if (!binding.target || !fs.existsSync(binding.target)) {
     return { ok: false, error: `「${binding.name || binding.target}」不存在或已被移动` };
   }
+  if (binding.type === 'folder') {
+    let stat;
+    try { stat = fs.statSync(binding.target); } catch { stat = null; }
+    if (!stat || !stat.isDirectory()) {
+      return { ok: false, error: `「${binding.name || binding.target}」已不是文件夹，请重新绑定` };
+    }
+  }
   if (binding.type === 'app' || (binding.type === 'file' && /\.(exe|lnk)$/i.test(binding.target))) {
     const launched = await appLauncher.launch(binding.target, { displayName: binding.name || '' });
     if (!launched.ok) return { ok: false, error: launched.error || '启动失败' };
@@ -3785,7 +3792,13 @@ function registerIpc() {
   /* ---- 键位自定义绑定：设置 / 清除 / 选择本机目标 ---- */
   windowIpc.handle('panel:binding:set', (_event, payload) => queuePanelConfiguration(async () => {
     const key = normalizeKey(payload?.key);
-    const outcome = assignPanelBinding(store.getPanelBindings(), key, payload?.binding || null);
+    let binding = payload?.binding || null;
+    if (binding && binding.type === 'folder') {
+      const checked = await resolveExistingDirectory(binding.target, { allowUnc: true });
+      if (!checked.ok) return { ok: false, error: checked.error };
+      binding = { ...binding, target: checked.path, name: binding.name || checked.name };
+    }
+    const outcome = assignPanelBinding(store.getPanelBindings(), key, binding);
     if (!outcome.ok) return { ok: false, error: outcome.error };
     if (outcome.changed) {
       const saved = await commitPanelConfiguration(outcome.bindings);
@@ -3833,22 +3846,22 @@ function registerIpc() {
   });
   windowIpc.handle('panel:binding:pick', async (_event, options) => {
     if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
+    panelBindingPickerOpen = true;
     const owner = BrowserWindow.fromWebContents(_event.sender);
     const type = String(options?.type || 'file');
-    let defaultPath = '';
-    if (type === 'folder') {
-      const requested = typeof options?.defaultPath === 'string' ? options.defaultPath : '';
-      if (requested) {
-        const checked = await resolveExistingDirectory(requested);
-        if (checked.ok) defaultPath = checked.path;
-      }
-      if (!defaultPath) {
-        try { defaultPath = app.getPath('desktop'); } catch { defaultPath = ''; }
-      }
-    }
-    const dialogOptions = buildBindingDialogOptions(type, { defaultPath });
     try {
-      panelBindingPickerOpen = true;
+      let defaultPath = '';
+      if (type === 'folder') {
+        const requested = typeof options?.defaultPath === 'string' ? options.defaultPath : '';
+        if (requested) {
+          const checked = await resolveExistingDirectory(requested);
+          if (checked.ok) defaultPath = checked.path;
+        }
+        if (!defaultPath) {
+          try { defaultPath = app.getPath('desktop'); } catch { defaultPath = ''; }
+        }
+      }
+      const dialogOptions = buildBindingDialogOptions(type, { defaultPath });
       const result = await dialog.showOpenDialog(owner, dialogOptions);
       if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
       const selected = result.filePaths[0];

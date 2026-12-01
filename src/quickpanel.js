@@ -286,6 +286,7 @@ function closeBindingEditor(restore = true) {
   $('#binding-editor').hidden = true;
   bindingState.key = '';
   bindingAppRevision++;clearTimeout(bindingAppTimer);
+  bindingFolderRevision++;clearTimeout(bindingFolderTimer);
   if (restore) $$('.key').find(button => button.dataset.key === key)?.focus({ preventScroll: true });
 }
 
@@ -312,17 +313,155 @@ function showBindingView(view) {
   $('#binding-recipes-view').hidden=view!=='recipes';
   $('#binding-url-row').hidden = view !== 'url';
   $('#binding-apps-view').hidden = view !== 'apps';
+  $('#binding-folders-view').hidden = view !== 'folders';
   $('.binding-card').classList.toggle('is-app-picker',view==='apps');
+  $('.binding-card').classList.toggle('is-folder-picker',view==='folders');
   $('#binding-back').hidden = view === 'categories';
-  $('#binding-title').textContent = { categories: '绑定', tools: '内置工具', recipes:'组合动作', url: '绑定网页', apps:'绑定应用' }[view];
+  $('#binding-title').textContent = { categories: '绑定', tools: '内置工具', recipes:'组合动作', url: '绑定网页', apps:'绑定应用', folders:'绑定文件夹' }[view];
   positionBindingEditor();
-  const focus = view === 'apps' ? $('#binding-app-search') : view === 'url' ? $('#binding-url-input') : view === 'tools'
+  const focus = view === 'apps' ? $('#binding-app-search') : view === 'folders' ? $('#binding-folder-search') : view === 'url' ? $('#binding-url-input') : view === 'tools'
     ? $('#binding-action-list button:not(:disabled)') : $('#binding-app');
   focus?.focus({ preventScroll: true });
   if(view==='apps')refreshBindingApps();else{bindingAppRevision++;clearTimeout(bindingAppTimer);}
+  if(view==='folders')refreshBindingFolders(bindingFolderState.dir);else{bindingFolderRevision++;clearTimeout(bindingFolderTimer);}
 }
 
 let bindingAppRevision=0,bindingAppTimer,bindingApps=[],bindingAppIndex=0;
+let bindingFolderRevision=0,bindingFolderTimer;
+const bindingFolderState={dir:'',current:null,parentPath:'',roots:[],folders:[],index:0,total:0,truncated:false,loading:false};
+
+function looksLikeFolderPath(raw){
+  const value=String(raw||'').trim().replace(/^["']|["']$/g,'');
+  return /^[a-zA-Z]:[\\/]/.test(value)||/^[\\/]{2}/.test(value)||value.startsWith('/');
+}
+
+function updateFolderControls(){
+  const hasCurrent=Boolean(!bindingFolderState.loading&&bindingFolderState.current?.path);
+  const hasParent=Boolean(!bindingFolderState.loading&&bindingFolderState.parentPath);
+  const up=$('#binding-folder-up'),bindCurrent=$('#binding-folder-bind-current'),label=$('#binding-folder-path');
+  label.textContent=bindingFolderState.current?.name||(bindingFolderState.loading?'正在读取…':'文件夹');
+  label.title=bindingFolderState.current?.path||'';
+  up.dataset.unavailable=String(!hasParent);
+  up.disabled=bindingState.busy||!hasParent;
+  bindCurrent.dataset.unavailable=String(!hasCurrent);
+  bindCurrent.disabled=bindingState.busy||!hasCurrent;
+  bindCurrent.title=hasCurrent?`直接绑定「${bindingFolderState.current.name}」（${bindingFolderState.current.path}）`:'';
+}
+
+function navigateBindingFolder(dirPath,{focusSearch=false}={}){
+  if(bindingState.busy)return;
+  $('#binding-folder-search').value='';
+  bindingFolderRevision++;clearTimeout(bindingFolderTimer);
+  Object.assign(bindingFolderState,{dir:dirPath,current:null,parentPath:'',folders:[],index:0,total:0,truncated:false,loading:true});
+  updateFolderControls();
+  renderBindingFolders();
+  refreshBindingFolders(dirPath,{focusSearch});
+}
+
+function renderBindingFolderRoots(){
+  const host=$('#binding-folder-roots');
+  const currentKey=String(bindingFolderState.current?.path||'').toLowerCase();
+  host.innerHTML=bindingFolderState.roots.map((root,index)=>{
+    const active=currentKey&&root.path.toLowerCase()===currentKey;
+    return `<button type="button" class="binding-folder-root ${active?'is-active':''}" data-root-index="${index}" title="${escapeHtml(root.path)}">${escapeHtml(root.label)}</button>`;
+  }).join('');
+  $$('#binding-folder-roots button').forEach(button=>listen(button,'click',()=>{
+    const root=bindingFolderState.roots[Number(button.dataset.rootIndex)];
+    if(root)navigateBindingFolder(root.path,{focusSearch:true});
+  }));
+}
+
+function renderBindingFolders(){
+  const host=$('#binding-folder-list');
+  host.innerHTML=bindingFolderState.folders.map((folder,index)=>`<div class="binding-folder-row ${index===bindingFolderState.index?'is-selected':''}" role="listitem" data-folder-index="${index}">
+    <button type="button" class="binding-folder-select" data-folder-bind="${index}" ${index===bindingFolderState.index?'aria-current="true"':''} title="点击直接绑定「${escapeHtml(folder.name)}」（${escapeHtml(folder.path)}）"><span class="binding-folder-icon">${BINDING_GLYPHS.folder}</span><span>${escapeHtml(folder.name)}</span></button>
+    <button type="button" class="binding-folder-enter" data-folder-enter="${index}" title="浏览「${escapeHtml(folder.name)}」内的子文件夹" aria-label="浏览 ${escapeHtml(folder.name)} 内的子文件夹">›</button>
+  </div>`).join('');
+  $$('#binding-folder-list [data-folder-bind]').forEach(button=>listen(button,'click',()=>{
+    if(bindingFolderState.loading||bindingState.busy)return;
+    const folder=bindingFolderState.folders[Number(button.dataset.folderBind)];
+    if(folder)setKeyBinding({type:'folder',target:folder.path,name:folder.name});
+  }));
+  $$('#binding-folder-list [data-folder-enter]').forEach(button=>listen(button,'click',()=>{
+    if(bindingFolderState.loading||bindingState.busy)return;
+    const folder=bindingFolderState.folders[Number(button.dataset.folderEnter)];
+    if(folder)navigateBindingFolder(folder.path,{focusSearch:true});
+  }));
+}
+
+async function refreshBindingFolders(dirPath=bindingFolderState.dir,{focusSearch=false}={}){
+  const revision=++bindingFolderRevision;
+  bindingFolderState.loading=true;
+  updateFolderControls();
+  const rawQuery=$('#binding-folder-search').value;
+  const query=looksLikeFolderPath(rawQuery)?'':rawQuery;
+  $('#binding-folder-status').textContent='正在读取文件夹…';
+  try{
+    const result=await window.suira.panel.listFolders({dirPath,query});
+    if(revision!==bindingFolderRevision||!bindingEditorOpen()||bindingState.view!=='folders')return;
+    bindingFolderState.loading=false;
+    bindingFolderState.roots=Array.isArray(result?.roots)?result.roots:[];
+    if(!result?.ok){
+      bindingFolderState.current=null;bindingFolderState.parentPath='';
+      bindingFolderState.folders=[];bindingFolderState.index=0;bindingFolderState.total=0;bindingFolderState.truncated=false;
+      renderBindingFolderRoots();updateFolderControls();renderBindingFolders();
+      $('#binding-folder-status').textContent=result?.error||'无法读取这个文件夹，可改用下方系统窗口选择';
+      positionBindingEditor();
+      if(focusSearch)$('#binding-folder-search')?.focus({preventScroll:true});
+      return;
+    }
+    bindingFolderState.dir=result.current?.path||'';
+    bindingFolderState.current=result.current||null;
+    bindingFolderState.parentPath=result.parentPath||'';
+    bindingFolderState.folders=Array.isArray(result.folders)?result.folders:[];
+    bindingFolderState.index=0;
+    bindingFolderState.total=Number(result.total)||bindingFolderState.folders.length;
+    bindingFolderState.truncated=Boolean(result.truncated);
+    renderBindingFolderRoots();updateFolderControls();renderBindingFolders();
+    if(looksLikeFolderPath(rawQuery)){
+      $('#binding-folder-status').textContent='按回车直接绑定输入的文件夹路径';
+    }else if(bindingFolderState.folders.length){
+      const extra=bindingFolderState.truncated?`（显示前 ${bindingFolderState.folders.length} / 共 ${bindingFolderState.total} 个）`:'';
+      $('#binding-folder-status').textContent=`单击文件夹即可直接绑定，点右侧 › 可查看子文件夹${extra}`;
+    }else if(query.trim()){
+      $('#binding-folder-status').textContent='当前目录没有匹配的文件夹，可点「绑定当前」或改用系统窗口';
+    }else{
+      $('#binding-folder-status').textContent='此目录没有子文件夹，可直接点上方「绑定当前」';
+    }
+  }catch(error){
+    if(revision!==bindingFolderRevision)return;
+    bindingFolderState.loading=false;
+    bindingFolderState.folders=[];bindingFolderState.index=0;
+    renderBindingFolders();updateFolderControls();
+    $('#binding-folder-status').textContent=error?.message||'读取失败，可改用下方系统窗口选择';
+  }
+  positionBindingEditor();
+  if(focusSearch)$('#binding-folder-search')?.focus({preventScroll:true});
+}
+
+async function bindFolderFromInput(){
+  const key=bindingState.key;
+  if(!key||bindingState.busy)return;
+  const raw=$('#binding-folder-search').value.trim();
+  if(looksLikeFolderPath(raw)){
+    setBindingBusy(true);
+    try{
+      const resolved=await window.suira.panel.resolveFolder?.(raw);
+      if(!bindingEditorOpen()||bindingState.key!==key)return;
+      if(!resolved?.ok){toast(resolved?.error||'请输入有效的本地文件夹路径','error');return;}
+      setBindingBusy(false);
+      await setKeyBinding({type:'folder',target:resolved.path,name:resolved.name},key);
+    }catch(error){
+      toast(error?.message||'无法识别该文件夹路径','error');
+    }finally{
+      setBindingBusy(false);
+    }
+    return;
+  }
+  if(bindingFolderState.loading)return;
+  const selected=bindingFolderState.folders[bindingFolderState.index];
+  if(selected){await setKeyBinding({type:'folder',target:selected.path,name:selected.name},key);}
+}
 async function refreshBindingApps(refresh=false){
   const revision=++bindingAppRevision,query=$('#binding-app-search').value;
   $('#binding-app-status').textContent='正在查找本机应用…';
@@ -346,7 +485,7 @@ function setBindingBusy(busy) {
   bindingState.busy = busy;
   $('#binding-editor').setAttribute('aria-busy', String(busy));
   $$('.binding-card button, .binding-card input').forEach(button => {
-    button.disabled = busy || button.dataset.current === 'true';
+    button.disabled = busy || button.dataset.current === 'true' || button.dataset.unavailable === 'true';
   });
 }
 
@@ -391,12 +530,12 @@ async function setKeyBinding(binding, key = bindingState.key) {
 }
 
 /** 应用/文件夹/文件：弹系统选择窗口后绑定所选路径。 */
-async function pickAndBind(type) {
+async function pickAndBind(type, extraOptions = {}) {
   const key = bindingState.key;
   if (!key || bindingState.busy) return;
   setBindingBusy(true);
   try {
-    const picked = await window.suira.panel.pickPath({ type });
+    const picked = await window.suira.panel.pickPath({ type, ...extraOptions });
     if (!picked?.ok) {
       if (picked && picked.error) toast(picked.error, 'error');
       return;
@@ -1502,7 +1641,63 @@ function installEvents() {
       $('#binding-app-list button.is-selected')?.scrollIntoView({block:'nearest'});
     }else if(event.key==='Enter'){event.preventDefault();bindIndexedApp(bindingAppIndex);}
   });
-  $('#binding-folder').addEventListener('click', () => pickAndBind('folder'));
+  $('#binding-folder').addEventListener('click', () => {
+    if (typeof window.suira.panel.listFolders === 'function') {
+      $('#binding-folder-search').value = '';
+      Object.assign(bindingFolderState, { dir: '', current: null, parentPath: '', folders: [], index: 0, total: 0, truncated: false, loading: true });
+      updateFolderControls();
+      renderBindingFolders();
+      showBindingView('folders');
+    } else {
+      pickAndBind('folder');
+    }
+  });
+  $('#binding-folder-browse').addEventListener('click', () => pickAndBind('folder', bindingFolderState.dir ? { defaultPath: bindingFolderState.dir } : {}));
+  $('#binding-folder-up').addEventListener('click', () => {
+    if (bindingFolderState.loading || !bindingFolderState.parentPath) return;
+    navigateBindingFolder(bindingFolderState.parentPath, { focusSearch: true });
+  });
+  $('#binding-folder-bind-current').addEventListener('click', () => {
+    if (bindingFolderState.loading || !bindingFolderState.current?.path) return;
+    setKeyBinding({ type: 'folder', target: bindingFolderState.current.path, name: bindingFolderState.current.name });
+  });
+  $('#binding-folder-search').addEventListener('input', () => {
+    const raw = $('#binding-folder-search').value;
+    bindingFolderRevision++; clearTimeout(bindingFolderTimer);
+    if (looksLikeFolderPath(raw)) {
+      bindingFolderState.loading = false;
+      updateFolderControls();
+      $('#binding-folder-status').textContent = '按回车直接绑定输入的文件夹路径';
+      return;
+    }
+    bindingFolderState.loading = true;
+    bindingFolderState.folders = []; bindingFolderState.index = 0; renderBindingFolders();
+    $('#binding-folder-status').textContent = '正在筛选文件夹…';
+    bindingFolderTimer = setTimeout(() => refreshBindingFolders(bindingFolderState.dir), 90);
+  });
+  $('#binding-folder-search').addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (bindingFolderState.loading || !bindingFolderState.folders.length) return;
+      bindingFolderState.index = Math.max(0, Math.min(bindingFolderState.folders.length - 1, bindingFolderState.index + (event.key === 'ArrowDown' ? 1 : -1)));
+      $$('#binding-folder-list .binding-folder-row').forEach((row, index) => {
+        const active = index === bindingFolderState.index;
+        row.classList.toggle('is-selected', active);
+        const btn = $('.binding-folder-select', row);
+        if (btn) active ? btn.setAttribute('aria-current', 'true') : btn.removeAttribute('aria-current');
+      });
+      const current = bindingFolderState.folders[bindingFolderState.index];
+      if (current) $('#binding-folder-status').textContent = `已选中「${current.name}」，按回车直接绑定`;
+      $('#binding-folder-list .binding-folder-row.is-selected')?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      bindFolderFromInput();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      closeBindingEditor();
+    }
+  });
   $('#binding-file').addEventListener('click', () => pickAndBind('file'));
   $$('#binding-categories [data-binding-kind]').forEach(button => {
     $('.binding-kind-icon', button).innerHTML = BINDING_GLYPHS[button.dataset.bindingKind] || GLYPHS.capture;

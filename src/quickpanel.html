@@ -159,6 +159,18 @@
           <p class="binding-section-title" id="binding-app-status" role="status"></p>
           <button id="binding-app-browse" class="binding-app-browse" type="button">从文件选择其他应用…</button>
         </div>
+        <div id="binding-folders-view" class="binding-folders-view" hidden>
+          <div id="binding-folder-roots" class="binding-folder-roots" role="group" aria-label="常用目录"></div>
+          <div class="binding-folder-current">
+            <button id="binding-folder-up" class="binding-icon-button" type="button" title="返回上一级文件夹" aria-label="返回上一级文件夹"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+            <span id="binding-folder-path" class="binding-folder-path">桌面</span>
+            <button id="binding-folder-bind-current" class="binding-folder-bind-current" type="button">绑定当前</button>
+          </div>
+          <div class="binding-apps-toolbar"><input id="binding-folder-search" type="search" autocomplete="off" spellcheck="false" placeholder="筛选文件夹，或粘贴完整路径回车绑定" aria-label="筛选文件夹或粘贴完整路径"></div>
+          <div id="binding-folder-list" class="binding-folder-list" role="list" aria-label="可直接绑定的文件夹"></div>
+          <p class="binding-section-title" id="binding-folder-status" role="status"></p>
+          <button id="binding-folder-browse" class="binding-app-browse" type="button">从系统窗口选择其他文件夹…</button>
+        </div>
         <div class="binding-tools-view" id="binding-tools-view" hidden>
           <p class="binding-section-title">选择工具，按键随位置更新</p>
           <div class="binding-action-grid" id="binding-action-list"></div>
