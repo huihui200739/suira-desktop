@@ -246,7 +246,7 @@ const PROBE = `
     document.getElementById('note-ledger').click();
     var ledgerBox = document.getElementById('note-ledger-dialog');
     output.ledgerNoOverflow = ledgerBox.scrollWidth <= ledgerBox.clientWidth;
-    document.querySelector('#note-ledger-form [name=amount]').value = '12.50';
+    document.querySelector('#note-ledger-form [name=memo]').value = '需求评审';
     document.getElementById('note-ledger-form').requestSubmit();
     document.getElementById('note-close').click();
     await sleep(100);
@@ -615,8 +615,8 @@ async function runScenario(send, scenario, width, height) {
     const toolbar = await runScenario(browser.send, 'toolbar', 760, 550);
     check('四个文字格式都写入所选正文', ['strong','em','u','s'].every(tag => toolbar.markup?.includes('<'+tag+'>')), JSON.stringify(toolbar));
     check('大标题、小标题、正文与项目符号可切换', toolbar.large && toolbar.small && toolbar.paragraph && toolbar.bullets);
-    check('关窗补保存后重开仍有已勾选清单、附件和账目', toolbar.ledgerNoOverflow === true && toolbar.reopened?.checked && toolbar.reopened?.attachment === '发票.pdf'
-      && toolbar.reopened?.text.includes('支出 ¥12.50') && toolbar.reopened?.hidden === 1, JSON.stringify({ledgerNoOverflow:toolbar.ledgerNoOverflow,saved:toolbar.savedToolbar,reopened:toolbar.reopened}));
+    check('关窗补保存后重开仍有已勾选清单、附件和时间戳片段', toolbar.ledgerNoOverflow === true && toolbar.reopened?.checked && toolbar.reopened?.attachment === '发票.pdf'
+      && toolbar.reopened?.text.includes('需求评审') && toolbar.reopened?.hidden === 1, JSON.stringify({ledgerNoOverflow:toolbar.ledgerNoOverflow,saved:toolbar.savedToolbar,reopened:toolbar.reopened}));
 
     console.log('\n== 失败路径 ==');
     const pinError = await runScenario(browser.send, 'pinerror', 380, 460);

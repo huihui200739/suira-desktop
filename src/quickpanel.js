@@ -72,7 +72,11 @@ const state = {
   appsError: '',
   recentItem: null,
   toastTimer: null,
-  composing: false
+  composing: false,
+  globalEnabled: false,
+  altHoldPeek: true,
+  conflictCount: 0,
+  peek: false
 };
 
 function escapeHtml(value) {
@@ -186,7 +190,9 @@ function renderKeys() {
 function keyMarkup(key) {
   const bound = key.state === 'bound';
   const custom = key.state === 'custom';
+  const hasConflict = Boolean((bound || custom) && state.globalEnabled && key.shortcutStatus?.ok === false);
   const classes = ['key', bound ? 'is-bound' : custom ? 'is-custom' : key.state === 'unimplemented' ? 'is-unimplemented' : 'is-unbound'];
+  if (hasConflict) classes.push('is-conflict');
   let glyph = '';
   if (bound) glyph = window.SuiraToolArt?.render(key.actionId) || GLYPHS[key.actionId] || `<span class="glyph-text">${escapeHtml(key.label.slice(0, 1))}</span>`;
   else if (custom) {
@@ -194,24 +200,54 @@ function keyMarkup(key) {
     glyph=window.SuiraToolArt?.render(kind) || BINDING_GLYPHS[kind] || '';
   }
   // 功能名放在键面下，键面只承载图标与直达键。
+  const conflictDot = hasConflict ? '<span class="key-conflict-dot" aria-hidden="true"></span>' : '';
   const inner = bound || custom
-    ? `<span class="key-glyph">${key.appPath?`<span class="key-app-icon" data-icon-path="${escapeHtml(key.appPath)}">${appIconMarkup(key.appPath)}</span>`:glyph}</span><i class="key-badge">${escapeHtml(key.key)}</i>`
+    ? `${conflictDot}<span class="key-glyph">${key.appPath?`<span class="key-app-icon" data-icon-path="${escapeHtml(key.appPath)}">${appIconMarkup(key.appPath)}</span>`:glyph}</span><i class="key-badge">${escapeHtml(key.key)}</i>`
     : key.state === 'unimplemented'
       ? `<span class="key-letter">${escapeHtml(key.key)}</span>`
       : `<span class="key-letter">${escapeHtml(key.key)}</span>`;
   const shortcutHint = !key.accelerator ? '' : key.shortcutStatus?.recording ? '（全局键录入中）'
     : key.shortcutStatus?.localOnly ? `（面板内按 ${key.key}，全局快捷键未开启）`
-      : `（${key.accelerator.replace(/\+/g, ' + ')}）${key.shortcutStatus?.ok === false ? ' 全局键不可用：' + key.shortcutStatus.error : ''}`;
+      : `（${key.accelerator.replace(/\+/g, ' + ')}）${key.shortcutStatus?.ok === false ? ' 全局键冲突：' + key.shortcutStatus.error + '（右键可换位）' : ''}`;
   const title = bound ? `${key.label}${key.hint ? `：${key.hint}` : ''}${shortcutHint}`
     : custom ? `${key.label}：${key.hint}${shortcutHint}（右键可改绑）`
     : key.state === 'unimplemented' ? `${key.label}：尚未实现` : '这个键还没有绑定动作，点击或右键可绑定';
-  const aria = bound ? `${key.key}：${key.label}`
-    : custom ? `${key.key}：${key.label}`
+  const aria = bound ? `${key.key}：${key.label}${hasConflict ? '（全局键冲突）' : ''}`
+    : custom ? `${key.key}：${key.label}${hasConflict ? '（全局键冲突）' : ''}`
     : key.state === 'unimplemented' ? `${key.key}：${key.label}（尚未实现）` : `${key.key}：未绑定`;
   return `<button class="${classes.join(' ')}" type="button" data-key="${escapeHtml(key.key)}" data-action="${escapeHtml(key.actionId)}" data-state="${escapeHtml(key.state)}" aria-label="${escapeHtml(aria)}" data-hint="${escapeHtml(title)}">
     <span class="key-contact" aria-hidden="true"></span><span class="key-card"><span class="key-face">${inner}<span class="key-reflection" aria-hidden="true"><span class="key-sheen"></span></span></span></span>
     ${bound || custom || key.state === 'unimplemented' ? `<span class="key-name">${escapeHtml(key.label)}</span>` : ''}
   </button>`;
+}
+
+function renderHotkeyStatusChip() {
+  const chip = $('#hotkey-status-chip');
+  if (!chip) return;
+  if (presentation === 'fullscreen') {
+    chip.hidden = true;
+    return;
+  }
+  chip.hidden = false;
+  chip.classList.remove('is-ready', 'is-conflict', 'is-off');
+  if (!state.globalEnabled) {
+    chip.classList.add('is-off');
+    chip.textContent = '全局 Alt+键位 未开启 · 点此 1 键开启';
+    chip.dataset.status = 'off';
+    chip.title = '开启后无需打开面板，随时随地按 Alt+字母直达';
+    return;
+  }
+  if (state.conflictCount > 0) {
+    chip.classList.add('is-conflict');
+    chip.textContent = `${state.conflictCount} 个全局键冲突 · 点此换位`;
+    chip.dataset.status = 'conflict';
+    chip.title = '定位冲突键位并更换绑定或检查冲突';
+    return;
+  }
+  chip.classList.add('is-ready');
+  chip.textContent = state.altHoldPeek ? 'Alt+键位全局就绪 · 长按 Alt 备忘' : 'Alt+键位全局就绪';
+  chip.dataset.status = 'ready';
+  chip.title = '查看或管理全局快捷键设置';
 }
 
 function keyByChar(char) {
@@ -851,6 +887,17 @@ async function refreshCommands() {
   renderCommands();
 }
 
+function highlightQuery(text, query) {
+  const raw = String(text || '');
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return escapeHtml(raw);
+  const idx = raw.toLowerCase().indexOf(q);
+  if (idx >= 0) {
+    return `${escapeHtml(raw.slice(0, idx))}<mark class="cmd-hit">${escapeHtml(raw.slice(idx, idx + q.length))}</mark>${escapeHtml(raw.slice(idx + q.length))}`;
+  }
+  return escapeHtml(raw);
+}
+
 function renderCommands() {
   const list = $('#command-list');
   const results = state.commandResults;
@@ -865,7 +912,7 @@ function renderCommands() {
     const glyph=appPath?appIconMarkup(appPath):GLYPHS[action]||GLYPHS[entry.kind==='task'?'shelf':entry.contentKind==='image'?'edit-image':'note']||BINDING_GLYPHS.file;
     return `<button class="command-item ${index === state.commandIndex ? 'is-selected' : ''}" type="button" role="option" aria-selected="${index===state.commandIndex}" data-index="${index}" data-kind="${escapeHtml(entry.kind)}" data-id="${escapeHtml(entry.id)}">
       <span class="command-icon" ${appPath?`data-icon-path="${escapeHtml(appPath)}"`:''}>${glyph}</span>
-      <span class="command-copy"><b>${escapeHtml(entry.title)}</b><small>${escapeHtml(entry.subtitle || '')}</small></span>
+      <span class="command-copy"><b>${highlightQuery(entry.title, state.query)}</b><small>${escapeHtml(entry.subtitle || '')}</small></span>
       <span class="command-type">${({app:'应用',command:'工具',task:'任务',content:'内容'})[entry.kind]||'内容'}</span>${index < 9 ? `<kbd class="command-hotkey" aria-hidden="true">Alt+${index + 1}</kbd>` : ''}<kbd class="command-enter">↵</kbd>
     </button>`;
   }).join('');
@@ -1097,11 +1144,55 @@ async function loadState() {
     state.count = snapshot?.count || state.keys.length;
     state.tools = snapshot?.tools || [];
     state.actions = snapshot?.actions || [];
+    state.globalEnabled = snapshot?.globalEnabled === true;
+    state.altHoldPeek = snapshot?.altHoldPeek !== false;
+    state.conflictCount = Number(snapshot?.conflictCount || 0);
+    state.nextEvent = snapshot?.nextEvent || null;
+    state.contextScene = snapshot?.contextScene || null;
   } catch (error) {
     state.keys = [];
     toast(error?.message || '面板加载失败，请重新打开', 'error');
   }
   renderKeys();
+  renderHotkeyStatusChip();
+  renderNextEventChip();
+  renderContextSceneRow();
+}
+
+function renderContextSceneRow() {
+  const host = $('#context-scene-row');
+  if (!host) return;
+  const scene = state.contextScene;
+  if (!scene || state.mode !== 'actions' || state.query || presentation === 'fullscreen') {
+    host.hidden = true;
+    return;
+  }
+  const labelMap = Object.fromEntries((state.actions || []).map(a => [a.id, a.label]));
+  host.hidden = false;
+  host.innerHTML = `<span class="context-scene-badge">${escapeHtml(scene.label)}${scene.appName ? ` · ${escapeHtml(scene.appName)}` : ''}</span>`
+    + scene.actions.map(id => `<button type="button" class="context-scene-btn" data-scene-action="${escapeHtml(id)}">${escapeHtml(labelMap[id] || id)}</button>`).join('')
+    + `<button type="button" class="context-scene-btn" data-snap-mode="left" title="当前窗口贴左半屏">左分屏</button>`
+    + `<button type="button" class="context-scene-btn" data-snap-mode="right" title="当前窗口贴右半屏">右分屏</button>`;
+  $$('[data-scene-action]', host).forEach(btn => {
+    btn.onclick = () => runAction(btn.dataset.sceneAction);
+  });
+  $$('[data-snap-mode]', host).forEach(btn => {
+    btn.onclick = () => window.suira.windowSnap?.apply?.(btn.dataset.snapMode);
+  });
+}
+
+function renderNextEventChip() {
+  const chip = $('#next-event-chip');
+  if (!chip) return;
+  const ev = state.nextEvent;
+  if (!ev || presentation === 'fullscreen') {
+    chip.hidden = true;
+    return;
+  }
+  chip.hidden = false;
+  const prefix = ev.time ? (ev.minutesUntil <= 0 ? `进行中 ${ev.time}` : ev.minutesUntil <= 60 ? `${ev.minutesUntil} 分钟后 · ${ev.time}` : ev.time) : '今日日程';
+  chip.textContent = `${prefix} ${ev.title}`;
+  chip.title = '点击打开日历查看今日日程';
 }
 
 let submenuTimer=0,submenuSwitchTimer=0;
@@ -1203,19 +1294,118 @@ function focusSearch() {
 function installEvents() {
   let guideDismissed=false;
   let guideKnownSeen=false;
+  let guideSelectedPreset='balanced';
+  let guidePresetsLoaded=false;
   let recentDirty=true;
+  const loadGuidePresets = async () => {
+    const host = $('#guide-presets');
+    if (!host) return;
+    if (guidePresetsLoaded && host.children.length) return;
+    try {
+      const response = await window.suira.onboarding?.presets?.();
+      const presets = Array.isArray(response) ? response : response?.presets;
+      if (!Array.isArray(presets) || !presets.length) return;
+      guidePresetsLoaded = true;
+      host.innerHTML = presets.map(preset => `
+        <button class="guide-preset-card" type="button" role="radio" data-preset-id="${escapeHtml(preset.id)}" aria-checked="${String(preset.id === guideSelectedPreset)}">
+          <div class="guide-preset-top"><b>${escapeHtml(preset.name)}</b><span class="guide-preset-badge">${escapeHtml(preset.badge)}</span></div>
+          <p>${escapeHtml(preset.summary)}</p>
+          <div class="guide-preset-tags">${(preset.highlights || []).slice(0, 2).map(tag => `<span>${escapeHtml(tag)}</span>`).join('')}</div>
+        </button>
+      `).join('');
+      $$('.guide-preset-card', host).forEach(card => {
+        card.addEventListener('click', () => {
+          guideSelectedPreset = card.dataset.presetId || 'balanced';
+          $$('.guide-preset-card', host).forEach(item => item.setAttribute('aria-checked', String(item === card)));
+        });
+      });
+    } catch {}
+  };
+  const openGuide = async () => {
+    const guide = $('#panel-guide');
+    if (!guide) return;
+    await loadGuidePresets();
+    try {
+      const settings = await window.suira.settings?.get?.();
+      if (settings?.onboardingPreset) {
+        guideSelectedPreset = settings.onboardingPreset;
+        $$('#guide-presets .guide-preset-card').forEach(card => card.setAttribute('aria-checked', String(card.dataset.presetId === guideSelectedPreset)));
+      }
+      if ($('#guide-global-toggle')) $('#guide-global-toggle').checked = settings?.panelGuideSeen ? settings.globalShortcutsEnabled === true : true;
+      if ($('#guide-peek-toggle')) $('#guide-peek-toggle').checked = settings?.altHoldPeek !== false;
+    } catch {}
+    guide.hidden = false;
+  };
+  const closeGuide = async (markSeen = true) => {
+    guideDismissed = true;
+    $('#panel-guide').hidden = true;
+    if (markSeen) await window.suira.settings?.update?.({ panelGuideSeen: true }).catch(() => {});
+  };
   const showGuideIfNeeded=async()=>{
     if(guideDismissed||guideKnownSeen)return;
     const settings=await window.suira.settings?.get?.();
     if(settings?.panelGuideSeen){guideKnownSeen=true;return;}
-    if(!guideDismissed&&settings&&!settings.panelGuideSeen)$('#panel-guide').hidden=false;
+    if(!guideDismissed&&settings&&!settings.panelGuideSeen)await openGuide();
   };
   const syncMaterial=settings=>{const value=settings.panelMaterial||'soft';$('#panel').style.setProperty('--panel-opacity',({soft:.94,clear:.87,solid:.98})[value]||.94);$$('[data-material]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.material===value)));const compact=settings.panelCompact===true;if(compact!==state.compact){state.compact=compact;renderKeys();}$('#panel-compact').setAttribute('aria-checked',String(compact));if(settings.panelGuideSeen)guideKnownSeen=true;};
   panelSettingsReady=window.suira.settings?.get?.().then(syncMaterial).catch(()=>{})||Promise.resolve();
   window.suira.settings?.onChanged?.(syncMaterial);
   listen($('#panel-compact'),'click',async()=>{const result=await window.suira.settings.update({panelCompact:!state.compact});if(!result?.ok)throw Error(result?.error||'保存失败');syncMaterial(result.settings);closeMoreMenu(false);});
   $$('[data-material]').forEach(button=>listen(button,'click',async()=>{const result=await window.suira.settings.update({panelMaterial:button.dataset.material});if(!result?.ok)throw Error(result?.error||'保存失败');syncMaterial(result.settings);closeMoreMenu(false);}));
-  $('#guide-close').onclick=async()=>{guideDismissed=true;$('#panel-guide').hidden=true;await window.suira.settings.update({panelGuideSeen:true});};
+  $('#guide-close').onclick=()=>closeGuide(true);
+  $('#guide-close-x')?.addEventListener('click',()=>closeGuide(true));
+  listen($('#guide-apply'), 'click', async () => {
+    const button = $('#guide-apply');
+    button.disabled = true;
+    try {
+      const enableGlobalShortcuts = Boolean($('#guide-global-toggle')?.checked);
+      const altHoldPeek = Boolean($('#guide-peek-toggle')?.checked);
+      const result = await window.suira.onboarding?.apply?.({
+        presetId: guideSelectedPreset,
+        enableGlobalShortcuts,
+        altHoldPeek
+      });
+      if (!result?.ok) throw Error(result?.error || '应用冷启动配置失败');
+      guideDismissed = true;
+      guideKnownSeen = true;
+      $('#panel-guide').hidden = true;
+      await loadState();
+      if (result.state?.conflictCount > 0) {
+        toast(`已应用方案；检测到 ${result.state.conflictCount} 个全局键冲突，可点底栏换位`);
+      } else {
+        toast(enableGlobalShortcuts ? '已就绪：随时 Alt+字母全局直达，长按 Alt 备忘' : '已应用预设方案');
+      }
+    } catch (error) {
+      toast(error?.message || '应用配置失败', 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $('#panel-guide')?.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); closeGuide(true); }
+  });
+  listen($('#next-event-chip'), 'click', async () => {
+    await window.suira.quick.hide();
+    await window.suira.workspace?.open?.('calendar');
+  });
+  listen($('#hotkey-status-chip'), 'click', async () => {
+    const status = $('#hotkey-status-chip')?.dataset.status;
+    if (status === 'off') {
+      await openGuide();
+      return;
+    }
+    if (status === 'conflict') {
+      const conflicting = state.keys.find(k => (k.state === 'bound' || k.state === 'custom') && k.shortcutStatus?.ok === false);
+      if (conflicting) {
+        if (state.mode !== 'actions') { clearSearch(); setMode('actions'); }
+        toast(`Alt+${conflicting.key}（${conflicting.label}）冲突：${conflicting.shortcutStatus?.error || '被其他程序占用'}，可改绑或换位`);
+        openBindingEditor(conflicting.key);
+        return;
+      }
+    }
+    await window.suira.quick.showMain('settings:shortcuts');
+  });
   // The first shown IPC can precede renderer event installation. Initialize the
   // guide independently, while retaining the dismissal guard for late replies.
   showGuideIfNeeded().catch(()=>{});
@@ -1256,7 +1446,7 @@ function installEvents() {
   $$('#panel-more-menu [data-menu-action]').forEach(button=>listen(button,'click',async()=>{
     const action=button.dataset.menuAction;closeMoreMenu(false);
     if(action==='settings'||action==='shortcuts')await window.suira.quick.showMain(action==='shortcuts'?'settings:shortcuts':'settings');
-    else if(action==='guide')$('#panel-guide').hidden=false;
+    else if(action==='guide')await openGuide();
     else if(action==='releases')await openUpdates();
     else if(action==='restart')await window.suira.app.restart();
     else if(action==='quit')await window.suira.app.quit();
@@ -1439,6 +1629,14 @@ function installEvents() {
         event.preventDefault();
         pressKey(voice.key);
         return;
+      }
+      if (state.peek && event.key.length === 1) {
+        const peekKey = keyByChar(event.key);
+        if (peekKey && (peekKey.state === 'bound' || peekKey.state === 'custom')) {
+          event.preventDefault();
+          pressKey(peekKey.key);
+          return;
+        }
       }
     }
     if (inInput) return; // 输入框自行处理，避免把字母解释成动作
@@ -1821,7 +2019,20 @@ function installEvents() {
     setMode(mode);
     window.SuiraUI?.syncSelections?.();
   });
+  window.suira.quick.onPeek?.((active) => {
+    state.peek = Boolean(active);
+    $('#panel').dataset.peek = String(state.peek);
+    const banner = $('#peek-banner');
+    if (banner) banner.hidden = !state.peek;
+    if (state.peek && state.mode !== 'actions') {
+      clearSearch();
+      setMode('actions');
+    }
+  });
   window.suira.quick.onPrepare(async ({token, mode}) => {
+    state.peek = false;
+    $('#panel').dataset.peek = 'false';
+    if ($('#peek-banner')) $('#peek-banner').hidden = true;
     window.SuiraUI?.dismissHints?.();
     window.SuiraUI?.resetReveal?.($('#panel'));
     window.SuiraGlassSelect?.close();

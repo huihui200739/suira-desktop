@@ -475,6 +475,8 @@ function syncToolOptions() {
     btn.classList.toggle('is-active', Number(btn.dataset.width) === currentWidth);
   });
   annotationDeleteBtn.hidden = !selected;
+  const privacyBtn = $('#privacy-blur-btn');
+  if (privacyBtn) privacyBtn.hidden = selected || !['mosaic', 'blur'].includes(activeTool);
   positionSubBars();
 }
 
@@ -1203,6 +1205,52 @@ function deleteSelectedAnnotation() {
   updateBeautifyPreview();
   showAction('已删除选中标注');
   return true;
+}
+
+let privacyBlurBusy = false;
+async function runPrivacyAutoBlur() {
+  if (privacyBlurBusy) return;
+  const sel = state.selection;
+  if (!sel || sel.w < 8 || sel.h < 8) { showAction('请先框选区域后再一键脱敏', 'error'); return; }
+  if (typeof window.suira?.ocr?.redactBoxes !== 'function') { showAction('离线智能脱敏接口不可用', 'error'); return; }
+  const dataUrl = dataUrlOfSelection({ withoutAnnotations: true });
+  if (!dataUrl) { showAction('无法读取选区画面', 'error'); return; }
+  privacyBlurBusy = true;
+  selectionEl?.classList.add('is-ocr-scanning');
+  showAction('正在离线扫描敏感信息…');
+  try {
+    const res = await window.suira.ocr.redactBoxes(dataUrl);
+    if (!res?.ok) throw new Error(res?.error || '脱敏扫描失败');
+    const matches = Array.isArray(res.matches) ? res.matches : [];
+    if (!matches.length) {
+      showAction('未检测到手机号、邮箱、身份证或密钥等敏感信息');
+      return;
+    }
+    pushUndoSnapshot();
+    for (const m of matches) {
+      const x = sel.x + m.x * sel.w;
+      const y = sel.y + m.y * sel.h;
+      const w = Math.max(12, m.w * sel.w);
+      const h = Math.max(10, m.h * sel.h);
+      state.annotations.push({
+        id: nextAnnotationId++,
+        type: 'blur',
+        x, y, w, h,
+        color: state.color,
+        width: 8
+      });
+    }
+    renderAnnotations();
+    syncToolOptions();
+    updateBeautifyPreview();
+    const kinds = [...new Set(matches.map(m => m.label))].slice(0, 3).join(' / ');
+    showAction(`已自动脱敏 ${matches.length} 处（${kinds}），Ctrl+Z 可撤销`);
+  } catch (error) {
+    showAction(error?.message || '智能脱敏失败', 'error');
+  } finally {
+    privacyBlurBusy = false;
+    selectionEl?.classList.remove('is-ocr-scanning');
+  }
 }
 
 function undo() {
@@ -2027,6 +2075,7 @@ function setupEvents() {
       else if (action === 'pin') finish('pin');
       else if (action === 'copy') finish('copy');
       else if (action === 'ocr') startOcr();
+      else if (action === 'privacy-blur') runPrivacyAutoBlur();
       else if (action === 'translate') startTranslate();
       else if (action === 'long') startLongSelection();
     });
@@ -2147,6 +2196,7 @@ function setupEvents() {
       return;
     }
     if (event.target.closest('#annotation-delete')) deleteSelectedAnnotation();
+    if (event.target.closest('#privacy-blur-btn')) runPrivacyAutoBlur();
   });
 
   document.addEventListener('click', (event) => {

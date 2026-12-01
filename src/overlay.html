@@ -57,7 +57,7 @@
       <button class="tool-button" type="button" data-tool="rect" data-shortcut="r" title="矩形"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg></button>
       <button class="tool-button" type="button" data-tool="arrow" data-shortcut="l" title="箭头"><svg viewBox="0 0 24 24"><path d="M5 18 19 5M11 5h8v8"/></svg></button>
       <button class="tool-button" type="button" data-tool="text" data-shortcut="t" title="文字"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M8 19h8"/></svg></button>
-      <button class="tool-button" type="button" data-tool="mosaic" data-shortcut="m" title="马赛克"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4"/><rect x="12" y="4" width="4" height="4"/><rect x="8" y="8" width="4" height="4"/><rect x="16" y="8" width="4" height="4"/><rect x="4" y="12" width="4" height="4"/><rect x="12" y="12" width="4" height="4"/><rect x="8" y="16" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/></svg></button>
+      <button class="tool-button" type="button" data-tool="mosaic" data-shortcut="m" title="马赛克 / 智能脱敏"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4"/><rect x="12" y="4" width="4" height="4"/><rect x="8" y="8" width="4" height="4"/><rect x="16" y="8" width="4" height="4"/><rect x="4" y="12" width="4" height="4"/><rect x="12" y="12" width="4" height="4"/><rect x="8" y="16" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/></svg></button>
       <button class="tool-button" type="button" data-tool="steps" data-shortcut="n" title="序号"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m10 10 2-2v8M10 16h4"/></svg></button>
       <button class="tool-button" type="button" id="beautify-toggle" data-shortcut="f" aria-expanded="false" title="美化套壳"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7.5" y="7.5" width="9" height="9" rx="2"/></svg></button>
       <span class="tool-separator"></span>
@@ -91,6 +91,7 @@
         <button type="button" class="option-pill is-active" data-width="4" aria-label="中">中</button>
         <button type="button" class="option-pill" data-width="8" aria-label="粗">粗</button>
       </div>
+      <button type="button" class="option-pill" id="privacy-blur-btn" hidden title="离线识别手机号/邮箱/身份证/密钥并自动打码">一键智能脱敏</button>
       <button type="button" class="option-pill option-danger" id="annotation-delete" hidden>删除标注</button>
     </div>
 

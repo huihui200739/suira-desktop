@@ -26,22 +26,27 @@ function Get-PreferredTagsForSpec([string]$LangSpec) {
     return @('zh-Hans-CN', 'zh-Hans', 'zh-CN', 'zh-Hant-TW', 'zh-Hant', 'en-US', 'en')
   }
   $parts = @($spec -split '\+' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-  if ($parts -contains 'chi_sim' -or $parts -contains 'zh-hans' -or $parts -contains 'zh-cn') {
+  # Windows WinRT OcrEngine is single-language per instance; reject multi-language specs so caller falls back to bilingual OCR.
+  if ($parts.Count -gt 1) {
+    return @()
+  }
+  $single = $parts[0]
+  if ($single -eq 'chi_sim' -or $single -eq 'zh-hans' -or $single -eq 'zh-cn') {
     return @('zh-Hans-CN', 'zh-Hans', 'zh-CN')
   }
-  if ($parts -contains 'chi_tra' -or $parts -contains 'zh-hant' -or $parts -contains 'zh-tw' -or $parts -contains 'zh-hk') {
+  if ($single -eq 'chi_tra' -or $single -eq 'zh-hant' -or $single -eq 'zh-tw' -or $single -eq 'zh-hk') {
     return @('zh-Hant-TW', 'zh-Hant-HK', 'zh-Hant', 'zh-TW', 'zh-HK')
   }
-  if ($parts -contains 'jpn' -or $parts -contains 'ja') {
+  if ($single -eq 'jpn' -or $single -eq 'ja') {
     return @('ja-JP', 'ja')
   }
-  if ($parts -contains 'kor' -or $parts -contains 'ko') {
+  if ($single -eq 'kor' -or $single -eq 'ko') {
     return @('ko-KR', 'ko')
   }
-  if ($parts.Count -eq 1 -and ($parts[0] -eq 'eng' -or $parts[0] -like 'en*')) {
+  if ($single -eq 'eng' -or $single -like 'en*') {
     return @('en-US', 'en-GB', 'en')
   }
-  return $parts
+  return @($single)
 }
 
 function Select-OcrEngine([string]$LangSpec, [bool]$AllowFallback = $false) {
@@ -111,9 +116,10 @@ function Prepare-OcrImage([string]$SourcePath) {
       } finally {
         $g.Dispose()
       }
-      $tmpPath = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "suira-winocr-$([Guid]::NewGuid().ToString('N')).png")
+      $tmpDir = if ($env:SUIRA_OCR_TMPDIR -and (Test-Path -LiteralPath $env:SUIRA_OCR_TMPDIR)) { $env:SUIRA_OCR_TMPDIR } else { [System.IO.Path]::GetTempPath() }
+      $tmpPath = [System.IO.Path]::Combine($tmpDir, "suira-winocr-$([Guid]::NewGuid().ToString('N')).png")
       $dest.Save($tmpPath, [System.Drawing.Imaging.ImageFormat]::Png)
-      return $tmpPath
+      return [PSCustomObject]@{ Path = $tmpPath; Scale = $scale; Pad = $pad; OrigW = $w; OrigH = $h }
     } finally {
       $dest.Dispose()
     }
@@ -162,8 +168,13 @@ while ($true) {
       }
       $engineCache[$langKey] = $eng
     }
-    $tmpFile = Prepare-OcrImage $filePath
+    $prep = Prepare-OcrImage $filePath
+    $tmpFile = if ($prep) { $prep.Path } else { $null }
     $targetPath = if ($tmpFile) { $tmpFile } else { $filePath }
+    $prepScale = if ($prep) { [double]$prep.Scale } else { 1.0 }
+    $prepPad = if ($prep) { [double]$prep.Pad } else { 0.0 }
+    $origW = if ($prep) { [double]$prep.OrigW } else { 1.0 }
+    $origH = if ($prep) { [double]$prep.OrigH } else { 1.0 }
 
     $storageFile = Await-WinRt ([Windows.Storage.StorageFile]::GetFileFromPathAsync($targetPath)) ([Windows.Storage.StorageFile])
     $stream = Await-WinRt ($storageFile.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
@@ -171,22 +182,29 @@ while ($true) {
       $decoder = Await-WinRt ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
       $softwareBitmap = Await-WinRt ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
       try {
+        if (-not $prep) {
+          $origW = [Math]::Max(1.0, [double]$softwareBitmap.PixelWidth)
+          $origH = [Math]::Max(1.0, [double]$softwareBitmap.PixelHeight)
+        }
         $ocrResult = Await-WinRt ($eng.RecognizeAsync($softwareBitmap)) ([Windows.Media.Ocr.OcrResult])
         $lineItems = @()
         foreach ($ocrLine in $ocrResult.Lines) {
           $minX = [double]::PositiveInfinity
+          $maxX = [double]::NegativeInfinity
           $minY = [double]::PositiveInfinity
           $maxY = [double]::NegativeInfinity
           foreach ($word in $ocrLine.Words) {
             $r = $word.BoundingRect
             if ($r.X -lt $minX) { $minX = $r.X }
+            if (($r.X + $r.Width) -gt $maxX) { $maxX = $r.X + $r.Width }
             if ($r.Y -lt $minY) { $minY = $r.Y }
             if (($r.Y + $r.Height) -gt $maxY) { $maxY = $r.Y + $r.Height }
           }
-          if ([double]::IsInfinity($minX)) { $minX = 0; $minY = 0; $maxY = 0 }
+          if ([double]::IsInfinity($minX)) { $minX = 0; $maxX = 0; $minY = 0; $maxY = 0 }
           $lineItems += [PSCustomObject]@{
             Text = [string]$ocrLine.Text
             X = $minX
+            Right = $maxX
             Top = $minY
             Bottom = $maxY
             Height = [Math]::Max(1.0, $maxY - $minY)
@@ -211,17 +229,38 @@ while ($true) {
           }
         }
         $linesOut = @()
+        $boxesOut = @()
         foreach ($row in $rows) {
-          $parts = @($row.Items | Sort-Object -Property X | ForEach-Object { $_.Text.Trim() } | Where-Object { $_ })
-          if ($parts.Count -gt 0) { $linesOut += ($parts -join ' ') }
+          $ordered = @($row.Items | Sort-Object -Property X)
+          $parts = @($ordered | ForEach-Object { $_.Text.Trim() } | Where-Object { $_ })
+          if ($parts.Count -gt 0) {
+            $joined = ($parts -join ' ')
+            $linesOut += $joined
+            $rx1 = ($ordered | Measure-Object -Property X -Minimum).Minimum
+            $rx2 = ($ordered | Measure-Object -Property Right -Maximum).Maximum
+            $ry1 = ($ordered | Measure-Object -Property Top -Minimum).Minimum
+            $ry2 = ($ordered | Measure-Object -Property Bottom -Maximum).Maximum
+            $nx = [Math]::Max(0.0, [Math]::Min(1.0, (($rx1 - $prepPad) / $prepScale) / $origW))
+            $ny = [Math]::Max(0.0, [Math]::Min(1.0, (($ry1 - $prepPad) / $prepScale) / $origH))
+            $nx2 = [Math]::Max(0.0, [Math]::Min(1.0, (($rx2 - $prepPad) / $prepScale) / $origW))
+            $ny2 = [Math]::Max(0.0, [Math]::Min(1.0, (($ry2 - $prepPad) / $prepScale) / $origH))
+            $boxesOut += @{
+              text = $joined
+              x = [Math]::Round($nx, 5)
+              y = [Math]::Round($ny, 5)
+              w = [Math]::Round([Math]::Max(0.0, $nx2 - $nx), 5)
+              h = [Math]::Round([Math]::Max(0.0, $ny2 - $ny), 5)
+            }
+          }
         }
         $resp = @{
           id = $reqId
           ok = $true
           text = ($linesOut -join "`n")
           lines = $linesOut
+          boxes = $boxesOut
           language = $eng.RecognizerLanguage.LanguageTag
-        } | ConvertTo-Json -Compress
+        } | ConvertTo-Json -Compress -Depth 5
         [Console]::Out.WriteLine($resp)
         [Console]::Out.Flush()
       } finally {

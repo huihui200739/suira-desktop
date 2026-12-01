@@ -29,7 +29,7 @@ if (!electron || typeof electron !== 'object' || !electron.app) {
 
 const {
   app, BrowserWindow, ipcMain, screen, desktopCapturer, clipboard,
-  nativeImage, ClipboardItem, globalShortcut, Tray, Menu, shell, dialog, nativeTheme, systemPreferences, session, safeStorage
+  nativeImage, ClipboardItem, globalShortcut, Tray, Menu, shell, dialog, nativeTheme, systemPreferences, session, safeStorage, Notification
 } = electron;
 const path = require('node:path');
 const fs = require('node:fs');
@@ -84,7 +84,12 @@ const { RECIPES, getRecipe, listRecipes, runRecipe } = require('./lib/recipes');
 const { searchCandidates, searchAppCandidates, COMMANDS } = require('./lib/search');
 const { shouldExcludeCapture, summarizeLargeText } = require('./lib/clipboard-guard');
 const { captureTarget, validateTarget, decideCommit, normalizeHwnd, ClipboardWriteLedger } = require('./lib/return-target');
-const { AppIndex } = require('./lib/app-index');
+const { AppIndex, sortAppsByUsage } = require('./lib/app-index');
+const { parseIcs, findNextUpcomingEvent } = require('./lib/ics-parser');
+const { LanTransferServer } = require('./lib/lan-transfer');
+const { detectLocalLlm } = require('./lib/local-llm-detect');
+const { detectContextScene } = require('./lib/context-row');
+const { expandSnippet, cleanSnippet, runScriptCommand, snapForegroundWindow } = require('./lib/snippets-scripts');
 const { createAppLauncher } = require('./lib/app-launcher');
 const { createAppIconLoader, extractResourceBatch } = require('./lib/app-icons');
 const { createIconDiskCache } = require('./lib/icon-disk-cache');
@@ -103,7 +108,8 @@ const { assignPanelBinding, movePanelBinding, effectiveBinding } = require('./li
 const { buildBindingDialogOptions, resolveExistingDirectory, listBindableFolders } = require('./lib/panel-folder-picker');
 const { PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
 // 第三批：按住型唤起用常驻 PowerShell 助手拿「松开」事件；浮引岛纯模型负责暂存语义
-const { KeyWatchProbe } = require('./lib/key-watch');
+const { KeyWatchProbe, ALT_PEEK_VK_CODES, ALT_PEEK_EXCLUDE_VK_CODES } = require('./lib/key-watch');
+const { listOnboardingPresets, buildOnboardingPlan } = require('./lib/onboarding-presets');
 const { appNativeHost } = require('./lib/native-hosts');
 const islandModel = require('./lib/island-model');
 // 第三批第 4 项：速记的纯模型（标题推导 / 容量 / 位置校验）
@@ -204,6 +210,9 @@ let clipboardShowRevision = 0;
 let clipboardShowPending = false;
 let momentaryProbe = null;
 let momentaryOpened = false;
+let altPeekProbe = null;
+let altPeekTimer = null;
+let altPeekOpened = false;
 /** 最近一次按住型侦测启动失败的原因；成功时清空，设置页据此显示真实原因。 */
 let momentaryError = '';
 let shortcutCaptureActive = false;
@@ -415,16 +424,29 @@ function panelState() {
   const layout = keyLayout(appIndexReady, bindings);
   const dedicatedKeys = new Map(Object.entries(PANEL_SHORTCUT_ACTIONS).map(([name, action]) => [actionKey(bindings, action), name]));
   const shortcuts = shortcutManager?.snapshot().bindings || shortcutBindings();
+  const globalEnabled = globalShortcutsEnabled();
+  let conflictCount = 0;
   for (const key of layout.keys) {
-    if(key.state==='bound'||key.state==='custom') {
+    if (key.state === 'bound' || key.state === 'custom') {
       const derived = panelShortcutName(key.key);
       const name = shortcuts[derived] ? derived : dedicatedKeys.get(key.key) || derived;
       key.accelerator = shortcuts[name] || '';
       const entry = shortcutManager?.status[name];
       key.shortcutStatus = entry ? shortcutStatus({ [name]: entry })[name] : null;
+      if (globalEnabled && key.shortcutStatus?.ok === false) conflictCount += 1;
     }
   }
-  return { ...layout, actions: implementedPanelActions(), tools: TOOLBOX_TOOLS };
+  const calendarEvents = store ? require('./lib/workspace').createWorkspace(store).list('calendar') : [];
+  return {
+    ...layout,
+    actions: implementedPanelActions(),
+    tools: TOOLBOX_TOOLS,
+    globalEnabled,
+    altHoldPeek: store.getSettings().altHoldPeek !== false,
+    conflictCount,
+    nextEvent: findNextUpcomingEvent(calendarEvents),
+    contextScene: detectContextScene(returnTarget?.appName, returnTarget?.windowTitle)
+  };
 }
 
 /** 按住型唤起当前键位（清除绑定后为空串）。 */
@@ -546,7 +568,12 @@ function hashBuffer(buffer) {
 }
 
 function broadcast(channel, payload) {
-  if (channel === 'content:changed') contentRevision += 1;
+  if (channel === 'content:changed') {
+    contentRevision += 1;
+    if (clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed() && clipboardPreviewWindow.isVisible() && clipboardPreviewState.itemIds.length) {
+      clipboardPreviewWindow.webContents.send('clipboard-preview:shown');
+    }
+  }
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send(channel, payload);
   }
@@ -1609,33 +1636,83 @@ function hideClipboardBar() {
   return { ok: true, visible: false };
 }
 
-async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequestSeq) {
-  const liveIds = clipboardPreviewState.itemIds.filter(id => Boolean(store.getItem(id)));
-  if (!liveIds.length) {
-    clipboardPreviewState = { itemIds: [], index: 0 };
-    return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq };
+function resolveClipboardPreviewState(step = 0) {
+  const origIds = Array.isArray(clipboardPreviewState.itemIds) ? clipboardPreviewState.itemIds : [];
+  const origIndex = Math.max(0, Math.min(origIds.length - 1, Number(clipboardPreviewState.index) || 0));
+  const liveIds = origIds.filter(id => Boolean(store.getItem(id)));
+  if (!liveIds.length) return { itemIds: [], index: 0 };
+
+  const currentId = origIds[origIndex];
+  const livePos = currentId ? liveIds.indexOf(currentId) : -1;
+  if (livePos >= 0) {
+    const delta = step === 0 ? 0 : (step < 0 ? -1 : 1);
+    return { itemIds: liveIds, index: Math.max(0, Math.min(liveIds.length - 1, livePos + delta)) };
   }
-  const currentId = clipboardPreviewState.itemIds[clipboardPreviewState.index];
-  let index = currentId ? liveIds.indexOf(currentId) : -1;
-  if (index < 0) index = Math.max(0, Math.min(liveIds.length - 1, clipboardPreviewState.index));
-  clipboardPreviewState = { itemIds: liveIds, index };
-  const id = liveIds[index];
-  const item = store.getItem(id);
-  if (!item) return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq };
-  const total = liveIds.length;
-  let imageDataUrl = '';
-  if (item.kind === 'image' && item.filePath) {
-    try {
-      const loaded = await imageEditor.loadImage(item.filePath, nativeImage);
-      imageDataUrl = loaded?.dataUrl || '';
-    } catch {
-      imageDataUrl = item.thumbnail || '';
+  // 当前项已被删除：按原列表顺序寻找最近的存活邻项，不跳过紧邻记录
+  let chosenId = '';
+  if (step < 0) {
+    for (let i = origIndex - 1; i >= 0; i--) {
+      if (store.getItem(origIds[i])) { chosenId = origIds[i]; break; }
+    }
+    if (!chosenId) {
+      for (let i = origIndex + 1; i < origIds.length; i++) {
+        if (store.getItem(origIds[i])) { chosenId = origIds[i]; break; }
+      }
+    }
+  } else {
+    for (let i = origIndex + 1; i < origIds.length; i++) {
+      if (store.getItem(origIds[i])) { chosenId = origIds[i]; break; }
+    }
+    if (!chosenId) {
+      for (let i = origIndex - 1; i >= 0; i--) {
+        if (store.getItem(origIds[i])) { chosenId = origIds[i]; break; }
+      }
     }
   }
-  if (expectedSeq !== clipboardPreviewRequestSeq) {
-    return { ok: false, stale: true, seq: expectedSeq };
+  const index = chosenId ? Math.max(0, liveIds.indexOf(chosenId)) : 0;
+  return { itemIds: liveIds, index };
+}
+
+async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequestSeq) {
+  for (let pass = 0; pass < 3; pass++) {
+    const resolved = resolveClipboardPreviewState(0);
+    clipboardPreviewState = resolved;
+    if (!resolved.itemIds.length) {
+      return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq };
+    }
+    const id = resolved.itemIds[resolved.index];
+    const item = store.getItem(id);
+    if (!item) continue;
+    let imageDataUrl = '';
+    if (item.kind === 'image' && item.filePath) {
+      try {
+        const loaded = await imageEditor.loadImage(item.filePath, nativeImage);
+        imageDataUrl = loaded?.dataUrl || '';
+      } catch {
+        imageDataUrl = item.thumbnail || '';
+      }
+    }
+    if (expectedSeq !== clipboardPreviewRequestSeq) {
+      return { ok: false, stale: true, seq: expectedSeq };
+    }
+    // 异步解码完成后复核条目与列表存活状态，避免返回解码期间被删掉的旧记录或过期总数
+    const freshItem = store.getItem(id);
+    if (!freshItem) continue;
+    const freshLiveIds = clipboardPreviewState.itemIds.filter(itemId => Boolean(store.getItem(itemId)));
+    const freshIndex = freshLiveIds.indexOf(id);
+    if (freshIndex < 0) continue;
+    clipboardPreviewState = { itemIds: freshLiveIds, index: freshIndex };
+    return {
+      ok: true,
+      item: freshItem,
+      index: freshIndex,
+      total: freshLiveIds.length,
+      imageDataUrl,
+      seq: expectedSeq
+    };
   }
-  return { ok: true, item, index, total, imageDataUrl, seq: expectedSeq };
+  clipboardPreviewState = { itemIds: [], index: 0 };
+  return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq };
 }
 
 function closeClipboardPreview(restoreBarFocus = true) {
@@ -1671,7 +1748,7 @@ async function openClipboardPreview(payload = {}) {
   const x = Math.round(area.x + (area.width - width) / 2);
   const y = Math.round(area.y + Math.max(24, (area.height - height) / 2 - 48));
   if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed()) {
-    clipboardPreviewWindow = windowIpc.create('clipboardPreview', {
+    const created = windowIpc.create('clipboardPreview', {
       x, y, width, height,
       show: false, frame: false, thickFrame: false, hasShadow: false, transparent: true,
       backgroundColor: '#00000000', alwaysOnTop: true, skipTaskbar: true,
@@ -1681,33 +1758,51 @@ async function openClipboardPreview(payload = {}) {
         contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false
       }
     });
-    clipboardPreviewWindow.setAlwaysOnTop(true, 'floating');
-    clipboardPreviewWindow.__loaded = clipboardPreviewWindow.loadFile(path.join(__dirname, 'src', 'clipboard-preview.html'));
-    clipboardPreviewWindow.setMenuBarVisibility(false);
-    clipboardPreviewWindow.on('closed', () => {
-      clipboardPreviewSession++;
-      clipboardPreviewRequestSeq++;
-      clipboardPreviewWindow = null;
-      if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) clipboardBarWindow.__previewOpen = false;
+    clipboardPreviewWindow = created;
+    created.setAlwaysOnTop(true, 'floating');
+    created.__loaded = created.loadFile(path.join(__dirname, 'src', 'clipboard-preview.html'));
+    created.__loaded.catch(() => {});
+    created.setMenuBarVisibility(false);
+    created.on('closed', () => {
+      if (clipboardPreviewWindow === created) {
+        clipboardPreviewSession++;
+        clipboardPreviewRequestSeq++;
+        clipboardPreviewWindow = null;
+        if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) clipboardBarWindow.__previewOpen = false;
+      }
     });
   } else {
     clipboardPreviewWindow.setBounds({ x, y, width, height });
   }
+  const win = clipboardPreviewWindow;
   if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) {
     clipboardBarWindow.__previewOpen = true;
   }
-  await clipboardPreviewWindow.__loaded;
+  try {
+    await win.__loaded;
+  } catch (error) {
+    if (clipboardPreviewWindow === win) {
+      clipboardPreviewWindow = null;
+      if (session === clipboardPreviewSession) {
+        clipboardPreviewSession++;
+        clipboardPreviewRequestSeq++;
+        if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) clipboardBarWindow.__previewOpen = false;
+      }
+    }
+    if (!win.isDestroyed()) win.destroy();
+    return { ok: false, error: error?.message || '预览窗口加载失败' };
+  }
   if (
     session !== clipboardPreviewSession ||
-    !clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed() ||
+    clipboardPreviewWindow !== win || win.isDestroyed() ||
     !clipboardBarWindow || clipboardBarWindow.isDestroyed() ||
     !clipboardBarWindow.isVisible() || !clipboardBarWindow.__previewOpen
   ) {
     return { ok: false, canceled: true };
   }
-  clipboardPreviewWindow.show();
-  clipboardPreviewWindow.focus();
-  clipboardPreviewWindow.webContents.send('clipboard-preview:shown');
+  win.show();
+  win.focus();
+  win.webContents.send('clipboard-preview:shown');
   return { ok: true };
 }
 
@@ -1762,11 +1857,66 @@ function momentaryStatus() {
   };
 }
 
+function dismissAltPeek() {
+  clearTimeout(altPeekTimer);
+  altPeekTimer = null;
+  if (!altPeekOpened) return;
+  altPeekOpened = false;
+  if (quickWindow && !quickWindow.isDestroyed()) {
+    quickWindow.webContents.send('quick:peek', false);
+  }
+  hideQuickPanel();
+}
+
+async function setupAltPeekProbe() {
+  clearTimeout(altPeekTimer);
+  altPeekTimer = null;
+  if (altPeekProbe) {
+    await altPeekProbe.stop();
+    altPeekProbe = null;
+  }
+  dismissAltPeek();
+  const enabled = globalShortcutsEnabled() && store?.getSettings().altHoldPeek !== false && !shortcutCaptureActive;
+  if (!enabled || process.platform !== 'win32') return { ok: true, watching: false };
+  const keyWatchHost = await nativeHost('key-watch-host');
+  if (!globalShortcutsEnabled() || store?.getSettings().altHoldPeek === false || shortcutCaptureActive) {
+    return { ok: true, watching: false };
+  }
+  altPeekProbe = new KeyWatchProbe({
+    vkCodes: ALT_PEEK_VK_CODES,
+    excludeVkCodes: ALT_PEEK_EXCLUDE_VK_CODES,
+    pollMs: 30,
+    scriptPath: assetPath('key-watch.ps1'),
+    nativeHost: keyWatchHost || '',
+    onDown: () => {
+      clearTimeout(altPeekTimer);
+      if (captureBusy || longCapture || longCaptureStarting) return;
+      if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) return;
+      altPeekTimer = setTimeout(async () => {
+        altPeekTimer = null;
+        if (!altPeekProbe?._down) return;
+        if (captureBusy || longCapture || longCaptureStarting) return;
+        if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) return;
+        altPeekOpened = true;
+        await showQuickPanel();
+        if (altPeekOpened && quickWindow && !quickWindow.isDestroyed()) {
+          quickWindow.webContents.send('quick:peek', true);
+        }
+      }, 450);
+    },
+    onUp: () => dismissAltPeek(),
+    onError: () => reportDiagnostic('warn', 'alt-peek-helper'),
+    onDiagnostic: (event, error) => reportDiagnostic('warn', event, error)
+  });
+  return altPeekProbe.start();
+}
+
 /**
  * 启动/重启按住型侦测。
  * 键位为空（用户清除绑定）时只停掉侦测，不报错。
  */
 async function setupMomentaryProbe() {
+  await setupAltPeekProbe().catch(error => reportDiagnostic('warn', 'alt-peek-setup', error));
   const accelerator = momentaryAccelerator();
   if (momentaryProbe) {
     await momentaryProbe.stop();
@@ -3043,6 +3193,7 @@ function getPanelActions() {
       pin: (filePath, size) => createPinWindow(pathToFileURL(filePath).href, size),
       switchToDesktop,
       lockWorkstation,
+      toggleIsland,
       // 速记：接着最近一条写，没有才新建
       openNote: noteDomain.openLatest,
       openVoiceInput,
@@ -3117,6 +3268,7 @@ async function dispatchGlobalPanelAction(action) {
   return runPanelAction(action,{source:'shortcut'});
 }
 async function runGlobalPanelKey(key) {
+  dismissAltPeek();
   // 截图/编辑时，键盘仍只服务当前工具；避免长按重复创建多个窗口。
   if(globalPanelRunning.has(key))return;
   if(captureBusy||longCapture||longCaptureStarting) {
@@ -3195,6 +3347,9 @@ const voice = createVoiceWindow({
   captureTarget, hideQuickPanel,
   showSettings: () => showMain('settings:voice'),
   writeClipboardText,
+  readClipboardText,
+  runVoiceAi: (mode, text) => require('./lib/ai-actions').runAi({ mode, text, config: translateConfig(), fetchImpl: electron.net.fetch }),
+  runVoiceTranslate: (text, target) => runTranslation(text, target),
   pasteTo: (target, options) => foregroundProbe.pasteTo(target, options),
   fetchImpl: (...args) => electron.net.fetch(...args)
 });
@@ -3208,7 +3363,8 @@ const pins = createPinWindows({
   recognizePinImage: async (buffer) => {
     if (!ocr) throw new Error('OCR 引擎尚未就绪');
     return ocr.recognizeBuffer(buffer, store?.getSettings()?.ocrLangs || 'chi_sim+eng');
-  }
+  },
+  translatePinText: (text, target) => runTranslation(text, target)
 });
 const createPinWindow = pins.create;
 const togglePinnedVisibility = pins.toggleVisibility;
@@ -3387,6 +3543,107 @@ function registerIpc() {
     broadcastIsland();
     return islandState();
   });
+  windowIpc.handle('island:pack-zip', async () => {
+    const items = store.getIsland().items || [];
+    if (!items.length) return { ok: false, error: '浮引岛为空' };
+    const { packFilesToZip } = require('./lib/island-bundle');
+    const outPath = path.join(app.getPath('downloads'), `Suira-Bundle-${Date.now()}.zip`);
+    const res = await packFilesToZip(items.map(i => i.path), outPath);
+    if (!res.ok) return res;
+    await addIslandPaths([outPath]);
+    shell.showItemInFolder(outPath);
+    return res;
+  });
+  windowIpc.handle('island:stitch-images', async () => {
+    const items = (store.getIsland().items || []).filter(i => i.kind === 'image' && /\.png$/i.test(i.path || ''));
+    if (items.length < 2) return { ok: false, error: '需要至少 2 张 PNG 图片才能拼接长图' };
+    const { stitchPngsVertically } = require('./lib/island-bundle');
+    const outPath = path.join(app.getPath('downloads'), `Suira-Stitch-${Date.now()}.png`);
+    const res = await stitchPngsVertically(items.map(i => i.path), outPath);
+    if (!res.ok) return res;
+    await addIslandPaths([outPath]);
+    shell.showItemInFolder(outPath);
+    return res;
+  });
+  windowIpc.handle('island:to-note', async () => {
+    const items = store.getIsland().items || [];
+    if (!items.length) return { ok: false, error: '浮引岛为空' };
+    const { summarizeBundleToNote } = require('./lib/island-bundle');
+    const text = summarizeBundleToNote(items);
+    const created = store.createNote({ text });
+    if (!created) return { ok: false, error: '创建速记失败' };
+    await store.save();
+    broadcast('notes:changed', store.listNotes());
+    await noteDomain.open(created.id);
+    return { ok: true, id: created.id };
+  });
+  let recorderWindow = null;
+  windowIpc.handle('recorder:open', async () => {
+    if (recorderWindow && !recorderWindow.isDestroyed()) {
+      recorderWindow.show();
+      recorderWindow.focus();
+      return { ok: true };
+    }
+    const win = windowIpc.create('recorder', {
+      width: 760,
+      height: 540,
+      minWidth: 560,
+      minHeight: 420,
+      title: '随序 · 轻量美化录屏',
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    });
+    recorderWindow = win;
+    win.setMenuBarVisibility(false);
+    win.on('closed', () => { if (recorderWindow === win) recorderWindow = null; });
+    try {
+      await win.loadFile(path.join(__dirname, 'src', 'recorder.html'));
+      return { ok: true };
+    } catch (error) {
+      if (recorderWindow === win) recorderWindow = null;
+      if (!win.isDestroyed()) win.destroy();
+      return { ok: false, error: error.message || '打开录屏窗口失败' };
+    }
+  });
+  windowIpc.handle('recorder:sources', async () => {
+    try {
+      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } });
+      return { ok: true, sources: sources.map(s => ({ id: s.id, name: s.name })) };
+    } catch (error) {
+      return { ok: false, error: error.message || '读取屏幕源失败', sources: [] };
+    }
+  });
+  windowIpc.handle('recorder:save', async (_event, payload) => {
+    const MAX_WEBM_BYTES = 100 * 1024 * 1024;
+    const MAX_BASE64_CHARS = Math.ceil(MAX_WEBM_BYTES / 3) * 4 + 16;
+    const b64 = typeof payload?.base64 === 'string' ? payload.base64.trim() : '';
+    if (!b64 || b64.length > MAX_BASE64_CHARS || !/^[A-Za-z0-9+/]+=*$/.test(b64)) {
+      return { ok: false, error: '录屏数据无效或超过 100MB 限制' };
+    }
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length < 4 || buf.length > MAX_WEBM_BYTES) {
+      return { ok: false, error: '录屏体积无效或超过 100MB 限制' };
+    }
+    // Validate EBML / WebM container magic header (1A 45 DF A3)
+    if (buf[0] !== 0x1a || buf[1] !== 0x45 || buf[2] !== 0xdf || buf[3] !== 0xa3) {
+      return { ok: false, error: '录屏数据不是有效的 WebM 视频格式' };
+    }
+    const owner = recorderWindow && !recorderWindow.isDestroyed() ? recorderWindow : mainWindow;
+    const picked = await dialog.showSaveDialog(owner, {
+      title: '保存美化录屏',
+      defaultPath: path.join(app.getPath('downloads'), `Suira-Record-${Date.now()}.webm`),
+      filters: [{ name: 'WebM 视频', extensions: ['webm'] }]
+    });
+    if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+    await fsp.writeFile(picked.filePath, buf);
+    await addIslandPaths([picked.filePath]);
+    shell.showItemInFolder(picked.filePath);
+    return { ok: true, filePath: picked.filePath, name: path.basename(picked.filePath) };
+  });
   windowIpc.handle('island:clear', async () => {
     const previous = store.getIsland().items;
     await store.updateIsland({ items: [] });
@@ -3481,20 +3738,12 @@ function registerIpc() {
   windowIpc.handle('clipboard-preview:data', () => buildClipboardPreviewPayload(++clipboardPreviewRequestSeq));
   windowIpc.handle('clipboard-preview:navigate', (_event, delta) => {
     const seq = ++clipboardPreviewRequestSeq;
-    const liveIds = clipboardPreviewState.itemIds.filter(id => Boolean(store.getItem(id)));
-    if (!liveIds.length) {
-      clipboardPreviewState = { itemIds: [], index: 0 };
+    const step = Number(delta) < 0 ? -1 : 1;
+    const nextState = resolveClipboardPreviewState(step);
+    clipboardPreviewState = nextState;
+    if (!nextState.itemIds.length) {
       return { ok: true, empty: true, item: null, index: 0, total: 0, seq };
     }
-    const currentId = clipboardPreviewState.itemIds[clipboardPreviewState.index];
-    const baseIndex = currentId && liveIds.includes(currentId)
-      ? liveIds.indexOf(currentId)
-      : Math.max(0, Math.min(liveIds.length - 1, clipboardPreviewState.index));
-    const step = Number(delta) < 0 ? -1 : 1;
-    clipboardPreviewState = {
-      itemIds: liveIds,
-      index: Math.max(0, Math.min(liveIds.length - 1, baseIndex + step))
-    };
     return buildClipboardPreviewPayload(seq);
   });
   windowIpc.handle('clipboard-preview:close', () => {
@@ -3694,6 +3943,38 @@ function registerIpc() {
     return { ok: true, recipe };
   });
   windowIpc.handle('recipes:remove',async(_event,id)=>{store.data.recipes=(store.data.recipes||[]).filter(recipe=>recipe.id!==id);await store.save();broadcast('recipes:changed');return {ok:true};});
+  windowIpc.handle('recipes:preview', async (_event, payload) => {
+    const rawText = String(payload?.text || '');
+    const steps = Array.isArray(payload?.steps) ? payload.steps.slice(0, 12) : [];
+    if (!rawText.trim()) return { ok: false, error: '请输入试跑样例文字' };
+    let current = rawText;
+    const trace = [];
+    const { transformText } = require('./lib/text-tools');
+    for (const step of steps) {
+      const action = String(step?.action || '');
+      try {
+        if (action === 'text.merge-lines') current = mergeLines(current);
+        else if (action === 'text.clean') current = cleanText(current);
+        else if (action.startsWith('text.convert.')) current = transformText(current, action.slice('text.convert.'.length));
+        else if (action === 'ocr.local') {
+          trace.push({ action, ok: true, skipped: true, preview: current.slice(0, 180) });
+          continue;
+        } else if (action === 'text.translate') {
+          trace.push({ action, ok: true, skipped: true, note: '沙盒模式不外发翻译请求', preview: current.slice(0, 180) });
+          continue;
+        } else {
+          throw new Error('不支持的试跑步骤');
+        }
+        trace.push({ action, ok: true, preview: current.slice(0, 180) });
+      } catch (error) {
+        trace.push({ action, ok: false, error: error.message });
+        if (step?.onError !== 'continue') {
+          return { ok: false, error: error.message, output: current, trace };
+        }
+      }
+    }
+    return { ok: true, output: current, trace };
+  });
   windowIpc.handle('recipes:list', (_event, kind) => listRecipes(kind ? String(kind) : undefined,store.data.recipes||[]));
   windowIpc.handle('recipes:run', async (_event, payload) => {
     let itemId = String(payload?.itemId || '');
@@ -3759,6 +4040,8 @@ function registerIpc() {
       if (!target) return { ok: false, error: '只能打开随序在开始菜单中找到的应用快捷方式' };
       const launched = await appLauncher.launch(target);
       if (!launched.ok) return { ok: false, error: launched.error || '启动失败' };
+      store.recordAppLaunch(filePath);
+      store.save().catch(() => {});
       return { ok: true, activated: Boolean(launched.activated) };
     } catch (error) {
       return { ok: false, error: error.message || '启动失败' };
@@ -3766,7 +4049,140 @@ function registerIpc() {
   });
 
   /* ---- 38 键动作面板 ---- */
+  let lanTransfer = null;
+  const ensureLanServer = () => {
+    if (!lanTransfer) {
+      lanTransfer = new LanTransferServer({
+        uploadDir: path.join(app.getPath('downloads'), 'Suira-Transfer'),
+        getPcText: () => readClipboardText(),
+        onReceiveText: async (text) => {
+          await writeClipboardText(text);
+          store.addItem({ kind: 'text', text, title: actions.safeTitle(text), source: { type: 'lan', appName: '手机随手传' } });
+          await store.save();
+          broadcast('content:changed');
+          toastToUser('已收到手机发来的文字并写入剪贴板');
+        },
+        onReceiveFile: async ({ filePath, name }) => {
+          const outcome = await addIslandPaths([filePath]);
+          toastToUser(`已收到手机文件「${name}」并放入浮引岛`);
+          return outcome;
+        }
+      });
+    }
+    return lanTransfer;
+  };
+  app.once('will-quit', () => { lanTransfer?.stop().catch(() => {}); });
+  windowIpc.handle('lan:status', () => ({ ok: true, ...(lanTransfer ? lanTransfer.status() : { running: false, url: '', qrDataUrl: '', receivedCount: 0 }) }));
+  windowIpc.handle('lan:start', async () => {
+    try { return await ensureLanServer().start(); }
+    catch (error) { return { ok: false, error: error.message || '启动局域网互传失败' }; }
+  });
+  windowIpc.handle('lan:stop', async () => lanTransfer ? lanTransfer.stop() : { ok: true });
+  windowIpc.handle('translate:detect-local', () => detectLocalLlm({ fetchImpl: (...args) => electron.net.fetch(...args) }));
+  windowIpc.handle('snippets:list', () => store.data.snippets || []);
+  windowIpc.handle('snippets:save', async (_event, payload) => {
+    const cleaned = cleanSnippet(payload);
+    if (!cleaned) return { ok: false, error: '请填写触发词与正文内容' };
+    const list = store.data.snippets || [];
+    store.data.snippets = [cleaned, ...list.filter(s => s.id !== cleaned.id)].slice(0, 100);
+    await store.save();
+    return { ok: true, snippet: cleaned, snippets: store.data.snippets };
+  });
+  windowIpc.handle('snippets:remove', async (_event, id) => {
+    store.data.snippets = (store.data.snippets || []).filter(s => s.id !== id);
+    await store.save();
+    return { ok: true, snippets: store.data.snippets };
+  });
+  windowIpc.handle('snippets:expand', async (_event, id) => {
+    const item = (store.data.snippets || []).find(s => s.id === id);
+    if (!item) return { ok: false, error: '短语不存在' };
+    const clip = await readClipboardText().catch(() => '');
+    const text = expandSnippet(item.body, { clipboard: clip });
+    await writeClipboardText(text);
+    return { ok: true, text };
+  });
+  const approvedScriptPaths = new Set();
+  const normalizeApprovedScript = (rawPath) => {
+    try {
+      const resolved = fs.realpathSync(path.resolve(String(rawPath || '')));
+      return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+    } catch {
+      return '';
+    }
+  };
+  const isApprovedScript = (rawPath) => {
+    const key = normalizeApprovedScript(rawPath);
+    if (!key) return false;
+    if (approvedScriptPaths.has(key)) return true;
+    const bindings = Object.values(store.getPanelBindings() || {});
+    return bindings.some(b => b?.type === 'file' && b?.target && normalizeApprovedScript(b.target) === key);
+  };
+  windowIpc.handle('scripts:pick', async (event) => {
+    const owner = senderWindow(event) || mainWindow;
+    const picked = await dialog.showOpenDialog(owner, {
+      title: '选择脚本文件',
+      properties: ['openFile'],
+      filters: [{ name: '脚本 (.ps1/.py/.bat/.cmd/.js)', extensions: ['ps1', 'py', 'bat', 'cmd', 'js'] }]
+    });
+    if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+    const chosen = picked.filePaths[0];
+    const key = normalizeApprovedScript(chosen);
+    if (!key) return { ok: false, error: '所选脚本文件无效或不可访问' };
+    approvedScriptPaths.add(key);
+    return { ok: true, filePath: chosen, name: path.basename(chosen) };
+  });
+  windowIpc.handle('scripts:run', async (_event, payload) => {
+    const scriptPath = String(payload?.scriptPath || '');
+    if (!scriptPath || !isApprovedScript(scriptPath)) {
+      return { ok: false, error: '只能运行用户通过系统窗口明确选择的本机脚本' };
+    }
+    const realPath = fs.realpathSync(path.resolve(scriptPath));
+    const clip = await readClipboardText().catch(() => '');
+    const res = await runScriptCommand(realPath, { clipboardText: clip });
+    if (res.ok && res.stdout) {
+      await writeClipboardText(res.stdout);
+      store.addItem({ kind: 'text', text: res.stdout, title: path.basename(realPath), source: { type: 'script', appName: '脚本命令' } });
+      await store.save();
+      broadcast('content:changed');
+    }
+    return res;
+  });
+  windowIpc.handle('window:snap', async (_event, payload) => {
+    const mode = String(payload?.mode || '');
+    hideQuickPanel();
+    await new Promise(r => setTimeout(r, 90));
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    return snapForegroundWindow(mode, display.workArea);
+  });
   windowIpc.handle('panel:state', panelState);
+  windowIpc.handle('onboarding:presets', () => ({
+    ok: true,
+    presets: listOnboardingPresets(),
+    globalEnabled: globalShortcutsEnabled(),
+    altHoldPeek: store.getSettings().altHoldPeek !== false,
+    conflictPreview: currentShortcutReport()
+  }));
+  windowIpc.handle('onboarding:apply', (_event, payload) => queuePanelConfiguration(async () => {
+    const plan = buildOnboardingPlan(payload?.presetId || 'balanced', {
+      currentBindings: store.getPanelBindings(),
+      currentRecipes: store.data.recipes || []
+    });
+    store.data.recipes = plan.recipes;
+    const saved = await commitPanelConfiguration(plan.bindings);
+    if (!saved.ok) return saved;
+    const settingsPatch = { ...plan.settingsPatch };
+    if (typeof payload?.altHoldPeek === 'boolean') settingsPatch.altHoldPeek = payload.altHoldPeek;
+    await store.updateSettings(settingsPatch);
+    if (typeof payload?.enableGlobalShortcuts === 'boolean' && payload.enableGlobalShortcuts !== globalShortcutsEnabled()) {
+      await store.updateSettings({ globalShortcutsEnabled: payload.enableGlobalShortcuts });
+      registerShortcuts();
+    }
+    await setupMomentaryProbe();
+    broadcast('panel:changed');
+    const settings = publicSettings();
+    broadcast('settings:changed', settings);
+    return { ok: true, preset: plan.preset.id, settings, state: panelState() };
+  }));
   windowIpc.handle('panel:run', async (_event, actionId) => {
     const id = String(actionId || '');
     // 自定义绑定（应用/文件夹/网页/文件）走 binding:<键位> 通道
@@ -3892,8 +4308,14 @@ function registerIpc() {
     } catch {
       shortcuts = [];
     }
-    // 只返回名称与路径，保证首帧快；图标走 apps:icons 按需取
-    return shortcuts.map((entry) => ({ name: entry.name, filePath: entry.filePath }));
+    const sorted = sortAppsByUsage(shortcuts, store.getAppUsage());
+    // 只返回名称、路径与常用标记，保证首帧快；图标走 apps:icons 按需取
+    return sorted.map((entry) => ({
+      name: entry.name,
+      filePath: entry.filePath,
+      frequent: Boolean(entry.frequent),
+      launchCount: entry.launchCount || 0
+    }));
   });
   windowIpc.handle('apps:icons', async (_event, filePaths) => {
     const list = Array.isArray(filePaths) ? filePaths.slice(0, 64) : [];
@@ -4030,8 +4452,7 @@ function registerIpc() {
     // 否则会写两次剪贴板并污染回环账本。
     const bar = clipboardBarWindow && !clipboardBarWindow.isDestroyed() && event.sender === clipboardBarWindow.webContents
       ? clipboardBarWindow : null;
-    const previewWin = clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed() && clipboardPreviewWindow.isVisible() && event.sender === clipboardPreviewWindow.webContents
-      ? clipboardPreviewWindow : null;
+    const fromPreview = Boolean(clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed() && event.sender === clipboardPreviewWindow.webContents);
     const revision = clipboardShowRevision;
     const fromOverlay = overlayWindow && event.sender === overlayWindow.webContents;
     const fromTextTool = [...textToolWindows.values()].some(win => !win.isDestroyed() && event.sender === win.webContents);
@@ -4055,11 +4476,30 @@ function registerIpc() {
       } finally {
         bar.__pastingHistory = false;
       }
+    } else if (fromPreview) {
+      const previewWin = clipboardPreviewWindow;
+      const previewSession = clipboardPreviewSession;
+      const currentPreviewId = clipboardPreviewState.itemIds[clipboardPreviewState.index];
+      if (!previewWin || previewWin.isDestroyed() || !previewWin.isVisible()) {
+        return { ok: false, error: '预览窗口已关闭' };
+      }
+      if (intent !== 'copy-only') {
+        return { ok: false, error: '预览窗口仅支持复制操作' };
+      }
+      if (!currentPreviewId || currentPreviewId !== item.id) {
+        return { ok: false, error: '预览记录已切换或失效' };
+      }
+      decision = await tryReturnToTarget(item, 'copy-only', {
+        fileClipboardWindow: previewWin,
+        plainText
+      });
+      if (previewSession !== clipboardPreviewSession && decision.copyFailed) {
+        return { ok: false, error: '预览会话已关闭' };
+      }
     } else {
       decision = await tryReturnToTarget(item, intent, {
         captureOverlay: fromOverlay,
         explicitPaste: fromOverlay || fromTextTool,
-        fileClipboardWindow: previewWin,
         plainText
       });
     }
@@ -4070,6 +4510,23 @@ function registerIpc() {
     return { ok: true, copied: true, ...decision };
   });
 
+  windowIpc.handle('ocr:redact-boxes', async (_event, payload) => {
+    if (!ocr) return { ok: false, error: '本地文字识别尚未就绪' };
+    const dataUrl = typeof payload?.dataUrl === 'string' ? payload.dataUrl : '';
+    if (!dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 20 * 1024 * 1024) {
+      return { ok: false, error: '脱敏区域图片无效' };
+    }
+    try {
+      const buffer = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+      const result = await ocr.recognizeBuffer(buffer, store?.getSettings()?.ocrLangs || 'chi_sim+eng');
+      const { findSensitiveBoxes } = require('./lib/privacy-redact');
+      const boxes = Array.isArray(result?.boxes) ? result.boxes : [];
+      const matches = findSensitiveBoxes(boxes);
+      return { ok: true, boxes, matches, total: matches.length };
+    } catch (error) {
+      return { ok: false, error: error.message || '智能脱敏识别失败' };
+    }
+  });
   windowIpc.handle('ocr:recognize-item', async (_event, itemId) => {
     const result = await actions.execute(String(itemId || ''), 'ocr.local');
     return result;
@@ -4117,6 +4574,36 @@ function registerIpc() {
     finally{win.removeListener('closed',closed);}
   });
   windowIpc.handle('workspace:clipboard', async()=>({ok:true,text:(await readClipboardText()).slice(0,200000)}));
+  windowIpc.handle('workspace:calendar-import-ics', async (event) => {
+    const owner = senderWindow(event) || mainWindow;
+    const picked = await dialog.showOpenDialog(owner, {
+      title: '导入日历 (.ics)',
+      properties: ['openFile'],
+      filters: [{ name: 'iCalendar 日历文件', extensions: ['ics'] }]
+    });
+    if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+    try {
+      const raw = await fsp.readFile(picked.filePaths[0], 'utf8');
+      const parsed = parseIcs(raw);
+      if (!parsed.length) return { ok: false, error: '文件中未找到有效的日程条目' };
+      const existing = workspace.list('calendar');
+      const seen = new Set(existing.map(ev => `${ev.meta?.date || ''}|${ev.meta?.time || ''}|${ev.title || ''}`));
+      let imported = 0;
+      for (const ev of parsed) {
+        const sig = `${ev.date}|${ev.time}|${ev.title}`;
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        workspace.save('calendar', ev);
+        imported += 1;
+      }
+      await store.save();
+      broadcast('workspace:changed', { type: 'calendar' });
+      broadcast('panel:changed');
+      return { ok: true, imported, total: parsed.length };
+    } catch (error) {
+      return { ok: false, error: error.message || '导入 .ics 失败' };
+    }
+  });
   windowIpc.handle('workspace:list', (_event,type) => workspace.list(type));
   windowIpc.handle('workspace:recent',async(_event,action,id)=>{
     if(!['clear','open'].includes(action))return {ok:false,error:'无效操作'};
@@ -4255,6 +4742,10 @@ function registerIpc() {
       }
     }
     if(incoming.selectionEnabled===false){panelSelection=null;broadcast('quick:selection',null);}
+    if (incoming.altHoldPeek !== undefined) {
+      await setupAltPeekProbe();
+      broadcast('panel:changed');
+    }
     // 保留期/上限变小后要立刻生效，不能等下一次复制才清理
     if (incoming.retentionDays !== undefined || incoming.maxItems !== undefined) {
       store.prune();
@@ -4517,6 +5008,29 @@ async function initialize() {
   windowIpc.assertCoverage();
   if (!process.argv.includes('--background')) createMainWindow();
   createTray();
+  let calendarReminderTimer = null;
+  const notifiedCalendarIds = new Set();
+  const checkCalendarReminders = () => {
+    if (!store || !Notification?.isSupported?.()) return;
+    const events = require('./lib/workspace').createWorkspace(store).list('calendar');
+    const upcoming = findNextUpcomingEvent(events);
+    if (!upcoming || !upcoming.time) return;
+    if (upcoming.minutesUntil < 0 || upcoming.minutesUntil > 10) return;
+    const key = `${upcoming.id}:${upcoming.date}:${upcoming.time}`;
+    if (notifiedCalendarIds.has(key)) return;
+    notifiedCalendarIds.add(key);
+    try {
+      const note = new Notification({
+        title: upcoming.minutesUntil <= 1 ? '日程即将开始' : `${upcoming.minutesUntil} 分钟后日程提醒`,
+        body: `${upcoming.time} · ${upcoming.title}`
+      });
+      note.on('click', () => showMain('calendar'));
+      note.show();
+    } catch {}
+  };
+  calendarReminderTimer = setInterval(checkCalendarReminders, 60000);
+  if (calendarReminderTimer.unref) calendarReminderTimer.unref();
+  app.once('will-quit', () => { clearInterval(calendarReminderTimer); calendarReminderTimer = null; });
   registerShortcuts();
   // 显示器插拔或缩放变化时同步收口已拖动的悬浮板位置，防止停留在失效屏幕。
   const reclampQuickCustomPosition = () => {
@@ -4847,6 +5361,7 @@ app.on('will-quit', event => {
   ocr?.terminate().catch(error => reportDiagnostic('warn', 'ocr-shutdown', error));
   foregroundProbe.dispose();
   momentaryProbe?.stop().catch(error => reportDiagnostic('warn', 'key-watch-shutdown', error));
+  altPeekProbe?.stop().catch(error => reportDiagnostic('warn', 'alt-peek-shutdown', error));
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' && isQuitting) app.quit(); });
 

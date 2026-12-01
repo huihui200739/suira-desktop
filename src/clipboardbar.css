@@ -57,6 +57,67 @@ kbd {
 #bar-shelf-pin svg { transition: transform var(--dur-fast) var(--ease-spring); }
 #bar-shelf-pin[aria-pressed="true"] { color: var(--accent-11); background: var(--bar-active); }
 #bar-shelf-pin[aria-pressed="true"] svg { transform: rotate(-24deg); }
+#bar-stack-toggle[aria-pressed="true"], #bar-view-toggle[aria-pressed="true"] { color: var(--accent-11); background: var(--bar-active); }
+#bar-stack-next { height: 30px; padding-inline: 10px; color: var(--on-accent); background: var(--accent-9); border-radius: 9px; font-weight: 600; }
+#bar-stack-next:hover { filter: brightness(1.06); }
+
+/* Smart Content Card 识别标签与一键净化 */
+.card-smart-bar {
+  display: flex; align-items: center; gap: 6px; margin-top: auto;
+  padding: 4px 7px; border-radius: 7px;
+  background: color-mix(in srgb, var(--accent-3) 55%, var(--slate-2));
+  border: 1px solid color-mix(in srgb, var(--accent-7) 40%, var(--slate-5));
+  font-size: var(--text-1); color: var(--slate-12); min-width: 0;
+}
+.card-smart-badge {
+  flex: none; padding: 1px 5px; border-radius: 4px;
+  background: var(--accent-9); color: var(--on-accent); font-weight: 600; font-size: var(--text-1);
+}
+.card-smart-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--slate-11); }
+.card-smart-action {
+  flex: none; padding: 1px 6px; border-radius: 5px;
+  background: var(--slate-1); border: 1px solid var(--accent-7); color: var(--accent-11); font-weight: 600; font-size: var(--text-1);
+}
+.card-smart-action:hover { background: var(--accent-9); color: var(--on-accent); }
+.card-stack-order {
+  position: absolute; top: 7px; right: 7px; z-index: 3;
+  min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center;
+  border-radius: 999px; background: var(--accent-9); color: var(--on-accent);
+  font-size: var(--text-1); font-weight: 700; pointer-events: none;
+}
+
+/* 极速双栏列表视图（左列表 + 右完整预览） */
+.bar[data-view="split"] .bar-body {
+  display: grid; grid-template-columns: minmax(260px, 38%) minmax(0, 1fr); gap: 10px; padding: 4px var(--bar-gutter) 12px;
+}
+.bar[data-view="split"] .bar-track {
+  flex-direction: column; overflow-x: hidden; overflow-y: auto; gap: 4px; padding: 0 4px 0 0; mask-image: none;
+}
+.bar[data-view="split"] .bar-card {
+  width: 100%; height: auto; flex-direction: row; align-items: center; padding: 7px 10px; gap: 8px; border-radius: 10px;
+}
+.bar[data-view="split"] .card-head { flex: 0 0 auto; }
+.bar[data-view="split"] .card-visual { flex: 1; min-width: 0; max-height: 24px; overflow: hidden; }
+.bar[data-view="split"] .card-snippet { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: 1; }
+.bar[data-view="split"] .card-tags, .bar[data-view="split"] .card-smart-bar { display: none; }
+.bar[data-view="split"] .card-foot { flex: 0 0 auto; }
+.bar-split-preview {
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  border: 1px solid var(--slate-5); border-radius: 12px; background: var(--slate-1);
+}
+.bar-split-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px solid var(--slate-5); font-size: var(--text-1); color: var(--slate-11);
+}
+.bar-split-head b { color: var(--slate-12); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-split-body {
+  flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; font-size: var(--text-2); white-space: pre-wrap; word-break: break-word;
+}
+.bar-split-body img { max-width: 100%; max-height: 150px; object-fit: contain; border-radius: 8px; }
+.bar-split-decode {
+  margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+  background: var(--slate-2); border: 1px solid var(--slate-5); font-family: monospace; font-size: var(--text-1);
+}
 
 #bar-share-images { height: 30px; padding-inline: 8px; color: var(--accent-11); background: var(--bar-active); white-space: nowrap; }
 #bar-share-images:hover:not(:disabled) { background: var(--accent-4); }

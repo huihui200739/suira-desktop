@@ -6,9 +6,17 @@
  const message=(text,error=false)=>{$('recipe-status').textContent=text;$('recipe-status').dataset.error=String(error);};
  function renderSteps(){
   const host=$('recipe-steps');host.replaceChildren();
-  steps.forEach((step,index)=>{const row=document.createElement('div');row.className='recipe-step';const action=document.createElement('select'),policy=document.createElement('select'),controls=document.createElement('div');controls.className='recipe-step-controls';action.setAttribute('aria-label','第 '+(index+1)+' 步动作');policy.setAttribute('aria-label','第 '+(index+1)+' 步失败处理');
-   for(const [id,label] of Object.entries(catalog))action.add(new Option(label,id));action.value=step.action;action.onchange=()=>{step.action=action.value;};
-   policy.add(new Option('失败时停止','stop'));policy.add(new Option('失败时继续','continue'));policy.value=step.onError;policy.onchange=()=>step.onError=policy.value;
+  steps.forEach((step,index)=>{
+   const row=document.createElement('div');row.className='recipe-step';
+   const num=document.createElement('span');num.className='recipe-step-num';num.textContent=String(index+1);
+   const action=document.createElement('select'),policy=document.createElement('select'),controls=document.createElement('div');
+   controls.className='recipe-step-controls';
+   action.setAttribute('aria-label','第 '+(index+1)+' 步动作');
+   policy.setAttribute('aria-label','第 '+(index+1)+' 步失败处理');
+   for(const [id,label] of Object.entries(catalog))action.add(new Option(label,id));
+   action.value=step.action;action.onchange=()=>{step.action=action.value;};
+   policy.add(new Option('失败时停止','stop'));policy.add(new Option('失败时继续','continue'));
+   policy.value=step.onError;policy.onchange=()=>step.onError=policy.value;
    for (const [label, delta] of [['上移', -1], ['下移', 1], ['移除', 0]]) {
     const button = document.createElement('button');
     button.className = 'quiet-btn';
@@ -24,8 +32,45 @@
     };
     controls.append(button);
    }
-   row.append(action,policy,controls);host.append(row);
+   row.append(num,action,policy,controls);host.append(row);
   });$('recipe-add-step').disabled=steps.length>=12;
+ }
+ const RECIPE_TPLS = {
+  'ocr-clean': { name: '提字整理并复制', commit: 'output.copy', steps: [{ action: 'ocr.local', onError: 'stop' }, { action: 'text.merge-lines', onError: 'stop' }, { action: 'text.clean', onError: 'continue' }] },
+  json: { name: 'JSON 美化并复制', commit: 'output.copy', steps: [{ action: 'text.convert.json', onError: 'stop' }] },
+  links: { name: '提取链接去重', commit: 'output.copy', steps: [{ action: 'text.convert.links', onError: 'stop' }, { action: 'text.convert.lines.unique-sort', onError: 'continue' }] },
+  simplified: { name: '去空行并转简体', commit: 'output.copy', steps: [{ action: 'text.merge-lines', onError: 'stop' }, { action: 'text.convert.simplified', onError: 'continue' }] }
+ };
+ document.querySelectorAll('[data-recipe-tpl]').forEach((btn) => {
+  btn.onclick = () => {
+   const tpl = RECIPE_TPLS[btn.dataset.recipeTpl];
+   if (!tpl) return;
+   currentId = '';
+   $('recipe-existing').value = '';
+   $('recipe-name').value = tpl.name;
+   $('recipe-commit').value = tpl.commit;
+   steps = tpl.steps.map(s => ({ ...s }));
+   $('recipe-delete').disabled = true;
+   renderSteps();
+   message('已载入模板，可直接点击右侧「立即试跑」或保存。');
+  };
+ });
+ if ($('recipe-sandbox-run')) {
+  $('recipe-sandbox-run').onclick = async () => {
+   const input = $('recipe-sandbox-input')?.value || '';
+   const out = $('recipe-sandbox-output');
+   if (!out) return;
+   if (!input.trim()) { out.textContent = '请先粘贴一段测试文字再试跑。'; return; }
+   out.textContent = '正在试跑…';
+   try {
+    const res = await api.recipes.preview?.({ text: input, steps });
+    if (!res?.ok) { out.textContent = '试跑失败：' + (res?.error || '未知错误'); return; }
+    const log = (res.trace || []).map((t, i) => `${i + 1}. ${catalog[t.action] || t.action}${t.note ? `（${t.note}）` : t.skipped ? '（图片步骤已跳过）' : ''}`).join('\n');
+    out.textContent = `${log}\n---\n${res.output}`;
+   } catch (error) {
+    out.textContent = '试跑失败：' + error.message;
+   }
+  };
  }
  function load(id=''){const recipe=recipes.find(recipe=>recipe.id===id);currentId=recipe?.id||'';$('recipe-existing').value=currentId;$('recipe-name').value=recipe?.title||'';$('recipe-commit').value=recipe?.commit?.action||'';steps=(recipe?.steps||[{action:'text.clean',onError:'stop'}]).map(step=>({...step}));$('recipe-delete').disabled=!currentId;renderSteps();message('可以将已保存的组合动作绑定到面板空键。');}
  async function refresh(){recipes=(await api.recipes.list()).filter(recipe=>recipe.id.startsWith('user.'));const selected=$('recipe-existing').value;$('recipe-existing').replaceChildren(new Option('新建组合动作',''),...recipes.map(recipe=>new Option(recipe.title,recipe.id)));$('recipe-existing').value=selected;}

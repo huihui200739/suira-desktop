@@ -1,0 +1,37 @@
+<!doctype html>
+<html data-theme="mist" lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>随序 · 轻量美化录屏</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="ui-motion.css">
+  <link rel="stylesheet" href="recorder.css">
+</head>
+<body>
+  <main class="rec-shell">
+    <header class="rec-head">
+      <div>
+        <h1>轻量美化录屏</h1>
+        <small id="rec-status" role="status">选择屏幕源后点击开始，自带圆角套壳与高清 WebM 导出</small>
+      </div>
+      <span id="rec-timer" class="rec-timer">00:00</span>
+    </header>
+    <div class="rec-stage">
+      <canvas id="rec-canvas" width="960" height="540"></canvas>
+    </div>
+    <footer class="rec-controls">
+      <select id="rec-source" aria-label="录屏画面源"></select>
+      <button id="rec-refresh" class="rec-quiet" type="button" title="重新扫描屏幕与窗口">刷新源</button>
+      <label class="rec-check"><input type="checkbox" id="rec-beautify" checked><span>圆角美化套壳</span></label>
+      <label class="rec-check"><input type="checkbox" id="rec-cursor-ripple" checked><span>画布柔光阴影</span></label>
+      <div class="rec-actions">
+        <button id="rec-start" class="rec-primary" type="button">开始录制</button>
+        <button id="rec-stop" class="rec-danger" type="button" disabled>停止并保存</button>
+      </div>
+    </footer>
+  </main>
+  <script src="recorder.js"></script>
+</body>
+</html>

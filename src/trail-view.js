@@ -85,12 +85,39 @@
         `<span class="trace-status ${h(e.status)}">${h(statusText[e.status] || e.status)}</span><span class="trace-duration" data-duration-exec="${h(e.id)}">${h(model.formatDuration(model.duration(e)))}</span>${chevron}</summary>` +
         `<div class="trace-step-body">${body}</div></details>`;
     }
+    function versionBar(group) {
+      const chips = [];
+      const seen = new Set();
+      const pushChip = (id, label, active) => {
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        const item = data.itemMap.get(id);
+        if (!item) return;
+        chips.push(
+          `<button type="button" class="trace-ver-chip ${active ? 'is-current' : ''}" data-trace-preview="${h(id)}">${h(label)}</button>`
+        );
+      };
+      pushChip(group.rootId, group.root?.kind === 'image' ? '原图' : '原文', group.rootId === contentId);
+      for (const step of group.steps) {
+        const outId = step.outputIds?.[step.outputIds.length - 1];
+        const shortLabel = labels[step.latest.actionId] || step.latest.actionId;
+        if (outId) pushChip(outId, shortLabel, outId === contentId);
+      }
+      const failedStep = [...group.steps].reverse().find((s) => s.status === 'failed');
+      const retryBtn =
+        failedStep && data.itemMap.get(failedStep.inputIds[0])
+          ? `<button type="button" class="trace-ver-retry" data-trace-quick-retry="${h(failedStep.latest.id)}">${busy.has(failedStep.latest.id) ? '重试中…' : '失败一键重试'}</button>`
+          : '';
+      if (!chips.length && !retryBtn) return '';
+      return `<div class="trace-versions" role="group" aria-label="版本快速切换">${chips.join('<span class="trace-ver-sep" aria-hidden="true">›</span>')}${retryBtn}</div>`;
+    }
     function groupCard(group) {
       const expanded = opened.has(group.id),
         bodyId = domId('body', group.id),
         latestError = [...group.steps].reverse().find((s) => s.status === 'failed')?.latest.error;
       const max = Math.max(1, ...group.steps.map((s) => s.duration || 0));
       return `<article class="trace-group ${timings.has(group.id) ? 'show-timings' : ''} ${group.status === 'failed' ? 'is-failed' : ''}" data-group-id="${h(group.id)}">` +
+        `${versionBar(group)}` +
         `<button class="trace-group-toggle" type="button" aria-expanded="${expanded}" aria-controls="${bodyId}" data-trace-toggle="${h(group.id)}">` +
         `<span class="trace-source-icon">${icon}</span><span class="trace-group-title"><b>${h(group.title)}</b>` +
         `<small>${group.steps.length} 个步骤 · ${group.entries.length} 次处理${latestError ? ' · ' + h(latestError) : ''}</small>` +
@@ -99,7 +126,7 @@
         `<time title="${h(new Date(group.updatedAt || Date.now()).toLocaleString())}">${h(relativeTime(group.updatedAt))}</time>` +
         `</span>${chevron}</button><div class="trace-group-body" id="${bodyId}" ${expanded ? '' : 'hidden'}>` +
         `<div class="trace-flow" aria-label="处理概览与分支来源">${flow(group)}</div><div class="trace-group-tools">` +
-        `<span>按首次处理时间排列，分支标注来源，重试收进同一步骤</span><button class="trace-link" type="button" aria-pressed="${timings.has(group.id)}" data-trace-timing="${h(group.id)}">步骤用时</button>` +
+        `<span>点击上方版本条可快速对照，详细执行记录见下方</span><button class="trace-link" type="button" aria-pressed="${timings.has(group.id)}" data-trace-timing="${h(group.id)}">步骤用时</button>` +
         `</div><div class="trace-timings" ${timings.has(group.id) ? '' : 'hidden'}><p>处理用时，不含操作间隔；包含重试</p>${group.steps.map((s) => `<div><span>${h(labels[s.latest.actionId] || s.latest.actionId)}</span><i aria-hidden="true"><i style="width:${s.duration === null ? 0 : Math.max(1, (s.duration / max) * 100)}%"></i></i><span>${h(model.formatDuration(s.duration))}</span></div>`).join('')}</div>` +
         `<div class="trace-steps">${group.steps.map(stepCard).join('')}</div></div></article>`;
     }
@@ -174,8 +201,8 @@
         }
         return;
       }
-      if (target.hasAttribute('data-trace-retry')) {
-        const id = target.dataset.traceRetry;
+      if (target.hasAttribute('data-trace-retry') || target.hasAttribute('data-trace-quick-retry')) {
+        const id = target.dataset.traceRetry || target.dataset.traceQuickRetry;
         if (busy.has(id)) return;
         busy.add(id);
         target.disabled = true;

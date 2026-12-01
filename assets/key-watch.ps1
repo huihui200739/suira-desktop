@@ -35,6 +35,7 @@
 
 param(
   [string]$VkCodes = '',
+  [string]$ExcludeVkCodes = '',
   [int]$PollMs = 25,
   [int]$ParentPid = 0,
   [switch]$SelfTest
@@ -196,6 +197,18 @@ try {
     exit 2
   }
 
+  $excludeCodes = New-Object System.Collections.Generic.List[int]
+  if ($ExcludeVkCodes.Trim().Length -gt 0) {
+    foreach ($part in $ExcludeVkCodes.Split(',')) {
+      $text = $part.Trim()
+      if ($text.Length -eq 0) { continue }
+      $value = 0
+      if ([int]::TryParse($text, [ref]$value) -and $value -ge 1 -and $value -le 254 -and -not $excludeCodes.Contains($value)) {
+        $excludeCodes.Add($value)
+      }
+    }
+  }
+
   Write-Line 'READY'
 
   # Rising edge of "all watched keys down" -> DOWN; falling edge -> UP.
@@ -208,6 +221,14 @@ try {
       if (([SuiraKeyWatch]::GetAsyncKeyState($vk) -band 0x8000) -eq 0) {
         $allDown = $false
         break
+      }
+    }
+    if ($allDown -and $excludeCodes.Count -gt 0) {
+      foreach ($vk in $excludeCodes) {
+        if (([SuiraKeyWatch]::GetAsyncKeyState($vk) -band 0x8000) -ne 0) {
+          $allDown = $false
+          break
+        }
       }
     }
     if ($allDown) {

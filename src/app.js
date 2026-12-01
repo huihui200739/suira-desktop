@@ -921,8 +921,16 @@ async function refreshSettings() {
   $('#setting-langs').value = settings.ocrLangs;
   $('#setting-theme').value = settings.theme || 'light';
   $('#setting-panel-compact').checked=settings.panelCompact===true;
+  const syncLivePreview = (compact) => {
+    const tag = $('#preview-mode-tag');
+    const emptyKey = $('#preview-mini-keys .is-empty');
+    if (tag) tag.textContent = compact ? '紧凑面板（仅已绑定）' : '完整 38 键';
+    if (emptyKey) emptyKey.hidden = Boolean(compact);
+  };
+  syncLivePreview(settings.panelCompact===true);
   $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;$('#setting-selection-exclusions').value=(settings.selectionExcludedApps||[]).join('\n');
   $('#setting-global-shortcuts').checked=settings.globalShortcutsEnabled===true;
+  if($('#setting-alt-hold-peek'))$('#setting-alt-hold-peek').checked=settings.altHoldPeek!==false;
   applyTranslateSettings(settings);
   await refreshShortcuts();
 }
@@ -932,7 +940,14 @@ function bindSettings() {
   $('#setting-selection').onchange=event=>window.suira.settings.update({selectionEnabled:event.target.checked});
   $('#save-selection-exclusions').onclick=async()=>{try{const result=await window.suira.settings.update({selectionExcludedApps:$('#setting-selection-exclusions').value.split(/[\n,;，；]+/)});if(!result?.ok)throw Error(result?.error||'保存失败');$('#setting-selection-exclusions').value=result.settings.selectionExcludedApps.join('\n');$('#selection-settings-status').textContent='名单已保存';}catch(error){$('#selection-settings-status').textContent=error.message;}};
   $('#reset-window-size')?.addEventListener('click',async()=>{try{const result=await window.suira.window.reset();if(!result.ok)throw Error('无法调整当前窗口');}catch(error){showGlobalToast(error.message,'error');}});
-  $('#setting-panel-compact').addEventListener('change', event => window.suira.settings.update({panelCompact:event.target.checked}));
+  $('#setting-panel-compact').addEventListener('change', event => {
+    const checked = event.target.checked;
+    const tag = $('#preview-mode-tag');
+    const emptyKey = $('#preview-mini-keys .is-empty');
+    if (tag) tag.textContent = checked ? '紧凑面板（仅已绑定）' : '完整 38 键';
+    if (emptyKey) emptyKey.hidden = Boolean(checked);
+    window.suira.settings.update({panelCompact:checked});
+  });
   $('#setting-record').addEventListener('change', (event) => window.suira.settings.update({ recordClipboard: event.target.checked }));
   $('#setting-sensitive').addEventListener('change', (event) => window.suira.settings.update({ pauseSensitive: event.target.checked }));
   $('#setting-paste').addEventListener('change', (event) => window.suira.settings.update({ pasteAfterCopy: event.target.checked }));
@@ -942,6 +957,10 @@ function bindSettings() {
   $('#setting-langs').addEventListener('change', (event) => window.suira.settings.update({ ocrLangs: event.target.value }));
   // 换肤走 nativeTheme：主进程改一次，所有窗口的 prefers-color-scheme 同时生效
   $('#setting-theme').addEventListener('change', (event) => window.suira.settings.update({ theme: event.target.value, themeChosen: true }));
+  $('#setting-alt-hold-peek')?.addEventListener('change', async event => {
+    const result = await window.suira.settings.update({ altHoldPeek: event.target.checked });
+    if (!result?.ok) { event.target.checked = !event.target.checked; showGlobalToast(result?.error || '设置失败', 'error'); }
+  });
   $('#setting-global-shortcuts').addEventListener('change', async event => {
     const input=event.target, enabled=input.checked;
     if(enabled && !confirm('开启后，随序会在其他应用中响应已注册的组合键，Alt+字母可能覆盖它们的菜单快捷键。已被系统或其他程序占用的按键不会被抢占。是否开启？')){input.checked=false;return;}
@@ -1034,6 +1053,122 @@ function applyTranslateSettings(settings) {
 }
 
 function bindTranslateSettings() {
+  $('#setting-detect-local')?.addEventListener('click', async () => {
+    const btn = $('#setting-detect-local');
+    const status = $('#setting-translate-status');
+    btn.disabled = true;
+    status.textContent = '正在扫描本机 Ollama / LM Studio…';
+    try {
+      const res = await window.suira.translate?.detectLocal?.();
+      if (!res?.ok || !res.recommended) throw new Error(res?.error || '未发现本地模型服务');
+      const svc = res.recommended;
+      const firstModel = svc.models[0] || '';
+      const dl = $('#translate-models');
+      if (dl) dl.replaceChildren(...svc.models.map(m => new Option(m, m)));
+      await window.suira.settings.update({
+        translateProvider: 'openai',
+        translateBaseUrl: svc.baseUrl,
+        translateModel: firstModel,
+        translateApiKey: 'ollama-local'
+      });
+      applyTranslateSettings(await window.suira.settings.get());
+      status.className = 'setting-hint is-ok';
+      status.textContent = `已接入 ${svc.label}（发现 ${svc.models.length} 个模型${firstModel ? '，已选 ' + firstModel : ''}）`;
+      showGlobalToast(`已一键接入 ${svc.label}`, 'success');
+    } catch (error) {
+      status.className = 'setting-hint is-error';
+      status.textContent = error.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  let lanRunning = false;
+  const syncLanUi = (data) => {
+    lanRunning = Boolean(data?.running);
+    const btn = $('#lan-toggle-btn');
+    const wrap = $('#lan-qr-wrap');
+    if (btn) btn.textContent = lanRunning ? '停止扫码互传' : '开启扫码互传';
+    if (wrap) wrap.hidden = !lanRunning;
+    if (lanRunning) {
+      if ($('#lan-qr-img') && data.qrDataUrl) $('#lan-qr-img').src = data.qrDataUrl;
+      if ($('#lan-url-text')) $('#lan-url-text').textContent = data.url || '';
+      if ($('#lan-status-text')) $('#lan-status-text').textContent = `局域网直连运行中（已接收 ${data.receivedCount || 0} 次）`;
+    }
+  };
+  window.suira.lanTransfer?.status?.().then(syncLanUi).catch(() => {});
+  $('#lan-toggle-btn')?.addEventListener('click', async () => {
+    const btn = $('#lan-toggle-btn');
+    btn.disabled = true;
+    try {
+      const res = lanRunning ? await window.suira.lanTransfer.stop() : await window.suira.lanTransfer.start();
+      if (!res?.ok) throw new Error(res?.error || '操作失败');
+      syncLanUi(await window.suira.lanTransfer.status());
+    } catch (error) {
+      showGlobalToast(error.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  const renderSnippets = (list = []) => {
+    const host = $('#snippet-list');
+    if (!host) return;
+    host.replaceChildren();
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'setting-hint';
+      empty.textContent = '暂无快捷短语，添加一个常用回复或代码模板试试。';
+      host.append(empty);
+      return;
+    }
+    for (const item of list) {
+      const row = document.createElement('div');
+      row.className = 'snippet-row';
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'quiet-btn';
+      copyBtn.textContent = `${item.trigger} · 展开复制`;
+      copyBtn.onclick = async () => {
+        const res = await window.suira.snippets.expand(item.id);
+        if (res?.ok) showGlobalToast(`已展开「${item.trigger}」并复制`, 'success');
+      };
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'quiet-btn';
+      delBtn.textContent = '删除';
+      delBtn.onclick = async () => {
+        const res = await window.suira.snippets.remove(item.id);
+        if (res?.ok) renderSnippets(res.snippets);
+      };
+      const preview = document.createElement('span');
+      preview.className = 'snippet-preview';
+      preview.textContent = item.body.slice(0, 80);
+      row.append(copyBtn, preview, delBtn);
+      host.append(row);
+    }
+  };
+  window.suira.snippets?.list?.().then(renderSnippets).catch(() => {});
+  $('#snippet-save-btn')?.addEventListener('click', async () => {
+    const trigger = $('#snippet-trigger')?.value || '';
+    const body = $('#snippet-body')?.value || '';
+    const res = await window.suira.snippets?.save?.({ trigger, body });
+    if (!res?.ok) { showGlobalToast(res?.error || '保存短语失败', 'error'); return; }
+    $('#snippet-trigger').value = '';
+    $('#snippet-body').value = '';
+    renderSnippets(res.snippets);
+    showGlobalToast('快捷短语已保存', 'success');
+  });
+  $('#recorder-open-btn')?.addEventListener('click', async () => {
+    const res = await window.suira.recorder?.open?.();
+    if (!res?.ok) showGlobalToast(res?.error || '无法打开录屏窗口', 'error');
+  });
+  $('#script-run-btn')?.addEventListener('click', async () => {
+    const picked = await window.suira.scripts?.pick?.();
+    if (!picked?.ok) return;
+    showGlobalToast(`正在运行 ${picked.name}…`);
+    const res = await window.suira.scripts.run(picked.filePath);
+    if (res?.ok) showGlobalToast(res.stdout ? `脚本完成，输出已复制（${res.stdout.length} 字）` : '脚本已执行完成', 'success');
+    else showGlobalToast(res?.error || '脚本执行失败', 'error');
+  });
   $('#setting-voice-open').addEventListener('click', async () => {
     try {
       const result = await window.suira.voice.open();

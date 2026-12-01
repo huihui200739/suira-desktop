@@ -19,6 +19,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const { EventEmitter } = require('events');
+const { Writable } = require('stream');
 const { OcrService, ENGINE_VERSION } = require('../lib/ocr');
 const { WinOcrWorker, postProcessOcrText, resolveHelperScript } = require('../lib/win-ocr');
 
@@ -165,8 +166,8 @@ async function idleTests() {
     assert.strictEqual(service3.idleTimer, null);
   });
 
-  console.log('\n== WinRT Worker 超时重启与语言透传 ==');
-  function createFakeChild({ respondDelayMs = 0, hang = false, onRequest } = {}) {
+  console.log('\n== WinRT Worker 超时重启、断管隔离与临时目录清理 ==');
+  function createFakeChild({ respondDelayMs = 0, hang = false, emitEpipeOnWrite = false, emitEpipeOnEnd = false, writeTempPng = false, tempDir = '', onRequest } = {}) {
     const child = new EventEmitter();
     child.exitCode = null;
     child.killed = false;
@@ -174,14 +175,30 @@ async function idleTests() {
     child.stdout.setEncoding = () => {};
     child.stdout.ref = () => {};
     child.stdout.unref = () => {};
-    child.stderr = { unref() {} };
+    child.stderr = new EventEmitter();
+    child.stderr.unref = () => {};
     child.unref = () => {};
-    child.stdin = {
-      unref() {},
-      end() {},
-      write(chunk) {
-        const req = JSON.parse(String(chunk).trim());
+    const stdin = new Writable({
+      write(chunk, _enc, cb) {
+        const line = String(chunk).trim();
+        if (line === 'quit') {
+          if (emitEpipeOnEnd) {
+            setImmediate(() => cb(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })));
+            return;
+          }
+          cb();
+          return;
+        }
+        if (emitEpipeOnWrite) {
+          setImmediate(() => cb(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })));
+          return;
+        }
+        const req = JSON.parse(line);
         if (onRequest) onRequest(req);
+        if (writeTempPng && tempDir && fs.existsSync(tempDir)) {
+          fs.writeFileSync(path.join(tempDir, 'suira-winocr-stuck.png'), Buffer.from('fake-png'));
+        }
+        cb();
         if (hang) return;
         setTimeout(() => {
           if (child.exitCode !== null) return;
@@ -194,11 +211,13 @@ async function idleTests() {
           }) + '\n');
         }, respondDelayMs);
       }
-    };
+    });
+    stdin.unref = () => {};
+    child.stdin = stdin;
     child.kill = () => {
       child.killed = true;
       child.exitCode = 1;
-      // 模拟旧进程延迟退出，验证不会误伤新进程
+      // 模拟旧进程延迟退出，验证不会误伤新进程，同时在退出后清理临时目录
       setTimeout(() => child.emit('exit', 1), 25);
     };
     setImmediate(() => {
@@ -209,16 +228,21 @@ async function idleTests() {
 
   const spawned = [];
   const seenRequests = [];
+  const tempDirs = [];
   const fakeScript = path.join(tmp, 'fake-win-ocr.ps1');
   fs.writeFileSync(fakeScript, '# stub');
   const winWorker = new WinOcrWorker({
     scriptPath: fakeScript,
     timeoutMs: 45,
     forceAvailable: true,
-    spawn: () => {
+    spawn: (_cmd, _args, opts) => {
       const idx = spawned.length;
+      const td = opts?.env?.SUIRA_OCR_TMPDIR || '';
+      tempDirs.push(td);
       const child = createFakeChild({
         hang: idx === 0,
+        writeTempPng: idx === 0,
+        tempDir: td,
         respondDelayMs: idx === 1 ? 40 : 0,
         onRequest: (req) => seenRequests.push(req)
       });
@@ -229,7 +253,7 @@ async function idleTests() {
 
   let timedOut = false;
   try {
-    await winWorker.recognizeFile(fakeScript, 'chi_sim+eng');
+    await winWorker.recognizeFile(fakeScript, 'chi_sim');
   } catch (err) {
     timedOut = /超时/.test(err.message);
   }
@@ -241,16 +265,63 @@ async function idleTests() {
   });
 
   const recovered = await winWorker.recognizeFile(fakeScript, 'eng');
+  // 等待旧子进程退出并完成异步目录清理
+  await new Promise((r) => setTimeout(r, 80));
   t('超时重启后下次请求拉起新进程并透传 langs，且不受旧进程延迟退出影响', () => {
     assert.strictEqual(spawned.length, 2);
     assert.strictEqual(recovered.text, 'ok:eng');
     assert.strictEqual(recovered.langs, 'en-US');
-    assert.strictEqual(seenRequests[0].langs, 'chi_sim+eng');
+    assert.strictEqual(seenRequests[0].langs, 'chi_sim');
     assert.strictEqual(seenRequests[1].langs, 'eng');
+  });
+  t('超时强杀子进程退出后自动清理该子进程专属临时目录与遗留预处理图', () => {
+    assert.ok(tempDirs[0], '应为子进程创建专属临时目录');
+    assert.strictEqual(fs.existsSync(tempDirs[0]), false, '超时退出后临时目录应被删除: ' + tempDirs[0]);
   });
   winWorker.kill();
 
-  console.log('\n== WinRT 语言包缺失时自动降级到 Tesseract ==');
+  // 真实 Node Writable 异步 EPIPE：写入阶段与超时/关闭清理阶段都不能冒出未捕获异常
+  let uncaughtSeen = null;
+  const onUncaught = (err) => { uncaughtSeen = err; };
+  process.on('uncaughtException', onUncaught);
+  try {
+    const epipeWriteWorker = new WinOcrWorker({
+      scriptPath: fakeScript,
+      timeoutMs: 120,
+      forceAvailable: true,
+      spawn: () => createFakeChild({ emitEpipeOnWrite: true })
+    });
+    let writeErr = '';
+    try {
+      await epipeWriteWorker.recognizeFile(fakeScript, 'chi_sim');
+    } catch (err) {
+      writeErr = err.message;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+    t('stdin 写入期异步 EPIPE 转为可捕获拒绝而不是未捕获异常', () => {
+      assert.match(writeErr, /EPIPE|管道/);
+      assert.strictEqual(uncaughtSeen, null);
+      assert.strictEqual(epipeWriteWorker.child, null);
+    });
+
+    const epipeEndWorker = new WinOcrWorker({
+      scriptPath: fakeScript,
+      timeoutMs: 120,
+      forceAvailable: true,
+      spawn: () => createFakeChild({ emitEpipeOnEnd: true })
+    });
+    await epipeEndWorker.ensureStarted();
+    epipeEndWorker.kill();
+    await new Promise((r) => setTimeout(r, 50));
+    t('关闭/清理期 stdin 异步 EPIPE 不抛出未捕获异常', () => {
+      assert.strictEqual(uncaughtSeen, null);
+      assert.strictEqual(epipeEndWorker.child, null);
+    });
+  } finally {
+    process.removeListener('uncaughtException', onUncaught);
+  }
+
+  console.log('\n== WinRT 语言包缺失与双语降级 ==');
   const fallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir });
   let winOcrLangReceived = '';
   let tesseractLangReceived = '';
@@ -272,12 +343,42 @@ async function idleTests() {
   };
   fallbackService.workerLangs = 'eng';
   const fallbackRes = await fallbackService.recognizeFile(fakeScript, 'eng');
-  t('WinRT 返回 language-unavailable 时自动降级到已配置语言的 Tesseract', () => {
+  t('单语言 WinRT 返回 language-unavailable 时自动降级到已配置语言的 Tesseract', () => {
     assert.strictEqual(winOcrLangReceived, 'eng');
     assert.strictEqual(tesseractLangReceived, 'eng');
     assert.strictEqual(fallbackRes.text, 'fallback ok');
   });
+
+  // 双语 chi_sim+eng：即使只装中文的 WinRT 能返回非空文本，文件和缓冲两条入口都必须走双语 Tesseract
+  const bilingualService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  let winCalledForBilingual = 0;
+  let tessCallsForBilingual = 0;
+  bilingualService.winOcr = {
+    unavailable: false,
+    async recognizeFile() { winCalledForBilingual++; return { text: '仅中文部分结果', langs: 'zh-Hans-CN' }; },
+    async recognizeBuffer() { winCalledForBilingual++; return { text: '仅中文部分结果', langs: 'zh-Hans-CN' }; },
+    kill() {}
+  };
+  bilingualService.worker = {
+    async recognize() {
+      tessCallsForBilingual++;
+      return { data: { text: '双语 Tesseract 结果 Hello', confidence: 91, blocks: [] } };
+    },
+    async terminate() {}
+  };
+  bilingualService.workerLangs = 'chi_sim+eng';
+  const validPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
+  const biFileRes = await bilingualService.recognizeFile(fakeScript, 'chi_sim+eng');
+  const biBufRes = await bilingualService.recognizeBuffer(validPng, 'chi_sim+eng');
+  t('双语请求（chi_sim+eng）不接受单语言 WinRT 非空结果，文件与截图缓冲均走离线双语 Tesseract', () => {
+    assert.strictEqual(winCalledForBilingual, 0);
+    assert.strictEqual(tessCallsForBilingual, 2);
+    assert.strictEqual(biFileRes.text, '双语 Tesseract 结果 Hello');
+    assert.strictEqual(biBufRes.text, '双语 Tesseract 结果 Hello');
+  });
+
   await fallbackService.terminate();
+  await bilingualService.terminate();
 }
 
 idleTests().then(() => {

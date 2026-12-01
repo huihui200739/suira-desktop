@@ -40,6 +40,11 @@
       </div>
       <footer class="sheet-foot">
         <span class="foot-count" id="foot-count">暂存 0 个</span>
+        <div class="bundle-tools" id="bundle-tools" role="group" aria-label="批量处理">
+          <button class="clear-btn" id="bundle-zip" type="button" title="打包所有暂存文件为 ZIP">打包</button>
+          <button class="clear-btn" id="bundle-stitch" type="button" title="把多张 PNG 竖向拼成长图">拼图</button>
+          <button class="clear-btn" id="bundle-note" type="button" title="汇总清单到速记">汇总</button>
+        </div>
         <div class="policy" role="group" aria-label="拖放偏好" title="实际复制或移动由目标应用决定">
           <button class="policy-btn is-active" id="policy-copy" type="button" data-policy="copy" aria-pressed="true">复制</button>
           <button class="policy-btn" id="policy-move" type="button" data-policy="move" aria-pressed="false">移动</button>

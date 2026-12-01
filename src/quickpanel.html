@@ -14,8 +14,12 @@
 <link rel="stylesheet" href="stage-tools.css"><link rel="stylesheet" href="action-strip.css"><link rel="stylesheet" href="panel-context.css">
 </head>
 <body>
-  <main class="panel" id="panel" data-mode="actions" data-presentation="window" aria-label="随序动作面板">
+  <main class="panel" id="panel" data-mode="actions" data-presentation="window" data-peek="false" aria-label="随序动作面板">
     <div id="launchpad-backdrop" class="launchpad-backdrop" aria-hidden="true"></div>
+    <div id="peek-banner" class="peek-banner" role="status" hidden>
+      <span class="peek-dot" aria-hidden="true"></span>
+      <span>长按 <kbd>Alt</kbd> 备忘模式，直接按对应字母立即触发，松开 <kbd>Alt</kbd> 自动收起</span>
+    </div>
     <header class="panel-head">
       <div class="panel-brand" aria-label="随序 随手工作台"><span class="brand-symbol" aria-hidden="true"><img src="../assets/suira-icon-runtime.png" alt="" width="44" height="44"></span><span><b>随序</b><small>随手工作台</small></span></div>
       <div class="search-slot"><div class="search-field" data-glass><button class="immersive-back" id="immersive-back" type="button" aria-label="切换到键位面板" title="切换应用与键位面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button class="search-toggle" id="search-toggle" type="button" aria-label="搜索" aria-expanded="false" aria-controls="search">
@@ -53,6 +57,7 @@
 
     <section id="recent-context" class="recent-context" popover="manual" role="dialog" aria-label="手上的内容" hidden><header><b id="recent-context-label">最近内容</b><span id="recent-context-time"></span></header><div class="recent-context-preview"><img id="recent-context-image" alt="最近图片" hidden><p id="recent-context-text"></p></div><div id="recent-context-actions"></div></section>
     <section class="panel-body" id="panel-body">
+      <div id="context-scene-row" class="context-scene-row" role="region" aria-label="场景感知推荐动作" hidden></div>
       <!-- 动作面板：38 键固定布局 -->
       <div class="keyboard" id="key-grid" aria-label="38 键动作面板"></div>
 
@@ -133,6 +138,8 @@
         <span><kbd>右键</kbd> 绑定</span>
         <span><kbd>Esc</kbd> 关闭</span>
       </div>
+      <button id="hotkey-status-chip" class="hotkey-status-chip" type="button" hidden></button>
+      <button id="next-event-chip" class="next-event-chip" type="button" hidden></button>
       <div id="key-drag-status" class="key-drag-status" hidden role="status"></div>
     </footer>
 
@@ -191,7 +198,36 @@
     </div>
 
     <div id="update-dialog" class="update-dialog" role="dialog" aria-modal="true" aria-labelledby="update-title" hidden><div class="update-card"><header><b id="update-title">软件更新</b><button id="update-close" type="button" aria-label="关闭更新面板">×</button></header><p id="update-version"></p><p id="update-message" role="status"></p><progress id="update-progress" max="100" value="0" hidden aria-label="下载进度"></progress><button id="update-calendar" type="button" hidden>打开日历</button><button id="update-action" type="button">检查更新</button></div></div>
-    <aside id="panel-guide" class="panel-guide" hidden aria-label="随手面板使用指南"><b>从这里，顺手开始</b><p>点击工具，或直接按对应字母。空格切换应用，输入框可搜索。</p><p>拖动键位调整位置，右键绑定应用、工具或网页。Esc 收起面板。</p><p>全局快捷键需在设置中主动开启，冲突时请换键。</p><small>三点菜单 → 使用指南，随时再看。</small><button id="guide-close" type="button">知道了</button></aside>
+    <aside id="panel-guide" class="panel-guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
+      <div class="guide-card" data-glass>
+        <header class="guide-head">
+          <div>
+            <span class="guide-eyebrow">60 秒冷启动</span>
+            <h2 id="guide-title">让每个键位成为你的全局直达快捷键</h2>
+          </div>
+          <button id="guide-close-x" class="binding-icon-button" type="button" aria-label="跳过引导"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </header>
+        <div class="guide-hero-toggles">
+          <label class="guide-toggle-row">
+            <input type="checkbox" id="guide-global-toggle" checked>
+            <span><b>开启 <kbd>Alt + 键位</kbd> 全局盲打直达</b><small>无需先开面板，随时随地按 Alt+C 截图、Alt+V 剪贴板、Alt+K 浮引岛；冲突键自动跳过。</small></span>
+          </label>
+          <label class="guide-toggle-row">
+            <input type="checkbox" id="guide-peek-toggle" checked>
+            <span><b>长按 <kbd>Alt</kbd> 呼出键位备忘（Hold-to-Peek）</b><small>忘掉键位时按住 Alt 0.45 秒即刻浮现键位地图，松手秒隐。</small></span>
+          </label>
+        </div>
+        <div class="guide-section-head">
+          <b>选择你的常用场景（自动预装离线组合动作）</b>
+          <span id="guide-preset-status">随时可在设置中调整</span>
+        </div>
+        <div id="guide-presets" class="guide-presets" role="radiogroup" aria-label="场景预设"></div>
+        <footer class="guide-foot">
+          <button id="guide-close" class="guide-skip" type="button">稍后再说</button>
+          <button id="guide-apply" class="guide-apply" type="button">应用并开启盲打</button>
+        </footer>
+      </div>
+    </aside>
     <div class="toast" id="toast" role="status"></div>
   </main>
   <script src="ui-motion.js"></script>

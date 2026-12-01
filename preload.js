@@ -60,7 +60,35 @@ contextBridge.exposeInMainWorld('suira', {
     dragEnd: () => ipcRenderer.send('quick:drag-end'),
     resetPosition: () => ipcRenderer.send('quick:reset-position'),
     // 主进程轮换面板布局时下发目标模式（动作 / 应用 / 工具箱）
-    onMode: (callback) => subscribe('quick:mode', callback)
+    onMode: (callback) => subscribe('quick:mode', callback),
+    onPeek: (callback) => subscribe('quick:peek', callback)
+  },
+  onboarding: {
+    presets: () => ipcRenderer.invoke('onboarding:presets'),
+    apply: (payload) => ipcRenderer.invoke('onboarding:apply', payload)
+  },
+  lanTransfer: {
+    start: () => ipcRenderer.invoke('lan:start'),
+    stop: () => ipcRenderer.invoke('lan:stop'),
+    status: () => ipcRenderer.invoke('lan:status')
+  },
+  snippets: {
+    list: () => ipcRenderer.invoke('snippets:list'),
+    save: (snippet) => ipcRenderer.invoke('snippets:save', snippet),
+    remove: (id) => ipcRenderer.invoke('snippets:remove', id),
+    expand: (id) => ipcRenderer.invoke('snippets:expand', id)
+  },
+  scripts: {
+    pick: () => ipcRenderer.invoke('scripts:pick'),
+    run: (scriptPath) => ipcRenderer.invoke('scripts:run', { scriptPath })
+  },
+  windowSnap: {
+    apply: (mode) => ipcRenderer.invoke('window:snap', { mode })
+  },
+  recorder: {
+    open: () => ipcRenderer.invoke('recorder:open'),
+    sources: () => ipcRenderer.invoke('recorder:sources'),
+    save: (payload) => ipcRenderer.invoke('recorder:save', payload)
   },
   // 浮引岛：文件中转浮层。只传路径与元数据，文件本体不进渲染进程。
   island: {
@@ -79,6 +107,9 @@ contextBridge.exposeInMainWorld('suira', {
     openItem: (id) => ipcRenderer.invoke('island:open-item', id),
     revealItem: (id) => ipcRenderer.invoke('island:reveal-item', id),
     startDrag: (id) => ipcRenderer.invoke('island:start-drag', id),
+    packZip: () => ipcRenderer.invoke('island:pack-zip'),
+    stitchImages: () => ipcRenderer.invoke('island:stitch-images'),
+    toNote: () => ipcRenderer.invoke('island:to-note'),
     toggle: () => ipcRenderer.invoke('island:toggle'),
     onState: (callback) => subscribe('island:state', callback),
     onExpanded: (callback) => subscribe('island:expanded', callback),
@@ -202,7 +233,8 @@ contextBridge.exposeInMainWorld('suira', {
     save:recipe=>ipcRenderer.invoke('recipes:save',recipe),
     remove:id=>ipcRenderer.invoke('recipes:remove',id),
     list: (kind) => ipcRenderer.invoke('recipes:list', kind),
-    run: (payload) => ipcRenderer.invoke('recipes:run', payload)
+    run: (payload) => ipcRenderer.invoke('recipes:run', payload),
+    preview: (payload) => ipcRenderer.invoke('recipes:preview', payload)
   },
   search: {
     execute:query=>ipcRenderer.invoke('search:execute',query),
@@ -225,6 +257,7 @@ contextBridge.exposeInMainWorld('suira', {
   // 翻译（图片取词翻译）：密钥只在主进程解密，渲染层只看到「是否已配置」
   translate: {
     models: () => ipcRenderer.invoke('translate:models'),
+    detectLocal: () => ipcRenderer.invoke('translate:detect-local'),
     status: () => ipcRenderer.invoke('translate:status'),
     run: (payload) => ipcRenderer.invoke('translate:run', payload),
     test: () => ipcRenderer.invoke('translate:test'),
@@ -233,6 +266,7 @@ contextBridge.exposeInMainWorld('suira', {
   voice: { open: () => ipcRenderer.invoke('voice:open') },
   ocr: {
     recognizeItem: (itemId) => ipcRenderer.invoke('ocr:recognize-item', itemId),
+    redactBoxes: (dataUrl) => ipcRenderer.invoke('ocr:redact-boxes', { dataUrl }),
     onProgress: (callback) => subscribe('ocr:progress', callback)
   },
   textTools: {
@@ -261,6 +295,7 @@ contextBridge.exposeInMainWorld('suira', {
     closeReady: () => ipcRenderer.invoke('workspace:close-ready'),
     cancelClose: () => ipcRenderer.invoke('workspace:cancel-close'),
     calendarExport: () => ipcRenderer.invoke('workspace:calendar-export'),
+    calendarImportIcs: () => ipcRenderer.invoke('workspace:calendar-import-ics'),
     previewImages: (id,references) => ipcRenderer.invoke('workspace:preview-images',id,references),
     openLink: url => ipcRenderer.invoke('workspace:open-link',url),
     list: type => ipcRenderer.invoke('workspace:list',type),

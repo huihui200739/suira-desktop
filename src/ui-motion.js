@@ -500,8 +500,40 @@
       });
     });
   }
+  function transition(fn) {
+    if (typeof fn !== 'function') return;
+    if (reduce.matches || document.hidden || typeof document.startViewTransition !== 'function') {
+      fn();
+      return;
+    }
+    try {
+      document.startViewTransition(() => fn());
+    } catch {
+      fn();
+    }
+  }
+
+  function notifyActionable(el, text, actions = [], options = {}) {
+    if (!el) return null;
+    const timer = notify(el, text, { ...options, duration: options.duration || 4200 });
+    for (const act of actions) {
+      if (!act?.label || typeof act.onClick !== 'function') continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'action-toast-btn';
+      btn.textContent = act.label;
+      btn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        el.classList.remove('is-visible');
+        act.onClick();
+      });
+      el.append(btn);
+    }
+    return timer;
+  }
+
   // The launcher resets reveal state during preparation; duplicate shown events do not replay it.
-  window.SuiraUI = { openDialog, notify, copyFeedback, reveal, resetReveal, syncSelections, attachHoverGroup, selectionGroup };
+  window.SuiraUI = { openDialog, notify, notifyActionable, transition, copyFeedback, reveal, resetReveal, syncSelections, attachHoverGroup, selectionGroup };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();

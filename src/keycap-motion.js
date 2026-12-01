@@ -26,10 +26,14 @@
     }
     function update(){
       frame=0;if(!active||!point||!box||reduce.matches||suspended())return;
-      const x=Math.max(-1,Math.min(1,(point.x-box.left)/box.width*2-1));
-      const y=Math.max(-1,Math.min(1,(point.y-box.top)/box.width*2-1));
-      active.style.setProperty('--key-rx',(-y*2).toFixed(2)+'deg');
-      active.style.setProperty('--key-ry',(x*2).toFixed(2)+'deg');
+      const rx = (point.x - box.left) / box.width;
+      const ry = (point.y - box.top) / box.height;
+      const x=Math.max(-1,Math.min(1,rx*2-1));
+      const y=Math.max(-1,Math.min(1,ry*2-1));
+      active.style.setProperty('--key-rx',(-y*3).toFixed(2)+'deg');
+      active.style.setProperty('--key-ry',(x*3).toFixed(2)+'deg');
+      active.style.setProperty('--glow-x',(Math.max(0,Math.min(1,rx))*100).toFixed(1)+'%');
+      active.style.setProperty('--glow-y',(Math.max(0,Math.min(1,ry))*100).toFixed(1)+'%');
     }
     function enter(event,key){
       if(!key||key===active||event.pointerType==='touch'||reduce.matches||suspended())return;

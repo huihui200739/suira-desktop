@@ -24,7 +24,8 @@ contextBridge.exposeInMainWorld('pinApi', {
     ipcRenderer.on('pin:passthrough-changed', handler);
     return () => ipcRenderer.removeListener('pin:passthrough-changed', handler);
   },
-  ocrRegion: (dataUrl) => ipcRenderer.invoke('pin:ocr', { dataUrl }),
+  ocrRegion: (dataUrl, options) => ipcRenderer.invoke('pin:ocr', { dataUrl, noCopy: Boolean(options?.noCopy) }),
+  translate: (text, target) => ipcRenderer.invoke('pin:translate', { text, target }),
   bounds: () => ipcRenderer.sendSync('pin:bounds'),
   close: () => ipcRenderer.send('pin:close')
 });

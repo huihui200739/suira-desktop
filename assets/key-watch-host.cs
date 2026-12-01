@@ -28,6 +28,7 @@ public static class KeyWatchHost
     public static int Main(string[] args)
     {
         List<int> codes = new List<int>();
+        List<int> excludeCodes = new List<int>();
         int pollMs = 25;
         for (int i = 0; i < args.Length; i++)
         {
@@ -39,6 +40,18 @@ public static class KeyWatchHost
                     if (int.TryParse(part.Trim(), out vk) && vk >= 1 && vk <= 254 && !codes.Contains(vk))
                     {
                         codes.Add(vk);
+                    }
+                }
+                i++;
+            }
+            else if (args[i] == "-ExcludeVkCodes" && i + 1 < args.Length)
+            {
+                foreach (string part in args[i + 1].Split(','))
+                {
+                    int vk;
+                    if (int.TryParse(part.Trim(), out vk) && vk >= 1 && vk <= 254 && !excludeCodes.Contains(vk))
+                    {
+                        excludeCodes.Add(vk);
                     }
                 }
                 i++;
@@ -76,6 +89,13 @@ public static class KeyWatchHost
             for (int i = 0; i < codes.Count; i++)
             {
                 if ((GetAsyncKeyState(codes[i]) & 0x8000) == 0) { allDown = false; break; }
+            }
+            if (allDown && excludeCodes.Count > 0)
+            {
+                for (int i = 0; i < excludeCodes.Count; i++)
+                {
+                    if ((GetAsyncKeyState(excludeCodes[i]) & 0x8000) != 0) { allDown = false; break; }
+                }
             }
             if (allDown)
             {

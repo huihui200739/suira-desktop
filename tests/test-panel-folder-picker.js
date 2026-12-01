@@ -139,6 +139,74 @@ async function test(name, fn) {
       assert.equal(statCalls.some(p => p.endsWith('网络链接')), false, '网络符号链接不能调用 stat');
     });
 
+    await test('本地校验拦截直接 UNC 符号链接、多跳 UNC 链接、祖先链接与快捷根链接且不触发 stat/readdir', async () => {
+      const statCalls = [];
+      const readdirCalls = [];
+      const links = new Map([
+        [path.resolve('C:\\Users\\Demo\\net-direct').toLowerCase(), '\\\\fileserver\\share\\docs'],
+        [path.resolve('C:\\Users\\Demo\\hop1').toLowerCase(), 'C:\\Users\\Demo\\hop2'],
+        [path.resolve('C:\\Users\\Demo\\hop2').toLowerCase(), '\\\\?\\UNC\\fileserver\\share\\deep'],
+        [path.resolve('C:\\Users\\Demo\\net-root').toLowerCase(), '\\\\nas\\public'],
+        [path.resolve('C:\\Users\\Demo\\local-link1').toLowerCase(), 'C:\\Users\\Demo\\local-link2'],
+        [path.resolve('C:\\Users\\Demo\\local-link2').toLowerCase(), path.resolve(bigProject)]
+      ]);
+      const mockFs = {
+        lstat: async target => {
+          const key = path.resolve(target).toLowerCase();
+          if (links.has(key)) return { isSymbolicLink: () => true, isDirectory: () => false };
+          return { isSymbolicLink: () => false, isDirectory: () => true };
+        },
+        readlink: async target => {
+          const key = path.resolve(target).toLowerCase();
+          if (!links.has(key)) throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
+          return links.get(key);
+        },
+        stat: async target => {
+          statCalls.push(path.resolve(target));
+          return { isDirectory: () => true };
+        },
+        readdir: async target => {
+          readdirCalls.push(path.resolve(target));
+          return [
+            { name: 'hop1', isDirectory: () => false, isSymbolicLink: () => true },
+            { name: 'local-link1', isDirectory: () => false, isSymbolicLink: () => true }
+          ];
+        }
+      };
+
+      // 1. 直接输入指向 UNC 的本地符号链接
+      const direct = await resolveExistingDirectory('C:\\Users\\Demo\\net-direct', { fs: mockFs });
+      assert.equal(direct.ok, false);
+      assert.match(direct.error, /网络路径/);
+
+      // 2. 多跳符号链接最终指向 UNC
+      const multiHop = await resolveExistingDirectory('C:\\Users\\Demo\\hop1', { fs: mockFs });
+      assert.equal(multiHop.ok, false);
+      assert.match(multiHop.error, /网络路径/);
+
+      // 3. 祖先目录为指向 UNC 的符号链接
+      const ancestor = await resolveExistingDirectory('C:\\Users\\Demo\\net-root\\sub\\leaf', { fs: mockFs });
+      assert.equal(ancestor.ok, false);
+      assert.match(ancestor.error, /网络路径/);
+
+      assert.deepEqual(statCalls, [], '所有指向 UNC 的符号链接都不能触发 stat');
+      assert.deepEqual(readdirCalls, [], '拒绝前不能触发 readdir');
+
+      // 4. 作为快捷根时同样跳过 UNC 链接，不触发 stat；并列举子目录时跳过多跳 UNC 链接、保留多跳本地链接
+      const listed = await listBindableFolders({
+        dirPath: 'C:\\Users\\Demo',
+        quickRoots: [
+          { id: 'bad', label: '网络快捷根', path: 'C:\\Users\\Demo\\net-root' },
+          { id: 'good', label: '本地链接根', path: 'C:\\Users\\Demo\\local-link1' }
+        ],
+        fs: mockFs
+      });
+      assert.equal(listed.ok, true);
+      assert.deepEqual(listed.roots.map(r => r.id), ['good']);
+      assert.deepEqual(listed.folders.map(f => f.name), ['local-link1']);
+      assert.equal(statCalls.some(p => /net-root|hop1|hop2|fileserver|nas/i.test(p)), false);
+    });
+
     await test('盘符根目录名称保留盘符本身', () => {
       assert.equal(folderBaseName('C:\\'), 'C:');
       assert.equal(folderBaseName('D:\\工作\\截图工具'), '截图工具');

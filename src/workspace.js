@@ -739,6 +739,15 @@
     await checked(Promise.resolve(result));
     notify('日历已导出');
   });
+  if ($('calendar-import-ics')) {
+    $('calendar-import-ics').onclick = safe(async () => {
+      const result = await api.calendarImportIcs();
+      if (!result || result.canceled) return;
+      if (!result.ok) throw Error(result.error || '导入失败');
+      await loadCalendar();
+      notify(`已导入 ${result.imported} 条新日程（共解析 ${result.total} 条）`);
+    });
+  }
   function preview() {
     clearTimeout(previewTimer);
     const text = editor.value;

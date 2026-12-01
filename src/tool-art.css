@@ -48,55 +48,55 @@
   fill: none;
 }
 
-/* Six signature Suira crystal palettes */
+/* Six signature Suira mineral-crystal palettes (refined low-glare saturation) */
 .suira-art.family-blue {
-  --art-c1: #55c6ff;
-  --art-c2: #1d8eff;
-  --art-c3: #0965e8;
-  --art-bloom: #bceaff;
-  --art-cut: #064ec4;
-  --art-deep: rgba(5, 58, 152, 0.42);
-  --art-glow: rgba(20, 128, 255, 0.32);
+  --art-c1: #5cb8eb;
+  --art-c2: #2d82d6;
+  --art-c3: #1a5eb5;
+  --art-bloom: #c7e6fa;
+  --art-cut: #144b96;
+  --art-deep: rgba(16, 62, 134, 0.38);
+  --art-glow: rgba(38, 120, 212, 0.24);
 }
 
 .suira-art.family-jade {
-  --art-c1: #4ae0b5;
-  --art-c2: #14b88a;
-  --art-c3: #088a68;
-  --art-bloom: #bdfce8;
-  --art-cut: #056b50;
-  --art-deep: rgba(4, 78, 59, 0.56);
-  --art-glow: rgba(16, 178, 134, 0.32);
+  --art-c1: #52ccaa;
+  --art-c2: #22a37f;
+  --art-c3: #147a5e;
+  --art-bloom: #c4f0e2;
+  --art-cut: #0e614a;
+  --art-deep: rgba(12, 72, 56, 0.46);
+  --art-glow: rgba(28, 152, 118, 0.24);
 }
 
 .suira-art.family-orange {
-  --art-c1: #ff8a66;
-  --art-c2: #f45534;
-  --art-c3: #d13418;
-  --art-bloom: #ffd6c7;
-  --art-cut: #b3250c;
-  --art-deep: rgba(176, 36, 12, 0.36);
-  --art-glow: rgba(242, 82, 50, 0.32);
+  --art-c1: #eb8c72;
+  --art-c2: #d65c42;
+  --art-c3: #b33f27;
+  --art-bloom: #f7d9cf;
+  --art-cut: #94301b;
+  --art-deep: rgba(148, 42, 22, 0.34);
+  --art-glow: rgba(210, 86, 58, 0.24);
 }
 
 .suira-art.family-amber {
-  --art-c1: #ffd052;
-  --art-c2: #f7991a;
-  --art-c3: #dd6f04;
-  --art-bloom: #fff1bd;
-  --art-cut: #b45300;
-  --art-deep: rgba(168, 76, 0, 0.40);
-  --art-glow: rgba(242, 146, 20, 0.32);
+  --art-c1: #edc464;
+  --art-c2: #d9912b;
+  --art-c3: #b86c14;
+  --art-bloom: #faecc4;
+  --art-cut: #96520a;
+  --art-deep: rgba(142, 74, 12, 0.36);
+  --art-glow: rgba(212, 138, 38, 0.24);
 }
 
 .suira-art.family-iris {
-  --art-c1: #a28bff;
-  --art-c2: #7152f5;
-  --art-c3: #4f33d4;
-  --art-bloom: #e3dbff;
-  --art-cut: #4225bd;
-  --art-deep: rgba(62, 34, 178, 0.42);
-  --art-glow: rgba(112, 82, 245, 0.32);
+  --art-c1: #9b8be8;
+  --art-c2: #6d5ad1;
+  --art-c3: #503db0;
+  --art-bloom: #dfd9f7;
+  --art-cut: #402f94;
+  --art-deep: rgba(62, 44, 150, 0.38);
+  --art-glow: rgba(108, 88, 206, 0.24);
 }
 
 .suira-art.family-slate {

@@ -253,11 +253,19 @@ async function boot() {
   form.addEventListener('submit', event => {
     event.preventDefault();
     const fields = new FormData(form);
+    const kind = String(fields.get('template') || 'timestamp');
     const memo = String(fields.get('memo') || '').trim();
-    const date = new Date().toLocaleDateString('zh-CN');
-    const amount = Number(fields.get('amount')).toFixed(2);
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const templates = {
+      timestamp: `${stamp}${memo ? ` · ${memo}` : ''}`,
+      meeting: `【会议纪要】${stamp}${memo ? ` · ${memo}` : ''}\n- 议题：\n- 结论：\n- 待办：`,
+      daily: `【每日复盘】${stamp}${memo ? ` · ${memo}` : ''}\n- 已完成：\n- 进行中：\n- 明日计划：`,
+      bug: `【问题排查】${stamp}${memo ? ` · ${memo}` : ''}\n- 现象：\n- 根因：\n- 处理方案：`
+    };
     ledger.close();
-    editor.ledger(`${date} · ${fields.get('kind')} ¥${amount}${memo ? ` · ${memo}` : ''}`);
+    editor.ledger(templates[kind] || templates.timestamp);
   });
   async function flushBeforeSwitch() {
     while (state.dirty || saveInFlight) {

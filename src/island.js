@@ -661,6 +661,21 @@
     $$('.policy-btn').forEach((button) => {
       button.addEventListener('click', () => onPolicy(button.dataset.policy));
     });
+    const runBundle = async (method, successMsg) => {
+      const api = state.api;
+      if (!api || typeof api[method] !== 'function') { showToast('当前环境不支持批量处理'); return; }
+      ping();
+      try {
+        const res = await api[method]();
+        if (!res?.ok) throw new Error(res?.error || '处理失败');
+        showToast(successMsg);
+      } catch (error) {
+        showToast(error.message || '处理失败');
+      }
+    };
+    $('#bundle-zip')?.addEventListener('click', () => runBundle('packZip', '已打包为 ZIP 并定位文件夹'));
+    $('#bundle-stitch')?.addEventListener('click', () => runBundle('stitchImages', '已竖向拼成长图并放入浮引岛'));
+    $('#bundle-note')?.addEventListener('click', () => runBundle('toNote', '已汇总素材清单到速记'));
 
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;

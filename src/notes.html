@@ -76,7 +76,7 @@
             <button id="note-checklist" type="button" data-format="taskList" title="清单" aria-label="清单" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 7 2 2 4-4m2 2h10M3 15h5v5H3zM11 17h10"/></svg></button>
             <button type="button" data-format="bulletList" title="项目符号" aria-label="项目符号" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
             <button type="button" id="note-attach" title="插入本地文件引用" aria-label="插入本地文件引用"><svg viewBox="0 0 24 24"><path d="m10 13 5-5a2 2 0 0 1 3 3l-7.5 7.5a4 4 0 0 1-5.7-5.7L13 4.5a5 5 0 1 1 7 7l-8.5 8.5"/></svg></button>
-            <button type="button" id="note-ledger" title="记一笔" aria-label="记一笔"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></button>
+            <button type="button" id="note-ledger" title="插入时间戳与模板" aria-label="插入时间戳与模板"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg></button>
           </div>
         </div>
         <div class="note-status">
@@ -89,22 +89,18 @@
     <dialog class="note-ledger-dialog" id="note-ledger-dialog" aria-labelledby="note-ledger-title">
       <form id="note-ledger-form">
         <div class="note-ledger-head">
-          <h2 id="note-ledger-title">记一笔</h2>
-          <span class="note-ledger-sub">插入到当前速记</span>
+          <h2 id="note-ledger-title">插入时间与模板</h2>
+          <span class="note-ledger-sub">一键写入当前速记</span>
         </div>
-        <fieldset class="note-ledger-kind"><legend>收支类型</legend>
+        <fieldset class="note-ledger-kind"><legend>快捷片段</legend>
           <div class="note-ledger-seg">
-            <label><input type="radio" name="kind" value="支出" checked><span>支出</span></label>
-            <label><input type="radio" name="kind" value="收入"><span>收入</span></label>
+            <label><input type="radio" name="template" value="timestamp" checked><span>时间戳</span></label>
+            <label><input type="radio" name="template" value="meeting"><span>会议纪要</span></label>
+            <label><input type="radio" name="template" value="daily"><span>每日复盘</span></label>
+            <label><input type="radio" name="template" value="bug"><span>问题排查</span></label>
           </div>
         </fieldset>
-        <label class="note-ledger-field"><span>金额</span>
-          <div class="note-ledger-money">
-            <span class="note-ledger-currency" aria-hidden="true">¥</span>
-            <input name="amount" type="number" min="0.01" max="999999999.99" step="0.01" placeholder="0.00" required autofocus>
-          </div>
-        </label>
-        <label class="note-ledger-field"><span>备注</span><input name="memo" maxlength="100" placeholder="选填，例如午餐、打车"></label>
+        <label class="note-ledger-field"><span>补充主题 / 备注</span><input name="memo" maxlength="100" placeholder="选填，例如需求评审、接口超时"></label>
         <div class="note-ledger-actions"><button type="button" id="note-ledger-cancel">取消</button><button type="submit">插入速记</button></div>
       </form>
     </dialog>

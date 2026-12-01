@@ -1316,3 +1316,202 @@ body { background:transparent; }
 .tool-window .brand b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:clamp(96px,20vw,270px); }
 :root[data-window-maximized="true"] .app-shell { border-radius:0; }
 @media(max-width:1050px) { .tool-window .brand::after { display:none; } }
+
+/* 处理轨迹横向版本快速切换条 */
+.trace-versions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper-soft) 65%, transparent);
+}
+.trace-ver-chip {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  font-size: var(--text-1);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+.trace-ver-chip:hover { border-color: var(--accent); color: var(--ink); }
+.trace-ver-chip.is-current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+.trace-ver-sep { color: var(--ink-faint); font-size: var(--text-1); }
+.trace-ver-retry {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--action-amber) 55%, var(--line));
+  background: color-mix(in srgb, var(--action-amber) 14%, var(--paper-raised));
+  color: var(--ink);
+  font-size: var(--text-1);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 设置页外观实时迷你预览卡 */
+.appearance-live-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(155deg, var(--paper-raised), var(--paper-soft));
+  box-shadow: var(--shadow-card);
+}
+.preview-mini-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-1);
+  color: var(--ink-muted);
+}
+.preview-mini-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.preview-key {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: var(--text-1);
+  font-weight: 500;
+}
+.preview-key.is-accent {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+.preview-key.is-empty {
+  border-style: dashed;
+  opacity: .5;
+  color: var(--ink-faint);
+}
+
+/* 可视化组合动作（积木流）与实时沙盒 */
+.recipe-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.recipe-builder-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .recipe-builder-grid { grid-template-columns: 1fr; }
+}
+.recipe-pipeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 4px;
+}
+.recipe-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+}
+.recipe-step-num {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: var(--text-1);
+  font-weight: 700;
+}
+.recipe-sandbox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+}
+.recipe-sandbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-2);
+}
+.recipe-sandbox-output {
+  margin: 0;
+  padding: 10px;
+  min-height: 96px;
+  max-height: 200px;
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: var(--text-1);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* 局域网扫码互传与快捷短语 */
+.lan-qr-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+}
+.lan-qr-wrap[hidden] { display: none; }
+.lan-qr-img {
+  width: 132px;
+  height: 132px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+.lan-qr-meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lan-qr-meta code { font-size: var(--text-1); word-break: break-all; color: var(--accent-deep); }
+.snippet-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.snippet-list { display: flex; flex-direction: column; gap: 6px; }
+.snippet-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+}
+.snippet-preview {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-1);
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

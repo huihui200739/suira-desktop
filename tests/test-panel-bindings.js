@@ -110,10 +110,10 @@ t('动作被清空后可重新指派到任意键（无家可归场景）', () =>
 });
 
 t('自定义绑定直接落键，被替换的内置动作会提示移除', () => {
-  const outcome = assignPanelBinding({}, 'D', { type: 'url', target: 'https://github.com/' });
+  const outcome = assignPanelBinding({}, 'K', { type: 'url', target: 'https://github.com/' });
   assert.strictEqual(outcome.ok, true);
-  assert.strictEqual(outcome.bindings.D.type, 'url');
-  assert.match(outcome.message, /回到桌面/);
+  assert.strictEqual(outcome.bindings.K.type, 'url');
+  assert.match(outcome.message, /浮引岛/);
 });
 
 t('清除绑定写入显式 none，出厂默认不再生效', () => {

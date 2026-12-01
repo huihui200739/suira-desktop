@@ -20,7 +20,7 @@
     lock: 'iris',
     annotate: 'blue',
     'text-clean': 'jade',
-    island: 'blue',
+    island: 'slate',
     shelf: 'amber',
     library: 'iris',
     settings: 'slate',

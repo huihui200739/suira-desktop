@@ -66,6 +66,9 @@
     sharingImages: false,
     checkedImages: new Set(),
     batchMode: false,
+    viewMode: 'gallery',
+    stackMode: false,
+    pasteStack: window.SuiraSmartPaste ? new window.SuiraSmartPaste.PasteStack(20) : null,
     interactionRevision: 0,
     selected: -1,
     loading: true,
@@ -121,6 +124,9 @@
     const tags = window.SuiraClipboardColor?.sanitizeTags?.(meta.tags) || [];
     const text = typeof raw.text === 'string' ? raw.text : '';
     const color = kind === 'text' ? (window.SuiraClipboardColor?.parseColor?.(text) || null) : null;
+    const smart = !color && (kind === 'text' || kind === 'link') && text
+      ? (window.SuiraSmartPaste?.inspectContent?.(text) || null)
+      : null;
     return {
       id: rawId || `item-${index}`,
       kind,
@@ -135,6 +141,7 @@
       pinned: Boolean(raw.pinned),
       tags,
       color,
+      smart,
       meta
     };
   }
@@ -299,14 +306,21 @@
     const tagsHtml = item.tags?.length
       ? `<div class="card-tags" aria-label="分组标签">${item.tags.slice(0, 3).map(t => `<span class="card-tag-chip">#${escapeHtml(t)}</span>`).join('')}${item.tags.length > 3 ? `<span class="card-tag-chip">+${item.tags.length - 3}</span>` : ''}</div>`
       : '';
+    const smartHtml = item.smart
+      ? `<div class="card-smart-bar"><span class="card-smart-badge">${escapeHtml(item.smart.badge)}</span><span class="card-smart-text" title="${escapeHtml(item.smart.summary)}">${escapeHtml(item.smart.summary)}</span>${item.smart.actionLabel ? `<button type="button" class="card-smart-action" data-smart-copy="${escapeHtml(item.smart.actionText || item.smart.decoded)}">${escapeHtml(item.smart.actionLabel)}</button>` : ''}</div>`
+      : '';
+    const stackPos = state.pasteStack ? state.pasteStack.indexOf(item.id) : -1;
+    const stackBadge = stackPos >= 0 ? `<span class="card-stack-order" aria-label="队列第 ${stackPos + 1} 项">${stackPos + 1}</span>` : '';
     const name = [label, selectionTitle(item), appName, metadata].filter(Boolean).join('，');
     return `<article class="bar-card" id="bar-card-${index}" role="listitem" tabindex="-1" data-index="${index}" data-id="${escapeHtml(item.id)}" data-kind="${escapeHtml(item.kind)}"${item.color ? ' data-color-card="true"' : ''} aria-label="${escapeHtml(name)}">
+      ${stackBadge}
       <div class="card-head">
         ${cardButton('select', item)}
         <span class="card-type">${label}${item.pinned ? ' <span class="card-favorite" aria-label="已收藏">♥</span>' : ''}</span>
         <div class="card-actions" role="group" aria-label="卡片操作">${actions.map(action => cardButton(action, item)).join('')}<span class="card-more-slot"></span></div>
       </div>
       <div class="${visualClass}">${visual}</div>
+      ${smartHtml}
       ${tagsHtml}
       <div class="card-foot">${source}<span class="card-metadata" title="${escapeHtml(metadata)}">${escapeHtml(metadata)}</span>${index < 9 ? `<kbd class="card-hotkey" aria-hidden="true" title="Alt+${index + 1} 快速粘贴">${index + 1}</kbd>` : ''}</div>
     </article>`;
@@ -428,6 +442,8 @@
       }
     }
     updateShareButton();
+    renderSplitPreview();
+    updateStackUi();
     const actionId = state.visible && !state.previewItem ? currentSelectedId() : '';
     const anchor = actionId ? selected?.querySelector('.card-more-slot') : null;
     const parent = anchor || $('.bar-body');
@@ -1279,11 +1295,73 @@
     return true;
   }
 
+  function updateStackUi() {
+    const toggle = $('#bar-stack-toggle');
+    const nextBtn = $('#bar-stack-next');
+    const size = state.pasteStack?.size || 0;
+    if (toggle) toggle.setAttribute('aria-pressed', String(state.stackMode));
+    if (nextBtn) {
+      nextBtn.hidden = size === 0;
+      nextBtn.textContent = `顺序吐出 (${size})`;
+    }
+  }
+
+  function renderSplitPreview() {
+    const pane = $('#bar-split-preview');
+    if (!pane) return;
+    const isSplit = state.viewMode === 'split';
+    $('#bar').dataset.view = state.viewMode;
+    pane.hidden = !isSplit;
+    $('#bar-view-toggle')?.setAttribute('aria-pressed', String(isSplit));
+    if (!isSplit) return;
+    const item = state.items[state.selected];
+    const title = $('#bar-split-title');
+    const meta = $('#bar-split-meta');
+    const body = $('#bar-split-body');
+    if (!item) {
+      if (title) title.textContent = '选择左侧条目预览';
+      if (meta) meta.textContent = '';
+      if (body) body.textContent = '';
+      return;
+    }
+    if (title) title.textContent = selectionTitle(item) || KIND_LABELS[item.kind] || '内容';
+    if (meta) meta.textContent = [relativeTime(item.createdAt), cardDetails(item)].filter(Boolean).join(' · ');
+    if (!body) return;
+    if (item.kind === 'image' && item.thumbnail) {
+      body.innerHTML = `<img src="${escapeHtml(item.thumbnail)}" alt="">`;
+    } else {
+      const smartBlock = item.smart
+        ? `<div class="bar-split-decode"><b>${escapeHtml(item.smart.badge)} · ${escapeHtml(item.smart.summary)}</b>\n${escapeHtml(item.smart.decoded || '')}</div>`
+        : '';
+      body.innerHTML = `${escapeHtml(item.text || item.filePath || '')}${smartBlock}`;
+    }
+  }
+
+  async function popPasteStack() {
+    const next = state.pasteStack?.shift();
+    if (!next) { showNotice('粘贴栈已空'); updateStackUi(); return; }
+    const idx = state.items.findIndex(entry => entry.id === next.id);
+    if (idx >= 0) state.selected = idx;
+    renderCards();
+    updateStackUi();
+    await submitSelected({ plainText: false });
+  }
+
   function onTrackClick(event) {
     const card = closestFrom(event.target, '.bar-card');
     if (!card || event.detail > 1 || closestFrom(event.target, '#bar-action-strip, [popover]')) return;
     const index = Number(card.dataset.index);
     if (state.items[index]?.id !== card.dataset.id) return;
+    const smartBtn = closestFrom(event.target, '[data-smart-copy]');
+    if (smartBtn) {
+      const cleanText = smartBtn.dataset.smartCopy || '';
+      if (cleanText && state.contentApi?.addText) {
+        state.contentApi.addText({ text: cleanText, title: '净化链接', source: 'derived' }).then(saved => {
+          if (saved?.ok && state.returnApi) return state.returnApi.commit({ itemId: saved.item.id, intent: 'copy-only' });
+        }).then(() => showNotice('已净化并复制')).catch(err => showNotice(errorText(err, '复制失败'), true));
+      }
+      return;
+    }
     const button = closestFrom(event.target, '[data-card-action]');
     if (button?.getAttribute('aria-disabled') === 'true') return;
     if (state.selected !== index) {
@@ -1295,6 +1373,13 @@
     const colorBtn = closestFrom(event.target, '[data-color-copy]');
     if (colorBtn) {
       copyColorFormat(colorBtn.dataset.colorFmt || 'HEX', colorBtn.dataset.colorCopy || '');
+      return;
+    }
+    if (!button && state.stackMode && state.pasteStack) {
+      const added = state.pasteStack.toggle(state.items[index]);
+      renderCards();
+      updateStackUi();
+      showNotice(added ? `已入队（共 ${state.pasteStack.size} 项）` : '已移出粘贴栈');
       return;
     }
     if (!button && !state.batchMode) {
@@ -1419,6 +1504,18 @@
     const shelfPin = $('#bar-shelf-pin');
     shelfPin.hidden = typeof state.barApi?.setPinned !== 'function';
     shelfPin.addEventListener('click', toggleShelfPin);
+    $('#bar-view-toggle')?.addEventListener('click', () => {
+      state.viewMode = state.viewMode === 'split' ? 'gallery' : 'split';
+      try { localStorage.setItem('suira.clipboardView', state.viewMode); } catch {}
+      renderSplitPreview();
+      syncTrackFades();
+    });
+    $('#bar-stack-toggle')?.addEventListener('click', () => {
+      state.stackMode = !state.stackMode;
+      updateStackUi();
+      showNotice(state.stackMode ? '顺序粘贴栈已开启：依次点击卡片入队' : '已退出顺序粘贴栈模式');
+    });
+    $('#bar-stack-next')?.addEventListener('click', () => popPasteStack());
     $('#bar-preview-close')?.addEventListener('click',()=>closePreview());
     track?.addEventListener('contextmenu',event=>{const card=closestFrom(event.target,'.bar-card');if(!card)return;event.preventDefault();selectIndex(Number(card.dataset.index));previewSelected();});
     $('#bar-refresh-retry')?.addEventListener('click', () => load({ keepItemId: currentSelectedId() }));

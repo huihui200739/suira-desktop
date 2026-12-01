@@ -1,4 +1,9 @@
 /* 状态共享的轻量实现：不引入动画框架、不在常驻后台运行动画循环。 */
+@layer tokens, reset, layout, components, surfaces, motion, overrides;
+:root {
+  --ease-spring: linear(0, 0.012, 0.048 2%, 0.194 4.5%, 0.728 11.5%, 0.962 16%, 1.044 19.5%, 1.052 22%, 1.028 28%, 1.004 37%, 0.998 50%, 1);
+  --dur-spring: 210ms;
+}
 [data-selection-group] { position: relative; isolation: isolate; }
 .shared-selection {
   position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none;
@@ -9,7 +14,7 @@
   box-shadow: inset 0 1px 0 var(--selection-light, var(--floating-edge, transparent));
 }
 .shared-selection.selection-moving {
-  transition: transform var(--dur-fast) var(--ease-out), width var(--dur-fast) var(--ease-out), height var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-spring) var(--ease-spring), width var(--dur-spring) var(--ease-spring), height var(--dur-spring) var(--ease-spring);
 }
 .has-shared-selection > button[aria-pressed="true"], .has-shared-selection > button.is-active { background: transparent; border-color: transparent; box-shadow: none; }
 .has-shared-selection > .shared-selection { border-radius: 9px; }
@@ -65,13 +70,42 @@
   .panel :is(.binding-card,.panel-more-menu,.panel-more-submenu,.ocr-panel,.translate-panel,.panel-guide):not([hidden]),
   .ocr-result:not([hidden]), .tool-dock:not([hidden]), .color-popover:not([hidden]), .text-editor:not([hidden]),
   dialog[open]) {
-  transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out);
-  @starting-style { opacity: .45; translate: 0 4px; scale: .985; }
+  transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
+  @starting-style { opacity: .45; translate: 0 5px; scale: .975; }
 }
 .modal:not([hidden]) > .modal-card, .preview:not([hidden]) > .preview-card, .update-dialog:not([hidden]) > .update-card {
-  transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out);
-  @starting-style { opacity: .6; translate: 0 6px; scale: .985; }
+  transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
+  @starting-style { opacity: .6; translate: 0 7px; scale: .975; }
 }
+/* OCR 识别光束扫描动画：用于识别等待态的柔和青白光带 */
+.is-ocr-scanning { position: relative; overflow: hidden; }
+.is-ocr-scanning::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 36%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
+  animation: suira-ocr-scan 1.35s var(--ease-out) infinite;
+}
+@keyframes suira-ocr-scan {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+/* 可交互灵动反馈条（Actionable Toast） */
+.action-toast-btn {
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: var(--text-1);
+  font-weight: 600;
+  cursor: pointer;
+}
+.action-toast-btn:hover { background: var(--accent-9); color: var(--on-accent); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 145ms; animation-timing-function: var(--ease-out); }
 .copy-check { display:inline-block;width:var(--space-4);height:var(--space-4);margin-right:var(--space-2);vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
 .copy-check path { stroke-dasharray:24;stroke-dashoffset:0; }
 .copy-check.is-drawing path { animation:copy-stroke var(--dur-base) var(--ease-out); }
