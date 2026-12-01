@@ -2036,29 +2036,31 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
   try {
     // 图片条目要复制位图本身（底部剪贴板条选历史图片时就是这条路）；
     // 之前固定 writeClipboardText，会把图片粘成文件路径文本。
+    const beforeWrite = typeof options.beforeWrite === 'function' ? options.beforeWrite : null;
     if (plainText) {
       if (item?.kind === 'image') throw Error('图片不支持纯文本粘贴');
       if (item?.kind === 'files') {
         const paths = [...new Set(String(item.text || item.filePath || '').split(/\r?\n/).filter(Boolean))];
         if (!paths.length) throw Error('没有可粘贴的文件路径');
-        await writeClipboardText(paths.join('\n'));
+        await writeClipboardText(paths.join('\n'), { beforeWrite });
       } else {
         const { normalizePlainText } = require('./src/clipboard-color');
         const clean = normalizePlainText(item?.text || item?.filePath || '');
         if (!clean) throw Error('没有可粘贴的纯文本');
-        await writeClipboardText(clean);
+        await writeClipboardText(clean, { beforeWrite });
       }
     } else if (item?.kind === 'image') {
       if(!item.filePath||!fs.existsSync(item.filePath))throw Error('原图片不存在或已被清理');
       const image = nativeImage.createFromPath(item.filePath);
       if (image.isEmpty()) throw new Error('图片读取失败');
-      await writeClipboardImage(image);
+      await writeClipboardImage(image, { beforeWrite });
     } else if ((bar || options.fileClipboardWindow) && item?.kind === 'files') {
       const files = [...new Set(String(item.text || item.filePath || '').split(/\r?\n/).filter(Boolean))];
       if (!files.length || files.some(file => !islandModel.isShelfablePath(file))) throw Error('文件路径无效');
+      if (beforeWrite && !beforeWrite()) throw new Error('操作会话已过期');
       writeClipboardFileList(bar || options.fileClipboardWindow, files);
     } else {
-      await writeClipboardText(item?.text || item?.filePath || '');
+      await writeClipboardText(item?.text || item?.filePath || '', { beforeWrite });
     }
   } catch (error) {
     // 复制本身失败时必须是失败结果：渲染层据此显示红色错误，
@@ -4504,7 +4506,6 @@ function registerIpc() {
     } else if (fromPreview) {
       const previewWin = clipboardPreviewWindow;
       const reqSession = Number(payload?.previewSession);
-      const currentPreviewId = clipboardPreviewState.itemIds[clipboardPreviewState.index];
       if (!previewWin || previewWin.isDestroyed() || !previewWin.isVisible()) {
         return { ok: false, error: '预览窗口已关闭' };
       }
@@ -4514,14 +4515,21 @@ function registerIpc() {
       if (!Number.isSafeInteger(reqSession) || reqSession !== clipboardPreviewSession) {
         return { ok: false, error: '预览会话已过期，请重新操作' };
       }
-      if (!currentPreviewId || currentPreviewId !== item.id) {
+      const sessionValid = () =>
+        reqSession === clipboardPreviewSession &&
+        clipboardPreviewWindow === previewWin &&
+        !previewWin.isDestroyed() &&
+        previewWin.isVisible() &&
+        clipboardPreviewState.itemIds[clipboardPreviewState.index] === item.id;
+      if (!sessionValid()) {
         return { ok: false, error: '预览记录已切换或失效' };
       }
       decision = await tryReturnToTarget(item, 'copy-only', {
         fileClipboardWindow: previewWin,
+        beforeWrite: sessionValid,
         plainText
       });
-      if (reqSession !== clipboardPreviewSession) {
+      if (!sessionValid()) {
         return { ok: false, error: '预览会话已过期' };
       }
     } else {

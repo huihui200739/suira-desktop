@@ -386,9 +386,7 @@ async function idleTests() {
   });
 
   const { findSensitiveBoxes } = require('../lib/privacy-redact');
-  // 200x100 最小合法 PNG（仅用于验证 IHDR 尺寸解析与归一化坐标输出）
-  const bboxPng = (() => {
-    const w = 200, h = 100;
+  const makeTestPng = (w, h) => {
     const raw = Buffer.alloc(h * (1 + w * 4));
     const ihdr = Buffer.alloc(13);
     ihdr.writeUInt32BE(w, 0);
@@ -411,48 +409,89 @@ async function idleTests() {
       chunk('IDAT', zlib.deflateSync(raw)),
       chunk('IEND', Buffer.alloc(0))
     ]);
-  })();
-  const bboxPngPath = path.join(tmp, 'redact-sample.png');
-  fs.writeFileSync(bboxPngPath, bboxPng);
+  };
+  const bufPng = makeTestPng(1000, 100);
+  const filePng = makeTestPng(800, 120); // 不同内容和尺寸，确保 recognizeFile 不命中 buffer 缓存
+  const filePngPath = path.join(tmp, 'redact-file-distinct.png');
+  fs.writeFileSync(filePngPath, filePng);
+  let redactRecognizeCalls = 0;
   const redactService = new OcrService({ langPath: langDir, cachePath: cacheDir });
   redactService.worker = {
-    async recognize() {
+    async recognize(input) {
+      redactRecognizeCalls += 1;
+      if (Buffer.isBuffer(input)) {
+        // 模拟真实排布：中文前缀很宽占左侧 20..500，而邮箱实际在 520..900（若按字符数比例推算，左侧会漏掉大段像素）
+        const emailWord = 'alice@example.com';
+        const syms = [...emailWord].map((ch, idx) => ({
+          text: ch,
+          bbox: { x0: 520 + idx * 20, y0: 20, x1: 540 + idx * 20, y1: 50 }
+        }));
+        return {
+          data: {
+            text: '联系邮箱 alice@example.com',
+            confidence: 92,
+            lines: [{
+              text: '联系邮箱 alice@example.com',
+              bbox: { x0: 20, y0: 20, x1: 860, y1: 50 },
+              words: [
+                { text: '联系邮箱', bbox: { x0: 20, y0: 20, x1: 500, y1: 50 } },
+                { text: emailWord, bbox: { x0: 520, y0: 20, x1: 860, y1: 50 }, symbols: syms }
+              ]
+            }],
+            blocks: [{ text: '联系邮箱 alice@example.com', confidence: 92, bbox: { x0: 20, y0: 20, x1: 860, y1: 50 } }]
+          }
+        };
+      }
       return {
         data: {
-          text: '联系邮箱 alice@example.com',
-          confidence: 92,
-          lines: [{ text: '联系邮箱 alice@example.com', bbox: { x0: 20, y0: 10, x1: 180, y1: 40 } }],
-          blocks: [{ text: '联系邮箱 alice@example.com', confidence: 92, bbox: { x0: 20, y0: 10, x1: 180, y1: 40 } }]
+          text: 'Tel 13812345678',
+          confidence: 94,
+          lines: [{
+            text: 'Tel 13812345678',
+            bbox: { x0: 40, y0: 24, x1: 640, y1: 60 },
+            words: [
+              { text: 'Tel', bbox: { x0: 40, y0: 24, x1: 120, y1: 60 } },
+              { text: '13812345678', bbox: { x0: 240, y0: 24, x1: 640, y1: 60 } }
+            ]
+          }],
+          blocks: [{ text: 'Tel 13812345678', confidence: 94, bbox: { x0: 40, y0: 24, x1: 640, y1: 60 } }]
         }
       };
     },
     async terminate() {}
   };
   redactService.workerLangs = 'chi_sim+eng';
-  const redactBufRes = await redactService.recognizeBuffer(bboxPng, 'chi_sim+eng');
-  const redactFileRes = await redactService.recognizeFile(bboxPngPath, 'chi_sim+eng');
-  const redactMatches = findSensitiveBoxes(redactBufRes.boxes);
-  t('默认双语 Tesseract（缓冲与文件）均输出归一化 boxes，智能脱敏能准确命中邮箱', () => {
-    assert.strictEqual(Array.isArray(redactBufRes.boxes), true);
-    assert.strictEqual(redactBufRes.boxes.length, 1);
-    assert.strictEqual(redactBufRes.boxes[0].x, 0.1);
-    assert.strictEqual(redactBufRes.boxes[0].y, 0.1);
-    assert.strictEqual(redactBufRes.boxes[0].w, 0.8);
-    assert.strictEqual(redactBufRes.boxes[0].h, 0.3);
-    assert.strictEqual(redactFileRes.boxes.length, 1);
-    assert.strictEqual(redactMatches.length, 1);
-    assert.strictEqual(redactMatches[0].kind, 'email');
+  const redactBufRes = await redactService.recognizeBuffer(bufPng, 'chi_sim+eng');
+  const redactFileRes = await redactService.recognizeFile(filePngPath, 'chi_sim+eng');
+  const redactBufMatches = findSensitiveBoxes(redactBufRes.boxes);
+  const redactFileMatches = findSensitiveBoxes(redactFileRes.boxes);
+  t('默认双语 Tesseract（缓冲与独立文件，无缓存复用）使用词/字符真实坐标精准遮罩敏感内容', () => {
+    assert.strictEqual(redactRecognizeCalls, 2, '文件入口必须真正走文件识别，不得复用缓冲区缓存');
+    assert.strictEqual(redactBufMatches.length, 1);
+    assert.strictEqual(redactBufMatches[0].kind, 'email');
+    // 邮箱实际横坐标 0.52..0.86，遮罩必须完整覆盖 0.52..0.86（左边缘不得晚于 0.52，右边缘不得早于 0.86）
+    assert.ok(redactBufMatches[0].x <= 0.52, '遮罩左缘应覆盖邮箱起点 0.52，实际: ' + redactBufMatches[0].x);
+    assert.ok(redactBufMatches[0].x >= 0.49, '遮罩不应错位到左侧中文区域，实际: ' + redactBufMatches[0].x);
+    assert.ok(redactBufMatches[0].x + redactBufMatches[0].w >= 0.86, '遮罩右缘应覆盖邮箱终点 0.86');
+
+    assert.strictEqual(redactFileMatches.length, 1);
+    assert.strictEqual(redactFileMatches[0].kind, 'phone');
+    // 手机号在 800px 图中实际为 240..640（0.30..0.80）
+    assert.ok(redactFileMatches[0].x <= 0.30 && redactFileMatches[0].x >= 0.28);
+    assert.ok(redactFileMatches[0].x + redactFileMatches[0].w >= 0.80);
   });
 
-  // 临时目录清理遇到 EBUSY 时有限重试，成功则移除记录；持续失败则保留记录并上报诊断
+  // 临时目录清理：EBUSY 重试、同路径去重（并发 kill 不重复删）、持续失败上报，以及 recognizeBuffer 输入 PNG 纳入清理重试与诊断
   const cleanupGuard = setInterval(() => {}, 100);
   try {
     let ebusyAttempts = 0;
+    const retryDiags = [];
     const retryWorker = new WinOcrWorker({
       scriptPath: fakeScript,
       forceAvailable: true,
       cleanupRetries: 3,
-      cleanupRetryDelayMs: 10,
+      cleanupRetryDelayMs: 12,
+      onDiagnostic: (area, err, meta) => retryDiags.push({ area, code: err?.code, dir: meta?.dir }),
       rm: async (dir, opts) => {
         ebusyAttempts += 1;
         if (ebusyAttempts < 3) throw Object.assign(new Error('resource busy'), { code: 'EBUSY' });
@@ -460,12 +499,17 @@ async function idleTests() {
       }
     });
     const retryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-ebusy-ok-'));
-    const retryOk = await retryWorker._cleanupTempDir(retryDir);
-    t('临时目录清理遇 EBUSY 后有限重试并最终清理干净', () => {
+    const p1 = retryWorker._cleanupTempDir(retryDir);
+    // 清理进行中并发调用 kill()，应共用同一次在途清理，不启动第二次删除也不误报 EBUSY
+    retryWorker.kill();
+    const retryOk = await p1;
+    t('临时目录清理遇 EBUSY 有限重试，并发 kill() 共用同一在途清理不重复删不误报', () => {
       assert.strictEqual(retryOk, true);
       assert.strictEqual(ebusyAttempts, 3);
+      assert.strictEqual(retryDiags.length, 0);
       assert.strictEqual(fs.existsSync(retryDir), false);
       assert.strictEqual(retryWorker.pendingCleanupDirs.has(retryDir), false);
+      assert.strictEqual(retryWorker.lastCleanupError, null);
     });
 
     const diagLogs = [];
@@ -488,6 +532,41 @@ async function idleTests() {
       assert.strictEqual(diagLogs[0].code, 'EBUSY');
     });
     fs.rmSync(stuckDir, { recursive: true, force: true });
+
+    // recognizeBuffer 超时且输入 PNG 遇到 EBUSY 时，输入 PNG 同样进入重试、补清理队列与诊断上报
+    const bufCleanDiags = [];
+    const bufRmCalls = [];
+    const bufFailWorker = new WinOcrWorker({
+      scriptPath: fakeScript,
+      timeoutMs: 30,
+      forceAvailable: true,
+      cleanupRetries: 2,
+      cleanupRetryDelayMs: 5,
+      onDiagnostic: (area, err, meta) => bufCleanDiags.push({ area, code: err?.code, dir: meta?.dir }),
+      spawn: () => createFakeChild({ hang: true }),
+      rm: async (target, opts) => {
+        bufRmCalls.push(target);
+        if (target.endsWith('.png')) throw Object.assign(new Error('input png busy'), { code: 'EBUSY' });
+        return fs.promises.rm(target, opts);
+      }
+    });
+    let bufTimedOut = false;
+    try {
+      await bufFailWorker.recognizeBuffer(validPng, 'chi_sim');
+    } catch (err) {
+      bufTimedOut = /超时/.test(err.message);
+    }
+    const pngPath = bufRmCalls.find((p) => p.endsWith('.png'));
+    const pngRmCount = bufRmCalls.filter((p) => p === pngPath).length;
+    t('recognizeBuffer 超时后输入 PNG 遇 EBUSY 纳入有限重试、补清理队列并上报诊断', () => {
+      assert.strictEqual(bufTimedOut, true);
+      assert.ok(pngPath, '应尝试清理输入 PNG');
+      assert.strictEqual(pngRmCount, 3, '应执行首次 + 2 次重试');
+      assert.strictEqual(bufFailWorker.pendingCleanupDirs.has(pngPath), true);
+      assert.ok(bufCleanDiags.some((d) => d.dir === pngPath && d.code === 'EBUSY'));
+    });
+    if (pngPath) fs.rmSync(pngPath, { force: true });
+    bufFailWorker.kill();
   } finally {
     clearInterval(cleanupGuard);
   }
