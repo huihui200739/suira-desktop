@@ -105,7 +105,8 @@
         </section>
 
         <section class="page" id="page-calendar" aria-label="日历">
-          <div class="page-head"><div><p class="page-eyebrow">日历 / CALENDAR</p><h1><span class="tool-emblem page-emblem" data-tool-object="calendar" aria-hidden="true"></span>日历</h1><p class="page-description">给今天一点安排，支持导入 .ics 与系统提醒。</p></div><div class="page-actions"><button id="calendar-import-ics" class="quiet-btn" type="button">导入 .ics</button><button id="calendar-export" class="quiet-btn">导出日历</button><button id="calendar-today" class="quiet-btn" type="button">今天</button><button id="calendar-new" class="primary-btn" type="button">＋ 新建日程</button></div></div>
+          <div class="page-head"><div><p class="page-eyebrow">日历 / CALENDAR</p><h1><span class="tool-emblem page-emblem" data-tool-object="calendar" aria-hidden="true"></span>日历</h1><p class="page-description">给今天一点安排，支持导入与订阅 .ics 与系统提醒。</p></div><div class="page-actions"><button id="calendar-subs-btn" class="quiet-btn" type="button">订阅日历</button><button id="calendar-import-ics" class="quiet-btn" type="button">导入 .ics</button><button id="calendar-export" class="quiet-btn">导出日历</button><button id="calendar-today" class="quiet-btn" type="button">今天</button><button id="calendar-new" class="primary-btn" type="button">＋ 新建日程</button></div></div>
+          <div id="calendar-subs-panel" class="calendar-subs-panel" hidden><div class="calendar-subs-form"><input id="calendar-sub-name" class="text-input" placeholder="订阅名称（如 飞书日历）" maxlength="60"><input id="calendar-sub-url" class="text-input" placeholder="粘贴 https:// 或 webcal:// 订阅地址" maxlength="2048"><button id="calendar-sub-add" class="primary-btn" type="button">添加订阅</button><button id="calendar-sub-sync" class="quiet-btn" type="button">立即同步</button></div><div id="calendar-subs-list" class="calendar-subs-list"></div></div>
           <div class="calendar-stats" id="calendar-stats"></div><div class="calendar-controls"><div class="view-switch" aria-label="日历视图"><button data-calendar-view="month" class="is-active">月</button><button data-calendar-view="week">周</button><button data-calendar-view="agenda">日程列表</button></div><input id="calendar-search" class="text-input" type="search" placeholder="搜索日程或备注"><select id="calendar-category" aria-label="分类"><option value="">全部分类</option><option value="work">工作</option><option value="personal">生活</option><option value="study">学习</option></select><label class="completed-filter"><input id="calendar-hide-done" type="checkbox">隐藏已完成</label></div><div class="calendar-layout"><div class="calendar-card"><div class="calendar-month"><h2 id="calendar-month"></h2><div><button id="calendar-prev" class="quiet-btn" aria-label="上个月"><span data-icon="chevron_left" aria-hidden="true"></span></button><button id="calendar-next" class="quiet-btn" aria-label="下个月"><span data-icon="chevron_right" aria-hidden="true"></span></button></div></div><div class="calendar-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div id="calendar-grid" class="calendar-grid"></div><div id="calendar-agenda" hidden></div><div class="calendar-legend"><span>● 工作</span><span>● 生活</span><span>● 学习</span></div></div><aside class="agenda-card"><div class="setting-title"><b id="agenda-date">今天</b><small id="agenda-count"></small></div><div id="agenda-list"></div><form id="event-form" hidden><input id="event-title" class="text-input" placeholder="日程标题" maxlength="120" required><div class="event-fields"><input id="event-date" class="text-input" type="date" required><input id="event-time" class="text-input" type="time" aria-label="时间（留空为全天）"></div><div class="event-fields"><select id="event-category" aria-label="日程分类"><option value="work">工作</option><option value="personal">生活</option><option value="study">学习</option></select><select id="event-priority" aria-label="优先级"><option value="normal">普通</option><option value="high">重要</option></select></div><input id="event-location" class="text-input" placeholder="地点或会议链接（可选）" maxlength="200"><textarea id="event-notes" class="text-input" placeholder="备注（可选）" maxlength="200000"></textarea><div class="workspace-toolbar"><button class="primary-btn" type="submit">保存日程</button><button id="event-cancel" class="quiet-btn" type="button">取消</button></div></form></aside></div>
         </section>
         <section class="page" id="page-markdown" aria-label="Markdown">
@@ -166,14 +167,21 @@
               </div>
             </section>
             <section class="setting-card" id="snippets-card">
-              <div class="setting-title"><b>快捷短语与动态变量（Snippets）</b></div>
-              <p class="selection-settings-copy">支持动态变量 <code>{date}</code>、<code>{time}</code>、<code>{datetime}</code>、<code>{clipboard}</code>、<code>{uuid}</code>，点击即可展开并复制。</p>
+              <div class="setting-title"><b>快捷短语、窗口工作区与效率工具</b></div>
+              <label class="setting-row"><span><b>全局输入自动展开短语</b><small>任意输入框键入触发词（如 ;email）自动替换为展开内容，支持 {date} {clipboard} {cursor}</small></span><input id="setting-snippet-expander" type="checkbox"></label>
               <div class="snippet-form">
                 <input id="snippet-trigger" class="text-input" placeholder="触发词，如 ;email 或 ;meeting" maxlength="40">
-                <textarea id="snippet-body" class="text-input" rows="2" placeholder="短语正文，支持 {date} {clipboard} 等变量…"></textarea>
-                <div class="setting-actions"><button id="snippet-save-btn" class="primary-btn" type="button">保存短语</button><button id="script-run-btn" class="quiet-btn" type="button">选择并运行本地脚本 (.ps1/.py/.js)</button><button id="recorder-open-btn" class="quiet-btn" type="button">打开轻量美化录屏</button></div>
+                <textarea id="snippet-body" class="text-input" rows="2" placeholder="短语正文，支持 {date} {time} {clipboard} {uuid} {cursor}…"></textarea>
+                <div class="setting-actions"><button id="snippet-save-btn" class="primary-btn" type="button">保存短语</button><button id="script-run-btn" class="quiet-btn" type="button">运行本地脚本 (.ps1/.py/.js)</button><button id="recorder-open-btn" class="quiet-btn" type="button">打开轻量美化录屏</button></div>
               </div>
               <div id="snippet-list" class="snippet-list"></div>
+              <div class="workspace-layout-bar">
+                <span class="setting-hint">一键工作区布局与专注模式：</span>
+                <button type="button" class="quiet-btn" data-workspace-layout="ide-browser-60-40">60% IDE + 40% 浏览器</button>
+                <button type="button" class="quiet-btn" data-workspace-layout="split-50-50">50/50 并排</button>
+                <button type="button" class="quiet-btn" data-workspace-layout="triple-studio">三窗工作台</button>
+                <button type="button" class="quiet-btn" id="window-focus-mode-btn">专注模式（隐藏干扰窗）</button>
+              </div>
             </section>
             <section class="setting-card"><div class="setting-title"><b>最近取色</b><button id="color-refresh" class="quiet-btn" type="button">刷新</button></div><div id="color-history" class="color-history"></div><p id="color-status" role="status"></p></section>
             <section class="setting-card" id="selection-settings"><div class="setting-title"><b>划词</b></div>
@@ -188,7 +196,7 @@
               <label for="setting-selection-exclusions">不读取的应用（进程名，每行一个，可增加或删除）</label><textarea id="setting-selection-exclusions" class="selection-settings-list" spellcheck="false" maxlength="12000"></textarea><button id="save-selection-exclusions" class="quiet-btn" type="button">保存跳过名单</button><p id="selection-settings-status" role="status" class="selection-settings-copy"></p>
             </section>
             <section class="setting-card">
-              <div class="setting-title"><b>翻译与 AI 动作</b></div><p class="selection-settings-copy">“下一步”提供 AI 总结、改写、解释和写回复。仅在你点击对应动作后，才将该份文字发送到这里配置的 OpenAI 兼容服务；输入与结果会在处理轨迹中关联，回复仅生成草稿，不自动发送。DeepL 与微软翻译不提供这些 AI 动作。</p>
+              <div class="setting-title setting-title-row"><b>翻译与 AI 动作</b><details class="setting-help-inline"><summary title="查看隐私与计费说明" aria-label="查看翻译与 AI 隐私与计费说明">?</summary><p class="selection-settings-copy">仅在点击总结、改写、解释或写回复时发送选定文字；支持本地 Ollama / LM Studio 零费用离线接入。DeepL 与微软翻译仅提供翻译。</p></details></div>
               <div class="setting-row">
                 <span><b>翻译引擎</b><small>没有内置免费引擎，需要自己提供密钥</small></span>
                 <select id="setting-translate-provider">
@@ -234,8 +242,7 @@
               </div>
             </section>
             <section class="setting-card" data-category="voice" aria-labelledby="voice-settings-title">
-              <div class="setting-title"><b id="voice-settings-title">语音输入</b></div>
-              <p class="selection-settings-copy">录音仅保留在内存里，最长 120 秒；停止后上传给你配置的语音服务，可能产生服务商费用。按语音快捷键开始说话，停顿约两秒或再按一次结束录音，文字直接输入原窗口。</p>
+              <div class="setting-title setting-title-row"><b id="voice-settings-title">语音输入与 Voice-to-Action</b><details class="setting-help-inline"><summary title="查看语音隐私与计费说明" aria-label="查看语音隐私与计费说明">?</summary><p class="selection-settings-copy">停止后会把这段录音发送到已配置的语音识别服务，可能产生服务商费用；录音仅留存内存，最长 120 秒。支持「把这段翻译成英文」「帮我总结这段」等语音指令：优先读取当前选区文字，无选区时读取剪贴板，发往已配置的翻译或 AI 服务（AI 动作会一并发送指令文本）。</p></details></div>
               <div class="setting-row">
                 <span><b>识别接口</b><small>语音转写与聊天接口分开，请按服务商说明选择</small></span>
                 <select id="setting-voice-provider"><option value="deepseek">DeepSeek ASR</option><option value="openai">OpenAI 兼容转写</option></select>
@@ -384,7 +391,7 @@
       </div>
     </form>
   </dialog>
-  <script src="icons.js"></script><script src="ui-motion.js"></script>
+  <script src="icons.js"></script><script src="ui-motion.js"></script><script src="vendor/suira-components.js"></script>
   <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="app.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>

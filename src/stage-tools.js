@@ -64,9 +64,25 @@
    out.textContent = '正在试跑…';
    try {
     const res = await api.recipes.preview?.({ text: input, steps });
-    if (!res?.ok) { out.textContent = '试跑失败：' + (res?.error || '未知错误'); return; }
-    const log = (res.trace || []).map((t, i) => `${i + 1}. ${catalog[t.action] || t.action}${t.note ? `（${t.note}）` : t.skipped ? '（图片步骤已跳过）' : ''}`).join('\n');
-    out.textContent = `${log}\n---\n${res.output}`;
+    const traceList = Array.isArray(res?.trace) ? res.trace : [];
+    const traceLines = traceList.map((t, i) => {
+      const name = catalog[t.action] || t.action;
+      if (t.ok === false) {
+        const stoppedHere = t.stopped === true || (t.continued !== true && res?.ok === false && i === traceList.length - 1);
+        const suffix = stoppedHere ? '失败，已停止' : '失败，已继续';
+        return `${i + 1}. ${name}（${suffix}：${t.error || '未知错误'}）`;
+      }
+      if (t.note) return `${i + 1}. ${name}（${t.note}）`;
+      if (t.skipped) return `${i + 1}. ${name}（图片步骤已跳过）`;
+      return `${i + 1}. ${name}`;
+    }).join('\n');
+    if (!res?.ok) {
+      out.textContent = traceLines
+        ? `${traceLines}\n---\n试跑中止：${res?.error || '未知错误'}`
+        : ('试跑失败：' + (res?.error || '未知错误'));
+      return;
+    }
+    out.textContent = `${traceLines}\n---\n${res.output}`;
    } catch (error) {
     out.textContent = '试跑失败：' + error.message;
    }

@@ -748,6 +748,80 @@
       notify(`已导入 ${result.imported} 条新日程（共解析 ${result.total} 条）`);
     });
   }
+  const renderCalendarSubs = (subs = []) => {
+    const list = $('calendar-subs-list');
+    if (!list) return;
+    list.replaceChildren();
+    if (!subs.length) {
+      const empty = document.createElement('p');
+      empty.className = 'setting-hint';
+      empty.textContent = '暂无远程日历订阅，可添加飞书、Outlook、Apple 或 Google 的 .ics / webcal:// 链接。';
+      list.append(empty);
+      return;
+    }
+    for (const sub of subs) {
+      const row = document.createElement('div');
+      row.className = 'calendar-sub-row';
+      const meta = document.createElement('span');
+      meta.className = 'calendar-sub-meta';
+      const statusText = sub.lastError ? `同步失败：${sub.lastError}` : (sub.lastSyncedAt ? `已同步 ${sub.eventCount || 0} 条` : '等待同步');
+      meta.textContent = `${sub.name} · ${statusText}`;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'quiet-btn';
+      del.textContent = '退订';
+      del.onclick = safe(async () => {
+        const res = await checked(api.calendarSubsRemove(sub.id));
+        renderCalendarSubs(res.subs);
+      });
+      row.append(meta, del);
+      list.append(row);
+    }
+  };
+  if ($('calendar-subs-btn')) {
+    $('calendar-subs-btn').onclick = safe(async () => {
+      const panel = $('calendar-subs-panel');
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden && api.calendarSubsList) {
+        const res = await checked(api.calendarSubsList());
+        renderCalendarSubs(res.subs);
+      }
+    });
+  }
+  if ($('calendar-sub-add')) {
+    $('calendar-sub-add').onclick = safe(async () => {
+      const name = $('calendar-sub-name')?.value || '';
+      const url = $('calendar-sub-url')?.value || '';
+      const res = await api.calendarSubsAdd({ name, url });
+      if (!res?.ok) throw Error(res?.error || '添加订阅失败');
+      if ($('calendar-sub-name')) $('calendar-sub-name').value = '';
+      if ($('calendar-sub-url')) $('calendar-sub-url').value = '';
+      renderCalendarSubs(res.subs);
+      await loadCalendar();
+      notify(res.sync?.ok ? `订阅已添加并同步 ${res.sync.synced} 条日程` : `已保存订阅（${res.sync?.error || '稍后自动重试'}）`);
+    });
+  }
+  if ($('calendar-sub-sync')) {
+    $('calendar-sub-sync').onclick = safe(async () => {
+      const res = await api.calendarSubsSync();
+      if (!res?.ok) throw Error(res?.error || '同步失败');
+      renderCalendarSubs(res.subs);
+      await loadCalendar();
+      const results = Array.isArray(res.results) ? res.results : [];
+      if (!results.length) { notify('暂无需要同步的订阅'); return; }
+      const failed = results.filter(r => !r?.ok);
+      const synced = results.reduce((sum, r) => sum + (Number(r?.synced) || 0), 0);
+      if (failed.length === results.length) {
+        throw Error(`同步失败：${failed[0]?.error || '请检查网络或订阅链接'}`);
+      }
+      if (failed.length > 0) {
+        notify(`部分订阅同步失败（${failed.length}/${results.length}），其余已更新 ${synced} 条日程`);
+        return;
+      }
+      notify(`远程日历同步完成（更新 ${synced} 条日程）`);
+    });
+  }
   function preview() {
     clearTimeout(previewTimer);
     const text = editor.value;
@@ -2147,7 +2221,7 @@
   window.addEventListener('blur', () => flush().catch(() => {}));
   // Preserve every original settings control and listener while changing the layout.
   document.querySelectorAll('.settings-grid > .setting-card').forEach((card) => {
-    card.dataset.category ||= card.querySelector('#recipe-name,#setting-currency,#color-history')
+    card.dataset.category ||= card.querySelector('#recipe-name,#setting-currency,#color-history,#lan-toggle-btn,#snippet-save-btn')
       ? 'tools'
       : card.querySelector('#setting-translate-provider')
         ? 'translation'

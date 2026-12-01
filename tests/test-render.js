@@ -51,7 +51,7 @@ const executions = [
   { id:'e3', jobId:'j3', actionId:'output.copy', inputIds:['i1'], outputIds:[], status:'done', startedAt:now-60000, finishedAt:now-59900, error:'' },
   { id:'e4', jobId:'j4', actionId:'ocr.local', inputIds:['i2'], outputIds:[], status:'failed', startedAt:now-50000, finishedAt:now-49000, error:'没有识别到文字' }
 ];
-const settings = { recordClipboard:true, retentionDays:30, maxItems:2000, theme:'system', ocrLangs:'chi_sim+eng', pauseSensitive:true, pasteAfterCopy:false };
+const settings = { recordClipboard:true, retentionDays:30, maxItems:2000, theme:'system', ocrLangs:'chi_sim+eng', pauseSensitive:true, pasteAfterCopy:false, panelGuideSeen:true };
 const handlers = {};
 const on = (ch) => (cb) => { (handlers[ch] = handlers[ch] || []).push(cb); return () => {}; };
 window.suira = {
@@ -69,7 +69,11 @@ window.suira = {
   settings:{ get:async()=>settings, update:async(p)=>({ok:true,settings}), onChanged:on('settings:changed') },
   search:{ query:async()=>[] },
   shortcuts:{ get:async()=>({ bindings:{ quick:'CommandOrControl+Alt+Space', capture:'CommandOrControl+Shift+A', momentary:'CommandOrControl+Alt+Shift+Space', panelCycle:'CommandOrControl+Alt+Q', pinnedToggle:'CommandOrControl+Alt+H', clipboardBar:'CommandOrControl+Alt+V' }, status:{ quick:{ok:true,accelerator:'CommandOrControl+Alt+Space',error:'',reserved:null}, capture:{ok:false,accelerator:'CommandOrControl+Shift+A',error:'无法注册，可能已被占用',reserved:null}, momentary:{ok:momentaryWatching,accelerator:'CommandOrControl+Alt+Shift+Space',error:momentaryWatching ? '' : '按住型侦测未运行',reserved:null,watching:momentaryWatching}, panelCycle:{ok:true,accelerator:'CommandOrControl+Alt+Q',error:'',reserved:null}, pinnedToggle:{ok:true,accelerator:'CommandOrControl+Alt+H',error:'',reserved:null}, clipboardBar:{ok:true,accelerator:'CommandOrControl+Alt+V',error:'',reserved:null} } }), capture:async()=>({ok:true}), set:async()=>({ok:true}), clear:async()=>({ok:true}), restoreDefault:async()=>({ok:true}), onChanged:on('shortcuts:changed') },
-  recipes:{ list:async()=>[], run:async()=>({ok:true,steps:[{action:'text.merge-lines',ok:true}],output:null}) },
+  recipes:{ list:async()=>[], catalog:async()=>({'text.clean':'清理文字','text.convert.json':'格式化 JSON'}), preview:async(p)=>{ window.__lastRecipePreview = p; const trace=[]; for(const s of (p.steps||[])){ const cont = s.onError==='continue'; trace.push({ action:s.action, ok:false, error:cont?'可跳过错误':'致命错误', continued:cont, stopped:!cont }); if(!cont) return { ok:false, error:'致命错误', output:p.text, trace }; } return { ok:true, output:p.text, trace }; }, run:async()=>({ok:true,steps:[{action:'text.merge-lines',ok:true}],output:null}) },
+  colors:{ list:async()=>[], pick:async()=>({ok:true}), onChanged:on('colors:changed') },
+  snippets:{ list:async()=>[], save:async(p)=>{ window.__lastSnippetSave = p; if(p.trigger===';fail') return {ok:false,error:'触发词保存失败'}; return {ok:true,snippet:{id:'s1',...p},snippets:[{id:'s1',...p}]}; }, remove:async()=>({ok:true,snippets:[]}), expand:async(id)=>({ok:true,id}) },
+  windowSnap:{ layout:async(id)=>{ window.__lastLayout = id; return {ok:true,layoutId:id,arranged:2}; }, focusMode:async()=>{ window.__focusCalls = (window.__focusCalls||0)+1; return {ok:true,active:true,minimized:2}; } },
+  workspace:{ list:async()=>[], save:async()=>({ok:true}), remove:async()=>({ok:true}), calendarDraft:async()=>[], folders:async()=>[], openedFile:async()=>null, calendarSubsList:async()=>{ window.__calSubListCount = (window.__calSubListCount||0)+1; return window.__calSubListCount===1 ? {ok:false,error:'读取订阅列表失败'} : {ok:true,subs:[{id:'sub1',name:'团队日历',url:'https://example.com/a.ics',eventCount:3}]}; }, calendarSubsAdd:async(p)=>{ window.__lastCalSubAdd = p; return {ok:true,subs:[{id:'sub1',name:p.name||'团队日历',url:p.url,eventCount:2}],sync:{ok:true,synced:2}}; }, calendarSubsRemove:async(id)=>{ window.__lastCalSubRemove = id; return {ok:false,error:'退订失败测试'}; }, calendarSubsSync:async()=>({ok:true,subs:[],results:[]}), onChanged:on('workspace:changed') },
   clipboard:{ list:async()=>[], copy:async()=>({ok:true}), remove:async()=>({ok:true}), clear:async()=>({ok:true}), togglePin:async()=>({ok:true}), onChanged:on('content:changed') }
 };
 `;
@@ -260,6 +264,116 @@ window.addEventListener('load', function () {
         emit();
       }, 300);
     }, 1200);
+  } else if (page === 'newui') {
+    setTimeout(function () {
+      // 1. Settings ? popover: switch to visible voice tab, verify height > 0 & unchanged on open, Esc closes & restores focus
+      var setNav = document.querySelector('.nav-item[data-page="settings"]');
+      if (setNav) setNav.click();
+      setTimeout(function () {
+        var voiceTab = document.querySelector('[data-setting-tab="voice"]');
+        if (voiceTab) voiceTab.click();
+        var voiceCard = document.querySelector('[data-category="voice"]');
+        var helpDetails = voiceCard && voiceCard.querySelector('.setting-help-inline');
+        var helpSummary = helpDetails && helpDetails.querySelector('summary');
+        var titleRow = voiceCard && voiceCard.querySelector('.setting-title-row');
+        var beforeH = titleRow ? titleRow.getBoundingClientRect().height : 0;
+        if (helpSummary) { helpSummary.focus(); helpSummary.click(); }
+        var afterH = titleRow ? titleRow.getBoundingClientRect().height : 0;
+        var helpP = helpDetails && helpDetails.querySelector('p');
+        var popH = helpP ? helpP.getBoundingClientRect().height : 0;
+        out.helpTitleVisible = beforeH > 10;
+        out.helpPopoverVisible = popH > 10;
+        out.helpOpened = Boolean(helpDetails && helpDetails.open);
+        out.helpNoPush = beforeH > 10 && Math.abs(afterH - beforeH) < 2;
+        out.helpText = helpP ? helpP.textContent : '';
+        // Move focus to another visible control inside the voice card (glass-select trigger or input)
+        // before pressing Escape, proving Escape genuinely restores focus back to the ? summary button.
+        var voiceProviderSel = document.getElementById('setting-voice-provider');
+        if (voiceProviderSel) voiceProviderSel.focus();
+        var activeEl = document.activeElement;
+        out.helpMovedFocusToCardControl = Boolean(
+          activeEl && activeEl !== document.body && activeEl !== helpSummary && voiceCard && voiceCard.contains(activeEl)
+        );
+        (activeEl || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        out.helpClosedEsc = Boolean(helpDetails && !helpDetails.open);
+        out.helpFocusRestored = document.activeElement === helpSummary;
+
+        // 2. Tools tab: verify snippets, layout, focus controls are genuinely visible under tools tab
+        var toolsTab = document.querySelector('[data-setting-tab="tools"]');
+        if (toolsTab) toolsTab.click();
+        setTimeout(function () {
+          var addStepBtn = document.getElementById('recipe-add-step');
+          if (addStepBtn) addStepBtn.click();
+          var stepRows = document.querySelectorAll('#recipe-steps .recipe-step');
+          if (stepRows.length >= 2) {
+            var s0Selects = stepRows[0].querySelectorAll('select');
+            var s1Selects = stepRows[1].querySelectorAll('select');
+            if (s0Selects[0]) { s0Selects[0].value = 'text.clean'; s0Selects[0].dispatchEvent(new Event('change', { bubbles: true })); }
+            if (s0Selects[1]) { s0Selects[1].value = 'continue'; s0Selects[1].dispatchEvent(new Event('change', { bubbles: true })); }
+            if (s1Selects[0]) { s1Selects[0].value = 'text.convert.json'; s1Selects[0].dispatchEvent(new Event('change', { bubbles: true })); }
+            if (s1Selects[1]) { s1Selects[1].value = 'stop'; s1Selects[1].dispatchEvent(new Event('change', { bubbles: true })); }
+          }
+          var sbIn = document.getElementById('recipe-sandbox-input');
+          var sbRun = document.getElementById('recipe-sandbox-run');
+          if (sbIn) sbIn.value = '{bad json}';
+          if (sbRun) sbRun.click();
+
+          var trig = document.getElementById('snippet-trigger');
+          var body = document.getElementById('snippet-body');
+          var lanBtn = document.getElementById('lan-toggle-btn');
+          var saveBtn = document.getElementById('snippet-save-btn');
+          var layoutBtn = document.querySelector('[data-workspace-layout="ide-browser-60-40"]');
+          var focusBtn = document.getElementById('window-focus-mode-btn');
+          var isVis = function (el) {
+            if (!el) return false;
+            var r = el.getBoundingClientRect();
+            var cs = getComputedStyle(el);
+            return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0;
+          };
+          out.toolsControlsVisible = [lanBtn, sbIn, sbRun, saveBtn, layoutBtn, focusBtn].every(isVis);
+          if (trig && body && saveBtn) {
+            trig.value = ';sig';
+            body.value = 'Best regards';
+            saveBtn.click();
+          }
+          if (layoutBtn) layoutBtn.click();
+          if (focusBtn) focusBtn.click();
+
+          setTimeout(function () {
+            out.sandboxOut = (document.getElementById('recipe-sandbox-output') || {}).textContent || '';
+            out.sandboxReqText = window.__lastRecipePreview ? window.__lastRecipePreview.text : '';
+            out.sandboxReqSteps = window.__lastRecipePreview ? window.__lastRecipePreview.steps : [];
+            out.snippetSaved = window.__lastSnippetSave || null;
+            out.snippetListText = (document.getElementById('snippet-list') || {}).textContent || '';
+            out.layoutCalled = window.__lastLayout || '';
+            out.focusCalls = window.__focusCalls || 0;
+            out.toolsToast = (document.getElementById('global-toast') || {}).textContent || '';
+            // 3. Calendar page: WebCal subscription list error + retry + remove error
+            var calNav = document.querySelector('.nav-item[data-page="calendar"]');
+            if (calNav) calNav.click();
+            setTimeout(function () {
+              var subsBtn = document.getElementById('calendar-subs-btn');
+              if (subsBtn) subsBtn.click();
+              setTimeout(function () {
+                out.calListErrToast = (document.getElementById('global-toast') || {}).textContent || '';
+                if (subsBtn) subsBtn.click(); // close
+                if (subsBtn) subsBtn.click(); // reopen -> 2nd call succeeds with 1 sub
+                setTimeout(function () {
+                  out.calSubRows = document.querySelectorAll('.calendar-sub-row').length;
+                  var delBtn = document.querySelector('.calendar-sub-row button');
+                  if (delBtn) delBtn.click();
+                  setTimeout(function () {
+                    out.calRemoveId = window.__lastCalSubRemove || '';
+                    out.calRemoveErrToast = (document.getElementById('global-toast') || {}).textContent || '';
+                    emit();
+                  }, 180);
+                }, 180);
+              }, 180);
+            }, 200);
+          }, 220);
+        }, 200);
+      }, 220);
+    }, 800);
   }
 });
 </script>
@@ -269,7 +383,7 @@ function buildFixtures() {
   fs.writeFileSync(path.join(FIXTURES, '__fx_mock.js'), MOCK, 'utf8');
 
   const indexHtml = fs.readFileSync(path.join(PROJECT_ROOT, 'src', 'index.html'), 'utf8')
-    .replace('<script src="app.js"></script>', '<script src="__fx_mock.js"></script><script src="app.js"></script>')
+    .replace('<script src="workspace.js"></script>', '<script src="__fx_mock.js"></script><script src="workspace.js"></script>')
     .replace('</body>', `<script>
 window.addEventListener('DOMContentLoaded', function () {
   var m = location.search.match(/page=([a-z]+)/);
@@ -609,6 +723,43 @@ try {
     assert.match(setOff.momentaryStatus, /按住型侦测未运行/);
     assert.ok(!/按住型侦测未运行：按住型侦测未运行/.test(setOff.momentaryStatus), '不应重复拼接同一句：' + setOff.momentaryStatus);
     assert.ok(/is-error|is-warn/.test(setOff.momentaryStatusClass), '实际 class: ' + setOff.momentaryStatusClass);
+  });
+
+  const newUi = probe(runChrome('__fx_main.html', [], '?page=newui'), 'L');
+  t('设置：? 帮助浮层可见且不撑开标题行、Esc 关闭后恢复焦点且完整说明上传/费用/指令发送', () => {
+    assert.strictEqual(newUi.helpTitleVisible, true);
+    assert.strictEqual(newUi.helpPopoverVisible, true);
+    assert.strictEqual(newUi.helpOpened, true);
+    assert.strictEqual(newUi.helpNoPush, true);
+    assert.strictEqual(newUi.helpMovedFocusToCardControl, true);
+    assert.strictEqual(newUi.helpClosedEsc, true);
+    assert.strictEqual(newUi.helpFocusRestored, true);
+    assert.match(newUi.helpText, /发送到已配置的语音识别服务/);
+    assert.match(newUi.helpText, /费用/);
+    assert.match(newUi.helpText, /一并发送指令文本/);
+  });
+  t('工具页：短语与布局控件位于可见工具分类下，试跑按步骤策略传参并逐行标注状态', () => {
+    assert.strictEqual(newUi.toolsControlsVisible, true);
+    assert.strictEqual(newUi.sandboxReqText, '{bad json}');
+    assert.strictEqual(newUi.sandboxReqSteps.length, 2);
+    assert.strictEqual(newUi.sandboxReqSteps[0].action, 'text.clean');
+    assert.strictEqual(newUi.sandboxReqSteps[0].onError, 'continue');
+    assert.strictEqual(newUi.sandboxReqSteps[1].action, 'text.convert.json');
+    assert.strictEqual(newUi.sandboxReqSteps[1].onError, 'stop');
+    const lines = newUi.sandboxOut.split('\n');
+    assert.match(lines[0] || '', /^1\..*失败，已继续/);
+    assert.match(lines[1] || '', /^2\..*失败，已停止/);
+    assert.strictEqual(newUi.snippetSaved?.trigger, ';sig');
+    assert.match(newUi.snippetListText, /;sig/);
+    assert.strictEqual(newUi.layoutCalled, 'ide-browser-60-40');
+    assert.strictEqual(newUi.focusCalls, 1);
+    assert.match(newUi.toolsToast, /专注模式/);
+  });
+  t('日历页：WebCal 订阅列表与退订失败时会向界面反馈错误', () => {
+    assert.match(newUi.calListErrToast, /读取订阅列表失败/);
+    assert.strictEqual(newUi.calSubRows, 1);
+    assert.strictEqual(newUi.calRemoveId, 'sub1');
+    assert.match(newUi.calRemoveErrToast, /退订失败测试/);
   });
 
   console.log('\n== 截图覆盖层渲染断言 ==');

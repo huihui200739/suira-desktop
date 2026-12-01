@@ -249,11 +249,11 @@ button { color: inherit; }
   gap: var(--space-1);
   min-height: 46px;
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--floating-edge);
+  border: 1px solid color-mix(in srgb, var(--floating-edge) 82%, var(--accent-6));
   border-radius: var(--radius-card);
   background: linear-gradient(160deg, var(--floating-light), transparent 70%),
-    color-mix(in srgb, var(--paper-raised) 76%, transparent);
-  box-shadow:var(--overlay-tool-dock-shadow);
+    color-mix(in srgb, var(--paper-raised) 82%, transparent);
+  box-shadow: var(--overlay-tool-dock-shadow), 0 0 0 1px color-mix(in srgb, var(--paper-raised) 35%, transparent) inset;
   backdrop-filter: blur(16px) saturate(1.25);
 }
 .tool-dock[hidden] { display: none; }

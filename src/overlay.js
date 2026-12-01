@@ -481,6 +481,7 @@ function syncToolOptions() {
 }
 
 function setSelection(selection, render = true) {
+  invalidatePrivacyBlur();
   state.selection = selection ? normalizeSelection(selection) : null;
   if (!hasSelection()) state.selection = null;
   if (render) renderSelection();
@@ -488,6 +489,7 @@ function setSelection(selection, render = true) {
 
 function clearSelection() {
   if (editorMode || !hasSelection() || state.drawing) return;
+  invalidatePrivacyBlur();
   dropPendingPointer();
   closeOcrResult();
   colorPopover.hidden = true;
@@ -515,6 +517,7 @@ function clearSelection() {
 
 /** Ctrl+A：把整个屏幕作为「已经完成的选区」，工具栏随之出现 */
 function selectWholeScreen() {
+  invalidatePrivacyBlur();
   hideSnapPreview();
   state.selecting = false;
   state.selectionReady = true;
@@ -1207,19 +1210,31 @@ function deleteSelectedAnnotation() {
   return true;
 }
 
+let selectionRev = 0;
 let privacyBlurBusy = false;
+let privacyBlurToken = 0;
+function invalidatePrivacyBlur() {
+  selectionRev += 1;
+  privacyBlurToken += 1;
+  privacyBlurBusy = false;
+  selectionEl?.classList.remove('is-ocr-scanning');
+}
 async function runPrivacyAutoBlur() {
   if (privacyBlurBusy) return;
-  const sel = state.selection;
+  const sel = state.selection ? { ...state.selection } : null;
   if (!sel || sel.w < 8 || sel.h < 8) { showAction('请先框选区域后再一键脱敏', 'error'); return; }
   if (typeof window.suira?.ocr?.redactBoxes !== 'function') { showAction('离线智能脱敏接口不可用', 'error'); return; }
   const dataUrl = dataUrlOfSelection({ withoutAnnotations: true });
   if (!dataUrl) { showAction('无法读取选区画面', 'error'); return; }
+  const startSeq = showSeq;
+  const startSelRev = selectionRev;
+  const token = ++privacyBlurToken;
   privacyBlurBusy = true;
   selectionEl?.classList.add('is-ocr-scanning');
   showAction('正在离线扫描敏感信息…');
   try {
     const res = await window.suira.ocr.redactBoxes(dataUrl);
+    if (token !== privacyBlurToken || startSeq !== showSeq || startSelRev !== selectionRev || !state.selection) return;
     if (!res?.ok) throw new Error(res?.error || '脱敏扫描失败');
     const matches = Array.isArray(res.matches) ? res.matches : [];
     if (!matches.length) {
@@ -1246,10 +1261,12 @@ async function runPrivacyAutoBlur() {
     const kinds = [...new Set(matches.map(m => m.label))].slice(0, 3).join(' / ');
     showAction(`已自动脱敏 ${matches.length} 处（${kinds}），Ctrl+Z 可撤销`);
   } catch (error) {
-    showAction(error?.message || '智能脱敏失败', 'error');
+    if (token === privacyBlurToken && startSeq === showSeq) showAction(error?.message || '智能脱敏失败', 'error');
   } finally {
-    privacyBlurBusy = false;
-    selectionEl?.classList.remove('is-ocr-scanning');
+    if (token === privacyBlurToken) {
+      privacyBlurBusy = false;
+      selectionEl?.classList.remove('is-ocr-scanning');
+    }
   }
 }
 
@@ -1435,7 +1452,14 @@ function dataUrlOfSelection(options) {
   return dataUrl;
 }
 
+function assertPrivacyBlurReady(actionLabel = '继续操作') {
+  if (!privacyBlurBusy) return true;
+  showAction(`正在智能脱敏扫描，请稍候完成后再${actionLabel}`, 'error');
+  return false;
+}
+
 async function finish(action = 'copy') {
+  if (!assertPrivacyBlurReady('导出')) return;
   if (!textEditor.hidden) confirmText();
   let dataUrl = dataUrlOfSelection();
   if (!dataUrl) {
@@ -1508,6 +1532,7 @@ function layoutOcrResult() {
   ocrResult.classList.toggle('is-stacked', width < 600);
 }
 async function startOcr() {
+  if (!assertPrivacyBlurReady('提字或翻译')) return null;
   if (!textEditor.hidden) confirmText();
   const dataUrl = dataUrlOfSelection();
   if (!dataUrl) { showAction('请先拖拽选择一个区域', 'error'); return null; }
@@ -1546,6 +1571,7 @@ async function startOcr() {
   }
 }
 async function startTranslate() {
+  if (!assertPrivacyBlurReady('翻译')) return;
   if (ocrResult.hidden || !ocrText.value.trim()) {
     const text = await startOcr();
     if (!text?.trim()) return;
@@ -1564,6 +1590,10 @@ async function startTranslate() {
       $('#ocr-configure').hidden = false;
       return;
     }
+    if (!assertPrivacyBlurReady('翻译')) {
+      $('#ocr-status').textContent = '已取消：正在智能脱敏扫描';
+      return;
+    }
     const result = await window.suira.translate.run({ text, source: 'auto', target });
     if (token !== ocrRevision) return;
     if (!result?.ok) throw new Error(result?.error || '翻译失败');
@@ -1577,6 +1607,7 @@ async function startTranslate() {
   }
 }
 async function copyOcrText(translated = false, paste = false) {
+  if (!assertPrivacyBlurReady(paste ? '粘贴' : '复制')) return;
   const text = translated ? translationText.value : ocrText.value;
   if (!text.trim() || (translated && !translationCurrent)) return;
   try {
@@ -1634,6 +1665,7 @@ function beginDrag(event) {
   // 重新开始一次框选：旧选区和工具栏立刻消失，回到「拖动中」
   state.mode = 'select';
   state.selecting = true;
+  invalidatePrivacyBlur();
   state.selectionReady = false;
   state.selection = null;
   if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; }
@@ -1719,6 +1751,7 @@ function startAnnotation(event, p) {
 
 function updateMove(p) {
   if (!state.drawing || state.drawing.type !== 'move') return;
+  invalidatePrivacyBlur();
   const d = state.drawing;
   const dx = p.x - d.start.x;
   const dy = p.y - d.start.y;
@@ -1971,6 +2004,7 @@ function setupEvents() {
       state.selecting = false;
       const dragDist = Math.hypot(p.x - startPt.x, p.y - startPt.y);
       if (!wasDragged && dragDist < 4 && snapCandidate && snapCandidate.w >= 4 && snapCandidate.h >= 4) {
+        invalidatePrivacyBlur();
         state.selection = normalizeSelection(snapCandidate);
       }
       if (state.selection && state.selection.w >= 4 && state.selection.h >= 4) {
@@ -2108,6 +2142,7 @@ function setupEvents() {
   $('#ocr-translation-copy').addEventListener('click', () => copyOcrText(true));
   $('#ocr-translation-paste').addEventListener('click', () => copyOcrText(true, true));
   $('#ocr-result-shelf').addEventListener('click', async () => {
+    if (!assertPrivacyBlurReady('加入任务匣')) return;
     const text = ocrText.value.trim();
     if (!text) { showAction('没有可加入的文字', 'error'); return; }
     try {
@@ -2337,7 +2372,10 @@ function setupEvents() {
       };
       scaleList(state.annotations);
       for (const snap of [...state.undoStack, ...state.redoStack]) if (Array.isArray(snap?.annotations)) scaleList(snap.annotations);
-      if(state.selection){state.selection.x*=sx;state.selection.y*=sy;state.selection.w*=sx;state.selection.h*=sy;}
+      if (state.selection) {
+        invalidatePrivacyBlur();
+        state.selection.x *= sx; state.selection.y *= sy; state.selection.w *= sx; state.selection.h *= sy;
+      }
       state.scaleX=state.image.width/metrics.width;state.scaleY=state.image.height/metrics.height;
       state.drawing=null;state.selecting=false;
     }
@@ -2350,6 +2388,7 @@ function setupEvents() {
     releaseBlurCache();
     resizeCanvases();
     if (state.selection) {
+      invalidatePrivacyBlur();
       const minimum=editorMode?1:2;
       state.selection = {
         x: clamp(state.selection.x, 0, metrics.width - minimum),
@@ -2402,6 +2441,7 @@ function releaseImage() {
  * 清掉上一轮的选区、标注、面板与画面，否则会带着旧内容出现。
  */
 function resetOverlay() {
+  invalidatePrivacyBlur();
   delete root.dataset.intent;
   dockMetrics.width = dockMetrics.height = 0;
   showSeq += 1;
@@ -2518,6 +2558,7 @@ function releaseOverlay() {
   state.toastTimer = null;
   setMagnifierVisible(false);
   magnifierBox = null;
+  invalidatePrivacyBlur();
   showSeq += 1; // 作废还在进行中的 loadCapture
   state.payload = null;
   state.rawTiles = null;

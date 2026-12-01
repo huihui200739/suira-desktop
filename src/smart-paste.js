@@ -5,21 +5,93 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root && typeof root === 'object') root.SuiraSmartPaste = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
-  const TRACKING_PARAMS = new Set([
+  const GLOBAL_TRACKING_PARAMS = new Set([
     'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'utm_name',
     'fbclid', 'gclid', 'dclid', 'msclkid', 'yclid', 'mc_cid', 'mc_eid',
     'spm', 'spm_id_from', 'vd_source', 'share_source', 'share_medium', 'share_plat',
     'share_session_id', 'share_tag', 'share_from', 'from_spmid', 'buvid', 'mid',
     'xsec_token', 'xsec_source', 'xhsshare', 'appuid', 'apptime', 'igshid', 'si',
-    'ref', 'ref_src', 'ref_url', 's', 't', 'feature', '_hsenc', '_hsmi', 'mkt_tok'
+    'ref_src', 'ref_url', 'feature', '_hsenc', '_hsmi', 'mkt_tok'
   ]);
+
+  // Ambiguous short parameters only stripped on specific platforms where they are trackers
+  const HOST_TRACKING_PARAMS = [
+    { host: /(^|\.)(twitter\.com|x\.com)$/i, params: new Set(['s', 't', 'ref']) },
+    { host: /(^|\.)(bilibili\.com|b23\.tv)$/i, params: new Set(['p_from', 'share_copy_link']) },
+    { host: /(^|\.)(amazon\.[a-z.]+)$/i, params: new Set(['ref', 'ref_', 'tag']) }
+  ];
+
+  const MAX_PREVIEW_CHARS = 12000;
+  const MAX_PREVIEW_DEPTH = 10;
+
+  function trimUnbalancedTrailingPunct(urlStr) {
+    let s = urlStr;
+    const pairs = { ')': '(', ']': '[', '}': '{' };
+    while (s.length > 0) {
+      const last = s[s.length - 1];
+      if (/[.,;!?]/.test(last)) {
+        s = s.slice(0, -1);
+        continue;
+      }
+      if (pairs[last]) {
+        const open = pairs[last];
+        let opens = 0;
+        let closes = 0;
+        for (let i = 0; i < s.length; i++) {
+          if (s[i] === open) opens++;
+          else if (s[i] === last) closes++;
+        }
+        if (closes > opens) {
+          s = s.slice(0, -1);
+          continue;
+        }
+      }
+      break;
+    }
+    return s;
+  }
+
+  function shouldStripParam(host, key) {
+    const lower = key.toLowerCase();
+    if (lower.startsWith('utm_') || GLOBAL_TRACKING_PARAMS.has(lower)) return true;
+    for (const rule of HOST_TRACKING_PARAMS) {
+      if (rule.host.test(host) && rule.params.has(lower)) return true;
+    }
+    return false;
+  }
+
+  function filterQueryPreserveEncoding(rawSearch, host) {
+    if (!rawSearch || rawSearch === '?') return { search: '', removed: [] };
+    const body = rawSearch.slice(1);
+    const segments = body.split('&');
+    const kept = [];
+    const removed = [];
+    for (const seg of segments) {
+      if (!seg) continue;
+      const eq = seg.indexOf('=');
+      const rawKey = eq >= 0 ? seg.slice(0, eq) : seg;
+      let decodedKey = rawKey;
+      try { decodedKey = decodeURIComponent(rawKey.replace(/\+/g, ' ')); } catch {}
+      if (shouldStripParam(host, decodedKey)) {
+        removed.push(decodedKey);
+      } else {
+        kept.push(seg);
+      }
+    }
+    return { search: kept.length ? '?' + kept.join('&') : '', removed };
+  }
 
   function purifyUrl(rawText) {
     const text = String(rawText || '').trim();
     if (!text || text.length > 4096) return null;
-    const urlMatch = text.match(/https?:\/\/[^\s<>"'\u3000-\u303f\uff00-\uff65]+/i);
+
+    // Share the same URL boundary extraction for both bare URLs and share text
+    // (stripping trailing CJK punctuation, curly quotes & ellipsis before balanced-paren trimming).
+    const urlMatch = text.match(/https?:\/\/[^\s<>"'\u2018\u2019\u201c\u201d\u2026\u3000-\u303f\uff00-\uff65]+/i);
     if (!urlMatch) return null;
-    const rawUrl = urlMatch[0].replace(/[.,;!?)\]}]+$/g, '');
+    const rawUrl = trimUnbalancedTrailingPunct(urlMatch[0]);
+    const hadShareWrapper = text !== rawUrl;
+
     let parsed;
     try {
       parsed = new URL(rawUrl);
@@ -27,16 +99,17 @@
       return null;
     }
     if (!['http:', 'https:'].includes(parsed.protocol)) return null;
-    const removedParams = [];
-    for (const key of [...parsed.searchParams.keys()]) {
-      const lower = key.toLowerCase();
-      if (lower.startsWith('utm_') || TRACKING_PARAMS.has(lower)) {
-        parsed.searchParams.delete(key);
-        removedParams.push(key);
-      }
+
+    const { search: newSearch, removed: removedParams } = filterQueryPreserveEncoding(parsed.search, parsed.hostname);
+    let cleanUrl = rawUrl;
+    if (removedParams.length > 0) {
+      const qIdx = rawUrl.indexOf('?');
+      const hIdx = rawUrl.indexOf('#');
+      const base = qIdx >= 0 ? rawUrl.slice(0, qIdx) : (hIdx >= 0 ? rawUrl.slice(0, hIdx) : rawUrl);
+      const hash = hIdx >= 0 ? rawUrl.slice(hIdx) : '';
+      cleanUrl = `${base}${newSearch}${hash}`;
     }
-    const cleanUrl = parsed.toString();
-    const hadShareWrapper = text !== rawUrl;
+
     const dirty = removedParams.length > 0 || hadShareWrapper;
     return {
       dirty,
@@ -59,8 +132,63 @@
     return new TextDecoder('utf-8').decode(bytes);
   }
 
+  function formatDateTime(date) {
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
+  function boundedFormatJson(value, maxDepth = MAX_PREVIEW_DEPTH, maxChars = MAX_PREVIEW_CHARS) {
+    let budget = maxChars;
+    let truncated = false;
+
+    function prune(node, depth) {
+      if (budget <= 0) { truncated = true; return '…'; }
+      if (node === null || typeof node !== 'object') {
+        const s = typeof node === 'string' && node.length > 400 ? node.slice(0, 400) + '…' : node;
+        budget -= String(s).length + 4;
+        return s;
+      }
+      if (depth >= maxDepth) {
+        truncated = true;
+        return Array.isArray(node) ? `[… ${node.length} 项]` : `{… ${Object.keys(node).length} 键}`;
+      }
+      if (Array.isArray(node)) {
+        const out = [];
+        const limit = Math.min(node.length, 60);
+        for (let i = 0; i < limit; i++) {
+          if (budget <= 0) { truncated = true; out.push(`… 其余 ${node.length - i} 项`); break; }
+          out.push(prune(node[i], depth + 1));
+        }
+        if (node.length > limit) { truncated = true; out.push(`… 其余 ${node.length - limit} 项`); }
+        return out;
+      }
+      const keys = Object.keys(node);
+      const out = Object.create(null);
+      const limit = Math.min(keys.length, 60);
+      for (let i = 0; i < limit; i++) {
+        if (budget <= 0) { truncated = true; out['…'] = `其余 ${keys.length - i} 键`; break; }
+        const k = keys[i];
+        budget -= k.length + 6;
+        Object.defineProperty(out, k, { value: prune(node[k], depth + 1), enumerable: true, configurable: true, writable: true });
+      }
+      if (keys.length > limit) { truncated = true; out['…'] = `其余 ${keys.length - limit} 键`; }
+      return out;
+    }
+
+    const pruned = prune(value, 0);
+    let formatted = JSON.stringify(pruned, null, 2);
+    if (formatted.length > maxChars) {
+      formatted = formatted.slice(0, maxChars) + '\n…';
+    } else if (truncated && !formatted.includes('…')) {
+      formatted += '\n…';
+    }
+    return formatted;
+  }
+
   function inspectJwt(text) {
     if (!/^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/.test(text)) return null;
+    if (text.length > 16384) return null;
     const [h, p] = text.split('.');
     try {
       const header = JSON.parse(decodeBase64Url(h));
@@ -70,30 +198,29 @@
       let expLabel = '';
       if (Number.isFinite(exp) && exp > 0) {
         const expMs = exp * 1000;
-        expLabel = expMs < Date.now() ? '已过期' : `有效至 ${formatDateTime(new Date(expMs))}`;
+        const expDate = new Date(expMs);
+        if (!Number.isNaN(expDate.getTime())) {
+          const formatted = formatDateTime(expDate);
+          expLabel = expMs < Date.now() ? '已过期' : (formatted ? `有效至 ${formatted}` : '');
+        }
       }
       const summary = [header.alg ? `JWT ${header.alg}` : 'JWT', payload.sub ? `sub=${payload.sub}` : '', expLabel].filter(Boolean).join(' · ');
       return {
         type: 'jwt',
         badge: 'JWT',
         summary,
-        decoded: JSON.stringify({ header, payload }, null, 2)
+        decoded: boundedFormatJson({ header, payload })
       };
     } catch {
       return null;
     }
   }
 
-  function formatDateTime(date) {
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-  }
-
   function inspectTimestamp(text) {
     if (!/^\d{10}$|^\d{13}$/.test(text)) return null;
     const num = Number(text);
     const ms = text.length === 10 ? num * 1000 : num;
-    if (ms < 946684800000 || ms > 4102444800000) return null; // 2000 ~ 2100
+    if (ms < 946684800000 || ms > 4102444800000) return null;
     const dt = new Date(ms);
     if (Number.isNaN(dt.getTime())) return null;
     const local = formatDateTime(dt);
@@ -110,7 +237,7 @@
     if (parts.length !== 5) return null;
     const fieldRe = /^(\*|\d+(-\d+)?(,\d+(-\d+)?)*)(\/\d+)?$/;
     if (!parts.every(p => fieldRe.test(p))) return null;
-    if (parts.every(p => /^\d+$/.test(p))) return null; // avoid matching 5 plain numbers
+    if (parts.every(p => /^\d+$/.test(p))) return null;
     const [min, hour, dom, mon, dow] = parts;
     let desc = '';
     if (min.startsWith('*/') && hour === '*' && dom === '*' && mon === '*' && dow === '*') {
@@ -155,7 +282,7 @@
         type: 'json',
         badge: 'JSON',
         summary,
-        decoded: JSON.stringify(parsed, null, 2)
+        decoded: boundedFormatJson(parsed)
       };
     } catch {
       return null;
@@ -192,7 +319,7 @@
         type: 'code',
         badge: `代码 · ${lines.length} 行`,
         summary: `${lines.length} 行代码片段`,
-        decoded: text
+        decoded: text.slice(0, MAX_PREVIEW_CHARS)
       };
     }
     return null;
@@ -247,6 +374,7 @@
   return {
     purifyUrl,
     inspectContent,
+    boundedFormatJson,
     PasteStack
   };
 });

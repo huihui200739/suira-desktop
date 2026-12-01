@@ -35,4 +35,5 @@ for(const name of [...packages].sort()){
  if(file)licenses.push('=== '+name+' ===\n'+fs.readFileSync(path.join(directory,file),'utf8'));
 }
 fs.writeFileSync(path.join(out,'document-editor-LICENSES.txt'),licenses.join('\n\n')+'\n');
+require('./build-modules');
 console.log('Prepared local Markdown/document editor assets and licenses');

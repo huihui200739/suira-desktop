@@ -22,20 +22,20 @@
     --line-glass: var(--t3-line);
     --graphite: var(--t3-ink);
 
-    /* The preload sets the foundation scale inline. In this workspace preset,
-       legacy components that consume the scale directly need the same neutral accent. */
-    --accent-1: var(--t3-card) !important;
-    --accent-2: var(--t3-rail) !important;
-    --accent-3: var(--t3-wash) !important;
-    --accent-4: var(--t3-line) !important;
-    --accent-5: var(--t3-strong-line) !important;
-    --accent-6: var(--t3-strong-line) !important;
-    --accent-7: var(--t3-muted) !important;
-    --accent-8: var(--t3-secondary) !important;
-    --accent-9: var(--t3-accent) !important;
-    --accent-10: var(--t3-press) !important;
-    --accent-11: var(--t3-secondary) !important;
-    --accent-12: var(--t3-ink) !important;
+    /* Neutral Mist accent scale: theme-preload skips inline --accent-1..12 on Mist
+       workbench/tool windows so this stylesheet owns the scale with zero !important. */
+    --accent-1: var(--t3-card);
+    --accent-2: var(--t3-rail);
+    --accent-3: var(--t3-wash);
+    --accent-4: var(--t3-line);
+    --accent-5: var(--t3-strong-line);
+    --accent-6: var(--t3-strong-line);
+    --accent-7: var(--t3-muted);
+    --accent-8: var(--t3-secondary);
+    --accent-9: var(--t3-accent);
+    --accent-10: var(--t3-press);
+    --accent-11: var(--t3-secondary);
+    --accent-12: var(--t3-ink);
     accent-color: var(--t3-accent);
     --accent: var(--t3-accent);
     --accent-deep: var(--t3-accent-ink);

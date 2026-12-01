@@ -123,16 +123,18 @@
     const meta = raw.meta && typeof raw.meta === 'object' ? raw.meta : {};
     const tags = window.SuiraClipboardColor?.sanitizeTags?.(meta.tags) || [];
     const text = typeof raw.text === 'string' ? raw.text : '';
+    const filePath = typeof raw.filePath === 'string' ? raw.filePath : '';
     const color = kind === 'text' ? (window.SuiraClipboardColor?.parseColor?.(text) || null) : null;
-    const smart = !color && (kind === 'text' || kind === 'link') && text
-      ? (window.SuiraSmartPaste?.inspectContent?.(text) || null)
+    const smart = !color && (kind === 'text' || kind === 'link' || kind === 'files')
+      ? (window.SuiraSmartCard?.describeItem?.({ kind, text, title: raw.title, filePath, meta })
+        || window.SuiraSmartPaste?.inspectContent?.(text) || null)
       : null;
     return {
       id: rawId || `item-${index}`,
       kind,
       title: typeof raw.title === 'string' ? raw.title : '',
       text,
-      filePath: typeof raw.filePath === 'string' ? raw.filePath : '',
+      filePath,
       thumbnail: typeof raw.thumbnail === 'string' ? raw.thumbnail : '',
       appName: source && typeof source.appName === 'string' ? source.appName : '',
       sourceType: source?.type || '',
@@ -825,17 +827,17 @@
   }
 
   async function submitSelected({ plainText = false } = {}) {
-    if (state.committing || state.imageActionBusy || state.loading || state.batchMode) return;
+    if (state.committing || state.imageActionBusy || state.loading || state.batchMode) return false;
     const item = state.items[state.selected];
-    if (!item) return;
+    if (!item) return false;
     if (plainText && item.kind === 'image') {
       showNotice('图片不支持纯文本粘贴', true);
-      return;
+      return false;
     }
     const api = state.returnApi;
     if (!api) {
       showNotice('当前版本不支持复制并返回', true);
-      return;
+      return false;
     }
     state.committing = true;
     syncSelection();
@@ -846,13 +848,16 @@
       const result = await api.commit(payload);
       if (!result?.ok || !result.copied) {
         showNotice(result?.error || result?.message || '复制失败', true);
+        return false;
       } else if (result.keptOpen && !result.pasted) {
         showNotice(result.message || (plainText ? '已复制纯文本，请按 Ctrl+V 粘贴' : '已复制，请按 Ctrl+V 粘贴'), false, Boolean(result.copied));
       } else if (plainText && result.copied && !result.pasted) {
         showNotice(result.message || '已复制纯文本，切回目标后粘贴', false, true);
       }
+      return true;
     } catch (error) {
       showNotice(errorText(error, '复制失败'), true);
+      return false;
     } finally {
       state.committing = false;
       syncSelection();
@@ -1272,6 +1277,8 @@
   function onWheel(event) {
     const track = $('#bar-track');
     if (!track) return;
+    // 双栏模式左侧为纵向列表，保留原生纵向滚动，不转为横向位移。
+    if (state.viewMode === 'split') return;
     const deltaX = Number(event.deltaX) || 0;
     const deltaY = Number(event.deltaY) || 0;
     if (!deltaX && !deltaY) return;
@@ -1338,13 +1345,22 @@
   }
 
   async function popPasteStack() {
-    const next = state.pasteStack?.shift();
+    const next = state.pasteStack?.peek();
     if (!next) { showNotice('粘贴栈已空'); updateStackUi(); return; }
     const idx = state.items.findIndex(entry => entry.id === next.id);
-    if (idx >= 0) state.selected = idx;
+    if (idx < 0) {
+      showNotice('队头条目不在当前列表中，请清除筛选后重试', true);
+      updateStackUi();
+      return;
+    }
+    state.selected = idx;
     renderCards();
-    updateStackUi();
-    await submitSelected({ plainText: false });
+    const ok = await submitSelected({ plainText: false });
+    if (ok !== false) {
+      state.pasteStack.remove(next.id);
+      renderCards();
+      updateStackUi();
+    }
   }
 
   function onTrackClick(event) {

@@ -784,6 +784,23 @@ function openPreview(itemId) {
   const body = $('#preview-body');
   body.replaceChildren();
   body.classList.remove('is-pixel-mode');
+  if (window.SuiraSmartCard?.describeItem && window.SuiraSmartCard?.buildMetaNode) {
+    const desc = window.SuiraSmartCard.describeItem(item);
+    const metaNode = window.SuiraSmartCard.buildMetaNode(desc, {
+      onCopy: async (val, label) => {
+        try {
+          const added = await window.suira.content.addText({ text: val, title: label || '智能复制', source: 'derived' });
+          if (!added?.ok || !added.item?.id) throw new Error(added?.error || '保存复制内容失败');
+          const committed = await window.suira.returnTo.commit({ itemId: added.item.id, intent: 'copy-only' });
+          if (!committed?.ok || !committed?.copied) throw new Error(committed?.error || committed?.message || '写入剪贴板失败');
+          showGlobalToast(`已复制 ${label || ''}`.trim(), 'success');
+        } catch (err) {
+          showGlobalToast(err.message || '复制失败', 'error');
+        }
+      }
+    });
+    if (metaNode) body.appendChild(metaNode);
+  }
   const pixels=$('#preview-pixels');
   pixels.hidden=item.kind!=='image';pixels.disabled=!item.filePath;
   pixels.textContent=item.filePath?'原始像素':'缩略图';pixels.setAttribute('aria-pressed','false');
@@ -931,6 +948,7 @@ async function refreshSettings() {
   $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;$('#setting-selection-exclusions').value=(settings.selectionExcludedApps||[]).join('\n');
   $('#setting-global-shortcuts').checked=settings.globalShortcutsEnabled===true;
   if($('#setting-alt-hold-peek'))$('#setting-alt-hold-peek').checked=settings.altHoldPeek!==false;
+  if($('#setting-snippet-expander'))$('#setting-snippet-expander').checked=settings.snippetExpanderEnabled===true;
   applyTranslateSettings(settings);
   await refreshShortcuts();
 }
@@ -960,6 +978,36 @@ function bindSettings() {
   $('#setting-alt-hold-peek')?.addEventListener('change', async event => {
     const result = await window.suira.settings.update({ altHoldPeek: event.target.checked });
     if (!result?.ok) { event.target.checked = !event.target.checked; showGlobalToast(result?.error || '设置失败', 'error'); }
+  });
+  $('#setting-snippet-expander')?.addEventListener('change', async event => {
+    try {
+      const result = await window.suira.settings.update({ snippetExpanderEnabled: event.target.checked });
+      if (!result?.ok) throw new Error(result?.error || '设置失败');
+      showGlobalToast(event.target.checked ? '已开启全局输入短语展开' : '已关闭全局输入短语展开', 'success');
+    } catch (error) {
+      event.target.checked = !event.target.checked;
+      showGlobalToast(error.message || '设置失败', 'error');
+    }
+  });
+  $$('[data-workspace-layout]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await window.suira.windowSnap?.layout?.(btn.dataset.workspaceLayout);
+        if (!res?.ok) throw new Error(res?.error || '排布窗口失败');
+        showGlobalToast(`已排布 ${res.arranged} 个窗口`, 'success');
+      } catch (error) {
+        showGlobalToast(error.message || '排布窗口失败', 'error');
+      }
+    });
+  });
+  $('#window-focus-mode-btn')?.addEventListener('click', async () => {
+    try {
+      const res = await window.suira.windowSnap?.focusMode?.();
+      if (!res?.ok) throw new Error(res?.error || '切换专注模式失败');
+      showGlobalToast(res.active ? `已开启专注模式（最小化 ${res.minimized} 个干扰窗口）` : `已退出专注模式（恢复 ${res.restored} 个窗口）`, 'success');
+    } catch (error) {
+      showGlobalToast(error.message || '切换专注模式失败', 'error');
+    }
   });
   $('#setting-global-shortcuts').addEventListener('change', async event => {
     const input=event.target, enabled=input.checked;
@@ -1065,13 +1113,14 @@ function bindTranslateSettings() {
       const firstModel = svc.models[0] || '';
       const dl = $('#translate-models');
       if (dl) dl.replaceChildren(...svc.models.map(m => new Option(m, m)));
-      await window.suira.settings.update({
+      const saved = await window.suira.settings.update({
         translateProvider: 'openai',
         translateBaseUrl: svc.baseUrl,
         translateModel: firstModel,
         translateApiKey: 'ollama-local'
       });
-      applyTranslateSettings(await window.suira.settings.get());
+      if (!saved?.ok) throw new Error(saved?.error || '保存本地模型配置失败');
+      applyTranslateSettings(saved.settings || await window.suira.settings.get());
       status.className = 'setting-hint is-ok';
       status.textContent = `已接入 ${svc.label}（发现 ${svc.models.length} 个模型${firstModel ? '，已选 ' + firstModel : ''}）`;
       showGlobalToast(`已一键接入 ${svc.label}`, 'success');
@@ -1128,16 +1177,26 @@ function bindTranslateSettings() {
       copyBtn.className = 'quiet-btn';
       copyBtn.textContent = `${item.trigger} · 展开复制`;
       copyBtn.onclick = async () => {
-        const res = await window.suira.snippets.expand(item.id);
-        if (res?.ok) showGlobalToast(`已展开「${item.trigger}」并复制`, 'success');
+        try {
+          const res = await window.suira.snippets.expand(item.id);
+          if (!res?.ok) throw new Error(res?.error || '展开短语失败');
+          showGlobalToast(`已展开「${item.trigger}」并复制`, 'success');
+        } catch (error) {
+          showGlobalToast(error.message || '展开短语失败', 'error');
+        }
       };
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'quiet-btn';
       delBtn.textContent = '删除';
       delBtn.onclick = async () => {
-        const res = await window.suira.snippets.remove(item.id);
-        if (res?.ok) renderSnippets(res.snippets);
+        try {
+          const res = await window.suira.snippets.remove(item.id);
+          if (!res?.ok) throw new Error(res?.error || '删除短语失败');
+          renderSnippets(res.snippets);
+        } catch (error) {
+          showGlobalToast(error.message || '删除短语失败', 'error');
+        }
       };
       const preview = document.createElement('span');
       preview.className = 'snippet-preview';
@@ -1148,26 +1207,41 @@ function bindTranslateSettings() {
   };
   window.suira.snippets?.list?.().then(renderSnippets).catch(() => {});
   $('#snippet-save-btn')?.addEventListener('click', async () => {
-    const trigger = $('#snippet-trigger')?.value || '';
-    const body = $('#snippet-body')?.value || '';
-    const res = await window.suira.snippets?.save?.({ trigger, body });
-    if (!res?.ok) { showGlobalToast(res?.error || '保存短语失败', 'error'); return; }
-    $('#snippet-trigger').value = '';
-    $('#snippet-body').value = '';
-    renderSnippets(res.snippets);
-    showGlobalToast('快捷短语已保存', 'success');
+    try {
+      const trigger = $('#snippet-trigger')?.value || '';
+      const body = $('#snippet-body')?.value || '';
+      const res = await window.suira.snippets?.save?.({ trigger, body });
+      if (!res?.ok) { showGlobalToast(res?.error || '保存短语失败', 'error'); return; }
+      $('#snippet-trigger').value = '';
+      $('#snippet-body').value = '';
+      renderSnippets(res.snippets);
+      showGlobalToast('快捷短语已保存', 'success');
+    } catch (error) {
+      showGlobalToast(error.message || '保存短语失败', 'error');
+    }
   });
   $('#recorder-open-btn')?.addEventListener('click', async () => {
-    const res = await window.suira.recorder?.open?.();
-    if (!res?.ok) showGlobalToast(res?.error || '无法打开录屏窗口', 'error');
+    try {
+      const res = await window.suira.recorder?.open?.();
+      if (!res?.ok) showGlobalToast(res?.error || '无法打开录屏窗口', 'error');
+    } catch (error) {
+      showGlobalToast(error.message || '无法打开录屏窗口', 'error');
+    }
   });
   $('#script-run-btn')?.addEventListener('click', async () => {
-    const picked = await window.suira.scripts?.pick?.();
-    if (!picked?.ok) return;
-    showGlobalToast(`正在运行 ${picked.name}…`);
-    const res = await window.suira.scripts.run(picked.filePath);
-    if (res?.ok) showGlobalToast(res.stdout ? `脚本完成，输出已复制（${res.stdout.length} 字）` : '脚本已执行完成', 'success');
-    else showGlobalToast(res?.error || '脚本执行失败', 'error');
+    try {
+      const picked = await window.suira.scripts?.pick?.();
+      if (!picked?.ok) {
+        if (!picked?.canceled) showGlobalToast(picked?.error || '选择脚本失败', 'error');
+        return;
+      }
+      showGlobalToast(`正在运行 ${picked.name}…`);
+      const res = await window.suira.scripts.run(picked.filePath);
+      if (res?.ok) showGlobalToast(res.stdout ? `脚本完成，输出已复制（${res.stdout.length} 字）` : '脚本已执行完成', 'success');
+      else showGlobalToast(res?.error || '脚本执行失败', 'error');
+    } catch (error) {
+      showGlobalToast(error.message || '脚本执行失败', 'error');
+    }
   });
   $('#setting-voice-open').addEventListener('click', async () => {
     try {
@@ -1842,7 +1916,21 @@ function installEvents() {
       if (event.key === 'Escape') closeModal();
       return;
     }
+    if (event.key === 'Escape') {
+      const openHelp = document.querySelector('.setting-help-inline[open]');
+      if (openHelp) {
+        event.preventDefault();
+        openHelp.open = false;
+        openHelp.querySelector('summary')?.focus();
+        return;
+      }
+    }
     if (event.key === 'Escape' && event.target?.matches?.('input, textarea')) event.target.blur();
+  });
+  document.addEventListener('click', (event) => {
+    document.querySelectorAll('.setting-help-inline[open]').forEach((el) => {
+      if (!el.contains(event.target)) el.open = false;
+    });
   });
 
   window.suira.content.onChanged(() => {

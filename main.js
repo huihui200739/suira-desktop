@@ -89,7 +89,10 @@ const { parseIcs, findNextUpcomingEvent } = require('./lib/ics-parser');
 const { LanTransferServer } = require('./lib/lan-transfer');
 const { detectLocalLlm } = require('./lib/local-llm-detect');
 const { detectContextScene } = require('./lib/context-row');
-const { expandSnippet, cleanSnippet, runScriptCommand, snapForegroundWindow } = require('./lib/snippets-scripts');
+const { expandSnippet, cleanSnippet, runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode } = require('./lib/snippets-scripts');
+const { SnippetExpanderService } = require('./lib/snippet-expander');
+const { registerRecorderIpc } = require('./lib/recorder-ipc');
+const calendarSync = require('./lib/calendar-sync');
 const { createAppLauncher } = require('./lib/app-launcher');
 const { createAppIconLoader, extractResourceBatch } = require('./lib/app-icons');
 const { createIconDiskCache } = require('./lib/icon-disk-cache');
@@ -312,10 +315,11 @@ async function runTranslation(text, overrides = {}) {
   const config=translateConfig(overrides);
   const requestedModel=config.model;
   if(config.provider==='openai'&&/\s/.test(config.model)){
-    const result=await translateLib.listModels(config,electron.net.fetch);
+    const result=await translateLib.listModels(config,electron.net.fetch,{signal:overrides?.signal});
+    if(result.cancelled)return result;
     if(result.ok)config.model=translateLib.matchModel(config.model,result.models);
   }
-  const result=await translateLib.translateText({ config, text,fetchImpl:electron.net.fetch });
+  const result=await translateLib.translateText({ config, text, fetchImpl:electron.net.fetch, signal: overrides?.signal });
   if(result.ok&&config.model!==requestedModel&&translateConfig().model===requestedModel){await store.updateSettings({translateModel:config.model});broadcast('settings:changed',publicSettings());}
   return result;
 }
@@ -407,7 +411,7 @@ async function commitPanelConfiguration(bindings, requested = {}, options = {}) 
   if (!result.ok) return result;
   const settingsPatch = Object.fromEntries(Object.entries(patch).filter(([name])=>SHORTCUT_SETTING_KEYS[name]).map(([name, value]) => [SHORTCUT_SETTING_KEYS[name], value]));
   if (options.momentary !== undefined) settingsPatch.shortcutMomentary = options.momentary;
-  try { await store.setPanelConfiguration(bindings, settingsPatch); }
+  try { await store.setPanelConfiguration(bindings, settingsPatch, store.data.panelShortcutVersion, options.recipes || null, options.extraSettings || null); }
   catch (error) {
     shortcutManager.restoreSnapshot(snapshot, { notify: false });
     publishShortcutStatus();
@@ -1152,7 +1156,7 @@ function primeQuickFrame(win){
   });
   return win.__frameReady;
 }
-async function showQuickPanel() {
+async function showQuickPanel({ focus = true } = {}) {
   if (!quickWindow || quickWindow.isDestroyed()) createQuickWindow();
   const win=quickWindow,revision=++quickShowRevision;win.__showRequested=true;
   try {
@@ -1161,7 +1165,7 @@ async function showQuickPanel() {
     let snapshot=panelNative.foreground({ withFocus: true });
     if(!snapshot)snapshot=await Promise.race([queryForeground(),new Promise(resolve=>setTimeout(()=>resolve(null),100))]);
     await rememberReturnTarget('panel',snapshot);quickInvocationTarget=clipboardTarget(snapshot,process.pid);if(quickInvocationTarget&&snapshot?.focusHwnd)quickInvocationTarget.focusHwnd=snapshot.focusHwnd;returnTarget=quickInvocationTarget;panelSelection=null;
-    if(store?.getSettings().selectionEnabled&&snapshot&&Number(snapshot.pid)!==process.pid&&foregroundProbe.isReady()){
+    if(focus&&store?.getSettings().selectionEnabled&&snapshot&&Number(snapshot.pid)!==process.pid&&foregroundProbe.isReady()){
       const identified=await foregroundProbe.query(snapshot.hwnd);
       if(identified&&revision===quickShowRevision){
         if(store.getSettings().recordClipboard)await pollClipboard();
@@ -1176,8 +1180,12 @@ async function showQuickPanel() {
     await new Promise(resolve=>setImmediate(resolve));
     if(revision!==quickShowRevision||win.isDestroyed())return;
     const wasVisible=win.isVisible();
-    if(!wasVisible){positionQuickPanel(win, undefined, { skipClip: true });win.show();}
-    win.focus();
+    if(!wasVisible){
+      positionQuickPanel(win, undefined, { skipClip: true });
+      if(focus)win.show();
+      else win.showInactive();
+    }
+    if(focus)win.focus();
     if(!wasVisible)win.webContents.send('quick:shown');
     win.webContents.send('quick:selection',panelSelection?{...panelSelection,returnTarget:undefined}:null);
   }catch(error){if(!win.isDestroyed())console.warn('面板显示失败:',error.message);}
@@ -1891,21 +1899,26 @@ function dismissAltPeek() {
   hideQuickPanel();
 }
 
+let altPeekGen = 0;
 async function setupAltPeekProbe() {
+  const gen = ++altPeekGen;
   clearTimeout(altPeekTimer);
   altPeekTimer = null;
   if (altPeekProbe) {
-    await altPeekProbe.stop();
+    const prev = altPeekProbe;
     altPeekProbe = null;
+    await prev.stop();
   }
+  if (gen !== altPeekGen) return { ok: true, watching: false };
   dismissAltPeek();
   const enabled = globalShortcutsEnabled() && store?.getSettings().altHoldPeek !== false && !shortcutCaptureActive;
   if (!enabled || process.platform !== 'win32') return { ok: true, watching: false };
   const keyWatchHost = await nativeHost('key-watch-host');
+  if (gen !== altPeekGen) return { ok: true, watching: false };
   if (!globalShortcutsEnabled() || store?.getSettings().altHoldPeek === false || shortcutCaptureActive) {
     return { ok: true, watching: false };
   }
-  altPeekProbe = new KeyWatchProbe({
+  const probe = new KeyWatchProbe({
     vkCodes: ALT_PEEK_VK_CODES,
     excludeVkCodes: ALT_PEEK_EXCLUDE_VK_CODES,
     pollMs: 30,
@@ -1917,11 +1930,11 @@ async function setupAltPeekProbe() {
       if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) return;
       altPeekTimer = setTimeout(async () => {
         altPeekTimer = null;
-        if (!altPeekProbe?._down) return;
+        if (altPeekProbe !== probe || !probe._down) return;
         if (captureBusy || longCapture || longCaptureStarting) return;
         if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) return;
         altPeekOpened = true;
-        await showQuickPanel();
+        await showQuickPanel({ focus: false });
         if (altPeekOpened && quickWindow && !quickWindow.isDestroyed()) {
           quickWindow.webContents.send('quick:peek', true);
         }
@@ -1931,7 +1944,13 @@ async function setupAltPeekProbe() {
     onError: () => reportDiagnostic('warn', 'alt-peek-helper'),
     onDiagnostic: (event, error) => reportDiagnostic('warn', event, error)
   });
-  return altPeekProbe.start();
+  altPeekProbe = probe;
+  const started = await probe.start();
+  if (gen !== altPeekGen) {
+    await probe.stop();
+    return { ok: true, watching: false };
+  }
+  return started;
 }
 
 /**
@@ -3373,8 +3392,18 @@ const voice = createVoiceWindow({
   showSettings: () => showMain('settings:voice'),
   writeClipboardText,
   readClipboardText,
-  runVoiceAi: (mode, text) => require('./lib/ai-actions').runAi({ mode, text, config: translateConfig(), fetchImpl: electron.net.fetch }),
-  runVoiceTranslate: (text, target) => runTranslation(text, target),
+  captureSelectionText: async (fg, opts = {}) => {
+    if (opts?.signal?.aborted) return '';
+    if (!fg || Number(fg.pid) === process.pid || !store?.getSettings().selectionEnabled) return '';
+    if (!foregroundProbe.isReady()) return '';
+    const identified = await foregroundProbe.query(fg.hwnd);
+    if (opts?.signal?.aborted || !identified) return '';
+    const sel = await selectionReader.read(identified, store.getSettings());
+    if (opts?.signal?.aborted) return '';
+    return String(sel?.text || '').trim();
+  },
+  runVoiceAi: (mode, text, opts = {}) => require('./lib/ai-actions').runAi({ mode, text, config: translateConfig(), fetchImpl: electron.net.fetch, signal: opts.signal }),
+  runVoiceTranslate: (text, target, opts = {}) => runTranslation(text, { ...(target ? { target } : {}), ...(opts.signal ? { signal: opts.signal } : {}) }),
   pasteTo: (target, options) => foregroundProbe.pasteTo(target, options),
   fetchImpl: (...args) => electron.net.fetch(...args)
 });
@@ -3389,7 +3418,7 @@ const pins = createPinWindows({
     if (!ocr) throw new Error('OCR 引擎尚未就绪');
     return ocr.recognizeBuffer(buffer, store?.getSettings()?.ocrLangs || 'chi_sim+eng');
   },
-  translatePinText: (text, target) => runTranslation(text, target)
+  translatePinText: (text, target) => runTranslation(text, target ? { target } : {})
 });
 const createPinWindow = pins.create;
 const togglePinnedVisibility = pins.toggleVisibility;
@@ -3602,73 +3631,19 @@ function registerIpc() {
     await noteDomain.open(created.id);
     return { ok: true, id: created.id };
   });
-  let recorderWindow = null;
-  windowIpc.handle('recorder:open', async () => {
-    if (recorderWindow && !recorderWindow.isDestroyed()) {
-      recorderWindow.show();
-      recorderWindow.focus();
-      return { ok: true };
-    }
-    const win = windowIpc.create('recorder', {
-      width: 760,
-      height: 540,
-      minWidth: 560,
-      minHeight: 420,
-      title: '随序 · 轻量美化录屏',
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.js'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true
-      }
-    });
-    recorderWindow = win;
-    win.setMenuBarVisibility(false);
-    win.on('closed', () => { if (recorderWindow === win) recorderWindow = null; });
-    try {
-      await win.loadFile(path.join(__dirname, 'src', 'recorder.html'));
-      return { ok: true };
-    } catch (error) {
-      if (recorderWindow === win) recorderWindow = null;
-      if (!win.isDestroyed()) win.destroy();
-      return { ok: false, error: error.message || '打开录屏窗口失败' };
-    }
+  const recorderController = registerRecorderIpc({
+    windowIpc,
+    desktopCapturer,
+    dialog,
+    shell,
+    app,
+    screen,
+    getMainWindow: () => mainWindow,
+    addIslandPaths,
+    resolveHudHost: () => nativeHost('input-hud-host'),
+    srcDir: path.join(__dirname, 'src')
   });
-  windowIpc.handle('recorder:sources', async () => {
-    try {
-      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } });
-      return { ok: true, sources: sources.map(s => ({ id: s.id, name: s.name })) };
-    } catch (error) {
-      return { ok: false, error: error.message || '读取屏幕源失败', sources: [] };
-    }
-  });
-  windowIpc.handle('recorder:save', async (_event, payload) => {
-    const MAX_WEBM_BYTES = 100 * 1024 * 1024;
-    const MAX_BASE64_CHARS = Math.ceil(MAX_WEBM_BYTES / 3) * 4 + 16;
-    const b64 = typeof payload?.base64 === 'string' ? payload.base64.trim() : '';
-    if (!b64 || b64.length > MAX_BASE64_CHARS || !/^[A-Za-z0-9+/]+=*$/.test(b64)) {
-      return { ok: false, error: '录屏数据无效或超过 100MB 限制' };
-    }
-    const buf = Buffer.from(b64, 'base64');
-    if (buf.length < 4 || buf.length > MAX_WEBM_BYTES) {
-      return { ok: false, error: '录屏体积无效或超过 100MB 限制' };
-    }
-    // Validate EBML / WebM container magic header (1A 45 DF A3)
-    if (buf[0] !== 0x1a || buf[1] !== 0x45 || buf[2] !== 0xdf || buf[3] !== 0xa3) {
-      return { ok: false, error: '录屏数据不是有效的 WebM 视频格式' };
-    }
-    const owner = recorderWindow && !recorderWindow.isDestroyed() ? recorderWindow : mainWindow;
-    const picked = await dialog.showSaveDialog(owner, {
-      title: '保存美化录屏',
-      defaultPath: path.join(app.getPath('downloads'), `Suira-Record-${Date.now()}.webm`),
-      filters: [{ name: 'WebM 视频', extensions: ['webm'] }]
-    });
-    if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
-    await fsp.writeFile(picked.filePath, buf);
-    await addIslandPaths([picked.filePath]);
-    shell.showItemInFolder(picked.filePath);
-    return { ok: true, filePath: picked.filePath, name: path.basename(picked.filePath) };
-  });
+  app.once('before-quit', () => recorderController.cleanup());
   windowIpc.handle('island:clear', async () => {
     const previous = store.getIsland().items;
     await store.updateIsland({ items: [] });
@@ -3946,23 +3921,32 @@ function registerIpc() {
     return { ok: true, hex };
   });
   windowIpc.handle('recipes:catalog',()=>require('./lib/recipes').RECIPE_STEP_LABELS);
-  windowIpc.handle('recipes:save', async (_event, payload) => {
+  windowIpc.handle('recipes:save', (_event, payload) => queuePanelConfiguration(async () => {
     const recipe = require('./lib/recipes').cleanRecipe(payload);
     if (!recipe) return { ok: false, error: '组合动作无效：需要名称与 1–12 个有效步骤' };
-    const values = store.data.recipes || [];
-    const previous = values.find(value => value.id === recipe.id);
-    if (values.length >= 50 && !previous) return { ok: false, error: '最多保存 50 个组合动作' };
-    recipe.version = (previous?.version || 0) + 1;
-    store.data.recipes = [...values.filter(value => value.id !== recipe.id), recipe];
-    for (const binding of Object.values(store.data.panelBindings)) {
-      if (binding.type === 'recipe' && binding.id === recipe.id) binding.name = recipe.title;
-    }
-    await store.save();
+    const saved = await store.mutateRecipes((values, bindings) => {
+      const previous = values.find(value => value.id === recipe.id);
+      if (values.length >= 50 && !previous) return { ok: false, error: '最多保存 50 个组合动作' };
+      recipe.version = (previous?.version || 0) + 1;
+      store.data.recipes = [...values.filter(value => value.id !== recipe.id), recipe];
+      for (const binding of Object.values(bindings)) {
+        if (binding.type === 'recipe' && binding.id === recipe.id) binding.name = recipe.title;
+      }
+      return { ok: true, recipe };
+    });
+    if (!saved?.ok) return saved;
     broadcast('recipes:changed');
     broadcast('panel:changed');
-    return { ok: true, recipe };
-  });
-  windowIpc.handle('recipes:remove',async(_event,id)=>{store.data.recipes=(store.data.recipes||[]).filter(recipe=>recipe.id!==id);await store.save();broadcast('recipes:changed');return {ok:true};});
+    return saved;
+  }));
+  windowIpc.handle('recipes:remove', (_event, id) => queuePanelConfiguration(async () => {
+    await store.mutateRecipes((values) => {
+      store.data.recipes = values.filter(recipe => recipe.id !== id);
+      return { ok: true };
+    });
+    broadcast('recipes:changed');
+    return { ok: true };
+  }));
   windowIpc.handle('recipes:preview', async (_event, payload) => {
     const rawText = String(payload?.text || '');
     const steps = Array.isArray(payload?.steps) ? payload.steps.slice(0, 12) : [];
@@ -3987,8 +3971,9 @@ function registerIpc() {
         }
         trace.push({ action, ok: true, preview: current.slice(0, 180) });
       } catch (error) {
-        trace.push({ action, ok: false, error: error.message });
-        if (step?.onError !== 'continue') {
+        const continued = step?.onError === 'continue';
+        trace.push({ action, ok: false, error: error.message, continued, stopped: !continued });
+        if (!continued) {
           return { ok: false, error: error.message, output: current, trace };
         }
       }
@@ -4091,7 +4076,7 @@ function registerIpc() {
     }
     return lanTransfer;
   };
-  app.once('will-quit', () => { lanTransfer?.stop().catch(() => {}); });
+  stopLanTransfer = () => { lanTransfer?.stop().catch(() => {}); };
   windowIpc.handle('lan:status', () => ({ ok: true, ...(lanTransfer ? lanTransfer.status() : { running: false, url: '', qrDataUrl: '', receivedCount: 0 }) }));
   windowIpc.handle('lan:start', async () => {
     try { return await ensureLanServer().start(); }
@@ -4099,6 +4084,34 @@ function registerIpc() {
   });
   windowIpc.handle('lan:stop', async () => lanTransfer ? lanTransfer.stop() : { ok: true });
   windowIpc.handle('translate:detect-local', () => detectLocalLlm({ fetchImpl: (...args) => electron.net.fetch(...args) }));
+  const snippetExpander = new SnippetExpanderService({
+    getSnippets: () => store?.data?.snippets || [],
+    isEnabled: () => Boolean(store?.getSettings()?.snippetExpanderEnabled),
+    getForeground: () => panelNative.foreground({ withFocus: false }),
+    resolveForeground: async (fg) => {
+      if (!fg?.hwnd) return null;
+      const info = await foregroundProbe.query(fg.hwnd).catch(() => null);
+      return info || fg;
+    },
+    isBlockedForeground: (fg) => {
+      if (!fg) return true;
+      if (Number(fg.pid) === process.pid) return true;
+      const excludeSensitive = store?.getSettings()?.pauseSensitive !== false;
+      const processName = String(fg.processName || fg.appName || '').trim();
+      const windowTitle = String(fg.title || fg.windowTitle || '').trim();
+      if (excludeSensitive && !processName && !windowTitle) return true;
+      const res = shouldExcludeCapture({ processName, windowTitle, excludeSensitive });
+      return Boolean(res?.excluded);
+    },
+    readClipboard: () => readClipboardText().catch(() => ''),
+    writeClipboard: (text) => writeClipboardText(text),
+    userDataDir: app.getPath('userData'),
+    resolveHost: () => nativeHost('input-hud-host'),
+    onExpanded: (hit) => toastToUser(`已展开短语 ${hit.trigger}`)
+  });
+  stopSnippetExpander = () => snippetExpander.stop();
+  snippetExpander.sync().catch(() => {});
+
   windowIpc.handle('snippets:list', () => store.data.snippets || []);
   windowIpc.handle('snippets:save', async (_event, payload) => {
     const cleaned = cleanSnippet(payload);
@@ -4106,11 +4119,13 @@ function registerIpc() {
     const list = store.data.snippets || [];
     store.data.snippets = [cleaned, ...list.filter(s => s.id !== cleaned.id)].slice(0, 100);
     await store.save();
+    snippetExpander.sync().catch(() => {});
     return { ok: true, snippet: cleaned, snippets: store.data.snippets };
   });
   windowIpc.handle('snippets:remove', async (_event, id) => {
     store.data.snippets = (store.data.snippets || []).filter(s => s.id !== id);
     await store.save();
+    snippetExpander.sync().catch(() => {});
     return { ok: true, snippets: store.data.snippets };
   });
   windowIpc.handle('snippets:expand', async (_event, id) => {
@@ -4130,12 +4145,11 @@ function registerIpc() {
       return '';
     }
   };
+  // Security: ONLY allow scripts explicitly picked via OS file dialog (`scripts:pick`),
+  // never reuse ordinary `file` keybindings which renderer can set without OS picker confirmation.
   const isApprovedScript = (rawPath) => {
     const key = normalizeApprovedScript(rawPath);
-    if (!key) return false;
-    if (approvedScriptPaths.has(key)) return true;
-    const bindings = Object.values(store.getPanelBindings() || {});
-    return bindings.some(b => b?.type === 'file' && b?.target && normalizeApprovedScript(b.target) === key);
+    return Boolean(key && approvedScriptPaths.has(key));
   };
   windowIpc.handle('scripts:pick', async (event) => {
     const owner = senderWindow(event) || mainWindow;
@@ -4174,6 +4188,19 @@ function registerIpc() {
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     return snapForegroundWindow(mode, display.workArea);
   });
+  windowIpc.handle('window:layout', async (_event, payload) => {
+    const layoutId = String(payload?.layoutId || 'ide-browser-60-40');
+    hideQuickPanel();
+    await new Promise(r => setTimeout(r, 90));
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    return applyWorkspaceLayout(layoutId, display.workArea, { excludePid: process.pid });
+  });
+  windowIpc.handle('window:focus-mode', async () => {
+    const keepHwnd = returnTarget?.hwnd || quickInvocationTarget?.hwnd || '';
+    hideQuickPanel();
+    await new Promise(r => setTimeout(r, 90));
+    return toggleFocusMode({ excludePid: process.pid, keepHwnd });
+  });
   windowIpc.handle('panel:state', panelState);
   windowIpc.handle('onboarding:presets', () => ({
     ok: true,
@@ -4187,14 +4214,13 @@ function registerIpc() {
       currentBindings: store.getPanelBindings(),
       currentRecipes: store.data.recipes || []
     });
-    store.data.recipes = plan.recipes;
-    const saved = await commitPanelConfiguration(plan.bindings);
+    const prevGlobal = globalShortcutsEnabled();
+    const extraSettings = { ...plan.settingsPatch };
+    if (typeof payload?.altHoldPeek === 'boolean') extraSettings.altHoldPeek = payload.altHoldPeek;
+    if (typeof payload?.enableGlobalShortcuts === 'boolean') extraSettings.globalShortcutsEnabled = payload.enableGlobalShortcuts;
+    const saved = await commitPanelConfiguration(plan.bindings, {}, { recipes: plan.recipes, extraSettings });
     if (!saved.ok) return saved;
-    const settingsPatch = { ...plan.settingsPatch };
-    if (typeof payload?.altHoldPeek === 'boolean') settingsPatch.altHoldPeek = payload.altHoldPeek;
-    await store.updateSettings(settingsPatch);
-    if (typeof payload?.enableGlobalShortcuts === 'boolean' && payload.enableGlobalShortcuts !== globalShortcutsEnabled()) {
-      await store.updateSettings({ globalShortcutsEnabled: payload.enableGlobalShortcuts });
+    if (typeof payload?.enableGlobalShortcuts === 'boolean' && payload.enableGlobalShortcuts !== prevGlobal) {
       registerShortcuts();
     }
     await setupMomentaryProbe();
@@ -4643,6 +4669,54 @@ function registerIpc() {
       return { ok: false, error: error.message || '导入 .ics 失败' };
     }
   });
+  async function syncCalendarSubscription(sub) {
+    // Use direct DNS-pinned Node HTTP/HTTPS (no fetchImpl) to prevent DNS rebinding SSRF.
+    const fetched = await calendarSync.fetchRemoteIcs(sub.url);
+    const stillExists = store.getCalendarSubs().some(s => s.id === sub.id && s.url === sub.url);
+    if (!stillExists) return { ok: false, id: sub.id, canceled: true, error: '订阅已移除' };
+    if (!fetched.ok) {
+      await store.updateCalendarSub(sub.id, { lastError: fetched.error });
+      return { ok: false, id: sub.id, error: fetched.error };
+    }
+    const { synced, removedDuplicates } = calendarSync.applySyncedEventsToWorkspace(workspace, sub.id, fetched.events);
+    const updated = await store.updateCalendarSub(sub.id, { lastSyncedAt: Date.now(), lastError: '', eventCount: synced });
+    if (!updated) return { ok: false, id: sub.id, canceled: true, error: '订阅已移除' };
+    if (synced > 0 || removedDuplicates > 0) {
+      broadcast('workspace:changed', { type: 'calendar' });
+      broadcast('panel:changed');
+    }
+    return { ok: true, id: sub.id, synced };
+  }
+  windowIpc.handle('workspace:calendar-subs-list', () => ({ ok: true, subs: store.getCalendarSubs() }));
+  windowIpc.handle('workspace:calendar-subs-add', async (_event, payload) => {
+    const clean = calendarSync.cleanSubscription(payload);
+    if (!clean) return { ok: false, error: '请输入有效的 https:// 或 webcal:// 日历订阅地址' };
+    const saved = await store.saveCalendarSub(clean);
+    if (!saved?.ok) return { ok: false, error: saved?.error || '保存订阅失败' };
+    const savedSub = store.getCalendarSubs().find(s => s.url === clean.url) || clean;
+    const syncRes = await syncCalendarSubscription(savedSub);
+    return { ok: true, subs: store.getCalendarSubs(), sync: syncRes };
+  });
+  windowIpc.handle('workspace:calendar-subs-remove', async (_event, id) => {
+    const subs = await store.removeCalendarSub(String(id || ''));
+    return { ok: true, subs };
+  });
+  windowIpc.handle('workspace:calendar-subs-sync', async (_event, id) => {
+    const subs = store.getCalendarSubs();
+    const targets = id ? subs.filter(s => s.id === id) : subs;
+    const results = [];
+    for (const sub of targets) {
+      results.push(await syncCalendarSubscription(sub));
+    }
+    return { ok: true, subs: store.getCalendarSubs(), results };
+  });
+  const calendarSubTimer = setInterval(() => {
+    const subs = store?.getCalendarSubs() || [];
+    if (!subs.length) return;
+    Promise.all(subs.map(sub => syncCalendarSubscription(sub).catch(() => {}))).catch(() => {});
+  }, calendarSync.SYNC_INTERVAL_MS);
+  if (calendarSubTimer.unref) calendarSubTimer.unref();
+  stopCalendarSubTimer = () => clearInterval(calendarSubTimer);
   windowIpc.handle('workspace:list', (_event,type) => workspace.list(type));
   windowIpc.handle('workspace:recent',async(_event,action,id)=>{
     if(!['clear','open'].includes(action))return {ok:false,error:'无效操作'};
@@ -4784,6 +4858,9 @@ function registerIpc() {
     if (incoming.altHoldPeek !== undefined) {
       await setupAltPeekProbe();
       broadcast('panel:changed');
+    }
+    if (incoming.snippetExpanderEnabled !== undefined) {
+      snippetExpander.sync().catch(() => {});
     }
     // 保留期/上限变小后要立刻生效，不能等下一次复制才清理
     if (incoming.retentionDays !== undefined || incoming.maxItems !== undefined) {
@@ -5070,7 +5147,9 @@ async function initialize() {
   };
   calendarReminderTimer = setInterval(checkCalendarReminders, 60000);
   if (calendarReminderTimer.unref) calendarReminderTimer.unref();
-  app.once('will-quit', () => { clearInterval(calendarReminderTimer); calendarReminderTimer = null; });
+  stopCalendarReminderTimer = () => {
+    if (calendarReminderTimer) { clearInterval(calendarReminderTimer); calendarReminderTimer = null; }
+  };
   registerShortcuts();
   // 显示器插拔或缩放变化时同步收口已拖动的悬浮板位置，防止停留在失效屏幕。
   const reclampQuickCustomPosition = () => {
@@ -5335,6 +5414,11 @@ function restartApplication() {
   setTimeout(() => app.quit(), 150);
 }
 
+let stopSnippetExpander = null;
+let stopCalendarSubTimer = null;
+let stopLanTransfer = null;
+let stopCalendarReminderTimer = null;
+
 app.on('before-quit', createQuitCoordinator({
   pendingWindows: () => [...workspaceWindows.values()].filter(win => !win.isDestroyed() && !win.__allowClose),
   requestWindowClose(windows) {
@@ -5391,6 +5475,10 @@ app.on('will-quit', event => {
     app.relaunch({ args });
   }
   longPickerWorker?.stop();
+  try { stopSnippetExpander?.(); } catch {}
+  try { stopCalendarSubTimer?.(); } catch {}
+  try { stopLanTransfer?.(); } catch {}
+  try { stopCalendarReminderTimer?.(); } catch {}
   themeController?.dispose();
   clearIslandRest();
   islandPointerProbe?.stop();

@@ -214,31 +214,42 @@ try {
   # Rising edge of "all watched keys down" -> DOWN; falling edge -> UP.
   # GetAsyncKeyState's low byte is unreliable, only the 0x8000 bit is used.
   $held = $false
+  $tainted = $false
   while ($true) {
     if (Test-ParentGone) { break }
-    $allDown = $true
+    $targetDown = $true
     foreach ($vk in $codes) {
       if (([SuiraKeyWatch]::GetAsyncKeyState($vk) -band 0x8000) -eq 0) {
-        $allDown = $false
+        $targetDown = $false
         break
       }
     }
-    if ($allDown -and $excludeCodes.Count -gt 0) {
+    $excludedDown = $false
+    if ($targetDown -and $excludeCodes.Count -gt 0) {
       foreach ($vk in $excludeCodes) {
         if (([SuiraKeyWatch]::GetAsyncKeyState($vk) -band 0x8000) -ne 0) {
-          $allDown = $false
+          $excludedDown = $true
           break
         }
       }
     }
-    if ($allDown) {
+    if (-not $targetDown) {
+      $tainted = $false
+      if ($held) {
+        Write-Line 'UP'
+        $held = $false
+      }
+    } elseif ($excludedDown) {
+      $tainted = $true
+      if ($held) {
+        Write-Line 'UP'
+        $held = $false
+      }
+    } elseif (-not $tainted) {
       if (-not $held) {
         Write-Line 'DOWN'
         $held = $true
       }
-    } elseif ($held) {
-      Write-Line 'UP'
-      $held = $false
     }
     Start-Sleep -Milliseconds $PollMs
   }

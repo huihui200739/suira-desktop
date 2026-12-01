@@ -83,19 +83,21 @@ t('自动过滤系统辅助、卸载、帮助、手册等噪音快捷方式', ()
   assert.equal(isNoiseShortcut('微信'), false);
 });
 
-t('sortAppsByUsage 按启动频次与最近使用时间置顶常用应用', () => {
+t('sortAppsByUsage 按启动频次优先于最近使用时间置顶常用应用', () => {
   const apps = [
     { name: 'A', filePath: 'C:\\a.lnk' },
     { name: 'B', filePath: 'C:\\b.lnk' },
-    { name: 'C', filePath: 'C:\\c.lnk' }
+    { name: 'C', filePath: 'C:\\c.lnk' },
+    { name: 'D', filePath: 'C:\\d.lnk' }
   ];
   const sorted = sortAppsByUsage(apps, {
     'c:\\c.lnk': { count: 5, lastUsed: 100 },
-    'c:\\b.lnk': { count: 5, lastUsed: 200 }
+    'c:\\b.lnk': { count: 5, lastUsed: 200 },
+    'c:\\d.lnk': { count: 9, lastUsed: 50 }
   });
-  assert.deepEqual(sorted.map(a => a.name), ['B', 'C', 'A']);
+  assert.deepEqual(sorted.map(a => a.name), ['D', 'B', 'C', 'A']);
   assert.equal(sorted[0].frequent, true);
-  assert.equal(sorted[2].frequent, false);
+  assert.equal(sorted[3].frequent, false);
 });
 
 console.log(`\n========== ${passed} 通过 / 0 失败 ==========`);

@@ -616,6 +616,7 @@ async function runScenario(send, scenario, width, height) {
     check('四个文字格式都写入所选正文', ['strong','em','u','s'].every(tag => toolbar.markup?.includes('<'+tag+'>')), JSON.stringify(toolbar));
     check('大标题、小标题、正文与项目符号可切换', toolbar.large && toolbar.small && toolbar.paragraph && toolbar.bullets);
     check('关窗补保存后重开仍有已勾选清单、附件和时间戳片段', toolbar.ledgerNoOverflow === true && toolbar.reopened?.checked && toolbar.reopened?.attachment === '发票.pdf'
+      && /\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(toolbar.reopened?.text || '')
       && toolbar.reopened?.text.includes('需求评审') && toolbar.reopened?.hidden === 1, JSON.stringify({ledgerNoOverflow:toolbar.ledgerNoOverflow,saved:toolbar.savedToolbar,reopened:toolbar.reopened}));
 
     console.log('\n== 失败路径 ==');

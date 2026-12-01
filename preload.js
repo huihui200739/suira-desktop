@@ -83,12 +83,17 @@ contextBridge.exposeInMainWorld('suira', {
     run: (scriptPath) => ipcRenderer.invoke('scripts:run', { scriptPath })
   },
   windowSnap: {
-    apply: (mode) => ipcRenderer.invoke('window:snap', { mode })
+    apply: (mode) => ipcRenderer.invoke('window:snap', { mode }),
+    layout: (layoutId) => ipcRenderer.invoke('window:layout', { layoutId }),
+    focusMode: () => ipcRenderer.invoke('window:focus-mode')
   },
   recorder: {
     open: () => ipcRenderer.invoke('recorder:open'),
     sources: () => ipcRenderer.invoke('recorder:sources'),
-    save: (payload) => ipcRenderer.invoke('recorder:save', payload)
+    save: (payload) => ipcRenderer.invoke('recorder:save', payload),
+    startHud: (options) => ipcRenderer.invoke('recorder:start-hud', options),
+    stopHud: () => ipcRenderer.invoke('recorder:stop-hud'),
+    onHudEvent: (callback) => subscribe('recorder:hud-event', callback)
   },
   // 浮引岛：文件中转浮层。只传路径与元数据，文件本体不进渲染进程。
   island: {
@@ -296,6 +301,10 @@ contextBridge.exposeInMainWorld('suira', {
     cancelClose: () => ipcRenderer.invoke('workspace:cancel-close'),
     calendarExport: () => ipcRenderer.invoke('workspace:calendar-export'),
     calendarImportIcs: () => ipcRenderer.invoke('workspace:calendar-import-ics'),
+    calendarSubsList: () => ipcRenderer.invoke('workspace:calendar-subs-list'),
+    calendarSubsAdd: (payload) => ipcRenderer.invoke('workspace:calendar-subs-add', payload),
+    calendarSubsRemove: (id) => ipcRenderer.invoke('workspace:calendar-subs-remove', id),
+    calendarSubsSync: (id) => ipcRenderer.invoke('workspace:calendar-subs-sync', id),
     previewImages: (id,references) => ipcRenderer.invoke('workspace:preview-images',id,references),
     openLink: url => ipcRenderer.invoke('workspace:open-link',url),
     list: type => ipcRenderer.invoke('workspace:list',type),

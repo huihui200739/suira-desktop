@@ -243,7 +243,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   flex: 1;
   overflow: auto;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--space-3) var(--space-2);
   align-content: start;
   padding: var(--space-1) calc(var(--space-1) * 0.5) var(--space-2);
@@ -535,7 +535,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .app-icon { width:52px; height:52px; border-radius:12px; background:transparent; box-shadow:none; overflow:visible; }
 .app-icon img { filter:var(--panel-app-icon-filter); }
 .app-icon svg,.picker-app-icon svg,.key-app-icon svg { width:70%; height:70%; fill:none; stroke:currentColor; stroke-width:1.5; }
-.apps-grid { grid-template-rows:repeat(4,minmax(0,1fr)); row-gap:var(--space-1); align-content:stretch; }
+.apps-grid { grid-template-rows:repeat(3,minmax(0,1fr)); row-gap:var(--space-1); align-content:stretch; }
 .app-name { color:var(--ink); font-weight:500; line-height:1.35; }
 .presentation-toggle { height:36px; flex:0 0 auto; display:flex; align-items:center; gap:calc(var(--space-1) * 1.5); padding:0 calc(var(--space-1) * 2.5); color:var(--ink-soft); border:1px solid var(--line); border-radius:12px; }
 .presentation-toggle:hover { background:var(--surface-hover); color:var(--accent-deep); }

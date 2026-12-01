@@ -83,29 +83,35 @@ public static class KeyWatchHost
         Console.Out.Flush();
 
         bool held = false;
+        bool tainted = false;
         while (!stopped)
         {
-            bool allDown = true;
+            bool targetDown = true;
             for (int i = 0; i < codes.Count; i++)
             {
-                if ((GetAsyncKeyState(codes[i]) & 0x8000) == 0) { allDown = false; break; }
+                if ((GetAsyncKeyState(codes[i]) & 0x8000) == 0) { targetDown = false; break; }
             }
-            if (allDown && excludeCodes.Count > 0)
+            bool excludedDown = false;
+            if (targetDown && excludeCodes.Count > 0)
             {
                 for (int i = 0; i < excludeCodes.Count; i++)
                 {
-                    if ((GetAsyncKeyState(excludeCodes[i]) & 0x8000) != 0) { allDown = false; break; }
+                    if ((GetAsyncKeyState(excludeCodes[i]) & 0x8000) != 0) { excludedDown = true; break; }
                 }
             }
-            if (allDown)
+            if (!targetDown)
+            {
+                tainted = false;
+                if (held) { Console.WriteLine("UP"); Console.Out.Flush(); held = false; }
+            }
+            else if (excludedDown)
+            {
+                tainted = true;
+                if (held) { Console.WriteLine("UP"); Console.Out.Flush(); held = false; }
+            }
+            else if (!tainted)
             {
                 if (!held) { Console.WriteLine("DOWN"); Console.Out.Flush(); held = true; }
-            }
-            else if (held)
-            {
-                Console.WriteLine("UP");
-                Console.Out.Flush();
-                held = false;
             }
             Thread.Sleep(pollMs);
         }

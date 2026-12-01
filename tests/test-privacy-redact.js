@@ -1,45 +1,81 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { PNG } = require('pngjs');
 const { findSensitiveSpans, findSensitiveBoxes } = require('../lib/privacy-redact');
+const { OcrService } = require('../lib/ocr');
 
 let passed = 0;
-function t(name, fn) {
-  fn();
+async function t(name, fn) {
+  await fn();
   passed += 1;
   console.log('  PASS ', name);
 }
 
-console.log('\n== 离线智能脱敏（Privacy Auto-Blur）==');
+(async () => {
+  console.log('\n== 离线智能脱敏（Privacy Auto-Blur）==');
 
-t('精准识别手机号、邮箱、API Key、身份证与 IPv4', () => {
-  const samples = [
-    ['联系我 13812345678 谢谢', 'phone'],
-    ['邮箱 alice@example.com 请查收', 'email'],
-    ['OPENAI_KEY=sk-abc1234567890xyz99', 'api-key'],
-    ['证件号 11010119900307123X', 'id-card'],
-    ['服务器 192.168.1.105 已启动', 'ipv4']
-  ];
-  for (const [text, expectedKind] of samples) {
-    const spans = findSensitiveSpans(text);
-    assert.ok(spans.some(s => s.kind === expectedKind), `未能识别 ${expectedKind}: ${text}`);
-  }
-});
+  await t('精准识别手机号、邮箱、API Key、身份证与 IPv4', () => {
+    const samples = [
+      ['联系我 13812345678 谢谢', 'phone'],
+      ['邮箱 alice@example.com 请查收', 'email'],
+      ['OPENAI_KEY=sk-abc1234567890xyz99', 'api-key'],
+      ['证件号 11010119900307123X', 'id-card'],
+      ['服务器 192.168.1.105 已启动', 'ipv4']
+    ];
+    for (const [text, expectedKind] of samples) {
+      const spans = findSensitiveSpans(text);
+      assert.ok(spans.some(s => s.kind === expectedKind), `未能识别 ${expectedKind}: ${text}`);
+    }
+  });
 
-t('普通文案不误报', () => {
-  assert.equal(findSensitiveSpans('今天下午三点开产品评审会议，共 12 人参加。').length, 0);
-});
+  await t('普通文案不误报', () => {
+    assert.equal(findSensitiveSpans('今天下午三点开产品评审会议，共 12 人参加。').length, 0);
+  });
 
-t('将敏感片段映射到归一化坐标子框', () => {
-  const boxes = [
-    { text: 'Tel: 13812345678', x: 0.1, y: 0.2, w: 0.5, h: 0.05 },
-    { text: 'Normal line', x: 0.1, y: 0.3, w: 0.4, h: 0.05 }
-  ];
-  const rects = findSensitiveBoxes(boxes);
-  assert.equal(rects.length, 1);
-  assert.equal(rects[0].kind, 'phone');
-  assert.ok(rects[0].x > 0.2 && rects[0].x < 0.4);
-  assert.ok(rects[0].w > 0.2 && rects[0].h >= 0.05);
-});
+  await t('将敏感片段映射到归一化坐标子框', () => {
+    const boxes = [
+      { text: 'Tel: 13812345678', x: 0.1, y: 0.2, w: 0.5, h: 0.05 },
+      { text: 'Normal line', x: 0.1, y: 0.3, w: 0.4, h: 0.05 }
+    ];
+    const rects = findSensitiveBoxes(boxes);
+    assert.equal(rects.length, 1);
+    assert.equal(rects[0].kind, 'phone');
+    assert.ok(rects[0].x > 0.2 && rects[0].x < 0.4);
+    assert.ok(rects[0].w > 0.2 && rects[0].h >= 0.05);
+  });
 
-console.log(`\n========== ${passed} 通过 / 0 失败 ==========`);
+  await t('默认 Tesseract 5.x 路径从 blocks[].paragraphs[].lines[] 提取真实行坐标并匹配敏感区域', async () => {
+    const png = new PNG({ width: 400, height: 200 });
+    const buf = PNG.sync.write(png);
+    const service = new OcrService({ langPath: __dirname, cachePath: __dirname, idleMs: 0 });
+    service.ensureWorker = async () => ({
+      recognize: async () => ({
+        data: {
+          text: 'Title line\nPhone 13812345678',
+          confidence: 95,
+          blocks: [{
+            text: 'Title line\nPhone 13812345678',
+            confidence: 95,
+            bbox: { x0: 0, y0: 0, x1: 400, y1: 100 },
+            paragraphs: [{
+              lines: [
+                { text: 'Title line', bbox: { x0: 40, y0: 10, x1: 160, y1: 30 } },
+                { text: 'Phone 13812345678', bbox: { x0: 40, y0: 40, x1: 240, y1: 60 } }
+              ]
+            }]
+          }]
+        }
+      })
+    });
+    const out = await service.recognizeBuffer(buf, 'chi_sim+eng');
+    assert.ok(Array.isArray(out.boxes) && out.boxes.length === 2);
+    assert.equal(out.boxes[1].x, 0.1);
+    assert.equal(out.boxes[1].y, 0.2);
+    const matches = findSensitiveBoxes(out.boxes);
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].kind, 'phone');
+  });
+
+  console.log(`\n========== ${passed} 通过 / 0 失败 ==========`);
+})().catch((err) => { console.error(err); process.exit(1); });

@@ -75,12 +75,12 @@ require(${JSON.stringify(path.join(root, 'main.js'))});`);
         const note = facts.url === 'notes.html';
         const workspace = facts.url === 'index.html';
         const dark = scheme === 'dark';
-        assert.equal(facts.accent,markdown?(dark?'#f5f5f5':'#757575'):workspace?(dark?'#3b3b3e':'#18181b'):(dark?'#b1a9ff':'#5b5bd6'));
-        assert.equal(facts.focus,note?'#757575':markdown?(dark?'#f5f5f5':'#757575'):workspace?(dark?'#f5f5f5':'#18181b'):(dark?'#5958b1':'#9b9ef0'));
+        assert.equal(facts.accent,markdown?(dark?'#f5f5f5':'#6c7482'):workspace?(dark?'#f4f4f5':'#18181b'):(dark?'#e4e4e7':'#18181b'));
+        assert.equal(facts.focus,note?'#6c7482':markdown?(dark?'#f5f5f5':'#6c7482'):workspace?(dark?'#f5f5f5':'#18181b'):(dark?'#a1a1aa':'#71717a'));
         if (facts.url === 'notes.html') {
           assert.equal(await client.evaluate('getComputedStyle(document.getElementById("note")).backgroundColor'),'rgb(255, 255, 255)');
         }
-        assert.equal(facts.fontLoaded,facts.main,'VF must be decoded only by the main workbench');
+        assert.equal(facts.fontLoaded,facts.main || facts.url === 'quickpanel.html','VF font policy matches window type');
         for(const button of facts.buttons){assert.notEqual(button.background,button.ink,JSON.stringify(button));}
         palettes.push({scheme,...facts});
       }
@@ -171,7 +171,7 @@ class RegionCheck {
       await main.evaluate('window.suira.notes.create()');
       const note=await page(t => t.url.endsWith('/notes.html')); await check('/notes.html');await until(()=>note.evaluate('document.getElementById("note").dataset.state==="ready"'));
       const noteFrame=await note.evaluate('(()=>({radius:getComputedStyle(document.getElementById("note")).borderTopLeftRadius,body:getComputedStyle(document.body).backgroundColor}))()');
-      assert.equal(noteFrame.radius,'22px','Notes keep their rounded surface');
+      assert.equal(noteFrame.radius,'12px','Notes keep their rounded surface');
       assert.equal(noteFrame.body,'rgba(0, 0, 0, 0)','Rounded note corners reveal the transparent window outside the paper');
       await note.evaluate('(()=>{document.querySelector("#note-body .tiptap").focus();document.execCommand("selectAll");document.execCommand("insertText",false,"随手记下，接着做\\n\\n把想法先放在这里，稍后再整理。");return true})()');
       await note.evaluate('window.NoteUI.flush()');
@@ -238,7 +238,7 @@ class RegionCheck {
     await main.evaluate('document.getElementById("setting-theme").value="dark";true');
     await shot(main,'settings-controls-dark','dark');
     await setTheme(main, 'dark');
-    assert.equal(await main.evaluate('(()=>{const c=document.getElementById("setting-record"),before=c.checked;c.checked=true;const color=getComputedStyle(c).backgroundColor;c.checked=before;return color;})()'),'rgb(59, 59, 62)','Workbench checkbox keeps Mist accent-9 in dark mode');
+    assert.equal(await main.evaluate('(()=>{const c=document.getElementById("setting-record"),before=c.checked;c.checked=true;const color=getComputedStyle(c).backgroundColor;c.checked=before;return color;})()'),'rgb(244, 244, 245)','Workbench checkbox keeps Mist accent-9 in dark mode');
     await main.evaluate('document.getElementById("setting-theme").value="light";true');
     await main.evaluate('window.suira.settings.update({theme:"light"})');
     await main.evaluate(`SuiraGlassSelect.close();document.querySelector('[data-page="shelf"]').click();true`);
@@ -426,7 +426,8 @@ class RegionCheck {
   } finally {
     for (const ws of sockets) ws.close();
     if (child && child.exitCode === null) { const stopped = new Promise(resolve => child.once('exit', resolve)); child.kill(); await stopped; }
-    await wait(400); fs.rmSync(tmp, { recursive: true, force: true });
+    await wait(500);
+    try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 }); } catch {}
   }
 }
 module.exports = { run };

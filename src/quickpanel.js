@@ -49,7 +49,7 @@ const BINDING_GLYPHS = {
 BINDING_GLYPHS.recipe=GLYPHS.shelf;
 const PLANNED_GLYPH = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 3"/><path d="M12 8.5v4M12 15.2v.6"/></svg>';
 
-const appPageSize = () => document.getElementById('panel').dataset.presentation==='fullscreen'?35:28;
+const appPageSize = () => document.getElementById('panel').dataset.presentation==='fullscreen'?35:12;
 
 let panelSettingsReady=Promise.resolve();
 const state = {
@@ -917,6 +917,9 @@ async function refreshCommands() {
 }
 
 function highlightQuery(text, query) {
+  if (window.SuiraCommandDrawer?.highlightMatch) {
+    return window.SuiraCommandDrawer.highlightMatch(text, query);
+  }
   const raw = String(text || '');
   const q = String(query || '').trim().toLowerCase();
   if (!q) return escapeHtml(raw);
@@ -1350,31 +1353,46 @@ function installEvents() {
       });
     } catch {}
   };
-  const openGuide = async () => {
+  let guideReturnFocus = null;
+  let guideOpening = false;
+  const openGuide = async (returnFocusEl = null) => {
     const guide = $('#panel-guide');
-    if (!guide) return;
-    await loadGuidePresets();
+    if (!guide || guideOpening || !guide.hidden) return;
+    guideOpening = true;
+    guideReturnFocus = (returnFocusEl instanceof HTMLElement)
+      ? returnFocusEl
+      : (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     try {
-      const settings = await window.suira.settings?.get?.();
-      if (settings?.onboardingPreset) {
-        guideSelectedPreset = settings.onboardingPreset;
-        $$('#guide-presets .guide-preset-card').forEach(card => card.setAttribute('aria-checked', String(card.dataset.presetId === guideSelectedPreset)));
-      }
-      if ($('#guide-global-toggle')) $('#guide-global-toggle').checked = settings?.panelGuideSeen ? settings.globalShortcutsEnabled === true : true;
-      if ($('#guide-peek-toggle')) $('#guide-peek-toggle').checked = settings?.altHoldPeek !== false;
-    } catch {}
-    guide.hidden = false;
+      await loadGuidePresets();
+      try {
+        const settings = await window.suira.settings?.get?.();
+        if (settings?.onboardingPreset) {
+          guideSelectedPreset = settings.onboardingPreset;
+          $$('#guide-presets .guide-preset-card').forEach(card => card.setAttribute('aria-checked', String(card.dataset.presetId === guideSelectedPreset)));
+        }
+        if ($('#guide-global-toggle')) $('#guide-global-toggle').checked = settings?.panelGuideSeen ? settings.globalShortcutsEnabled === true : true;
+        if ($('#guide-peek-toggle')) $('#guide-peek-toggle').checked = settings?.altHoldPeek !== false;
+      } catch {}
+      guide.hidden = false;
+      $('#guide-apply')?.focus?.();
+    } finally {
+      guideOpening = false;
+    }
   };
   const closeGuide = async (markSeen = true) => {
     guideDismissed = true;
     $('#panel-guide').hidden = true;
+    if (guideReturnFocus && typeof guideReturnFocus.focus === 'function' && guideReturnFocus.isConnected) {
+      guideReturnFocus.focus();
+    }
+    guideReturnFocus = null;
     if (markSeen) await window.suira.settings?.update?.({ panelGuideSeen: true }).catch(() => {});
   };
   const showGuideIfNeeded=async()=>{
-    if(guideDismissed||guideKnownSeen)return;
+    if(guideDismissed||guideKnownSeen||guideOpening||!$('#panel-guide')?.hidden)return;
     const settings=await window.suira.settings?.get?.();
     if(settings?.panelGuideSeen){guideKnownSeen=true;return;}
-    if(!guideDismissed&&settings&&!settings.panelGuideSeen)await openGuide();
+    if(!guideDismissed&&!guideOpening&&$('#panel-guide')?.hidden&&settings&&!settings.panelGuideSeen)await openGuide();
   };
   const syncMaterial=settings=>{const value=settings.panelMaterial||'soft';$('#panel').style.setProperty('--panel-opacity',({soft:.94,clear:.87,solid:.98})[value]||.94);$$('[data-material]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.material===value)));const compact=settings.panelCompact===true;if(compact!==state.compact){state.compact=compact;renderKeys();}$('#panel-compact').setAttribute('aria-checked',String(compact));if(settings.panelGuideSeen)guideKnownSeen=true;};
   panelSettingsReady=window.suira.settings?.get?.().then(syncMaterial).catch(()=>{})||Promise.resolve();
@@ -1397,7 +1415,7 @@ function installEvents() {
       if (!result?.ok) throw Error(result?.error || '应用冷启动配置失败');
       guideDismissed = true;
       guideKnownSeen = true;
-      $('#panel-guide').hidden = true;
+      closeGuide(false);
       await loadState();
       if (result.state?.conflictCount > 0) {
         toast(`已应用方案；检测到 ${result.state.conflictCount} 个全局键冲突，可点底栏换位`);
@@ -1410,10 +1428,7 @@ function installEvents() {
       button.disabled = false;
     }
   });
-  $('#panel-guide')?.addEventListener('keydown', event => {
-    event.stopPropagation();
-    if (event.key === 'Escape') { event.preventDefault(); closeGuide(true); }
-  });
+  // Guide keyboard lock (Escape + Tab focus-trap) is handled centrally in the document keydown listener.
   listen($('#next-event-chip'), 'click', async () => {
     await window.suira.quick.hide();
     await window.suira.workspace?.open?.('calendar');
@@ -1475,7 +1490,7 @@ function installEvents() {
   $$('#panel-more-menu [data-menu-action]').forEach(button=>listen(button,'click',async()=>{
     const action=button.dataset.menuAction;closeMoreMenu(false);
     if(action==='settings'||action==='shortcuts')await window.suira.quick.showMain(action==='shortcuts'?'settings:shortcuts':'settings');
-    else if(action==='guide')await openGuide();
+    else if(action==='guide')await openGuide($('#panel-more'));
     else if(action==='releases')await openUpdates();
     else if(action==='restart')await window.suira.app.restart();
     else if(action==='quit')await window.suira.app.quit();
@@ -1494,6 +1509,7 @@ function installEvents() {
   };
   const hasBlockingOverlay = () =>
     !$('#update-dialog').hidden ||
+    !$('#panel-guide')?.hidden ||
     !$('#ocr-panel').hidden ||
     !$('#translate-panel').hidden ||
     bindingEditorOpen() ||
@@ -1586,6 +1602,30 @@ function installEvents() {
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || state.composing) return;
     if(!$('#update-dialog').hidden)return;
+    const guide = $('#panel-guide');
+    if (guide && !guide.hidden) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeGuide(true);
+        return;
+      }
+      if (event.key === 'Tab') {
+        const focusables = $$('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])', guide)
+          .filter(el => el.getClientRects().length);
+        if (focusables.length) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (event.shiftKey && (document.activeElement === first || !guide.contains(document.activeElement))) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && (document.activeElement === last || !guide.contains(document.activeElement))) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      }
+      return;
+    }
     if(event.key==='F11'){event.preventDefault();changePresentation();return;}
     if (dragState.source) {
       if (event.key === 'Escape') { event.preventDefault(); cancelKeyDrag(); }
@@ -1730,10 +1770,6 @@ function installEvents() {
           return;
         }
       }
-    }
-    if (!$('#panel-guide')?.hidden) {
-      if (event.key === 'Escape') { event.preventDefault(); closeGuide(true); }
-      return;
     }
     if (event.key === '/' || event.key === 'F3') { event.preventDefault(); focusSearch(); return; }
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;

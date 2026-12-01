@@ -76,6 +76,7 @@
     "verify:installer": "node tools/installer-lifecycle-check.js",
     "verify:installer-safety": "node tools/installer-safety-check.js",
     "prepare:vendor": "node tools/prepare-vendor.js",
+    "build:modules": "node tools/build-modules.js",
     "postinstall": "node tools/prepare-vendor.js",
     "predist:portable": "node tools/prepare-vendor.js",
     "predist": "node tools/prepare-vendor.js",

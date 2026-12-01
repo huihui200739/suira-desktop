@@ -77,20 +77,19 @@
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
   @starting-style { opacity: .6; translate: 0 7px; scale: .975; }
 }
-/* OCR 识别光束扫描动画：用于识别等待态的柔和青白光带 */
-.is-ocr-scanning { position: relative; overflow: hidden; }
+/* OCR 识别光束扫描动画：不覆写目标容器 position/overflow，仅裁剪伪元素光束 */
 .is-ocr-scanning::after {
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 36%;
+  inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
+  background: linear-gradient(90deg, transparent 0%, transparent 32%, color-mix(in srgb, var(--accent) 26%, transparent) 50%, transparent 68%, transparent 100%);
+  background-size: 260% 100%;
   animation: suira-ocr-scan 1.35s var(--ease-out) infinite;
 }
 @keyframes suira-ocr-scan {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(310%); }
+  0% { background-position: 140% 0; }
+  100% { background-position: -140% 0; }
 }
 /* 可交互灵动反馈条（Actionable Toast） */
 .action-toast-btn {
