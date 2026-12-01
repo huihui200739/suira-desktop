@@ -481,6 +481,61 @@ async function idleTests() {
     assert.ok(redactFileMatches[0].x + redactFileMatches[0].w >= 0.80);
   });
 
+  // 回归：字符框不完整（缺少首尾字符框）时，必须退回到相交的完整词框，绝不漏遮两端
+  const partialSymMatches = findSensitiveBoxes([{
+    text: '联系邮箱 alice@example.com',
+    x: 0.02, y: 0.2, w: 0.84, h: 0.3,
+    words: [
+      { start: 0, end: 4, x: 0.02, y: 0.2, w: 0.48, h: 0.3 },
+      { start: 5, end: 22, x: 0.52, y: 0.2, w: 0.34, h: 0.3 }
+    ],
+    // 刻意漏掉首尾各 3 个字符的 symbol 框
+    symbols: [
+      { start: 8, end: 19, x: 0.58, y: 0.2, w: 0.22, h: 0.3 }
+    ]
+  }]);
+  t('字符坐标缺失首尾时回退到完整相交词框，确保不漏遮敏感两端', () => {
+    assert.strictEqual(partialSymMatches.length, 1);
+    assert.ok(partialSymMatches[0].x <= 0.52, '左缘应覆盖完整词框 0.52，实际: ' + partialSymMatches[0].x);
+    assert.ok(partialSymMatches[0].x + partialSymMatches[0].w >= 0.86, '右缘应覆盖完整词框 0.86');
+  });
+
+  // 回归：词坐标分支必须保留全角句点归一化并同步映射坐标（如 192．168．10．10）
+  const ipv4Png = makeTestPng(600, 100);
+  const ipv4Service = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  ipv4Service.worker = {
+    async recognize() {
+      return {
+        data: {
+          text: '节点 192．168．10．10',
+          confidence: 93,
+          lines: [{
+            text: '节点 192．168．10．10',
+            bbox: { x0: 20, y0: 20, x1: 560, y1: 60 },
+            words: [
+              { text: '节点', bbox: { x0: 20, y0: 20, x1: 120, y1: 60 } },
+              { text: '192．168．10．10', bbox: { x0: 180, y0: 20, x1: 540, y1: 60 } }
+            ]
+          }],
+          blocks: []
+        }
+      };
+    },
+    async terminate() {}
+  };
+  ipv4Service.workerLangs = 'chi_sim+eng';
+  const ipv4Res = await ipv4Service.recognizeBuffer(ipv4Png, 'chi_sim+eng');
+  const ipv4Matches = findSensitiveBoxes(ipv4Res.boxes);
+  t('词坐标分支保留全角句点归一化并检出 IPv4 且精确映射词坐标', () => {
+    assert.strictEqual(ipv4Res.boxes[0].text, '节点 192.168.10.10');
+    assert.strictEqual(ipv4Matches.length, 1);
+    assert.strictEqual(ipv4Matches[0].kind, 'ipv4');
+    // IPv4 在 600px 图中位于 180..540（0.30..0.90）
+    assert.ok(ipv4Matches[0].x <= 0.30 && ipv4Matches[0].x >= 0.28);
+    assert.ok(ipv4Matches[0].x + ipv4Matches[0].w >= 0.90);
+  });
+  await ipv4Service.terminate();
+
   // 临时目录清理：EBUSY 重试、同路径去重（并发 kill 不重复删）、持续失败上报，以及 recognizeBuffer 输入 PNG 纳入清理重试与诊断
   const cleanupGuard = setInterval(() => {}, 100);
   try {
@@ -567,6 +622,41 @@ async function idleTests() {
     });
     if (pngPath) fs.rmSync(pngPath, { force: true });
     bufFailWorker.kill();
+
+    // writeFile 部分写入后报 ENOSPC 时，finally 仍必须清理残片（并在遇 EBUSY 时重试、入队与上报诊断）
+    const enospcDiags = [];
+    const enospcRmCalls = [];
+    let enospcWrittenPath = '';
+    const enospcWorker = new WinOcrWorker({
+      scriptPath: fakeScript,
+      forceAvailable: true,
+      cleanupRetries: 1,
+      cleanupRetryDelayMs: 5,
+      onDiagnostic: (area, err, meta) => enospcDiags.push({ area, code: err?.code, dir: meta?.dir }),
+      writeFile: async (target) => {
+        enospcWrittenPath = target;
+        fs.writeFileSync(target, Buffer.from('partial'));
+        throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+      },
+      rm: async (target) => {
+        enospcRmCalls.push(target);
+        throw Object.assign(new Error('locked fragment'), { code: 'EBUSY' });
+      }
+    });
+    let writeFailed = false;
+    try {
+      await enospcWorker.recognizeBuffer(validPng, 'chi_sim');
+    } catch (err) {
+      writeFailed = err.code === 'ENOSPC';
+    }
+    t('recognizeBuffer 写入临时 PNG 失败（ENOSPC）后仍触发残片清理、重试入队与诊断上报', () => {
+      assert.strictEqual(writeFailed, true);
+      assert.ok(enospcWrittenPath);
+      assert.strictEqual(enospcRmCalls.filter((p) => p === enospcWrittenPath).length, 2);
+      assert.strictEqual(enospcWorker.pendingCleanupDirs.has(enospcWrittenPath), true);
+      assert.ok(enospcDiags.some((d) => d.dir === enospcWrittenPath && d.code === 'EBUSY'));
+    });
+    if (enospcWrittenPath) fs.rmSync(enospcWrittenPath, { force: true });
   } finally {
     clearInterval(cleanupGuard);
   }

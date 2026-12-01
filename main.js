@@ -4555,9 +4555,6 @@ function registerIpc() {
         beforeWrite: sessionValid,
         plainText
       });
-      if (!sessionValid()) {
-        return { ok: false, error: '预览会话已过期' };
-      }
     } else {
       decision = await tryReturnToTarget(item, intent, {
         captureOverlay: fromOverlay,
