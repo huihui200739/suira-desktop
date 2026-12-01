@@ -197,6 +197,8 @@ const islandUndoStack = [];
 let clipboardBarWindow = null;
 let clipboardPreviewWindow = null;
 let clipboardPreviewState = { itemIds: [], index: 0 };
+let clipboardPreviewSession = 0;
+let clipboardPreviewRequestSeq = 0;
 let quickShowRevision = 0;
 let clipboardShowRevision = 0;
 let clipboardShowPending = false;
@@ -1607,11 +1609,20 @@ function hideClipboardBar() {
   return { ok: true, visible: false };
 }
 
-async function buildClipboardPreviewPayload() {
-  const { itemIds, index } = clipboardPreviewState;
-  const id = itemIds[index];
-  const item = id ? store.getItem(id) : null;
-  if (!item) return { ok: false, error: '内容已不存在' };
+async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequestSeq) {
+  const liveIds = clipboardPreviewState.itemIds.filter(id => Boolean(store.getItem(id)));
+  if (!liveIds.length) {
+    clipboardPreviewState = { itemIds: [], index: 0 };
+    return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq };
+  }
+  const currentId = clipboardPreviewState.itemIds[clipboardPreviewState.index];
+  let index = currentId ? liveIds.indexOf(currentId) : -1;
+  if (index < 0) index = Math.max(0, Math.min(liveIds.length - 1, clipboardPreviewState.index));
+  clipboardPreviewState = { itemIds: liveIds, index };
+  const id = liveIds[index];
+  const item = store.getItem(id);
+  if (!item) return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq };
+  const total = liveIds.length;
   let imageDataUrl = '';
   if (item.kind === 'image' && item.filePath) {
     try {
@@ -1621,10 +1632,15 @@ async function buildClipboardPreviewPayload() {
       imageDataUrl = item.thumbnail || '';
     }
   }
-  return { ok: true, item, index, total: itemIds.length, imageDataUrl };
+  if (expectedSeq !== clipboardPreviewRequestSeq) {
+    return { ok: false, stale: true, seq: expectedSeq };
+  }
+  return { ok: true, item, index, total, imageDataUrl, seq: expectedSeq };
 }
 
 function closeClipboardPreview(restoreBarFocus = true) {
+  clipboardPreviewSession++;
+  clipboardPreviewRequestSeq++;
   if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) {
     clipboardBarWindow.__previewOpen = false;
   }
@@ -1646,6 +1662,8 @@ async function openClipboardPreview(payload = {}) {
   if (!itemIds.length || !store.getItem(itemIds[index])) {
     return { ok: false, error: '找不到要预览的记录' };
   }
+  const session = ++clipboardPreviewSession;
+  clipboardPreviewRequestSeq++;
   clipboardPreviewState = { itemIds, index };
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const width = Math.min(880, Math.max(460, area.width - 64));
@@ -1667,6 +1685,8 @@ async function openClipboardPreview(payload = {}) {
     clipboardPreviewWindow.__loaded = clipboardPreviewWindow.loadFile(path.join(__dirname, 'src', 'clipboard-preview.html'));
     clipboardPreviewWindow.setMenuBarVisibility(false);
     clipboardPreviewWindow.on('closed', () => {
+      clipboardPreviewSession++;
+      clipboardPreviewRequestSeq++;
       clipboardPreviewWindow = null;
       if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) clipboardBarWindow.__previewOpen = false;
     });
@@ -1677,7 +1697,14 @@ async function openClipboardPreview(payload = {}) {
     clipboardBarWindow.__previewOpen = true;
   }
   await clipboardPreviewWindow.__loaded;
-  if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed()) return { ok: false };
+  if (
+    session !== clipboardPreviewSession ||
+    !clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed() ||
+    !clipboardBarWindow || clipboardBarWindow.isDestroyed() ||
+    !clipboardBarWindow.isVisible() || !clipboardBarWindow.__previewOpen
+  ) {
+    return { ok: false, canceled: true };
+  }
   clipboardPreviewWindow.show();
   clipboardPreviewWindow.focus();
   clipboardPreviewWindow.webContents.send('clipboard-preview:shown');
@@ -1853,10 +1880,10 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
       const image = nativeImage.createFromPath(item.filePath);
       if (image.isEmpty()) throw new Error('图片读取失败');
       await writeClipboardImage(image);
-    } else if (bar && item?.kind === 'files') {
+    } else if ((bar || options.fileClipboardWindow) && item?.kind === 'files') {
       const files = [...new Set(String(item.text || item.filePath || '').split(/\r?\n/).filter(Boolean))];
       if (!files.length || files.some(file => !islandModel.isShelfablePath(file))) throw Error('文件路径无效');
-      writeClipboardFileList(bar, files);
+      writeClipboardFileList(bar || options.fileClipboardWindow, files);
     } else {
       await writeClipboardText(item?.text || item?.filePath || '');
     }
@@ -1866,7 +1893,7 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
     return { copied: false, copyFailed: true, canPaste: false, message: `复制失败：${error.message}` };
   }
 
-  if (bar && intent === 'copy-only') return { copied: true, canPaste: false, message: '已复制' };
+  if ((bar || options.fileClipboardWindow) && intent === 'copy-only') return { copied: true, canPaste: false, message: '已复制' };
   if (!barIsCurrent()) return { copied: true, canPaste: false, message: '已复制，请按 Ctrl+V 粘贴' };
   let current = await queryForeground();
   // 提交时前台通常是自己的浮层，校验原目标实例，而不是拿浮层与目标比较。
@@ -3444,13 +3471,24 @@ function registerIpc() {
     }
     return openClipboardPreview(payload);
   });
-  windowIpc.handle('clipboard-preview:data', () => buildClipboardPreviewPayload());
+  windowIpc.handle('clipboard-preview:data', () => buildClipboardPreviewPayload(++clipboardPreviewRequestSeq));
   windowIpc.handle('clipboard-preview:navigate', (_event, delta) => {
-    const total = clipboardPreviewState.itemIds.length;
-    if (!total) return { ok: false, error: '没有可切换的记录' };
+    const seq = ++clipboardPreviewRequestSeq;
+    const liveIds = clipboardPreviewState.itemIds.filter(id => Boolean(store.getItem(id)));
+    if (!liveIds.length) {
+      clipboardPreviewState = { itemIds: [], index: 0 };
+      return { ok: true, empty: true, item: null, index: 0, total: 0, seq };
+    }
+    const currentId = clipboardPreviewState.itemIds[clipboardPreviewState.index];
+    const baseIndex = currentId && liveIds.includes(currentId)
+      ? liveIds.indexOf(currentId)
+      : Math.max(0, Math.min(liveIds.length - 1, clipboardPreviewState.index));
     const step = Number(delta) < 0 ? -1 : 1;
-    clipboardPreviewState.index = Math.max(0, Math.min(total - 1, clipboardPreviewState.index + step));
-    return buildClipboardPreviewPayload();
+    clipboardPreviewState = {
+      itemIds: liveIds,
+      index: Math.max(0, Math.min(liveIds.length - 1, baseIndex + step))
+    };
+    return buildClipboardPreviewPayload(seq);
   });
   windowIpc.handle('clipboard-preview:close', () => {
     closeClipboardPreview(true);
@@ -3979,6 +4017,8 @@ function registerIpc() {
     // 否则会写两次剪贴板并污染回环账本。
     const bar = clipboardBarWindow && !clipboardBarWindow.isDestroyed() && event.sender === clipboardBarWindow.webContents
       ? clipboardBarWindow : null;
+    const previewWin = clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed() && clipboardPreviewWindow.isVisible() && event.sender === clipboardPreviewWindow.webContents
+      ? clipboardPreviewWindow : null;
     const revision = clipboardShowRevision;
     const fromOverlay = overlayWindow && event.sender === overlayWindow.webContents;
     const fromTextTool = [...textToolWindows.values()].some(win => !win.isDestroyed() && event.sender === win.webContents);
@@ -4003,7 +4043,12 @@ function registerIpc() {
         bar.__pastingHistory = false;
       }
     } else {
-      decision = await tryReturnToTarget(item, intent, { captureOverlay: fromOverlay, explicitPaste: fromOverlay || fromTextTool, plainText });
+      decision = await tryReturnToTarget(item, intent, {
+        captureOverlay: fromOverlay,
+        explicitPaste: fromOverlay || fromTextTool,
+        fileClipboardWindow: previewWin,
+        plainText
+      });
     }
     if (decision.copyFailed) {
       // 复制失败是真正的失败：给渲染层 ok:false，才能显示错误而不是成功提示

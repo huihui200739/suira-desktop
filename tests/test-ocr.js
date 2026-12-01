@@ -18,8 +18,9 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 
+const { EventEmitter } = require('events');
 const { OcrService, ENGINE_VERSION } = require('../lib/ocr');
-const { postProcessOcrText } = require('../lib/win-ocr');
+const { WinOcrWorker, postProcessOcrText, resolveHelperScript } = require('../lib/win-ocr');
 
 let pass = 0, fail = 0;
 const t = (name, fn) => {
@@ -93,6 +94,29 @@ t('postProcessOcrText 清洗全角小数点、序号与中英间距', () => {
   assert.strictEqual(postProcessOcrText('2 ． 用 Astra 6 ． 2 的 MAX 模 式 （ 没 错 ）'), '2. 用 Astra 6.2 的 MAX 模式（没错）');
   assert.strictEqual(postProcessOcrText('Dan McAteer · 9 小 时'), 'Dan McAteer · 9小时');
 });
+t('postProcessOcrText 不把跨行编号或括号合并到上一行', () => {
+  assert.strictEqual(postProcessOcrText('6\n． 2'), '6\n． 2');
+  assert.strictEqual(postProcessOcrText('第一行\n（第二行）'), '第一行\n（第二行）');
+  assert.strictEqual(postProcessOcrText('第 6\n天'), '第 6\n天');
+});
+t('resolveHelperScript 打包环境优先解析 app.asar.unpacked，绝不返回 ASAR 虚拟路径', () => {
+  const asarBase = 'C:\\App\\resources\\app.asar\\lib';
+  const unpacked = path.join('C:\\App\\resources\\app.asar.unpacked', 'assets', 'win-ocr-helper.ps1');
+  const resolved = resolveHelperScript('', {
+    baseDir: asarBase,
+    resourcesPath: 'C:\\App\\resources',
+    existsSync: () => true
+  });
+  assert.strictEqual(resolved, unpacked);
+  assert.ok(!/app\.asar[\\/]/i.test(resolved), '不应返回 app.asar 虚拟路径: ' + resolved);
+
+  const missingUnpacked = resolveHelperScript('', {
+    baseDir: asarBase,
+    resourcesPath: 'C:\\App\\resources',
+    existsSync: (p) => !/app\.asar\.unpacked/i.test(p)
+  });
+  assert.strictEqual(missingUnpacked, '');
+});
 
 /* ---------- 识别引擎闲置回收（后台内存：worker 不能永久占住几百 MB） ---------- */
 async function idleTests() {
@@ -140,6 +164,120 @@ async function idleTests() {
     service3.scheduleIdle();
     assert.strictEqual(service3.idleTimer, null);
   });
+
+  console.log('\n== WinRT Worker 超时重启与语言透传 ==');
+  function createFakeChild({ respondDelayMs = 0, hang = false, onRequest } = {}) {
+    const child = new EventEmitter();
+    child.exitCode = null;
+    child.killed = false;
+    child.stdout = new EventEmitter();
+    child.stdout.setEncoding = () => {};
+    child.stdout.ref = () => {};
+    child.stdout.unref = () => {};
+    child.stderr = { unref() {} };
+    child.unref = () => {};
+    child.stdin = {
+      unref() {},
+      end() {},
+      write(chunk) {
+        const req = JSON.parse(String(chunk).trim());
+        if (onRequest) onRequest(req);
+        if (hang) return;
+        setTimeout(() => {
+          if (child.exitCode !== null) return;
+          child.stdout.emit('data', JSON.stringify({
+            id: req.id,
+            ok: true,
+            text: `ok:${req.langs}`,
+            lines: [`ok:${req.langs}`],
+            language: req.langs === 'eng' ? 'en-US' : 'zh-Hans-CN'
+          }) + '\n');
+        }, respondDelayMs);
+      }
+    };
+    child.kill = () => {
+      child.killed = true;
+      child.exitCode = 1;
+      // 模拟旧进程延迟退出，验证不会误伤新进程
+      setTimeout(() => child.emit('exit', 1), 25);
+    };
+    setImmediate(() => {
+      child.stdout.emit('data', JSON.stringify({ ready: true, language: 'zh-Hans-CN' }) + '\n');
+    });
+    return child;
+  }
+
+  const spawned = [];
+  const seenRequests = [];
+  const fakeScript = path.join(tmp, 'fake-win-ocr.ps1');
+  fs.writeFileSync(fakeScript, '# stub');
+  const winWorker = new WinOcrWorker({
+    scriptPath: fakeScript,
+    timeoutMs: 45,
+    forceAvailable: true,
+    spawn: () => {
+      const idx = spawned.length;
+      const child = createFakeChild({
+        hang: idx === 0,
+        respondDelayMs: idx === 1 ? 40 : 0,
+        onRequest: (req) => seenRequests.push(req)
+      });
+      spawned.push(child);
+      return child;
+    }
+  });
+
+  let timedOut = false;
+  try {
+    await winWorker.recognizeFile(fakeScript, 'chi_sim+eng');
+  } catch (err) {
+    timedOut = /超时/.test(err.message);
+  }
+  t('OCR 超时后会终止卡死的子进程而不是继续复用', () => {
+    assert.strictEqual(timedOut, true);
+    assert.strictEqual(spawned.length, 1);
+    assert.strictEqual(spawned[0].killed, true);
+    assert.strictEqual(winWorker.child, null);
+  });
+
+  const recovered = await winWorker.recognizeFile(fakeScript, 'eng');
+  t('超时重启后下次请求拉起新进程并透传 langs，且不受旧进程延迟退出影响', () => {
+    assert.strictEqual(spawned.length, 2);
+    assert.strictEqual(recovered.text, 'ok:eng');
+    assert.strictEqual(recovered.langs, 'en-US');
+    assert.strictEqual(seenRequests[0].langs, 'chi_sim+eng');
+    assert.strictEqual(seenRequests[1].langs, 'eng');
+  });
+  winWorker.kill();
+
+  console.log('\n== WinRT 语言包缺失时自动降级到 Tesseract ==');
+  const fallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  let winOcrLangReceived = '';
+  let tesseractLangReceived = '';
+  fallbackService.winOcr = {
+    unavailable: false,
+    async recognizeFile(_p, langs) {
+      winOcrLangReceived = langs;
+      throw new Error('language-unavailable:' + langs);
+    },
+    kill() {}
+  };
+  // 通过覆盖 worker（保持原型 ensureWorker）验证 WinRT 报错后自动走 Tesseract
+  fallbackService.worker = {
+    async recognize() {
+      tesseractLangReceived = fallbackService.workerLangs;
+      return { data: { text: 'fallback ok', confidence: 90, blocks: [] } };
+    },
+    async terminate() {}
+  };
+  fallbackService.workerLangs = 'eng';
+  const fallbackRes = await fallbackService.recognizeFile(fakeScript, 'eng');
+  t('WinRT 返回 language-unavailable 时自动降级到已配置语言的 Tesseract', () => {
+    assert.strictEqual(winOcrLangReceived, 'eng');
+    assert.strictEqual(tesseractLangReceived, 'eng');
+    assert.strictEqual(fallbackRes.text, 'fallback ok');
+  });
+  await fallbackService.terminate();
 }
 
 idleTests().then(() => {

@@ -8,6 +8,7 @@
   let textSize = 15;
   let toastTimer = 0;
   let pan = null;
+  let loadSeq = 0;
 
   function notify(text, error = false) {
     const el = $('preview-toast');
@@ -72,16 +73,40 @@
     applyZoom();
   }
 
+  function renderEmpty(message = '该记录已不存在或无可预览内容') {
+    current = null;
+    imgZoom = 0;
+    $('preview-kind').textContent = '记录';
+    $('preview-kind').dataset.kind = 'text';
+    $('preview-title').textContent = '暂无预览';
+    $('preview-sub').textContent = '';
+    $('preview-index').textContent = '0 / 0';
+    $('preview-prev').disabled = true;
+    $('preview-next').disabled = true;
+    $('preview-nav').hidden = true;
+    $('preview-zoom-group').hidden = true;
+    $('preview-image').removeAttribute('src');
+    $('preview-image-wrap').hidden = true;
+    $('preview-text-wrap').hidden = true;
+    $('preview-files-wrap').hidden = true;
+    $('preview-empty').textContent = message;
+    $('preview-empty').hidden = false;
+    $('act-open').hidden = true;
+    $('act-edit').hidden = true;
+    $('act-pin').hidden = true;
+    $('act-save').hidden = true;
+    $('act-copy').hidden = true;
+  }
+
   function render(data) {
     if (!data?.item) {
-      $('preview-image-wrap').hidden = true;
-      $('preview-text-wrap').hidden = true;
-      $('preview-files-wrap').hidden = true;
-      $('preview-empty').hidden = false;
+      renderEmpty(data?.error || '该记录已不存在或无可预览内容');
       return;
     }
     current = data;
     imgZoom = 0;
+    $('act-copy').hidden = false;
+    $('preview-empty').textContent = '暂无可预览内容';
     const { item, index = 0, total = 1, imageDataUrl = '' } = data;
     const kind = KIND_LABELS[item.kind] ? item.kind : 'text';
     const badge = $('preview-kind');
@@ -159,14 +184,20 @@
 
   async function loadCurrent() {
     if (!api) return;
+    const seq = ++loadSeq;
     const res = await api.getData();
+    if (seq !== loadSeq || res?.stale) return;
     if (res?.ok) render(res);
+    else renderEmpty(res?.error || '内容已不存在');
   }
 
   async function stepItem(delta) {
     if (!api) return;
+    const seq = ++loadSeq;
     const res = await api.navigate(delta);
+    if (seq !== loadSeq || res?.stale) return;
     if (res?.ok) render(res);
+    else renderEmpty(res?.error || '内容已不存在');
   }
 
   $('preview-prev').onclick = () => stepItem(-1);

@@ -20,19 +20,44 @@ function Await-WinRt($WinRtTask, $ResultType) {
   return $netTask.Result
 }
 
-function Select-OcrEngine([string]$PreferLang) {
+function Get-PreferredTagsForSpec([string]$LangSpec) {
+  $spec = ([string]$LangSpec).Trim().ToLowerInvariant()
+  if (-not $spec) {
+    return @('zh-Hans-CN', 'zh-Hans', 'zh-CN', 'zh-Hant-TW', 'zh-Hant', 'en-US', 'en')
+  }
+  $parts = @($spec -split '\+' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  if ($parts -contains 'chi_sim' -or $parts -contains 'zh-hans' -or $parts -contains 'zh-cn') {
+    return @('zh-Hans-CN', 'zh-Hans', 'zh-CN')
+  }
+  if ($parts -contains 'chi_tra' -or $parts -contains 'zh-hant' -or $parts -contains 'zh-tw' -or $parts -contains 'zh-hk') {
+    return @('zh-Hant-TW', 'zh-Hant-HK', 'zh-Hant', 'zh-TW', 'zh-HK')
+  }
+  if ($parts -contains 'jpn' -or $parts -contains 'ja') {
+    return @('ja-JP', 'ja')
+  }
+  if ($parts -contains 'kor' -or $parts -contains 'ko') {
+    return @('ko-KR', 'ko')
+  }
+  if ($parts.Count -eq 1 -and ($parts[0] -eq 'eng' -or $parts[0] -like 'en*')) {
+    return @('en-US', 'en-GB', 'en')
+  }
+  return $parts
+}
+
+function Select-OcrEngine([string]$LangSpec, [bool]$AllowFallback = $false) {
   $available = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages)
   if ($available.Count -eq 0) { return $null }
-  $candidates = @()
-  if ($PreferLang) { $candidates += $PreferLang }
-  $candidates += @('zh-Hans-CN', 'zh-Hans', 'zh-CN', 'zh-Hant-TW', 'zh-Hant', 'en-US', 'en')
+  $candidates = @(Get-PreferredTagsForSpec $LangSpec)
   foreach ($tag in $candidates) {
-    $match = $available | Where-Object { $_.LanguageTag -ieq $tag -or $_.LanguageTag.StartsWith($tag, [System.StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
+    $match = $available | Where-Object {
+      $_.LanguageTag -ieq $tag -or $_.LanguageTag.StartsWith($tag + '-', [System.StringComparison]::OrdinalIgnoreCase) -or $_.LanguageTag.StartsWith($tag, [System.StringComparison]::OrdinalIgnoreCase)
+    } | Select-Object -First 1
     if ($match) {
       $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($match)
       if ($eng) { return $eng }
     }
   }
+  if (-not $AllowFallback) { return $null }
   $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
   if ($eng) { return $eng }
   return [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($available[0])
@@ -98,14 +123,16 @@ function Prepare-OcrImage([string]$SourcePath) {
 }
 
 $engineCache = @{}
-$defaultEngine = Select-OcrEngine 'zh-Hans-CN'
+$defaultEngine = Select-OcrEngine '' $true
 if ($null -eq $defaultEngine) {
   [Console]::Out.WriteLine('{"ready":false,"error":"no-winrt-ocr-language"}')
   [Console]::Out.Flush()
   exit 2
 }
-$engineCache[$defaultEngine.RecognizerLanguage.LanguageTag] = $defaultEngine
-$readyPayload = @{ ready = $true; language = $defaultEngine.RecognizerLanguage.LanguageTag } | ConvertTo-Json -Compress
+$engineCache[''] = $defaultEngine
+$engineCache[$defaultEngine.RecognizerLanguage.LanguageTag.ToLowerInvariant()] = $defaultEngine
+$availableTags = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { $_.LanguageTag })
+$readyPayload = @{ ready = $true; language = $defaultEngine.RecognizerLanguage.LanguageTag; languages = $availableTags } | ConvertTo-Json -Compress
 [Console]::Out.WriteLine($readyPayload)
 [Console]::Out.Flush()
 
@@ -121,10 +148,20 @@ while ($true) {
     $req = $line | ConvertFrom-Json
     $reqId = [string]$req.id
     $filePath = [string]$req.path
+    $langSpec = if ($req.PSObject.Properties['langs'] -and $null -ne $req.langs) { ([string]$req.langs).Trim() } else { '' }
     if (-not $filePath -or -not (Test-Path -LiteralPath $filePath)) {
       throw 'file-not-found'
     }
-    $eng = $defaultEngine
+    $langKey = $langSpec.ToLowerInvariant()
+    if ($engineCache.ContainsKey($langKey)) {
+      $eng = $engineCache[$langKey]
+    } else {
+      $eng = Select-OcrEngine $langSpec $false
+      if ($null -eq $eng) {
+        throw "language-unavailable:$langSpec"
+      }
+      $engineCache[$langKey] = $eng
+    }
     $tmpFile = Prepare-OcrImage $filePath
     $targetPath = if ($tmpFile) { $tmpFile } else { $filePath }
 

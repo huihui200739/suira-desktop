@@ -71,8 +71,14 @@
       if (compact) {
         const head = shell.querySelector('.editor-head');
         if (head) {
-          const closeLeft = Math.max(8, Math.min(innerWidth - 36, left + width - 38));
-          const closeTop = Math.max(8, Math.min(innerHeight - 36, rootTop + 12));
+          const btnSize = 28;
+          const fitsInside = width >= btnSize + 12 && height >= btnSize + 12;
+          const insetX = Math.min(10, Math.floor((width - btnSize) / 2));
+          const insetY = Math.min(10, Math.floor((height - btnSize) / 2));
+          const rawLeft = fitsInside ? left + width - btnSize - insetX : innerWidth - btnSize - 10;
+          const rawTop = fitsInside ? rootTop + insetY : 10;
+          const closeLeft = Math.max(8, Math.min(innerWidth - btnSize - 8, rawLeft));
+          const closeTop = Math.max(8, Math.min(innerHeight - btnSize - 8, rawTop));
           head.style.left = `${closeLeft}px`;
           head.style.top = `${closeTop}px`;
           head.style.right = 'auto';
