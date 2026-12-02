@@ -450,6 +450,179 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.equal(PinRuler.parseImageHeaderDims(new Uint8Array(32)), null);
   });
 
+  console.log('\n== 7. 顶级消费级体验九项打磨回归 ==');
+  await test('SuiraSmartCard 精准识别多语言语法高亮、URL 域名徽章与文件卡片', () => {
+    const SmartCard = require('../src/components/smart-card');
+    const jsonLang = SmartCard.detectCodeLanguage('{"name": "suira", "version": 2}');
+    assert.equal(jsonLang?.lang, 'JSON');
+    const jsTokens = SmartCard.tokenizeCode('const x = 42; // hi\nreturn "ok";', 'JS');
+    assert.ok(jsTokens.some(t => t.type === 'kw' && t.value === 'const'));
+    assert.ok(jsTokens.some(t => t.type === 'num' && t.value === '42'));
+    assert.ok(jsTokens.some(t => t.type === 'com' && t.value.includes('// hi')));
+    assert.ok(jsTokens.some(t => t.type === 'str' && t.value === '"ok"'));
+
+    const urlCard = SmartCard.parseUrlCard('https://docs.github.com/en/actions?utm_source=test');
+    assert.equal(urlCard?.domain, 'docs.github.com');
+    assert.equal(urlCard?.monogram, 'GI');
+    assert.ok(urlCard?.pathSummary.startsWith('/en/actions'));
+
+    const fileCard = SmartCard.describeItem({ kind: 'files', filePath: 'C:\\Users\\demo\\Projects\\spec.pdf', meta: { size: 1536 * 1024 } });
+    assert.equal(fileCard?.type, 'file');
+    assert.equal(fileCard?.badge, 'PDF');
+    assert.equal(fileCard?.category, '文档');
+    assert.equal(fileCard?.sizeLabel, '1.5 MB');
+    assert.equal(fileCard?.parentDir, 'demo/Projects');
+  });
+
+  await test('SuiraCommandDrawer 模糊排序、安全高亮与多级子菜单钻取/返回', () => {
+    const Drawer = require('../src/components/command-drawer');
+    const items = [
+      { id: 'tr', title: '翻译最近内容', keywords: 'fanyi translate', children: [{ id: 'en', title: '翻译为 English' }, { id: 'ja', title: '翻译为 日本語' }] },
+      { id: 'cap', title: '区域截图', keywords: 'screenshot' }
+    ];
+    const filtered = Drawer.filterItems(items, 'fanyi');
+    assert.equal(filtered[0]?.id, 'tr');
+    const picked = [];
+    const inst = Drawer.createDrawer({ items, onSelect: (c) => picked.push(c.id) });
+    assert.equal(inst.depth, 0);
+    // Enter on parent drills down to depth 1
+    inst.handleKey({ key: 'Enter', preventDefault() {} });
+    assert.equal(inst.depth, 1);
+    // ArrowDown -> select Japanese -> Enter
+    inst.handleKey({ key: 'ArrowDown', preventDefault() {} });
+    inst.handleKey({ key: 'Enter', preventDefault() {} });
+    assert.deepEqual(picked, ['ja']);
+    // Backspace on empty query steps back to depth 0
+    inst.handleKey({ key: 'Backspace', preventDefault() {} });
+    assert.equal(inst.depth, 0);
+  });
+
+  await test('SuiraStudioCamera 弹簧缓动光标、自动缩放与裁剪帧切片精确', () => {
+    const StudioCam = require('../src/components/studio-camera');
+    const cam = StudioCam.createStudioCamera({ zoomFactor: 1.8, holdMs: 1200 });
+    cam.onMove(0.2, 0.3, 100);
+    cam.onClick(0.75, 0.25, 200, { autoZoom: true });
+    let snap;
+    for (let i = 0; i < 30; i += 1) {
+      snap = cam.step(0.016, 200 + i * 16, { autoZoom: true });
+    }
+    assert.ok(snap.zoom > 1.45 && snap.zoom <= 1.9, `expected zoomed camera, got ${snap.zoom}`);
+    const crop = cam.computeCrop(1920, 1080);
+    assert.ok(crop.sx >= 0 && crop.sy >= 0 && crop.sx + crop.sw <= 1920.01 && crop.sy + crop.sh <= 1080.01);
+    // After dwell expires, zooms smoothly back toward 1.0
+    for (let i = 0; i < 60; i += 1) {
+      snap = cam.step(0.02, 2000 + i * 20, { autoZoom: true });
+    }
+    assert.ok(snap.zoom < 1.08, `expected pull-back near 1.0, got ${snap.zoom}`);
+
+    const range = StudioCam.normalizeTrimRange(10, 2.5, 6.5);
+    assert.deepEqual(range, { start: 2.5, end: 6.5, span: 4 });
+    const fakeFrames = Array.from({ length: 100 }, (_, i) => `f${i}`);
+    const sliced = StudioCam.sliceGifFramesForTrim(fakeFrames, 10, 2.0, 5.0);
+    assert.equal(sliced.length, 30);
+    assert.equal(sliced[0], 'f20');
+    assert.equal(sliced[sliced.length - 1], 'f49');
+  });
+
+  await test('SuiraVoiceWave 声学频段映射、噪声门限抑制与弹簧起伏响应', () => {
+    const VoiceWave = require('../src/components/voice-wave');
+    const eng = VoiceWave.createVoiceWaveEngine({ barCount: 17, noiseFloor: 0.05 });
+    const silent = new Uint8Array(128);
+    const rest = eng.step(silent, 0.002, 0.016);
+    assert.equal(rest.length, 17);
+    assert.ok(rest.every(v => v >= 0.12 && v <= 0.18));
+
+    const voiced = new Uint8Array(128);
+    for (let i = 2; i < 24; i += 1) voiced[i] = 210;
+    let active;
+    for (let k = 0; k < 12; k += 1) active = eng.step(voiced, 0.55, 0.016);
+    assert.ok(active[8] > 0.55 && active[8] > active[0], 'center vocal bars should peak higher than outer edges');
+  });
+
+  await test('应用杂项过滤、空键位暗纹、积木流拖拽与三套画风校准契约', () => {
+    const appIndex = require('../lib/app-index');
+    assert.equal(appIndex.isNoiseShortcut('Python 3.12 Manuals (64-bit)'), true);
+    assert.equal(appIndex.isNoiseShortcut('卸载 微信'), true);
+    assert.equal(appIndex.isNoiseShortcut('用户手册'), true);
+    assert.equal(appIndex.isNoiseShortcut('Visual Studio Code'), false);
+
+    const keycapCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'keycap-material.css'), 'utf8');
+    assert.ok(!keycapCss.includes('opacity:.28'), 'empty key face should not dim key-letter via whole-face opacity');
+    assert.ok(keycapCss.includes('.is-alt-reveal') && keycapCss.includes('border:1px dashed'));
+    const stageJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'stage-tools.js'), 'utf8');
+    assert.ok(stageJs.includes('row.draggable') && stageJs.includes('recipe-connector') && stageJs.includes('is-drop-active'));
+    const voiceCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'voice-input.css'), 'utf8');
+    assert.ok(voiceCss.includes('.voice-capsule') && voiceCss.includes('.is-fading-out'));
+    assert.ok(voiceCss.includes('.dictation[data-phase="transcribing"] .voice-capsule-ring'), 'capsule spin must only run in transcribing phase');
+  });
+
+  await test('R1/R2 专项回归：色值 RGB/HSL、URL 净化、线性复杂度语言检测、采样率 FFT 映射与主链路契约', () => {
+    const SmartPaste = require('../src/smart-paste');
+    globalThis.SuiraSmartPaste = SmartPaste;
+    const SmartCard = require('../src/components/smart-card');
+    const VoiceWave = require('../src/components/voice-wave');
+    const StudioCam = require('../src/components/studio-camera');
+
+    // 1. RGB / HSL color parsing in SmartCard
+    const rgbCard = SmartCard.parseColorSwatch('rgb(255, 0, 0)');
+    assert.equal(rgbCard?.hex, '#FF0000');
+    const hslCard = SmartCard.parseColorSwatch('hsl(120, 100%, 25%)');
+    assert.equal(hslCard?.hex, '#008000');
+
+    // 2. URL tracking purification via SuiraSmartPaste.purifyUrl
+    const urlCard = SmartCard.parseUrlCard('https://example.com/post?id=42&utm_source=twitter&utm_medium=social');
+    assert.equal(urlCard?.cleaned, true);
+    assert.equal(urlCard?.actionLabel, '净化链接');
+    assert.equal(urlCard?.cleanUrl, 'https://example.com/post?id=42');
+
+    // 3. Adversarial 20,000-char non-CSS text must NOT stall detectCodeLanguage (O(N) bounded)
+    const adversarial = 'plain header\n' + 'a'.repeat(20000) + ' no braces here';
+    const t0 = performance.now();
+    const res = SmartCard.detectCodeLanguage(adversarial);
+    const elapsed = performance.now() - t0;
+    assert.equal(res, null);
+    assert.ok(elapsed < 25, `detectCodeLanguage took ${elapsed.toFixed(1)}ms on 20k input`);
+
+    // 4. VoiceWave sample-rate-aware FFT mapping (48kHz / 256 FFT -> bin 38 is 7125Hz > 3800Hz speech formant ceiling)
+    const eng = VoiceWave.createVoiceWaveEngine({ barCount: 17, noiseFloor: 0.05, sampleRate: 48000, fftSize: 256 });
+    const highFreqOnly = new Uint8Array(128);
+    highFreqOnly[38] = 255;
+    let outHigh;
+    for (let k = 0; k < 10; k += 1) outHigh = eng.step(highFreqOnly, 0, 0.016, { sampleRate: 48000, fftSize: 256 });
+    assert.ok(outHigh.every(v => v <= 0.15), `7125Hz bin should not drive speech bars: max=${Math.max(...outHigh)}`);
+    const vocalOnly = new Uint8Array(128);
+    vocalOnly[10] = 220; // ~1875 Hz vocal formant
+    let outVocal;
+    for (let k = 0; k < 12; k += 1) outVocal = eng.step(vocalOnly, 0, 0.016, { sampleRate: 48000, fftSize: 256 });
+    assert.ok(Math.max(...outVocal) > 0.35, 'vocal formant bin ~1875Hz must lift bars');
+
+    // 5. All Studio background tokens exist in src/theme.css and styles.css has no undefined --jade-8
+    const themeCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'theme.css'), 'utf8');
+    const stylesCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+    assert.ok(!stylesCss.includes('--jade-8'), 'styles.css must not reference undefined --jade-8');
+    for (const bg of Object.values(StudioCam.STUDIO_BACKGROUNDS)) {
+      if (bg.tokenA) assert.ok(themeCss.includes(`${bg.tokenA}:`), `missing token ${bg.tokenA}`);
+      if (bg.tokenB) assert.ok(themeCss.includes(`${bg.tokenB}:`), `missing token ${bg.tokenB}`);
+    }
+
+    // 6. Contract checks: index.html loads action-strip.css, clipboardbar calls files.reveal,
+    //    quickpanel resets appPage before setMode, workspace forwards Backspace & tracks slashEnd
+    const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
+    assert.ok(indexHtml.includes('href="action-strip.css"'));
+    assert.ok(indexHtml.includes('data-glass-setting'));
+    const barJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'clipboardbar.js'), 'utf8');
+    assert.ok(barJs.includes("window.suira.actions.run(item.id, 'files.reveal')"));
+    assert.ok(!barJs.includes('state.actionsApi'));
+    const qpJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.js'), 'utf8');
+    const resetIdx = qpJs.indexOf('state.appPage = 0;', qpJs.indexOf('onPrepare'));
+    const setModeIdx = qpJs.indexOf("setMode(presentation==='fullscreen'?state.mode:'actions')", qpJs.indexOf('onPrepare'));
+    assert.ok(resetIdx > 0 && setModeIdx > resetIdx, 'appPage must reset before setMode in onPrepare');
+    const wsJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'workspace.js'), 'utf8');
+    assert.ok(wsJs.includes('isSlashCaretValid') && wsJs.includes("'Backspace'"));
+    const recJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'recorder.js'), 'utf8');
+    assert.ok(recJs.includes('stopReviewLoop()') && recJs.includes('parseReviewRadius') && recJs.includes('stageCanvas'));
+  });
+
   console.log(`\n========== ${passed} 通过 / ${failed} 失败 ==========`);
   if (failed > 0) process.exitCode = 1;
 })();

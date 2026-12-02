@@ -49,83 +49,83 @@
   fill: none;
 }
 
-/* Six signature Suira mineral-crystal palettes (refined low-glare saturation) */
+/* Six signature Suira Eastern-mineral palettes (15-20% calmer saturation & refined glare) */
 .suira-art.family-blue {
-  --art-c1: #5cb8eb;
-  --art-c2: #2d82d6;
-  --art-c3: #1a5eb5;
-  --art-bloom: #c7e6fa;
-  --art-cut: #144b96;
-  --art-deep: rgba(16, 62, 134, 0.38);
-  --art-glow: rgba(38, 120, 212, 0.24);
+  --art-c1: #6ba9cc;
+  --art-c2: #3a77ab;
+  --art-c3: #245787;
+  --art-bloom: #cfe2ee;
+  --art-cut: #1a436b;
+  --art-deep: rgba(24, 62, 108, 0.34);
+  --art-glow: rgba(54, 114, 172, 0.19);
 }
 
 .suira-art.family-jade {
-  --art-c1: #52ccaa;
-  --art-c2: #22a37f;
-  --art-c3: #147a5e;
-  --art-bloom: #c4f0e2;
-  --art-cut: #0e614a;
-  --art-deep: rgba(12, 72, 56, 0.46);
-  --art-glow: rgba(28, 152, 118, 0.24);
+  --art-c1: #62b89d;
+  --art-c2: #318f73;
+  --art-c3: #206b54;
+  --art-bloom: #cce8df;
+  --art-cut: #165441;
+  --art-deep: rgba(20, 72, 58, 0.40);
+  --art-glow: rgba(44, 134, 106, 0.19);
 }
 
 .suira-art.family-orange {
-  --art-c1: #eb8c72;
-  --art-c2: #d65c42;
-  --art-c3: #b33f27;
-  --art-bloom: #f7d9cf;
-  --art-cut: #94301b;
-  --art-deep: rgba(148, 42, 22, 0.34);
-  --art-glow: rgba(210, 86, 58, 0.24);
+  --art-c1: #d98d79;
+  --art-c2: #bf614c;
+  --art-c3: #9b4633;
+  --art-bloom: #f0dad2;
+  --art-cut: #7d3626;
+  --art-deep: rgba(132, 48, 30, 0.30);
+  --art-glow: rgba(186, 88, 66, 0.19);
 }
 
 .suira-art.family-amber {
-  --art-c1: #edc464;
-  --art-c2: #d9912b;
-  --art-c3: #b86c14;
-  --art-bloom: #faecc4;
-  --art-cut: #96520a;
-  --art-deep: rgba(142, 74, 12, 0.36);
-  --art-glow: rgba(212, 138, 38, 0.24);
+  --art-c1: #deb96c;
+  --art-c2: #c48836;
+  --art-c3: #9e671e;
+  --art-bloom: #f2e6c8;
+  --art-cut: #805013;
+  --art-deep: rgba(126, 74, 18, 0.32);
+  --art-glow: rgba(188, 128, 48, 0.19);
 }
 
 .suira-art.family-iris {
-  --art-c1: #9b8be8;
-  --art-c2: #6d5ad1;
-  --art-c3: #503db0;
-  --art-bloom: #dfd9f7;
-  --art-cut: #402f94;
-  --art-deep: rgba(62, 44, 150, 0.38);
-  --art-glow: rgba(108, 88, 206, 0.24);
+  --art-c1: #9a8fd4;
+  --art-c2: #6d61b8;
+  --art-c3: #514599;
+  --art-bloom: #e0dcf2;
+  --art-cut: #3e347d;
+  --art-deep: rgba(62, 48, 132, 0.34);
+  --art-glow: rgba(102, 88, 182, 0.19);
 }
 
 .suira-art.family-slate {
-  --art-c1: #8ea2bf;
-  --art-c2: #5d7190;
-  --art-c3: #3c4c66;
-  --art-bloom: #dce7f7;
-  --art-cut: #2b384d;
-  --art-deep: rgba(34, 46, 66, 0.46);
-  --art-glow: rgba(84, 104, 134, 0.32);
+  --art-c1: #8d9eb5;
+  --art-c2: #60728a;
+  --art-c3: #415066;
+  --art-bloom: #dce4ef;
+  --art-cut: #2f3b4d;
+  --art-deep: rgba(38, 48, 64, 0.42);
+  --art-glow: rgba(84, 100, 124, 0.24);
 }
 
-/* Dark theme ambient halo boost */
+/* Dark theme ambient halo boost (calm restrained glow) */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-resolved-theme="light"]) .suira-art.family-blue { --art-glow: rgba(29, 142, 255, 0.38); }
-  :root:not([data-resolved-theme="light"]) .suira-art.family-jade { --art-glow: rgba(20, 184, 138, 0.38); }
-  :root:not([data-resolved-theme="light"]) .suira-art.family-orange { --art-glow: rgba(244, 85, 52, 0.38); }
-  :root:not([data-resolved-theme="light"]) .suira-art.family-amber { --art-glow: rgba(247, 153, 26, 0.38); }
-  :root:not([data-resolved-theme="light"]) .suira-art.family-iris { --art-glow: rgba(113, 82, 245, 0.38); }
-  :root:not([data-resolved-theme="light"]) .suira-art.family-slate { --art-glow: rgba(110, 134, 168, 0.38); }
+  :root:not([data-resolved-theme="light"]) .suira-art.family-blue { --art-glow: rgba(58, 134, 206, 0.28); }
+  :root:not([data-resolved-theme="light"]) .suira-art.family-jade { --art-glow: rgba(46, 158, 124, 0.28); }
+  :root:not([data-resolved-theme="light"]) .suira-art.family-orange { --art-glow: rgba(208, 96, 70, 0.28); }
+  :root:not([data-resolved-theme="light"]) .suira-art.family-amber { --art-glow: rgba(212, 148, 52, 0.28); }
+  :root:not([data-resolved-theme="light"]) .suira-art.family-iris { --art-glow: rgba(122, 104, 212, 0.28); }
+  :root:not([data-resolved-theme="light"]) .suira-art.family-slate { --art-glow: rgba(112, 132, 160, 0.28); }
 }
 
-:root[data-resolved-theme="dark"] .suira-art.family-blue { --art-glow: rgba(29, 142, 255, 0.38); }
-:root[data-resolved-theme="dark"] .suira-art.family-jade { --art-glow: rgba(20, 184, 138, 0.38); }
-:root[data-resolved-theme="dark"] .suira-art.family-orange { --art-glow: rgba(244, 85, 52, 0.38); }
-:root[data-resolved-theme="dark"] .suira-art.family-amber { --art-glow: rgba(247, 153, 26, 0.38); }
-:root[data-resolved-theme="dark"] .suira-art.family-iris { --art-glow: rgba(113, 82, 245, 0.38); }
-:root[data-resolved-theme="dark"] .suira-art.family-slate { --art-glow: rgba(110, 134, 168, 0.38); }
+:root[data-resolved-theme="dark"] .suira-art.family-blue { --art-glow: rgba(58, 134, 206, 0.28); }
+:root[data-resolved-theme="dark"] .suira-art.family-jade { --art-glow: rgba(46, 158, 124, 0.28); }
+:root[data-resolved-theme="dark"] .suira-art.family-orange { --art-glow: rgba(208, 96, 70, 0.28); }
+:root[data-resolved-theme="dark"] .suira-art.family-amber { --art-glow: rgba(212, 148, 52, 0.28); }
+:root[data-resolved-theme="dark"] .suira-art.family-iris { --art-glow: rgba(122, 104, 212, 0.28); }
+:root[data-resolved-theme="dark"] .suira-art.family-slate { --art-glow: rgba(112, 132, 160, 0.28); }
 
 /* SVG gradient stop tokens */
 .suira-art .art-stop-1 { stop-color: var(--art-c1); }

@@ -2,7 +2,7 @@
 (() => {
   const $ = id => document.getElementById(id), api = window.suira;
   let mode='convert',revision=0,modeRevision=0,busy=false,currentResult=false,providerReady=false;
-  let autoTimer,composing=false,preferredTarget='zh',targetChosen=false,selectionPaste=false;
+  let autoTimer,composing=false,preferredTarget='zh',targetChosen=false,selectionPaste=false,requestedTarget='';
   const history=[];
   let cleared=null;
   const message=(text,error=false,copied=false)=>{$('tool-status').textContent=text;$('tool-status').dataset.error=String(error);if(!error&&copied)window.SuiraUI?.copyFeedback($('tool-status'));};
@@ -38,7 +38,14 @@
       providerReady=false;counts();
       try{const status=await api.translate.status();if(generation!==modeRevision)return;providerReady=Boolean(status.configured);preferredTarget=status.target||'zh';const selected=$('target-language').value;
         const targets=status.targets?.length?status.targets:[{code:'zh',label:'中文'},{code:'en',label:'英语'}];$('target-language').replaceChildren(...targets.map(entry=>new Option(entry.label,entry.code)));
-        $('target-language').value=targetChosen&&targets.some(entry=>entry.code===selected)?selected:SuiraTranslateLanguage.defaultTarget($('tool-source').value,preferredTarget);
+        const desired = requestedTarget || (targetChosen ? selected : '');
+        if (desired && targets.some(entry => entry.code === desired)) {
+          $('target-language').value = desired;
+          targetChosen = true;
+        } else {
+          $('target-language').value = SuiraTranslateLanguage.defaultTarget($('tool-source').value, preferredTarget);
+        }
+        requestedTarget = '';
         message(providerReady?'输入文字，停止输入后自动翻译':'还没有设置翻译服务');
       }catch(error){if(generation!==modeRevision)return;message(error.message,true);}
     }else message('选择转换方式，比较原文与结果');
@@ -46,8 +53,9 @@
   }
   async function load(payload){
     selectionPaste=payload.selectionPaste===true;
-    if(payload.switchOnly){await setMode(payload.mode);return;}
-    invalidate();history.length=0;targetChosen=false;$('tool-source').value=payload.text||'';$('operation').value=payload.operation||'compact';const job=setMode(payload.mode);$('tool-source').focus();await job;
+    requestedTarget=typeof payload.target==='string'?payload.target.trim():'';
+    if(payload.switchOnly){if(requestedTarget)targetChosen=true;await setMode(payload.mode);return;}
+    invalidate();history.length=0;targetChosen=Boolean(requestedTarget);$('tool-source').value=payload.text||'';$('operation').value=payload.operation||'compact';const job=setMode(payload.mode);$('tool-source').focus();await job;
   }
   $('tool-run').onclick=run;$('operation').onchange=()=>{invalidate();run();};
   for(const id of ['source-language','target-language'])$(id).onchange=()=>{if(id==='target-language')targetChosen=true;invalidate();run();};

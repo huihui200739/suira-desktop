@@ -1701,6 +1701,137 @@
       if (!event.isComposing) findTimer = setTimeout(() => refreshDocumentFind(false), 150);
     }
   };
+  // 统一命令抽屉接入 Markdown 斜杠命令（输入 / 触发，支持模糊过滤与多级钻取子菜单）
+  let slashPopover = null;
+  let slashDrawer = null;
+  let slashStart = -1;
+  let slashEnd = -1;
+  function closeSlashDrawer() {
+    if (slashPopover) { slashPopover.remove(); slashPopover = null; }
+    slashDrawer = null;
+    slashStart = -1;
+    slashEnd = -1;
+  }
+  function isSlashCaretValid() {
+    if (!slashDrawer || slashStart < 0 || slashEnd < slashStart + 1) return false;
+    if (editor.selectionStart !== editor.selectionEnd) return false;
+    const pos = editor.selectionStart;
+    if (pos < slashStart + 1 || pos > slashEnd) return false;
+    if (editor.value[slashStart] !== '/') return false;
+    const typed = editor.value.slice(slashStart + 1, slashEnd);
+    return !/[\r\n\s]/.test(typed);
+  }
+  function insertSlashSnippet(snippet, cursorBack = 0) {
+    const valid = isSlashCaretValid() && slashEnd <= editor.value.length;
+    const start = valid ? slashStart : editor.selectionStart;
+    const end = valid ? slashEnd : editor.selectionStart;
+    closeSlashDrawer();
+    editor.focus({ preventScroll: true });
+    editor.setRangeText(snippet, start, end, 'end');
+    if (cursorBack > 0) {
+      const pos = Math.max(0, editor.selectionEnd - cursorBack);
+      editor.setSelectionRange(pos, pos);
+    }
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function openSlashDrawer(triggerIndex) {
+    if (!window.SuiraCommandDrawer?.createDrawer) return;
+    closeSlashDrawer();
+    slashStart = triggerIndex;
+    slashEnd = triggerIndex + 1;
+    const items = [
+      {
+        id: 'slash-heading', icon: 'H', title: '标题', detail: '钻取选择 H1 / H2 / H3', keywords: 'h1 h2 h3 biaoti heading',
+        children: [
+          { id: 'h1', icon: 'H1', title: '一级标题', detail: '# 标题', run: () => insertSlashSnippet('# ') },
+          { id: 'h2', icon: 'H2', title: '二级标题', detail: '## 标题', run: () => insertSlashSnippet('## ') },
+          { id: 'h3', icon: 'H3', title: '三级标题', detail: '### 标题', run: () => insertSlashSnippet('### ') }
+        ]
+      },
+      {
+        id: 'slash-code', icon: '</>', title: '代码块', detail: '钻取选择常用编程语言', keywords: 'code daima js python json bash',
+        children: [
+          { id: 'code-js', icon: 'JS', title: 'JavaScript 代码块', detail: '```js', run: () => insertSlashSnippet('```js\n\n```', 4) },
+          { id: 'code-py', icon: 'PY', title: 'Python 代码块', detail: '```python', run: () => insertSlashSnippet('```python\n\n```', 4) },
+          { id: 'code-json', icon: '{}', title: 'JSON 代码块', detail: '```json', run: () => insertSlashSnippet('```json\n\n```', 4) },
+          { id: 'code-sh', icon: '$', title: 'Shell / PowerShell', detail: '```bash', run: () => insertSlashSnippet('```bash\n\n```', 4) }
+        ]
+      },
+      {
+        id: 'slash-list', icon: '•', title: '列表与待办', detail: '钻取选择无序 / 有序 / 待办清单', keywords: 'list todo qingdan liebiao',
+        children: [
+          { id: 'ul', icon: '•', title: '无序列表', detail: '- 列表项', run: () => insertSlashSnippet('- ') },
+          { id: 'ol', icon: '1.', title: '有序列表', detail: '1. 列表项', run: () => insertSlashSnippet('1. ') },
+          { id: 'todo', icon: '☑', title: '任务待办项', detail: '- [ ] 待办事项', run: () => insertSlashSnippet('- [ ] ') }
+        ]
+      },
+      { id: 'slash-quote', icon: '“', title: '引用块', detail: '> 引用内容', keywords: 'quote yinyong', run: () => insertSlashSnippet('> ') },
+      { id: 'slash-table', icon: '⊞', title: 'Markdown 表格', detail: '插入 2×2 规范表格', keywords: 'table biaoge', run: () => insertSlashSnippet('| 列一 | 列二 |\n| --- | --- |\n| 内容 | 内容 |\n') },
+      { id: 'slash-hr', icon: '—', title: '分割线', detail: '---', keywords: 'hr divider fengexian', run: () => insertSlashSnippet('\n---\n') },
+      { id: 'slash-date', icon: '日', title: '插入今日日期', detail: new Date().toISOString().slice(0, 10), keywords: 'date today riqi', run: () => insertSlashSnippet(new Date().toISOString().slice(0, 10)) }
+    ];
+    slashPopover = document.createElement('div');
+    slashPopover.className = 'md-slash-popover';
+    slashPopover.setAttribute('role', 'listbox');
+    const rect = editor.getBoundingClientRect();
+    slashPopover.style.left = `${Math.max(12, Math.min(window.innerWidth - 332, Math.round(rect.left + 20)))}px`;
+    slashPopover.style.top = `${Math.max(12, Math.min(window.innerHeight - 310, Math.round(rect.top + 36)))}px`;
+    document.body.append(slashPopover);
+    slashDrawer = window.SuiraCommandDrawer.createDrawer({
+      container: slashPopover,
+      items,
+      onSelect: (chosen) => { if (typeof chosen?.run === 'function') chosen.run(); },
+      onClose: closeSlashDrawer,
+      emptyText: '没有匹配的斜杠命令'
+    });
+    slashDrawer.render();
+  }
+  editor.addEventListener('input', (event) => {
+    if (event.isComposing) return;
+    const pos = editor.selectionStart;
+    if (slashDrawer && slashStart >= 0) {
+      if (pos <= slashStart || editor.selectionStart !== editor.selectionEnd || editor.value[slashStart] !== '/') {
+        closeSlashDrawer();
+        return;
+      }
+      const typed = editor.value.slice(slashStart + 1, pos);
+      if (/[\r\n\s]/.test(typed)) { closeSlashDrawer(); return; }
+      slashEnd = pos;
+      slashDrawer.setQuery(typed);
+      return;
+    }
+    if (pos > 0 && editor.value[pos - 1] === '/') {
+      const prev = pos >= 2 ? editor.value[pos - 2] : '\n';
+      if (prev === '\n' || prev === ' ' || prev === '\t') {
+        openSlashDrawer(pos - 1);
+      }
+    }
+  });
+  const syncSlashSelection = () => {
+    if (slashDrawer && !isSlashCaretValid()) closeSlashDrawer();
+  };
+  editor.addEventListener('pointerup', syncSlashSelection);
+  editor.addEventListener('click', syncSlashSelection);
+  editor.addEventListener('keyup', (event) => {
+    if (!slashDrawer) return;
+    if (['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Enter', 'Escape', 'Backspace'].includes(event.key)) return;
+    syncSlashSelection();
+  });
+  document.addEventListener('selectionchange', () => {
+    if (slashDrawer && document.activeElement === editor) syncSlashSelection();
+  });
+  editor.addEventListener('keydown', (event) => {
+    if (!slashDrawer || event.isComposing || event.keyCode === 229) return;
+    if (['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Enter', 'Escape', 'Backspace'].includes(event.key)) {
+      if (slashDrawer.handleKey(event)) {
+        event.stopPropagation();
+      }
+    }
+  });
+  editor.addEventListener('blur', () => setTimeout(() => {
+    if (slashPopover && !slashPopover.contains(document.activeElement)) closeSlashDrawer();
+  }, 140));
+
   $('md-editor').addEventListener('input', updateFindAfterEditing);
   $('md-editor').addEventListener('compositionend', updateFindAfterEditing);
   document.addEventListener('keydown', (event) => {

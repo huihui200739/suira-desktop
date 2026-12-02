@@ -4,8 +4,17 @@
   const $ = id => document.getElementById(id);
   const canvas = $('rec-canvas');
   const ctx = canvas.getContext('2d');
+  const stageCanvas = document.createElement('canvas');
+  const stageCtx = stageCanvas.getContext('2d');
+  const reviewVideo = $('rec-review-video');
   const gifScratch = document.createElement('canvas');
   const gifCtx = gifScratch.getContext('2d', { willReadFrequently: true });
+  const gifFrameCanvas = document.createElement('canvas');
+  const gifFrameCtx = gifFrameCanvas.getContext('2d');
+  const StudioCam = window.SuiraStudioCamera;
+  const camera = StudioCam ? StudioCam.createStudioCamera({ zoomFactor: 1.6, holdMs: 2000 }) : null;
+  const sourceMetaMap = new Map();
+  let activeSourceMeta = { kind: 'screen', bounds: null };
 
   let stream = null;
   let canvasStream = null;
@@ -15,24 +24,99 @@
   let gifFrames = [];
   let gifTimerId = 0;
   let rafId = 0;
+  let reviewRafId = 0;
   let timerId = 0;
   let startedAt = 0;
+  let lastFrameAt = 0;
   let activeFormat = 'webm';
   let activeMime = 'video/webm';
   let unsubHud = null;
   let stopping = false;
+  let exporting = false;
   let sessionActive = false;
   let recordingLive = false;
   let sessionId = 0;
   let hudSyncSeq = 0;
+
+  // Post-record Studio Review state
+  let reviewState = null;
+
   const MAX_GIF_RAW_BYTES = 64 * 1024 * 1024;
   const MAX_GIF_FRAMES = 240;
+
+  const hud = {
+    keys: [],
+    displayBounds: { x: 0, y: 0, width: 1920, height: 1080 }
+  };
+
+  function setStatus(msg) {
+    $('rec-status').textContent = msg;
+  }
+
+  function formatTime(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(s / 60);
+    return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const m = Math.floor(s / 60);
+    const rem = (s % 60).toFixed(1).padStart(4, '0');
+    return `${String(m).padStart(2, '0')}:${rem}`;
+  }
+
+  function roundedRectPath(c, x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  function bytesToBase64(bytes) {
+    let bin = '';
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + step));
+    }
+    return btoa(bin);
+  }
+
+  function resolveBgColors(presetKey) {
+    if (presetKey === 'none') return { a: '', b: '', none: true };
+    const styles = getComputedStyle(document.documentElement);
+    const preset = StudioCam?.STUDIO_BACKGROUNDS?.[presetKey];
+    const read = (tok, fallback) => (tok ? styles.getPropertyValue(tok).trim() : '') || styles.getPropertyValue(fallback).trim();
+    if (preset && preset.tokenA && preset.tokenB) {
+      return {
+        a: read(preset.tokenA, '--paper-soft'),
+        b: read(preset.tokenB, '--line-strong'),
+        none: false
+      };
+    }
+    return {
+      a: read('--accent-3', '--paper-soft'),
+      b: read('--accent-6', '--line-strong'),
+      none: false
+    };
+  }
+
+  function parseReviewRadius() {
+    const raw = $('rec-review-radius')?.value;
+    const n = raw === '' || raw == null ? 16 : Number(raw);
+    return Number.isFinite(n) ? Math.max(0, Math.min(36, n)) : 16;
+  }
 
   async function syncHudTelemetry() {
     const seq = ++hudSyncSeq;
     const mySession = sessionId;
+    const isWindowSource = activeSourceMeta?.kind === 'window';
     const wantKeyHud = Boolean($('rec-key-hud')?.checked);
-    const wantClicks = Boolean($('rec-cursor-zoom')?.checked);
+    const wantClicks = !isWindowSource && Boolean($('rec-cursor-zoom')?.checked);
     if (!wantKeyHud) hud.keys = [];
     if (!sessionActive) return;
     if (!wantKeyHud && !wantClicks) {
@@ -43,21 +127,17 @@
     if (!unsubHud && window.suira?.recorder?.onHudEvent) {
       unsubHud = window.suira.recorder.onHudEvent(handleHudEvent);
     }
-    await window.suira?.recorder?.startHud?.({ keyHud: wantKeyHud, clickZoom: wantClicks }).catch?.(() => {});
+    await window.suira?.recorder?.startHud?.({
+      keyHud: wantKeyHud,
+      clickZoom: wantClicks,
+      cursorFollow: wantClicks,
+      sourceKind: activeSourceMeta?.kind || 'screen',
+      sourceBounds: activeSourceMeta?.bounds || null
+    }).catch?.(() => {});
     if (seq !== hudSyncSeq || mySession !== sessionId || !sessionActive) {
       if (!sessionActive) await window.suira?.recorder?.stopHud?.().catch?.(() => {});
     }
   }
-
-  // Smooth cursor zoom, click ripples & keystroke HUD state
-  const hud = {
-    curNx: 0.5, curNy: 0.5,
-    targetNx: 0.5, targetNy: 0.5,
-    zoom: 1, targetZoom: 1, zoomUntil: 0,
-    ripples: [],
-    keys: [],
-    displayBounds: { x: 0, y: 0, width: 1920, height: 1080 }
-  };
 
   function cleanupStreams() {
     sessionActive = false;
@@ -81,33 +161,25 @@
     }
   }
 
-  function setStatus(msg) {
-    $('rec-status').textContent = msg;
-  }
-
-  function formatTime(ms) {
-    const s = Math.max(0, Math.floor(ms / 1000));
-    const m = Math.floor(s / 60);
-    return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-  }
-
-  function roundedRectPath(c, x, y, w, h, r) {
-    c.beginPath();
-    c.moveTo(x + r, y);
-    c.arcTo(x + w, y, x + w, y + h, r);
-    c.arcTo(x + w, y + h, x, y + h, r);
-    c.arcTo(x, y + h, x, y, r);
-    c.arcTo(x, y, x + w, y, r);
-    c.closePath();
-  }
-
-  function bytesToBase64(bytes) {
-    let bin = '';
-    const step = 0x8000;
-    for (let i = 0; i < bytes.length; i += step) {
-      bin += String.fromCharCode(...bytes.subarray(i, i + step));
+  function clearReviewState() {
+    cancelAnimationFrame(reviewRafId);
+    reviewRafId = 0;
+    if (reviewVideo) {
+      reviewVideo.pause();
+      reviewVideo.removeAttribute('src');
+      reviewVideo.load();
+      reviewVideo.hidden = true;
     }
-    return btoa(bin);
+    if (reviewState?.objectUrl) {
+      try { URL.revokeObjectURL(reviewState.objectUrl); } catch {}
+    }
+    reviewState = null;
+    $('rec-studio-review').hidden = true;
+    $('rec-live-controls').hidden = false;
+    $('rec-shell').dataset.stage = 'live';
+    canvas.hidden = false;
+    $('rec-start').disabled = false;
+    $('rec-stop').disabled = true;
   }
 
   function handleHudEvent(ev) {
@@ -116,22 +188,138 @@
     if (ev.bounds && ev.bounds.width > 0 && ev.bounds.height > 0) {
       hud.displayBounds = ev.bounds;
     }
-    if (ev.type === 'click') {
-      const b = hud.displayBounds;
-      const nx = Math.max(0.05, Math.min(0.95, (ev.x - b.x) / Math.max(1, b.width)));
-      const ny = Math.max(0.05, Math.min(0.95, (ev.y - b.y) / Math.max(1, b.height)));
-      hud.targetNx = nx;
-      hud.targetNy = ny;
-      hud.ripples.push({ nx, ny, start: now, duration: 560 });
-      if (hud.ripples.length > 8) hud.ripples.shift();
-      if ($('rec-cursor-zoom')?.checked) {
-        hud.targetZoom = 1.55;
-        hud.zoomUntil = now + 1800;
-      }
+    const b = hud.displayBounds;
+    if (ev.type === 'move') {
+      const nx = Math.max(0.01, Math.min(0.99, (ev.x - b.x) / Math.max(1, b.width)));
+      const ny = Math.max(0.01, Math.min(0.99, (ev.y - b.y) / Math.max(1, b.height)));
+      camera?.onMove(nx, ny, now);
+    } else if (ev.type === 'click') {
+      const nx = Math.max(0.04, Math.min(0.96, (ev.x - b.x) / Math.max(1, b.width)));
+      const ny = Math.max(0.04, Math.min(0.96, (ev.y - b.y) / Math.max(1, b.height)));
+      camera?.setZoomFactor(Number($('rec-zoom-level')?.value) || 1.6);
+      camera?.onClick(nx, ny, now, { autoZoom: Boolean($('rec-cursor-zoom')?.checked) });
     } else if (ev.type === 'key' && ev.label) {
       if (!$('rec-key-hud')?.checked) return;
       hud.keys.push({ label: String(ev.label).slice(0, 28), start: now, duration: 1650 });
       if (hud.keys.length > 3) hud.keys.shift();
+    }
+  }
+
+  function paintCompositeFrame(targetCtx, sourceMedia, { w, h, bgKey, beautify, radius, shadowOn, camSnapshot, zoomOn, keyHudOn, now }) {
+    const styles = getComputedStyle(document.documentElement);
+    const accent = styles.getPropertyValue('--accent-9').trim() || styles.getPropertyValue('--ink').trim();
+    const hudBg = styles.getPropertyValue('--paper-raised').trim() || styles.getPropertyValue('--paper').trim();
+    const hudInk = styles.getPropertyValue('--ink').trim();
+    const hudLine = styles.getPropertyValue('--line-strong').trim();
+    const bg = resolveBgColors(bgKey);
+
+    const pad = beautify && !bg.none ? 34 : 0;
+    const rad = beautify && !bg.none ? (Number.isFinite(radius) ? radius : 16) : 0;
+    if (!bg.none) {
+      const grad = targetCtx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, bg.a);
+      grad.addColorStop(1, bg.b);
+      targetCtx.fillStyle = grad;
+      targetCtx.fillRect(0, 0, w, h);
+    } else {
+      targetCtx.clearRect(0, 0, w, h);
+    }
+
+    const dw = w - pad * 2;
+    const dh = h - pad * 2;
+    targetCtx.save();
+    if (beautify && shadowOn && !bg.none) {
+      targetCtx.shadowColor = styles.getPropertyValue('--shadow-color').trim() || styles.getPropertyValue('--slate-12').trim();
+      targetCtx.shadowBlur = 24;
+      targetCtx.shadowOffsetY = 10;
+    }
+    roundedRectPath(targetCtx, pad, pad, dw, dh, rad);
+    targetCtx.clip();
+
+    const vw = sourceMedia.videoWidth || sourceMedia.width || w;
+    const vh = sourceMedia.videoHeight || sourceMedia.height || h;
+    const crop = (zoomOn && camera) ? camera.computeCrop(vw, vh) : { sx: 0, sy: 0, sw: vw, sh: vh, zoom: 1 };
+    targetCtx.drawImage(sourceMedia, crop.sx, crop.sy, crop.sw, crop.sh, pad, pad, dw, dh);
+
+    // Silky damped cursor trail, spotlight halo & click ripples
+    if (zoomOn && camSnapshot) {
+      const toStageX = (nx) => pad + ((nx * vw - crop.sx) / crop.sw) * dw;
+      const toStageY = (ny) => pad + ((ny * vh - crop.sy) / crop.sh) * dh;
+
+      if (camSnapshot.trail?.length > 1) {
+        for (let i = 0; i < camSnapshot.trail.length; i += 1) {
+          const pt = camSnapshot.trail[i];
+          const age = Math.max(0, Math.min(1, (now - pt.ts) / 220));
+          targetCtx.save();
+          targetCtx.globalAlpha = (1 - age) * 0.22;
+          targetCtx.fillStyle = accent;
+          targetCtx.beginPath();
+          targetCtx.arc(toStageX(pt.x), toStageY(pt.y), 4 + (1 - age) * 4, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.restore();
+        }
+      }
+      if (camSnapshot.hasCursor) {
+        const cx = toStageX(camSnapshot.cursorX);
+        const cy = toStageY(camSnapshot.cursorY);
+        targetCtx.save();
+        targetCtx.globalAlpha = 0.28;
+        targetCtx.fillStyle = accent;
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, 15, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.globalAlpha = 0.85;
+        targetCtx.strokeStyle = accent;
+        targetCtx.lineWidth = 1.8;
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, 15, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+      for (const r of camSnapshot.ripples || []) {
+        const t = (now - r.start) / r.duration;
+        const rx = toStageX(r.nx);
+        const ry = toStageY(r.ny);
+        targetCtx.save();
+        targetCtx.globalAlpha = (1 - t) * 0.85;
+        targetCtx.strokeStyle = accent;
+        targetCtx.lineWidth = Math.max(2, 4 * (1 - t));
+        targetCtx.beginPath();
+        targetCtx.arc(rx, ry, 10 + t * 40, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+    }
+    targetCtx.restore();
+
+    // Floating Keystroke HUD pill
+    if (keyHudOn && hud.keys.length) {
+      hud.keys = hud.keys.filter(k => now - k.start < k.duration);
+      if (hud.keys.length) {
+        const latest = hud.keys[hud.keys.length - 1];
+        const age = (now - latest.start) / latest.duration;
+        const alpha = age > 0.75 ? Math.max(0, (1 - age) / 0.25) : 1;
+        const label = hud.keys.map(k => k.label).join('   ');
+        targetCtx.save();
+        targetCtx.globalAlpha = alpha * 0.94;
+        targetCtx.font = '600 18px system-ui, -apple-system, sans-serif';
+        const metrics = targetCtx.measureText(label);
+        const pillW = Math.min(w - 64, metrics.width + 36);
+        const pillH = 38;
+        const px = (w - pillW) / 2;
+        const py = h - pad - pillH - 18;
+        roundedRectPath(targetCtx, px, py, pillW, pillH, 19);
+        targetCtx.fillStyle = hudBg;
+        targetCtx.fill();
+        targetCtx.strokeStyle = hudLine;
+        targetCtx.lineWidth = 1.5;
+        targetCtx.stroke();
+        targetCtx.fillStyle = hudInk;
+        targetCtx.textAlign = 'center';
+        targetCtx.textBaseline = 'middle';
+        targetCtx.fillText(label, w / 2, py + pillH / 2 + 1);
+        targetCtx.restore();
+      }
     }
   }
 
@@ -141,107 +329,413 @@
       return;
     }
     const now = performance.now();
-    const beautify = $('rec-beautify').checked;
-    const shadowOn = $('rec-cursor-ripple').checked;
-    const zoomOn = $('rec-cursor-zoom').checked;
-    const keyHudOn = $('rec-key-hud').checked;
-    const w = canvas.width;
-    const h = canvas.height;
-    const styles = getComputedStyle(document.documentElement);
-    const bgA = styles.getPropertyValue('--accent-3').trim() || styles.getPropertyValue('--paper-soft').trim();
-    const bgB = styles.getPropertyValue('--accent-6').trim() || styles.getPropertyValue('--line-strong').trim();
-    const accent = styles.getPropertyValue('--accent-9').trim() || styles.getPropertyValue('--ink').trim();
-    const hudBg = styles.getPropertyValue('--paper-raised').trim() || styles.getPropertyValue('--paper').trim();
-    const hudInk = styles.getPropertyValue('--ink').trim();
-    const hudLine = styles.getPropertyValue('--line-strong').trim();
-
-    if (!zoomOn || now > hud.zoomUntil) hud.targetZoom = 1;
-    // Smooth underdamped-feel exponential ease for camera zoom & pan
-    hud.zoom += (hud.targetZoom - hud.zoom) * 0.14;
-    if (Math.abs(hud.zoom - 1) < 0.002 && hud.targetZoom === 1) hud.zoom = 1;
-    hud.curNx += (hud.targetNx - hud.curNx) * 0.16;
-    hud.curNy += (hud.targetNy - hud.curNy) * 0.16;
-
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, bgA);
-    grad.addColorStop(1, bgB);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    const pad = beautify ? 34 : 0;
-    const radius = beautify ? 16 : 0;
-    const dw = w - pad * 2;
-    const dh = h - pad * 2;
-
-    ctx.save();
-    if (beautify && shadowOn) {
-      ctx.shadowColor = styles.getPropertyValue('--shadow-color').trim() || styles.getPropertyValue('--slate-12').trim();
-      ctx.shadowBlur = 24;
-      ctx.shadowOffsetY = 10;
-    }
-    roundedRectPath(ctx, pad, pad, dw, dh, radius);
-    ctx.clip();
-
-    // Smooth cursor-focused zoom crop from source video
-    const vw = video.videoWidth || w;
-    const vh = video.videoHeight || h;
-    const z = zoomOn ? hud.zoom : 1;
-    const sw = vw / z;
-    const sh = vh / z;
-    const sx = Math.max(0, Math.min(vw - sw, hud.curNx * vw - sw / 2));
-    const sy = Math.max(0, Math.min(vh - sh, hud.curNy * vh - sh / 2));
-    ctx.drawImage(video, sx, sy, sw, sh, pad, pad, dw, dh);
-
-    // Click ripple overlay inside clipped stage
-    if (zoomOn && hud.ripples.length) {
-      hud.ripples = hud.ripples.filter(r => now - r.start < r.duration);
-      for (const r of hud.ripples) {
-        const t = (now - r.start) / r.duration;
-        const rx = pad + ((r.nx * vw - sx) / sw) * dw;
-        const ry = pad + ((r.ny * vh - sy) / sh) * dh;
-        ctx.save();
-        ctx.globalAlpha = (1 - t) * 0.85;
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = Math.max(2, 4 * (1 - t));
-        ctx.beginPath();
-        ctx.arc(rx, ry, 10 + t * 38, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-    ctx.restore();
-
-    // Floating Keystroke HUD pill at bottom-center
-    if (keyHudOn && hud.keys.length) {
-      hud.keys = hud.keys.filter(k => now - k.start < k.duration);
-      if (hud.keys.length) {
-        const latest = hud.keys[hud.keys.length - 1];
-        const age = (now - latest.start) / latest.duration;
-        const alpha = age > 0.75 ? Math.max(0, (1 - age) / 0.25) : 1;
-        const label = hud.keys.map(k => k.label).join('   ');
-        ctx.save();
-        ctx.globalAlpha = alpha * 0.94;
-        ctx.font = '600 18px system-ui, -apple-system, sans-serif';
-        const metrics = ctx.measureText(label);
-        const pillW = Math.min(w - 64, metrics.width + 36);
-        const pillH = 38;
-        const px = (w - pillW) / 2;
-        const py = h - pad - pillH - 18;
-        roundedRectPath(ctx, px, py, pillW, pillH, 19);
-        ctx.fillStyle = hudBg;
-        ctx.fill();
-        ctx.strokeStyle = hudLine;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.fillStyle = hudInk;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, w / 2, py + pillH / 2 + 1);
-        ctx.restore();
-      }
-    }
-
+    const dtSec = lastFrameAt ? (now - lastFrameAt) / 1000 : 0.016;
+    lastFrameAt = now;
+    const isWindowSource = activeSourceMeta?.kind === 'window';
+    const zoomOn = !isWindowSource && Boolean($('rec-cursor-zoom')?.checked);
+    const camSnapshot = camera && zoomOn ? camera.step(dtSec, now, { autoZoom: zoomOn }) : null;
+    // 1. Render un-framed camera/zoom/cursor/HUD onto offscreen stageCanvas (recorded source — avoids double framing!)
+    paintCompositeFrame(stageCtx, video, {
+      w: stageCanvas.width,
+      h: stageCanvas.height,
+      bgKey: 'none',
+      beautify: false,
+      radius: 0,
+      shadowOn: false,
+      camSnapshot,
+      zoomOn,
+      keyHudOn: Boolean($('rec-key-hud')?.checked),
+      now
+    });
+    // 2. Preview single-layer Studio card onto visible stage canvas
+    const liveBg = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
+    paintCompositeFrame(ctx, stageCanvas, {
+      w: canvas.width,
+      h: canvas.height,
+      bgKey: liveBg,
+      beautify: liveBg !== 'none',
+      radius: 16,
+      shadowOn: Boolean($('rec-cursor-ripple')?.checked),
+      camSnapshot: null,
+      zoomOn: false,
+      keyHudOn: false,
+      now
+    });
     rafId = requestAnimationFrame(drawFrame);
+  }
+
+  /* ---------- Post-Record Studio Review & Trim ---------- */
+
+  function stopReviewLoop() {
+    cancelAnimationFrame(reviewRafId);
+    reviewRafId = 0;
+  }
+
+  function decodeGifFrameToCanvas(base64Str, width, height) {
+    if (gifFrameCanvas.width !== width || gifFrameCanvas.height !== height) {
+      gifFrameCanvas.width = width;
+      gifFrameCanvas.height = height;
+    }
+    const raw = Uint8Array.from(atob(base64Str), c => c.charCodeAt(0));
+    const imgData = new ImageData(new Uint8ClampedArray(raw.buffer), width, height);
+    gifFrameCtx.putImageData(imgData, 0, 0);
+    return gifFrameCanvas;
+  }
+
+  function paintCurrentReviewFrame() {
+    if (!reviewState) return;
+    const bgKey = $('rec-review-bg')?.value || 'none';
+    const radius = parseReviewRadius();
+    if (reviewState.kind === 'gif') {
+      const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, 10, reviewState.trimStart, reviewState.trimEnd);
+      if (!sliced.length) return;
+      const idx = Math.max(0, Math.min(sliced.length - 1, reviewState.frameIdx || 0));
+      const frameSrc = decodeGifFrameToCanvas(sliced[idx], reviewState.width, reviewState.height);
+      paintCompositeFrame(ctx, frameSrc, {
+        w: canvas.width,
+        h: canvas.height,
+        bgKey,
+        beautify: bgKey !== 'none',
+        radius,
+        shadowOn: true,
+        camSnapshot: null,
+        zoomOn: false,
+        keyHudOn: false,
+        now: performance.now()
+      });
+      return;
+    }
+    if (reviewVideo.readyState >= 2) {
+      paintCompositeFrame(ctx, reviewVideo, {
+        w: canvas.width,
+        h: canvas.height,
+        bgKey,
+        beautify: bgKey !== 'none',
+        radius,
+        shadowOn: true,
+        camSnapshot: null,
+        zoomOn: false,
+        keyHudOn: false,
+        now: performance.now()
+      });
+    }
+  }
+
+  function startReviewLoop() {
+    stopReviewLoop();
+    if (!reviewState) return;
+    if (reviewState.kind === 'gif') {
+      let lastTick = performance.now();
+      const renderGifPreview = (now) => {
+        if (!reviewState || reviewState.kind !== 'gif' || exporting) return;
+        if (!reviewState.paused && now - lastTick >= 100) {
+          lastTick = now;
+          const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, 10, reviewState.trimStart, reviewState.trimEnd);
+          if (sliced.length) {
+            reviewState.frameIdx = ((reviewState.frameIdx || 0) + 1) % sliced.length;
+            paintCurrentReviewFrame();
+          }
+        }
+        reviewRafId = requestAnimationFrame(renderGifPreview);
+      };
+      paintCurrentReviewFrame();
+      reviewRafId = requestAnimationFrame(renderGifPreview);
+      return;
+    }
+    if (!reviewState.paused) reviewVideo.play().catch(() => {});
+    const renderVideoReview = () => {
+      if (!reviewState || reviewState.kind !== 'video' || exporting) return;
+      if (!reviewState.paused && reviewVideo.readyState >= 2) {
+        if (reviewVideo.currentTime < reviewState.trimStart || reviewVideo.currentTime >= reviewState.trimEnd) {
+          reviewVideo.currentTime = reviewState.trimStart;
+        }
+        paintCurrentReviewFrame();
+      }
+      reviewRafId = requestAnimationFrame(renderVideoReview);
+    };
+    reviewRafId = requestAnimationFrame(renderVideoReview);
+  }
+
+  function syncTrimUi() {
+    if (!reviewState) return;
+    const startInput = $('rec-trim-start');
+    const endInput = $('rec-trim-end');
+    const range = StudioCam
+      ? StudioCam.normalizeTrimRange(reviewState.durationSec, Number(startInput.value), Number(endInput.value), 0.3)
+      : { start: Number(startInput.value) || 0, end: Number(endInput.value) || reviewState.durationSec, span: reviewState.durationSec };
+    reviewState.trimStart = range.start;
+    reviewState.trimEnd = range.end;
+    startInput.value = String(range.start);
+    endInput.value = String(range.end);
+    $('rec-trim-readout').textContent = `${formatSec(range.start)} – ${formatSec(range.end)} · 共 ${range.span.toFixed(1)}s`;
+    if (reviewState.kind === 'video' && reviewState.paused && reviewVideo.readyState >= 1) {
+      reviewVideo.currentTime = range.start;
+      reviewVideo.addEventListener('seeked', () => paintCurrentReviewFrame(), { once: true });
+    } else if (reviewState.paused) {
+      paintCurrentReviewFrame();
+    }
+  }
+
+  function enterReviewMode(state) {
+    reviewState = { ...state, frameIdx: 0 };
+    $('rec-shell').dataset.stage = 'review';
+    $('rec-live-controls').hidden = true;
+    $('rec-studio-review').hidden = false;
+    const fmtSel = $('rec-review-format');
+    if (fmtSel) {
+      Array.from(fmtSel.options).forEach(opt => {
+        opt.disabled = state.kind === 'gif' && opt.value !== 'gif';
+      });
+      fmtSel.value = state.kind === 'gif' ? 'gif' : (state.defaultFormat || activeFormat || 'webm');
+    }
+    $('rec-review-bg').value = state.initialBgKey || 'none';
+    $('rec-review-radius').value = '16';
+    $('rec-play-toggle').textContent = '暂停';
+
+    const dur = Math.max(0.3, Number(state.durationSec) || 1);
+    const startInput = $('rec-trim-start');
+    const endInput = $('rec-trim-end');
+    startInput.min = '0';
+    startInput.max = String(dur.toFixed(2));
+    startInput.value = '0';
+    endInput.min = '0';
+    endInput.max = String(dur.toFixed(2));
+    endInput.value = String(dur.toFixed(2));
+    syncTrimUi();
+
+    if (state.kind === 'gif') {
+      reviewVideo.hidden = true;
+      canvas.hidden = false;
+      canvas.width = state.width;
+      canvas.height = state.height;
+      startReviewLoop();
+      setStatus(`录制完成（${state.frames.length} 帧 GIF），可拖拽起止滑块并微调背景圆角后导出`);
+      return;
+    }
+
+    // Video review: play trimmed loop cleanly onto composite stage canvas
+    reviewVideo.hidden = true;
+    canvas.hidden = false;
+    reviewVideo.src = state.objectUrl;
+    reviewVideo.muted = true;
+    reviewVideo.currentTime = 0;
+    reviewVideo.addEventListener('loadeddata', () => paintCurrentReviewFrame(), { once: true });
+    startReviewLoop();
+    setStatus('录制完成 · 进入成片微调页，可裁剪起止时间、微调背景与圆角后导出');
+  }
+
+  async function sampleTrimmedGifFromVideo(startSec, endSec, bgKey, radius) {
+    const scale = Math.min(1, 640 / canvas.width, 480 / canvas.height);
+    gifScratch.width = Math.max(16, Math.round(canvas.width * scale));
+    gifScratch.height = Math.max(16, Math.round(canvas.height * scale));
+    const frameBytes = gifScratch.width * gifScratch.height * 4;
+    const maxFrames = Math.min(MAX_GIF_FRAMES, Math.max(1, Math.floor(MAX_GIF_RAW_BYTES / frameBytes)));
+    const fps = 10;
+    const duration = Math.max(0.2, endSec - startSec);
+    const totalFrames = Math.min(maxFrames, Math.max(2, Math.round(duration * fps)));
+    const outFrames = [];
+    reviewVideo.pause();
+    for (let i = 0; i < totalFrames; i += 1) {
+      const targetTime = Math.min(endSec, startSec + (i / fps));
+      await new Promise((resolve) => {
+        const onSeeked = () => resolve();
+        reviewVideo.addEventListener('seeked', onSeeked, { once: true });
+        reviewVideo.currentTime = targetTime;
+        setTimeout(resolve, 250);
+      });
+      paintCompositeFrame(ctx, reviewVideo, {
+        w: canvas.width,
+        h: canvas.height,
+        bgKey,
+        beautify: bgKey !== 'none',
+        radius,
+        shadowOn: true,
+        camSnapshot: null,
+        zoomOn: false,
+        keyHudOn: false,
+        now: performance.now()
+      });
+      gifCtx.drawImage(canvas, 0, 0, gifScratch.width, gifScratch.height);
+      const data = gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height).data;
+      outFrames.push(bytesToBase64(data));
+      setStatus(`正在提取 GIF 帧 (${i + 1}/${totalFrames})…`);
+    }
+    return { width: gifScratch.width, height: gifScratch.height, delayCs: 10, framesBase64: outFrames };
+  }
+
+  async function renderTrimmedVideoBuffer(startSec, endSec, format, bgKey, radius) {
+    const mime = pickMime(format);
+    const outStream = canvas.captureStream(30);
+    const outChunks = [];
+    let rec = null;
+    try {
+      rec = new MediaRecorder(outStream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
+      rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) outChunks.push(e.data); };
+      let settleStopped = null;
+      const stopped = new Promise((resolve, reject) => {
+        settleStopped = { resolve, reject };
+        rec.onstop = () => resolve();
+        rec.onerror = (e) => reject(e?.error || new Error('视频合成编码失败'));
+      });
+      stopped.catch(() => {});
+
+      reviewVideo.pause();
+      reviewVideo.currentTime = startSec;
+      await new Promise((resolve) => {
+        reviewVideo.addEventListener('seeked', resolve, { once: true });
+        setTimeout(resolve, 350);
+      });
+
+      rec.start(250);
+      await reviewVideo.play();
+      const deadline = performance.now() + Math.max(6000, (endSec - startSec) * 1000 * 3 + 4000);
+      await new Promise((resolve, reject) => {
+        const onErr = () => reject(new Error('预览视频解码失败'));
+        reviewVideo.addEventListener('error', onErr, { once: true });
+        const finish = () => {
+          reviewVideo.removeEventListener('error', onErr);
+          reviewVideo.pause();
+          resolve();
+        };
+        const pump = () => {
+          if (reviewVideo.error) { finish(); return; }
+          paintCompositeFrame(ctx, reviewVideo, {
+            w: canvas.width,
+            h: canvas.height,
+            bgKey,
+            beautify: bgKey !== 'none',
+            radius,
+            shadowOn: true,
+            camSnapshot: null,
+            zoomOn: false,
+            keyHudOn: false,
+            now: performance.now()
+          });
+          if (reviewVideo.ended || reviewVideo.currentTime >= endSec - 0.02 || performance.now() >= deadline) {
+            finish();
+            return;
+          }
+          requestAnimationFrame(pump);
+        };
+        requestAnimationFrame(pump);
+      });
+
+      if (rec.state !== 'inactive') rec.stop();
+      let stopTimer = 0;
+      try {
+        await Promise.race([
+          stopped,
+          new Promise((_resolve, reject) => {
+            stopTimer = setTimeout(() => {
+              const err = new Error('视频编码停止超时');
+              settleStopped?.reject?.(err);
+              reject(err);
+            }, 5000);
+          })
+        ]);
+      } finally {
+        clearTimeout(stopTimer);
+      }
+      const blob = new Blob(outChunks, { type: mime });
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      return { base64: bytesToBase64(buf), sourceFormat: mime.startsWith('video/mp4') ? 'mp4' : 'webm' };
+    } finally {
+      reviewVideo.pause();
+      try { if (rec && rec.state !== 'inactive') rec.stop(); } catch {}
+      outStream.getTracks().forEach(t => t.stop());
+    }
+  }
+
+  async function exportFromReview() {
+    if (!reviewState || exporting) return;
+    exporting = true;
+    stopReviewLoop();
+    $('rec-export').disabled = true;
+    $('rec-discard').disabled = true;
+    const targetFormat = $('rec-review-format')?.value || 'webm';
+    const bgKey = $('rec-review-bg')?.value || 'none';
+    const radius = parseReviewRadius();
+    try {
+      if (reviewState.kind === 'gif') {
+        const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, 10, reviewState.trimStart, reviewState.trimEnd);
+        gifScratch.width = reviewState.width;
+        gifScratch.height = reviewState.height;
+        const styledFrames = [];
+        for (let i = 0; i < sliced.length; i += 1) {
+          const frameSrc = decodeGifFrameToCanvas(sliced[i], reviewState.width, reviewState.height);
+          paintCompositeFrame(gifCtx, frameSrc, {
+            w: gifScratch.width,
+            h: gifScratch.height,
+            bgKey,
+            beautify: bgKey !== 'none',
+            radius,
+            shadowOn: true,
+            camSnapshot: null,
+            zoomOn: false,
+            keyHudOn: false,
+            now: performance.now()
+          });
+          const data = gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height).data;
+          styledFrames.push(bytesToBase64(data));
+        }
+        setStatus(`正在编码 ${styledFrames.length} 帧 GIF 动图…`);
+        const saved = await window.suira.recorder.save({
+          format: 'gif',
+          gif: { width: gifScratch.width, height: gifScratch.height, delayCs: 10, framesBase64: styledFrames }
+        });
+        if (saved?.ok) {
+          setStatus(`已保存并加入浮引岛：${saved.name}`);
+          clearReviewState();
+        } else {
+          setStatus(saved?.canceled ? '已取消保存，可继续微调' : ('保存失败：' + (saved?.error || '')));
+        }
+        return;
+      }
+
+      if (targetFormat === 'gif') {
+        const gifPayload = await sampleTrimmedGifFromVideo(reviewState.trimStart, reviewState.trimEnd, bgKey, radius);
+        setStatus(`正在编码 ${gifPayload.framesBase64.length} 帧 GIF 动图…`);
+        const saved = await window.suira.recorder.save({ format: 'gif', gif: gifPayload });
+        if (saved?.ok) {
+          setStatus(`已保存并加入浮引岛：${saved.name}`);
+          clearReviewState();
+        } else {
+          setStatus(saved?.canceled ? '已取消保存，可继续微调' : ('保存失败：' + (saved?.error || '')));
+        }
+        return;
+      }
+
+      const trimUntouched = reviewState.trimStart <= 0.05 && Math.abs(reviewState.trimEnd - reviewState.durationSec) <= 0.12;
+      const containerDirectOk = targetFormat === reviewState.sourceFormat || (targetFormat === 'mp4' && reviewState.sourceFormat === 'webm');
+      const untouched = trimUntouched && bgKey === 'none' && containerDirectOk;
+      let payload;
+      if (untouched) {
+        const buf = new Uint8Array(await reviewState.blob.arrayBuffer());
+        payload = {
+          base64: bytesToBase64(buf),
+          format: targetFormat,
+          sourceFormat: reviewState.sourceFormat
+        };
+      } else {
+        setStatus('正在按裁剪区间与成片样式合成导出…');
+        const rendered = await renderTrimmedVideoBuffer(reviewState.trimStart, reviewState.trimEnd, targetFormat, bgKey, radius);
+        payload = { base64: rendered.base64, format: targetFormat, sourceFormat: rendered.sourceFormat };
+      }
+      const saved = await window.suira.recorder.save(payload);
+      if (saved?.ok) {
+        setStatus(`已保存并加入浮引岛：${saved.name}`);
+        clearReviewState();
+      } else {
+        setStatus(saved?.canceled ? '已取消保存，可继续微调' : ('保存失败：' + (saved?.error || '')));
+      }
+    } catch (error) {
+      setStatus('导出失败：' + (error?.message || '未知错误'));
+    } finally {
+      exporting = false;
+      $('rec-export').disabled = false;
+      $('rec-discard').disabled = false;
+      if (reviewState) startReviewLoop();
+    }
   }
 
   async function loadSources() {
@@ -250,6 +744,13 @@
     try {
       const res = await window.suira.recorder.sources();
       const list = Array.isArray(res) ? res : (res?.sources || []);
+      sourceMetaMap.clear();
+      for (const s of list) {
+        sourceMetaMap.set(s.id, {
+          kind: s.kind || (String(s.id || '').startsWith('screen:') ? 'screen' : 'window'),
+          bounds: s.bounds || null
+        });
+      }
       const sel = $('rec-source');
       sel.replaceChildren(...list.map(s => new Option(s.name, s.id)));
       if (!Array.isArray(res) && res?.ok === false) {
@@ -258,7 +759,7 @@
       } else if (!list.length) {
         setStatus('未检测到可用屏幕源，请点击「刷新源」重试');
       } else {
-        setStatus('选择画面源与导出格式后点击开始，自带圆角套壳、点击放大与按键 HUD');
+        setStatus('选择画面源与套壳背景后开始录制，录完自动进入成片裁剪微调页');
       }
     } catch (error) {
       const detail = error?.message ? `${error.message}，` : '';
@@ -277,37 +778,15 @@
     return 'video/webm';
   }
 
-  async function saveGifRecording() {
-    try {
-      cleanupStreams();
-      if (!gifFrames.length) {
-        setStatus('保存失败：未采集到 GIF 画面帧');
-        return;
-      }
-      setStatus(`正在编码 ${gifFrames.length} 帧 GIF 动图…`);
-      const saved = await window.suira.recorder.save({
-        format: 'gif',
-        gif: {
-          width: gifScratch.width,
-          height: gifScratch.height,
-          delayCs: 10,
-          framesBase64: gifFrames
-        }
-      });
-      if (saved?.ok) setStatus(`已保存并加入浮引岛：${saved.name}`);
-      else setStatus(saved?.canceled ? '已取消保存' : ('保存失败：' + (saved?.error || '')));
-    } catch (error) {
-      setStatus('保存失败：' + (error?.message || '未知错误'));
-    } finally {
-      gifFrames = [];
-      $('rec-start').disabled = false;
-      $('rec-stop').disabled = true;
-    }
-  }
-
   async function startRecording() {
     const sourceId = $('rec-source').value;
     if (!sourceId) { setStatus('请先选择一个录屏源'); return; }
+    clearReviewState();
+    activeSourceMeta = sourceMetaMap.get(sourceId) || {
+      kind: String(sourceId).startsWith('screen:') ? 'screen' : 'window',
+      bounds: null
+    };
+    if (activeSourceMeta.bounds) hud.displayBounds = activeSourceMeta.bounds;
     const mySession = ++sessionId;
     activeFormat = $('rec-format')?.value || 'webm';
     $('rec-start').disabled = true;
@@ -346,7 +825,7 @@
             return;
           }
           if (!stopping && !$('rec-stop').disabled) {
-            setStatus('录屏画面源已关闭，正在自动保存…');
+            setStatus('录屏画面源已关闭，进入成片微调页…');
             stopRecording();
           }
         }, { once: true });
@@ -362,11 +841,13 @@
       }
       canvas.width = Math.min(1920, Math.max(640, video.videoWidth || 1280));
       canvas.height = Math.min(1080, Math.max(360, video.videoHeight || 720));
+      stageCanvas.width = canvas.width;
+      stageCanvas.height = canvas.height;
 
-      hud.ripples = [];
       hud.keys = [];
-      hud.zoom = 1;
-      hud.targetZoom = 1;
+      camera?.reset();
+      camera?.setZoomFactor(Number($('rec-zoom-level')?.value) || 1.6);
+      lastFrameAt = 0;
       stopping = false;
       sessionActive = true;
       await syncHudTelemetry();
@@ -398,28 +879,26 @@
         recordingLive = true;
         gifTimerId = setInterval(() => {
           if (gifFrames.length >= gifMaxFrames) {
-            setStatus(`GIF 已达到 64MB 内存上限（${gifMaxFrames} 帧），正在自动导出…`);
+            setStatus(`GIF 已达到 64MB 内存上限（${gifMaxFrames} 帧），进入裁剪页…`);
             stopRecording();
             return;
           }
-          gifCtx.drawImage(canvas, 0, 0, gifScratch.width, gifScratch.height);
+          gifCtx.drawImage(stageCanvas, 0, 0, gifScratch.width, gifScratch.height);
           const data = gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height).data;
           gifFrames.push(bytesToBase64(data));
-          if (gifFrames.length >= gifMaxFrames) {
-            setStatus(`GIF 已达到 64MB 内存上限（${gifMaxFrames} 帧），正在自动导出…`);
-            stopRecording();
-          }
+          if (gifFrames.length >= gifMaxFrames) stopRecording();
         }, 100);
         $('rec-stop').disabled = false;
-        setStatus(`GIF 动图录制中（10fps，当前分辨率最长 ${maxSecs} 秒）… 点击「停止并保存」导出`);
+        setStatus(`GIF 动图录制中（10fps，最长 ${maxSecs} 秒）… 停止后可裁剪帧区间`);
         return;
       }
 
-      canvasStream = canvas.captureStream(30);
+      canvasStream = stageCanvas.captureStream(30);
       activeMime = pickMime(activeFormat);
       chunks = [];
       let recordedBytes = 0;
       const SAFE_RECORD_LIMIT = 92 * 1024 * 1024;
+      const initialBgKey = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
       recorder = new MediaRecorder(canvasStream, { mimeType: activeMime, videoBitsPerSecond: 4_500_000 });
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) {
@@ -427,37 +906,36 @@
           recordedBytes += e.data.size;
           if (recordedBytes >= SAFE_RECORD_LIMIT && recorder && recorder.state === 'recording') {
             $('rec-stop').disabled = true;
-            setStatus('已达到 100MB 体积上限，正在自动停止并导出…');
+            setStatus('已达到 100MB 体积上限，正在进入微调页…');
             recorder.stop();
           }
         }
       };
-      recorder.onstop = async () => {
-        try {
-          cleanupStreams();
-          const blob = new Blob(chunks, { type: activeMime });
-          const arrayBuf = await blob.arrayBuffer();
-          const base64 = bytesToBase64(new Uint8Array(arrayBuf));
-          const containerFormat = activeMime.startsWith('video/mp4') ? 'mp4' : 'webm';
-          const saved = await window.suira.recorder.save({
-            base64,
-            format: activeFormat,
-            sourceFormat: containerFormat
-          });
-          if (saved?.ok) setStatus(`已保存并加入浮引岛：${saved.name}`);
-          else setStatus(saved?.canceled ? '已取消保存' : ('保存失败：' + (saved?.error || '')));
-        } catch (error) {
-          setStatus('保存失败：' + (error?.message || '未知错误'));
-        } finally {
-          chunks = [];
-          $('rec-start').disabled = false;
-          $('rec-stop').disabled = true;
-        }
+      recorder.onstop = () => {
+        const durationSec = Math.max(0.4, (Date.now() - startedAt) / 1000);
+        cleanupStreams();
+        const blob = new Blob(chunks, { type: activeMime });
+        chunks = [];
+        const objectUrl = URL.createObjectURL(blob);
+        enterReviewMode({
+          kind: 'video',
+          blob,
+          objectUrl,
+          durationSec,
+          trimStart: 0,
+          trimEnd: durationSec,
+          paused: false,
+          defaultFormat: activeFormat,
+          sourceFormat: activeMime.startsWith('video/mp4') ? 'mp4' : 'webm',
+          initialBgKey
+        });
       };
       recordingLive = true;
       recorder.start(500);
       $('rec-stop').disabled = false;
-      setStatus(`录制中（${activeFormat.toUpperCase()}）… 点击「停止并保存」导出`);
+      setStatus(activeSourceMeta.kind === 'window'
+        ? `录制中（${activeFormat.toUpperCase()}）… 窗口模式已启用按键 HUD，停止后进入成片微调`
+        : `录制中（${activeFormat.toUpperCase()}）… 弹簧跟随与自动缩放已开启`);
     } catch (error) {
       if (mySession === sessionId) {
         cleanupStreams();
@@ -473,12 +951,32 @@
     if (stopping) return;
     stopping = true;
     $('rec-stop').disabled = true;
-    setStatus('正在编码导出…');
     if (activeFormat === 'gif') {
-      saveGifRecording();
+      const captured = gifFrames.slice();
+      gifFrames = [];
+      cleanupStreams();
+      if (!captured.length) {
+        setStatus('未采集到 GIF 画面帧');
+        $('rec-start').disabled = false;
+        return;
+      }
+      const initialBgKey = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
+      enterReviewMode({
+        kind: 'gif',
+        frames: captured,
+        width: gifScratch.width,
+        height: gifScratch.height,
+        durationSec: captured.length / 10,
+        trimStart: 0,
+        trimEnd: captured.length / 10,
+        paused: false,
+        defaultFormat: 'gif',
+        initialBgKey
+      });
       return;
     }
     if (recorder && recorder.state !== 'inactive') {
+      setStatus('正在整理成片预览…');
       recorder.stop();
     } else {
       cleanupStreams();
@@ -486,10 +984,33 @@
     }
   }
 
-  window.addEventListener('beforeunload', cleanupStreams);
+  window.addEventListener('beforeunload', () => {
+    cleanupStreams();
+    clearReviewState();
+  });
 
   $('rec-key-hud')?.addEventListener('change', () => { syncHudTelemetry(); });
   $('rec-cursor-zoom')?.addEventListener('change', () => { syncHudTelemetry(); });
+  $('rec-zoom-level')?.addEventListener('change', () => { camera?.setZoomFactor(Number($('rec-zoom-level').value) || 1.6); });
+  $('rec-trim-start')?.addEventListener('input', syncTrimUi);
+  $('rec-trim-end')?.addEventListener('input', syncTrimUi);
+  $('rec-review-bg')?.addEventListener('change', () => paintCurrentReviewFrame());
+  $('rec-review-radius')?.addEventListener('input', () => paintCurrentReviewFrame());
+  $('rec-review-radius')?.addEventListener('change', () => paintCurrentReviewFrame());
+  $('rec-play-toggle')?.addEventListener('click', () => {
+    if (!reviewState) return;
+    reviewState.paused = !reviewState.paused;
+    $('rec-play-toggle').textContent = reviewState.paused ? '播放' : '暂停';
+    if (reviewState.kind === 'video') {
+      if (reviewState.paused) reviewVideo.pause();
+      else reviewVideo.play().catch(() => {});
+    }
+  });
+  $('rec-discard')?.addEventListener('click', () => {
+    clearReviewState();
+    setStatus('已丢弃本次录制，随时可以重新开始');
+  });
+  $('rec-export')?.addEventListener('click', exportFromReview);
   $('rec-refresh')?.addEventListener('click', loadSources);
   $('rec-start').onclick = startRecording;
   $('rec-stop').onclick = stopRecording;

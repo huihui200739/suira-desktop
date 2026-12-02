@@ -1027,6 +1027,16 @@ function bindSettings() {
     if (emptyKey) emptyKey.hidden = Boolean(checked);
     window.suira.settings.update({panelCompact:checked});
   });
+  window.suira.settings.onChanged?.((updated) => {
+    if (!updated) return;
+    if (typeof updated.panelCompact === 'boolean') {
+      if ($('#setting-panel-compact')) $('#setting-panel-compact').checked = updated.panelCompact;
+      const tag = $('#preview-mode-tag');
+      const emptyKey = $('#preview-mini-keys .is-empty');
+      if (tag) tag.textContent = updated.panelCompact ? '紧凑面板（仅已绑定）' : '完整 38 键';
+      if (emptyKey) emptyKey.hidden = updated.panelCompact;
+    }
+  });
   $('#setting-record').addEventListener('change', (event) => window.suira.settings.update({ recordClipboard: event.target.checked }));
   $('#setting-sensitive').addEventListener('change', (event) => window.suira.settings.update({ pauseSensitive: event.target.checked }));
   $('#setting-paste').addEventListener('change', (event) => window.suira.settings.update({ pasteAfterCopy: event.target.checked }));
@@ -1974,7 +1984,68 @@ function installEvents() {
   $('#preview-paste').addEventListener('click', () => pasteItemToTarget(state.previewId));
   $('#preview-pixels').addEventListener('click',togglePreviewPixels);
 
+  function openWorkbenchCommandDrawer() {
+    if (!window.SuiraCommandDrawer?.openOverlayDrawer) return;
+    const latestTextItem = state.items.find(it => (it.kind === 'text' || it.kind === 'link') && String(it.text || '').trim());
+    const langChildren = [
+      ['zh', '简体中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['fr', 'Français']
+    ].map(([code, label]) => ({
+      id: `tr:${code}`,
+      icon: code.toUpperCase(),
+      title: `翻译为 ${label}`,
+      detail: latestTextItem ? String(latestTextItem.text || '').slice(0, 36) : '打开文本翻译工具',
+      run: () => window.suira.textTools.open({ mode: 'translate', text: latestTextItem?.text || '', target: code })
+    }));
+    const themeChildren = [
+      ['mist', '雾白 Mist'], ['ink', '墨夜 Ink'], ['paper', '暖纸 Paper'],
+      ['pine', '松绿 Pine'], ['midnight', '午夜蓝 Midnight'], ['wallpaper', '跟随壁纸']
+    ].map(([id, label]) => ({
+      id: `theme:${id}`,
+      icon: '色',
+      title: label,
+      detail: '即时切换全站主题预设',
+      run: () => window.suira.settings.update({ themePreset: id })
+    }));
+    const layoutChildren = [
+      ['ide-browser-60-40', '60% IDE + 40% 浏览器'],
+      ['split-50-50', '50 / 50 左右并排'],
+      ['triple-studio', '三窗工作台'],
+      ['focus', '专注模式（隐藏干扰窗）']
+    ].map(([id, label]) => ({
+      id: `layout:${id}`,
+      icon: '窗',
+      title: label,
+      detail: '一键编排桌面窗口',
+      run: () => (id === 'focus' ? window.suira.window.focusMode?.() : window.suira.window.layout?.(id))
+    }));
+    const commands = [
+      { id: 'cmd-translate', group: '高频动作', icon: '译', title: '翻译最近内容', detail: '钻取选择目标语言', keywords: 'fanyi translate yuyan', children: langChildren },
+      { id: 'cmd-capture', group: '高频动作', icon: '截', title: '区域截图', detail: '框选、标注、取色或原地实况翻译', shortcut: 'Alt+C', keywords: 'screenshot capture jietu', run: () => window.suira.capture.start() },
+      { id: 'cmd-recorder', group: '高频动作', icon: '录', title: '打开轻量美化录屏', detail: 'Mini Screen Studio · 自动缩放与 GIF/WebM 导出', keywords: 'record video gif luping', run: () => window.suira.recorder?.open?.() },
+      { id: 'cmd-layout', group: '工作区与外观', icon: '窗', title: '桌面窗口布局', detail: '钻取选择分屏或专注模式', keywords: 'window snap layout buju', children: layoutChildren },
+      { id: 'cmd-theme', group: '工作区与外观', icon: '色', title: '切换外观主题预设', detail: '钻取选择 6 套东方传统色预设', keywords: 'theme color zhuti', children: themeChildren },
+      { id: 'nav-shelf', group: '工作台页面', icon: '匣', title: '任务匣', detail: '围绕任务组织截图、文字与链接', keywords: 'tasks shelf renwu', run: () => navigate('shelf') },
+      { id: 'nav-library', group: '工作台页面', icon: '库', title: '内容库', detail: '搜索全部剪贴板与截图记录', keywords: 'library history neirong', run: () => navigate('library') },
+      { id: 'nav-calendar', group: '工作台页面', icon: '历', title: '日历与待办', detail: '查看今日日程与 ICS 订阅', keywords: 'calendar rili', run: () => navigate('calendar') },
+      { id: 'nav-markdown', group: '工作台页面', icon: '文', title: 'Markdown 笔记', detail: '撰写与导出文档', keywords: 'markdown md biji', run: () => navigate('markdown') },
+      { id: 'nav-settings', group: '工作台页面', icon: '设', title: '偏好设置', detail: '外观、积木流、快捷键与 AI 配置', keywords: 'settings shezhi', run: () => navigate('settings') }
+    ];
+    window.SuiraCommandDrawer.openOverlayDrawer({
+      title: '随序统一命令抽屉',
+      placeholder: '输入命令、语言或页面（按 → 钻取子菜单）…',
+      items: commands,
+      onSelect: (chosen) => { if (typeof chosen?.run === 'function') chosen.run(); }
+    });
+  }
+
   document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+      if (!document.querySelector('.cmd-overlay-backdrop') && $('#modal').hidden && $('#preview').hidden) {
+        event.preventDefault();
+        openWorkbenchCommandDrawer();
+        return;
+      }
+    }
     // 预览层打开时，Esc 只关预览层，不再落到弹窗或输入框逻辑
     if (event.key === 'Escape' && closePreview()) {
       event.preventDefault();

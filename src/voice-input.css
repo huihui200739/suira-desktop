@@ -1,47 +1,119 @@
+@layer components {
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
 body { display: grid; place-items: center; font: 13px var(--font-ui); color: var(--ink); }
 [hidden] { display: none !important; }
 .dictation {
+  position: relative;
   display: flex; width: 204px; height: 44px; align-items: center; gap: 6px; padding: 0 6px 0 12px;
-  border-radius: var(--radius-pill); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill); border: 1px solid var(--floating-edge, var(--line-strong));
   background: color-mix(in srgb, var(--paper-raised) 94%, transparent);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-float), inset 0 1px 0 var(--floating-edge, transparent);
+  transition: width 240ms var(--ease-spring, var(--ease-out)), border-color var(--dur-fast) var(--ease-out), opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+}
+.dictation.is-fading-out {
+  opacity: 0;
+  transform: translateY(4px) scale(0.95);
 }
 .dictation::before {
   content: ""; flex: 0 0 8px; height: 8px; border-radius: 50%;
   background: var(--ink-muted);
-  transition: background-color var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .dictation[data-phase="recording"]::before { background: var(--danger); animation: voice-pulse 1.4s ease-in-out infinite; }
 .dictation[data-phase="transcribing"] {
+  width: 148px;
   border-color: color-mix(in srgb, var(--accent-9) 52%, var(--line-strong));
   animation: voice-halo 1.4s ease-in-out infinite;
 }
-.dictation[data-phase="transcribing"]::before { background: var(--accent-9); animation: voice-pulse 0.9s ease-in-out infinite; }
-.dictation[data-phase="copied"]::before { background: var(--success); }
+.dictation[data-phase="transcribing"]::before { opacity: 0; }
+.dictation[data-phase="copied"]::before,
+.dictation[data-phase="done"]::before { background: var(--success); }
 .dictation[data-phase="error"]::before,
 .dictation[data-phase="configure"]::before { background: var(--danger); }
+
 @keyframes voice-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.82); } }
 @keyframes voice-halo {
   0%, 100% { box-shadow: var(--shadow-float), inset 0 0 0 1px color-mix(in srgb, var(--accent-9) 28%, transparent); }
   50% { box-shadow: var(--shadow-float), inset 0 0 0 2px color-mix(in srgb, var(--accent-9) 55%, transparent); }
 }
 button { border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
-#record, #notice { flex: 1; min-width: 0; height: 100%; display: grid; place-items: center; }
+#record, #notice { position: relative; flex: 1; min-width: 0; height: 100%; display: grid; place-items: center; }
 #record { color: var(--accent-deep); }
 #record:disabled { cursor: default; color: var(--ink-muted); }
 #close { flex: 0 0 30px; height: 30px; border-radius: 50%; color: var(--ink-muted); font-size: 19px; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 #close:hover, #close:focus-visible { background: var(--surface-hover); color: var(--ink); }
-#notice { line-height: 1.3; padding: 0 4px; text-align: center; font-size: var(--text-1); }
+#notice {
+  line-height: 1.3; padding: 0 4px; text-align: center; font-size: var(--text-1); font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(3px) scale(0.97); }
+}
 #notice:disabled { cursor: default; }
+
+/* 17-bar acoustic spectrum converging seamlessly into the breathing capsule */
+#wave {
+  transition: transform 240ms var(--ease-spring, var(--ease-out)), opacity 180ms var(--ease-out);
+}
 #wave rect {
   fill: currentColor;
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform var(--dur-instant) var(--ease-out);
+  will-change: transform;
 }
+.dictation[data-phase="transcribing"] #wave {
+  transform: scaleX(0.14) scaleY(0.24);
+  opacity: 0;
+}
+
+.voice-capsule {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.45);
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-out), transform 260ms var(--ease-spring, var(--ease-out));
+}
+.dictation[data-phase="transcribing"] .voice-capsule {
+  opacity: 1;
+  transform: scale(1);
+}
+.voice-capsule-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent-9) 22%, transparent);
+  border-top-color: var(--accent-9);
+  border-right-color: color-mix(in srgb, var(--accent-9) 65%, transparent);
+}
+.dictation[data-phase="transcribing"] .voice-capsule-ring {
+  animation: voice-capsule-spin 0.9s linear infinite;
+}
+.voice-capsule-core {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-9);
+}
+.dictation[data-phase="transcribing"] .voice-capsule-core {
+  animation: voice-capsule-breathe 1.3s ease-in-out infinite;
+}
+@keyframes voice-capsule-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes voice-capsule-breathe {
+  0%, 100% { transform: scale(0.82); opacity: 0.65; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dictation, .dictation[data-phase], .dictation::before, .dictation[data-phase]::before { animation: none; }
-  #wave rect { transition: none; }
+  .dictation, .dictation[data-phase], .dictation::before, .dictation[data-phase]::before,
+  .voice-capsule-ring, .voice-capsule-core { animation: none !important; transition: none !important; }
+  #wave, #wave rect, .voice-capsule, #notice { transition: none !important; }
+}
 }

@@ -92,13 +92,13 @@ button { color: inherit; }
   position: absolute;
   width: 10px;
   height: 10px;
-  border:var(--overlay-handle-border);
-  border-radius: 3px;
-  background: var(--overlay-handle-fill);
-  box-shadow:var(--overlay-handle-shadow);
+  border: 1.5px solid var(--accent-deep, var(--accent));
+  border-radius: 999px;
+  background: var(--paper-raised);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--slate-12) 26%, transparent), 0 0 0 1px color-mix(in srgb, var(--paper-raised) 80%, transparent);
   z-index: 3;
   pointer-events: auto;
-  transition: scale var(--dur-quick) var(--ease-out);
+  transition: scale var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
 }
 .handle::after {
   content: '';
@@ -249,13 +249,13 @@ button { color: inherit; }
   align-items: center;
   gap: var(--space-1);
   min-height: 46px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--floating-edge) 82%, var(--accent-6));
-  border-radius: var(--radius-card);
-  background: linear-gradient(160deg, var(--floating-light), transparent 70%),
-    color-mix(in srgb, var(--paper-raised) 82%, transparent);
-  box-shadow: var(--overlay-tool-dock-shadow), 0 0 0 1px color-mix(in srgb, var(--paper-raised) 35%, transparent) inset;
-  backdrop-filter: blur(16px) saturate(1.25);
+  padding: 5px 8px;
+  border: 1px solid var(--floating-edge);
+  border-radius: 15px;
+  background: linear-gradient(168deg, var(--floating-light), transparent 65%),
+    color-mix(in srgb, var(--paper-raised) 88%, transparent);
+  box-shadow: var(--shadow-float), inset 0 1px 0 var(--floating-edge);
+  backdrop-filter: blur(20px) saturate(1.18);
 }
 .tool-dock[hidden] { display: none; }
 #capture-root[data-intent="record"] .tool-dock > :not(.tool-tooltip):not([data-tool="select"]):not([data-action="cancel"]):not([data-action="reselect"]):not(.complete-button) { display: none; }

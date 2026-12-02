@@ -141,7 +141,10 @@ function setMode(mode) {
     input.placeholder = '搜索工具、应用、内容';
     input.blur();
   }
-  if (mode === 'apps' && !state.appsLoaded) loadApps();
+  if (mode === 'apps' && (!state.appsLoaded || state.appsDirty)) {
+    state.appsDirty = false;
+    loadApps();
+  }
   if (mode === 'apps') renderApps();
   if (mode === 'toolbox') renderTools();
   fitFullscreenKeys();
@@ -309,6 +312,7 @@ function openBindingEditor(keyChar) {
   $('.binding-foot').hidden = $('#binding-clear').hidden;
   $('#binding-url-input').value = '';
   $('#binding-editor').hidden = false;
+  $('#panel')?.classList.add('is-binding-open');
   renderBindingActions();
   showBindingView('categories');
   window.SuiraUI?.openDialog($('#binding-editor'), {
@@ -320,6 +324,7 @@ function closeBindingEditor(restore = true) {
   const key = bindingState.key;
   $('#binding-editor')._dialogCleanup?.(false);
   $('#binding-editor').hidden = true;
+  $('#panel')?.classList.remove('is-binding-open');
   bindingState.key = '';
   bindingAppRevision++;clearTimeout(bindingAppTimer);
   bindingFolderRevision++;clearTimeout(bindingFolderTimer);
@@ -777,19 +782,76 @@ async function loadAppIcons() {
   clearTimeout(iconPumpTimer);iconPumpTimer=setTimeout(pumpIcons,0);
 }
 
+const MAX_PINNED_APPS = 12;
+let appsExpanded = false;
+let pinnedApps = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('suira.pinnedApps') || '[]');
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const v of raw) {
+      const k = String(v || '').toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(k);
+      if (out.length >= MAX_PINNED_APPS) break;
+    }
+    return out;
+  } catch { return []; }
+})();
+
+function savePinnedApps() {
+  try { localStorage.setItem('suira.pinnedApps', JSON.stringify(pinnedApps.slice(0, MAX_PINNED_APPS))); } catch {}
+}
+
+function togglePinApp(filePath) {
+  const key = String(filePath || '').toLowerCase();
+  if (!key) return;
+  const idx = pinnedApps.indexOf(key);
+  if (idx >= 0) {
+    pinnedApps.splice(idx, 1);
+    toast('已取消置顶');
+  } else {
+    if (pinnedApps.length >= MAX_PINNED_APPS) {
+      toast(`最多置顶 ${MAX_PINNED_APPS} 个高频应用，请先右键取消一个置顶`, 'error');
+      return;
+    }
+    pinnedApps.unshift(key);
+    toast('已置顶到高频 12 宫格');
+  }
+  savePinnedApps();
+  renderApps();
+  loadAppIcons();
+}
+
 function filteredApps() {
   const query = state.query.trim().toLowerCase();
-  if (!query) return state.apps;
-  return state.apps.filter((app) => String(app.name || '').toLowerCase().includes(query));
+  const base = !query
+    ? state.apps.slice()
+    : state.apps.filter((app) => String(app.name || '').toLowerCase().includes(query));
+  // Pinned apps float first in pinned order (max 12 -> always visible in top-12 grid),
+  // followed by unpinned apps in server usage-frequency order.
+  const pinOrder = new Map(pinnedApps.map((k, i) => [k, i]));
+  base.sort((a, b) => {
+    const ai = pinOrder.has(String(a.filePath || '').toLowerCase()) ? pinOrder.get(String(a.filePath || '').toLowerCase()) : Infinity;
+    const bi = pinOrder.has(String(b.filePath || '').toLowerCase()) ? pinOrder.get(String(b.filePath || '').toLowerCase()) : Infinity;
+    if (ai !== bi) return ai - bi;
+    return 0;
+  });
+  return base;
 }
 
 function renderApps() {
   const grid = $('#apps-grid');
-  const apps = filteredApps();
-  const pageCount = Math.max(1, Math.ceil(apps.length / appPageSize()));
+  const allApps = filteredApps();
+  const top12Mode = presentation !== 'fullscreen' && !appsExpanded && !state.query;
+  const apps = top12Mode ? allApps.slice(0, 12) : allApps;
+  const pageSize = top12Mode ? 12 : appPageSize();
+  const pageCount = Math.max(1, Math.ceil(apps.length / pageSize));
   if (state.appPage > pageCount - 1) state.appPage = 0;
-  const start = state.appPage * appPageSize();
-  const pageApps = apps.slice(start, start + appPageSize());
+  const start = state.appPage * pageSize;
+  const pageApps = apps.slice(start, start + pageSize);
 
   const visible = state.mode === 'apps' && !state.query;
   $('#empty-state').hidden = !visible || Boolean(apps.length);
@@ -797,17 +859,37 @@ function renderApps() {
   $('#empty-description').textContent = state.appsLoading ? '首次启动会扫描开始菜单，请稍候。' : state.appsError || '开始菜单中暂时没有应用，可以重新扫描。';
   $('#apps-retry').hidden = state.appsLoading;
 
+  const heading = $('#apps-bar-heading');
+  const expandBtn = $('#apps-expand-toggle');
+  if (heading) {
+    heading.textContent = top12Mode
+      ? `高频常用 · ${Math.min(12, allApps.length)} 宫格`
+      : `全部应用 · ${allApps.length} 个`;
+  }
+  if (expandBtn) {
+    expandBtn.hidden = presentation === 'fullscreen' || allApps.length <= 12;
+    expandBtn.setAttribute('aria-pressed', String(appsExpanded));
+    expandBtn.textContent = appsExpanded ? '收起为 12 宫格' : `展开全部 (${allApps.length})`;
+  }
+
   grid.innerHTML = pageApps.map((app,index) => {
     const icon = appIconMarkup(app.filePath,app.icon);
-    return `<button class="app-item" type="button" data-path="${escapeHtml(app.filePath || '')}" title="${escapeHtml(app.name || '')}${index < 9 ? `（Alt+${index + 1}）` : ''}">
-      <span class="app-launch-number">${index<9?index+1:''}</span><span class="app-icon" data-icon-path="${escapeHtml(app.filePath)}">${icon}</span>
+    const isPinned = pinnedApps.includes(String(app.filePath || '').toLowerCase());
+    return `<button class="app-item${isPinned ? ' is-pinned' : ''}" type="button" data-path="${escapeHtml(app.filePath || '')}" title="${escapeHtml(app.name || '')}${index < 9 ? `（Alt+${index + 1}）` : ''} · 右键${isPinned ? '取消置顶' : '置顶'}">
+      <span class="app-launch-number">${index<9?index+1:''}</span>${isPinned ? '<span class="app-pin-badge" aria-hidden="true">置顶</span>' : ''}<span class="app-icon" data-icon-path="${escapeHtml(app.filePath)}">${icon}</span>
       <span class="app-name">${escapeHtml(app.name || '')}</span>
     </button>`;
   }).join('');
 
   $$('.app-item', grid).forEach((button) => {
     button.addEventListener('click', () => openApp(button.dataset.path));
+    button.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      togglePinApp(button.dataset.path);
+    });
   });
+  const foot = $('.apps-foot');
+  if (foot) foot.hidden = pageCount <= 1;
   $('#apps-dots').innerHTML=Array.from({length:pageCount},(_,index)=>`<button type="button" aria-label="第 ${index+1} 页" ${index===state.appPage?'aria-current="page"':''} data-page="${index}"></button>`).join('');
   $$('#apps-dots button').forEach(button=>button.onclick=()=>{state.appPage=Number(button.dataset.page);renderApps();loadAppIcons();});
   $('#apps-pager').textContent = `第 ${state.appPage + 1} / ${pageCount} 页`;
@@ -820,6 +902,7 @@ async function openApp(filePath) {
   try {
     const result = await window.suira.quick.openApp(filePath);
     if (!result?.ok) { toast(result?.error || '无法启动该应用', 'error'); return; }
+    state.appsDirty = true;
     await window.suira.quick.hide();
   } catch (error) {
     toast(error?.message || '无法启动该应用', 'error');
@@ -885,6 +968,10 @@ function updateSearch(value) {
     $('#apps-panel').hidden = state.mode !== 'apps';
     $('#command-section').hidden = true;
     $('#toolbox-panel').hidden = state.mode !== 'toolbox';
+    if (state.mode === 'apps' && state.appsDirty) {
+      state.appsDirty = false;
+      loadApps();
+    }
     renderApps();
     return;
   }
@@ -1599,8 +1686,65 @@ function installEvents() {
     }
   });
 
+  function openPanelCommandDrawer() {
+    if (!window.SuiraCommandDrawer?.openOverlayDrawer) return;
+    const langChildren = [
+      ['zh', '简体中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['fr', 'Français']
+    ].map(([code, label]) => ({
+      id: `panel-tr:${code}`,
+      icon: code.toUpperCase(),
+      title: `翻译为 ${label}`,
+      detail: '立即翻译当前文字或剪贴板',
+      run: async () => {
+        const res = await window.suira.panel.run('translate', { target: code });
+        if (res?.ok === false && res.error) toast(res.error, 'error');
+      }
+    }));
+    const materialChildren = [
+      ['liquid', '实时玻璃（推荐）'], ['soft', '柔和磨砂'], ['clear', '轻透玻璃'], ['solid', '温润纯色']
+    ].map(([mat, label]) => ({
+      id: `panel-mat:${mat}`,
+      icon: '玻',
+      title: label,
+      detail: '即时切换随手面板玻璃材质',
+      run: () => window.suira.settings.update({ panelMaterial: mat })
+    }));
+    const layoutChildren = [
+      ['ide-browser-60-40', '60% IDE + 40% 浏览器'],
+      ['split-50-50', '50 / 50 左右并排'],
+      ['triple-studio', '三窗工作台'],
+      ['focus', '专注模式']
+    ].map(([id, label]) => ({
+      id: `panel-lay:${id}`,
+      icon: '窗',
+      title: label,
+      detail: '快速编排当前桌面窗口',
+      run: () => (id === 'focus' ? window.suira.window?.focusMode?.() : window.suira.window?.layout?.(id))
+    }));
+    window.SuiraCommandDrawer.openOverlayDrawer({
+      title: '随手命令抽屉',
+      placeholder: '搜索命令或按 → 钻取子菜单…',
+      items: [
+        { id: 'p-tr', group: '动作钻取', icon: '译', title: '翻译', detail: '钻取选择目标语言', keywords: 'translate fanyi', children: langChildren },
+        { id: 'p-lay', group: '动作钻取', icon: '窗', title: '桌面窗口布局', detail: '钻取选择分屏或专注模式', keywords: 'layout window buju', children: layoutChildren },
+        { id: 'p-mat', group: '动作钻取', icon: '玻', title: '切换玻璃材质', detail: '实时玻璃 / 柔和磨砂 / 轻透 / 纯色', keywords: 'glass material caizhi', children: materialChildren },
+        { id: 'p-rec', group: '快捷工具', icon: '录', title: '轻量美化录屏', detail: 'Mini Screen Studio', keywords: 'record gif video luping', run: () => window.suira.recorder?.open?.() },
+        { id: 'p-cap', group: '快捷工具', icon: '截', title: '区域截图', detail: '标注、脱敏与实况翻译', shortcut: 'C', keywords: 'capture screenshot jietu', run: () => runAction('capture') },
+        { id: 'p-apps', group: '视图切换', icon: '用', title: '高频应用 12 宫格', detail: '打开常用应用与搜索', shortcut: 'Space', keywords: 'apps yingyong', run: () => setMode('apps') },
+        { id: 'p-tools', group: '视图切换', icon: '箱', title: '全部内置工具', detail: '展开完整工具箱', keywords: 'toolbox gongju', run: () => setMode('toolbox') }
+      ],
+      onSelect: (chosen) => { if (typeof chosen?.run === 'function') chosen.run(); }
+    });
+  }
+
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || state.composing) return;
+    if (document.querySelector('.cmd-overlay-backdrop')) return;
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'p') {
+      event.preventDefault();
+      openPanelCommandDrawer();
+      return;
+    }
     if(!$('#update-dialog').hidden)return;
     const guide = $('#panel-guide');
     if (guide && !guide.hidden) {
@@ -1896,6 +2040,21 @@ function installEvents() {
   });
   $('#immersive-back').addEventListener('click',()=>{clearSearch();setMode(state.mode==='apps'?'actions':'apps');});
   $('#apps-grid').addEventListener('wheel',event=>{if(state.query||event.ctrlKey||event.metaKey)return;const maxPage=Math.max(0,Math.ceil(filteredApps().length/appPageSize())-1);if(maxPage<=0)return;event.preventDefault();const now=Date.now();if(now-(state.lastPageWheel||0)<240)return;state.lastPageWheel=now;const next=state.appPage+Math.sign(event.deltaY||event.deltaX);state.appPage=Math.max(0,Math.min(maxPage,next));renderApps();loadAppIcons();},{passive:false});
+  $('#apps-expand-toggle')?.addEventListener('click', () => {
+    appsExpanded = !appsExpanded;
+    state.appPage = 0;
+    renderApps();
+    loadAppIcons();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Alt') $('#panel')?.classList.add('is-alt-reveal');
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.key === 'Alt') $('#panel')?.classList.remove('is-alt-reveal');
+  });
+  window.addEventListener('blur', () => {
+    $('#panel')?.classList.remove('is-alt-reveal');
+  });
   $('#presentation-toggle').addEventListener('click',()=>changePresentation());
   window.suira.quick.onPresentation?.(syncPresentation);
   window.suira.quick.presentation?.().then(syncPresentation).catch(()=>{});
@@ -2123,13 +2282,13 @@ function installEvents() {
     clearTimeout(state.toastTimer);
     $('#toast').className = 'toast';
     clearSearch();
+    state.appPage = 0;
     setMode(presentation==='fullscreen'?state.mode:'actions');
     window.SuiraUI?.syncSelections?.();
     if(presentation==='fullscreen')loadImmersiveBackground();
     searchPointerNear = false; setSearchExpanded(false);
     closeOcr();
     closeTranslate();
-    state.appPage = 0;
     await document.fonts.ready;
     window.SuiraUI?.syncSelections?.();
     await new Promise(resolve=>requestAnimationFrame(resolve));

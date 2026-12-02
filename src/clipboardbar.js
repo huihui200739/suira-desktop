@@ -1335,13 +1335,43 @@
     if (meta) meta.textContent = [relativeTime(item.createdAt), cardDetails(item)].filter(Boolean).join(' · ');
     if (!body) return;
     if (item.kind === 'image' && item.thumbnail) {
-      body.innerHTML = `<img src="${escapeHtml(item.thumbnail)}" alt="">`;
-    } else {
-      const smartBlock = item.smart
-        ? `<div class="bar-split-decode"><b>${escapeHtml(item.smart.badge)} · ${escapeHtml(item.smart.summary)}</b>\n${escapeHtml(item.smart.decoded || '')}</div>`
-        : '';
-      body.innerHTML = `${escapeHtml(item.text || item.filePath || '')}${smartBlock}`;
+      body.replaceChildren();
+      const img = document.createElement('img');
+      img.src = item.thumbnail;
+      img.alt = '';
+      body.append(img);
+      return;
     }
+    const rich = window.SuiraSmartCard?.renderRichPreview?.(item, {
+      onCopy: (val, label) => {
+        if (!val || !state.contentApi?.addText) return;
+        state.contentApi.addText({ text: val, title: label || '智能复制', source: 'derived' })
+          .then(saved => saved?.ok && state.returnApi?.commit({ itemId: saved.item.id, intent: 'copy-only' }))
+          .then(() => showNotice(`已复制 ${label || ''}`.trim()))
+          .catch(err => showNotice(errorText(err, '复制失败'), true));
+      },
+      onOpenUrl: () => openLink(item),
+      onRevealFile: () => {
+        if (!window.suira?.actions?.run || !item.id) {
+          showNotice('文件定位接口暂不可用', true);
+          return;
+        }
+        window.suira.actions.run(item.id, 'files.reveal')
+          .then(res => {
+            if (res?.ok === false) showNotice(res.error || '无法定位文件', true);
+            else showNotice('已在资源管理器中定位');
+          })
+          .catch(err => showNotice(errorText(err, '无法定位文件'), true));
+      }
+    });
+    if (rich) {
+      body.replaceChildren(rich);
+      return;
+    }
+    const smartBlock = item.smart
+      ? `<div class="bar-split-decode"><b>${escapeHtml(item.smart.badge)} · ${escapeHtml(item.smart.summary)}</b>\n${escapeHtml(item.smart.decoded || '')}</div>`
+      : '';
+    body.innerHTML = `${escapeHtml(item.text || item.filePath || '')}${smartBlock}`;
   }
 
   async function popPasteStack() {

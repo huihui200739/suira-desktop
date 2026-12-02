@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="tool-art.css"><link rel="stylesheet" href="tool-surfaces.css">
   <link rel="stylesheet" href="liquid-glass.css">
-  <link rel="stylesheet" href="stage-tools.css"><link rel="stylesheet" href="theme-settings.css"><link rel="stylesheet" href="panel-context.css">
+  <link rel="stylesheet" href="stage-tools.css"><link rel="stylesheet" href="action-strip.css"><link rel="stylesheet" href="theme-settings.css"><link rel="stylesheet" href="panel-context.css">
   <link rel="stylesheet" href="workbench-surface.css">
   <link rel="stylesheet" href="vendor/markdown-layout.css"><link rel="stylesheet" href="document-editor.css">
   <link rel="stylesheet" href="ui-motion.css"><link rel="stylesheet" href="glass-select.css"><link rel="stylesheet" href="action-toast.css">
@@ -128,36 +128,49 @@
               <label class="setting-row"><span><b>加密本地内容</b><small>正文用当前用户密钥保护，换用户无法读取</small></span><input type="checkbox" id="setting-encrypt"></label>
             </section>
             <section class="setting-card">
-              <div class="setting-title"><b>外观</b></div>
-              <div class="setting-row"><span><b>明暗模式</b><small>浮卡、浮引岛、剪贴板条同时生效</small></span><select id="setting-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>
-              <div id="theme-presets" class="theme-presets" role="group" aria-label="主题预设">
-                <button type="button" data-preset="mist" aria-pressed="true"><span class="theme-swatch" data-theme="mist" aria-hidden="true">Aa</span>雾白</button>
-                <button type="button" data-preset="ink" aria-pressed="false"><span class="theme-swatch" data-theme="ink" aria-hidden="true">Aa</span>墨夜</button>
-                <button type="button" data-preset="paper" aria-pressed="false"><span class="theme-swatch" data-theme="paper" aria-hidden="true">Aa</span>暖纸</button>
-                <button type="button" data-preset="pine" aria-pressed="false"><span class="theme-swatch" data-theme="pine" aria-hidden="true">Aa</span>松绿</button>
-                <button type="button" data-preset="midnight" aria-pressed="false"><span class="theme-swatch" data-theme="midnight" aria-hidden="true">Aa</span>午夜蓝</button>
-                <button type="button" data-preset="wallpaper" aria-pressed="false"><span class="theme-swatch" data-theme="wallpaper" aria-hidden="true">Aa</span>跟随壁纸</button>
-              </div>
-              <div id="appearance-live-preview" class="appearance-live-preview" aria-label="外观实时预览">
-                <div class="preview-mini-bar"><span>随序 SUIRA</span><span id="preview-mode-tag">完整 38 键</span></div>
-                <div class="preview-mini-keys" id="preview-mini-keys">
-                  <span class="preview-key is-accent">C 截图</span>
-                  <span class="preview-key">V 剪贴板</span>
-                  <span class="preview-key">K 浮引岛</span>
-                  <span class="preview-key is-empty">Q</span>
+              <div class="setting-title setting-title-row"><b>外观与面板材质</b><details class="setting-help-inline"><summary title="查看外观同步说明" aria-label="查看外观同步说明">?</summary><p class="selection-settings-copy">所有主题预设、明暗模式与材质调整实时同步到随手面板、浮引岛、剪贴板条与主工作台。</p></details></div>
+              <div class="appearance-studio">
+                <div class="appearance-controls">
+                  <div class="setting-row"><span><b>明暗模式</b><small>全窗口同步切换</small></span><select id="setting-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>
+                  <div id="theme-presets" class="theme-presets" role="group" aria-label="主题预设">
+                    <button type="button" data-preset="mist" aria-pressed="true"><span class="theme-swatch" data-theme="mist" aria-hidden="true">Aa</span>雾白</button>
+                    <button type="button" data-preset="ink" aria-pressed="false"><span class="theme-swatch" data-theme="ink" aria-hidden="true">Aa</span>墨夜</button>
+                    <button type="button" data-preset="paper" aria-pressed="false"><span class="theme-swatch" data-theme="paper" aria-hidden="true">Aa</span>暖纸</button>
+                    <button type="button" data-preset="pine" aria-pressed="false"><span class="theme-swatch" data-theme="pine" aria-hidden="true">Aa</span>松绿</button>
+                    <button type="button" data-preset="midnight" aria-pressed="false"><span class="theme-swatch" data-theme="midnight" aria-hidden="true">Aa</span>午夜蓝</button>
+                    <button type="button" data-preset="wallpaper" aria-pressed="false"><span class="theme-swatch" data-theme="wallpaper" aria-hidden="true">Aa</span>跟随壁纸</button>
+                  </div>
+                  <label class="setting-row"><span><b>悬浮板通透度</b><small>调节浮卡玻璃通透度，工作台保持清晰纯色</small></span><span class="glass-density"><input id="setting-panel-material" data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮板通透度"><output>实时玻璃</output></span></label>
+                  <label class="setting-row"><span><b>强调色来源</b><small id="theme-status" class="theme-status" role="status">所有窗口即时生效，明暗模式保持当前选择。</small></span><select id="setting-accent-source"><option value="preset">主题预设</option><option value="windows">Windows 强调色</option><option value="wallpaper">桌面壁纸</option></select></label>
+                  <label class="setting-row"><span><b>紧凑面板</b><small>只显示已绑定键帽</small></span><input id="setting-panel-compact" type="checkbox"></label>
+                  <label class="setting-row"><span><b>面板最近内容</b><small>展示 60 秒内复制或截图的快捷操作</small></span><input id="setting-panel-recent" type="checkbox" checked></label>
                 </div>
+                <aside id="appearance-live-preview" class="appearance-live-preview" data-material="liquid" aria-label="外观实时预览">
+                  <div class="preview-wallpaper">
+                    <div class="preview-mini-panel">
+                      <div class="preview-mini-bar"><span>随序 SUIRA</span><span id="preview-mode-tag">完整 38 键</span></div>
+                      <div class="preview-mini-keys" id="preview-mini-keys">
+                        <span class="preview-key is-accent">C 截图</span>
+                        <span class="preview-key">V 剪贴板</span>
+                        <span class="preview-key">K 浮引岛</span>
+                        <span class="preview-key is-empty">Q</span>
+                      </div>
+                    </div>
+                    <div class="preview-mini-workbench">
+                      <span class="preview-wb-dot"></span>
+                      <span class="preview-wb-line"></span>
+                      <span id="preview-material-tag" class="preview-wb-tag">实时玻璃</span>
+                    </div>
+                  </div>
+                </aside>
               </div>
-              <label class="setting-row"><span><b>强调色来源</b><small>预设底色保持不变，可独立跟随系统或壁纸</small><small id="theme-status" class="theme-status" role="status">所有窗口即时生效，明暗模式保持当前选择。</small></span><select id="setting-accent-source"><option value="preset">主题预设</option><option value="windows">Windows 强调色</option><option value="wallpaper">桌面壁纸</option></select></label>
-              <label class="setting-row"><span><b>紧凑面板</b><small>只显示已绑定的键，保留字母键操作</small></span><input id="setting-panel-compact" type="checkbox"></label>
-              <label class="setting-row"><span><b>面板最近内容</b><small>显示最近 60 秒复制或截图的内容与下一步动作</small></span><input id="setting-panel-recent" type="checkbox" checked></label>
-              <div class="setting-row"><span><b>工作台窗口</b><small>窗口被拉得过大时，恢复默认大小并回到当前屏幕中央</small></span><button class="quiet-btn" id="reset-window-size" type="button">恢复默认大小</button></div>
-              <div class="setting-row"><span><b>键位与快捷键</b><small>打开键位设置并检查当前冲突</small></span><button class="quiet-btn" id="setup-shortcuts" type="button"><span data-icon="keyboard" aria-hidden="true"></span><span>检查与配置快捷键</span></button></div>
+              <div class="setting-row"><span><b>工作台窗口</b><small>恢复默认尺寸并居中</small></span><button class="quiet-btn" id="reset-window-size" type="button">恢复默认大小</button></div>
+              <div class="setting-row"><span><b>键位与快捷键</b><small>查看并排查冲突键位</small></span><button class="quiet-btn" id="setup-shortcuts" type="button"><span data-icon="keyboard" aria-hidden="true"></span><span>检查与配置快捷键</span></button></div>
             </section>
-            <section class="setting-card" id="recipe-settings"><div class="setting-title"><b>可视化组合动作（积木流）</b></div><p class="selection-settings-copy">像搭积木一样串联 1–12 步处理，下方沙盒实时试跑；保存后可绑定到面板任意键帽。</p><div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">JSON 美化</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div><div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加积木步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务匣</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存组合动作</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>实时试跑沙盒</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">立即试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="4" placeholder="粘贴一段样例文字（如 JSON、乱序链接或繁体文本）测试当前积木流…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「立即试跑」查看每一步实时输出</pre></div></div></section>
-            <section class="setting-card"><div class="setting-title"><b>搜索命令</b></div><p class="selection-settings-copy">输入 2*(3+4) 计算；10 cm to m 换算单位；fy hello 打开翻译。计算结果按 Enter 复制，翻译在 Enter 后发送。</p><label class="setting-row"><span><b>联网查询汇率</b><small>默认关闭。输入 100 USD to CNY，按 Enter 后只向 Frankfurter 发送币种，显示日参考汇率日期并复制结果。</small></span><input id="setting-currency" type="checkbox"></label><p id="currency-status" role="status"></p></section>
+            <section class="setting-card" id="recipe-settings"><div class="setting-title setting-title-row"><b>可视化组合动作（积木流）</b><details class="setting-help-inline"><summary title="查看积木流说明" aria-label="查看积木流说明">?</summary><p class="selection-settings-copy">像搭积木一样串联 1–12 步处理，拖拽左侧手柄调整顺序，下方沙盒实时试跑；保存后可绑定到面板任意键帽。</p></details></div><div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">JSON 美化</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div><div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加积木步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务匣</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存组合动作</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>实时试跑沙盒</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">立即试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="4" placeholder="粘贴一段样例文字（如 JSON、乱序链接或繁体文本）测试当前积木流…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「立即试跑」查看每一步实时输出</pre></div></div></section>
+            <section class="setting-card"><div class="setting-title setting-title-row"><b>搜索命令</b><details class="setting-help-inline"><summary title="查看搜索命令语法" aria-label="查看搜索命令语法">?</summary><p class="selection-settings-copy">输入 2*(3+4) 计算；10 cm to m 换算单位；fy hello 打开翻译。计算结果按 Enter 复制，翻译在 Enter 后发送。</p></details></div><label class="setting-row"><span><b>联网查询汇率</b><small>输入 100 USD to CNY 按回车查日参考汇率</small></span><input id="setting-currency" type="checkbox"></label><p id="currency-status" role="status"></p></section>
             <section class="setting-card" id="lan-transfer-card">
-              <div class="setting-title"><b>局域网扫码随手传（手机 ↔ 电脑）</b><button id="lan-toggle-btn" class="primary-btn" type="button">开启扫码互传</button></div>
-              <p class="selection-settings-copy">纯局域网临时端点 + 随机令牌，无需手机 App、不走外网服务器。手机扫码即发文字到剪贴板、传照片进浮引岛。</p>
+              <div class="setting-title setting-title-row"><b>局域网扫码随手传（手机 ↔ 电脑）</b><details class="setting-help-inline"><summary title="查看局域网互传隐私说明" aria-label="查看局域网互传隐私说明">?</summary><p class="selection-settings-copy">纯局域网临时端点 + 随机令牌，无需手机 App、不走外网服务器。手机扫码即发文字到剪贴板、传照片进浮引岛。</p></details><button id="lan-toggle-btn" class="primary-btn" type="button">开启扫码互传</button></div>
               <div id="lan-qr-wrap" class="lan-qr-wrap" hidden>
                 <img id="lan-qr-img" class="lan-qr-img" alt="局域网随手传二维码">
                 <div class="lan-qr-meta">

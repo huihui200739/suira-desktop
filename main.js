@@ -2394,8 +2394,9 @@ const textToolWindows=new Map();
 let textToolRequest=0;
 let textCaptureWindow = null;
 let documentCapture = null;
-async function openTextTools(mode='convert',input,operation='compact'){
+async function openTextTools(mode='convert',input,operation='compact',target=''){
   if(!['translate','convert'].includes(mode))return {ok:false,error:'未知文字工具'};
+  const safeTarget=['zh','en','ja','ko','fr','de','es','ru'].includes(String(target||'').trim())?String(target).trim():'';
   const request=++textToolRequest;
   const selection=store?.getSettings().selectionEnabled&&typeof input!=='string'&&quickWindow?.isVisible()&&panelSelection&&Date.now()-panelSelection.createdAt<60000?panelSelection:null;
   if(selection)returnTarget=selection.returnTarget;else await rememberReturnTarget('text-tools');
@@ -2404,11 +2405,11 @@ async function openTextTools(mode='convert',input,operation='compact'){
   let win=textToolWindows.get('text'),fresh=!win||win.isDestroyed();
   if(fresh){
     win=windowIpc.create('text',{width:960,height:680,minWidth:640,minHeight:440,show:false,frame:false,thickFrame:SYSTEM_GLASS,transparent:true,backgroundColor:'#00000000',title:mode==='translate'?'随序 · 翻译':'随序 · 文本转换',icon:assetPath('suira-icon-runtime.png'),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
-    textToolWindows.set('text',win);win.__textTool={mode,text,operation,selectionPaste:Boolean(selection)};
+    textToolWindows.set('text',win);win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};
     prepareFloatingSurface(win,12,false);prepareDesktopWindow(win);panelNative.disableTransitions(win);
     win.__loaded=win.loadFile(path.join(__dirname,'src','text-tools.html'),{query:{mode}});win.on('closed',()=>{if(textToolWindows.get('text')===win)textToolWindows.delete('text');});win.setMenuBarVisibility(false);
     await win.__loaded;
-  }else{await win.__loaded;if(win.isDestroyed()||request!==textToolRequest)return {ok:true};win.__textTool={mode,text,operation,selectionPaste:Boolean(selection)};win.webContents.send('text-tools:input',{...win.__textTool,switchOnly:typeof input!=='string'&&!selection});}
+  }else{await win.__loaded;if(win.isDestroyed()||request!==textToolRequest)return {ok:true};win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};win.webContents.send('text-tools:input',{...win.__textTool,switchOnly:typeof input!=='string'&&!selection});}
   if(!win.isDestroyed()&&request===textToolRequest){win.show();win.focus();}return {ok:true};
 }
 
@@ -4337,12 +4338,15 @@ function registerIpc() {
     broadcast('settings:changed', settings);
     return { ok: true, preset: plan.preset.id, settings, state: panelState() };
   }));
-  windowIpc.handle('panel:run', async (_event, actionId) => {
+  windowIpc.handle('panel:run', async (_event, actionId, options) => {
     const id = String(actionId || '');
+    const safeOptions = options && typeof options === 'object' && typeof options.target === 'string'
+      ? { target: options.target.trim().slice(0, 12) }
+      : undefined;
     // 自定义绑定（应用/文件夹/网页/文件）走 binding:<键位> 通道
     if (id.startsWith('binding:')) {
       let result;
-      try { result = await runBindingKey(normalizeKey(id.slice('binding:'.length))); }
+      try { result = await runBindingKey(normalizeKey(id.slice('binding:'.length)), safeOptions); }
       catch (error) { result = { ok: false, error: error.message || '动作执行失败' }; }
       if (result?.closePanel) hideQuickPanel();
       return result;
@@ -4350,7 +4354,7 @@ function registerIpc() {
     if (!PANEL_ACTIONS[id]) return { ok: false, error: '未知动作' };
     if (!PANEL_ACTIONS[id].implemented) return { ok: false, error: `「${PANEL_ACTIONS[id].label}」尚未实现` };
     try {
-      const result = await runPanelAction(id);
+      const result = await runPanelAction(id, safeOptions);
       if (result?.openPage) { hideQuickPanel(); showMain(result.openPage); }
       if (result?.closePanel) hideQuickPanel();
       return result;
@@ -4833,7 +4837,7 @@ function registerIpc() {
     }
     await store.save();return {ok:true,openedAt:now};
   });
-  windowIpc.handle('text-tools:open',(_event,payload)=>openTextTools(payload?.mode,payload?.text,require('./lib/text-tools').OPERATIONS.has(payload?.operation)?payload.operation:'compact'));
+  windowIpc.handle('text-tools:open',(_event,payload)=>openTextTools(payload?.mode,payload?.text,require('./lib/text-tools').OPERATIONS.has(payload?.operation)?payload.operation:'compact',payload?.target));
   windowIpc.handle('text-tools:capture', async (event, payload) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || ![...textToolWindows.values()].includes(win)) return { ok: false, error: '请从文字工具窗口截图' };
