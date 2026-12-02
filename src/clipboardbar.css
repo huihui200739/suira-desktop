@@ -417,7 +417,7 @@ kbd {
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--accent-deep);
-  font-size: 11px;
+  font-size: var(--text-1);
   font-weight: 600;
 }
 .smart-code-pre {
@@ -450,7 +450,7 @@ kbd {
   border: 1px solid var(--slate-5);
 }
 .smart-url-avatar { background: var(--accent-soft); color: var(--accent-deep); }
-.smart-file-badge { background: var(--slate-3); color: var(--slate-11); font-size: 11px; }
+.smart-file-badge { background: var(--slate-3); color: var(--slate-11); font-size: var(--text-1); }
 .smart-color-block { background: var(--swatch-fill, var(--accent-9)); }
 .smart-url-info, .smart-file-info, .smart-color-info {
   flex: 1;
@@ -467,7 +467,7 @@ kbd {
   text-overflow: ellipsis;
 }
 .smart-url-info small, .smart-file-info small, .smart-color-info small {
-  font-size: 11.5px;
+  font-size: var(--text-1);
   color: var(--slate-11);
   white-space: nowrap;
   overflow: hidden;
@@ -481,7 +481,7 @@ kbd {
   border: 1px solid var(--slate-6);
   background: var(--slate-1);
   color: var(--slate-12);
-  font-size: 11px;
+  font-size: var(--text-1);
   font-weight: 600;
   cursor: pointer;
 }

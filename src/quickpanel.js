@@ -235,20 +235,20 @@ function renderHotkeyStatusChip() {
   chip.classList.remove('is-ready', 'is-conflict', 'is-off');
   if (!state.globalEnabled) {
     chip.classList.add('is-off');
-    chip.textContent = '全局 Alt+键位 未开启 · 点此 1 键开启';
+    chip.textContent = '全局 Alt 快捷键未开启，点击开启';
     chip.dataset.status = 'off';
     chip.title = '开启后无需打开面板，随时随地按 Alt+字母直达';
     return;
   }
   if (state.conflictCount > 0) {
     chip.classList.add('is-conflict');
-    chip.textContent = `${state.conflictCount} 个全局键冲突 · 点此换位`;
+    chip.textContent = `${state.conflictCount} 个全局快捷键冲突，点击调整`;
     chip.dataset.status = 'conflict';
     chip.title = '定位冲突键位并更换绑定或检查冲突';
     return;
   }
   chip.classList.add('is-ready');
-  chip.textContent = state.altHoldPeek ? 'Alt 单按唤出 · 长按预览' : 'Alt+键位全局就绪';
+  chip.textContent = '全局 Alt 快捷键已开启';
   chip.dataset.status = 'ready';
   chip.title = '查看或管理全局快捷键设置';
 }
@@ -863,8 +863,8 @@ function renderApps() {
   const expandBtn = $('#apps-expand-toggle');
   if (heading) {
     heading.textContent = top12Mode
-      ? `高频常用 · ${Math.min(12, allApps.length)} 宫格`
-      : `全部应用 · ${allApps.length} 个`;
+      ? '常用应用'
+      : `全部应用（${allApps.length} 个）`;
   }
   if (expandBtn) {
     expandBtn.hidden = presentation === 'fullscreen' || allApps.length <= 12;
@@ -875,7 +875,7 @@ function renderApps() {
   grid.innerHTML = pageApps.map((app,index) => {
     const icon = appIconMarkup(app.filePath,app.icon);
     const isPinned = pinnedApps.includes(String(app.filePath || '').toLowerCase());
-    return `<button class="app-item${isPinned ? ' is-pinned' : ''}" type="button" data-path="${escapeHtml(app.filePath || '')}" title="${escapeHtml(app.name || '')}${index < 9 ? `（Alt+${index + 1}）` : ''} · 右键${isPinned ? '取消置顶' : '置顶'}">
+    return `<button class="app-item${isPinned ? ' is-pinned' : ''}" type="button" data-path="${escapeHtml(app.filePath || '')}" title="${escapeHtml(app.name || '')}${index < 9 ? `（Alt+${index + 1}）` : ''}">
       <span class="app-launch-number">${index<9?index+1:''}</span>${isPinned ? '<span class="app-pin-badge" aria-hidden="true">置顶</span>' : ''}<span class="app-icon" data-icon-path="${escapeHtml(app.filePath)}">${icon}</span>
       <span class="app-name">${escapeHtml(app.name || '')}</span>
     </button>`;
@@ -1288,7 +1288,7 @@ function renderContextSceneRow() {
   }
   const labelMap = Object.fromEntries((state.actions || []).map(a => [a.id, a.label]));
   host.hidden = false;
-  host.innerHTML = `<span class="context-scene-badge">${escapeHtml(scene.label)}${scene.appName ? ` · ${escapeHtml(scene.appName)}` : ''}</span>`
+  host.innerHTML = `<span class="context-scene-badge">${escapeHtml(scene.label)}${scene.appName ? `（${escapeHtml(scene.appName)}）` : ''}</span>`
     + scene.actions.map(id => `<button type="button" class="context-scene-btn" data-scene-action="${escapeHtml(id)}">${escapeHtml(labelMap[id] || id)}</button>`).join('')
     + `<button type="button" class="context-scene-btn" data-snap-mode="left" title="当前窗口贴左半屏">左分屏</button>`
     + `<button type="button" class="context-scene-btn" data-snap-mode="right" title="当前窗口贴右半屏">右分屏</button>`;
@@ -1309,7 +1309,7 @@ function renderNextEventChip() {
     return;
   }
   chip.hidden = false;
-  const prefix = ev.time ? (ev.minutesUntil <= 0 ? `进行中 ${ev.time}` : ev.minutesUntil <= 60 ? `${ev.minutesUntil} 分钟后 · ${ev.time}` : ev.time) : '今日日程';
+  const prefix = ev.time ? (ev.minutesUntil <= 0 ? `进行中 ${ev.time}` : ev.minutesUntil <= 60 ? `${ev.minutesUntil} 分钟后（${ev.time}）` : ev.time) : '今日日程';
   chip.textContent = `${prefix} ${ev.title}`;
   chip.title = '点击打开日历查看今日日程';
 }

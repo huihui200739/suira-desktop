@@ -6,9 +6,9 @@
 
 ## 分发源
 
-源码仓库 `huihui200739/suira-desktop` 保持私有。0.2.13 起，安装包、更新元数据和说明发布在公开的 [suira-updates](https://github.com/huihui200739/suira-updates)。客户端匿名检查和下载，不包含 GitHub 访问令牌。
+源码维护在 `huihui200739/suira-desktop`。0.2.13 起，安装包、更新元数据和说明发布在公开的 [suira-updates](https://github.com/huihui200739/suira-updates)。客户端匿名检查和下载，不包含 GitHub 访问令牌。
 
-`package.json` 的 `build.publish.repo` 已指向 `suira-updates`。维护者发布时使用进程环境变量 `UPDATE_RELEASE_TOKEN`，或本机已登录的 Git 凭据；凭据只在维护工具内存中使用，不写入仓库、安装包和用户配置。公开仓库只包含产品说明与 Release 产物，不镜像私有源码历史。
+`package.json` 的 `build.publish.repo` 已指向 `suira-updates`。维护者发布时使用进程环境变量 `UPDATE_RELEASE_TOKEN`，或本机已登录的 Git 凭据；凭据只在维护工具内存中使用，不写入仓库、安装包和用户配置。分发仓库只包含产品说明与 Release 产物，不镜像源码历史。
 
 ## 发布步骤
 

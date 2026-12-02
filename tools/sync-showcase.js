@@ -10,7 +10,7 @@ function generate(){
  const current=fs.readFileSync(path.join(root,'README.md'),'utf8'),developer=current.slice(current.indexOf('## 参与开发'));
  assert.ok(developer.startsWith('## 参与开发'),'Missing developer guide; refuse to replace README');
  fs.writeFileSync(path.join(root,'README.md'),intro+'\n\n<!-- developer-guide -->\n\n'+developer);
- fs.writeFileSync(path.join(root,'docs/distribution/README.md'),intro+'\n\n## 关于此仓库\n\n这里分发随序的正式安装包、更新清单和产品说明。应用源码仓库保持私有；问题反馈请前往本仓库 Issues。\n');
+ fs.writeFileSync(path.join(root,'docs/distribution/README.md'),intro+'\n\n## 关于此仓库\n\n这里分发随序的正式安装包、更新清单和产品说明。使用问题和建议请发到本仓库的 Issues。\n');
  return intro;
 }
 function sync(checkout,{verify=false}={}){
