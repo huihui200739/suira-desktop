@@ -11,11 +11,22 @@
   const revealing = new Set();
   const revealed = new WeakSet();
   let inputMode = 'pointer';
+  let activeViewTransition = null;
 
-  const markPointer = () => { inputMode = 'pointer'; };
+  const markPointer = () => {
+    inputMode = 'pointer';
+    if (activeViewTransition) {
+      try { activeViewTransition.skipTransition(); } catch {}
+      activeViewTransition = null;
+    }
+  };
   const markKeyboard = event => {
     if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
     inputMode = 'keyboard';
+    if (activeViewTransition) {
+      try { activeViewTransition.skipTransition(); } catch {}
+      activeViewTransition = null;
+    }
   };
   document.addEventListener('pointerdown', markPointer, true);
   document.addEventListener('mousedown', markPointer, true);
@@ -363,8 +374,14 @@
         hint.style.top = `${box.top-size.height-8 >= 12 ? box.top-size.height-8 : Math.min(innerHeight-size.height-12, box.bottom+8)}px`;
       }, kind === 'keyboard' ? 0 : 450);
     }
+    function isZeroDisplacementSynthetic(event) {
+      if (event.clientX === 0 && event.clientY === 0 && !event.movementX && !event.movementY) return true;
+      if (pointer && Math.abs(event.clientX - pointer.x) < 1 && Math.abs(event.clientY - pointer.y) < 1) return true;
+      return false;
+    }
     function hover(event) {
       if (event.pointerType === 'touch') return;
+      if (mode === 'keyboard' && isZeroDisplacementSynthetic(event)) return;
       mode = 'pointer'; pointer = { x: event.clientX, y: event.clientY };
       const element = owner(event.target);
       if (element !== blockedHover) blockedHover = null;
@@ -379,7 +396,10 @@
       if (!event.relatedTarget) { pointer = null; hide(); }
     }, true);
     document.addEventListener('pointerdown', event => {
-      mode = 'pointer'; blockedHover = owner(event.target); hide();
+      mode = 'pointer';
+      pointer = { x: event.clientX, y: event.clientY };
+      blockedHover = owner(event.target);
+      hide();
     }, true);
     document.addEventListener('keydown', event => {
       if (['Shift','Control','Alt','Meta'].includes(event.key)) return;
@@ -507,7 +527,14 @@
       return;
     }
     try {
-      document.startViewTransition(() => fn());
+      if (activeViewTransition) {
+        try { activeViewTransition.skipTransition(); } catch {}
+        activeViewTransition = null;
+      }
+      const vt = document.startViewTransition(() => fn());
+      activeViewTransition = vt;
+      vt.ready.catch(() => {});
+      vt.finished.catch(() => {}).finally(() => { if (activeViewTransition === vt) activeViewTransition = null; });
     } catch {
       fn();
     }

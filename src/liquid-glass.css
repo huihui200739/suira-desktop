@@ -1,3 +1,4 @@
+@layer surfaces {
 /* Layered glass inspired by wave2234, MIT; unslop by Damir Sokolovsky, CC BY 4.0.
    The Windows compositor supplies the live background; CSS only finishes it. */
 .liquid-ui {
@@ -187,3 +188,4 @@ html { background:transparent!important; color-scheme:normal!important; }
 .liquid-ui.tool-window .agenda-card { box-shadow:var(--shadow-card); }
 
 .panel[data-presentation] .key .key-face :is(.key-letter,.key-badge) { color:var(--cap-ink); }
+}

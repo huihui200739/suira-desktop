@@ -1,3 +1,4 @@
+@layer components {
 /* 截图工具条与悬浮面板共用主题材质；选区仍使用高对比边线。 */
 :root { --panel:var(--floating-surface); --panel-soft:var(--floating-key); --accent-text:var(--accent-deep); --muted:var(--ink-muted); }
 
@@ -851,8 +852,41 @@ button { color: inherit; }
 #capture-root[data-tool="ellipse"],
 #capture-root[data-tool="spotlight"],
 #capture-root[data-tool="blur"] { cursor: crosshair; }
+.overlay-live-layer { position: fixed; inset: 0; z-index: 35; pointer-events: none; overflow: hidden; }
+.overlay-live-layer[hidden] { display: none; }
+.overlay-live-layer.is-comparing .live-text-box { opacity: 0.08; }
+.overlay-live-layer .live-text-box {
+  position: absolute; display: flex; align-items: center; padding: 0 3px;
+  border-radius: 4px; user-select: text; pointer-events: auto; cursor: text;
+  color: transparent; background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  white-space: nowrap; overflow: hidden; transition: opacity var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
+}
+.overlay-live-layer .live-text-box:hover { border-color: var(--accent-9); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.overlay-live-layer .live-text-box::selection { background: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--on-accent); }
+.overlay-live-layer .live-text-box.is-translated {
+  display: block; padding: 2px 4px; white-space: pre-wrap; word-break: break-word; overflow: hidden;
+  color: var(--live-ink, var(--ink));
+  background: var(--live-bg, color-mix(in srgb, var(--paper-raised) 95%, transparent));
+  border-color: var(--live-border, color-mix(in srgb, var(--line-strong) 65%, transparent));
+  box-shadow: var(--shadow-card); font-weight: 500;
+}
+.overlay-live-layer .live-text-bar {
+  position: absolute; z-index: 42; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 5px; max-width: calc(100vw - 24px);
+  padding: 5px 8px; border-radius: var(--radius-pill);
+  border: 1px solid var(--floating-edge); background: var(--surface);
+  box-shadow: var(--shadow-lift); backdrop-filter: blur(14px); pointer-events: auto;
+}
+.overlay-live-layer .live-text-badge { padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.overlay-live-layer .live-text-bar button {
+  height: 24px; padding: 0 9px; border-radius: var(--radius-pill); border: 0; font-size: 11.5px; font-weight: 500;
+  color: var(--ink); background: var(--floating-key); white-space: nowrap; cursor: pointer;
+}
+.overlay-live-layer .live-text-bar button:hover { background: var(--accent-9); color: var(--on-accent); }
 
 @media (prefers-reduced-motion: reduce) {
   .tool-tooltip, .action-toast, .tool-button, .handle, .snap-preview, .tool-options, .beautify-popover, .option-pill, .beautify-swatch { transition: none !important; }
   .loading-state span { animation: none !important; }
+}
 }

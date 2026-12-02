@@ -134,7 +134,7 @@ async function run() {
     const main = await page(target => target.url.endsWith('/index.html'));
     const registered = await until(async () => JSON.parse(await fs.readFile(path.join(profile, 'registered.json'), 'utf8')));
     const invoked = new Set();
-    for (const name of ['preload.js', 'voice-preload.js', 'pin-preload.js']) {
+    for (const name of ['preload.js', 'voice-preload.js', 'pin-preload.js', 'toast-preload.js']) {
       const source = await fs.readFile(path.join(root, name), 'utf8');
       for (const [, channel] of source.matchAll(/invoke\('([^']+)'/g)) invoked.add(channel);
     }

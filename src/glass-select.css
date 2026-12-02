@@ -1,3 +1,4 @@
+@layer components {
 /* Native select stays in place as the value/form authority. */
 select.glass-select-native { position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:0!important;clip-path:inset(50%);opacity:0;pointer-events:none; }
 .glass-select { display:inline-flex;vertical-align:middle;min-width:calc(var(--space-6) * 4);max-width:100%; }
@@ -30,3 +31,4 @@ html:root input[type="checkbox"]:where(:not(.setting-row input[type="checkbox"])
 html:root input[type="checkbox"]:where(:not(.setting-row input[type="checkbox"])):disabled { opacity:.5;cursor:default; }
 @media(prefers-reduced-motion:reduce) { .glass-select-trigger,input[type="checkbox"] { transition:none!important; } }
 @media(forced-colors:active) { .glass-select-trigger,.glass-select-menu,.glass-select-option { forced-color-adjust:auto; } html:root input[type="checkbox"],html:root input[type="checkbox"]:is(:checked,:indeterminate) { appearance:auto;background-image:none; } }
+}

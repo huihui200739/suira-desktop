@@ -2246,7 +2246,11 @@
   }
   document
     .querySelectorAll('[data-setting-tab]')
-    .forEach((button) => (button.onclick = () => settingTab(button.dataset.settingTab)));
+    .forEach((button) => (button.onclick = (event) => {
+      const target = button.dataset.settingTab;
+      if (event?.isTrusted && event.detail > 0 && window.SuiraUI?.transition) window.SuiraUI.transition(() => settingTab(target));
+      else settingTab(target);
+    }));
   settingTab('general');
   const tool = document.documentElement.dataset.tool;
   if (tool) {

@@ -30,6 +30,7 @@
       <span class="handle sw" data-handle="sw"></span><span class="handle w" data-handle="w"></span>
       <div class="size-badge" id="size-badge">0 × 0</div>
     </div>
+    <div class="overlay-live-layer" id="overlay-live-layer" hidden aria-label="截图原地实况文本与译文层"></div>
     <!-- 微信式取色：放大画面 + 绿色十字线 + 坐标 / 色值 / 复制提示 -->
     <div class="magnifier" id="magnifier" hidden aria-label="取色放大镜">
       <canvas id="magnifier-canvas" width="176" height="176"></canvas>
@@ -126,6 +127,7 @@
         <button type="button" class="quiet" id="ocr-translation-copy" disabled>复制译文</button>
         <button type="button" class="primary" id="ocr-translation-paste" disabled>粘回原处</button>
         <button type="button" class="quiet" id="ocr-result-shelf" disabled>加入任务匣</button>
+        <button type="button" class="quiet" id="ocr-live-btn" title="在原图上直接划选复制或原地覆盖译文 (Shift+L)">原地实况</button>
         <button type="button" class="quiet" id="ocr-result-original">查看原图</button>
       </footer>
     </div>
@@ -141,6 +143,6 @@
   </div>
   <script src="ui-motion.js"></script>
   <script src="image-editor.js"></script>
-  <script src="text-spacing.js"></script><script src="translate-language.js"></script><script src="overlay-annotations.js"></script><script src="overlay.js"></script>
+  <script src="text-spacing.js"></script><script src="translate-language.js"></script><script src="components/live-text-layer.js"></script><script src="overlay-annotations.js"></script><script src="overlay.js"></script>
 <script src="icons.js"></script><script src="glass-select.js"></script><script src="action-strip.js"></script><script src="relay-surfaces.js"></script></body>
 </html>

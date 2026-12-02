@@ -11,7 +11,10 @@ const root = path.resolve(__dirname, '..');
 const entryCode = [
   "require('./src/smart-paste.js');",
   "require('./src/components/command-drawer.js');",
-  "require('./src/components/smart-card.js');"
+  "require('./src/components/smart-card.js');",
+  "require('./src/components/action-toast.js');",
+  "require('./src/components/live-text-layer.js');",
+  "require('./src/components/pin-ruler-diff.js');"
 ].join('\n');
 
 const outPath = path.join(root, 'src', 'vendor', 'suira-components.js');

@@ -1,3 +1,4 @@
+@layer overrides {
 /* Shared Mist workspace styles for both color schemes.
    Other presets, external accents, and forced colors use the base styles. */
 @media (forced-colors: none) {
@@ -693,3 +694,4 @@ html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-sou
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-settings .setting-row .theme-status { color: var(--t3-muted); }
 html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-preview { border-top-color: var(--t3-line); }
 html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-row { color: var(--t3-ink); }
+}

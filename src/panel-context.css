@@ -1,3 +1,4 @@
+@layer components {
 .recent-context-trigger { display:flex;align-items:center;justify-content:center;gap:var(--space-1);height:36px;flex:none;padding:0 var(--space-2);border-radius:var(--radius-inner);color:var(--ink-muted);font-size:var(--text-1); }
 .recent-context-trigger:hover,.recent-context-trigger[aria-expanded="true"] { color:var(--ink);background:var(--floating-foot); }
 .recent-context-trigger svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
@@ -21,3 +22,4 @@
 @media(max-width:700px) { .recent-context-trigger span { display:none; } }
 .selection-settings-list { width:100%;min-height:100px;resize:vertical;color:var(--ink);background:var(--paper-raised);border:1px solid var(--line-strong);border-radius:var(--radius-inner);padding:var(--space-2);font:inherit; }
 .selection-settings-copy { color:var(--ink-soft);font-size:var(--text-1);line-height:1.7; }
+}

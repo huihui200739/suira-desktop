@@ -1,3 +1,4 @@
+@layer surfaces {
 /* Workbench, taken from the app icon: a graphite rail (the icon tile), ice-blue
    selection (the lower stroke of the S) and a porcelain sheet for content.
    The selected task row joins the sheet like a tab, so the index and the open
@@ -284,4 +285,5 @@
 }
 @container (max-width:340px) {
   .setting-row > .setting-field-group { grid-template-columns:minmax(0,1fr); }
+}
 }

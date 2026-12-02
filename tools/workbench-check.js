@@ -46,12 +46,14 @@ async function until(fn, label = 'state') {
   await until(() => page.evaluate('Boolean(document.querySelector(".task-row") && window.suira && document.documentElement.classList.contains("liquid-ui"))'));
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 900, deviceScaleFactor: 1, mobile: false });
   const click = async selector => {
+    await until(() => page.evaluate('!document.documentElement.matches(":active-view-transition")'), 'view transition idle');
     const box = await page.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,hit:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};})()`);
     assert.ok(box.hit, 'Reachable pointer target: ' + selector);
     for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
   };
   if (measureMotion) {
     await click('[data-page="library"]');
+  await until(() => page.evaluate('document.getElementById("page-library").classList.contains("is-active")'), 'library page visible');
     await until(() => page.evaluate('document.querySelectorAll("#library-grid .library-card").length === 300'), '300 library records');
     await page.send('Performance.enable');
     const metrics = async () => Object.fromEntries((await page.send('Performance.getMetrics')).metrics.map(metric => [metric.name, metric.value]));
@@ -138,6 +140,7 @@ async function until(fn, label = 'state') {
   assert.equal((await readStyle(page, '#task-search', ['border-top-width']))['border-top-width'], '0px');
   await polishShot(page, 'task');
   await click('[data-page="library"]');
+  await until(() => page.evaluate('document.getElementById("page-library").classList.contains("is-active")'), 'library page visible');
   const libraryStyle = (filter, background = neutral, ink = white) => page.evaluate(`new Promise(resolve => {
     const group = document.getElementById('library-filters');
     const active = group.querySelector('.is-active');
@@ -240,7 +243,8 @@ async function until(fn, label = 'state') {
   assert.equal(await page.evaluate('localStorage.getItem("suira.sidebar.collapsed")'), 'true');
   assert.ok(await page.evaluate('Array.from(document.querySelectorAll(".nav-item")).every(e=>e.getAttribute("aria-label")&&e.dataset.hint)'));
   await shot('collapsed');
-  await click('[data-page="library"]'); await until(() => page.evaluate('document.querySelector("[data-page=library]").getAttribute("aria-current")==="page"'));
+  await click('[data-page="library"]');
+  await until(() => page.evaluate('document.getElementById("page-library").classList.contains("is-active")'), 'library page visible'); await until(() => page.evaluate('document.querySelector("[data-page=library]").getAttribute("aria-current")==="page"'));
   await click('[data-page="settings"]'); await until(() => page.evaluate('document.querySelector("#page-settings").classList.contains("is-active")'));
   await click('[data-page="shelf"]');
   await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Tab', code:'Tab', windowsVirtualKeyCode:9 });
@@ -369,6 +373,7 @@ async function until(fn, label = 'state') {
   await polishShot(page, 'task-dark');
 
   await click('[data-page="library"]');
+  await until(() => page.evaluate('document.getElementById("page-library").classList.contains("is-active")'), 'library page visible');
   for (const kind of ['text', 'link', 'all']) {
     await click(`[data-filter="${kind}"]`);
     await libraryStyle(kind, darkFill, darkOnAccent);

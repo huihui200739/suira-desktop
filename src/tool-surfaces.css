@@ -1,3 +1,4 @@
+@layer surfaces {
 /* Shared tool identities. Reading surfaces and user content keep their calm colors. */
 .tool-emblem { --art-unit:.7px; display:inline-grid; place-items:center; flex:none; width:48px; height:48px; }
 .page-head h1:has(.page-emblem) { display:flex; align-items:center; gap:12px; }
@@ -21,4 +22,5 @@
 }
 @media(forced-colors:active) {
   .tool-window .titlebar,.bar { box-shadow:none; }
+}
 }

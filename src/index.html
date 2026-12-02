@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="stage-tools.css"><link rel="stylesheet" href="theme-settings.css"><link rel="stylesheet" href="panel-context.css">
   <link rel="stylesheet" href="workbench-surface.css">
   <link rel="stylesheet" href="vendor/markdown-layout.css"><link rel="stylesheet" href="document-editor.css">
-  <link rel="stylesheet" href="ui-motion.css"><link rel="stylesheet" href="glass-select.css">
+  <link rel="stylesheet" href="ui-motion.css"><link rel="stylesheet" href="glass-select.css"><link rel="stylesheet" href="action-toast.css">
   <link rel="stylesheet" href="workspace-mist.css">
 </head>
 <body>
@@ -348,7 +348,9 @@
     </div>
     <div class="global-toast" id="global-toast"></div>
     <div class="global-toast undo-toast" id="remove-feedback" hidden>
-      <span id="remove-message" role="status"></span><button id="undo-remove" type="button">撤销</button>
+      <span id="remove-message" role="status"></span>
+      <button id="undo-remove" type="button">撤销</button>
+      <span class="undo-toast-progress" aria-hidden="true"><span id="undo-progress-fill"></span></span>
     </div>
     <div class="modal" id="modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -391,6 +393,7 @@
       </div>
     </form>
   </dialog>
+  <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="vendor/suira-components.js"></script>
   <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="app.js"></script>
   <script src="liquid-glass.js"></script>

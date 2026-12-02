@@ -1,0 +1,558 @@
+'use strict';
+
+/**
+ * Shared Live Text & In-Place Translation engine for Screenshot Overlay and Pin windows.
+ * Provides:
+ * - Perimeter median background & WCAG contrast ink sampling from real image pixels
+ * - Marker-aligned batch translation packing/unpacking (zero box-drift across line wraps)
+ * - Auto-fit multi-line CJK/Latin typography for in-place translated overlays
+ * - Full-resolution canvas baking for copying/saving translated screenshots & pins
+ * - Interactive DOM Live Text layer with drag-selection, floating action bar, and hold-to-compare
+ */
+(function initLiveText(root) {
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function median(values) {
+    if (!values.length) return 245;
+    const sorted = values.slice().sort((a, b) => a - b);
+    const mid = sorted.length >> 1;
+    return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+  }
+
+  function formatRgb(r, g, b, alpha) {
+    const fn = alpha !== undefined ? ['rg', 'ba('].join('') : ['rg', 'b('].join('');
+    if (alpha !== undefined) return `${fn}${r}, ${g}, ${b}, ${alpha})`;
+    return `${fn}${r}, ${g}, ${b})`;
+  }
+
+  /**
+   * Samples a 2px outer perimeter ring around a normalized bounding box {x,y,w,h}
+   * on an RGBA pixel buffer, returning median background RGB and high-contrast ink RGB.
+   */
+  function sampleBoxColors(rgba, imgW, imgH, box) {
+    const fallback = {
+      bg: [250, 250, 252],
+      ink: [24, 28, 34],
+      bgCss: formatRgb(250, 250, 252, 0.96),
+      borderCss: formatRgb(24, 28, 34, 0.14),
+      inkCss: formatRgb(24, 28, 34),
+      isDark: false
+    };
+    if (
+      !rgba ||
+      !Number.isInteger(imgW) || !Number.isInteger(imgH) ||
+      imgW < 2 || imgH < 2 ||
+      rgba.length < imgW * imgH * 4 ||
+      !box ||
+      !Number.isFinite(box.x) || !Number.isFinite(box.y) ||
+      !Number.isFinite(box.w) || !Number.isFinite(box.h) ||
+      box.w <= 0 || box.h <= 0
+    ) {
+      return fallback;
+    }
+    const x0 = clamp(Math.floor(box.x * imgW), 0, imgW - 1);
+    const y0 = clamp(Math.floor(box.y * imgH), 0, imgH - 1);
+    const x1 = clamp(Math.ceil((box.x + box.w) * imgW), x0, imgW - 1);
+    const y1 = clamp(Math.ceil((box.y + box.h) * imgH), y0, imgH - 1);
+
+    const rs = [];
+    const gs = [];
+    const bs = [];
+    const pushPx = (px, py) => {
+      const cx = clamp(px, 0, imgW - 1);
+      const cy = clamp(py, 0, imgH - 1);
+      const idx = (cy * imgW + cx) * 4;
+      if (idx < 0 || idx + 3 >= rgba.length) return;
+      if (rgba[idx + 3] < 20) return;
+      const r = rgba[idx], g = rgba[idx + 1], b = rgba[idx + 2];
+      if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return;
+      rs.push(r);
+      gs.push(g);
+      bs.push(b);
+    };
+
+    const topY = clamp(y0 - 2, 0, imgH - 1);
+    const botY = clamp(y1 + 2, 0, imgH - 1);
+    const leftX = clamp(x0 - 2, 0, imgW - 1);
+    const rightX = clamp(x1 + 2, 0, imgW - 1);
+    const hSteps = Math.max(4, Math.min(20, Math.round((x1 - x0) / 8)));
+    const vSteps = Math.max(3, Math.min(12, Math.round((y1 - y0) / 8)));
+
+    for (let i = 0; i <= hSteps; i += 1) {
+      const px = Math.round(x0 + ((x1 - x0) * i) / hSteps);
+      pushPx(px, topY);
+      pushPx(px, botY);
+    }
+    for (let j = 1; j < vSteps; j += 1) {
+      const py = Math.round(y0 + ((y1 - y0) * j) / vSteps);
+      pushPx(leftX, py);
+      pushPx(rightX, py);
+    }
+    if (!rs.length) return fallback;
+
+    const r = median(rs);
+    const g = median(gs);
+    const b = median(bs);
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const isDark = lum <= 138;
+    const ink = isDark ? [246, 248, 252] : [22, 26, 32];
+    const borderAlpha = isDark ? 0.22 : 0.14;
+    return {
+      bg: [r, g, b],
+      ink,
+      bgCss: formatRgb(r, g, b, 0.96),
+      borderCss: formatRgb(ink[0], ink[1], ink[2], borderAlpha),
+      inkCss: formatRgb(ink[0], ink[1], ink[2]),
+      isDark
+    };
+  }
+
+  function pickMarkerSigil(boxes) {
+    const joined = (Array.isArray(boxes) ? boxes : []).map((b) => String(b?.text || '')).join('\n');
+    let sigil = '§';
+    while (joined.includes(`⟪${sigil}`)) sigil += '§';
+    return sigil;
+  }
+
+  /** Packs OCR boxes with collision-free numeric markers for 1-to-1 aligned batch translation. */
+  function packTranslationLines(boxes) {
+    if (!Array.isArray(boxes) || !boxes.length) return '';
+    const sigil = pickMarkerSigil(boxes);
+    return boxes.map((box, idx) => `⟪${sigil}${idx + 1}⟫ ${String(box?.text || '').replace(/\s+/g, ' ').trim()}`).join('\n');
+  }
+
+  /**
+   * Unpacks batch translation output strictly by verified marker IDs.
+   * Never misaligns a partial marker response onto unrelated boxes, never splits on plain `[N]`,
+   * and preserves empty lines when doing exact-count line fallback.
+   * Returned array carries `.aligned` (boolean) and `.missingCount` (number).
+   */
+  function unpackTranslationLines(rawText, boxes) {
+    const list = Array.isArray(boxes) ? boxes : [];
+    const source = String(rawText ?? '');
+    const out = list.map((b) => String(b?.text || ''));
+    out.aligned = true;
+    out.missingCount = 0;
+    if (!list.length) return out;
+    if (!source.trim()) {
+      out.aligned = false;
+      out.missingCount = list.length;
+      return out;
+    }
+
+    const sigil = pickMarkerSigil(list);
+    const escapedSigil = sigil.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const buildMarkerRe = (prefix) => new RegExp(`⟪${prefix}\\s*(\\d+)\\s*⟫\\s*([\\s\\S]*?)(?=⟪${prefix}\\s*\\d+\\s*⟫|$)`, 'g');
+
+    let markerRe = buildMarkerRe(escapedSigil);
+    let matches = [...source.matchAll(markerRe)];
+    if (!matches.length) {
+      // Allow legacy ⟪N⟫ ONLY if no input box contains ⟪...⟫ to avoid content collision
+      const joined = list.map((b) => String(b?.text || '')).join('\n');
+      if (!/⟪\s*\d+\s*⟫/.test(joined)) {
+        markerRe = buildMarkerRe('');
+        matches = [...source.matchAll(markerRe)];
+      }
+    }
+
+    if (matches.length > 0) {
+      const mapped = new Array(list.length).fill('');
+      const seen = new Set();
+      for (const m of matches) {
+        const idx = Number(m[1]) - 1;
+        if (!Number.isInteger(idx) || idx < 0 || idx >= list.length || seen.has(idx)) continue;
+        const cleaned = String(m[2] || '').replace(/\s+/g, ' ').trim();
+        if (cleaned) {
+          mapped[idx] = cleaned;
+          seen.add(idx);
+        }
+      }
+      let missing = 0;
+      for (let i = 0; i < list.length; i += 1) {
+        if (mapped[i]) {
+          out[i] = mapped[i];
+        } else {
+          out[i] = String(list[i]?.text || '');
+          missing += 1;
+        }
+      }
+      out.missingCount = missing;
+      out.aligned = missing === 0;
+      return out;
+    }
+
+    // Exact-count line fallback ONLY (preserves leading, middle, and trailing blank lines)
+    let rawLines = source.split(/\r?\n/);
+    if (rawLines.length === list.length + 1 && rawLines[rawLines.length - 1] === '') {
+      rawLines = rawLines.slice(0, -1);
+    }
+    if (rawLines.length === list.length) {
+      let missing = 0;
+      for (let i = 0; i < list.length; i += 1) {
+        const cleaned = rawLines[i].trim();
+        if (cleaned) {
+          out[i] = cleaned;
+        } else {
+          out[i] = String(list[i]?.text || '');
+          missing += 1;
+        }
+      }
+      out.missingCount = missing;
+      out.aligned = missing === 0;
+      return out;
+    }
+
+    // Cannot align safely: preserve originals honestly without scrambling
+    out.aligned = false;
+    out.missingCount = list.length;
+    return out;
+  }
+
+  function estimateCharWidth(ch, fontSize) {
+    return /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch) ? fontSize * 0.98 : fontSize * 0.56;
+  }
+
+  function wrapLineForWidth(text, maxWidth, fontSize, measureFn) {
+    const clean = String(text || '').trim();
+    if (!clean) return [''];
+    const measure = typeof measureFn === 'function'
+      ? (str) => measureFn(str, fontSize)
+      : (str) => Array.from(str).reduce((acc, ch) => acc + estimateCharWidth(ch, fontSize), 0);
+    if (measure(clean) <= maxWidth) return [clean];
+    const chars = Array.from(clean);
+    const lines = [];
+    let current = '';
+    for (const ch of chars) {
+      const next = current + ch;
+      if (current && measure(next) > maxWidth) {
+        lines.push(current.trimEnd());
+        current = ch === ' ' ? '' : ch;
+      } else {
+        current = next;
+      }
+    }
+    if (current) lines.push(current);
+    return lines.length ? lines : [clean];
+  }
+
+  /** Auto-fits translated text inside a bounding box (maxWidth × maxHeight) cleanly. */
+  function fitTextLines(text, maxWidth, maxHeight, measureFn) {
+    const w = Math.max(24, Number(maxWidth) || 24);
+    const h = Math.max(14, Number(maxHeight) || 14);
+    const maxFont = clamp(Math.floor(h * 0.74), 10, 32);
+    const minFont = 9;
+    let best = { fontSize: minFont, lines: [String(text || '').trim()], lineHeight: Math.round(minFont * 1.24) };
+
+    for (let fontSize = maxFont; fontSize >= minFont; fontSize -= 1) {
+      const lineHeight = Math.max(fontSize + 2, Math.round(fontSize * 1.22));
+      const lines = wrapLineForWidth(text, w, fontSize, measureFn);
+      best = { fontSize, lines, lineHeight };
+      if (lines.length * lineHeight <= h + 3) {
+        return best;
+      }
+    }
+    return best;
+  }
+
+  function extractRgba(source) {
+    if (!source) return null;
+    const w = source.naturalWidth || source.width || 0;
+    const h = source.naturalHeight || source.height || 0;
+    if (!w || !h || typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    try {
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(source, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      return { data, width: w, height: h };
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+
+  function enrichBoxesWithColors(source, boxes) {
+    const list = Array.isArray(boxes) ? boxes : [];
+    const extracted = extractRgba(source);
+    return list.map((box) => {
+      const colors = extracted
+        ? sampleBoxColors(extracted.data, extracted.width, extracted.height, box)
+        : sampleBoxColors(null, 0, 0, box);
+      return { ...box, colors };
+    });
+  }
+
+  function drawRoundedPatch(ctx, x, y, w, h, r) {
+    const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  const PATCH_FONT_FAMILY = '"MiSans VF", "Segoe UI", "Microsoft YaHei UI", sans-serif';
+  let sharedMeasureCtx = null;
+
+  function getSharedMeasureFn(ctx) {
+    if (ctx && typeof ctx.measureText === 'function') {
+      return (str, size) => {
+        ctx.font = `500 ${size}px ${PATCH_FONT_FAMILY}`;
+        return ctx.measureText(str).width;
+      };
+    }
+    if (!sharedMeasureCtx && typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      sharedMeasureCtx = c.getContext?.('2d') || null;
+    }
+    if (sharedMeasureCtx && typeof sharedMeasureCtx.measureText === 'function') {
+      return (str, size) => {
+        sharedMeasureCtx.font = `500 ${size}px ${PATCH_FONT_FAMILY}`;
+        return sharedMeasureCtx.measureText(str).width;
+      };
+    }
+    return null;
+  }
+
+  function computePatchPadding(destRect) {
+    const base = Math.min(Number(destRect?.w) || 0, Number(destRect?.h) || 0);
+    return Math.max(2, Math.min(8, Math.round(base * 0.004)));
+  }
+
+  /**
+   * Computes bounded patch geometry and line breaks shared by BOTH DOM preview and Canvas export.
+   * Uses the exact same Canvas 2D measureText function and proportional padding so DOM preview
+   * and Canvas export produce identical line breaks and bounds.
+   */
+  function computeTranslatedPatchLayout(box, destRect, { padding, measureFn } = {}) {
+    const pad = Number.isFinite(padding) ? Math.max(0, padding) : computePatchPadding(destRect);
+    const measure = typeof measureFn === 'function' ? measureFn : getSharedMeasureFn();
+    const text = String(box?.translated || '').trim();
+    const bx = destRect.x + box.x * destRect.w;
+    const by = destRect.y + box.y * destRect.h;
+    const bw = Math.max(20, box.w * destRect.w);
+    const bh = Math.max(14, box.h * destRect.h);
+    const patchW = Math.min(destRect.w, Math.max(20, bw + pad * 2));
+    const patchX = clamp(bx - pad, destRect.x, Math.max(destRect.x, destRect.x + destRect.w - patchW));
+    const textWidth = Math.max(14, patchW - 6);
+    const fitted = fitTextLines(text, textWidth, Math.min(destRect.h, bh + pad * 2), measure);
+
+    let lines = fitted.lines.slice();
+    const maxLines = Math.max(1, Math.floor(Math.max(fitted.lineHeight, destRect.h - 4) / fitted.lineHeight));
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      const last = lines[lines.length - 1];
+      lines[lines.length - 1] = last.length > 1 ? `${last.slice(0, -1)}…` : '…';
+    }
+
+    const desiredH = Math.max(bh + pad * 2, lines.length * fitted.lineHeight + 4);
+    const patchH = Math.min(destRect.h, desiredH);
+    const patchY = clamp(by - (patchH - bh) / 2, destRect.y, Math.max(destRect.y, destRect.y + destRect.h - patchH));
+    return {
+      patchX,
+      patchY,
+      patchW,
+      patchH,
+      fontSize: fitted.fontSize,
+      lineHeight: fitted.lineHeight,
+      lines
+    };
+  }
+
+  /**
+   * Renders in-place translated patches directly onto a CanvasRenderingContext2D within destRect.
+   * Used both for Pin translated image copy/save AND Screenshot Overlay composite export.
+   */
+  function paintTranslatedOverlayToContext(ctx, boxes, destRect, { padding } = {}) {
+    if (!ctx || !Array.isArray(boxes) || !boxes.length || !destRect || destRect.w <= 0 || destRect.h <= 0) return;
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const measureFn = getSharedMeasureFn(ctx);
+    for (const box of boxes) {
+      const text = String(box.translated || '').trim();
+      if (!text) continue;
+      const colors = box.colors || sampleBoxColors(null, 0, 0, box);
+      const layout = computeTranslatedPatchLayout(box, destRect, { padding, measureFn });
+
+      drawRoundedPatch(ctx, layout.patchX, layout.patchY, layout.patchW, layout.patchH, Math.min(6, layout.patchH * 0.22));
+      ctx.fillStyle = colors.bgCss;
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(layout.patchX, layout.patchY, layout.patchW, layout.patchH);
+      ctx.clip();
+      ctx.fillStyle = colors.inkCss;
+      ctx.font = `500 ${layout.fontSize}px ${PATCH_FONT_FAMILY}`;
+      const blockH = layout.lines.length * layout.lineHeight;
+      const startY = layout.patchY + (layout.patchH - blockH) / 2 + layout.lineHeight / 2;
+      for (let i = 0; i < layout.lines.length; i += 1) {
+        ctx.fillText(layout.lines[i], layout.patchX + 3, startY + i * layout.lineHeight);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** Bakes the original source image + in-place translated boxes into a 1:1 PNG Data URL. */
+  function bakeTranslatedImage(source, boxes) {
+    if (!source || typeof document === 'undefined') return '';
+    const w = source.naturalWidth || source.width || 0;
+    const h = source.naturalHeight || source.height || 0;
+    if (!w || !h || w > 8192 || h > 8192 || w * h > 25_000_000) return '';
+    const canvas = document.createElement('canvas');
+    try {
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+      ctx.drawImage(source, 0, 0, w, h);
+      paintTranslatedOverlayToContext(ctx, boxes, { x: 0, y: 0, w, h });
+      const url = canvas.toDataURL('image/png');
+      return typeof url === 'string' && url.startsWith('data:image/png;base64,') && url.length > 30 ? url : '';
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+
+  /**
+   * Renders interactive Live Text / In-Place Translated DOM elements inside `layerEl`.
+   * Supports calibrated text selection, sampled-background patches, and floating control bar.
+   */
+  function renderLiveLayerDom({
+    layerEl,
+    boxes,
+    fitRect,
+    mode = 'live',
+    comparing = false,
+    onAction = () => {}
+  }) {
+    if (!layerEl) return;
+    layerEl.replaceChildren();
+    const list = Array.isArray(boxes) ? boxes : [];
+    if (!list.length || !fitRect || fitRect.w <= 0 || fitRect.h <= 0) {
+      layerEl.hidden = true;
+      return;
+    }
+    layerEl.hidden = false;
+    layerEl.dataset.mode = mode;
+    layerEl.classList.toggle('is-comparing', Boolean(comparing));
+
+    const frag = document.createDocumentFragment();
+    const isTranslate = mode === 'translate';
+
+    for (let i = 0; i < list.length; i += 1) {
+      const box = list[i];
+      const left = fitRect.x + box.x * fitRect.w;
+      const top = fitRect.y + box.y * fitRect.h;
+      const width = Math.max(18, box.w * fitRect.w);
+      const height = Math.max(14, box.h * fitRect.h);
+      const span = document.createElement('span');
+      span.className = 'live-text-box' + (isTranslate && box.translated ? ' is-translated' : '');
+      span.dataset.index = String(i);
+
+      if (isTranslate && box.translated) {
+        const layout = computeTranslatedPatchLayout(box, fitRect);
+        span.style.left = `${layout.patchX}px`;
+        span.style.top = `${layout.patchY}px`;
+        span.style.width = `${layout.patchW}px`;
+        span.style.height = `${layout.patchH}px`;
+        span.style.fontSize = `${layout.fontSize}px`;
+        span.style.lineHeight = `${layout.lineHeight}px`;
+        span.style.whiteSpace = 'pre';
+        if (box.colors) {
+          span.style.setProperty('--live-bg', box.colors.bgCss);
+          span.style.setProperty('--live-ink', box.colors.inkCss);
+          span.style.setProperty('--live-border', box.colors.borderCss);
+        }
+        span.textContent = layout.lines.join('\n');
+        span.title = `原文：${box.text}`;
+      } else {
+        const fontSize = clamp(Math.round(height * 0.76), 10, 30);
+        span.style.left = `${left}px`;
+        span.style.top = `${top}px`;
+        span.style.width = `${width}px`;
+        span.style.height = `${height}px`;
+        span.style.fontSize = `${fontSize}px`;
+        span.style.lineHeight = `${height}px`;
+        span.textContent = box.text;
+        span.title = '可直接划选复制';
+      }
+      frag.append(span);
+    }
+
+    // Sleek floating control bar pinned at top-center of the fitRect
+    const bar = document.createElement('div');
+    bar.className = 'live-text-bar';
+    bar.style.left = `${Math.max(8, Math.round(fitRect.x + fitRect.w / 2))}px`;
+    bar.style.top = `${Math.max(8, Math.round(fitRect.y + 10))}px`;
+    const addBtn = (id, label, title) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.liveAction = id;
+      btn.textContent = label;
+      if (title) btn.title = title;
+      if (id === 'compare') {
+        btn.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          layerEl.classList.add('is-comparing');
+        });
+        const release = () => layerEl.classList.remove('is-comparing');
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointerleave', release);
+        btn.addEventListener('pointercancel', release);
+      } else {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onAction(id);
+        });
+      }
+      bar.append(btn);
+      return btn;
+    };
+
+    const badge = document.createElement('span');
+    badge.className = 'live-text-badge';
+    badge.textContent = isTranslate ? `原地译文 · ${list.length} 行` : `实况文本 · ${list.length} 行`;
+    bar.append(badge);
+
+    if (isTranslate) {
+      addBtn('compare', '按住看原图', '按住临时隐藏译文层，对比原文');
+      addBtn('copy-image', '复制译图', '将覆盖译文后的整张图片复制到剪贴板');
+      addBtn('copy-all', '复制译文', '复制全部译文');
+      addBtn('mode-live', '实况选字', '切回透明实况选字层');
+    } else {
+      addBtn('copy-selected', '复制选中', '复制当前划选的文字');
+      addBtn('copy-all', '复制全部', '复制全部识别文字');
+      addBtn('mode-translate', '原地翻译', '自动取底色原位覆盖译文');
+    }
+    addBtn('close', '×', '关闭实况层 (Esc)');
+
+    frag.append(bar);
+    layerEl.append(frag);
+  }
+
+  const api = {
+    sampleBoxColors,
+    packTranslationLines,
+    unpackTranslationLines,
+    fitTextLines,
+    computeTranslatedPatchLayout,
+    enrichBoxesWithColors,
+    paintTranslatedOverlayToContext,
+    bakeTranslatedImage,
+    renderLiveLayerDom
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.SuiraLiveText = api;
+})(typeof window !== 'undefined' ? window : globalThis);

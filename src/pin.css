@@ -1,3 +1,4 @@
+@layer components {
 * { box-sizing: border-box; }
 html, body { width:100%;height:100%;margin:0;overflow:hidden;background:transparent;color:var(--ink);font:var(--text-1)/1.4 var(--font-ui);font-variant-numeric:tabular-nums;user-select:none; }
 [hidden] { display:none !important; }
@@ -52,21 +53,69 @@ body.is-passthrough .pin-bar { display:none; }
 #restore:active { cursor:grabbing;scale:none; }
 .pin-notice.is-error { color:var(--danger);border-color:var(--danger); }
 body.is-collapsed #pin-image,body.is-collapsed #pin-text,body.is-collapsed .pin-bar { display:none; }
-.pin-live-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.pin-live-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
 .pin-live-layer[hidden] { display: none; }
-.pin-live-box {
-  position: absolute; display: flex; align-items: center; padding: 0 2px;
-  border-radius: 3px; user-select: text; pointer-events: auto; cursor: text;
-  color: transparent; background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-  line-height: 1.1; white-space: nowrap; overflow: hidden;
+.pin-live-layer.is-comparing .live-text-box { opacity: 0.08; }
+.live-text-box {
+  position: absolute; display: flex; align-items: center; padding: 0 3px;
+  border-radius: 4px; user-select: text; pointer-events: auto; cursor: text;
+  color: transparent; background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  white-space: nowrap; overflow: hidden; transition: opacity var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
 }
-.pin-live-box::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--on-accent); }
-.pin-live-box.is-translated {
-  color: var(--ink); background: color-mix(in srgb, var(--paper-raised) 94%, transparent);
-  border-color: color-mix(in srgb, var(--line-strong) 75%, transparent);
+.live-text-box:hover { border-color: color-mix(in srgb, var(--accent) 68%, transparent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.live-text-box::selection { background: color-mix(in srgb, var(--accent) 48%, transparent); color: var(--on-accent); }
+.live-text-box.is-translated {
+  display: block; padding: 2px 4px; white-space: pre-wrap; word-break: break-word; overflow: hidden;
+  color: var(--live-ink, var(--ink));
+  background: var(--live-bg, color-mix(in srgb, var(--paper-raised) 95%, transparent));
+  border-color: var(--live-border, color-mix(in srgb, var(--line-strong) 65%, transparent));
   box-shadow: var(--shadow-card); font-weight: 500;
 }
+.live-text-bar {
+  position: absolute; z-index: 12; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 16px);
+  padding: 4px 6px; border-radius: var(--radius-pill);
+  border: 1px solid var(--floating-edge); background: var(--surface);
+  box-shadow: var(--shadow-lift); backdrop-filter: blur(14px); pointer-events: auto;
+}
+.live-text-badge { padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.live-text-bar button {
+  height: 22px; padding: 0 8px; border-radius: var(--radius-pill); font-size: 11px; font-weight: 500;
+  color: var(--ink); background: var(--floating-key); white-space: nowrap;
+}
+.live-text-bar button:hover { background: var(--accent-9); color: var(--on-accent); }
+.pin-diff-canvas { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pin-diff-canvas[hidden] { display: none; }
+.pin-split-handle {
+  position: absolute; top: 0; bottom: 0; z-index: 7; width: 18px; transform: translateX(-50%);
+  cursor: ew-resize; display: flex; align-items: center; justify-content: center;
+}
+.pin-split-handle::before {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent-9);
+  box-shadow: var(--shadow-card);
+}
+.pin-split-handle span {
+  position: relative; width: 18px; height: 32px; border-radius: var(--radius-pill);
+  background: var(--accent-9); border: 2px solid var(--on-accent); box-shadow: var(--shadow-lift);
+}
+.pin-diff-bar {
+  position: absolute; left: 50%; top: 10px; z-index: 12; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 16px);
+  padding: 4px 8px; border-radius: var(--radius-pill);
+  border: 1px solid var(--floating-edge); background: var(--surface);
+  box-shadow: var(--shadow-lift); backdrop-filter: blur(14px);
+}
+.pin-diff-stat { font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; padding: 0 4px; }
+.pin-diff-stat.is-diff { color: var(--danger); }
+.pin-diff-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--floating-key); }
+.pin-diff-modes button { height: 22px; padding: 0 8px; border-radius: var(--radius-pill); font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
+.pin-diff-modes button.is-active { background: var(--accent-9); color: var(--on-accent); font-weight: 600; }
+.pin-diff-bar input[type="range"] { width: 72px; accent-color: var(--accent-9); cursor: pointer; }
+.pin-diff-bar > button { height: 22px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--floating-key); color: var(--ink); font-size: 11px; }
+.pin-diff-bar > button:hover { background: var(--control-selected); }
+#live-text-btn.is-active, #in-place-translate-btn.is-active, #diff-btn.is-active { background: var(--accent-3); color: var(--accent-11); }
 .pin-ruler-canvas { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 .pin-ruler-canvas[hidden] { display: none; }
 @media (prefers-reduced-motion:reduce) { .pin-bar,.pin-notice { transition:none !important; } }
+}

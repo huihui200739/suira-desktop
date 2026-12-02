@@ -1788,12 +1788,19 @@ function installEvents() {
     }
   });
 
-  $('#toolbox').addEventListener('click', () => {
-    if (state.mode === 'toolbox') setMode('actions');
-    else { clearSearch(); setMode('toolbox'); }
+  const switchMode = (next, event) => {
+    const apply = () => {
+      if (next !== 'actions' || state.mode !== 'toolbox') clearSearch();
+      setMode(next);
+    };
+    if (event?.isTrusted && event.detail > 0 && window.SuiraUI?.transition) window.SuiraUI.transition(apply);
+    else apply();
+  };
+  $('#toolbox').addEventListener('click', (event) => {
+    switchMode(state.mode === 'toolbox' ? 'actions' : 'toolbox', event);
   });
-  $('#mode-actions').addEventListener('click', () => { clearSearch(); setMode('actions'); });
-  $('#mode-apps').addEventListener('click', () => { clearSearch(); setMode('apps'); });
+  $('#mode-actions').addEventListener('click', (event) => switchMode('actions', event));
+  $('#mode-apps').addEventListener('click', (event) => switchMode('apps', event));
   $('#apps-prev').addEventListener('click', () => { state.appPage -= 1; renderApps(); loadAppIcons(); });
   $('#apps-next').addEventListener('click', () => { state.appPage += 1; renderApps(); loadAppIcons(); });
   listen($('#apps-retry'), 'click', loadApps);

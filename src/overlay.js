@@ -843,7 +843,49 @@ function drawHistoryLayer() {
   annotationCtx.drawImage(historyCanvas, 0, 0, metrics.width, metrics.height);
 }
 
+function redactionFingerprint() {
+  return state.annotations
+    .filter((item) => item && (item.type === 'blur' || item.type === 'mosaic'))
+    .map((item) => {
+      const b = OverlayTools ? OverlayTools.annotationBounds(item, measureCanvasText) : item;
+      const fmt = (v) => (Number.isFinite(v) ? Number(v).toFixed(4) : '0');
+      return `${item.id}:${item.type}:${fmt(b?.x)},${fmt(b?.y)},${fmt(b?.w)},${fmt(b?.h)}`;
+    })
+    .join('|');
+}
+let lastRedactionFingerprint = '';
+
+function filterRedactedLiveBoxes(boxes) {
+  const s = state.selection;
+  if (!s || s.w <= 0 || s.h <= 0 || !Array.isArray(boxes) || !boxes.length) return [];
+  const masks = [];
+  for (const item of state.annotations) {
+    if (!item || (item.type !== 'blur' && item.type !== 'mosaic')) continue;
+    const b = OverlayTools ? OverlayTools.annotationBounds(item, measureCanvasText) : item;
+    if (!b || b.w <= 0 || b.h <= 0) continue;
+    masks.push({
+      x0: (b.x - s.x) / s.w,
+      y0: (b.y - s.y) / s.h,
+      x1: (b.x + b.w - s.x) / s.w,
+      y1: (b.y + b.h - s.y) / s.h
+    });
+  }
+  if (!masks.length) return boxes;
+  return boxes.filter((box) => {
+    const bx0 = Number(box.x) || 0;
+    const by0 = Number(box.y) || 0;
+    const bx1 = bx0 + Math.max(0, Number(box.w) || 0);
+    const by1 = by0 + Math.max(0, Number(box.h) || 0);
+    return !masks.some((m) => bx0 < m.x1 && bx1 > m.x0 && by0 < m.y1 && by1 > m.y0);
+  });
+}
+
 function renderAnnotations() {
+  const nextRedactionSig = redactionFingerprint();
+  if (nextRedactionSig !== lastRedactionFingerprint) {
+    lastRedactionFingerprint = nextRedactionSig;
+    if (overlayLive.active || overlayLive.busy) clearOverlayLive();
+  }
   const width = metrics.width;
   const height = metrics.height;
   const annotating = state.drawing && ANNOTATION_TYPES.includes(state.drawing.type);
@@ -1237,11 +1279,162 @@ function deleteSelectedAnnotation() {
 
 let selectionRev = 0;
 let privacyBlurBusy = false;
+const overlayLiveLayer = $('#overlay-live-layer');
+const overlayLive = { active: false, mode: 'live', boxes: [], busy: false, seq: 0 };
+
+function clearOverlayLive() {
+  overlayLive.seq += 1;
+  overlayLive.active = false;
+  overlayLive.busy = false;
+  overlayLive.boxes = [];
+  if (!privacyBlurBusy) selectionEl?.classList.remove('is-ocr-scanning');
+  if (overlayLiveLayer) {
+    overlayLiveLayer.hidden = true;
+    overlayLiveLayer.replaceChildren();
+  }
+}
+
+function renderOverlayLive() {
+  if (!overlayLiveLayer || !window.SuiraLiveText) return;
+  const visibleBoxes = filterRedactedLiveBoxes(overlayLive.boxes);
+  if (!overlayLive.active || !visibleBoxes.length || !hasSelection()) {
+    overlayLiveLayer.hidden = true;
+    overlayLiveLayer.replaceChildren();
+    return;
+  }
+  const s = state.selection;
+  const fit = { x: metrics.left + s.x, y: metrics.top + s.y, w: s.w, h: s.h };
+  window.SuiraLiveText.renderLiveLayerDom({
+    layerEl: overlayLiveLayer,
+    boxes: visibleBoxes,
+    fitRect: fit,
+    mode: overlayLive.mode,
+    onAction: handleOverlayLiveAction
+  });
+}
+
+async function handleOverlayLiveAction(action) {
+  if (action === 'close') { clearOverlayLive(); updateBeautifyPreview(); return; }
+  if (action === 'mode-translate') { await runOverlayInPlaceTranslate(); return; }
+  if (action === 'mode-live') { overlayLive.mode = 'live'; renderOverlayLive(); updateBeautifyPreview(); return; }
+  if (action === 'copy-selected') {
+    const sel = String(window.getSelection()?.toString() || '').trim();
+    if (!sel) { showAction('请先在画面上拖动划选文字', 'error'); return; }
+    try { await navigator.clipboard.writeText(sel); showAction(`已复制选中 ${sel.length} 字`, 'copied'); }
+    catch { showAction('复制失败', 'error'); }
+    return;
+  }
+  if (action === 'copy-all') {
+    const safeBoxes = filterRedactedLiveBoxes(overlayLive.boxes);
+    const text = safeBoxes.map(b => (overlayLive.mode === 'translate' && b.translated) ? b.translated : b.text).join('\n').trim();
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); showAction(`已复制 ${text.length} 字`, 'copied'); }
+    catch { showAction('复制失败', 'error'); }
+    return;
+  }
+  if (action === 'copy-image') {
+    finish('copy');
+  }
+}
+
+async function startOverlayLiveText(autoTranslate = false) {
+  if (!assertPrivacyBlurReady('实况文本')) return;
+  if (!hasSelection() || !window.SuiraLiveText) { showAction('请先框选区域', 'error'); return; }
+  if (typeof window.suira?.ocr?.redactBoxes !== 'function') { showAction('定位识别接口不可用', 'error'); return; }
+  if (overlayLive.busy) return;
+  closeOcrResult();
+  const selCanvas = compositeSelection({ withoutAnnotations: true, withoutBeautify: true });
+  if (!selCanvas) { showAction('无法读取选区画面', 'error'); return; }
+  const dataUrl = selCanvas.toDataURL('image/png');
+  const seq = ++overlayLive.seq;
+  overlayLive.busy = true;
+  selectionEl?.classList.add('is-ocr-scanning');
+  showAction(autoTranslate ? '正在识别并原地翻译…' : '正在提取原地实况文本…');
+  try {
+    const res = await window.suira.ocr.redactBoxes(dataUrl);
+    if (seq !== overlayLive.seq) return;
+    if (!res?.ok) throw new Error(res?.error || '实况文本识别失败');
+    const raw = Array.isArray(res.boxes) ? res.boxes : [];
+    if (!raw.length) throw new Error('选区中未识别到可定位的文字');
+    const visibleRaw = filterRedactedLiveBoxes(raw);
+    if (!visibleRaw.length) throw new Error('选区文字已被脱敏遮挡');
+    lastRedactionFingerprint = redactionFingerprint();
+    overlayLive.boxes = window.SuiraLiveText.enrichBoxesWithColors(selCanvas, visibleRaw).map(b => ({ ...b, translated: '' }));
+    overlayLive.active = true;
+    overlayLive.mode = 'live';
+    renderOverlayLive();
+    if (autoTranslate) {
+      overlayLive.busy = false;
+      await runOverlayInPlaceTranslate();
+    } else {
+      showAction(`实况文本就绪（${overlayLive.boxes.length} 行），可直接划选复制或点「原地翻译」`);
+    }
+  } catch (error) {
+    if (seq === overlayLive.seq) showAction(error.message || '实况文本失败', 'error');
+  } finally {
+    selCanvas.width = selCanvas.height = 0;
+    if (seq === overlayLive.seq) {
+      overlayLive.busy = false;
+      if (!privacyBlurBusy) selectionEl?.classList.remove('is-ocr-scanning');
+    }
+  }
+}
+
+async function runOverlayInPlaceTranslate() {
+  overlayLive.boxes = filterRedactedLiveBoxes(overlayLive.boxes);
+  if (!overlayLive.boxes.length || !window.SuiraLiveText) {
+    await startOverlayLiveText(true);
+    return;
+  }
+  if (overlayLive.busy) return;
+  const seq = ++overlayLive.seq;
+  overlayLive.busy = true;
+  selectionEl?.classList.add('is-ocr-scanning');
+  showAction('正在自动取底色原地翻译…');
+  try {
+    const status = await window.suira.translate.status();
+    if (seq !== overlayLive.seq) return;
+    if (!status?.configured) { showAction('还没有配置翻译服务，请先在设置中配置', 'error'); return; }
+    const activeBoxes = filterRedactedLiveBoxes(overlayLive.boxes);
+    overlayLive.boxes = activeBoxes;
+    if (!activeBoxes.length) { clearOverlayLive(); showAction('选区文字已被脱敏遮挡', 'error'); return; }
+    const needTranslate = activeBoxes.some(b => !b.translated);
+    let partialWarning = '';
+    if (needTranslate) {
+      const packed = window.SuiraLiveText.packTranslationLines(activeBoxes);
+      const target = SuiraTranslateLanguage.defaultTarget(activeBoxes.map(b => b.text).join('\n'));
+      const res = await window.suira.translate.run({ text: packed, source: 'auto', target });
+      if (seq !== overlayLive.seq) return;
+      if (!res?.ok) throw new Error(res?.error || '翻译失败');
+      const unpacked = window.SuiraLiveText.unpackTranslationLines(typeof res.rawText === 'string' ? res.rawText : res.text, activeBoxes);
+      activeBoxes.forEach((b, idx) => { b.translated = (unpacked[idx] || b.text).trim(); });
+      if (unpacked && unpacked.aligned === false) {
+        partialWarning = unpacked.missingCount >= activeBoxes.length
+          ? '译文未能按行对齐，已保留原文'
+          : `部分译文未对齐（${unpacked.missingCount} 行已保留原文）`;
+      }
+    }
+    overlayLive.active = true;
+    overlayLive.mode = 'translate';
+    renderOverlayLive();
+    updateBeautifyPreview();
+    showAction(partialWarning || '已原地覆盖译文 · 点完成/贴图/保存会直接保留译文', partialWarning ? 'error' : '');
+  } catch (error) {
+    if (seq === overlayLive.seq) showAction(error.message || '原地翻译失败', 'error');
+  } finally {
+    if (seq === overlayLive.seq) {
+      overlayLive.busy = false;
+      if (!privacyBlurBusy) selectionEl?.classList.remove('is-ocr-scanning');
+    }
+  }
+}
+
 let privacyBlurToken = 0;
 function invalidatePrivacyBlur() {
   selectionRev += 1;
   privacyBlurToken += 1;
   privacyBlurBusy = false;
+  clearOverlayLive();
   selectionEl?.classList.remove('is-ocr-scanning');
 }
 async function runPrivacyAutoBlur() {
@@ -1433,6 +1626,12 @@ function compositeSelection(options = {}) {
     drawSpotlightLayer(ctx, state.annotations, s);
     ctx.restore();
   }
+  if (!options.withoutAnnotations && overlayLive.active && overlayLive.mode === 'translate' && overlayLive.boxes.length && window.SuiraLiveText) {
+    const safeBoxes = filterRedactedLiveBoxes(overlayLive.boxes);
+    if (safeBoxes.length) {
+      window.SuiraLiveText.paintTranslatedOverlayToContext(ctx, safeBoxes, { x: 0, y: 0, w: output.width, h: output.height });
+    }
+  }
   for (const item of state.annotations) {
     if (item.type === 'spotlight' || !annotationIntersectsSelection(item)) continue;
     if (item.type === 'blur') {
@@ -1566,6 +1765,7 @@ async function startOcr() {
   const token = ocrRevision;
   ocrBusy = true;
   updateOcrButtons();
+  selectionEl?.classList.add('is-ocr-scanning');
   ocrResult.hidden = false;
   layoutOcrResult();
   ocrText.placeholder = '正在准备本地识别…';
@@ -1592,7 +1792,11 @@ async function startOcr() {
     }
     return null;
   } finally {
-    if (token === ocrRevision) { ocrBusy = false; updateOcrButtons(); }
+    if (token === ocrRevision) {
+      ocrBusy = false;
+      selectionEl?.classList.remove('is-ocr-scanning');
+      updateOcrButtons();
+    }
   }
 }
 async function startTranslate() {
@@ -1720,7 +1924,7 @@ function beginDrag(event) {
   if (event.button !== 0) return;
   // 查看原图/加载态是全屏浮层：在上面按下不能再触发「重新开始框选」，
   // 否则会静默清空已有选区与全部标注。
-  if (event.target.closest('.tool-dock, .tool-options, .beautify-popover, .capture-hint, .text-editor, .color-popover, .ocr-result, .original-viewer, .loading-state')) return;
+  if (event.target.closest('.tool-dock, .tool-options, .beautify-popover, .capture-hint, .text-editor, .color-popover, .ocr-result, .original-viewer, .loading-state, .overlay-live-layer')) return;
   if (event.target.closest('.handle')) return;
   if (!textEditor.hidden) confirmText();
   const p = point(event);
@@ -2048,7 +2252,7 @@ function setupEvents() {
   // 标注拖拽必须继续入队（画笔靠这些点连线，矩形/箭头靠它们实时预览），
   // 只是这期间不显示取色放大镜；只有指针压在面板控件上才整帧丢弃。
   root.addEventListener('pointermove', (event) => {
-    const blocked = event.target.closest('button, textarea, .tool-dock, .tool-options, .beautify-popover, .ocr-result, .original-viewer, .text-editor, .color-popover, .capture-hint, .loading-state');
+    const blocked = event.target.closest('button, textarea, .tool-dock, .tool-options, .beautify-popover, .ocr-result, .original-viewer, .text-editor, .color-popover, .capture-hint, .loading-state, .overlay-live-layer');
     if (blocked) {
       dropPendingPointer(); setMagnifierVisible(false);
       if (!state.drawing && root.style.cursor) root.style.cursor = '';
@@ -2074,7 +2278,7 @@ function setupEvents() {
   }, { passive: false });
 
   root.addEventListener('dblclick', (event) => {
-    if (event.target.closest('.tool-dock, .tool-options, .beautify-popover, .text-editor, .ocr-result, .original-viewer')) return;
+    if (event.target.closest('.tool-dock, .tool-options, .beautify-popover, .text-editor, .ocr-result, .original-viewer, .overlay-live-layer')) return;
     if (!hasSelection() || !OverlayTools) return;
     const hit = OverlayTools.hitTestAnnotations(state.annotations, point(event), 8, measureCanvasText);
     if (hit && hit.type === 'text') {
@@ -2248,6 +2452,7 @@ function setupEvents() {
   $('#ocr-result-copy').addEventListener('click', () => copyOcrText());
   $('#ocr-translation-copy').addEventListener('click', () => copyOcrText(true));
   $('#ocr-translation-paste').addEventListener('click', () => copyOcrText(true, true));
+  $('#ocr-live-btn')?.addEventListener('click', () => startOverlayLiveText(false));
   $('#ocr-result-shelf').addEventListener('click', async () => {
     if (!assertPrivacyBlurReady('加入任务匣')) return;
     const text = ocrText.value.trim();
@@ -2391,6 +2596,17 @@ function setupEvents() {
       && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable);
     if (isTextInput) return;
     const key = event.key.toLowerCase();
+    // 实况文本层里若已有有效文本选区，Ctrl+C / Cmd+C 优先交给浏览器复制文字，不能被取色器或截屏抢走
+    if (key === 'c' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && overlayLive.active) {
+      const sel = window.getSelection();
+      const selectedText = String(sel?.toString() || '').trim();
+      const inLiveLayer = Boolean(
+        selectedText &&
+        overlayLiveLayer &&
+        (overlayLiveLayer.contains(sel?.anchorNode) || overlayLiveLayer.contains(sel?.focusNode))
+      );
+      if (inLiveLayer) return;
+    }
     // 取色复制跟微信一致用 Ctrl+C；Shift+C 保留给旧习惯。Ctrl+C 只在放大镜可见时取色，
     // 指针停在工具栏或结果框上时，仍按原来的「完成并复制截图」处理（Ctrl+Shift+C 不拦截）。
     const colorCopy = key === 'c' && !event.altKey && !event.metaKey && !magnifier.hidden
@@ -2409,8 +2625,15 @@ function setupEvents() {
       event.preventDefault();
       if (!colorPopover.hidden) colorPopover.hidden = true;
       else if (!beautifyPopover.hidden) { beautifyPopover.hidden = true; beautifyToggle?.setAttribute('aria-expanded', 'false'); }
+      else if (overlayLive.active) { clearOverlayLive(); updateBeautifyPreview(); }
       else if (state.selectedAnnotationId) { state.selectedAnnotationId = null; renderAnnotations(); syncToolOptions(); }
       else cancel();
+      return;
+    }
+    if (event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && key === 'l' && hasSelection()) {
+      event.preventDefault();
+      if (overlayLive.active) clearOverlayLive();
+      else startOverlayLiveText(false);
       return;
     }
     if (event.key === 'Enter') {
@@ -2429,6 +2652,7 @@ function setupEvents() {
       return;
     }
     if ((event.ctrlKey || event.metaKey) && (key === 's' || key === 'c')) {
+      if (key === 'c' && overlayLive.active && String(window.getSelection()?.toString() || '').trim()) return;
       event.preventDefault();
       if (!event.repeat) toolDock.querySelector(`[data-action="${key === 's' ? 'save' : 'copy'}"]`).click();
       return;

@@ -1,3 +1,4 @@
+@layer layout {
 /* 随序 SUIRA · 主窗口样式
    颜色一律取自 theme.css 的 Radix 令牌；
    字号四档 12 / 13 / 15 / 20；边框 0.5px 发丝线；卡片描边不加影。 */
@@ -1604,3 +1605,4 @@ body { background:transparent; }
   cursor: pointer;
 }
 .smart-card-chip:hover { border-color: var(--accent-9); color: var(--accent-deep); }
+}

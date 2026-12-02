@@ -781,7 +781,7 @@ t('托盘提供浮引岛入口且函数不再粘连', () => {
 });
 
 t('放回原处：图片条目复制位图而不是路径文本', () => {
-  if (!mainJs.includes("item?.kind === 'image'") || !mainJs.includes('await loadClipboardNativeImage(item.filePath)') || !mainJs.includes('nativeImage.createFromBuffer')) {
+  if (!mainJs.includes("item?.kind === 'image'") || !mainJs.includes('await loadClipboardNativeImage(item.filePath)') || !mainJs.includes('createClipboardImageLoader')) {
     throw new Error('图片条目未走位图复制');
   }
   if (!mainJs.includes('await writeClipboardImage(image')) throw new Error('未调用 writeClipboardImage');

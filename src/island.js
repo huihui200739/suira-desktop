@@ -525,6 +525,15 @@
       } else {
         toast(`已暂存 ${added} 个文件`);
       }
+      if (added > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const islandEl = $('#island');
+        if (islandEl) {
+          islandEl.classList.remove('is-swallow');
+          void islandEl.offsetWidth;
+          islandEl.classList.add('is-swallow');
+          setTimeout(() => islandEl.classList.remove('is-swallow'), 260);
+        }
+      }
       if (shelf) shelf.scrollTop = 0;
       // 让用户看清"接住了什么"：主进程会在几秒无交互后自动回休眠
       requestMode('sheet');

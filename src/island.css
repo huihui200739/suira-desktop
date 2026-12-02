@@ -1,3 +1,4 @@
+@layer components {
 /* 顶部贴边暂存：没有常驻胶囊、外圈底板或浮卡阴影。 */
 :root { --radius-island: 16px; }
 * { box-sizing:border-box; }
@@ -12,12 +13,38 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 }
 .island[data-mode="sleep"] { background:var(--island-island-sleep-surface); }
 .island[data-mode="sleep"] .sheet, .island[data-mode="sleep"] .toast { display:none !important; }
+.island-beacon {
+  position:absolute; left:50%; top:0; width:136px; height:3px; transform:translateX(-50%);
+  border-radius:0 0 999px 999px; pointer-events:none;
+  background:linear-gradient(90deg, transparent, var(--edge-accent) 25%, var(--edge-accent) 75%, transparent);
+  box-shadow:0 2px 12px color-mix(in srgb, var(--edge-accent) 55%, transparent);
+  opacity:0; transition:opacity var(--dur-fast) var(--ease-out), width var(--dur-spring, var(--dur-base)) var(--ease-spring, var(--ease-out));
+}
+.island[data-mode="sleep"] .island-beacon {
+  opacity:.92;
+  animation:island-beacon-breathe 1.8s ease-in-out infinite;
+}
+.island[data-mode="sheet"] .island-beacon { opacity:0; width:260px; }
+@keyframes island-beacon-breathe {
+  0%, 100% { opacity:.55; transform:translateX(-50%) scaleX(.88); }
+  50% { opacity:1; transform:translateX(-50%) scaleX(1.06); }
+}
 .rail { display:none !important; }
 .sheet {
   position:absolute; inset:0; display:flex; flex-direction:column; gap:8px; padding:14px 16px 10px; overflow:hidden;
   border-radius:0 0 var(--radius-island) var(--radius-island); border:0; border-bottom:1px solid var(--edge-line);
-  background:var(--edge-surface); box-shadow:none; transition:opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-spring, var(--ease-out));
-  @starting-style { opacity:.65; translate:0 -6px; }
+  background:var(--edge-surface); box-shadow:none;
+  transform-origin:top center;
+  transition:opacity var(--dur-fast) var(--ease-out), transform var(--dur-spring, var(--dur-base)) var(--ease-spring, var(--ease-out));
+  @starting-style { opacity:.5; transform:translateY(-14px) scaleY(.82); }
+}
+.island.is-swallow .sheet {
+  animation:island-swallow 240ms var(--ease-spring, var(--ease-out));
+}
+@keyframes island-swallow {
+  0% { transform:scale(1); }
+  40% { transform:scale(0.972, 0.945); }
+  100% { transform:scale(1); }
 }
 .island.is-drop .sheet {
   border-bottom-color: var(--edge-accent);
@@ -67,3 +94,4 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 .toast { position:absolute; left:50%; bottom:36px; z-index:9; transform:translate(-50%,6px) scale(.97); max-width:calc(100% - 24px); padding:6px 12px; border-radius:10px; background:var(--surface); color:var(--ink); border:1px solid var(--floating-edge); box-shadow:var(--shadow-card); font-size:var(--text-1); line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:0; pointer-events:none; transition:opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .toast.is-visible { opacity:1; transform:translate(-50%,0) scale(1); }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+}

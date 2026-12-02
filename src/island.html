@@ -19,6 +19,8 @@
     所有内容都在这三个尺寸内排布，根元素裁掉溢出，不出现滚动条。
   -->
   <main class="island" id="island" data-mode="sleep" data-expanded="false" data-policy="copy" aria-label="文件中转（浮引岛）">
+    <!-- 顶部 3px 呼吸光条：文件拖近屏幕顶部边缘时磁吸提示 -->
+    <div class="island-beacon" id="island-beacon" aria-hidden="true"></div>
     <!-- 胶囊态：岛图标 + 文件数 + 当前策略 -->
     <button class="rail" id="rail" type="button" title="文件中转：点一下展开，也可以直接把文件拖到屏幕顶部">
       <span class="rail-mark" aria-hidden="true">

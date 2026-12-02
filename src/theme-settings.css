@@ -1,3 +1,4 @@
+@layer components {
 .theme-presets { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:var(--space-2);padding:var(--space-3) 0; }
 .theme-presets button { display:flex;align-items:center;gap:var(--space-3);min-width:0;overflow-wrap:anywhere;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-inner);background:var(--paper-raised);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out); }
 .theme-presets button:hover { background:var(--surface-hover);border-color:var(--line-strong); }
@@ -21,3 +22,4 @@
 .liquid-ui.workbench .setting-row #setup-shortcuts:hover { background:var(--surface-hover);color:var(--ink); }
 .setting-row .glass-density { flex:0 1 240px; }
 @media(max-width:680px) { .theme-presets { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+}

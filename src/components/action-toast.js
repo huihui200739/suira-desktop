@@ -1,0 +1,205 @@
+'use strict';
+
+/**
+ * Shared Actionable Toast component (SuiraActionToast).
+ * Supports thumbnail preview, status indicator, interactive action buttons,
+ * optional live countdown label (e.g. "撤销 30s"), and hover-to-pause auto-dismiss.
+ */
+(function initActionToast(root) {
+  function formatCountdownLabel(baseLabel, remainingMs) {
+    const secs = Math.max(1, Math.ceil(remainingMs / 1000));
+    return `${baseLabel} ${secs}s`;
+  }
+
+  function createToastTimer({ durationMs = 4500, onTick = () => {}, onExpire = () => {} } = {}) {
+    let remaining = Math.max(800, Number(durationMs) || 4500);
+    let startedAt = 0;
+    let paused = false;
+    let timer = null;
+    let tickTimer = null;
+
+    function stopTimers() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+    }
+
+    function start() {
+      stopTimers();
+      paused = false;
+      startedAt = Date.now();
+      onTick(remaining, durationMs);
+      timer = setTimeout(() => {
+        remaining = 0;
+        stopTimers();
+        onExpire();
+      }, remaining);
+      tickTimer = setInterval(() => {
+        if (paused) return;
+        const left = Math.max(0, remaining - (Date.now() - startedAt));
+        onTick(left, durationMs);
+      }, 250);
+    }
+
+    function pause() {
+      if (paused || !timer) return;
+      paused = true;
+      remaining = Math.max(200, remaining - (Date.now() - startedAt));
+      stopTimers();
+      onTick(remaining, durationMs);
+    }
+
+    function resume() {
+      if (!paused || remaining <= 0) return;
+      start();
+    }
+
+    function cancel() {
+      remaining = 0;
+      paused = false;
+      stopTimers();
+    }
+
+    return { start, pause, resume, cancel, get paused() { return paused; }, get remaining() { return remaining; } };
+  }
+
+  function mount(hostEl, { onHoverChange = () => {}, onDismiss = () => {} } = {}) {
+    let activeTimer = null;
+    let currentToken = 0;
+
+    function hide(notify = false) {
+      currentToken += 1;
+      if (activeTimer) { activeTimer.cancel(); activeTimer = null; }
+      if (hostEl) {
+        hostEl.classList.remove('is-visible');
+        hostEl.hidden = true;
+        hostEl.replaceChildren();
+      }
+      if (notify) onDismiss();
+    }
+
+    function show(payload = {}) {
+      if (!hostEl) return null;
+      const token = ++currentToken;
+      if (activeTimer) { activeTimer.cancel(); activeTimer = null; }
+
+      const title = String(payload.title || payload.message || '').trim();
+      const subtitle = String(payload.subtitle || '').trim();
+      const type = String(payload.type || 'info');
+      const thumbnail = typeof payload.thumbnail === 'string' && payload.thumbnail.startsWith('data:image/') ? payload.thumbnail : '';
+      const actions = Array.isArray(payload.actions) ? payload.actions.slice(0, 3) : [];
+      const durationMs = Math.max(1200, Number(payload.durationMs) || (actions.length ? 5200 : 2800));
+
+      hostEl.replaceChildren();
+      const card = document.createElement('div');
+      card.className = `suira-atoast-card is-${type}`;
+      card.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+      if (thumbnail) {
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'suira-atoast-thumb';
+        const img = document.createElement('img');
+        img.src = thumbnail;
+        img.alt = '';
+        img.decoding = 'async';
+        thumbWrap.append(img);
+        card.append(thumbWrap);
+      }
+
+      const main = document.createElement('div');
+      main.className = 'suira-atoast-main';
+      const head = document.createElement('div');
+      head.className = 'suira-atoast-head';
+      const titleEl = document.createElement('b');
+      titleEl.className = 'suira-atoast-title';
+      titleEl.textContent = title || '已完成';
+      head.append(titleEl);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'suira-atoast-close';
+      closeBtn.setAttribute('aria-label', '关闭提示');
+      closeBtn.textContent = '×';
+      closeBtn.addEventListener('click', () => hide(true));
+      head.append(closeBtn);
+      main.append(head);
+
+      if (subtitle) {
+        const subEl = document.createElement('p');
+        subEl.className = 'suira-atoast-sub';
+        subEl.textContent = subtitle;
+        main.append(subEl);
+      }
+
+      let countdownBtn = null;
+      let countdownBase = '';
+      if (actions.length) {
+        const row = document.createElement('div');
+        row.className = 'suira-atoast-actions';
+        for (const act of actions) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'suira-atoast-btn' + (act.primary ? ' is-primary' : '');
+          btn.dataset.toastAction = String(act.id || '');
+          const baseLabel = String(act.label || act.id || '继续');
+          btn.textContent = act.countdown ? formatCountdownLabel(baseLabel, durationMs) : baseLabel;
+          if (act.countdown && !countdownBtn) {
+            countdownBtn = btn;
+            countdownBase = baseLabel;
+          }
+          btn.addEventListener('click', async () => {
+            if (btn.disabled) return;
+            btn.disabled = true;
+            try {
+              if (typeof act.onClick === 'function') await act.onClick();
+              else if (typeof payload.onAction === 'function') await payload.onAction(act.id, act);
+            } finally {
+              if (token === currentToken && act.keepOpen !== true) hide(true);
+            }
+          });
+          row.append(btn);
+        }
+        main.append(row);
+      }
+
+      const bar = document.createElement('div');
+      bar.className = 'suira-atoast-progress';
+      const fill = document.createElement('span');
+      bar.append(fill);
+
+      card.append(main, bar);
+      card.addEventListener('pointerenter', () => {
+        activeTimer?.pause();
+        onHoverChange(true);
+      });
+      card.addEventListener('pointerleave', () => {
+        activeTimer?.resume();
+        onHoverChange(false);
+      });
+
+      hostEl.append(card);
+      hostEl.hidden = false;
+      hostEl.classList.add('is-visible');
+
+      activeTimer = createToastTimer({
+        durationMs,
+        onTick: (left, total) => {
+          if (token !== currentToken) return;
+          const pct = Math.max(0, Math.min(100, (left / Math.max(1, total)) * 100));
+          fill.style.width = `${pct.toFixed(1)}%`;
+          if (countdownBtn) countdownBtn.textContent = formatCountdownLabel(countdownBase, left);
+        },
+        onExpire: () => {
+          if (token === currentToken) hide(true);
+        }
+      });
+      activeTimer.start();
+      return token;
+    }
+
+    return { show, hide };
+  }
+
+  const api = { formatCountdownLabel, createToastTimer, mount };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.SuiraActionToast = api;
+})(typeof window !== 'undefined' ? window : globalThis);

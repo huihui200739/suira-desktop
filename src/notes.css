@@ -1,3 +1,4 @@
+@layer components {
 /* Notebook layout, collapsible stationery sidebar, and editor controls. */
 html,body { height:100%; margin:0; overflow:hidden; background:transparent; }
 html.notes-window {
@@ -316,3 +317,4 @@ html.notes-window {
 }
 
 .note ::selection { background:var(--writing-selected); color:var(--writing-ink); }
+}

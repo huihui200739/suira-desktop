@@ -72,6 +72,7 @@ function updates(){
 }
 const { pathToFileURL } = require('node:url');
 const { createPinWindows } = require('./lib/pin-windows');
+const { createToastWindowController } = require('./lib/toast-window');
 const { SuiraStore, makeId } = require('./lib/store');
 const { createManagedImages } = require('./lib/managed-images');
 const { serviceEndpoint } = require('./lib/service-endpoint');
@@ -95,6 +96,8 @@ const { registerRecorderIpc } = require('./lib/recorder-ipc');
 const calendarSync = require('./lib/calendar-sync');
 const { createAppLauncher } = require('./lib/app-launcher');
 const { createAppIconLoader, extractResourceBatch } = require('./lib/app-icons');
+const { createClipboardImageLoader } = require('./lib/clipboard-image-cache');
+const { createAltPeekController } = require('./lib/alt-peek-controller');
 const { createIconDiskCache } = require('./lib/icon-disk-cache');
 const { captureNative, captureWindowsNative, nativeDesktopTiles, normalizeSnapRects } = require('./lib/native-capture');
 const { ForegroundProbe } = require('./lib/foreground-probe');
@@ -214,8 +217,18 @@ let clipboardShowPending = false;
 let momentaryProbe = null;
 let momentaryOpened = false;
 let altPeekProbe = null;
-let altPeekTimer = null;
-let altPeekOpened = false;
+const altPeek = createAltPeekController({
+  holdDelayMs: 320,
+  tapMaxMs: 300,
+  isBusy: () => Boolean(captureBusy || longCapture || longCaptureStarting || shortcutCaptureActive),
+  isPanelVisible: () => Boolean(quickWindow && !quickWindow.isDestroyed() && (quickWindow.isVisible() || quickWindow.__showRequested)),
+  isPanelActuallyVisible: () => Boolean(quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()),
+  showPanel: (opts) => showQuickPanel(opts),
+  hidePanel: () => hideQuickPanel(),
+  sendPeek: (active) => {
+    if (quickWindow && !quickWindow.isDestroyed()) quickWindow.webContents.send('quick:peek', Boolean(active));
+  }
+});
 /** 最近一次按住型侦测启动失败的原因；成功时清空，设置页据此显示真实原因。 */
 let momentaryError = '';
 let shortcutCaptureActive = false;
@@ -902,7 +915,7 @@ function positionQuickPanel(win, mode = store?.getSettings().panelPresentation |
   win.__presentationTimer = setTimeout(() => {
     if (win.isDestroyed()) return;
     win.__changingPresentation = false;
-    if (win.isVisible() && !win.isFocused() && !altPeekOpened && !panelBindingPickerOpen && !win.__panelDragging && !win.webContents.isDevToolsOpened()) {
+    if (win.isVisible() && !win.isFocused() && !altPeek.isPeekOpen && !panelBindingPickerOpen && !win.__panelDragging && !win.webContents.isDevToolsOpened()) {
       hideQuickPanel();
     }
   }, 350);
@@ -1077,9 +1090,9 @@ function createQuickWindow() {
     primeQuickFrame(quickWindow);
   });
   quickWindow.on('blur', () => {
-    if (!quickWindow || quickWindow.isDestroyed() || altPeekOpened || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
+    if (!quickWindow || quickWindow.isDestroyed() || altPeek.isPeekOpen || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
     const win=quickWindow;
-    setImmediate(()=>{if(quickWindow===win&&!win.isDestroyed()&&!win.isFocused()&&!altPeekOpened&&!panelBindingPickerOpen&&!win.__panelDragging&&!isCaptureSurfaceActive())hideQuickPanel();});
+    setImmediate(()=>{if(quickWindow===win&&!win.isDestroyed()&&!win.isFocused()&&!altPeek.isPeekOpen&&!panelBindingPickerOpen&&!win.__panelDragging&&!isCaptureSurfaceActive())hideQuickPanel();});
   });
   quickWindow.on('show', () => {
     cancelIdleTeardown(quickWindow);
@@ -1194,14 +1207,7 @@ async function showQuickPanel({ focus = true } = {}) {
 
 function hideQuickPanel() {
   quickShowRevision++;
-  clearTimeout(altPeekTimer);
-  altPeekTimer = null;
-  if (altPeekOpened) {
-    altPeekOpened = false;
-    if (quickWindow && !quickWindow.isDestroyed()) {
-      quickWindow.webContents.send('quick:peek', false);
-    }
-  }
+  altPeek.resetPeek();
   if (quickWindow && !quickWindow.isDestroyed()) {
     quickWindow.__panelDragging = false;
     quickDragState = null;
@@ -1689,144 +1695,7 @@ function resolveClipboardPreviewState(state, step = 0) {
   return { itemIds: liveIds, index };
 }
 
-const PREVIEW_IMAGE_MIMES = Object.freeze({
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.bmp': 'image/bmp',
-  '.avif': 'image/avif',
-  '.ico': 'image/x-icon'
-});
-const PREVIEW_RAW_MAX_BYTES = 32 * 1024 * 1024;
-const PREVIEW_CACHE_MAX_BYTES = 48 * 1024 * 1024;
-const CLIPBOARD_NATIVE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
-const CLIPBOARD_NATIVE_MAX_DECODED_BYTES = 48 * 1024 * 1024;
-
-function createByteBoundedCache(maxEntries, maxBytes) {
-  const map = new Map();
-  let totalBytes = 0;
-  return {
-    get(key) {
-      if (!map.has(key)) return undefined;
-      const entry = map.get(key);
-      map.delete(key);
-      map.set(key, entry);
-      return entry.value;
-    },
-    delete(key) {
-      const entry = map.get(key);
-      if (!entry) return;
-      totalBytes -= entry.bytes;
-      map.delete(key);
-    },
-    set(key, value, bytes) {
-      const size = Math.max(0, Number(bytes) || 0);
-      this.delete(key);
-      if (size > maxBytes) return;
-      map.set(key, { value, bytes: size });
-      totalBytes += size;
-      while (map.size > maxEntries || totalBytes > maxBytes) {
-        const oldestKey = map.keys().next().value;
-        if (oldestKey === undefined) break;
-        this.delete(oldestKey);
-      }
-    }
-  };
-}
-
-const previewImageCache = createByteBoundedCache(8, PREVIEW_CACHE_MAX_BYTES);
-const clipboardNativeImageCache = createByteBoundedCache(8, CLIPBOARD_NATIVE_CACHE_MAX_BYTES);
-
-async function readFileBounded(filePath, maxBytes, limitError = '图片体积超出限制') {
-  const fh = await fsp.open(filePath, 'r');
-  try {
-    const stat = await fh.stat();
-    if (!stat.isFile()) throw new Error('原图片不存在或已被清理');
-    if (stat.size <= 0) throw new Error('图片内容为空');
-    if (stat.size > maxBytes) throw new Error(limitError);
-    const chunks = [];
-    let total = 0;
-    const chunkSize = 256 * 1024;
-    while (true) {
-      const want = Math.min(chunkSize, maxBytes - total + 1);
-      const buf = Buffer.allocUnsafe(want);
-      const { bytesRead } = await fh.read(buf, 0, want, null);
-      if (bytesRead <= 0) break;
-      total += bytesRead;
-      if (total > maxBytes) throw new Error(limitError);
-      chunks.push(bytesRead === buf.length ? buf : buf.subarray(0, bytesRead));
-    }
-    if (total <= 0) throw new Error('图片内容为空');
-    return { stat, buffer: chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, total) };
-  } finally {
-    await fh.close().catch(() => {});
-  }
-}
-
-async function readImagePreviewDataUrl(filePath) {
-  const stat = await fsp.stat(filePath);
-  if (!stat.isFile() || stat.size <= 0 || stat.size > PREVIEW_RAW_MAX_BYTES) {
-    throw new Error('图片体积超出预览限制');
-  }
-  const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}`;
-  const cached = previewImageCache.get(cacheKey);
-  if (cached) return cached;
-  const mime = PREVIEW_IMAGE_MIMES[path.extname(filePath).toLowerCase()];
-  if (mime) {
-    const { stat: openedStat, buffer } = await readFileBounded(filePath, PREVIEW_RAW_MAX_BYTES, '图片体积超出预览限制');
-    const url = `data:${mime};base64,${buffer.toString('base64')}`;
-    const finalKey = `${filePath}:${openedStat.mtimeMs}:${buffer.length}`;
-    previewImageCache.set(finalKey, url, url.length);
-    return url;
-  }
-  const { stat: openedStat, buffer } = await readFileBounded(filePath, PREVIEW_RAW_MAX_BYTES, '图片体积超出预览限制');
-  const decoded = nativeImage.createFromBuffer(buffer);
-  if (decoded.isEmpty()) throw new Error('图片读取失败');
-  const url = decoded.toDataURL();
-  const finalKey = `${filePath}:${openedStat.mtimeMs}:${buffer.length}`;
-  if (url) previewImageCache.set(finalKey, url, url.length);
-  return url;
-}
-
-async function loadClipboardNativeImage(filePath) {
-  if (!filePath) throw new Error('原图片不存在或已被清理');
-  let stat;
-  try {
-    stat = await fsp.stat(filePath);
-  } catch {
-    throw new Error('原图片不存在或已被清理');
-  }
-  if (!stat.isFile()) throw new Error('原图片不存在或已被清理');
-  if (stat.size <= 0 || stat.size > PREVIEW_RAW_MAX_BYTES) {
-    throw new Error('图片体积超出粘贴限制');
-  }
-  const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}`;
-  const cached = clipboardNativeImageCache.get(cacheKey);
-  if (cached) {
-    if (!cached.isEmpty()) return cached;
-    clipboardNativeImageCache.delete(cacheKey);
-  }
-  let opened;
-  try {
-    opened = await readFileBounded(filePath, PREVIEW_RAW_MAX_BYTES, '图片体积超出粘贴限制');
-  } catch (error) {
-    if (error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
-      throw new Error('原图片不存在或已被清理');
-    }
-    throw error;
-  }
-  const image = nativeImage.createFromBuffer(opened.buffer);
-  if (image.isEmpty()) throw new Error('图片读取失败');
-  const dim = image.getSize();
-  const decodedBytes = Math.max(opened.buffer.length, Math.max(0, dim.width) * Math.max(0, dim.height) * 4);
-  if (decodedBytes <= CLIPBOARD_NATIVE_MAX_DECODED_BYTES) {
-    const finalKey = `${filePath}:${opened.stat.mtimeMs}:${opened.buffer.length}`;
-    clipboardNativeImageCache.set(finalKey, image, decodedBytes);
-  }
-  return image;
-}
+const { readImagePreviewDataUrl, loadClipboardNativeImage } = createClipboardImageLoader({ nativeImage });
 
 async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequestSeq, step = 0) {
   const session = clipboardPreviewSession;
@@ -2041,30 +1910,21 @@ function momentaryStatus() {
 }
 
 function dismissAltPeek() {
-  clearTimeout(altPeekTimer);
-  altPeekTimer = null;
-  if (!altPeekOpened) return;
-  hideQuickPanel();
+  altPeek.dismissPeek();
 }
 
 let altPeekGen = 0;
-let altDownAt = 0;
-let altDownWasVisible = false;
-const ALT_HOLD_DELAY_MS = 320;
-const ALT_TAP_MAX_MS = 300;
+let altPeekStopping = Promise.resolve();
 async function setupAltPeekProbe() {
   const gen = ++altPeekGen;
-  clearTimeout(altPeekTimer);
-  altPeekTimer = null;
-  altDownAt = 0;
-  altDownWasVisible = false;
   if (altPeekProbe) {
     const prev = altPeekProbe;
     altPeekProbe = null;
-    await prev.stop();
+    altPeekStopping = altPeekStopping.catch(() => {}).then(() => prev.stop());
   }
+  await altPeekStopping;
   if (gen !== altPeekGen) return { ok: true, watching: false };
-  dismissAltPeek();
+  altPeek.resetAll();
   const enabled = globalShortcutsEnabled() && store?.getSettings().altHoldPeek !== false && !shortcutCaptureActive;
   if (!enabled || process.platform !== 'win32') return { ok: true, watching: false };
   const keyWatchHost = await nativeHost('key-watch-host');
@@ -2078,47 +1938,8 @@ async function setupAltPeekProbe() {
     pollMs: 25,
     scriptPath: assetPath('key-watch.ps1'),
     nativeHost: keyWatchHost || '',
-    onDown: () => {
-      clearTimeout(altPeekTimer);
-      altPeekTimer = null;
-      if (captureBusy || longCapture || longCaptureStarting || shortcutCaptureActive) {
-        altDownAt = 0;
-        altDownWasVisible = false;
-        return;
-      }
-      altDownAt = Date.now();
-      altDownWasVisible = Boolean(quickWindow && !quickWindow.isDestroyed() && (quickWindow.isVisible() || quickWindow.__showRequested));
-      if (altDownWasVisible) return;
-      altPeekTimer = setTimeout(async () => {
-        altPeekTimer = null;
-        if (altPeekProbe !== probe || !probe._down) return;
-        if (captureBusy || longCapture || longCaptureStarting || shortcutCaptureActive) return;
-        if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) return;
-        altPeekOpened = true;
-        await showQuickPanel({ focus: false });
-        if (altPeekOpened && probe._down && quickWindow && !quickWindow.isDestroyed()) {
-          quickWindow.webContents.send('quick:peek', true);
-        } else if (altPeekOpened && !probe._down) {
-          dismissAltPeek();
-        }
-      }, ALT_HOLD_DELAY_MS);
-    },
-    onUp: (info) => {
-      clearTimeout(altPeekTimer);
-      altPeekTimer = null;
-      const heldMs = altDownAt ? (Date.now() - altDownAt) : Infinity;
-      const wasVisible = altDownWasVisible;
-      altDownAt = 0;
-      altDownWasVisible = false;
-      if (altPeekOpened) {
-        dismissAltPeek();
-        return;
-      }
-      if (info?.tainted || heldMs > ALT_TAP_MAX_MS) return;
-      if (captureBusy || longCapture || longCaptureStarting || shortcutCaptureActive) return;
-      if (wasVisible) hideQuickPanel();
-      else showQuickPanel({ focus: true });
-    },
+    onDown: () => { if (altPeekProbe === probe) altPeek.onDown(); },
+    onUp: (info) => { if (altPeekProbe === probe) altPeek.onUp(info); },
     onError: () => reportDiagnostic('warn', 'alt-peek-helper'),
     onDiagnostic: (event, error) => reportDiagnostic('warn', event, error)
   });
@@ -2892,6 +2713,7 @@ async function completeCapture(dataUrl, action, session) {
   const { image, filePath: writtenPath } = await saveDataUrlImage(dataUrl);
   const item = await addImageToStore(image, { type: 'screenshot', acquisitionMethod: 'screen-capture', confidence: 'certain' }, '屏幕截图', writtenPath);
   const filePath = item.filePath;
+  let savedFilePath = '';
   if (action === 'copy') {
     await writeClipboardImage(image);
   } else if (action === 'save') {
@@ -2904,6 +2726,7 @@ async function completeCapture(dataUrl, action, session) {
     });
     if (result.canceled || !result.filePath) return { ok: false, canceled: true };
     await fsp.copyFile(filePath, result.filePath);
+    savedFilePath = result.filePath;
   } else if (action === 'pin') {
     createPinWindow(pathToFileURL(filePath).href, image.getSize());
   } else if (action === 'shelf') {
@@ -2939,7 +2762,7 @@ async function completeCapture(dataUrl, action, session) {
     };
     mainWindow.webContents.send('app:toast', { message: messages[action] || '截图已处理', type: 'success' });
   }
-  return { ok: true, filePath, item };
+  return { ok: true, filePath, savedFilePath, item };
 }
 
 function createLongPickerWindow() {
@@ -3602,14 +3425,98 @@ const pins = createPinWindows({
     if (!ocr) throw new Error('OCR 引擎尚未就绪');
     return ocr.recognizeBuffer(buffer, store?.getSettings()?.ocrLangs || 'chi_sim+eng');
   },
-  translatePinText: (text, target) => runTranslation(text, target ? { target } : {})
+  translatePinText: (text, target) => runTranslation(text, target ? { target } : {}),
+  readClipboardImage: async () => {
+    const MAX_DIFF_SIDE = 8192;
+    const MAX_DIFF_PIXELS = 16_000_000;
+    const MAX_DIFF_DATA_URL_LEN = 24 * 1024 * 1024;
+    const img = clipboard.readImage();
+    if (img && !img.isEmpty()) {
+      const dim = img.getSize();
+      if (!dim.width || !dim.height || dim.width > MAX_DIFF_SIDE || dim.height > MAX_DIFF_SIDE || dim.width * dim.height > MAX_DIFF_PIXELS) {
+        return { ok: false, error: '剪贴板图片分辨率过大，无法用于叠图找茬' };
+      }
+      const dataUrl = img.toDataURL();
+      if (!dataUrl || dataUrl.length > MAX_DIFF_DATA_URL_LEN) {
+        return { ok: false, error: '剪贴板图片体积过大，无法用于叠图找茬' };
+      }
+      return { ok: true, dataUrl, width: dim.width, height: dim.height, source: 'clipboard' };
+    }
+    const latest = store?.data?.items?.find((item) => item.kind === 'image' && item.filePath);
+    if (latest) {
+      const metaW = Number(latest.meta?.width) || 0;
+      const metaH = Number(latest.meta?.height) || 0;
+      if (metaW > MAX_DIFF_SIDE || metaH > MAX_DIFF_SIDE || (metaW > 0 && metaH > 0 && metaW * metaH > MAX_DIFF_PIXELS)) {
+        return { ok: false, error: '最近图片分辨率过大，无法用于叠图找茬' };
+      }
+      const histImg = await loadClipboardNativeImage(latest.filePath);
+      if (histImg) {
+        const dim = histImg.getSize();
+        if (!dim.width || !dim.height || dim.width > MAX_DIFF_SIDE || dim.height > MAX_DIFF_SIDE || dim.width * dim.height > MAX_DIFF_PIXELS) {
+          return { ok: false, error: '最近图片分辨率过大，无法用于叠图找茬' };
+        }
+        const dataUrl = await readImagePreviewDataUrl(latest.filePath);
+        if (dataUrl && dataUrl.length <= MAX_DIFF_DATA_URL_LEN) {
+          return { ok: true, dataUrl, width: dim.width, height: dim.height, source: 'history' };
+        }
+        return { ok: false, error: '最近图片体积过大，无法用于叠图找茬' };
+      }
+    }
+    return { ok: false, error: '剪贴板里没有对比图片，请先复制一张图或直接拖入 PNG/JPG' };
+  }
 });
 const createPinWindow = pins.create;
 const togglePinnedVisibility = pins.toggleVisibility;
+const desktopToast = createToastWindowController({
+  windowIpc,
+  screen,
+  prepareFloatingSurface,
+  onAction: async (actionId, ctx) => {
+    const itemId = String(ctx?.itemId || '');
+    if (!itemId) return { ok: false, error: '内容已不存在' };
+    if (actionId === 'pin') return actions.execute(itemId, 'image.pin');
+    if (actionId === 'edit') return openImageEditor({ itemId });
+    if (actionId === 'ocr') {
+      const res = await actions.execute(itemId, 'ocr.local');
+      if (res?.ok && res.output?.text) {
+        await writeClipboardText(res.output.text);
+        desktopToast.show({
+          title: `已识别并复制 ${res.output.text.length} 字`,
+          subtitle: res.output.text.replace(/\s+/g, ' ').slice(0, 48),
+          type: 'copied',
+          actions: [
+            { id: 'translate', label: '翻译', primary: true },
+            { id: 'shelf', label: '加入任务匣' }
+          ],
+          context: { itemId: res.output.id }
+        }).catch(() => {});
+      } else if (res?.ok) {
+        desktopToast.show({
+          title: '未在截图中识别到文字',
+          type: 'info',
+          durationMs: 2800
+        }).catch(() => {});
+      }
+      return res;
+    }
+    if (actionId === 'translate') {
+      const item = store?.getItem(itemId);
+      if (item?.text) return openTextTools('translate', item.text);
+      return { ok: false, error: '没有可翻译的文字' };
+    }
+    if (actionId === 'shelf') return actions.execute(itemId, 'output.shelf');
+    if (actionId === 'reveal' && ctx?.filePath) {
+      shell.showItemInFolder(ctx.filePath);
+      return { ok: true };
+    }
+    return { ok: false, error: '不支持的快捷动作' };
+  }
+});
 
 function registerIpc() {
   voice.registerIpc();
   pins.registerIpc();
+  desktopToast.registerIpc();
   noteDomain.registerIpc();
   registerTranslationIpc({
     handle: windowIpc.handle,
@@ -3745,7 +3652,7 @@ function registerIpc() {
       }
       quickCustomPosition = { x: clamped.x, y: clamped.y };
     }
-    if (win.isVisible() && !win.isFocused() && !altPeekOpened && !panelBindingPickerOpen && !win.webContents.isDevToolsOpened()) {
+    if (win.isVisible() && !win.isFocused() && !altPeek.isPeekOpen && !panelBindingPickerOpen && !win.webContents.isDevToolsOpened()) {
       hideQuickPanel();
     }
   });
@@ -4059,6 +3966,23 @@ function registerIpc() {
       }
       if (result.ok && payload?.action === 'ocr' && session === capturePayload && session?.intent === 'ocr-return') {
         hideOverlayWindow({ textToolInput: require('./src/text-spacing').compactCapture(result.output?.text || '') });
+      }
+      const act = payload?.action || 'copy';
+      if (result.ok && !documentCapture && (act === 'copy' || act === 'save') && result.item?.id) {
+        const revealPath = act === 'save' ? (result.savedFilePath || '') : '';
+        desktopToast.show({
+          title: act === 'save' ? '截图已保存' : '截图已复制到剪贴板',
+          subtitle: revealPath ? path.basename(revealPath) : '可一键贴图、美化编辑或提取文字',
+          type: 'copied',
+          thumbnail: result.item.thumbnail || '',
+          durationMs: 5500,
+          actions: [
+            { id: 'pin', label: '贴图', primary: true },
+            { id: 'edit', label: '美化 / 编辑' },
+            act === 'save' && revealPath ? { id: 'reveal', label: '打开位置' } : { id: 'ocr', label: '提取文字' }
+          ],
+          context: { itemId: result.item.id, filePath: revealPath }
+        }).catch(() => {});
       }
       return result;
     } catch (error) {
@@ -5660,6 +5584,7 @@ app.on('will-quit', event => {
   try { stopCalendarSubTimer?.(); } catch {}
   try { stopLanTransfer?.(); } catch {}
   try { stopCalendarReminderTimer?.(); } catch {}
+  try { desktopToast?.dispose(); } catch {}
   themeController?.dispose();
   clearIslandRest();
   islandPointerProbe?.stop();

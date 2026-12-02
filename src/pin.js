@@ -5,7 +5,9 @@
   let baseW = 300, baseH = 200, scale = 1, opacity = 1, collapsed = false, passthrough = false, hoverUnlock = false;
   let ocrMode = false, ocrDrag = null, ocrSeq = 0;
   let liveBoxes = [], liveTextActive = false, inPlaceTranslated = false, liveBusy = false;
-  let rulerPixels = null, rulerDims = null, altHeld = false;
+  let rulerPixels = null, rulerDims = null, altHeld = false, rulerDrag = null;
+  let diffActive = false, diffMode = 'diff', diffSplit = 0.5, diffOnion = 0.5, diffSeq = 0;
+  let diffOtherImg = null, diffOtherPixels = null, diffOtherDims = null, diffResult = null, splitDragging = false;
   let drag = null, moveFrame = 0, movePoint = null, noticeTimer, suppressRestore = false;
   const notify = (message, error = false, copied = false) => {
     clearTimeout(noticeTimer);
@@ -50,6 +52,11 @@
     if (passthrough) {
       ocrSeq += 1;
       exitOcrMode();
+      exitDiffMode();
+      liveTextActive = false;
+      inPlaceTranslated = false;
+      renderLiveLayer();
+      hideRuler();
       $('pin-ocr-result').hidden = true;
       hideMenu();
       notify('已开启鼠标穿透 · 移到右上角胶囊或按钉图显隐热键解除');
@@ -120,6 +127,7 @@
     canvas.width = canvas.height = 0;
     const seq = ++ocrSeq;
     exitOcrMode();
+    $('pin-surface').classList.add('is-ocr-scanning');
     notify('正在识别文字…');
     try {
       const result = await api.ocrRegion(dataUrl);
@@ -132,11 +140,15 @@
       notify(`已识别并复制 ${text.length} 字`, false, true);
     } catch (error) {
       if (seq === ocrSeq && !collapsed && !passthrough) notify(error.message || '识别失败', true);
+    } finally {
+      if (seq === ocrSeq) $('pin-surface').classList.remove('is-ocr-scanning');
     }
   }
   function collapse() {
     ocrSeq += 1;
     exitOcrMode();
+    exitDiffMode();
+    hideRuler();
     $('pin-ocr-result').hidden = true;
     collapsed = !collapsed;
     api.collapse(collapsed);
@@ -177,9 +189,33 @@
     if (name === 'close') { api.close(); return; }
     if (name === 'collapse') { collapse(); return; }
     if (name === 'ocr') { enterOcrMode(); return; }
+    if (name === 'live') { toggleLiveText(); return; }
+    if (name === 'in-place-translate') { toggleInPlaceTranslate(); return; }
+    if (name === 'diff') { toggleDiffMode(); return; }
     if (name === 'passthrough') { togglePassthrough(); return; }
     if (name === 'reset') { if (collapsed) collapse(); zoom(1); fade(1); notify('已恢复默认大小与透明度'); return; }
     try {
+      if (!textMode && inPlaceTranslated && liveBoxes.length && window.SuiraLiveText) {
+        if (name === 'copy' && api.copyImageData) {
+          const baked = window.SuiraLiveText.bakeTranslatedImage($('pin-image'), liveBoxes);
+          if (baked) {
+            const r = await api.copyImageData(baked);
+            if (!r?.ok) throw Error(r?.error || '复制译图失败');
+            notify('已复制原地译文图片', false, true);
+            return;
+          }
+        }
+        if (name === 'save' && api.saveImageData) {
+          const baked = window.SuiraLiveText.bakeTranslatedImage($('pin-image'), liveBoxes);
+          if (baked) {
+            const r = await api.saveImageData(baked);
+            if (r?.canceled) return;
+            if (!r?.ok) throw Error(r?.error || '保存译图失败');
+            notify('已保存原地译文图片');
+            return;
+          }
+        }
+      }
       const result = name === 'top' ? await api.toggleTop() : await api[name]();
       if (result?.canceled) return;
       if (!result?.ok) throw Error(result?.error || '操作失败');
@@ -204,31 +240,57 @@
     canvas.width = canvas.height = 0;
     return url;
   }
+  async function handleLiveAction(action) {
+    if (action === 'close') {
+      liveTextActive = false;
+      inPlaceTranslated = false;
+      renderLiveLayer();
+      return;
+    }
+    if (action === 'mode-translate') { await toggleInPlaceTranslate(); return; }
+    if (action === 'mode-live') { await toggleLiveText(); return; }
+    if (action === 'copy-selected') {
+      const sel = String(window.getSelection()?.toString() || '').trim();
+      if (!sel) { notify('请先在图上拖动划选文字', true); return; }
+      try { await navigator.clipboard.writeText(sel); notify(`已复制选中 ${sel.length} 字`, false, true); }
+      catch { notify('复制失败', true); }
+      return;
+    }
+    if (action === 'copy-all') {
+      const text = liveBoxes.map(b => (inPlaceTranslated && b.translated) ? b.translated : b.text).join('\n').trim();
+      if (!text) return;
+      try { await navigator.clipboard.writeText(text); notify(`已复制全部 ${text.length} 字`, false, true); }
+      catch { notify('复制失败', true); }
+      return;
+    }
+    if (action === 'copy-image' && window.SuiraLiveText && api.copyImageData) {
+      const baked = window.SuiraLiveText.bakeTranslatedImage($('pin-image'), liveBoxes);
+      if (!baked) { notify('生成译图失败', true); return; }
+      const r = await api.copyImageData(baked);
+      if (r?.ok) notify('已复制原地译文图片', false, true);
+      else notify(r?.error || '复制译图失败', true);
+    }
+  }
   function renderLiveLayer() {
     const layer = $('pin-live-layer');
     if (!layer) return;
-    const show = (liveTextActive || inPlaceTranslated) && liveBoxes.length > 0 && !collapsed && !textMode;
-    layer.hidden = !show;
+    const show = (liveTextActive || inPlaceTranslated) && liveBoxes.length > 0 && !collapsed && !textMode && !diffActive;
     $('live-text-btn')?.classList.toggle('is-active', liveTextActive);
     $('in-place-translate-btn')?.classList.toggle('is-active', inPlaceTranslated);
-    if (!show) return;
+    if (!show) {
+      layer.hidden = true;
+      layer.replaceChildren();
+      return;
+    }
     const fit = renderedImageRect();
-    layer.replaceChildren();
-    for (const box of liveBoxes) {
-      const span = document.createElement('span');
-      span.className = 'pin-live-box' + (inPlaceTranslated && box.translated ? ' is-translated' : '');
-      const left = fit.x + box.x * fit.w;
-      const top = fit.y + box.y * fit.h;
-      const width = Math.max(14, box.w * fit.w);
-      const height = Math.max(12, box.h * fit.h);
-      span.style.left = left + 'px';
-      span.style.top = top + 'px';
-      span.style.minWidth = width + 'px';
-      span.style.height = height + 'px';
-      span.style.fontSize = Math.max(10, Math.min(26, Math.round(height * 0.72))) + 'px';
-      span.textContent = (inPlaceTranslated && box.translated) ? box.translated : box.text;
-      span.title = inPlaceTranslated ? `原文：${box.text}` : '可直接划选复制';
-      layer.append(span);
+    if (window.SuiraLiveText) {
+      window.SuiraLiveText.renderLiveLayerDom({
+        layerEl: layer,
+        boxes: liveBoxes,
+        fitRect: fit,
+        mode: inPlaceTranslated ? 'translate' : 'live',
+        onAction: handleLiveAction
+      });
     }
   }
   async function ensureLiveBoxes() {
@@ -239,8 +301,10 @@
     try {
       const res = await api.ocrRegion(dataUrl, { noCopy: true });
       if (!res?.ok) throw new Error(res?.error || '实况文本识别失败');
-      liveBoxes = (Array.isArray(res.boxes) ? res.boxes : []).map(b => ({ ...b, translated: '' }));
-      if (!liveBoxes.length) throw new Error('图片中未识别到可定位的文字');
+      const raw = Array.isArray(res.boxes) ? res.boxes : [];
+      if (!raw.length) throw new Error('图片中未识别到可定位的文字');
+      const enriched = window.SuiraLiveText ? window.SuiraLiveText.enrichBoxesWithColors($('pin-image'), raw) : raw;
+      liveBoxes = enriched.map(b => ({ ...b, translated: '' }));
       return liveBoxes;
     } finally {
       $('pin-surface').classList.remove('is-ocr-scanning');
@@ -248,6 +312,7 @@
   }
   async function toggleLiveText() {
     if (textMode || collapsed || liveBusy) return;
+    exitDiffMode();
     if (liveTextActive && !inPlaceTranslated) {
       liveTextActive = false;
       renderLiveLayer();
@@ -270,6 +335,7 @@
   }
   async function toggleInPlaceTranslate() {
     if (textMode || collapsed || liveBusy) return;
+    exitDiffMode();
     if (inPlaceTranslated) {
       inPlaceTranslated = false;
       renderLiveLayer();
@@ -277,65 +343,84 @@
       return;
     }
     liveBusy = true;
-    notify('正在识别并原地翻译…');
+    notify('正在识别并取色原地翻译…');
     try {
       await ensureLiveBoxes();
       const needTranslate = liveBoxes.some(b => !b.translated);
+      let partialWarning = '';
       if (needTranslate) {
-        const joined = liveBoxes.map(b => b.text).join('\n');
-        const tr = await api.translate?.(joined);
+        const packed = window.SuiraLiveText
+          ? window.SuiraLiveText.packTranslationLines(liveBoxes)
+          : liveBoxes.map(b => b.text).join('\n');
+        const tr = await api.translate?.(packed);
         if (!tr?.ok) throw new Error(tr?.error || '翻译服务未配置或翻译失败');
-        const lines = String(tr.text || '').split(/\r?\n/);
-        liveBoxes.forEach((b, idx) => { b.translated = (lines[idx] || lines[lines.length - 1] || b.text).trim(); });
+        const unpacked = window.SuiraLiveText
+          ? window.SuiraLiveText.unpackTranslationLines(typeof tr.rawText === 'string' ? tr.rawText : tr.text, liveBoxes)
+          : String(tr.rawText ?? tr.text ?? '').split(/\r?\n/);
+        liveBoxes.forEach((b, idx) => { b.translated = (unpacked[idx] || b.text).trim(); });
+        if (unpacked && unpacked.aligned === false) {
+          partialWarning = unpacked.missingCount >= liveBoxes.length
+            ? '译文未能按行对齐，已保留原文'
+            : `部分译文未对齐（${unpacked.missingCount} 行已保留原文）`;
+        }
       }
       inPlaceTranslated = true;
       liveTextActive = false;
       renderLiveLayer();
-      notify('已原地覆盖译文，再按 Y 切回原图');
+      notify(partialWarning || '已自动取底色覆盖译文 · 支持复制译图与按住对比', Boolean(partialWarning));
     } catch (error) {
       notify(error.message || '原地翻译失败', true);
     } finally {
       liveBusy = false;
     }
   }
+  const MAX_DIFF_SIDE = 8192;
+  const MAX_DIFF_PIXELS = 16_000_000;
+  const MAX_DIFF_FILE_BYTES = 24 * 1024 * 1024;
+  function parseImageHeaderDims(bytes) {
+    return window.SuiraPinRuler?.parseImageHeaderDims?.(bytes) || null;
+  }
+  function checkImageDimsBudget(w, h) {
+    return w > 0 && h > 0 && w <= MAX_DIFF_SIDE && h <= MAX_DIFF_SIDE && w * h <= MAX_DIFF_PIXELS;
+  }
   function ensureRulerBuffer() {
     const img = $('pin-image');
-    if (!img.naturalWidth || !img.naturalHeight) return false;
-    if (rulerPixels && rulerDims?.w === img.naturalWidth && rulerDims?.h === img.naturalHeight) return true;
+    const nw = img.naturalWidth || 0;
+    const nh = img.naturalHeight || 0;
+    if (!nw || !nh || !checkImageDimsBudget(nw, nh)) return false;
+    if (rulerPixels && rulerDims?.w === nw && rulerDims?.h === nh) return true;
     const c = document.createElement('canvas');
-    c.width = img.naturalWidth;
-    c.height = img.naturalHeight;
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0);
-    rulerPixels = ctx.getImageData(0, 0, c.width, c.height).data;
-    rulerDims = { w: c.width, h: c.height };
-    c.width = c.height = 0;
-    return true;
+    try {
+      c.width = nw;
+      c.height = nh;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return false;
+      ctx.drawImage(img, 0, 0);
+      rulerPixels = ctx.getImageData(0, 0, nw, nh).data;
+      rulerDims = { w: nw, h: nh };
+      return true;
+    } finally {
+      c.width = 0;
+      c.height = 0;
+    }
   }
   function hideRuler() {
     const canvas = $('pin-ruler-canvas');
     if (canvas) canvas.hidden = true;
   }
+  function clientToImagePx(clientX, clientY, fit) {
+    return {
+      x: Math.max(0, Math.min(rulerDims.w - 1, Math.round(((clientX - fit.x) / fit.w) * rulerDims.w))),
+      y: Math.max(0, Math.min(rulerDims.h - 1, Math.round(((clientY - fit.y) / fit.h) * rulerDims.h)))
+    };
+  }
   function drawPixelRuler(clientX, clientY) {
     const canvas = $('pin-ruler-canvas');
-    if (!canvas || textMode || collapsed || passthrough || !altHeld) { hideRuler(); return; }
+    if (!canvas || !window.SuiraPinRuler || textMode || collapsed || passthrough || !altHeld) { hideRuler(); return; }
     if (!ensureRulerBuffer()) return;
     const fit = renderedImageRect();
-    if (clientX < fit.x || clientX > fit.x + fit.w || clientY < fit.y || clientY > fit.y + fit.h) { hideRuler(); return; }
-    const ix = Math.max(0, Math.min(rulerDims.w - 1, Math.round(((clientX - fit.x) / fit.w) * rulerDims.w)));
-    const iy = Math.max(0, Math.min(rulerDims.h - 1, Math.round(((clientY - fit.y) / fit.h) * rulerDims.h)));
-    const idxAt = (x, y) => (y * rulerDims.w + x) * 4;
-    const base = idxAt(ix, iy);
-    const br = rulerPixels[base], bg = rulerPixels[base + 1], bb = rulerPixels[base + 2];
-    const isEdge = (x, y) => {
-      const i = idxAt(x, y);
-      return Math.abs(rulerPixels[i] - br) + Math.abs(rulerPixels[i + 1] - bg) + Math.abs(rulerPixels[i + 2] - bb) > 54;
-    };
-    let lx = ix, rx = ix, ty = iy, by = iy;
-    while (lx > 0 && !isEdge(lx - 1, iy)) lx -= 1;
-    while (rx < rulerDims.w - 1 && !isEdge(rx + 1, iy)) rx += 1;
-    while (ty > 0 && !isEdge(ix, ty - 1)) ty -= 1;
-    while (by < rulerDims.h - 1 && !isEdge(ix, by + 1)) by += 1;
+    if (!rulerDrag && (clientX < fit.x || clientX > fit.x + fit.w || clientY < fit.y || clientY > fit.y + fit.h)) { hideRuler(); return; }
+    const pt = clientToImagePx(clientX, clientY, fit);
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(innerWidth * dpr);
     canvas.height = Math.round(innerHeight * dpr);
@@ -344,24 +429,249 @@
     canvas.hidden = false;
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || 'currentColor';
-    const x1 = fit.x + (lx / rulerDims.w) * fit.w, x2 = fit.x + (rx / rulerDims.w) * fit.w;
-    const y1 = fit.y + (ty / rulerDims.h) * fit.h, y2 = fit.y + (by / rulerDims.h) * fit.h;
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x1, clientY); ctx.lineTo(x2, clientY);
-    ctx.moveTo(clientX, y1); ctx.lineTo(clientX, y2);
-    ctx.stroke();
-    ctx.font = '600 11px sans-serif';
-    ctx.fillStyle = accent;
-    ctx.fillText(`${rx - lx}px`, Math.min(innerWidth - 44, (x1 + x2) / 2 + 4), Math.max(14, clientY - 4));
-    ctx.fillText(`${by - ty}px`, Math.min(innerWidth - 44, clientX + 6), Math.max(14, (y1 + y2) / 2));
+    const cs = getComputedStyle(document.documentElement);
+    const colors = {
+      accent: cs.getPropertyValue('--danger').trim() || cs.getPropertyValue('--accent-9').trim() || 'currentColor',
+      pillBg: cs.getPropertyValue('--ink').trim() || 'currentColor',
+      pillFg: cs.getPropertyValue('--paper-raised').trim() || 'currentColor',
+      fillTint: cs.getPropertyValue('--overlay-snap-fill').trim() || 'transparent'
+    };
+    const edges = rulerDrag ? null : window.SuiraPinRuler.scanFourWayEdges(rulerPixels, rulerDims.w, rulerDims.h, pt.x, pt.y);
+    window.SuiraPinRuler.drawRulerOverlay(ctx, {
+      fit,
+      dims: rulerDims,
+      edges,
+      dragMeasure: rulerDrag ? { start: rulerDrag.start, end: pt } : null,
+      cursor: { x: clientX, y: clientY },
+      viewW: innerWidth,
+      viewH: innerHeight,
+      colors
+    });
+  }
+  function exitDiffMode() {
+    diffSeq += 1;
+    diffActive = false;
+    diffOtherImg = null;
+    diffOtherPixels = null;
+    diffOtherDims = null;
+    diffResult = null;
+    splitDragging = false;
+    $('pin-diff-canvas').hidden = true;
+    $('pin-diff-bar').hidden = true;
+    $('pin-split-handle').hidden = true;
+    $('diff-btn')?.classList.remove('is-active');
+  }
+  function renderDiffCanvas() {
+    const canvas = $('pin-diff-canvas');
+    const handle = $('pin-split-handle');
+    const slider = $('pin-diff-slider');
+    if (!diffActive || !diffOtherImg || collapsed || textMode) {
+      if (canvas) canvas.hidden = true;
+      if (handle) handle.hidden = true;
+      return;
+    }
+    const fit = renderedImageRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(innerWidth * dpr);
+    canvas.height = Math.round(innerHeight * dpr);
+    canvas.style.width = innerWidth + 'px';
+    canvas.style.height = innerHeight + 'px';
+    canvas.hidden = false;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+
+    const imgA = $('pin-image');
+    if (diffMode === 'diff' && diffResult?.width && diffResult?.height) {
+      const off = document.createElement('canvas');
+      off.width = diffResult.width;
+      off.height = diffResult.height;
+      off.getContext('2d').putImageData(new ImageData(diffResult.rgba, diffResult.width, diffResult.height), 0, 0);
+      ctx.drawImage(off, fit.x, fit.y, fit.w, fit.h);
+      off.width = off.height = 0;
+      handle.hidden = true;
+      slider.hidden = true;
+    } else if (diffMode === 'split') {
+      const splitX = fit.x + fit.w * diffSplit;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(splitX, fit.y, Math.max(0, fit.x + fit.w - splitX), fit.h);
+      ctx.clip();
+      ctx.drawImage(diffOtherImg, fit.x, fit.y, fit.w, fit.h);
+      ctx.restore();
+      handle.hidden = false;
+      handle.style.left = `${Math.round(splitX)}px`;
+      handle.setAttribute('aria-valuenow', String(Math.round(diffSplit * 100)));
+      slider.hidden = true;
+    } else if (diffMode === 'onion') {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.drawImage(imgA, fit.x, fit.y, fit.w, fit.h);
+      ctx.globalAlpha = diffOnion;
+      ctx.drawImage(diffOtherImg, fit.x, fit.y, fit.w, fit.h);
+      ctx.restore();
+      handle.hidden = true;
+      slider.hidden = false;
+      slider.value = String(Math.round(diffOnion * 100));
+    }
+    document.querySelectorAll('[data-diff-mode]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.diffMode === diffMode);
+    });
+  }
+  async function loadDiffFromDataUrl(dataUrl, reqSeq = ++diffSeq) {
+    const baseImg = $('pin-image');
+    const bw = baseImg?.naturalWidth || 0;
+    const bh = baseImg?.naturalHeight || 0;
+    if (!bw || !bh || !window.SuiraPinRuler) throw new Error('原图尚未就绪');
+    if (!checkImageDimsBudget(bw, bh)) throw new Error('原图分辨率超出叠图找茬安全上限');
+    const other = new Image();
+    await new Promise((resolve, reject) => {
+      other.onload = resolve;
+      other.onerror = () => reject(new Error('无法解码对比图片'));
+      other.src = dataUrl;
+    });
+    if (reqSeq !== diffSeq || collapsed || passthrough || textMode) return false;
+    const ow = other.naturalWidth || 0;
+    const oh = other.naturalHeight || 0;
+    if (!checkImageDimsBudget(ow, oh)) {
+      throw new Error('对比图片分辨率超出安全上限');
+    }
+    const unionW = Math.max(bw, ow);
+    const unionH = Math.max(bh, oh);
+    if (unionW * unionH > MAX_DIFF_PIXELS) {
+      throw new Error('两张图片合成对比画布过大，请缩小后重试');
+    }
+    if (!ensureRulerBuffer()) throw new Error('无法读取原图像素');
+    const c = document.createElement('canvas');
+    let otherPixels;
+    try {
+      c.width = ow;
+      c.height = oh;
+      const octx = c.getContext('2d', { willReadFrequently: true });
+      if (!octx) throw new Error('无法读取对比图像素');
+      octx.drawImage(other, 0, 0);
+      otherPixels = octx.getImageData(0, 0, ow, oh).data;
+    } finally {
+      c.width = 0;
+      c.height = 0;
+    }
+    if (reqSeq !== diffSeq || collapsed || passthrough || textMode) return false;
+    const computed = window.SuiraPinRuler.computePixelDiff(
+      rulerPixels, rulerDims.w, rulerDims.h,
+      otherPixels, ow, oh,
+      { maxPixels: MAX_DIFF_PIXELS }
+    );
+    if (computed.error) throw new Error(computed.error);
+    diffOtherPixels = otherPixels;
+    diffOtherDims = { w: ow, h: oh };
+    diffOtherImg = other;
+    diffResult = computed;
+    liveTextActive = false;
+    inPlaceTranslated = false;
+    renderLiveLayer();
+    diffActive = true;
+    $('pin-diff-bar').hidden = false;
+    $('diff-btn')?.classList.add('is-active');
+    const statEl = $('pin-diff-stat');
+    if (diffResult.exactMatch) {
+      statEl.textContent = '像素完全一致 ✓';
+      statEl.classList.remove('is-diff');
+    } else if (diffResult.withinTolerance) {
+      statEl.textContent = '容差内一致 ✓';
+      statEl.classList.remove('is-diff');
+    } else {
+      statEl.textContent = `差异 ${diffResult.diffPercent}% · ${diffResult.diffPixels.toLocaleString()} px`;
+      statEl.classList.add('is-diff');
+    }
+    renderDiffCanvas();
+    return true;
+  }
+  async function toggleDiffMode(forceReload = false) {
+    if (textMode || collapsed || passthrough) return;
+    if (diffActive && !forceReload) {
+      exitDiffMode();
+      notify('已退出叠图找茬');
+      return;
+    }
+    if (!api.readClipboardImage) { notify('当前不支持剪贴板对比', true); return; }
+    const reqSeq = ++diffSeq;
+    notify('正在加载对比图并计算像素差异…');
+    try {
+      const res = await api.readClipboardImage();
+      if (reqSeq !== diffSeq || collapsed || passthrough || textMode) return;
+      if (!res?.ok || !res.dataUrl) throw new Error(res?.error || '剪贴板里没有图片，请先复制或拖入一张图');
+      const applied = await loadDiffFromDataUrl(res.dataUrl, reqSeq);
+      if (!applied) return;
+      if (diffResult.exactMatch) notify('两张图片像素完全一致');
+      else if (diffResult.withinTolerance) notify('两张图片在容差范围内一致');
+      else notify(`检测到 ${diffResult.diffPercent}% 像素差异`);
+    } catch (error) {
+      if (reqSeq === diffSeq && !collapsed && !passthrough) notify(error.message || '无法启动叠图找茬', true);
+    }
   }
   $('live-text-btn')?.addEventListener('click', toggleLiveText);
   $('in-place-translate-btn')?.addEventListener('click', toggleInPlaceTranslate);
-  window.addEventListener('resize', () => { renderLiveLayer(); hideRuler(); });
-  window.addEventListener('keyup', event => { if (event.key === 'Alt') { altHeld = false; hideRuler(); } });
+  $('diff-btn')?.addEventListener('click', () => toggleDiffMode(false));
+  $('pin-diff-reload')?.addEventListener('click', () => toggleDiffMode(true));
+  $('pin-diff-close')?.addEventListener('click', () => exitDiffMode());
+  document.querySelectorAll('[data-diff-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      diffMode = btn.dataset.diffMode || 'diff';
+      renderDiffCanvas();
+    });
+  });
+  $('pin-diff-slider')?.addEventListener('input', event => {
+    diffOnion = Math.max(0, Math.min(1, Number(event.target.value) / 100));
+    renderDiffCanvas();
+  });
+  $('pin-split-handle')?.addEventListener('pointerdown', event => {
+    event.stopPropagation();
+    splitDragging = true;
+    try { $('pin-split-handle').setPointerCapture(event.pointerId); } catch {}
+  });
+  $('pin-surface').addEventListener('dragover', event => {
+    if (!textMode && !collapsed) { event.preventDefault(); }
+  });
+  $('pin-surface').addEventListener('drop', async event => {
+    if (textMode || collapsed || passthrough) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    event.preventDefault();
+    if (file.size > MAX_DIFF_FILE_BYTES) {
+      notify('拖入的图片文件过大（上限 24 MB）', true);
+      return;
+    }
+    const reqSeq = ++diffSeq;
+    try {
+      const headBuf = await file.slice(0, 65536).arrayBuffer();
+      if (reqSeq !== diffSeq || collapsed || passthrough || textMode) return;
+      const headDims = parseImageHeaderDims(new Uint8Array(headBuf));
+      if (!headDims) {
+        notify('仅支持可预检尺寸的 PNG / JPG / WebP / GIF / BMP 图片', true);
+        return;
+      }
+      const baseImg = $('pin-image');
+      const bw = baseImg?.naturalWidth || 0;
+      const bh = baseImg?.naturalHeight || 0;
+      if (!checkImageDimsBudget(headDims.w, headDims.h) || (bw && bh && Math.max(bw, headDims.w) * Math.max(bh, headDims.h) > MAX_DIFF_PIXELS)) {
+        notify('拖入的图片分辨率超出叠图找茬安全上限', true);
+        return;
+      }
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+        reader.onerror = () => reject(new Error('无法读取拖入的图片'));
+        reader.readAsDataURL(file);
+      });
+      if (reqSeq !== diffSeq || collapsed || passthrough || textMode || !dataUrl) return;
+      const applied = await loadDiffFromDataUrl(dataUrl, reqSeq);
+      if (applied) notify('已载入拖入图片进行叠图找茬');
+    } catch (err) {
+      if (reqSeq === diffSeq) notify(err.message || '无法加载拖入的图片', true);
+    }
+  });
+  window.addEventListener('resize', () => { renderLiveLayer(); renderDiffCanvas(); hideRuler(); });
+  window.addEventListener('keyup', event => { if (event.key === 'Alt') { altHeld = false; rulerDrag = null; hideRuler(); } });
   $('passthrough-btn').onclick = () => togglePassthrough();
   $('passthrough-unlock').onclick = () => togglePassthrough(false);
   $('pin-ocr-close').onclick = () => { $('pin-ocr-result').hidden = true; };
@@ -409,6 +719,18 @@
       ocrDrag.box = { x, y, w, h };
       return;
     }
+    if (splitDragging && diffActive && diffMode === 'split') {
+      const fit = renderedImageRect();
+      diffSplit = Math.max(0.02, Math.min(0.98, (event.clientX - fit.x) / Math.max(1, fit.w)));
+      renderDiffCanvas();
+      return;
+    }
+    if (rulerDrag) {
+      if (event.pointerId !== rulerDrag.pointer) return;
+      altHeld = true;
+      drawPixelRuler(event.clientX, event.clientY);
+      return;
+    }
     if (!drag || event.pointerId !== drag.pointer) {
       if (event.altKey) { altHeld = true; drawPixelRuler(event.clientX, event.clientY); }
       else if (altHeld) { altHeld = false; hideRuler(); }
@@ -431,14 +753,37 @@
     }
     const restoring = collapsed && event.target?.closest?.('#restore');
     if (textMode && event.target?.closest?.('.pin-text') && !event.ctrlKey && !event.metaKey) return;
-    if ((liveTextActive || inPlaceTranslated) && event.target?.closest?.('.pin-live-box') && !event.ctrlKey && !event.metaKey) return;
-    if (event.button !== 0 || (!restoring && event.target?.closest?.('button,.pin-menu,.pin-bar,.pin-ocr-result'))) return;
+    if ((liveTextActive || inPlaceTranslated) && event.target?.closest?.('.live-text-box,.live-text-bar') && !event.ctrlKey && !event.metaKey) return;
+    if (event.altKey && !textMode && !collapsed && event.button === 0 && !event.target?.closest?.('button,.pin-menu,.pin-bar,.pin-diff-bar,.pin-ocr-result')) {
+      if (ensureRulerBuffer()) {
+        altHeld = true;
+        const fit = renderedImageRect();
+        const captureEl = $('pin-surface');
+        rulerDrag = { start: clientToImagePx(event.clientX, event.clientY, fit), pointer: event.pointerId, capture: captureEl };
+        try { captureEl.setPointerCapture(event.pointerId); } catch {}
+        drawPixelRuler(event.clientX, event.clientY);
+        return;
+      }
+    }
+    if (event.button !== 0 || (!restoring && event.target?.closest?.('button,input,.pin-menu,.pin-bar,.pin-diff-bar,.pin-split-handle,.pin-ocr-result'))) return;
     suppressRestore = false;
     drag = { sx: event.screenX, sy: event.screenY, x: window.screenX, y: window.screenY, pointer: event.pointerId, moved: false, capture: restoring ? $('restore') : $('pin-surface') };
     drag.capture.setPointerCapture(event.pointerId);
   });
 
-  const endDrag = (commit = true) => {
+  const endDrag = (commit = true, event = null) => {
+    const pid = event?.pointerId;
+    if (splitDragging) { splitDragging = false; return; }
+    if (rulerDrag) {
+      if (pid !== undefined && pid !== rulerDrag.pointer) return;
+      const pointer = rulerDrag.pointer, capture = rulerDrag.capture;
+      rulerDrag = null;
+      if (pointer !== undefined && capture?.hasPointerCapture?.(pointer)) {
+        try { capture.releasePointerCapture(pointer); } catch {}
+      }
+      if (!commit || !altHeld) hideRuler();
+      return;
+    }
     if (ocrMode && ocrDrag) {
       const box = ocrDrag.box;
       ocrDrag = null;
@@ -447,15 +792,16 @@
       if (box && box.w >= 6 && box.h >= 6) runPinOcr(box);
       return;
     }
+    if (drag && pid !== undefined && pid !== drag.pointer) return;
     if (moveFrame) { cancelAnimationFrame(moveFrame); moveFrame = 0; if (movePoint) api.move(movePoint); }
     if (collapsed && drag?.moved) suppressRestore = true;
     const pointer = drag?.pointer, capture = drag?.capture;
     drag = movePoint = null;
     if (pointer !== undefined && capture.hasPointerCapture(pointer)) capture.releasePointerCapture(pointer);
   };
-  document.addEventListener('pointerup', () => endDrag(true));
-  document.addEventListener('pointercancel', () => endDrag(false));
-  document.addEventListener('lostpointercapture', () => endDrag(false));
+  document.addEventListener('pointerup', event => endDrag(true, event));
+  document.addEventListener('pointercancel', event => endDrag(false, event));
+  document.addEventListener('lostpointercapture', event => endDrag(false, event));
   const restorePassthroughOnLeave = () => {
     if (passthrough && hoverUnlock) {
       hoverUnlock = false;
@@ -466,7 +812,8 @@
   document.documentElement.addEventListener('mouseleave', restorePassthroughOnLeave);
 
   document.addEventListener('dblclick', event => {
-    if (event.target?.closest?.('button,.pin-menu,.pin-bar,.pin-ocr-result')) return;
+    if (diffActive) return;
+    if (event.target?.closest?.('button,.pin-menu,.pin-bar,.pin-ocr-result,.live-text-box,.live-text-bar,.pin-diff-bar,.pin-split-handle')) return;
     if (ocrMode) { runPinOcr(null); return; }
     collapse();
   });
@@ -491,13 +838,15 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       if (ocrMode) { exitOcrMode(true); return; }
+      if (diffActive) { exitDiffMode(); return; }
+      if (liveTextActive || inPlaceTranslated) { liveTextActive = false; inPlaceTranslated = false; renderLiveLayer(); return; }
       if (!$('pin-ocr-result').hidden) { $('pin-ocr-result').hidden = true; return; }
       if (!menu.hidden) { hideMenu(true); return; }
       api.close();
       return;
     }
     if (ocrMode && event.key === 'Enter') { event.preventDefault(); runPinOcr(null); return; }
-    if (textMode && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c' && window.getSelection().toString()) return;
+    if ((textMode || liveTextActive || inPlaceTranslated) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c' && window.getSelection().toString()) return;
     if ((event.ctrlKey || event.metaKey) && ['c', 's'].includes(event.key.toLowerCase())) {
       event.preventDefault(); command(event.key.toLowerCase() === 'c' ? 'copy' : 'save'); return;
     }
@@ -507,6 +856,7 @@
       if (k === 'o' && !textMode) { event.preventDefault(); if (ocrMode) exitOcrMode(true); else enterOcrMode(); return; }
       if (k === 'l' && !textMode) { event.preventDefault(); toggleLiveText(); return; }
       if (k === 'y' && !textMode) { event.preventDefault(); toggleInPlaceTranslate(); return; }
+      if (k === 'd' && !textMode) { event.preventDefault(); toggleDiffMode(false); return; }
       if (k === 't' || k === ' ') { event.preventDefault(); togglePassthrough(); return; }
       if (k === '0') { event.preventDefault(); command('reset'); return; }
     }
@@ -519,14 +869,16 @@
       buttons[index].focus();
     } else if (event.key === 'Tab') { event.preventDefault(); hideMenu(true); }
   });
-  window.addEventListener('blur', () => { hideMenu(); endDrag(false); restorePassthroughOnLeave(); });
+  window.addEventListener('blur', () => { altHeld = false; rulerDrag = null; hideRuler(); hideMenu(); endDrag(false); restorePassthroughOnLeave(); });
   api.getData().then(result => {
     if (!result.ok) throw Error(result.error);
     textMode = result.data.kind === 'text';
     $('pin-image').hidden = textMode;
     $('pin-text').hidden = !textMode;
-    $('ocr-btn').hidden = textMode;
-    $('menu-ocr').hidden = textMode;
+    for (const id of ['ocr-btn', 'live-text-btn', 'in-place-translate-btn', 'diff-btn', 'menu-ocr', 'menu-live', 'menu-translate', 'menu-diff']) {
+      const el = $(id);
+      if (el) el.hidden = textMode;
+    }
     if (textMode) {
       $('copy').setAttribute('aria-label', '复制文字');
       $('copy').dataset.hint = '复制文字';

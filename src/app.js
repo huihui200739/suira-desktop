@@ -47,6 +47,25 @@ function relativeTime(timestamp) {
   return new Date(timestamp).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' });
 }
 
+let actionToastCtrl = null;
+function ensureActionToast() {
+  if (!actionToastCtrl && window.SuiraActionToast) {
+    const host = $('#action-toast-host');
+    if (host) actionToastCtrl = window.SuiraActionToast.mount(host);
+  }
+  return actionToastCtrl;
+}
+
+function showActionToast(payload) {
+  const ctrl = ensureActionToast();
+  if (ctrl) {
+    ctrl.show(payload);
+    return true;
+  }
+  showGlobalToast(payload?.title || payload?.message || '', payload?.type || '');
+  return false;
+}
+
 function showGlobalToast(message, type = '') {
   const el = $('#global-toast');
   if (window.SuiraUI) {
@@ -59,36 +78,60 @@ function showGlobalToast(message, type = '') {
   state.toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2200);
 }
 
-let removeFeedbackTimer, undoPending=false;
+let removeFeedbackTimer, removeCountdownTimer, undoPending=false;
 let removals=[];
 function showRemoveFeedback(message, {token,expiresAt}, refresh, focusTarget) {
-  removals.push({message,token,expiresAt,refresh,focusTarget});
+  const now = Date.now();
+  const totalMs = Math.max(1000, Number(expiresAt) - now);
+  removals.push({message,token,expiresAt,totalMs,refresh,focusTarget});
   if(removals.length>10)removals.shift();
   renderRemoveFeedback();
 }
 function renderRemoveFeedback(finished) {
-  const host = $('#remove-feedback'), button = $('#undo-remove');
+  const host = $('#remove-feedback'), button = $('#undo-remove'), fill = $('#undo-progress-fill');
   const hadFocus=document.activeElement===button, previous=removals.at(-1);
   clearTimeout(removeFeedbackTimer);
+  clearInterval(removeCountdownTimer);
+  removeFeedbackTimer = removeCountdownTimer = null;
   removals=removals.filter(entry=>entry.expiresAt>Date.now());
   const entry=removals.at(-1);
   host.hidden=!entry;button.setAttribute('aria-disabled',String(undoPending));
   if(!entry){
     button.onclick=null;
+    button.textContent='撤销';
+    if (fill) fill.style.width = '0%';
     if(hadFocus){
       const target=(finished||previous)?.focusTarget?.();
       (target?.checkVisibility()?target:$('#main-scroll')).focus({preventScroll:true});
     }
     return;
   }
+  actionToastCtrl?.hide(false);
+  const entryToken = entry.token;
   $('#remove-message').textContent = entry.message+(removals.length>1?`，${removals.length} 项可撤销`:'');
-  removeFeedbackTimer=setTimeout(renderRemoveFeedback,removals[0].expiresAt-Date.now());
+  const syncCountdown = () => {
+    const left = entry.expiresAt - Date.now();
+    if (left <= 0) {
+      renderRemoveFeedback(entry);
+      return;
+    }
+    const secs = Math.max(1, Math.ceil(left / 1000));
+    button.textContent = `撤销 ${secs}s`;
+    if (fill) {
+      const pct = Math.max(0, Math.min(100, (left / Math.max(1, entry.totalMs || 30000)) * 100));
+      fill.style.width = `${pct.toFixed(1)}%`;
+    }
+  };
+  syncCountdown();
+  removeCountdownTimer = setInterval(syncCountdown, 250);
+  removeFeedbackTimer=setTimeout(renderRemoveFeedback,Math.max(16, removals[0].expiresAt-Date.now()));
   button.onclick = async () => {
     if(undoPending)return;
+    if (entry.expiresAt <= Date.now()) { renderRemoveFeedback(entry); return; }
     undoPending=true;button.setAttribute('aria-disabled','true');
     try {
-      const result = await window.suira.content.undoRemove(entry.token);
-      if(result?.ok||result?.expired)removals=removals.filter(item=>item!==entry);
+      const result = await window.suira.content.undoRemove(entryToken);
+      if(result?.ok||result?.expired)removals=removals.filter(item=>item.token!==entryToken);
       if (!result?.ok) throw Error(result?.error || '无法撤销');
       showGlobalToast('已恢复', 'success');
       await refreshAfterChange(entry.refresh);
@@ -361,9 +404,27 @@ function bindItemCardActions(root, task) {
   $$('[data-preview-item]',root).forEach(button=>button.addEventListener('click',()=>openPreview(button.dataset.previewItem)));
   $$('[data-copy]', root).forEach((button) => {
     button.addEventListener('click', async () => {
-      const result = await window.suira.actions.run(button.dataset.copy, 'output.copy');
-      if (result?.ok) showGlobalToast('已复制', 'copied');
-      else showGlobalToast(result?.error || '复制失败', 'error');
+      const id = button.dataset.copy;
+      const result = await window.suira.actions.run(id, 'output.copy');
+      if (result?.ok) {
+        const item = state.items.find((entry) => entry.id === id);
+        if (item?.kind === 'image') {
+          showActionToast({
+            title: '图片已复制到剪贴板',
+            subtitle: item.title || '可一键贴图或编辑标注',
+            type: 'copied',
+            thumbnail: item.thumbnail || '',
+            actions: [
+              { id: 'pin', label: '贴图', primary: true, onClick: () => window.suira.actions.run(id, 'image.pin') },
+              { id: 'edit', label: '编辑', onClick: () => window.suira.imageEditor.open({ itemId: id }) }
+            ]
+          });
+        } else {
+          showGlobalToast('已复制', 'copied');
+        }
+      } else {
+        showGlobalToast(result?.error || '复制失败', 'error');
+      }
     });
   });
   $$('[data-ocr]', root).forEach((button) => {
@@ -1757,7 +1818,14 @@ function closeModal() {
 /* ---------- events ---------- */
 
 function installEvents() {
-  $$('.nav-item').forEach((item) => item.addEventListener('click', () => navigate(item.dataset.page)));
+  $$('.nav-item').forEach((item) => item.addEventListener('click', (event) => {
+    const page = item.dataset.page;
+    if (event.isTrusted && event.detail > 0 && !['calendar', 'markdown'].includes(page) && window.SuiraUI?.transition) {
+      window.SuiraUI.transition(() => navigate(page));
+    } else {
+      navigate(page);
+    }
+  }));
 
   $('#shelf-first').addEventListener('click',()=>$('#shelf-new').click());
   window.suira.textTools?.onConfigure?.(()=>{document.querySelector('[data-page=settings]').click();document.querySelector('[data-setting-tab=translation]').click();});

@@ -1,3 +1,4 @@
+@layer surfaces {
 /* Original Suira luminous crystal-glass SVG tool icons. */
 .suira-art.suira-art {
   position: relative;
@@ -268,4 +269,5 @@
     fill: Canvas;
     opacity: 1;
   }
+}
 }

@@ -1,5 +1,12 @@
+@layer tokens, reset, layout, surfaces, components, motion, overrides;
+@layer reset {
+/* 通用基线过渡下沉到 reset 层，避免覆盖 layout / components 层的组件专用过渡（如设置开关拨片滑动）。 */
+:where(button:not(.key), input[type="checkbox"]) { transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),transform var(--dur-quick) var(--ease-out); }
+:where(button:active:not(:disabled,.key)) { transform:scale(0.97); transition-duration:50ms; }
+:where([aria-busy="true"]) { animation: suira-busy-pulse 1.3s ease-in-out infinite; }
+}
+@layer motion {
 /* 状态共享的轻量实现：不引入动画框架、不在常驻后台运行动画循环。 */
-@layer tokens, reset, layout, components, surfaces, motion, overrides;
 :root {
   --ease-spring: linear(0, 0.012, 0.048 2%, 0.194 4.5%, 0.728 11.5%, 0.962 16%, 1.044 19.5%, 1.052 22%, 1.028 28%, 1.004 37%, 0.998 50%, 1);
   --dur-spring: 210ms;
@@ -60,32 +67,44 @@
 .surface-hint[hidden] { display: none; }
 .modal-card { max-height: calc(100dvh - 40px); overflow-y: auto; }
 /* 反馈不阻塞操作；浮层唤起不等动画，内容直接可点。 */
-:where(button:not(.key), input[type="checkbox"]) { transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),transform var(--dur-quick) var(--ease-out); }
-:where(button:active:not(:disabled,.key)) { transform:scale(0.97); transition-duration:50ms; }
-:where([aria-busy="true"]) { animation: suira-busy-pulse 1.3s ease-in-out infinite; }
 .panel.is-revealing { animation: panel-reveal var(--dur-fast) var(--ease-out); }
 
 /* Entrance is visual only. Hidden surfaces never retain focus or hit targets. */
 :where([popover]:popover-open, .glass-select-menu:not([hidden]), .pin-menu:not([hidden]),
-  .panel :is(.binding-card,.panel-more-menu,.panel-more-submenu,.ocr-panel,.translate-panel,.panel-guide):not([hidden]),
+  .panel :is(.binding-card,.ocr-panel,.translate-panel,.panel-guide):not([hidden]),
   .ocr-result:not([hidden]), .tool-dock:not([hidden]), .color-popover:not([hidden]), .text-editor:not([hidden]),
   dialog[open]) {
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
   @starting-style { opacity: .45; translate: 0 5px; scale: .975; }
 }
+/* Keep menu positioning and the pointer path into each submenu stable while fading in. */
+:where(.panel :is(.panel-more-menu,.panel-more-submenu):not([hidden])) {
+  transition: opacity var(--dur-fast) var(--ease-out);
+  @starting-style { opacity: .45; }
+}
 .modal:not([hidden]) > .modal-card, .preview:not([hidden]) > .preview-card, .update-dialog:not([hidden]) > .update-card {
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
   @starting-style { opacity: .6; translate: 0 7px; scale: .975; }
 }
-/* OCR 识别光束扫描动画：不覆写目标容器 position/overflow，仅裁剪伪元素光束 */
+/* OCR 原图光束扫描动画：青白色细光带平滑扫过选区/钉图 */
 .is-ocr-scanning::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 9;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, transparent 32%, color-mix(in srgb, var(--accent) 26%, transparent) 50%, transparent 68%, transparent 100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 36%,
+    color-mix(in srgb, var(--cyan-9, var(--accent)) 18%, transparent) 44%,
+    color-mix(in srgb, var(--on-accent) 78%, var(--cyan-9, var(--accent))) 50%,
+    color-mix(in srgb, var(--cyan-9, var(--accent)) 20%, transparent) 56%,
+    transparent 64%,
+    transparent 100%
+  );
   background-size: 260% 100%;
-  animation: suira-ocr-scan 1.35s var(--ease-out) infinite;
+  animation: suira-ocr-scan 1.25s var(--ease-out) infinite;
 }
 @keyframes suira-ocr-scan {
   0% { background-position: 140% 0; }
@@ -104,6 +123,7 @@
   cursor: pointer;
 }
 .action-toast-btn:hover { background: var(--accent-9); color: var(--on-accent); }
+::view-transition, ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 145ms; animation-timing-function: var(--ease-out); }
 .copy-check { display:inline-block;width:var(--space-4);height:var(--space-4);margin-right:var(--space-2);vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
 .copy-check path { stroke-dasharray:24;stroke-dashoffset:0; }
@@ -128,3 +148,4 @@
 }
 
 :root .has-shared-selection>button:is([aria-pressed="true"],.is-active) { color:var(--on-accent); }
+}
