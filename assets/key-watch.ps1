@@ -242,7 +242,7 @@ try {
     } elseif ($excludedDown) {
       $tainted = $true
       if ($held) {
-        Write-Line 'UP'
+        Write-Line 'UP TAINT'
         $held = $false
       }
     } elseif (-not $tainted) {

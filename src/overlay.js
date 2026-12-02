@@ -919,17 +919,40 @@ function drawSelectionIndicator(ctx) {
   if (!item || !OverlayTools) return;
   const b = OverlayTools.annotationBounds(item, measureCanvasText);
   if (!b) return;
+  const handles = OverlayTools.annotationHandles(item, measureCanvasText);
+  const ring = themePaint('overlay-select-ring');
+  const handleFill = themePaint('drawing-white');
   ctx.save();
-  ctx.strokeStyle = themePaint('overlay-select-ring');
+  ctx.strokeStyle = ring;
   ctx.lineWidth = 1.5;
   ctx.setLineDash([5, 4]);
-  ctx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
-  ctx.setLineDash([]);
-  ctx.fillStyle = themePaint('overlay-select-ring');
-  for (const [cx, cy] of [[b.x - 4, b.y - 4], [b.x + b.w + 4, b.y - 4], [b.x - 4, b.y + b.h + 4], [b.x + b.w + 4, b.y + b.h + 4]]) {
+  if (item.type === 'arrow' && item.from && item.to) {
     ctx.beginPath();
-    ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(item.from.x, item.from.y);
+    ctx.lineTo(item.to.x, item.to.y);
+    ctx.stroke();
+  } else {
+    const pad = handles.length ? 0 : 4;
+    ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+  }
+  ctx.setLineDash([]);
+  if (handles.length) {
+    for (const h of handles) {
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = handleFill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = ring;
+      ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle = ring;
+    for (const [cx, cy] of [[b.x - 4, b.y - 4], [b.x + b.w + 4, b.y - 4], [b.x - 4, b.y + b.h + 4], [b.x + b.w + 4, b.y + b.h + 4]]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -1187,13 +1210,15 @@ function pushUndoSnapshot(snapshot) {
   state.redoStack = [];
 }
 
-function addAnnotation(item) {
+function addAnnotation(item, { select = false } = {}) {
   pushUndoSnapshot();
   const tagged = item.id ? item : { ...item, id: nextAnnotationId++ };
   state.annotations.push(tagged);
+  if (select) state.selectedAnnotationId = tagged.id;
   renderAnnotations();
   syncToolOptions();
   updateBeautifyPreview();
+  return tagged;
 }
 
 function deleteSelectedAnnotation() {
@@ -1621,6 +1646,76 @@ async function copyOcrText(translated = false, paste = false) {
   } catch (error) { showAction(error.message || '复制失败', 'error'); }
 }
 
+function startAnnotationResize(item, handle, p) {
+  state.selectedAnnotationId = item.id;
+  state.drawing = {
+    type: 'resize-annotation',
+    id: item.id,
+    handle: handle.id,
+    start: p,
+    origin: OverlayTools.annotationBounds(item, measureCanvasText),
+    moved: false,
+    snapshot: { annotations: cloneAnnotations(), steps: state.steps }
+  };
+  root.style.cursor = handle.cursor || 'nwse-resize';
+  renderAnnotations();
+  syncToolOptions();
+}
+
+function startAnnotationMove(item, p) {
+  state.selectedAnnotationId = item.id;
+  state.drawing = {
+    type: 'move-annotation',
+    id: item.id,
+    start: p,
+    prev: p,
+    moved: false,
+    snapshot: { annotations: cloneAnnotations(), steps: state.steps }
+  };
+  root.style.cursor = 'grabbing';
+  renderAnnotations();
+  syncToolOptions();
+}
+
+function tryInteractAnnotation(p, { allowUnselected = true } = {}) {
+  if (!OverlayTools) return false;
+  const sel = selectedAnnotation();
+  if (sel) {
+    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 7, measureCanvasText);
+    if (handle) {
+      startAnnotationResize(sel, handle, p);
+      return true;
+    }
+    if (OverlayTools.hitTestSingle(sel, p, 9, measureCanvasText)) {
+      startAnnotationMove(sel, p);
+      return true;
+    }
+  }
+  if (!allowUnselected) return false;
+  const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 8, measureCanvasText);
+  if (hit) {
+    startAnnotationMove(hit, p);
+    return true;
+  }
+  return false;
+}
+
+function updateAnnotationHoverCursor(p) {
+  if (state.drawing || !hasSelection() || !OverlayTools) return;
+  const sel = selectedAnnotation();
+  if (sel) {
+    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 7, measureCanvasText);
+    if (handle) { root.style.cursor = handle.cursor || 'nwse-resize'; return; }
+    if (OverlayTools.hitTestSingle(sel, p, 9, measureCanvasText)) { root.style.cursor = 'move'; return; }
+  }
+  const allowHoverAny = state.mode === 'select' || (state.mode === 'annotate' && !['pen', 'highlighter'].includes(state.tool));
+  if (allowHoverAny) {
+    const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 8, measureCanvasText);
+    if (hit) { root.style.cursor = 'move'; return; }
+  }
+  if (root.style.cursor) root.style.cursor = '';
+}
+
 function beginDrag(event) {
   if (event.button !== 0) return;
   // 查看原图/加载态是全屏浮层：在上面按下不能再触发「重新开始框选」，
@@ -1630,22 +1725,7 @@ function beginDrag(event) {
   if (!textEditor.hidden) confirmText();
   const p = point(event);
   if (hasSelection() && state.mode === 'select' && OverlayTools) {
-    const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 8, measureCanvasText);
-    if (hit) {
-      state.selectedAnnotationId = hit.id;
-      state.drawing = {
-        type: 'move-annotation',
-        id: hit.id,
-        start: p,
-        prev: p,
-        moved: false,
-        snapshot: { annotations: cloneAnnotations(), steps: state.steps }
-      };
-      root.style.cursor = 'grabbing';
-      renderAnnotations();
-      syncToolOptions();
-      return;
-    }
+    if (tryInteractAnnotation(p, { allowUnselected: true })) return;
     if (state.selectedAnnotationId) {
       state.selectedAnnotationId = null;
       renderAnnotations();
@@ -1706,6 +1786,10 @@ function startMove(event) {
 function startAnnotation(event, p) {
   if (!state.selection) return;
   const s = state.selection;
+  const isFreehand = state.tool === 'pen' || state.tool === 'highlighter';
+  if (!isFreehand && tryInteractAnnotation(p, { allowUnselected: state.tool !== 'text' })) {
+    return;
+  }
   if (state.tool === 'text') {
     if (!textEditor.hidden) {
       confirmText();
@@ -1713,24 +1797,23 @@ function startAnnotation(event, p) {
     if (OverlayTools) {
       const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 8, measureCanvasText);
       if (hit && hit.type === 'text') {
-        state.selectedAnnotationId = hit.id;
-        state.drawing = {
-          type: 'move-annotation',
-          id: hit.id,
-          start: p,
-          prev: p,
-          moved: false,
-          snapshot: { annotations: cloneAnnotations(), steps: state.steps }
-        };
-        root.style.cursor = 'grabbing';
-        renderAnnotations();
-        syncToolOptions();
+        startAnnotationMove(hit, p);
         return;
       }
+    }
+    if (state.selectedAnnotationId) {
+      state.selectedAnnotationId = null;
+      renderAnnotations();
+      syncToolOptions();
     }
     if (p.x < s.x || p.x > s.x + s.w || p.y < s.y || p.y > s.y + s.h) return;
     openInlineTextEditor({ x: p.x, y: p.y });
     return;
+  }
+  if (state.selectedAnnotationId) {
+    state.selectedAnnotationId = null;
+    renderAnnotations();
+    syncToolOptions();
   }
   if (p.x < s.x || p.x > s.x + s.w || p.y < s.y || p.y > s.y + s.h) return;
   if (state.tool === 'steps') {
@@ -1797,6 +1880,17 @@ function updateAnnotation(p) {
   }
 }
 
+function updateAnnotationResize(p) {
+  if (!state.drawing || state.drawing.type !== 'resize-annotation' || !OverlayTools) return;
+  const item = state.annotations.find((entry) => entry.id === state.drawing.id);
+  if (!item) return;
+  if (Math.hypot(p.x - state.drawing.start.x, p.y - state.drawing.start.y) >= 1) {
+    state.drawing.moved = true;
+  }
+  OverlayTools.resizeAnnotation(item, state.drawing.handle, p, state.drawing.origin);
+  renderAnnotations();
+}
+
 function updateAnnotationMove(p) {
   if (!state.drawing || state.drawing.type !== 'move-annotation' || !OverlayTools) return;
   const item = state.annotations.find((entry) => entry.id === state.drawing.id);
@@ -1848,6 +1942,7 @@ function applyPendingPointer() {
     return;
   }
   if (type === 'move-annotation') { updateAnnotationMove(last); return; }
+  if (type === 'resize-annotation') { updateAnnotationResize(last); return; }
   if (type === 'select') { updateSelectionPreview(last); return; }
   if (type === 'move') { updateMove(last); if (!editorMode) drawMagnifier(last); return; }
   if (type && ANNOTATION_TYPES.includes(type)) { updateAnnotation(last); return; }
@@ -1885,15 +1980,15 @@ function endAnnotation() {
   if (d.type === 'pen' || d.type === 'highlighter') {
     if (d.points.length > 1) addAnnotation(d);
   } else if (d.type === 'rect' || d.type === 'ellipse' || d.type === 'spotlight') {
-    const rect = { ...d, x: d.start.x, y: d.start.y, w: d.current.x - d.start.x, h: d.current.y - d.start.y };
-    if (Math.abs(rect.w) > 2 && Math.abs(rect.h) > 2) addAnnotation(rect);
+    const rect = { ...d, x: Math.min(d.start.x, d.current.x), y: Math.min(d.start.y, d.current.y), w: Math.abs(d.current.x - d.start.x), h: Math.abs(d.current.y - d.start.y) };
+    if (rect.w > 2 && rect.h > 2) addAnnotation(rect, { select: true });
   } else if (d.type === 'arrow') {
     if (Math.hypot(d.current.x - d.start.x, d.current.y - d.start.y) > 4) {
-      addAnnotation({ type: 'arrow', from: d.start, to: d.current, color: d.color, width: d.width });
+      addAnnotation({ type: 'arrow', from: d.start, to: d.current, color: d.color, width: d.width }, { select: true });
     }
   } else if (d.type === 'mosaic' || d.type === 'blur') {
-    const rect = { type: d.type, x: d.start.x, y: d.start.y, w: d.current.x - d.start.x, h: d.current.y - d.start.y, color: d.color, width: d.width };
-    if (Math.abs(rect.w) > 4 && Math.abs(rect.h) > 4) addAnnotation(rect);
+    const rect = { type: d.type, x: Math.min(d.start.x, d.current.x), y: Math.min(d.start.y, d.current.y), w: Math.abs(d.current.x - d.start.x), h: Math.abs(d.current.y - d.start.y), color: d.color, width: d.width };
+    if (rect.w > 4 && rect.h > 4) addAnnotation(rect, { select: true });
   }
   renderAnnotations();
 }
@@ -1943,7 +2038,7 @@ function setupEvents() {
       return;
     }
     beginDrag(event);
-    if (state.drawing && ANNOTATION_TYPES.includes(state.drawing.type)) {
+    if (state.drawing && (ANNOTATION_TYPES.includes(state.drawing.type) || state.drawing.type === 'move-annotation' || state.drawing.type === 'resize-annotation')) {
       // 捕获失败（指针已失效等）只影响窗口外收点，不能让按下流程中断
       try { annotationCanvas.setPointerCapture?.(event.pointerId); } catch { }
     }
@@ -1954,14 +2049,20 @@ function setupEvents() {
   // 只是这期间不显示取色放大镜；只有指针压在面板控件上才整帧丢弃。
   root.addEventListener('pointermove', (event) => {
     const blocked = event.target.closest('button, textarea, .tool-dock, .tool-options, .beautify-popover, .ocr-result, .original-viewer, .text-editor, .color-popover, .capture-hint, .loading-state');
-    if (blocked || (editorMode && !state.drawing)) {
-      dropPendingPointer(); setMagnifierVisible(false); return;
+    if (blocked) {
+      dropPendingPointer(); setMagnifierVisible(false);
+      if (!state.drawing && root.style.cursor) root.style.cursor = '';
+      return;
     }
     const p = point(event);
+    if (!state.drawing) updateAnnotationHoverCursor(p);
+    if (editorMode && !state.drawing) {
+      dropPendingPointer(); setMagnifierVisible(false); return;
+    }
     if (state.drawing?.type === 'select' && !state.drawing.dragged && Math.hypot(p.x - state.drawing.start.x, p.y - state.drawing.start.y) >= 4) {
       state.drawing.dragged = true;
     }
-    const annotating = !!(state.drawing && (ANNOTATION_TYPES.includes(state.drawing.type) || state.drawing.type === 'move-annotation'));
+    const annotating = !!(state.drawing && (ANNOTATION_TYPES.includes(state.drawing.type) || state.drawing.type === 'move-annotation' || state.drawing.type === 'resize-annotation'));
     if (!annotating) colorPoint = p;
     queuePointer(p);
     if (annotating || editorMode) setMagnifierVisible(false);
@@ -2029,9 +2130,10 @@ function setupEvents() {
       root.style.cursor = '';
       renderSelection();
       updateBeautifyPreview();
-    } else if (type === 'move-annotation') {
+    } else if (type === 'move-annotation' || type === 'resize-annotation') {
       dropPendingPointer();
-      updateAnnotationMove(p);
+      if (type === 'resize-annotation') updateAnnotationResize(p);
+      else updateAnnotationMove(p);
       const moved = state.drawing.moved;
       const snapshot = state.drawing.snapshot;
       state.drawing = null;
@@ -2039,6 +2141,7 @@ function setupEvents() {
       if (moved && snapshot) pushUndoSnapshot(snapshot);
       renderAnnotations();
       updateBeautifyPreview();
+      updateAnnotationHoverCursor(p);
     } else if (type && ANNOTATION_TYPES.includes(type)) {
       // 画笔/荧光笔要把帧内剩余点补上；矩形 / 箭头 / 马赛克 / 模糊 / 聚光灯用松开点当最后终点
       if (type === 'pen' || type === 'highlighter') {
@@ -2065,6 +2168,10 @@ function setupEvents() {
   const cancelPointer = () => {
     dropPendingPointer();
     if (state.drawing) {
+      if ((state.drawing.type === 'move-annotation' || state.drawing.type === 'resize-annotation') && state.drawing.snapshot) {
+        state.annotations = state.drawing.snapshot.annotations;
+        state.steps = state.drawing.snapshot.steps;
+      }
       state.drawing = null;
       state.selecting = false;
       root.style.cursor = '';
@@ -2334,6 +2441,21 @@ function setupEvents() {
       if (editorMode || event.key === 'Backspace') undo();
       else clearSelection();
       return;
+    }
+    if (state.selectedAnnotationId && !state.drawing && !event.ctrlKey && !event.altKey && !event.metaKey
+      && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key) && OverlayTools) {
+      const sel = selectedAnnotation();
+      if (sel) {
+        event.preventDefault();
+        const step = event.shiftKey ? 10 : 1;
+        const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+        const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+        if (!event.repeat) pushUndoSnapshot();
+        OverlayTools.translateAnnotation(sel, dx, dy);
+        renderAnnotations();
+        updateBeautifyPreview();
+        return;
+      }
     }
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (!colorPopover.hidden) {

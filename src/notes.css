@@ -141,34 +141,44 @@ html.notes-window {
   .note-format-group + .note-format-group { border-inline-start:0; padding-inline-start:0; }
 }
 
-/* Ledger dialog: clean stationery card, zero horizontal overflow */
+/* Template dialog: crisp modern stationery sheet with subtle frosted backdrop */
 .note-ledger-dialog, .note-ledger-dialog * { box-sizing:border-box; }
-.note-ledger-dialog { width:min(320px,calc(100% - 24px)); padding:18px; max-height:calc(100% - 20px); overflow-x:hidden; overflow-y:auto; border:1px solid var(--note-line); border-radius:14px; background:var(--note-paper); color:var(--note-ink); box-shadow:var(--shadow-float); }
-.note-ledger-dialog::backdrop { background:var(--writing-scrim); }
-.note-ledger-dialog form { display:grid; gap:14px; }
-.note-ledger-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-.note-ledger-dialog h2 { font-size:15px; font-weight:650; margin:0; letter-spacing:-0.01em; }
-.note-ledger-sub { font-size:12px; color:var(--note-muted); }
-.note-ledger-kind { display:grid; gap:6px; padding:0; margin:0; border:0; min-width:0; }
+.note-ledger-dialog { width:min(388px,calc(100% - 28px)); padding:20px 20px 18px; max-height:calc(100% - 24px); overflow-x:hidden; overflow-y:auto; border:1px solid var(--note-line); border-radius:16px; background:var(--note-paper); color:var(--note-ink); box-shadow:var(--shadow-card); }
+.note-ledger-dialog::backdrop { background:color-mix(in srgb, var(--slate-12) 22%, transparent); backdrop-filter:blur(4px); }
+.note-ledger-dialog form { display:grid; gap:16px; }
+.note-ledger-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.note-ledger-dialog h2 { font-size:15.5px; font-weight:650; margin:0; letter-spacing:-0.015em; color:var(--note-ink); }
+.note-ledger-sub { margin:3px 0 0; font-size:12px; color:var(--note-muted); line-height:1.45; }
+.note-ledger-close { width:28px; height:28px; flex:none; display:grid; place-items:center; border:0; border-radius:8px; background:transparent; color:var(--note-muted); cursor:pointer; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.note-ledger-close:hover { background:var(--note-tint); color:var(--note-ink); }
+.note-ledger-close svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.note-ledger-kind { display:grid; gap:8px; padding:0; margin:0; border:0; min-width:0; }
 .note-ledger-dialog legend { padding:0; font-size:12px; font-weight:500; color:var(--note-muted); }
-.note-ledger-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:3px; border:1px solid var(--note-line); border-radius:9px; background:var(--note-side); }
-.note-ledger-seg label { position:relative; display:flex; align-items:center; justify-content:center; height:30px; border-radius:6px; font-size:13px; font-weight:500; color:var(--note-muted); cursor:pointer; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.note-ledger-seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.note-ledger-seg label { position:relative; display:block; cursor:pointer; }
 .note-ledger-seg input[type="radio"] { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
-.note-ledger-seg label:has(input:checked) { background:var(--note-paper); color:var(--note-ink); box-shadow:var(--shadow-card); }
-.note-ledger-seg label:has(input:focus-visible) { outline:2px solid var(--note-accent); outline-offset:-1px; }
+.note-ledger-card { display:grid; gap:4px; padding:11px 12px; border-radius:11px; border:1px solid var(--note-line); background:var(--note-side); transition:border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.note-ledger-card-top { display:flex; align-items:center; gap:7px; color:var(--note-ink); font-size:13px; }
+.note-ledger-card-top b { font-weight:600; }
+.note-ledger-card-top svg { width:14px; height:14px; flex:none; fill:none; stroke:var(--note-muted); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; transition:stroke var(--dur-fast) var(--ease-out); }
+.note-ledger-card small { font-size:11.5px; color:var(--note-muted); line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.note-ledger-seg label:hover .note-ledger-card { border-color:var(--line-strong); background:var(--note-paper); }
+.note-ledger-seg label:has(input:checked) .note-ledger-card { border-color:var(--accent-9); background:color-mix(in srgb, var(--accent-soft) 55%, var(--note-paper)); box-shadow:0 0 0 1px color-mix(in srgb, var(--accent-9) 24%, transparent); }
+.note-ledger-seg label:has(input:checked) .note-ledger-card-top svg { stroke:var(--accent-9); }
+.note-ledger-seg label:has(input:focus-visible) .note-ledger-card { outline:2px solid var(--accent-9); outline-offset:2px; }
 .note-ledger-field { display:grid; gap:6px; font-size:12px; font-weight:500; color:var(--note-muted); min-width:0; }
 .note-ledger-money { display:flex; align-items:center; gap:6px; width:100%; height:36px; padding:0 10px; border:1px solid var(--note-line); border-radius:8px; background:var(--note-paper); transition:border-color var(--dur-fast) var(--ease-out); }
 .note-ledger-money:focus-within { border-color:var(--note-ink); }
 .note-ledger-currency { font-size:14px; font-weight:600; color:var(--note-muted); flex:none; }
 .note-ledger-money input { width:100%; min-width:0; height:100%; border:0; padding:0; outline:none; background:transparent; color:var(--note-ink); font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; appearance:textfield; }
 .note-ledger-money input::-webkit-inner-spin-button, .note-ledger-money input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
-.note-ledger-field > input { width:100%; min-width:0; height:34px; border:1px solid var(--note-line); border-radius:8px; padding:0 10px; background:var(--note-paper); color:var(--note-ink); font-size:13px; outline:none; transition:border-color var(--dur-fast) var(--ease-out); }
-.note-ledger-field > input:focus { border-color:var(--note-ink); }
-.note-ledger-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:2px; }
-.note-ledger-actions button { height:32px; padding:0 14px; border-radius:8px; font-size:12.5px; font-weight:500; color:var(--note-muted); transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.note-ledger-actions button:hover { background:var(--note-tint); color:var(--note-ink); }
-.note-ledger-actions button[type="submit"] { background:var(--accent-9); color:var(--on-accent); }
-.note-ledger-actions button[type="submit"]:hover { background:var(--accent-10); color:var(--on-accent); }
+.note-ledger-field > input { width:100%; min-width:0; height:36px; border:1px solid var(--note-line); border-radius:10px; padding:0 12px; background:var(--note-side); color:var(--note-ink); font-size:13px; outline:none; transition:border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.note-ledger-field > input:focus { border-color:var(--accent-9); background:var(--note-paper); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent-9) 14%, transparent); }
+.note-ledger-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; padding-top:2px; }
+.note-ledger-actions button { height:34px; padding:0 16px; border-radius:10px; border:1px solid var(--note-line); background:var(--note-paper); font-size:13px; font-weight:500; color:var(--note-ink); cursor:pointer; transition:background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.note-ledger-actions button:hover { background:var(--note-tint); border-color:var(--line-strong); color:var(--note-ink); }
+.note-ledger-actions button[type="submit"] { border-color:transparent; background:var(--accent-9); color:var(--on-accent); font-weight:600; }
+.note-ledger-actions button[type="submit"]:hover { background:var(--accent-10); border-color:transparent; color:var(--on-accent); }
 
 /* Full-height stationary sidebar: nav stays still while the page slides over it */
 .note .note-index {

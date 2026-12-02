@@ -469,9 +469,9 @@ function momentaryAccelerator() {
 async function migrateShortcutDefaults() {
   const settings = store.getSettings();
   const migrations = {
-    shortcutQuick: { legacy: ['CommandOrControl+Alt+Space', 'Alt+Q'], next: DEFAULT_BINDINGS.quick },
+    shortcutQuick: { legacy: ['CommandOrControl+Alt+Space', 'Alt+Q', 'Alt+S'], next: DEFAULT_BINDINGS.quick },
     shortcutCapture: { legacy: ['CommandOrControl+Shift+A', 'Alt+A'], next: DEFAULT_BINDINGS.capture },
-    shortcutPanelCycle: { legacy: ['CommandOrControl+Alt+Q'], next: DEFAULT_BINDINGS.panelCycle },
+    shortcutPanelCycle: { legacy: ['CommandOrControl+Alt+Q', 'Alt+E'], next: DEFAULT_BINDINGS.panelCycle },
     shortcutPinnedToggle: { legacy: ['CommandOrControl+Alt+H'], next: DEFAULT_BINDINGS.pinnedToggle },
     shortcutClipboardBar: { legacy: ['CommandOrControl+Alt+V'], next: DEFAULT_BINDINGS.clipboardBar },
     shortcutMomentary: { legacy: ['CommandOrControl+Alt+Shift+Space'], next: DEFAULT_MOMENTARY_BINDINGS.momentary }
@@ -902,7 +902,7 @@ function positionQuickPanel(win, mode = store?.getSettings().panelPresentation |
   win.__presentationTimer = setTimeout(() => {
     if (win.isDestroyed()) return;
     win.__changingPresentation = false;
-    if (win.isVisible() && !win.isFocused() && !panelBindingPickerOpen && !win.__panelDragging && !win.webContents.isDevToolsOpened()) {
+    if (win.isVisible() && !win.isFocused() && !altPeekOpened && !panelBindingPickerOpen && !win.__panelDragging && !win.webContents.isDevToolsOpened()) {
       hideQuickPanel();
     }
   }, 350);
@@ -1077,9 +1077,9 @@ function createQuickWindow() {
     primeQuickFrame(quickWindow);
   });
   quickWindow.on('blur', () => {
-    if (!quickWindow || quickWindow.isDestroyed() || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
+    if (!quickWindow || quickWindow.isDestroyed() || altPeekOpened || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
     const win=quickWindow;
-    setImmediate(()=>{if(quickWindow===win&&!win.isDestroyed()&&!win.isFocused()&&!panelBindingPickerOpen&&!win.__panelDragging&&!isCaptureSurfaceActive())hideQuickPanel();});
+    setImmediate(()=>{if(quickWindow===win&&!win.isDestroyed()&&!win.isFocused()&&!altPeekOpened&&!panelBindingPickerOpen&&!win.__panelDragging&&!isCaptureSurfaceActive())hideQuickPanel();});
   });
   quickWindow.on('show', () => {
     cancelIdleTeardown(quickWindow);
@@ -1194,6 +1194,14 @@ async function showQuickPanel({ focus = true } = {}) {
 
 function hideQuickPanel() {
   quickShowRevision++;
+  clearTimeout(altPeekTimer);
+  altPeekTimer = null;
+  if (altPeekOpened) {
+    altPeekOpened = false;
+    if (quickWindow && !quickWindow.isDestroyed()) {
+      quickWindow.webContents.send('quick:peek', false);
+    }
+  }
   if (quickWindow && !quickWindow.isDestroyed()) {
     quickWindow.__panelDragging = false;
     quickDragState = null;
@@ -1681,6 +1689,145 @@ function resolveClipboardPreviewState(state, step = 0) {
   return { itemIds: liveIds, index };
 }
 
+const PREVIEW_IMAGE_MIMES = Object.freeze({
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon'
+});
+const PREVIEW_RAW_MAX_BYTES = 32 * 1024 * 1024;
+const PREVIEW_CACHE_MAX_BYTES = 48 * 1024 * 1024;
+const CLIPBOARD_NATIVE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const CLIPBOARD_NATIVE_MAX_DECODED_BYTES = 48 * 1024 * 1024;
+
+function createByteBoundedCache(maxEntries, maxBytes) {
+  const map = new Map();
+  let totalBytes = 0;
+  return {
+    get(key) {
+      if (!map.has(key)) return undefined;
+      const entry = map.get(key);
+      map.delete(key);
+      map.set(key, entry);
+      return entry.value;
+    },
+    delete(key) {
+      const entry = map.get(key);
+      if (!entry) return;
+      totalBytes -= entry.bytes;
+      map.delete(key);
+    },
+    set(key, value, bytes) {
+      const size = Math.max(0, Number(bytes) || 0);
+      this.delete(key);
+      if (size > maxBytes) return;
+      map.set(key, { value, bytes: size });
+      totalBytes += size;
+      while (map.size > maxEntries || totalBytes > maxBytes) {
+        const oldestKey = map.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.delete(oldestKey);
+      }
+    }
+  };
+}
+
+const previewImageCache = createByteBoundedCache(8, PREVIEW_CACHE_MAX_BYTES);
+const clipboardNativeImageCache = createByteBoundedCache(8, CLIPBOARD_NATIVE_CACHE_MAX_BYTES);
+
+async function readFileBounded(filePath, maxBytes, limitError = '图片体积超出限制') {
+  const fh = await fsp.open(filePath, 'r');
+  try {
+    const stat = await fh.stat();
+    if (!stat.isFile()) throw new Error('原图片不存在或已被清理');
+    if (stat.size <= 0) throw new Error('图片内容为空');
+    if (stat.size > maxBytes) throw new Error(limitError);
+    const chunks = [];
+    let total = 0;
+    const chunkSize = 256 * 1024;
+    while (true) {
+      const want = Math.min(chunkSize, maxBytes - total + 1);
+      const buf = Buffer.allocUnsafe(want);
+      const { bytesRead } = await fh.read(buf, 0, want, null);
+      if (bytesRead <= 0) break;
+      total += bytesRead;
+      if (total > maxBytes) throw new Error(limitError);
+      chunks.push(bytesRead === buf.length ? buf : buf.subarray(0, bytesRead));
+    }
+    if (total <= 0) throw new Error('图片内容为空');
+    return { stat, buffer: chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, total) };
+  } finally {
+    await fh.close().catch(() => {});
+  }
+}
+
+async function readImagePreviewDataUrl(filePath) {
+  const stat = await fsp.stat(filePath);
+  if (!stat.isFile() || stat.size <= 0 || stat.size > PREVIEW_RAW_MAX_BYTES) {
+    throw new Error('图片体积超出预览限制');
+  }
+  const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}`;
+  const cached = previewImageCache.get(cacheKey);
+  if (cached) return cached;
+  const mime = PREVIEW_IMAGE_MIMES[path.extname(filePath).toLowerCase()];
+  if (mime) {
+    const { stat: openedStat, buffer } = await readFileBounded(filePath, PREVIEW_RAW_MAX_BYTES, '图片体积超出预览限制');
+    const url = `data:${mime};base64,${buffer.toString('base64')}`;
+    const finalKey = `${filePath}:${openedStat.mtimeMs}:${buffer.length}`;
+    previewImageCache.set(finalKey, url, url.length);
+    return url;
+  }
+  const { stat: openedStat, buffer } = await readFileBounded(filePath, PREVIEW_RAW_MAX_BYTES, '图片体积超出预览限制');
+  const decoded = nativeImage.createFromBuffer(buffer);
+  if (decoded.isEmpty()) throw new Error('图片读取失败');
+  const url = decoded.toDataURL();
+  const finalKey = `${filePath}:${openedStat.mtimeMs}:${buffer.length}`;
+  if (url) previewImageCache.set(finalKey, url, url.length);
+  return url;
+}
+
+async function loadClipboardNativeImage(filePath) {
+  if (!filePath) throw new Error('原图片不存在或已被清理');
+  let stat;
+  try {
+    stat = await fsp.stat(filePath);
+  } catch {
+    throw new Error('原图片不存在或已被清理');
+  }
+  if (!stat.isFile()) throw new Error('原图片不存在或已被清理');
+  if (stat.size <= 0 || stat.size > PREVIEW_RAW_MAX_BYTES) {
+    throw new Error('图片体积超出粘贴限制');
+  }
+  const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}`;
+  const cached = clipboardNativeImageCache.get(cacheKey);
+  if (cached) {
+    if (!cached.isEmpty()) return cached;
+    clipboardNativeImageCache.delete(cacheKey);
+  }
+  let opened;
+  try {
+    opened = await readFileBounded(filePath, PREVIEW_RAW_MAX_BYTES, '图片体积超出粘贴限制');
+  } catch (error) {
+    if (error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
+      throw new Error('原图片不存在或已被清理');
+    }
+    throw error;
+  }
+  const image = nativeImage.createFromBuffer(opened.buffer);
+  if (image.isEmpty()) throw new Error('图片读取失败');
+  const dim = image.getSize();
+  const decodedBytes = Math.max(opened.buffer.length, Math.max(0, dim.width) * Math.max(0, dim.height) * 4);
+  if (decodedBytes <= CLIPBOARD_NATIVE_MAX_DECODED_BYTES) {
+    const finalKey = `${filePath}:${opened.stat.mtimeMs}:${opened.buffer.length}`;
+    clipboardNativeImageCache.set(finalKey, image, decodedBytes);
+  }
+  return image;
+}
+
 async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequestSeq, step = 0) {
   const session = clipboardPreviewSession;
   let candidateBase = clipboardPreviewState;
@@ -1704,8 +1851,7 @@ async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequ
     let imageDataUrl = '';
     if (item.kind === 'image' && item.filePath) {
       try {
-        const loaded = await imageEditor.loadImage(item.filePath, nativeImage);
-        imageDataUrl = loaded?.dataUrl || '';
+        imageDataUrl = await readImagePreviewDataUrl(item.filePath);
       } catch {
         imageDataUrl = item.thumbnail || '';
       }
@@ -1770,8 +1916,9 @@ async function openClipboardPreview(payload = {}) {
     return { ok: false, error: '找不到要预览的记录' };
   }
   const session = ++clipboardPreviewSession;
-  clipboardPreviewRequestSeq++;
+  const reqSeq = ++clipboardPreviewRequestSeq;
   clipboardPreviewState = { itemIds, index };
+  const payloadPromise = buildClipboardPreviewPayload(reqSeq, 0);
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const width = Math.min(880, Math.max(460, area.width - 64));
   const height = Math.min(640, Math.max(360, area.height - 120));
@@ -1823,6 +1970,7 @@ async function openClipboardPreview(payload = {}) {
   } catch (error) {
     return { ok: false, error: error?.message || '预览窗口加载失败' };
   }
+  const initialPayload = await payloadPromise.catch(() => null);
   if (
     session !== clipboardPreviewSession ||
     clipboardPreviewWindow !== win || win.isDestroyed() ||
@@ -1831,9 +1979,13 @@ async function openClipboardPreview(payload = {}) {
   ) {
     return { ok: false, canceled: true };
   }
+  if (initialPayload?.ok && !initialPayload.stale) {
+    win.webContents.send('clipboard-preview:shown', initialPayload);
+  } else {
+    win.webContents.send('clipboard-preview:shown');
+  }
   win.show();
   win.focus();
-  win.webContents.send('clipboard-preview:shown');
   return { ok: true };
 }
 
@@ -1892,18 +2044,20 @@ function dismissAltPeek() {
   clearTimeout(altPeekTimer);
   altPeekTimer = null;
   if (!altPeekOpened) return;
-  altPeekOpened = false;
-  if (quickWindow && !quickWindow.isDestroyed()) {
-    quickWindow.webContents.send('quick:peek', false);
-  }
   hideQuickPanel();
 }
 
 let altPeekGen = 0;
+let altDownAt = 0;
+let altDownWasVisible = false;
+const ALT_HOLD_DELAY_MS = 320;
+const ALT_TAP_MAX_MS = 300;
 async function setupAltPeekProbe() {
   const gen = ++altPeekGen;
   clearTimeout(altPeekTimer);
   altPeekTimer = null;
+  altDownAt = 0;
+  altDownWasVisible = false;
   if (altPeekProbe) {
     const prev = altPeekProbe;
     altPeekProbe = null;
@@ -1921,26 +2075,50 @@ async function setupAltPeekProbe() {
   const probe = new KeyWatchProbe({
     vkCodes: ALT_PEEK_VK_CODES,
     excludeVkCodes: ALT_PEEK_EXCLUDE_VK_CODES,
-    pollMs: 30,
+    pollMs: 25,
     scriptPath: assetPath('key-watch.ps1'),
     nativeHost: keyWatchHost || '',
     onDown: () => {
       clearTimeout(altPeekTimer);
-      if (captureBusy || longCapture || longCaptureStarting) return;
-      if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) return;
+      altPeekTimer = null;
+      if (captureBusy || longCapture || longCaptureStarting || shortcutCaptureActive) {
+        altDownAt = 0;
+        altDownWasVisible = false;
+        return;
+      }
+      altDownAt = Date.now();
+      altDownWasVisible = Boolean(quickWindow && !quickWindow.isDestroyed() && (quickWindow.isVisible() || quickWindow.__showRequested));
+      if (altDownWasVisible) return;
       altPeekTimer = setTimeout(async () => {
         altPeekTimer = null;
         if (altPeekProbe !== probe || !probe._down) return;
-        if (captureBusy || longCapture || longCaptureStarting) return;
+        if (captureBusy || longCapture || longCaptureStarting || shortcutCaptureActive) return;
         if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) return;
         altPeekOpened = true;
         await showQuickPanel({ focus: false });
-        if (altPeekOpened && quickWindow && !quickWindow.isDestroyed()) {
+        if (altPeekOpened && probe._down && quickWindow && !quickWindow.isDestroyed()) {
           quickWindow.webContents.send('quick:peek', true);
+        } else if (altPeekOpened && !probe._down) {
+          dismissAltPeek();
         }
-      }, 450);
+      }, ALT_HOLD_DELAY_MS);
     },
-    onUp: () => dismissAltPeek(),
+    onUp: (info) => {
+      clearTimeout(altPeekTimer);
+      altPeekTimer = null;
+      const heldMs = altDownAt ? (Date.now() - altDownAt) : Infinity;
+      const wasVisible = altDownWasVisible;
+      altDownAt = 0;
+      altDownWasVisible = false;
+      if (altPeekOpened) {
+        dismissAltPeek();
+        return;
+      }
+      if (info?.tainted || heldMs > ALT_TAP_MAX_MS) return;
+      if (captureBusy || longCapture || longCaptureStarting || shortcutCaptureActive) return;
+      if (wasVisible) hideQuickPanel();
+      else showQuickPanel({ focus: true });
+    },
     onError: () => reportDiagnostic('warn', 'alt-peek-helper'),
     onDiagnostic: (event, error) => reportDiagnostic('warn', event, error)
   });
@@ -2052,6 +2230,7 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
 
   // 无论是否能粘贴，都先完成复制——这是「已复制，切回目标后粘贴」的前提
   const plainText = Boolean(options.plainText);
+  const probeWarm = intent !== 'copy-only' ? foregroundProbe.start().catch(() => {}) : null;
   try {
     // 图片条目要复制位图本身（底部剪贴板条选历史图片时就是这条路）；
     // 之前固定 writeClipboardText，会把图片粘成文件路径文本。
@@ -2069,9 +2248,7 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
         await writeClipboardText(clean, { beforeWrite });
       }
     } else if (item?.kind === 'image') {
-      if(!item.filePath||!fs.existsSync(item.filePath))throw Error('原图片不存在或已被清理');
-      const image = nativeImage.createFromPath(item.filePath);
-      if (image.isEmpty()) throw new Error('图片读取失败');
+      const image = await loadClipboardNativeImage(item.filePath);
       await writeClipboardImage(image, { beforeWrite });
     } else if ((bar || options.fileClipboardWindow) && item?.kind === 'files') {
       const files = [...new Set(String(item.text || item.filePath || '').split(/\r?\n/).filter(Boolean))];
@@ -2089,9 +2266,16 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
 
   if ((bar || options.fileClipboardWindow) && intent === 'copy-only') return { copied: true, canPaste: false, message: '已复制' };
   if (!barIsCurrent()) return { copied: true, canPaste: false, message: '已复制，请按 Ctrl+V 粘贴' };
-  let current = await queryForeground();
-  // 提交时前台通常是自己的浮层，校验原目标实例，而不是拿浮层与目标比较。
-  if (current && Number(current.pid) === process.pid && target) current = await foregroundProbe.query(target.hwnd);
+  if (probeWarm) await probeWarm;
+  const fastForeground = panelNative.foreground();
+  let current = null;
+  if (fastForeground && Number(fastForeground.pid) === process.pid && target) {
+    // 提交时前台是随序自己的浮层：省去一次多余的 foreground 查询，直接校验原目标窗口。
+    current = await foregroundProbe.query(target.hwnd);
+  } else {
+    current = await queryForeground();
+    if (current && Number(current.pid) === process.pid && target) current = await foregroundProbe.query(target.hwnd);
+  }
   const decision = decideCommit({ target, current, intent,
     pasteAfterCopy: options.clipboardBar || options.explicitPaste || Boolean(settings.pasteAfterCopy) });
 
@@ -3561,7 +3745,7 @@ function registerIpc() {
       }
       quickCustomPosition = { x: clamped.x, y: clamped.y };
     }
-    if (win.isVisible() && !win.isFocused() && !panelBindingPickerOpen && !win.webContents.isDevToolsOpened()) {
+    if (win.isVisible() && !win.isFocused() && !altPeekOpened && !panelBindingPickerOpen && !win.webContents.isDevToolsOpened()) {
       hideQuickPanel();
     }
   });

@@ -250,6 +250,8 @@ async function boot() {
   const form = $('#note-ledger-form');
   $('#note-ledger').addEventListener('click', () => { form.reset(); ledger.showModal(); });
   $('#note-ledger-cancel').addEventListener('click', () => ledger.close());
+  $('#note-ledger-close')?.addEventListener('click', () => ledger.close());
+  ledger.addEventListener('click', (event) => { if (event.target === ledger) ledger.close(); });
   form.addEventListener('submit', event => {
     event.preventDefault();
     const fields = new FormData(form);

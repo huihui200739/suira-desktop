@@ -260,6 +260,86 @@
     return item;
   }
 
+  const RESIZABLE_BOX_TYPES = ['rect', 'ellipse', 'spotlight', 'mosaic', 'blur'];
+
+  function annotationHandles(item, measureFn = null) {
+    if (!item) return [];
+    if (item.type === 'arrow' && item.from && item.to) {
+      return [
+        { id: 'from', x: item.from.x, y: item.from.y, cursor: 'grab' },
+        { id: 'to', x: item.to.x, y: item.to.y, cursor: 'grab' }
+      ];
+    }
+    if (!RESIZABLE_BOX_TYPES.includes(item.type)) return [];
+    const b = annotationBounds(item, measureFn);
+    if (!b) return [];
+    const cx = b.x + b.w / 2;
+    const cy = b.y + b.h / 2;
+    const list = [
+      { id: 'nw', x: b.x, y: b.y, cursor: 'nwse-resize' },
+      { id: 'ne', x: b.x + b.w, y: b.y, cursor: 'nesw-resize' },
+      { id: 'se', x: b.x + b.w, y: b.y + b.h, cursor: 'nwse-resize' },
+      { id: 'sw', x: b.x, y: b.y + b.h, cursor: 'nesw-resize' }
+    ];
+    if (b.w >= 48) {
+      list.push(
+        { id: 'n', x: cx, y: b.y, cursor: 'ns-resize' },
+        { id: 's', x: cx, y: b.y + b.h, cursor: 'ns-resize' }
+      );
+    }
+    if (b.h >= 48) {
+      list.push(
+        { id: 'e', x: b.x + b.w, y: cy, cursor: 'ew-resize' },
+        { id: 'w', x: b.x, y: cy, cursor: 'ew-resize' }
+      );
+    }
+    return list;
+  }
+
+  function hitTestAnnotationHandle(item, p, radius = 7, measureFn = null) {
+    if (!item || !p) return null;
+    const handles = annotationHandles(item, measureFn);
+    let best = null;
+    let bestDist = radius;
+    for (const h of handles) {
+      const d = Math.hypot(p.x - h.x, p.y - h.y);
+      if (d <= bestDist) {
+        best = h;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  function resizeAnnotation(item, handleId, p, originBounds) {
+    if (!item || !handleId || !p) return item;
+    if (item.type === 'arrow') {
+      if (handleId === 'from') item.from = { x: p.x, y: p.y };
+      else if (handleId === 'to') item.to = { x: p.x, y: p.y };
+      return item;
+    }
+    if (!RESIZABLE_BOX_TYPES.includes(item.type)) return item;
+    const o = originBounds || annotationBounds(item);
+    if (!o) return item;
+    let left = o.x;
+    let top = o.y;
+    let right = o.x + o.w;
+    let bottom = o.y + o.h;
+    if (handleId.includes('w')) left = p.x;
+    if (handleId.includes('e')) right = p.x;
+    if (handleId.includes('n')) top = p.y;
+    if (handleId.includes('s')) bottom = p.y;
+    const minX = Math.min(left, right);
+    const maxX = Math.max(left, right);
+    const minY = Math.min(top, bottom);
+    const maxY = Math.max(top, bottom);
+    item.x = minX;
+    item.y = minY;
+    item.w = Math.max(4, maxX - minX);
+    item.h = Math.max(4, maxY - minY);
+    return item;
+  }
+
   const BEAUTIFY_PRESETS = [
     { id: 'aurora', label: '晨雾极光', start: 'beautify-1-a', end: 'beautify-1-b', angle: 135 },
     { id: 'sunset', label: '暖霞橘粉', start: 'beautify-2-a', end: 'beautify-2-b', angle: 135 },
@@ -328,6 +408,9 @@
     hitTestAnnotations,
     cloneAnnotation,
     translateAnnotation,
+    annotationHandles,
+    hitTestAnnotationHandle,
+    resizeAnnotation,
     BEAUTIFY_PRESETS,
     computeBeautifyLayout
   };

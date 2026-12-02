@@ -299,6 +299,21 @@
     }
   });
 
-  api?.onShown?.(() => loadCurrent());
-  loadCurrent();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) $('preview-image').removeAttribute('src');
+  });
+
+  let receivedShown = false;
+  api?.onShown?.((data) => {
+    receivedShown = true;
+    if (data?.ok) {
+      loadSeq++;
+      render(data);
+    } else {
+      loadCurrent();
+    }
+  });
+  setTimeout(() => {
+    if (!receivedShown && !current) loadCurrent();
+  }, 60);
 })();

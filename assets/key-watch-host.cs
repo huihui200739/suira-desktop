@@ -107,7 +107,7 @@ public static class KeyWatchHost
             else if (excludedDown)
             {
                 tainted = true;
-                if (held) { Console.WriteLine("UP"); Console.Out.Flush(); held = false; }
+                if (held) { Console.WriteLine("UP TAINT"); Console.Out.Flush(); held = false; }
             }
             else if (!tainted)
             {

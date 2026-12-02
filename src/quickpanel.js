@@ -245,7 +245,7 @@ function renderHotkeyStatusChip() {
     return;
   }
   chip.classList.add('is-ready');
-  chip.textContent = state.altHoldPeek ? 'Alt+键位全局就绪 · 长按 Alt 备忘' : 'Alt+键位全局就绪';
+  chip.textContent = state.altHoldPeek ? 'Alt 单按唤出 · 长按预览' : 'Alt+键位全局就绪';
   chip.dataset.status = 'ready';
   chip.title = '查看或管理全局快捷键设置';
 }

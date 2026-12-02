@@ -72,7 +72,8 @@ check('移动长截图后 Alt+旧键释放，Alt+新键生效；专用唤起键�
   const moved=movePanelBinding({},'G','Q').bindings;
   const bindings=panelGlobalBindings({...moved,S:{type:'file',target:'C:\\demo.txt'},E:{type:'url',target:'https://example.com'},H:{type:'folder',target:'C:\\Demo'}},DEFAULT_BINDINGS);
   assert.equal(bindings['panelKey:G'],'');assert.equal(bindings['panelKey:Q'],'Alt+Q');
-  assert.equal(bindings.quick,'Alt+S');assert.equal(bindings.panelCycle,'Alt+E');assert.equal(bindings.pinnedToggle,'Alt+H');assert.equal(bindings['panelKey:S'],'');
+  assert.equal(bindings.quick,'Alt+F1');assert.equal(bindings.panelCycle,'Alt+F9');assert.equal(bindings.pinnedToggle,'Alt+H');
+  assert.equal(bindings['panelKey:S'],'Alt+S');assert.equal(bindings['panelKey:E'],'Alt+E');assert.equal(bindings['panelKey:H'],'');
 });
 check('全局键回调执行当前绑定；新键被抢占/磁盘失败时恢复全部原注册',()=>{
   const callbacks=Object.fromEntries([...Object.keys(DEFAULT_BINDINGS),'legacy',...KEY_ROWS.flat().map(panelShortcutName)].map(name=>[name,()=>name]));
@@ -103,8 +104,8 @@ check('新组合键被占用时恢复旧注册，不更新任何绑定',()=>{
   blocked.clear();
 });
 check('与唤起等其他组合键撞键会整批拒绝',()=>{
-  assert.equal(manager.rebindMany({capture:'Alt+S'}).ok,false);
-  assert.equal(manager.snapshot().bindings.quick,'Alt+S');
+  assert.equal(manager.rebindMany({capture:'Alt+F1'}).ok,false);
+  assert.equal(manager.snapshot().bindings.quick,'Alt+F1');
 });
 check('磁盘失败时恢复快照；原键被外部抢占时状态如实报告失败',()=>{
   const before=manager.snapshot();

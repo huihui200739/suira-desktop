@@ -930,23 +930,30 @@ const check = (name, cond, detail) => {
         const newTypes=state.annotations.map(a=>a.type);
         const toolsCreated=['highlighter','ellipse','blur','spotlight'].every(t=>newTypes.includes(t));
 
-        // 3. Secondary editing: draw a rect, switch to select, click its border to select, drag to move, recolor, Delete only selected, Ctrl+Z restores
+        // 3. Secondary editing: draw a rect (auto-selected with handles), resize via se handle right away, then move via top border, recolor, Delete only selected, Ctrl+Z restores
         press('r'); drag(100,230,200,300,86);
         await pause();
         const rectItem=state.annotations.find(a=>a.type==='rect');
+        const origW=rectItem.w;
+        // Drag se handle (200,300) -> (224,316) directly in rect mode without switching tools
+        rootEl.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:200,clientY:300,bubbles:true,pointerId:85}));
+        rootEl.dispatchEvent(new PointerEvent('pointermove',{clientX:224,clientY:316,bubbles:true,pointerId:85}));
+        rootEl.dispatchEvent(new PointerEvent('pointerup',{clientX:224,clientY:316,bubbles:true,pointerId:85}));
+        await pause();
+        const resizedByHandle=state.selectedAnnotationId===rectItem.id&&Math.round(rectItem.w-origW)===24&&Math.round(rectItem.h-70)===16;
         const origX=rectItem.x;
         press('a');
-        // Click & drag on rect top border (y=230, x=150)
-        rootEl.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:150,clientY:230,bubbles:true,pointerId:87}));
-        rootEl.dispatchEvent(new PointerEvent('pointermove',{clientX:180,clientY:250,bubbles:true,pointerId:87}));
-        rootEl.dispatchEvent(new PointerEvent('pointerup',{clientX:180,clientY:250,bubbles:true,pointerId:87}));
+        // Click & drag on rect top border away from mid-edge resize handle (y=230, x=125)
+        rootEl.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:125,clientY:230,bubbles:true,pointerId:87}));
+        rootEl.dispatchEvent(new PointerEvent('pointermove',{clientX:155,clientY:250,bubbles:true,pointerId:87}));
+        rootEl.dispatchEvent(new PointerEvent('pointerup',{clientX:155,clientY:250,bubbles:true,pointerId:87}));
         await pause();
         const selectedAndMoved=state.selectedAnnotationId===rectItem.id&&Math.round(rectItem.x-origX)===30;
         // 1px micro-move + Ctrl+Z must undo the 1px move, NOT delete the rect
         const xBeforeMicro=rectItem.x;
-        rootEl.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:180,clientY:250,bubbles:true,pointerId:87}));
-        rootEl.dispatchEvent(new PointerEvent('pointermove',{clientX:181,clientY:250,bubbles:true,pointerId:87}));
-        rootEl.dispatchEvent(new PointerEvent('pointerup',{clientX:181,clientY:250,bubbles:true,pointerId:87}));
+        rootEl.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:155,clientY:250,bubbles:true,pointerId:87}));
+        rootEl.dispatchEvent(new PointerEvent('pointermove',{clientX:156,clientY:250,bubbles:true,pointerId:87}));
+        rootEl.dispatchEvent(new PointerEvent('pointerup',{clientX:156,clientY:250,bubbles:true,pointerId:87}));
         await pause();
         press('z',{ctrlKey:true});
         await pause();
@@ -989,7 +996,7 @@ const check = (name, cond, detail) => {
         press('Escape');
         const beautifyClosed=document.getElementById('beautify-popover').hidden;
 
-        return {snapChild,snapWindow,dragBackNoSnap,snapClicked,toolsCreated,selectedAndMoved,microMoveUndoKeepsRect,recolored,deletedOnlyOne,undoRestored,textOpened,textEdited,beautifyOpened,beautifySized,beautifyClosed};
+        return {snapChild,snapWindow,dragBackNoSnap,snapClicked,toolsCreated,resizedByHandle,selectedAndMoved,microMoveUndoKeepsRect,recolored,deletedOnlyOne,undoRestored,textOpened,textEdited,beautifyOpened,beautifySized,beautifyClosed};
       } finally { window.suira.capture.getData=origGetData; }
     })()`);
     for (const [k, ok] of Object.entries(stage1)) check('阶段 1 ' + k, ok, JSON.stringify(stage1));

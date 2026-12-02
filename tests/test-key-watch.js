@@ -427,14 +427,15 @@ function runSelfTestRaw() {
     await feed(calls[0].child, 'UP\nUP\n');
     assert.strictEqual(ups, 1);
   });
-  await t('完整边沿序列 DOWN/UP/DOWN 回调次数正确', async () => {
+  await t('完整边沿序列 DOWN/UP/DOWN 回调次数正确，且区分 UP 与 UP TAINT', async () => {
     const { calls, spawnImpl } = makeSpawner();
     let downs = 0;
-    let ups = 0;
-    const probe = new KeyWatchProbe({ accelerator: 'Control+Alt+Space', spawnImpl, onDown: () => downs++, onUp: () => ups++ });
+    const upEvents = [];
+    const probe = new KeyWatchProbe({ accelerator: 'Control+Alt+Space', spawnImpl, onDown: () => downs++, onUp: (info) => upEvents.push(info) });
     await startFake(probe, calls);
-    await feed(calls[0].child, 'DOWN\nUP\nDOWN\n');
-    assert.deepStrictEqual([downs, ups], [2, 1]);
+    await feed(calls[0].child, 'DOWN\nUP\nDOWN\nUP TAINT\n');
+    assert.strictEqual(downs, 2);
+    assert.deepStrictEqual(upEvents, [{ tainted: false }, { tainted: true }]);
   });
   await t('未知行（PowerShell 欢迎信息、空行）被忽略', async () => {
     const { calls, spawnImpl } = makeSpawner();

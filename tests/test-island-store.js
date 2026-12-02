@@ -50,7 +50,8 @@ const shelfItem = (id, filePath, extra = {}) => ({
   });
   t('设置里带有快捷键项（两键组合默认值）', () => {
     const settings = store.getSettings();
-    assert.strictEqual(settings.shortcutPanelCycle, 'Alt+E');
+    assert.strictEqual(settings.shortcutQuick, 'Alt+F1');
+    assert.strictEqual(settings.shortcutPanelCycle, 'Alt+F9');
     assert.strictEqual(settings.shortcutPinnedToggle, 'Alt+H');
     assert.strictEqual(settings.shortcutMomentary, '', '按住型默认不绑定');
   });

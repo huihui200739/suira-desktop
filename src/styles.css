@@ -152,7 +152,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 /* ---------- pages ---------- */
 
-.main-scroll { min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 26px 30px 40px; }
+.main-scroll { min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 26px 30px 40px; }
 .page { display: none; }
 .page.is-active {
   display: block;
@@ -1410,33 +1410,19 @@ body { background:transparent; }
 }
 .recipe-builder-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 1fr;
+  gap: 16px;
   align-items: start;
-}
-@media (max-width: 860px) {
-  .recipe-builder-grid { grid-template-columns: 1fr; }
 }
 .recipe-pipeline {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-left: 4px;
-}
-.recipe-step {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--paper-soft);
 }
 .recipe-step-num {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
   display: grid;
   place-items: center;
