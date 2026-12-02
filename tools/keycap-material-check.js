@@ -98,7 +98,7 @@ async function checkKeycapMaterial({send,evaluate}) {
   assert.equal(await ev('document.querySelectorAll(".is-key-near,.is-key-hover,.is-key-sheen").length'),0);
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'no-preference'}]});
   await ev('document.getElementById("toolbox").click();true');
-  assert.equal(await ev('document.querySelectorAll("#tool-grid .suira-art").length'),16);
+  assert.equal(await ev('document.querySelectorAll("#tool-grid .suira-art").length'),require('../lib/keybindings').TOOLBOX_TOOLS.length);
   assert.equal(await ev('document.querySelectorAll(".is-key-hover,.is-key-pressed").length'),0);
   await ev('document.getElementById("mode-actions").click();true');
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:8,y:8});

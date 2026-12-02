@@ -27,7 +27,8 @@
     url: 'blue',
     file: 'blue',
     app: 'iris',
-    voice: 'blue'
+    voice: 'blue',
+    recorder: 'orange'
   };
 
   const kinds = {
@@ -54,7 +55,8 @@
     folder: 'folder-object',
     file: 'file-object',
     url: 'web-object',
-    app: 'app-object'
+    app: 'app-object',
+    recorder: 'recorder-object'
   };
 
   function glyph(id, u) {
@@ -67,6 +69,13 @@
           `<rect class="art-rim-hi" x="15.5" y="16.5" width="17" height="15" rx="4" fill="${gh}"/>` +
           '<circle class="art-ink" cx="24" cy="24" r="3.4"/>' +
           '<circle class="art-aperture-core" cx="24" cy="24" r="1.4"/>'
+        );
+
+      case 'recorder':
+        return (
+          `<rect class="art-rim-hi" x="10.5" y="15" width="19.5" height="18" rx="5" fill="${gh}"/>` +
+          `<path class="art-rim-soft" fill="${gl}" d="M31 20.5l6.5-4.2a1.4 1.4 0 0 1 2.2 1.2v13a1.4 1.4 0 0 1-2.2 1.2L31 27.5z"/>` +
+          '<circle class="art-ink" cx="20.2" cy="24" r="3.6"/>'
         );
 
       case 'long-capture':

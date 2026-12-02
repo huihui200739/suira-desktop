@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('pinApi', {
   saveImageData: (dataUrl) => ipcRenderer.invoke('pin:save-data', { dataUrl }),
   readClipboardImage: () => ipcRenderer.invoke('pin:clipboard-image'),
   toggleTop: () => ipcRenderer.invoke('pin:top'),
+  beginDrag: () => ipcRenderer.sendSync('pin:begin-drag'),
   move: point => ipcRenderer.send('pin:move', point),
   resize: (width, height) => ipcRenderer.send('pin:resize', { width, height }),
   setOpacity: (value) => ipcRenderer.send('pin:opacity', value),

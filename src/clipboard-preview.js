@@ -142,15 +142,35 @@
     $('preview-empty').hidden = false;
     $('preview-zoom-group').hidden = kind === 'files';
 
+    const imgEl = $('preview-image');
+    const imgWrapEl = $('preview-image-wrap');
+    imgEl.style.width = '';
+    imgEl.style.height = '';
+    imgWrapEl.classList.remove('is-zoomed', 'is-dragging');
+    imgWrapEl.scrollTo(0, 0);
     if (kind === 'image') {
       const src = imageDataUrl || item.thumbnail || '';
       if (src) {
-        $('preview-image').src = src;
+        const expectedId = item.id;
+        imgEl.onerror = () => {
+          if (current?.item?.id !== expectedId) return;
+          if (item.thumbnail && imgEl.src !== item.thumbnail) {
+            imgEl.src = item.thumbnail;
+          } else {
+            imgWrapEl.hidden = true;
+            $('preview-empty').textContent = '原图片无法读取或已被移动';
+            $('preview-empty').hidden = false;
+          }
+        };
+        imgEl.removeAttribute('src');
+        imgEl.src = src;
         $('preview-empty').hidden = true;
       } else {
-        $('preview-image-wrap').hidden = true;
+        imgEl.removeAttribute('src');
+        imgWrapEl.hidden = true;
       }
     } else if (kind === 'files') {
+      imgEl.removeAttribute('src');
       const ul = $('preview-files');
       ul.replaceChildren();
       const lines = String(item.text || item.filePath || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);

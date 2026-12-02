@@ -1568,6 +1568,31 @@ body { background:transparent; }
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
+.setting-accordion { width: 100%; }
+.setting-accordion-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.setting-accordion-head::-webkit-details-marker { display: none; }
+.setting-accordion-head > span:first-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.setting-accordion-head b { font-size: var(--text-3); color: var(--ink); font-weight: 600; }
+.setting-accordion-head small { font-size: var(--text-1); color: var(--ink-muted); font-weight: 400; }
+.setting-accordion-arrow {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+  color: var(--ink-soft);
+  font-size: var(--text-1);
+}
+.setting-accordion[open] .setting-accordion-arrow { color: var(--ink); border-color: var(--line-strong); }
+.setting-accordion-body { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+
 .setting-title-row {
   flex-direction: row;
   align-items: center;

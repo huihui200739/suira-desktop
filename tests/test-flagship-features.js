@@ -547,13 +547,68 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.equal(appIndex.isNoiseShortcut('Visual Studio Code'), false);
 
     const keycapCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'keycap-material.css'), 'utf8');
-    assert.ok(!keycapCss.includes('opacity:.28'), 'empty key face should not dim key-letter via whole-face opacity');
-    assert.ok(keycapCss.includes('.is-alt-reveal') && keycapCss.includes('border:1px dashed'));
+    assert.ok(!keycapCss.includes('.panel .key .key-face { position: relative; }'), 'key-face must keep absolute bevel positioning');
+    assert.ok(keycapCss.includes('.is-alt-reveal') && keycapCss.includes('border:1px solid var(--line)'));
     const stageJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'stage-tools.js'), 'utf8');
     assert.ok(stageJs.includes('row.draggable') && stageJs.includes('recipe-connector') && stageJs.includes('is-drop-active'));
     const voiceCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'voice-input.css'), 'utf8');
     assert.ok(voiceCss.includes('.voice-capsule') && voiceCss.includes('.is-fading-out'));
     assert.ok(voiceCss.includes('.dictation[data-phase="transcribing"] .voice-capsule-ring'), 'capsule spin must only run in transcribing phase');
+  });
+
+  await test('用户实测体验修复回归：任务匣无大框、悬浮板原版亮色、剪贴板队列/失焦/预览、主窗防闪烁、录屏内置、钉图原生拖拽、浮引岛升级与框图多框圆点', () => {
+    const mistCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'workspace-mist.css'), 'utf8');
+    assert.ok(mistCss.includes('#page-shelf .task-detail .shelf-card') && mistCss.includes('border: 0;'));
+    const qpCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.css'), 'utf8');
+    assert.ok(qpCss.includes('@layer overrides {') && qpCss.includes('--selection-fill:var(--panel-seg-active)'));
+    const qpHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.html'), 'utf8');
+    assert.ok(qpHtml.includes('<span>工具箱</span>'));
+    const kb = require('../lib/keybindings');
+    assert.ok(kb.PANEL_ACTIONS.recorder && kb.PANEL_ACTIONS.recorder.implemented);
+    assert.ok(kb.TOOLBOX_TOOLS.some(t => t.id === 'recorder'));
+    const nativeJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'panel-native.js'), 'utf8');
+    assert.ok(nativeJs.includes('beginNativeDrag') && nativeJs.includes('0x00A1'));
+    const pinJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'pin.js'), 'utf8');
+    assert.ok(pinJs.includes('api.beginDrag'));
+    const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    assert.ok(mainJs.includes('mainWindow.__wasMaximized') && mainJs.includes('mainWindow.__requestedShow'));
+    assert.ok(mainJs.includes('island:start-drag-all') && mainJs.includes('island:pick-files') && mainJs.includes('island:set-pinned'));
+    assert.ok(mainJs.includes('islandPickingFiles') && mainJs.includes('const blurSession = clipboardPreviewSession;'));
+    const overlayJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay.js'), 'utf8');
+    assert.ok(overlayJs.includes('findAnyAnnotationHandle') && overlayJs.includes("themePaint('accent-deep')"));
+    assert.ok(overlayJs.includes('handleOffset:') && overlayJs.includes('if (!state.drawing.moved && dist < 2) return;'));
+    const barJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'clipboardbar.js'), 'utf8');
+    assert.ok(!barJs.includes('renderCards('), 'clipboardbar.js must call render(), not undefined renderCards()');
+    assert.ok(barJs.includes('prevStack && nextStack'));
+    const barHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'clipboardbar.html'), 'utf8');
+    assert.ok(barHtml.includes('id="bar-stack-clear"'));
+    const prevCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'clipboard-preview.css'), 'utf8');
+    assert.ok(prevCss.includes('width: 100%; height: 100%; min-width: 0; min-height: 0;'));
+
+    // Behavioral check: OverlayTools 28px midpoint handles & multi-box hit testing
+    const OverlayTools = require('../src/overlay-annotations');
+    const smallRect = { id: 'r1', type: 'rect', x: 10, y: 10, w: 32, h: 32 };
+    const handles = OverlayTools.annotationHandles(smallRect);
+    assert.equal(handles.length, 8, '32x32 rect must expose all 4 corners + 4 mid-edge handles');
+    assert.equal(OverlayTools.hitTestAnnotationHandle(smallRect, { x: 26, y: 10 }, 9)?.id, 'n');
+    const twoBoxes = [
+      { id: 'b1', type: 'rect', x: 20, y: 20, w: 80, h: 60 },
+      { id: 'b2', type: 'rect', x: 200, y: 20, w: 80, h: 60 }
+    ];
+    assert.equal(OverlayTools.hitTestAnnotations(twoBoxes, { x: 20, y: 50 }, 10)?.id, 'b1');
+    assert.equal(OverlayTools.hitTestAnnotations(twoBoxes, { x: 280, y: 50 }, 10)?.id, 'b2');
+
+    // Behavioral check: PasteStack enqueue, pop, stale prune, and clear
+    const { PasteStack } = require('../src/smart-paste');
+    const stack = new PasteStack(10);
+    stack.toggle({ id: 'a' });
+    stack.toggle({ id: 'b' });
+    assert.equal(stack.size, 2);
+    assert.equal(stack.peek().id, 'a');
+    stack.remove('a');
+    assert.equal(stack.peek().id, 'b');
+    stack.clear();
+    assert.equal(stack.size, 0);
   });
 
   await test('R1/R2 专项回归：色值 RGB/HSL、URL 净化、线性复杂度语言检测、采样率 FFT 映射与主链路契约', () => {

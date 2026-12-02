@@ -7,29 +7,12 @@
 .panel .key { perspective:650px; isolation:isolate; --key-lift:2.8px; }
 .panel .key.is-unbound { --key-lift:1.2px; }
 .liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-card { background:transparent;box-shadow:none; }
-.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-face {
-  inset:0;
-  border:1px dashed color-mix(in srgb,var(--line-strong) 34%,transparent);
-  background:color-mix(in srgb,var(--floating-key) 10%,transparent);
-  box-shadow:inset 0 1px 2px color-mix(in srgb,var(--cap-shadow) 14%,transparent);
-  transition:border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out);
-}
-.liquid-ui .panel[data-presentation]:is(.is-alt-reveal,.is-key-dragging,.is-binding-open,[data-peek="true"]) .key:is(.is-unbound,.is-unimplemented) .key-face {
-  border-style:solid;
-  border-color:var(--line);
-  background:color-mix(in srgb,var(--floating-key) 56%,transparent);
-  box-shadow:inset 0 1px 0.5px color-mix(in srgb,var(--cap-edge) 70%,transparent);
-}
-.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented):is(:hover,:focus-visible) .key-face {
-  border-style:solid;
-  border-color:var(--line-strong);
-  background:var(--floating-key);
-  box-shadow:inset 0 1px 0.5px var(--cap-edge),0 2px 8px color-mix(in srgb,var(--cap-shadow) 42%,transparent);
-}
+.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-face { inset:0;border:1px solid var(--line);background:color-mix(in srgb,var(--floating-key) 76%,transparent);box-shadow:inset 0 1px 2px var(--cap-shadow);opacity:.78;transition:opacity var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out); }
+.liquid-ui .panel[data-presentation]:is(.is-alt-reveal,.is-key-dragging,.is-binding-open,[data-peek="true"]) .key:is(.is-unbound,.is-unimplemented) .key-face { opacity:.94;border-color:var(--line-strong);background:color-mix(in srgb,var(--floating-key) 88%,transparent); }
+.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented):is(:hover,:focus-visible) .key-face { opacity:1;border-color:var(--line-strong);background:var(--floating-key); }
 .liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-contact { opacity:0; }
-.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-letter { color:var(--ink-muted);opacity:.78;transition:color var(--dur-fast) var(--ease-out),opacity var(--dur-fast) var(--ease-out); }
-.liquid-ui .panel[data-presentation]:is(.is-alt-reveal,.is-key-dragging,.is-binding-open,[data-peek="true"]) .key:is(.is-unbound,.is-unimplemented) .key-letter { color:var(--ink-soft);opacity:.92; }
-.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented):is(:hover,:focus-visible) .key-letter { color:var(--ink);opacity:1; }
+.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-letter { color:var(--ink-muted);transition:color var(--dur-fast) var(--ease-out); }
+.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented):is(:hover,:focus-visible) .key-letter { color:var(--ink); }
 .panel[data-presentation] .key .key-badge { opacity:0;transition:opacity var(--dur-fast) var(--ease-out); }
 .panel[data-presentation] .key.is-bound .key-badge { opacity:.72; }
 .panel[data-presentation] .key:is(:hover,:focus-visible) .key-badge { opacity:1; }
@@ -105,7 +88,6 @@
 }
 .panel .key.is-key-pressed .key-contact { opacity:.15; transform:none; }
 /* Fluent 跨键帽光源跟随（Hover Proximity Glow）与 120ms 击键微涟漪回弹 */
-.panel .key .key-face { position: relative; }
 .panel .key.is-key-prox .key-face::after {
   content: '';
   position: absolute;

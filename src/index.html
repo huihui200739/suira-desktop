@@ -167,10 +167,18 @@
               <div class="setting-row"><span><b>工作台窗口</b><small>恢复默认尺寸并居中</small></span><button class="quiet-btn" id="reset-window-size" type="button">恢复默认大小</button></div>
               <div class="setting-row"><span><b>键位与快捷键</b><small>查看并排查冲突键位</small></span><button class="quiet-btn" id="setup-shortcuts" type="button"><span data-icon="keyboard" aria-hidden="true"></span><span>检查与配置快捷键</span></button></div>
             </section>
-            <section class="setting-card" id="recipe-settings"><div class="setting-title setting-title-row"><b>可视化组合动作（积木流）</b><details class="setting-help-inline"><summary title="查看积木流说明" aria-label="查看积木流说明">?</summary><p class="selection-settings-copy">像搭积木一样串联 1–12 步处理，拖拽左侧手柄调整顺序，下方沙盒实时试跑；保存后可绑定到面板任意键帽。</p></details></div><div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">JSON 美化</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div><div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加积木步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务匣</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存组合动作</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>实时试跑沙盒</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">立即试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="4" placeholder="粘贴一段样例文字（如 JSON、乱序链接或繁体文本）测试当前积木流…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「立即试跑」查看每一步实时输出</pre></div></div></section>
-            <section class="setting-card"><div class="setting-title setting-title-row"><b>搜索命令</b><details class="setting-help-inline"><summary title="查看搜索命令语法" aria-label="查看搜索命令语法">?</summary><p class="selection-settings-copy">输入 2*(3+4) 计算；10 cm to m 换算单位；fy hello 打开翻译。计算结果按 Enter 复制，翻译在 Enter 后发送。</p></details></div><label class="setting-row"><span><b>联网查询汇率</b><small>输入 100 USD to CNY 按回车查日参考汇率</small></span><input id="setting-currency" type="checkbox"></label><p id="currency-status" role="status"></p></section>
+            <section class="setting-card" id="recipe-settings">
+              <details class="setting-accordion">
+                <summary class="setting-accordion-head"><span><b>多步骤组合动作</b><small>把“提字 → 整理 → 复制”等常用流程串成一键动作（可绑到面板空键）</small></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
+                <div class="setting-accordion-body">
+                  <div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">格式整理</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div>
+                  <div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务匣</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>试跑预览</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="3" placeholder="粘贴一段示例文字测试效果…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「试跑」查看输出</pre></div></div>
+                </div>
+              </details>
+            </section>
+            <section class="setting-card"><div class="setting-title"><b>搜索快捷计算与汇率</b><span>在随手面板搜索栏可直接算术、换算单位或查汇率</span></div><label class="setting-row"><span><b>允许联网查汇率</b><small>例如输入 100 USD to CNY 按回车查询</small></span><input id="setting-currency" type="checkbox"></label><p id="currency-status" role="status"></p></section>
             <section class="setting-card" id="lan-transfer-card">
-              <div class="setting-title setting-title-row"><b>局域网扫码随手传（手机 ↔ 电脑）</b><details class="setting-help-inline"><summary title="查看局域网互传隐私说明" aria-label="查看局域网互传隐私说明">?</summary><p class="selection-settings-copy">纯局域网临时端点 + 随机令牌，无需手机 App、不走外网服务器。手机扫码即发文字到剪贴板、传照片进浮引岛。</p></details><button id="lan-toggle-btn" class="primary-btn" type="button">开启扫码互传</button></div>
+              <div class="setting-title setting-title-row"><span><b>手机扫码传文字/照片</b><small style="display:block;font-weight:400;color:var(--ink-muted)">同一 Wi-Fi 局域网直传，不经过外网</small></span><button id="lan-toggle-btn" class="primary-btn" type="button">开启扫码互传</button></div>
               <div id="lan-qr-wrap" class="lan-qr-wrap" hidden>
                 <img id="lan-qr-img" class="lan-qr-img" alt="局域网随手传二维码">
                 <div class="lan-qr-meta">
@@ -180,23 +188,27 @@
               </div>
             </section>
             <section class="setting-card" id="snippets-card">
-              <div class="setting-title"><b>快捷短语、窗口工作区与效率工具</b></div>
-              <label class="setting-row"><span><b>全局输入自动展开短语</b><small>任意输入框键入触发词（如 ;email）自动替换为展开内容，支持 {date} {clipboard} {cursor}</small></span><input id="setting-snippet-expander" type="checkbox"></label>
-              <div class="snippet-form">
-                <input id="snippet-trigger" class="text-input" placeholder="触发词，如 ;email 或 ;meeting" maxlength="40">
-                <textarea id="snippet-body" class="text-input" rows="2" placeholder="短语正文，支持 {date} {time} {clipboard} {uuid} {cursor}…"></textarea>
-                <div class="setting-actions"><button id="snippet-save-btn" class="primary-btn" type="button">保存短语</button><button id="script-run-btn" class="quiet-btn" type="button">运行本地脚本 (.ps1/.py/.js)</button><button id="recorder-open-btn" class="quiet-btn" type="button">打开轻量美化录屏</button></div>
-              </div>
-              <div id="snippet-list" class="snippet-list"></div>
-              <div class="workspace-layout-bar">
-                <span class="setting-hint">一键工作区布局与专注模式：</span>
-                <button type="button" class="quiet-btn" data-workspace-layout="ide-browser-60-40">60% IDE + 40% 浏览器</button>
-                <button type="button" class="quiet-btn" data-workspace-layout="split-50-50">50/50 并排</button>
-                <button type="button" class="quiet-btn" data-workspace-layout="triple-studio">三窗工作台</button>
-                <button type="button" class="quiet-btn" id="window-focus-mode-btn">专注模式（隐藏干扰窗）</button>
-              </div>
+              <details class="setting-accordion">
+                <summary class="setting-accordion-head"><span><b>常用短语自动补全与分屏（进阶）</b><small>打短词自动展开常用地址/邮箱，或一键整理桌面窗口</small></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
+                <div class="setting-accordion-body">
+                  <label class="setting-row"><span><b>开启全局短语展开</b><small>输入 ;email 等触发词自动替换成完整正文</small></span><input id="setting-snippet-expander" type="checkbox"></label>
+                  <div class="snippet-form">
+                    <input id="snippet-trigger" class="text-input" placeholder="触发词，例如 ;email" maxlength="40">
+                    <textarea id="snippet-body" class="text-input" rows="2" placeholder="展开后的正文内容…"></textarea>
+                    <div class="setting-actions"><button id="snippet-save-btn" class="primary-btn" type="button">保存短语</button><button id="script-run-btn" class="quiet-btn" type="button">运行本地脚本</button></div>
+                  </div>
+                  <div id="snippet-list" class="snippet-list"></div>
+                  <div class="workspace-layout-bar">
+                    <span class="setting-hint">一键排布桌面窗口：</span>
+                    <button type="button" class="quiet-btn" data-workspace-layout="ide-browser-60-40">60 / 40 左右分屏</button>
+                    <button type="button" class="quiet-btn" data-workspace-layout="split-50-50">50 / 50 并排</button>
+                    <button type="button" class="quiet-btn" data-workspace-layout="triple-studio">三窗排布</button>
+                    <button type="button" class="quiet-btn" id="window-focus-mode-btn">专注模式</button>
+                  </div>
+                </div>
+              </details>
             </section>
-            <section class="setting-card"><div class="setting-title"><b>最近取色</b><button id="color-refresh" class="quiet-btn" type="button">刷新</button></div><div id="color-history" class="color-history"></div><p id="color-status" role="status"></p></section>
+            <section class="setting-card"><div class="setting-title"><b>最近取色记录</b><button id="color-refresh" class="quiet-btn" type="button">刷新</button></div><div id="color-history" class="color-history"></div><p id="color-status" role="status"></p></section>
             <section class="setting-card" id="selection-settings"><div class="setting-title"><b>划词</b></div>
               <label class="setting-row"><span><b>唤起面板时读取选中文字</b><small>默认关闭。英文选区可按 T 翻译，结果就绪后按 Enter 粘回选区</small></span><input id="setting-selection" type="checkbox"></label>
               <details class="setting-disclosure">

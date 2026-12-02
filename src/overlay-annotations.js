@@ -281,13 +281,13 @@
       { id: 'se', x: b.x + b.w, y: b.y + b.h, cursor: 'nwse-resize' },
       { id: 'sw', x: b.x, y: b.y + b.h, cursor: 'nesw-resize' }
     ];
-    if (b.w >= 48) {
+    if (b.w >= 28) {
       list.push(
         { id: 'n', x: cx, y: b.y, cursor: 'ns-resize' },
         { id: 's', x: cx, y: b.y + b.h, cursor: 'ns-resize' }
       );
     }
-    if (b.h >= 48) {
+    if (b.h >= 28) {
       list.push(
         { id: 'e', x: b.x + b.w, y: cy, cursor: 'ew-resize' },
         { id: 'w', x: b.x, y: cy, cursor: 'ew-resize' }

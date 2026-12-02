@@ -183,7 +183,7 @@
   /* Cards shared by the five pages: solid surface, 1px border, one soft shadow. */
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.detail-card, .setting-card, .calendar-card,
       .agenda-card, .document-sidebar, .document-main, .calendar-stats > div,
-      .library-card, .shelf-card, .modal-card) {
+      .library-card, .modal-card) {
     background: var(--t3-card);
     border: 1px solid var(--t3-line);
     border-radius: 12px;
@@ -664,7 +664,15 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
   border-color: var(--t3-line);
 }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-detail .shelf-card {
-  border-bottom-color: var(--t3-strong-line);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--t3-strong-line);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px 0;
+}
+html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-detail .shelf-card:last-child {
+  border-bottom: 0;
 }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-content-heading { border-top-color: var(--t3-strong-line); }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .kind-tag { color: var(--t3-ink); background: var(--t3-wash); }

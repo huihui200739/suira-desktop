@@ -962,38 +962,53 @@ function drawSelectionIndicator(ctx) {
   const b = OverlayTools.annotationBounds(item, measureCanvasText);
   if (!b) return;
   const handles = OverlayTools.annotationHandles(item, measureCanvasText);
-  const ring = themePaint('overlay-select-ring');
+  const handleRing = themePaint('accent-deep') || themePaint('drawing-black');
   const handleFill = themePaint('drawing-white');
+  const shadowInk = themePaint('drawing-black');
   ctx.save();
-  ctx.strokeStyle = ring;
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([5, 4]);
+  // 只给无边框元素（文字/箭头/马赛克/模糊/椭圆）画外圈虚线；矩形框本身已有清晰实体边线，避免双层重影
   if (item.type === 'arrow' && item.from && item.to) {
+    ctx.strokeStyle = handleRing;
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(item.from.x, item.from.y);
     ctx.lineTo(item.to.x, item.to.y);
     ctx.stroke();
-  } else {
+    ctx.setLineDash([]);
+  } else if (item.type !== 'rect') {
     const pad = handles.length ? 0 : 4;
+    ctx.strokeStyle = handleRing;
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([4, 4]);
     ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+    ctx.setLineDash([]);
   }
-  ctx.setLineDash([]);
   if (handles.length) {
     for (const h of handles) {
+      ctx.save();
+      ctx.shadowColor = shadowInk;
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
       ctx.beginPath();
       ctx.arc(h.x, h.y, 4.5, 0, Math.PI * 2);
       ctx.fillStyle = handleFill;
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = ring;
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = 1.75;
+      ctx.strokeStyle = handleRing;
       ctx.stroke();
+      ctx.restore();
     }
   } else {
-    ctx.fillStyle = ring;
     for (const [cx, cy] of [[b.x - 4, b.y - 4], [b.x + b.w + 4, b.y - 4], [b.x - 4, b.y + b.h + 4], [b.x + b.w + 4, b.y + b.h + 4]]) {
       ctx.beginPath();
       ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = handleFill;
       ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = handleRing;
+      ctx.stroke();
     }
   }
   ctx.restore();
@@ -1857,6 +1872,7 @@ function startAnnotationResize(item, handle, p) {
     id: item.id,
     handle: handle.id,
     start: p,
+    handleOffset: { dx: handle.x - p.x, dy: handle.y - p.y },
     origin: OverlayTools.annotationBounds(item, measureCanvasText),
     moved: false,
     snapshot: { annotations: cloneAnnotations(), steps: state.steps }
@@ -1881,22 +1897,40 @@ function startAnnotationMove(item, p) {
   syncToolOptions();
 }
 
+function findAnyAnnotationHandle(p, radius = 9) {
+  if (!OverlayTools || !Array.isArray(state.annotations)) return null;
+  for (let i = state.annotations.length - 1; i >= 0; i -= 1) {
+    const ann = state.annotations[i];
+    const handle = OverlayTools.hitTestAnnotationHandle(ann, p, radius, measureCanvasText);
+    if (handle) return { item: ann, handle };
+  }
+  return null;
+}
+
 function tryInteractAnnotation(p, { allowUnselected = true } = {}) {
   if (!OverlayTools) return false;
   const sel = selectedAnnotation();
   if (sel) {
-    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 7, measureCanvasText);
+    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 9, measureCanvasText);
     if (handle) {
       startAnnotationResize(sel, handle, p);
       return true;
     }
-    if (OverlayTools.hitTestSingle(sel, p, 9, measureCanvasText)) {
-      startAnnotationMove(sel, p);
+  }
+  // 多个框/标注共存时，直接拖拽任意一个已有框的四角/四边中点即可立即选中并调节，不必先切换工具
+  if (allowUnselected) {
+    const anyHandle = findAnyAnnotationHandle(p, 9);
+    if (anyHandle) {
+      startAnnotationResize(anyHandle.item, anyHandle.handle, p);
       return true;
     }
   }
+  if (sel && OverlayTools.hitTestSingle(sel, p, 10, measureCanvasText)) {
+    startAnnotationMove(sel, p);
+    return true;
+  }
   if (!allowUnselected) return false;
-  const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 8, measureCanvasText);
+  const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 10, measureCanvasText);
   if (hit) {
     startAnnotationMove(hit, p);
     return true;
@@ -1908,13 +1942,17 @@ function updateAnnotationHoverCursor(p) {
   if (state.drawing || !hasSelection() || !OverlayTools) return;
   const sel = selectedAnnotation();
   if (sel) {
-    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 7, measureCanvasText);
+    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 9, measureCanvasText);
     if (handle) { root.style.cursor = handle.cursor || 'nwse-resize'; return; }
-    if (OverlayTools.hitTestSingle(sel, p, 9, measureCanvasText)) { root.style.cursor = 'move'; return; }
   }
-  const allowHoverAny = state.mode === 'select' || (state.mode === 'annotate' && !['pen', 'highlighter'].includes(state.tool));
+  const allowHoverAny = state.mode === 'select' || (state.mode === 'annotate' && !['pen', 'highlighter', 'text'].includes(state.tool));
   if (allowHoverAny) {
-    const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 8, measureCanvasText);
+    const anyHandle = findAnyAnnotationHandle(p, 9);
+    if (anyHandle) { root.style.cursor = anyHandle.handle.cursor || 'nwse-resize'; return; }
+  }
+  if (sel && OverlayTools.hitTestSingle(sel, p, 10, measureCanvasText)) { root.style.cursor = 'move'; return; }
+  if (allowHoverAny) {
+    const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 10, measureCanvasText);
     if (hit) { root.style.cursor = 'move'; return; }
   }
   if (root.style.cursor) root.style.cursor = '';
@@ -2088,10 +2126,11 @@ function updateAnnotationResize(p) {
   if (!state.drawing || state.drawing.type !== 'resize-annotation' || !OverlayTools) return;
   const item = state.annotations.find((entry) => entry.id === state.drawing.id);
   if (!item) return;
-  if (Math.hypot(p.x - state.drawing.start.x, p.y - state.drawing.start.y) >= 1) {
-    state.drawing.moved = true;
-  }
-  OverlayTools.resizeAnnotation(item, state.drawing.handle, p, state.drawing.origin);
+  const dist = Math.hypot(p.x - state.drawing.start.x, p.y - state.drawing.start.y);
+  if (!state.drawing.moved && dist < 2) return;
+  state.drawing.moved = true;
+  const off = state.drawing.handleOffset || { dx: 0, dy: 0 };
+  OverlayTools.resizeAnnotation(item, state.drawing.handle, { x: p.x + off.dx, y: p.y + off.dy }, state.drawing.origin);
   renderAnnotations();
 }
 

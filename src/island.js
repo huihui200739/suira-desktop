@@ -47,6 +47,7 @@
     items: [],
     policy: 'copy',
     mode: 'sleep',
+    pinned: false,
     maxItems: 24,
     loaded: false,
     canUndo: false,
@@ -142,6 +143,7 @@
     if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items)) return false;
     state.items = payload.items.map(normalizeItem).filter(Boolean);
     state.canUndo = Boolean(payload.canUndo);
+    if (typeof payload.pinned === 'boolean') state.pinned = payload.pinned;
     if (payload.policy === 'copy' || payload.policy === 'move') state.policy = payload.policy;
     const max = Number(payload.maxItems);
     if (Number.isFinite(max) && max > 0) state.maxItems = Math.floor(max);
@@ -246,10 +248,10 @@
   /** 指针离开后延迟回收：从胶囊挪到卡片、或拖放途经的空档都不该闪 */
   function scheduleRest(delay = REST_DELAY) {
     clearRestTimer();
-    if (state.dragDepth > 0 || state.receiving) return;
+    if (state.pinned || state.dragDepth > 0 || state.receiving) return;
     state.restTimer = window.setTimeout(() => {
       state.restTimer = 0;
-      if (state.hovering || state.draggingOut || state.dragDepth > 0 || state.receiving) return;
+      if (state.pinned || state.hovering || state.draggingOut || state.dragDepth > 0 || state.receiving) return;
       requestMode('sleep');
     }, delay);
   }
@@ -292,12 +294,15 @@
     const mark = kind === 'image' && thumb
       ? `<span class="file-mark is-thumb"><img class="file-thumb" src="${escapeHtml(thumb)}" alt="" draggable="false" decoding="async"></span>`
       : `<span class="file-mark">${GLYPHS[kind] || GLYPHS.file}</span>`;
-    const title = `${name}（${KIND_TEXT[kind]}），拖动可移除`;
+    const title = `${name}（${KIND_TEXT[kind]}）· 拖拽可拖出到其他应用，点击打开`;
     return `<div class="file-card" role="listitem" draggable="true" data-id="${escapeHtml(item.id)}" title="${escapeHtml(title)}">
       <button class="file-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="打开 ${escapeHtml(name)}">
-        ${mark}<span class="file-name">${escapeHtml(name)}</span>
+        ${mark}<span class="file-meta"><span class="file-name">${escapeHtml(name)}</span><span class="file-kind">${escapeHtml(KIND_TEXT[kind])}</span></span>
       </button>
-      <button class="file-remove" type="button" data-remove="${escapeHtml(item.id)}" aria-label="移除 ${escapeHtml(name)}" title="移除">×</button>
+      <span class="file-card-actions">
+        <button class="file-reveal" type="button" data-reveal="${escapeHtml(item.id)}" aria-label="定位 ${escapeHtml(name)}" title="在文件夹中显示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h7.5a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg></button>
+        <button class="file-remove" type="button" data-remove="${escapeHtml(item.id)}" aria-label="移除 ${escapeHtml(name)}" title="移除">×</button>
+      </span>
     </div>`;
   }
 
@@ -357,6 +362,17 @@
       button.disabled = offline;
     });
 
+    const pinBtn = $('#island-pin');
+    if (pinBtn) {
+      pinBtn.setAttribute('aria-pressed', String(Boolean(state.pinned)));
+      pinBtn.textContent = state.pinned ? '已固定' : '固定';
+      pinBtn.title = state.pinned ? '取消固定，离开后自动收起' : '固定展开：暂不自动收起';
+      pinBtn.disabled = offline;
+    }
+    const pickBtn = $('#pick-files');
+    if (pickBtn) pickBtn.disabled = offline;
+    const dragAllBtn = $('#drag-all');
+    if (dragAllBtn) dragAllBtn.disabled = offline || count === 0;
     const clear = $('#clear');
     clear.disabled = offline || count === 0;
     clear.title = count === 0 ? '暂存是空的' : '清空暂存';
@@ -641,6 +657,13 @@
     root.addEventListener('drop', onDrop);
 
     shelf.addEventListener('click', (event) => {
+      const reveal = closestFrom(event.target, '[data-reveal]');
+      if (reveal) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (state.api?.revealItem) state.api.revealItem(reveal.dataset.reveal).catch(() => {});
+        return;
+      }
       const remove = closestFrom(event.target, '[data-remove]');
       if (remove) {
         event.preventDefault();
@@ -650,6 +673,41 @@
       }
       const open = closestFrom(event.target, '[data-open]');
       if (open) onOpen(open.dataset.open);
+    });
+    shelf.addEventListener('contextmenu', (event) => {
+      const card = closestFrom(event.target, '.file-card');
+      if (!card || !state.api?.revealItem) return;
+      event.preventDefault();
+      state.api.revealItem(card.dataset.id).catch(() => {});
+    });
+    const pickFiles = async () => {
+      if (!state.api?.pickFiles) { toast('当前版本不支持选择文件'); return; }
+      ping();
+      try {
+        const res = await state.api.pickFiles();
+        if (res && res.ok === false) toast(res.error || '添加文件失败');
+        else if (res?.added > 0) toast(`已添加 ${res.added} 个文件`);
+      } catch (error) { toast(errorText(error, '添加文件失败')); }
+    };
+    $('#pick-files')?.addEventListener('click', pickFiles);
+    $('#empty-pick')?.addEventListener('click', pickFiles);
+    $('#island-pin')?.addEventListener('click', async () => {
+      if (!state.api?.setPinned) return;
+      try {
+        const res = await state.api.setPinned(!state.pinned);
+        applyPayload(res);
+        toast(state.pinned ? '已固定展开，按 Esc 或点「已固定」收起' : '已取消固定');
+      } catch {}
+    });
+    $('#drag-all')?.addEventListener('dragstart', (event) => {
+      if (!state.api?.startDragAll || !state.items.length) { event.preventDefault(); return; }
+      event.preventDefault();
+      state.draggingOut = true;
+      ping();
+      Promise.resolve(state.api.startDragAll())
+        .then(ok => { if (ok === false) toast('没有可拖出的本地文件'); })
+        .catch(() => {})
+        .finally(() => { state.draggingOut = false; });
     });
     shelf.addEventListener('dragstart', onShelfDragStart);
     shelf.addEventListener('dragend', onShelfDragEnd);

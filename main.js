@@ -143,12 +143,12 @@ const MAIN_HEIGHT = 820;
 const QUICK_WIDTH = QUICK_PANEL_SIZE.width;
 const QUICK_HEIGHT = QUICK_PANEL_SIZE.height;
 // 仅隐藏/贴边托盘两态。空接收区紧凑显示，有文件才展开；窗口不留阴影底板。
-const ISLAND_SHEET = { width: 520, height: 148 };
-const ISLAND_DROP = { width: 440, height: 108 };
-const ISLAND_UI_REVISION = 'edge-shelf-20261023.2';
+const ISLAND_SHEET = { width: 600, height: 196 };
+const ISLAND_DROP = { width: 500, height: 126 };
+const ISLAND_UI_REVISION = 'edge-shelf-20261203.1';
 const ISLAND_MAX_ITEMS = 24;
-// 岛在没有任何交互后回到休眠的等待时间（拖入后要让用户看清结果）
-const ISLAND_REST_MS = 2600;
+// 岛在没有任何交互后回到休眠的等待时间（拖入后留足时间浏览/拖出）
+const ISLAND_REST_MS = 5500;
 // 面板布局轮换的顺序（对应原产品 onPanelCycleLayout）
 const PANEL_MODES = ['actions', 'apps', 'toolbox'];
 const TEXT_HISTORY_LIMIT = 2000;
@@ -198,6 +198,8 @@ const editorWindows = new Map();
 let islandWindow = null;
 // 岛的三态：'sleep' 隐形热区 / 'rail' 胶囊 / 'sheet' 暂存卡片
 let islandMode = 'sleep';
+let islandPinned = false;
+let islandPickingFiles = false;
 let islandRestTimer = null;
 let islandDisplayId = null;
 let islandPointerProbe = null;
@@ -1238,6 +1240,7 @@ function islandState() {
     policy: snapshot.policy,
     expanded: islandMode === 'sheet',
     mode: islandMode,
+    pinned: islandPinned,
     uiRevision: ISLAND_UI_REVISION,
     windowVisible: Boolean(islandWindow && !islandWindow.isDestroyed() && islandWindow.isVisible()),
     maxItems: ISLAND_MAX_ITEMS,
@@ -1333,7 +1336,7 @@ function createIslandWindow() {
   islandWindow.on('blur', () => {
     const wasFocused = islandHadFocus;
     islandHadFocus = false;
-    if (wasFocused && islandWindow?.isVisible() && islandMode !== 'sleep' && !isCaptureSurfaceActive()) setIslandMode('sleep');
+    if (wasFocused && !islandPinned && !islandPickingFiles && islandWindow?.isVisible() && islandMode !== 'sleep' && !isCaptureSurfaceActive()) setIslandMode('sleep');
   });
   islandWindow.on('closed', () => { islandWindow = null; islandMode = 'sleep'; });
   return islandWindow;
@@ -1350,6 +1353,7 @@ function pushIslandMode() {
 function setIslandMode(mode) {
   // 彻底取消常驻胶囊。旧版 rail 请求也按隐藏处理。
   const next = mode === 'sheet' ? 'sheet' : 'sleep';
+  if (next === 'sleep') islandPinned = false;
   clearIslandRest();
   const win = islandWindow;
   islandMode = next;
@@ -1368,9 +1372,10 @@ function setIslandMode(mode) {
 /** 安排一次「没有交互就回休眠」：拖入文件后要让用户看清结果，不能立刻消失。 */
 function scheduleIslandRest(delay = ISLAND_REST_MS) {
   clearIslandRest();
+  if (islandPinned || islandPickingFiles) return;
   islandRestTimer = setTimeout(() => {
     islandRestTimer = null;
-    if (islandMode === 'sleep') return;
+    if (islandMode === 'sleep' || islandPinned || islandPickingFiles) return;
     // showInactive 不产生 blur；截图期间或指针仍在卡片内时延迟休眠，避免截随序界面时卡片自动收起。
     if (isCaptureSurfaceActive() || (islandWindow && !islandWindow.isDestroyed() && contains(islandWindow.getBounds(), screen.getCursorScreenPoint()))) {
       scheduleIslandRest(delay);
@@ -1421,11 +1426,20 @@ function handleIslandPointer(point) {
     const dip=screen.getCursorScreenPoint();
     if(!contains(quickWindow.getBounds(),dip))hideQuickPanel();
   }
+  if (pressed && clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isVisible()
+    && !clipboardBarWindow.__shelfPinned && !clipboardBarWindow.__savingImage && !clipboardBarWindow.__pastingHistory
+    && !isCaptureSurfaceActive() && !clipboardBarWindow.webContents.isDevToolsOpened()) {
+    const dip = screen.getCursorScreenPoint();
+    const inBar = contains(clipboardBarWindow.getBounds(), dip);
+    const inPreview = Boolean(clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed()
+      && clipboardPreviewWindow.isVisible() && contains(clipboardPreviewWindow.getBounds(), dip));
+    if (!inBar && !inPreview) hideClipboardBar();
+  }
   const receiver = receiverDisplay(screen.getAllDisplays(), point);
   if ((!islandWindow || islandWindow.isDestroyed()) && !receiver) return;
   const win = createIslandWindow();
   if (islandMode !== 'sleep') {
-    if (point.down && !isCaptureSurfaceActive() && !contains(win.getBounds(), point)) setIslandMode('sleep');
+    if (point.down && !islandPinned && !islandPickingFiles && !isCaptureSurfaceActive() && !contains(win.getBounds(), point)) setIslandMode('sleep');
     return;
   }
   if (!receiver) {
@@ -1819,6 +1833,17 @@ async function openClipboardPreview(payload = {}) {
     });
     created.__loaded.catch(() => {});
     created.setMenuBarVisibility(false);
+    created.on('blur', () => {
+      if (clipboardPreviewWindow !== created || created.isDestroyed() || !created.isVisible() || created.__savingImage) return;
+      const blurSession = clipboardPreviewSession;
+      setTimeout(() => {
+        if (clipboardPreviewSession !== blurSession || clipboardPreviewWindow !== created || created.isDestroyed() || !created.isVisible() || created.isFocused() || created.__savingImage) return;
+        const barFocused = Boolean(clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isFocused());
+        if (barFocused) closeClipboardPreview(false);
+        else if (clipboardBarWindow && !clipboardBarWindow.isDestroyed() && !clipboardBarWindow.__shelfPinned && !isCaptureSurfaceActive()) hideClipboardBar();
+        else closeClipboardPreview(false);
+      }, 40);
+    });
     created.on('closed', () => {
       if (clipboardPreviewWindow === created) {
         clipboardPreviewSession++;
@@ -2308,19 +2333,26 @@ function createMainWindow() {
   // 但它在「桌面已锁定 / 合成器异常 / GPU 未就绪」时可能永远不触发，
   // 那种情况下进程在跑、托盘在，却一个窗口都没有——所以加一个兜底显示。
   let revealed = false;
+  mainWindow.__wasMaximized = Boolean(saved?.maximized);
+  mainWindow.__revealed = false;
+  mainWindow.__requestedShow = false;
   const revealMainWindow = () => {
     if (revealed || !mainWindow || mainWindow.isDestroyed()) return;
     revealed = true;
-    // 用户已经进入高频工具时，迟到的主窗口首帧不能抢走聊天/历史条焦点。
-    if(longCapture||longPickerPayload||[quickWindow,clipboardBarWindow,overlayWindow].some(win=>win&&!win.isDestroyed()&&win.isVisible()))return;
-    // 上次退出时是最大化状态：先恢复最大化再显示，避免先闪一下小窗口
-    if (saved?.maximized) {
+    mainWindow.__revealed = true;
+    // 用户已经进入高频工具时，迟到的启动首帧不能抢走焦点；但显式快捷键唤起主窗口除外。
+    if(!mainWindow.__requestedShow && (longCapture||longPickerPayload||[quickWindow,clipboardBarWindow,overlayWindow].some(win=>win&&!win.isDestroyed()&&win.isVisible())))return;
+    mainWindow.__requestedShow = false;
+    // 上次关闭时是最大化状态：直接最大化显示（避免先 show 小窗口再跳全屏的闪烁）
+    if (mainWindow.__wasMaximized) {
       try { mainWindow.maximize(); } catch (error) {
         if (!mainWindow.isDestroyed()) reportDiagnostic('warn', 'window-restore-maximized', error);
       }
+      if (!mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show();
+    } else {
+      mainWindow.show();
     }
-    mainWindow.show();
-    mainWindow.focus();
+    if (!mainWindow.isDestroyed()) mainWindow.focus();
   };
   mainWindow.once('ready-to-show', revealMainWindow);
   const revealTimer = setTimeout(() => {
@@ -2330,6 +2362,7 @@ function createMainWindow() {
   if (revealTimer.unref) revealTimer.unref();
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
+      mainWindow.__wasMaximized = mainWindow.isMaximized();
       void rememberMainWindowState();
       event.preventDefault();
       mainWindow.hide();
@@ -2359,8 +2392,8 @@ function createMainWindow() {
   };
   mainWindow.on('resize', scheduleSave);
   mainWindow.on('move', scheduleSave);
-  mainWindow.on('maximize', scheduleSave);
-  mainWindow.on('unmaximize', scheduleSave);
+  mainWindow.on('maximize', () => { mainWindow.__wasMaximized = true; scheduleSave(); });
+  mainWindow.on('unmaximize', () => { mainWindow.__wasMaximized = false; scheduleSave(); });
 }
 
 /** 把主窗口当前位置/尺寸/最大化状态写进 store。 */
@@ -2416,7 +2449,8 @@ async function openTextTools(mode='convert',input,operation='compact',target='')
 function showMain(page = 'shelf') {
   if(['calendar','markdown'].includes(page))return showWorkspaceWindow(page);
   const alreadyFocused = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused());
-  if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
+  const createdFresh = !mainWindow || mainWindow.isDestroyed();
+  if (createdFresh) createMainWindow();
   cancelIdleTeardown(mainWindow);
   if (!alreadyFocused) {
     // 「粘贴回原窗口」需要目标：先记住用户打开随序之前所在的应用。
@@ -2426,8 +2460,17 @@ function showMain(page = 'shelf') {
       if (target && Number(target.pid) === process.pid) returnTarget = previous;
     }).catch(() => {});
   }
-  mainWindow.show();
-  mainWindow.focus();
+  if (createdFresh || !mainWindow.__revealed) {
+    // 新建窗口等待首帧 ready-to-show 后按上次小窗/最大化状态一步到位展示，避免先闪小窗再切全屏
+    mainWindow.__requestedShow = true;
+  } else {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (mainWindow.__wasMaximized && !mainWindow.isMaximized()) {
+      try { mainWindow.maximize(); } catch {}
+    }
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  }
   const destination=mainWindow;
   const navigate=()=>{if(!destination.isDestroyed())destination.webContents.send('app:navigate',page);};
   if(destination.webContents.isLoadingMainFrame())destination.webContents.once('did-finish-load',navigate);else navigate();
@@ -3236,6 +3279,7 @@ function appIndexReady() {
  * 之前在这里直接创建会把 null 永久捕获进去，第一次按键就 TypeError。
  */
 let panelActions = null;
+let recorderControllerRef = null;
 function getPanelActions() {
   if (!panelActions) {
     panelActions = createPanelActions({
@@ -3249,6 +3293,7 @@ function getPanelActions() {
       // 速记：接着最近一条写，没有才新建
       openNote: noteDomain.openLatest,
       openVoiceInput,
+      openRecorder: () => recorderControllerRef ? recorderControllerRef.open() : { ok: false, error: '录屏模块尚未就绪' },
       openTextTools,
       openImageEditor: () => openImageEditor()
     });
@@ -3418,7 +3463,7 @@ const voice = createVoiceWindow({
 const openVoiceInput = voice.open;
 
 const pins = createPinWindows({
-  windowIpc, BrowserWindow, screen, nativeImage, dialog, app,
+  windowIpc, BrowserWindow, screen, nativeImage, dialog, app, panelNative,
   findImage: filePath => store?.data.items.find(item => item.kind === 'image' && item.filePath === filePath),
   onClosed: () => { if (!isQuitting && store?.hasPendingImageCleanup()) store.save().catch(logSaveFailure); },
   prepareFloatingSurface, toastToUser, writeClipboardText, writeClipboardImage,
@@ -3735,6 +3780,7 @@ function registerIpc() {
     resolveHudHost: () => nativeHost('input-hud-host'),
     srcDir: path.join(__dirname, 'src')
   });
+  recorderControllerRef = recorderController;
   app.once('before-quit', () => recorderController.cleanup());
   windowIpc.handle('island:clear', async () => {
     const previous = store.getIsland().items;
@@ -3770,6 +3816,42 @@ function registerIpc() {
   windowIpc.handle('island:open-item', async (_event, id) => openIslandItem(id));
   windowIpc.handle('island:reveal-item', (_event, id) => revealIslandItem(id));
   windowIpc.handle('island:start-drag', (_event, id) => startIslandDrag(id));
+  windowIpc.handle('island:start-drag-all', () => {
+    const win = islandWindow;
+    if (!win || win.isDestroyed() || !store) return false;
+    const files = store.getIsland().items.map(it => it.path).filter(p => p && fs.existsSync(p));
+    if (!files.length) return false;
+    try {
+      let icon = nativeImage.createFromPath(assetPath('suira-icon-runtime.png'));
+      if (icon && !icon.isEmpty()) icon = icon.resize({ width: 32, height: 32 });
+      else icon = undefined;
+      win.webContents.startDrag({ files, icon });
+      return true;
+    } catch { return false; }
+  });
+  windowIpc.handle('island:pick-files', async () => {
+    islandPickingFiles = true;
+    clearIslandRest();
+    try {
+      const owner = islandWindow && !islandWindow.isDestroyed() ? islandWindow : getMainWindow();
+      const picked = await dialog.showOpenDialog(owner, {
+        title: '添加文件到浮引岛暂存',
+        properties: ['openFile', 'multiSelections']
+      });
+      if (picked.canceled || !picked.filePaths?.length) return { ...islandState(), ok: true, canceled: true };
+      return await addIslandPaths(picked.filePaths);
+    } finally {
+      islandPickingFiles = false;
+      if (!islandPinned && islandMode !== 'sleep') scheduleIslandRest();
+    }
+  });
+  windowIpc.handle('island:set-pinned', (_event, pinned) => {
+    islandPinned = Boolean(pinned);
+    if (islandPinned) clearIslandRest();
+    else if (islandMode !== 'sleep') scheduleIslandRest();
+    broadcastIsland();
+    return islandState();
+  });
 
   /* ---- 剪贴板历史条（底部浮层） ---- */
   windowIpc.handle('clipboard-bar:show', () => showClipboardBar());
@@ -4635,7 +4717,7 @@ function registerIpc() {
         const target = currentPasteTarget(current, process.pid, fallback, true);
         decision = await tryReturnToTarget(item, intent, { clipboardBar: bar, target, revision, plainText });
         if (!decision.copyFailed && intent !== 'copy-only' && !bar.isDestroyed() && revision === clipboardShowRevision) {
-          decision.keptOpen = bar.__shelfPinned;
+          decision.keptOpen = Boolean(bar.__shelfPinned || payload?.keepOpen);
           if (!decision.keptOpen) hideClipboardBar();
         }
       } finally {
@@ -5007,6 +5089,7 @@ function createTray() {
     { label: `随手面板  ${prettyAcceleratorLabel(bindings.quick)}`, click: showQuickPanel },
     { label: `剪贴板历史  ${prettyAcceleratorLabel(bindings.clipboardBar)}`, click: () => toggleClipboardBar() },
     { label: '浮引岛 · 文件暂存（临时打开）', click: () => toggleIsland() },
+    { label: '轻量录屏（导出 GIF / 视频）', click: () => recorderControllerRef?.open?.() },
     { label: '速记（接着上一条写）', click: noteDomain.openLatest },
     { label: '重启并应用更新', click: () => restartApplication() },
     { type: 'separator' },
@@ -5614,13 +5697,6 @@ else {
     const files=markdownPaths(args.slice(app.isPackaged?1:2),cwd);
     if(files.length){queueMarkdownFiles(files);return;}
     if (!app.isReady()) return;
-    cancelIdleTeardown(mainWindow);
-    if (!mainWindow || mainWindow.isDestroyed()) {
-      createMainWindow();
-    } else {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    }
+    showMain();
   });
 }

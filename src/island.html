@@ -36,12 +36,15 @@
         <div class="shelf" id="shelf" role="list" aria-label="暂存文件列表"></div>
         <div class="empty" id="empty" data-mode="empty">
           <span class="drop-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
-          <div class="drop-copy"><b id="empty-title">把文件拖进来暂存</b><p id="empty-hint">从资源管理器拖入，切换窗口后再取用。</p></div>
+          <div class="drop-copy"><b id="empty-title">把文件拖进来暂存</b><p id="empty-hint">拖入文件或点击右侧添加，切换窗口后随时一键拖出。</p></div>
+          <button class="retry-btn island-pick-btn" id="empty-pick" type="button">＋ 添加文件</button>
           <button class="retry-btn" id="retry" type="button" hidden>重试</button>
         </div>
       </div>
       <footer class="sheet-foot">
         <span class="foot-count" id="foot-count">暂存 0 个</span>
+        <button class="clear-btn" id="pick-files" type="button" title="从文件夹选择文件添加到暂存">＋ 添加</button>
+        <button class="clear-btn island-drag-all" id="drag-all" type="button" draggable="true" title="按住此按钮一次性把全部暂存文件拖出到其他应用">拖出全部</button>
         <div class="bundle-tools" id="bundle-tools" role="group" aria-label="批量处理">
           <button class="clear-btn" id="bundle-zip" type="button" title="打包所有暂存文件为 ZIP">打包</button>
           <button class="clear-btn" id="bundle-stitch" type="button" title="把多张 PNG 竖向拼成长图">拼图</button>
@@ -51,6 +54,7 @@
           <button class="policy-btn is-active" id="policy-copy" type="button" data-policy="copy" aria-pressed="true">复制</button>
           <button class="policy-btn" id="policy-move" type="button" data-policy="move" aria-pressed="false">移动</button>
         </div>
+        <button class="clear-btn island-pin-btn" id="island-pin" type="button" aria-pressed="false" title="固定展开：暂不自动收起">固定</button>
         <button class="clear-btn" id="undo" type="button" title="找回本次运行中最近移除或清空的文件引用" disabled>撤销</button>
         <button class="clear-btn" id="clear" type="button" title="清空暂存引用，不删除原文件" disabled>清空</button>
       </footer>

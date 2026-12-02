@@ -566,6 +566,11 @@
             if (prevKey && nextKey) prevKey.replaceWith(nextKey);
             else if (prevKey && !nextKey) prevKey.remove();
             else if (!prevKey && nextKey) card.querySelector('.card-foot')?.append(nextKey);
+            const prevStack = card.querySelector('.card-stack-order');
+            const nextStack = next.querySelector('.card-stack-order');
+            if (prevStack && nextStack) prevStack.replaceWith(nextStack);
+            else if (prevStack && !nextStack) prevStack.remove();
+            else if (!prevStack && nextStack) card.prepend(nextStack);
           }
           card.id = next.id;
           card.dataset.index = String(index);
@@ -826,7 +831,7 @@
     }
   }
 
-  async function submitSelected({ plainText = false } = {}) {
+  async function submitSelected({ plainText = false, keepOpen = false } = {}) {
     if (state.committing || state.imageActionBusy || state.loading || state.batchMode) return false;
     const item = state.items[state.selected];
     if (!item) return false;
@@ -842,9 +847,12 @@
     state.committing = true;
     syncSelection();
     try {
-      const payload = plainText
-        ? { itemId: item.id, intent: 'paste-current', plainText: true }
-        : { itemId: item.id, intent: 'paste-current' };
+      const payload = {
+        itemId: item.id,
+        intent: 'paste-current',
+        ...(plainText ? { plainText: true } : {}),
+        ...(keepOpen ? { keepOpen: true } : {})
+      };
       const result = await api.commit(payload);
       if (!result?.ok || !result.copied) {
         showNotice(result?.error || result?.message || '复制失败', true);
@@ -1304,13 +1312,23 @@
 
   function updateStackUi() {
     const toggle = $('#bar-stack-toggle');
+    const group = $('#bar-stack-group');
     const nextBtn = $('#bar-stack-next');
     const size = state.pasteStack?.size || 0;
     if (toggle) toggle.setAttribute('aria-pressed', String(state.stackMode));
+    if (group) group.hidden = size === 0;
     if (nextBtn) {
       nextBtn.hidden = size === 0;
       nextBtn.textContent = `顺序吐出 (${size})`;
     }
+  }
+
+  function clearPasteStack(announce = true) {
+    state.stackMode = false;
+    state.pasteStack?.clear();
+    render();
+    updateStackUi();
+    if (announce) showNotice('已清空顺序粘贴队列');
   }
 
   function renderSplitPreview() {
@@ -1334,6 +1352,7 @@
     if (title) title.textContent = selectionTitle(item) || KIND_LABELS[item.kind] || '内容';
     if (meta) meta.textContent = [relativeTime(item.createdAt), cardDetails(item)].filter(Boolean).join(' · ');
     if (!body) return;
+    body.classList.toggle('is-image-preview', item.kind === 'image' && Boolean(item.thumbnail));
     if (item.kind === 'image' && item.thumbnail) {
       body.replaceChildren();
       const img = document.createElement('img');
@@ -1375,21 +1394,46 @@
   }
 
   async function popPasteStack() {
-    const next = state.pasteStack?.peek();
-    if (!next) { showNotice('粘贴栈已空'); updateStackUi(); return; }
-    const idx = state.items.findIndex(entry => entry.id === next.id);
-    if (idx < 0) {
-      showNotice('队头条目不在当前列表中，请清除筛选后重试', true);
+    if (!state.pasteStack) return;
+    // Prune deleted items first so stale queue entries can never jam the button
+    const liveSet = new Set(state.allItems.map(entry => entry.id));
+    for (const queued of state.pasteStack.items()) {
+      if (!liveSet.has(queued.id)) state.pasteStack.remove(queued.id);
+    }
+    const next = state.pasteStack.peek();
+    if (!next) {
+      state.stackMode = false;
+      render();
       updateStackUi();
+      showNotice('粘贴队列已空');
+      return;
+    }
+    if (state.batchMode) exitBatchMode(false);
+    let idx = state.items.findIndex(entry => entry.id === next.id);
+    if (idx < 0) {
+      state.filter = 'all';
+      state.query = '';
+      if ($('#bar-search')) $('#bar-search').value = '';
+      applyFilters(next.id);
+      idx = state.items.findIndex(entry => entry.id === next.id);
+    }
+    if (idx < 0) {
+      state.pasteStack.remove(next.id);
+      render();
+      updateStackUi();
+      showNotice('队首条目已不可用，已自动移出队列', true);
       return;
     }
     state.selected = idx;
-    renderCards();
-    const ok = await submitSelected({ plainText: false });
-    if (ok !== false) {
+    render();
+    const ok = await submitSelected({ plainText: false, keepOpen: state.pasteStack.size > 1 });
+    if (ok) {
       state.pasteStack.remove(next.id);
-      renderCards();
+      if (state.pasteStack.size === 0) state.stackMode = false;
+      render();
       updateStackUi();
+      if (state.pasteStack.size > 0) showNotice(`已吐出队首，剩余 ${state.pasteStack.size} 项`, false, true);
+      else showNotice('顺序粘贴队列已全部吐出', false, true);
     }
   }
 
@@ -1423,7 +1467,7 @@
     }
     if (!button && state.stackMode && state.pasteStack) {
       const added = state.pasteStack.toggle(state.items[index]);
-      renderCards();
+      render();
       updateStackUi();
       showNotice(added ? `已入队（共 ${state.pasteStack.size} 项）` : '已移出粘贴栈');
       return;
@@ -1557,11 +1601,16 @@
       syncTrackFades();
     });
     $('#bar-stack-toggle')?.addEventListener('click', () => {
-      state.stackMode = !state.stackMode;
-      updateStackUi();
-      showNotice(state.stackMode ? '顺序粘贴栈已开启：依次点击卡片入队' : '已退出顺序粘贴栈模式');
+      if (state.stackMode) {
+        clearPasteStack(true);
+      } else {
+        state.stackMode = true;
+        updateStackUi();
+        showNotice('顺序粘贴已开启：依次点击卡片入队，再点「顺序吐出」粘贴');
+      }
     });
     $('#bar-stack-next')?.addEventListener('click', () => popPasteStack());
+    $('#bar-stack-clear')?.addEventListener('click', () => clearPasteStack(true));
     $('#bar-preview-close')?.addEventListener('click',()=>closePreview());
     track?.addEventListener('contextmenu',event=>{const card=closestFrom(event.target,'.bar-card');if(!card)return;event.preventDefault();selectIndex(Number(card.dataset.index));previewSelected();});
     $('#bar-refresh-retry')?.addEventListener('click', () => load({ keepItemId: currentSelectedId() }));

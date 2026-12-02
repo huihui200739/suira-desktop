@@ -1291,14 +1291,6 @@ function bindTranslateSettings() {
       showGlobalToast(error.message || '保存短语失败', 'error');
     }
   });
-  $('#recorder-open-btn')?.addEventListener('click', async () => {
-    try {
-      const res = await window.suira.recorder?.open?.();
-      if (!res?.ok) showGlobalToast(res?.error || '无法打开录屏窗口', 'error');
-    } catch (error) {
-      showGlobalToast(error.message || '无法打开录屏窗口', 'error');
-    }
-  });
   $('#script-run-btn')?.addEventListener('click', async () => {
     try {
       const picked = await window.suira.scripts?.pick?.();

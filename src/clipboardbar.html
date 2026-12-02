@@ -34,7 +34,10 @@
         <button class="bar-retry" id="bar-refresh-retry" type="button" title="刷新失败，重试" aria-label="刷新失败，重试" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/></svg></button>
         <button id="bar-share-images" type="button" aria-haspopup="dialog" aria-controls="bar-share" aria-expanded="false" hidden></button>
         <button id="bar-done-selecting" type="button" hidden>退出多选</button>
-        <button id="bar-stack-next" type="button" hidden title="按顺序粘贴并弹出队首项">队列吐出 (0)</button>
+        <span class="bar-stack-group" id="bar-stack-group" hidden>
+          <button id="bar-stack-next" type="button" title="按顺序粘贴并弹出队首项">顺序吐出 (0)</button>
+          <button id="bar-stack-clear" type="button" title="清空并退出粘贴队列" aria-label="清空粘贴队列">×</button>
+        </span>
         <button id="bar-stack-toggle" class="bar-icon-button" type="button" title="顺序粘贴栈（点击多条按序入队）" aria-label="顺序粘贴栈" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h8M17 14l3 3-3 3"/></svg></button>
         <button id="bar-view-toggle" class="bar-icon-button" type="button" title="切换画廊流 / 极速双栏列表" aria-label="切换画廊流与双栏列表" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg></button>
         <button id="bar-shelf-pin" class="bar-icon-button" type="button" title="置顶剪贴板" aria-label="置顶剪贴板" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 7 3 4H6l3-4zM12 14v7"/></svg></button>
