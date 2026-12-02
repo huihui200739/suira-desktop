@@ -1,0 +1,28 @@
+{
+  "version": "0.2.66",
+  "artifact": "Suira-0.2.66-x64.exe",
+  "bytes": 170710063,
+  "sha256": "56EF5E08697A019E373790D1F45CB42D39291B39159B033186EB7A5FBB21B346",
+  "sha512": "0fcUqbmsWVKRmtSyqulww+bv7OZ3VDtrktsbypCjpYWushPEaHg4tobfr7LLywsjgzCJNjvG+3nOFmljtVVjaw==",
+  "platform": "win32",
+  "arch": "x64",
+  "electron": "45.0.0",
+  "checkedSourceFiles": 207,
+  "checks": [
+    "source-payload-byte-match",
+    "no-test-profile-or-obsolete-key-hook",
+    "installer-archive-crc",
+    "updater-feed-and-sha512-match",
+    "original-font-and-license-sha256-in-nsis-payload",
+    "required-production-dependency-closure",
+    "authenticode-verified-status"
+  ],
+  "fontSha256": "0ddef90648998900175cfdca9a6f087a2544c182f130b0ad4f7e94a03a115e79",
+  "signature": "unsigned",
+  "published": true,
+  "payloadSha256": "9BE3BF458ED8024D49F7199F1F845DA1203E6F7598F141864D32B7DC1A9B126A",
+  "executableSha256": "BDCC751517D812E510413A2B265F492FFAADD6A3387B038635C172F80788F8FD",
+  "buildCommit": "748b04f7dc8aa2149382b932de2a8759c9d5534a",
+  "releaseUrl": "https://github.com/huihui200739/suira-updates/releases/tag/v0.2.66",
+  "publishedAt": "2026-12-02T06:09:11Z"
+}
