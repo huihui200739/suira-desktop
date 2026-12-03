@@ -29,6 +29,7 @@ public static class ForegroundHost {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint attach, uint attachTo, bool fAttach);
+    [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder text, int length);
@@ -92,7 +93,9 @@ public static class ForegroundHost {
         uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out dummy) : 0;
         bool attached = false;
         try {
-            if (fgThread != 0 && fgThread != curThread) attached = AttachThreadInput(curThread, fgThread, true);
+            if (fgThread != 0 && fgThread != curThread && !IsHungAppWindow(fg) && !IsHungAppWindow(target)) {
+                attached = AttachThreadInput(curThread, fgThread, true);
+            }
             BringWindowToTop(target);
             SetForegroundWindow(target);
         } finally {
@@ -135,7 +138,7 @@ public static class ForegroundHost {
         // restoring its focused editor. WM_NULL + brief settle waits for Blink/WeChat editors.
         UIntPtr ignored;
         if(SendMessageTimeout(target,0,UIntPtr.Zero,IntPtr.Zero,2,250,out ignored)==IntPtr.Zero)return new {ok=false,error="target-unresponsive"};
-        if (switched) Thread.Sleep(45);
+        if (switched) Thread.Sleep(35);
         for (int n=0;n<75;n++) {
             bool held=false; foreach (int key in new int[]{0x10,0x11,0x12,0x5B,0x5C}) if ((GetAsyncKeyState(key)&0x8000)!=0) held=true;
             if (!held) break;

@@ -242,7 +242,6 @@ let panelModeIndex = 0;
 // 放回子系统：唤起前的目标窗口，以及剪贴板自写回环账本
 let returnTarget = null;
 let quickInvocationTarget = null;
-let quickLastHiddenAt = 0;
 let clipboardSessionTarget = null;
 let clipboardClickTarget = null;
 const clipboardLedger = new ClipboardWriteLedger();
@@ -919,12 +918,6 @@ function positionQuickPanel(win, mode = store?.getSettings().panelPresentation |
     if (win.isDestroyed()) return;
     win.__changingPresentation = false;
     if (win.isVisible() && !win.isFocused() && !altPeek.isPeekOpen && !panelBindingPickerOpen && !win.__panelDragging && !win.webContents.isDevToolsOpened()) {
-      if (Date.now() - (win.__shownAt || 0) < 800 && !win.__presentationRefocused) {
-        win.__presentationRefocused = true;
-        panelNative.forceForeground(win);
-        win.focus();
-        return;
-      }
       hideQuickPanel();
     }
   }, 350);
@@ -1028,7 +1021,7 @@ function prepareDesktopWindow(win) {
         if(process.platform==='win32'){
           if(!foregroundProbe.nativeHostReady&&!foregroundProbe.isReady()){schedule();return;}
           if(!foregroundProbe.isReady()&&!await foregroundProbe.start())return;
-          if(win.isDestroyed()||nativeMoving)return;
+          if(win.isDestroyed()||nativeMoving||nativeResizing||win.__edgeResizing||win.isMaximized())return;
           const latest=win.getBounds(),target=fitWorkArea(latest,screen.getDisplayMatching(latest).workArea,2);
           const physical=screen.dipToScreenRect(win,target);let resize=latest.width-target.width>1||latest.height-target.height>1;
           const savedSize=win.__restorePhysicalSize;
@@ -1101,19 +1094,9 @@ function createQuickWindow() {
     primeQuickFrame(quickWindow);
   });
   quickWindow.on('blur', () => {
-    if (!quickWindow || quickWindow.isDestroyed() || altPeek.isPeekOpen || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
+    if (!quickWindow || quickWindow.isDestroyed() || quickWindow.__showingSync || altPeek.isPeekOpen || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
     const win=quickWindow;
-    if (Date.now() - (win.__shownAt || 0) < 180 && !win.__blurRecovered) {
-      win.__blurRecovered = true;
-      setImmediate(() => {
-        if (quickWindow === win && !win.isDestroyed() && win.isVisible() && !win.isFocused() && !altPeek.isPeekOpen) {
-          panelNative.forceForeground(win);
-          win.focus();
-        }
-      });
-      return;
-    }
-    setImmediate(()=>{if(quickWindow===win&&!win.isDestroyed()&&!win.isFocused()&&!altPeek.isPeekOpen&&!panelBindingPickerOpen&&!win.__panelDragging&&!isCaptureSurfaceActive())hideQuickPanel();});
+    setImmediate(()=>{if(quickWindow===win&&!win.isDestroyed()&&!win.__showingSync&&!win.isFocused()&&!altPeek.isPeekOpen&&!panelBindingPickerOpen&&!win.__panelDragging&&!isCaptureSurfaceActive())hideQuickPanel();});
   });
   quickWindow.on('show', () => {
     cancelIdleTeardown(quickWindow);
@@ -1197,7 +1180,7 @@ async function showQuickPanel({ focus = true } = {}) {
     cancelIdleTeardown(win);
     // Capture the exact pre-focus process identity without waiting on helper IO.
     let snapshot=panelNative.foreground({ withFocus: true });
-    const desktopForeground = Boolean(!snapshot || snapshot.isDesktop || panelNative.isDesktopForeground());
+    const desktopForeground = Boolean(snapshot ? snapshot.isDesktop : panelNative.isDesktopForeground());
     if(!snapshot && !desktopForeground)snapshot=await Promise.race([queryForeground(),new Promise(resolve=>setTimeout(()=>resolve(null),100))]);
     await rememberReturnTarget('panel',snapshot);quickInvocationTarget=clipboardTarget(snapshot,process.pid);if(quickInvocationTarget&&snapshot?.focusHwnd)quickInvocationTarget.focusHwnd=snapshot.focusHwnd;returnTarget=quickInvocationTarget;panelSelection=null;
     if(focus&&!desktopForeground&&store?.getSettings().selectionEnabled&&snapshot&&Number(snapshot.pid)!==process.pid&&foregroundProbe.isReady()){
@@ -1216,24 +1199,24 @@ async function showQuickPanel({ focus = true } = {}) {
     await new Promise(resolve=>setImmediate(resolve));
     if(revision!==quickShowRevision||win.isDestroyed())return;
     const wasVisible=win.isVisible();
-    if(focus){
-      win.__shownAt=Date.now();
-      win.__blurRecovered=false;
-      win.__presentationRefocused=false;
-    }
-    if(!wasVisible){
-      positionQuickPanel(win, undefined, { skipClip: true });
-      win.setAlwaysOnTop(true, 'floating');
-      if(focus)win.show();
-      else win.showInactive();
-    }
-    if(focus){
-      win.moveTop();
-      win.focus();
-      if(!win.isFocused()||desktopForeground){
-        panelNative.forceForeground(win);
-        win.focus();
+    win.__showingSync = Boolean(focus);
+    try {
+      if(!wasVisible){
+        positionQuickPanel(win, undefined, { skipClip: true });
+        win.setAlwaysOnTop(true, 'floating');
+        if(focus)win.show();
+        else win.showInactive();
       }
+      if(focus){
+        win.moveTop();
+        win.focus();
+        if(!win.isFocused()||desktopForeground){
+          panelNative.forceForeground(win);
+          win.focus();
+        }
+      }
+    } finally {
+      win.__showingSync = false;
     }
     if(!wasVisible)win.webContents.send('quick:shown');
     win.webContents.send('quick:selection',panelSelection?{...panelSelection,returnTarget:undefined}:null);
@@ -1243,7 +1226,6 @@ async function showQuickPanel({ focus = true } = {}) {
 
 function hideQuickPanel() {
   quickShowRevision++;
-  quickLastHiddenAt = Date.now();
   altPeek.resetPeek();
   if (quickWindow && !quickWindow.isDestroyed()) {
     quickWindow.__panelDragging = false;
@@ -1659,7 +1641,7 @@ function createClipboardBarWindow() {
 }
 
 /** 每次唤出历史条，都记录这一次正在使用的窗口。 */
-async function showClipboardBar() {
+async function showClipboardBar({ fromPanel = false } = {}) {
   const revision = ++clipboardShowRevision;
   clipboardShowPending = true;
   const win = createClipboardBarWindow();
@@ -1673,8 +1655,8 @@ async function showClipboardBar() {
   }
   await loadedPromise;
   if (revision !== clipboardShowRevision || win.isDestroyed()) return { ok: true, visible: false };
-  const quickRecent = Boolean(quickInvocationTarget && ((quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) || (Date.now() - quickLastHiddenAt < 1500)));
-  const fallbackTarget = quickRecent ? quickInvocationTarget : null;
+  const fallbackTarget = fromPanel && quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()
+    ? quickInvocationTarget : null;
   clipboardSessionTarget = clipboardTarget(current, process.pid, fallbackTarget);
   if (clipboardSessionTarget && current?.focusHwnd && !clipboardSessionTarget.focusHwnd) {
     clipboardSessionTarget.focusHwnd = current.focusHwnd;
@@ -2174,17 +2156,8 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
   // 只有当前前台进程能把置前权限交给助手，权限限定到这一助手 PID。
   await foregroundProbe.start();
   if (!barIsCurrent()) return { copied: true, canPaste: false, message: '已复制，请按 Ctrl+V 粘贴' };
-  panelNative.allowForeground(target.pid);
   panelNative.allowForeground(foregroundProbe.child?.pid);
-  let nativePaste = await foregroundProbe.pasteTo(target);
-  if (!nativePaste.unsupported && !nativePaste.ok && options.clipboardBar && nativePaste.error === 'focus-failed') {
-    await foregroundProbe.focusTo(target).catch(() => {});
-    if (barIsCurrent()) {
-      panelNative.allowForeground(target.pid);
-      panelNative.allowForeground(foregroundProbe.child?.pid);
-      nativePaste = await foregroundProbe.pasteTo(target);
-    }
-  }
+  const nativePaste = await foregroundProbe.pasteTo(target);
   if (!nativePaste.unsupported) {
     if (nativePaste.ok) hideCaptureAfterPaste();
     return { ...decision, canPaste: nativePaste.ok, pasted: nativePaste.ok,
@@ -2430,7 +2403,13 @@ function createMainWindow() {
     saveTimer = null;
     return rememberMainWindowState();
   };
+  const bumpSaveGen = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.__stateSaveGen = (mainWindow.__stateSaveGen || 0) + 1;
+    }
+  };
   const scheduleSave = () => {
+    bumpSaveGen();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flushWindowState, 500);
     if (saveTimer.unref) saveTimer.unref();
@@ -2446,11 +2425,13 @@ async function rememberMainWindowState() {
   if (!store || !mainWindow || mainWindow.isDestroyed()) return;
   try {
     const win=mainWindow,maximized=win.isMaximized();if(win.__restorePhysicalSize)return;
+    const saveGen = (win.__stateSaveGen = (win.__stateSaveGen || 0) + 1);
     const bounds=maximized?win.getNormalBounds():win.getBounds();
     let size=win.__stableNormalSize;
     let physical=win.__stableNormalPhysical;
     if(!win.__customMaximized&&foregroundProbe.isReady()){
       const own=await foregroundProbe.query(win.getNativeWindowHandle().readBigUInt64LE().toString());
+      if(win!==mainWindow||win.isDestroyed()||win.__stateSaveGen!==saveGen||win.isMaximized()!==maximized)return;
       if(own?.pid===process.pid&&own.bounds){
         const scale=screen.getDisplayMatching(bounds).scaleFactor||1;
         const nativeSize=maximized&&own.normalSize?.width>0?own.normalSize:own.bounds;
@@ -2460,7 +2441,7 @@ async function rememberMainWindowState() {
         win.__stableNormalPhysical=physical;
       }
     }
-    if(win!==mainWindow)return;
+    if(win!==mainWindow||win.isDestroyed()||win.__stateSaveGen!==saveGen||win.isMaximized()!==maximized)return;
     store.setWindowState({ ...bounds,...(size?{width:size[0],height:size[1]}:{}),...physical,maximized });
     await store.save().catch(logSaveFailure);
   } catch {
@@ -3421,8 +3402,9 @@ async function runGlobalPanelKey(key) {
   }
   globalPanelRunning.add(key);
   try {
+    const panelWasVisible = Boolean(quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible());
     const result=await runBindingKey(key,{source:'shortcut'});
-    if(result?.openClipboardBar){await showClipboardBar();return;}
+    if(result?.openClipboardBar){await showClipboardBar({ fromPanel: panelWasVisible });return;}
     if(result?.openPage){hideQuickPanel();showMain(result.openPage);return;}
     if(result?.translate||result?.ocr||result?.output||!result?.ok) {
       await showQuickPanel();
@@ -3627,34 +3609,57 @@ function registerIpc() {
   });
   const senderWindow = event => BrowserWindow.fromWebContents(event.sender);
   const resizingWindows = new WeakMap();
+  const clearEdgeResize = (win) => {
+    if (!win) return;
+    resizingWindows.delete(win);
+    if (!win.isDestroyed()) win.__edgeResizing = false;
+  };
+  const bindEdgeResizeCleanup = (win) => {
+    if (!win || win.__edgeResizeCleanupBound) return;
+    win.__edgeResizeCleanupBound = true;
+    const reset = () => clearEdgeResize(win);
+    win.on('blur', reset);
+    win.on('closed', reset);
+    win.webContents.on('render-process-gone', reset);
+    win.webContents.on('did-start-navigation', reset);
+  };
   windowIpc.on('window:resize-start', (event, edge) => {
     const win = senderWindow(event);
     if (!win || (!win.__surfaceRadius && !noteDomain.activeWindows().includes(win)) || !win.isResizable() || !WINDOW_EDGES.has(edge)) return;
+    bindEdgeResizeCleanup(win);
     const startBounds = win.getBounds();
-    if (win.isMaximized()) {
-      if (typeof win.exitMaximizeInPlace === 'function') win.exitMaximizeInPlace(startBounds);
-      else { win.unmaximize(); win.setBounds(startBounds); }
-    }
-    win.__restorePhysicalSize = null;
     win.__edgeResizing = true;
-    resizingWindows.set(win, { edge, bounds: startBounds, cursor: screen.getCursorScreenPoint() });
+    resizingWindows.set(win, { edge, bounds: startBounds, cursor: screen.getCursorScreenPoint(), wasMaximized: win.isMaximized(), moved: false });
   });
   windowIpc.on('window:resize-step', event => {
     const win = senderWindow(event), drag = win && resizingWindows.get(win);
     if (!drag || win.isDestroyed()) return;
-    const cursor = screen.getCursorScreenPoint(), minimum = win.getMinimumSize();
-    let bounds=resizeBounds(drag.bounds, drag.edge, cursor.x - drag.cursor.x, cursor.y - drag.cursor.y, minimum[0] || 240, minimum[1] || 200);
-    if(win===mainWindow||[...workspaceWindows.values()].includes(win))bounds=fitWorkArea(bounds,screen.getDisplayMatching(bounds).workArea,2);
+    const cursor = screen.getCursorScreenPoint();
+    const dx = cursor.x - drag.cursor.x, dy = cursor.y - drag.cursor.y;
+    if (!drag.moved) {
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+      drag.moved = true;
+      win.__restorePhysicalSize = null;
+      if (drag.wasMaximized && win.isMaximized()) {
+        if (typeof win.exitMaximizeInPlace === 'function') win.exitMaximizeInPlace(drag.bounds);
+        else { win.unmaximize(); win.setBounds(drag.bounds); }
+      }
+    }
+    const minimum = win.getMinimumSize();
+    let bounds=resizeBounds(drag.bounds, drag.edge, dx, dy, minimum[0] || 240, minimum[1] || 200);
+    if(win===mainWindow||[...workspaceWindows.values()].includes(win))bounds=fitWorkArea(bounds,screen.getDisplayMatching(bounds).workArea,0);
     win.setBounds(bounds);
   });
   windowIpc.on('window:resize-end', event => {
     const win = senderWindow(event);
     if (!win) return;
-    resizingWindows.delete(win);
-    win.__edgeResizing = false;
-    win.__stableNormalSize = null;
-    win.__stableNormalPhysical = null;
-    if (!win.isDestroyed()) clipFloatingSurface(win);
+    const drag = resizingWindows.get(win);
+    clearEdgeResize(win);
+    if (drag?.moved && !win.isDestroyed()) {
+      win.__stableNormalSize = null;
+      win.__stableNormalPhysical = null;
+      clipFloatingSurface(win);
+    }
   });
 
   windowIpc.handle('window:minimize', event => senderWindow(event)?.minimize());
@@ -3912,7 +3917,9 @@ function registerIpc() {
   });
 
   /* ---- 剪贴板历史条（底部浮层） ---- */
-  windowIpc.handle('clipboard-bar:show', () => showClipboardBar());
+  windowIpc.handle('clipboard-bar:show', (event) => showClipboardBar({
+    fromPanel: Boolean(quickWindow && !quickWindow.isDestroyed() && event.sender === quickWindow.webContents)
+  }));
   windowIpc.handle('clipboard-bar:hide', () => hideClipboardBar());
   windowIpc.handle('clipboard-bar:toggle', () => toggleClipboardBar());
   windowIpc.handle('clipboard-bar:set-pinned', (event, pinned) => {
@@ -4770,8 +4777,7 @@ function registerIpc() {
         const sessionTarget = clipboardSessionTarget;
         const clickTarget = clipboardClickTarget;
         const current = intent === 'copy-only' ? null : await queryForeground();
-        const resolvedClick = current?.pid === process.pid && clickTarget ? await clickTarget : null;
-        const fallback = resolvedClick || sessionTarget;
+        const fallback = current?.pid === process.pid && clickTarget ? await clickTarget : sessionTarget;
         if (bar.isDestroyed() || !bar.isVisible() || revision !== clipboardShowRevision) return { ok: false, error: '剪贴板已关闭' };
         const target = currentPasteTarget(current, process.pid, fallback, true);
         decision = await tryReturnToTarget(item, intent, { clipboardBar: bar, target, revision, plainText });

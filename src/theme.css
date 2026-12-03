@@ -357,7 +357,7 @@ body { font-weight:400; font-variant-numeric:tabular-nums; }
   --writing-hover: #eef0f4;
   --writing-selected: #e4e7ee;
   --writing-ink: #1f242c;
-  --writing-muted: #646c78;
+  --writing-muted: #4b5360;
   --writing-focus: #6c7482;
   --writing-scrim: #18202c2e;
 
@@ -1540,6 +1540,7 @@ html,body {
   --wb-rail-active-bg: color-mix(in srgb, var(--accent-9) 20%, var(--slate-3));
   --wb-rail-active-edge: color-mix(in srgb, var(--accent-9) 42%, transparent);
   --wb-rail-active-icon: var(--accent-11);
+  --wb-workbench-nav-item-is-active-ink: var(--accent-12);
   --wb-canvas: var(--slate-2);
   --wb-surface: var(--slate-1);
   --wb-soft: var(--slate-3);

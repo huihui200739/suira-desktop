@@ -147,5 +147,5 @@
   .has-shared-selection > button[aria-pressed="true"], .has-shared-selection > button.is-active { outline: 2px solid Highlight; color: Highlight; }
 }
 
-:root .has-shared-selection>button:is([aria-pressed="true"],.is-active) { color:var(--on-accent); }
+:root .has-shared-selection>button:is([aria-pressed="true"],.is-active) { color:var(--selection-ink, var(--on-accent)); }
 }

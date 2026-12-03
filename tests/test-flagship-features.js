@@ -681,31 +681,40 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
   await test('第二轮实测体验修复：6 主题轻盈侧栏、速记双色渐变、最大化缩窗、桌面 Alt 唤起与剪贴板直贴', () => {
     const themeCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'theme.css'), 'utf8');
     const wbCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'workbench-surface.css'), 'utf8');
+    const motionCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui-motion.css'), 'utf8');
     const notesCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'notes.css'), 'utf8');
     const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    const panelNativeJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'panel-native.js'), 'utf8');
     const qpJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.js'), 'utf8');
     const barJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'clipboardbar.js'), 'utf8');
     const fgCs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'foreground-host.cs'), 'utf8');
 
     // 1. All 5 non-mist themes have bespoke light/dark airy rail gradients (no #252a31 black sidebar)
+    //    and active nav label uses --selection-ink instead of hardcoding --on-accent on light pills
     assert.ok(!themeCss.includes('--wb-graphite: #252a31;'), 'black sidebar literal must be removed');
     for (const preset of ['ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
       assert.ok(themeCss.includes(`.liquid-ui.workbench[data-theme="${preset}"]`), `missing workbench theme ${preset}`);
     }
     assert.ok(wbCss.includes('var(--wb-rail-bg, var(--wb-graphite))'));
+    assert.ok(wbCss.includes('--selection-ink:var(--wb-workbench-nav-item-is-active-ink'));
+    assert.ok(motionCss.includes('color:var(--selection-ink, var(--on-accent))'));
 
-    // 2. All 6 Quick Notes tones upgraded to dual-tone radial aurora gradients + subtle page wash
+    // 2. All 6 Quick Notes tones upgraded to dual-tone radial aurora gradients + high-contrast muted ink
     for (let i = 0; i < 6; i++) {
       assert.ok(themeCss.includes(`--note-tone-${i}-bg: radial-gradient(`), `note tone ${i} must use dual-tone radial gradient`);
       assert.ok(themeCss.includes(`--note-tone-${i}-wash: radial-gradient(`), `note tone ${i} must define page wash`);
     }
+    assert.ok(themeCss.includes('--writing-muted: #4b5360;'));
     assert.ok(notesCss.includes('var(--note-page-wash, none)'));
 
-    // 3. Maximized frameless window edge resize exits maximize in-place instead of snapping back
-    assert.ok(mainJs.includes('win.exitMaximizeInPlace(startBounds)'));
-    assert.ok(mainJs.includes('win.__edgeResizing = true'));
+    // 3. Maximized frameless window edge resize: zero-displacement guard, cleanup on crash/blur, and async save guard
+    assert.ok(mainJs.includes('win.exitMaximizeInPlace(drag.bounds)'));
+    assert.ok(mainJs.includes('Math.abs(dx) < 2 && Math.abs(dy) < 2'));
+    assert.ok(mainJs.includes('clearEdgeResize(win)'));
+    assert.ok(mainJs.includes('win.__stateSaveGen'));
 
-    // 4. Desktop Alt tap: zero dead zone between tap & hold, plus forceForeground & desktop detection
+    // 4. Desktop Alt tap: seamless tap/hold boundary (even at 361ms before hold timer fires),
+    //    scoped AllowSetForegroundWindow(process.pid) + IsHungAppWindow guard (no ASFW_ANY)
     let nowMs = 1000;
     const shown = [];
     const ctrl = createAltPeekController({
@@ -717,23 +726,26 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
       showPanel: (o) => shown.push(o)
     });
     ctrl.onDown();
-    nowMs += 315; // previously dropped in 301..319ms dead zone
+    nowMs += 361; // timer still pending -> seamless tap, zero dead zone
     assert.equal(ctrl.onUp({ tainted: false }), 'tap-show');
     assert.equal(shown.length, 1);
     const { createPanelNative } = require('../lib/panel-native');
     const nativeApi = createPanelNative({ platform: 'linux' });
     assert.equal(typeof nativeApi.isDesktopForeground, 'function');
     assert.equal(typeof nativeApi.forceForeground, 'function');
+    assert.ok(!panelNativeJs.includes('allowForeground(0xffffffff)'), 'must not call AllowSetForegroundWindow(ASFW_ANY)');
+    assert.ok(panelNativeJs.includes('IsHungAppWindow'));
     assert.ok(mainJs.includes('panelNative.forceForeground(win)'));
-    assert.ok(mainJs.includes('panelNative.isDesktopForeground()'));
+    assert.ok(mainJs.includes('snapshot ? snapshot.isDesktop : panelNative.isDesktopForeground()'));
 
-    // 5. Clipboard bar image click pastes directly to active dialog (preserves target across quickpanel & null clickTarget)
+    // 5. Clipboard bar image click pastes directly without stealing stale targets or reusing old sessions
     const openClipFn = qpJs.slice(qpJs.indexOf('async function openClipboardBar()'), qpJs.indexOf('/* ---------- 翻译结果'));
     assert.ok(!openClipFn.includes('await window.suira.quick.hide()'), 'openClipboardBar must not hide quick panel before showClipboardBar captures target');
-    assert.ok(mainJs.includes('const fallback = resolvedClick || sessionTarget;'));
-    assert.ok(mainJs.includes('quickLastHiddenAt'));
+    assert.ok(!mainJs.includes('quickLastHiddenAt'), 'standalone Alt+V must never inherit old quick panel target via timer');
+    assert.ok(mainJs.includes('fromPanel && quickWindow'));
+    assert.ok(!mainJs.includes("nativePaste.error === 'focus-failed'"), 'paste failure must never forcibly steal focus back');
     assert.ok(barJs.includes("if ((state.pasteStack?.size || 0) === 0) state.stackMode = false;"));
-    assert.ok(fgCs.includes('ActivateTarget(target)') && fgCs.includes('AttachThreadInput'));
+    assert.ok(fgCs.includes('ActivateTarget(target)') && fgCs.includes('IsHungAppWindow'));
   });
 
   console.log(`\n========== ${passed} 通过 / ${failed} 失败 ==========`);

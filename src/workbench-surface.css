@@ -249,13 +249,14 @@
 @media(max-width:1200px){.liquid-ui.workbench .main-scroll{padding:calc(var(--space-1) * 7) var(--space-5)}.liquid-ui.workbench .shelf-layout{grid-template-columns:248px minmax(0,1fr)}.liquid-ui.workbench #task-body{padding:var(--space-6)}.liquid-ui.workbench .detail-head{flex-wrap:wrap}.liquid-ui.workbench .detail-actions{justify-content:flex-start;padding-top:0}.liquid-ui.workbench .settings-layout{grid-template-columns:144px minmax(0,1fr);gap:calc(var(--space-1) * 5)}}
 @media(max-width:900px){.liquid-ui.workbench{--wb-rail:160px}.liquid-ui.workbench .shelf-layout{grid-template-columns:216px minmax(0,1fr)}.liquid-ui.workbench #task-body{padding:var(--space-5)}.liquid-ui.workbench .detail-head h2{font-size:22px}.liquid-ui.workbench .settings-layout{grid-template-columns:1fr}.liquid-ui.workbench .page-head{align-items:flex-start}.liquid-ui.workbench .setting-card{padding:calc(var(--space-1) * 5)}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.liquid-ui.workbench .sidebar{background:var(--wb-graphite)}}
+@media(prefers-contrast:more){.liquid-ui.workbench .sidebar{background:var(--wb-graphite);border-right-color:var(--line-strong)}.liquid-ui.workbench .nav-item.is-active{outline:1.5px solid var(--accent-9);outline-offset:-1.5px}}
 
 /* Card depth belongs to the content plane. */
 .liquid-ui.workbench .task-detail { box-shadow:var(--shadow-card); }
 .liquid-ui.workbench .shelf-card .shelf-card-actions,.liquid-ui.workbench .derived-actions { opacity:0;pointer-events:none;transition:opacity 120ms var(--ease-out); }
 .liquid-ui.workbench .shelf-card:is(:hover,:focus-within) .shelf-card-actions,.liquid-ui.workbench .library-card:is(:hover,:focus-within) .shelf-card-actions,.liquid-ui.workbench .derived-card:is(:hover,:focus-within) .derived-actions { opacity:1;pointer-events:auto; }
 @media(hover:none) { .liquid-ui.workbench .shelf-card-actions,.liquid-ui.workbench .derived-actions { opacity:1;pointer-events:auto; } }
-.liquid-ui.workbench .nav { --selection-fill:var(--wb-rail-active-bg, var(--accent-soft)); --selection-edge:var(--wb-rail-active-edge, transparent); }
+.liquid-ui.workbench .nav { --selection-fill:var(--wb-rail-active-bg, var(--accent-soft)); --selection-edge:var(--wb-rail-active-edge, transparent); --selection-ink:var(--wb-workbench-nav-item-is-active-ink, var(--accent-11)); }
 .liquid-ui.workbench .nav-item.is-active svg { color:var(--wb-rail-active-icon, var(--accent-11)); }
 /* Page actions stay compact even when an inline SVG has no intrinsic size. */
 .workbench .page-actions button { white-space:nowrap;flex-shrink:0; }

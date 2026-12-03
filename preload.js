@@ -372,20 +372,26 @@ window.addEventListener('DOMContentLoaded', () => {
   for (const edge of ['n','s','e','w','ne','nw','se','sw']) {
     const handle = document.createElement('div');
     handle.className = 'suira-resize'; handle.dataset.edge = edge; handle.setAttribute('aria-hidden', 'true');
-    let dragging = false, frame = 0;
+    let dragging = false, moved = false, startX = 0, startY = 0, frame = 0;
     handle.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
-      event.preventDefault(); dragging = true; handle.setPointerCapture(event.pointerId);
+      event.preventDefault(); dragging = true; moved = false; startX = event.screenX; startY = event.screenY;
+      handle.setPointerCapture(event.pointerId);
       ipcRenderer.send('window:resize-start', edge);
     });
-    handle.addEventListener('pointermove', () => {
-      if (!dragging || frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; if (dragging) ipcRenderer.send('window:resize-step'); });
+    handle.addEventListener('pointermove', event => {
+      if (!dragging) return;
+      if (!moved && Math.abs(event.screenX - startX) < 2 && Math.abs(event.screenY - startY) < 2) return;
+      moved = true;
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; if (dragging && moved) ipcRenderer.send('window:resize-step'); });
     });
     const finish = () => {
       if (!dragging) return;
-      dragging = false; cancelAnimationFrame(frame); frame = 0;
-      ipcRenderer.send('window:resize-step'); ipcRenderer.send('window:resize-end');
+      const didMove = moved;
+      dragging = false; moved = false; cancelAnimationFrame(frame); frame = 0;
+      if (didMove) ipcRenderer.send('window:resize-step');
+      ipcRenderer.send('window:resize-end');
     };
     handle.addEventListener('pointerup', finish); handle.addEventListener('pointercancel', finish); handle.addEventListener('lostpointercapture', finish);
     document.body.appendChild(handle);
