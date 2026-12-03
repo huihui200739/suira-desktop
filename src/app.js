@@ -626,6 +626,7 @@ function ensureLibraryGridDelegation(grid) {
         return;
       }
       if (button.dataset.shelf) {
+        window.SuiraUI?.deliverPulse?.(button.closest('.shelf-card, .library-card') || button, { direction: 'up' });
         const result = await window.suira.actions.run(button.dataset.shelf, 'output.shelf');
         if (result?.ok) showGlobalToast('已加入任务匣', 'success');
         else showGlobalToast(result?.error || '加入失败', 'error');
@@ -1870,6 +1871,7 @@ function installEvents() {
       if (!result?.ok) throw new Error(result?.error || '读取失败');
       const added = await window.suira.tasks.addItem({ taskId, itemId: result.item.id });
       if (!added?.ok) throw new Error(added?.error || '未能加入任务，内容已保留在内容库');
+      window.SuiraUI?.deliverPulse?.(button, { direction: 'up' });
       showGlobalToast('剪贴板内容已加入任务匣', 'success');
       await refreshShelf();
     } catch (error) { showGlobalToast(error.message || '加入失败', 'error'); }

@@ -14,7 +14,7 @@ body {
 button, input, select, textarea { font:inherit;font-variant-numeric:tabular-nums; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--focus-ring); outline-offset: 2px; }
-[hidden] { display: none !important; }
+[hidden]:not(.is-concealing) { display: none !important; }
 kbd {
   font-family: var(--font-ui);
   font-size: var(--text-1);

@@ -718,27 +718,41 @@
 
   let loadToken = 0;
 
-  function applyFilters(keepId = '', { reset = true } = {}) {
+  function applyFilters(keepId = '', { reset = true, animate = false, afterRender = null } = {}) {
     const query = state.query.trim().toLocaleLowerCase();
     const activeTag = state.filter.startsWith('tag:') ? state.filter.slice(4) : '';
     if (activeTag && !state.allItems.some(item => (item.tags || []).includes(activeTag))) {
       state.filter = 'all';
     }
-    state.items = state.allItems.filter(item => {
+    const nextItems = state.allItems.filter(item => {
       const kindMatch = state.filter === 'all'
         || (state.filter === 'favorite' ? item.pinned
           : state.filter.startsWith('tag:') ? (item.tags || []).includes(state.filter.slice(4))
           : item.kind === state.filter);
       return kindMatch && (!query || [item.title, item.text, item.filePath, item.appName, ...(item.tags || [])].join(' ').toLocaleLowerCase().includes(query));
     });
-    const index = keepId ? state.items.findIndex(item => item.id === keepId) : -1;
-    const selected = index >= 0 ? index : state.items.length ? 0 : -1;
-    if (state.previewItem && state.previewItem.id !== state.items[selected]?.id) closePreview(false);
-    state.selected = selected;
-    render();
-    if (reset) {
-      resetScroll();
-      if (state.selected >= 0) scrollCardIntoView(state.selected, 'auto');
+    const mutate = () => {
+      state.items = nextItems;
+      const index = keepId ? state.items.findIndex(item => item.id === keepId) : -1;
+      const selected = index >= 0 ? index : state.items.length ? 0 : -1;
+      if (state.previewItem && state.previewItem.id !== state.items[selected]?.id) closePreview(false);
+      state.selected = selected;
+      render();
+      if (reset) {
+        resetScroll();
+        if (state.selected >= 0) scrollCardIntoView(state.selected, 'auto');
+      }
+      if (typeof afterRender === 'function') afterRender();
+    };
+    const track = $('#bar-track');
+    if (animate && state.visible && track && window.SuiraUI?.runListTransition) {
+      window.SuiraUI.runListTransition(track, mutate, {
+        itemSelector: '.bar-card',
+        idAttr: 'data-id',
+        maxItems: 14
+      });
+    } else {
+      mutate();
     }
   }
 
@@ -777,6 +791,7 @@
       });
       const anchorLeft = anchor?.getBoundingClientRect().left;
       const anchorId = anchor?.dataset.id;
+      const prevAllCount = state.allItems.length;
       const items = (Array.isArray(payload) ? payload : []).map(normalizeItem).filter(Boolean);
       const availableImages = new Set(items.filter(item => item.kind === 'image').map(item => item.id));
       for (const id of state.checkedImages) {
@@ -795,11 +810,14 @@
         state.dirty = true;
       }
       const reset = !cached || Boolean(options.resetSelection && !interacted);
-      applyFilters(keepId, { reset });
-      if (cached && !reset && anchorId) {
-        const preserved = $$('.bar-card',track).find(card => card.dataset.id === anchorId);
-        if (preserved) track.scrollTo({ left: track.scrollLeft + preserved.getBoundingClientRect().left-anchorLeft, behavior:'instant' });
-      }
+      const animateRemoval = cached && !reset && state.visible && items.length < prevAllCount;
+      const restoreAnchor = () => {
+        if (cached && !reset && anchorId) {
+          const preserved = $$('.bar-card',track).find(card => card.dataset.id === anchorId);
+          if (preserved) track.scrollTo({ left: track.scrollLeft + preserved.getBoundingClientRect().left-anchorLeft, behavior:'instant' });
+        }
+      };
+      applyFilters(keepId, { reset, animate: animateRemoval, afterRender: restoreAnchor });
     } catch (error) {
       if (token !== loadToken) return;
       state.loading = false;
@@ -927,7 +945,7 @@
       // 与 content.onChanged 并发刷新时，以这次写入返回的状态为准。
       const stored = state.allItems.find(record => record.id === item.id);
       if (stored) stored.pinned = Boolean(result.pinned);
-      applyFilters(item.id);
+      applyFilters(item.id, { reset: true, animate: state.filter === 'favorite' });
       showNotice(result.pinned ? '已收藏，可在「收藏」中找到' : '已取消收藏', false);
     } catch (error) { showNotice(errorText(error, '收藏失败'), true); }
     finally { state.pinning = false; syncSelection(); }
@@ -1593,8 +1611,9 @@
     $('.bar-filters')?.addEventListener('click', event => {
       const button = closestFrom(event.target, '[data-filter]');
       if (!button) return;
+      const changed = button.dataset.filter !== state.filter;
       state.interactionRevision++;
-      state.filter = button.dataset.filter; clearNotice(); applyFilters();
+      state.filter = button.dataset.filter; clearNotice(); applyFilters('', { reset: true, animate: changed });
     });
     $('#bar-close')?.addEventListener('click', hideBar);
     const shelfPin = $('#bar-shelf-pin');

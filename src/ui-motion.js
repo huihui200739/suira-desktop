@@ -10,23 +10,35 @@
   const revealCleanups = new WeakMap();
   const revealing = new Set();
   const revealed = new WeakSet();
+  const concealStates = new WeakMap();
+  const concealing = new Set();
+  const deliverStates = new WeakMap();
+  const delivering = new Set();
   let inputMode = 'pointer';
   let activeViewTransition = null;
+  let activeListCleanup = null;
+
+  function skipActiveViewTransition() {
+    if (activeViewTransition) {
+      const vt = activeViewTransition;
+      activeViewTransition = null;
+      try { vt.skipTransition(); } catch {}
+    }
+    if (activeListCleanup) {
+      const cleanup = activeListCleanup;
+      activeListCleanup = null;
+      try { cleanup(); } catch {}
+    }
+  }
 
   const markPointer = () => {
     inputMode = 'pointer';
-    if (activeViewTransition) {
-      try { activeViewTransition.skipTransition(); } catch {}
-      activeViewTransition = null;
-    }
+    skipActiveViewTransition();
   };
   const markKeyboard = event => {
     if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
     inputMode = 'keyboard';
-    if (activeViewTransition) {
-      try { activeViewTransition.skipTransition(); } catch {}
-      activeViewTransition = null;
-    }
+    skipActiveViewTransition();
   };
   document.addEventListener('pointerdown', markPointer, true);
   document.addEventListener('mousedown', markPointer, true);
@@ -114,7 +126,7 @@
     let previous = null;
 
     const stopMoving = () => {
-      indicator.classList.remove('selection-moving');
+      indicator.classList.remove('selection-moving', 'selection-kb-gliding');
     };
     indicator.addEventListener('transitionend', event => {
       if (event.target === indicator) stopMoving();
@@ -163,19 +175,23 @@
         && previous.scrollLeft === scrollLeft
         && previous.scrollTop === scrollTop
       );
-      const keyboard = inputMode === 'keyboard' || active.matches(':focus-visible');
+      const keyboard = inputMode === 'keyboard' || Boolean(active.matches?.(':focus-visible'));
       // Only a selection change within the same visible, stable container travels.
-      // Layout changes, reappearing from hidden, first paint and keyboard navigation snap.
-      const canMove = Boolean(
+      // Pointer switches use spring physics (.selection-moving); keyboard navigation uses
+      // critically-damped glide (.selection-kb-gliding). First paint, hidden recovery,
+      // container resize/scroll, and reduced motion always snap in 0ms.
+      const canTravel = Boolean(
         allowMove
         && !reduce.matches
-        && !keyboard
         && previous
         && previous.active !== active
         && isVisible(previous.active)
         && sameLayout
       );
+      const canMove = canTravel && !keyboard;
+      const canKbGlide = canTravel && keyboard;
       indicator.classList.toggle('selection-moving', canMove);
+      indicator.classList.toggle('selection-kb-gliding', canKbGlide);
       indicator.hidden = false;
       Object.assign(indicator.style, {
         width: `${width}px`,
@@ -217,6 +233,7 @@
 
   // 焦点约束与返回来源；动效关闭不延后完成操作，也不会挡住下一次点击。
   function openDialog(layer, { surface = layer.firstElementChild, trigger = document.activeElement, close } = {}) {
+    cancelConceal(layer);
     layer._dialogCleanup?.(false);
     const background = Array.from(document.querySelectorAll('.titlebar, .app-body'));
     const inertBefore = background.map(node => node.inert);
@@ -501,6 +518,9 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         stopAllReveals();
+        skipActiveViewTransition();
+        flushAllConceals(true);
+        stopAllDeliveries();
         selectionGroups.forEach(group => group.hideIndicator());
       } else {
         syncSelections();
@@ -513,6 +533,9 @@
     reduce.addEventListener('change', () => {
       if (!reduce.matches) return;
       stopAllReveals();
+      skipActiveViewTransition();
+      flushAllConceals(true);
+      stopAllDeliveries();
       document.querySelectorAll('.copy-check.is-drawing').forEach(element => element.classList.remove('is-drawing'));
       selectionGroups.forEach(group => {
         group.stopMoving();
@@ -520,6 +543,223 @@
       });
     });
   }
+
+  function finishConceal(element, runCallback) {
+    if (!element) return;
+    const state = concealStates.get(element);
+    if (!state) {
+      element.classList?.remove('is-concealing');
+      return;
+    }
+    concealStates.delete(element);
+    concealing.delete(element);
+    clearTimeout(state.timer);
+    state.observer?.disconnect();
+    element.classList?.remove('is-concealing');
+    element.style?.removeProperty?.('--dur-conceal');
+    element.style?.removeProperty?.('--conceal-display');
+    if (state.hadInert !== undefined) element.inert = state.hadInert;
+    if (runCallback && typeof state.onDone === 'function') state.onDone();
+  }
+
+  function cancelConceal(element) {
+    finishConceal(element, false);
+  }
+
+  function flushAllConceals(runCallback = true) {
+    for (const element of [...concealing]) finishConceal(element, runCallback);
+  }
+
+  function conceal(element, { duration = 85, onDone } = {}) {
+    if (!element) return false;
+    if (concealStates.has(element)) cancelConceal(element);
+
+    const ms = Math.max(0, Number(duration) || 0);
+    const alreadyHidden = Boolean(element.hidden);
+    if (alreadyHidden || reduce.matches || document.hidden || ms === 0) {
+      element.hidden = true;
+      element.classList?.remove('is-concealing');
+      element.style?.removeProperty?.('--dur-conceal');
+      element.style?.removeProperty?.('--conceal-display');
+      if (typeof onDone === 'function') onDone();
+      return false;
+    }
+
+    let display = '';
+    try {
+      if (typeof getComputedStyle === 'function') {
+        const computed = getComputedStyle(element).display;
+        if (computed && computed !== 'none') display = computed;
+      }
+    } catch {}
+    if (display) element.style?.setProperty?.('--conceal-display', display);
+    element.style?.setProperty?.('--dur-conceal', `${ms}ms`);
+
+    const hadInert = element.inert;
+    element.inert = true;
+    element.classList?.add('is-concealing');
+    // Apply business hidden state synchronously so focus, hit testing and lifecycle stay deterministic.
+    element.hidden = true;
+
+    let observer = null;
+    if (typeof MutationObserver === 'function') {
+      try {
+        observer = new MutationObserver(() => {
+          if (!element.hidden) finishConceal(element, false);
+        });
+        observer.observe(element, { attributes: true, attributeFilter: ['hidden'] });
+      } catch {}
+    }
+
+    const state = {
+      hadInert,
+      observer,
+      onDone,
+      timer: setTimeout(() => finishConceal(element, true), ms)
+    };
+    concealStates.set(element, state);
+    concealing.add(element);
+    return true;
+  }
+
+  function stopDeliver(element) {
+    if (!element) return;
+    const state = deliverStates.get(element);
+    if (state) {
+      deliverStates.delete(element);
+      delivering.delete(element);
+      clearTimeout(state.timer);
+      if (state.onEnd) {
+        element.removeEventListener('animationend', state.onEnd);
+        element.removeEventListener('animationcancel', state.onEnd);
+      }
+    }
+    element.classList?.remove('is-delivering');
+    if (element.dataset && 'deliverDir' in element.dataset) delete element.dataset.deliverDir;
+  }
+
+  function stopAllDeliveries() {
+    for (const element of [...delivering]) stopDeliver(element);
+  }
+
+  function deliverPulse(sourceEl, { direction = 'up', duration = 140 } = {}) {
+    if (!sourceEl) return false;
+    stopDeliver(sourceEl);
+    if (reduce.matches || document.hidden) return false;
+    const ms = Math.max(0, Number(duration) || 140);
+    if (ms === 0) return false;
+    if (sourceEl.dataset) sourceEl.dataset.deliverDir = direction === 'down' ? 'down' : 'up';
+    // Force reflow so rapid consecutive deliveries re-trigger cleanly.
+    try { void sourceEl.offsetWidth; } catch {}
+    sourceEl.classList?.add('is-delivering');
+    const onEnd = event => {
+      if (event.target === sourceEl) stopDeliver(sourceEl);
+    };
+    sourceEl.addEventListener?.('animationend', onEnd);
+    sourceEl.addEventListener?.('animationcancel', onEnd);
+    const timer = setTimeout(() => stopDeliver(sourceEl), ms + 24);
+    deliverStates.set(sourceEl, { timer, onEnd });
+    delivering.add(sourceEl);
+    return true;
+  }
+
+  function safeTransitionName(prefix, rawId) {
+    const str = String(rawId || '');
+    let hash = 2166136261;
+    for (let i = 0; i < str.length; i += 1) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const safe = str.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 18);
+    return `${prefix}-${safe || 'item'}-${(hash >>> 0).toString(36)}`;
+  }
+
+  function collectTransitionItems(container, itemSelector, maxItems) {
+    const nodes = Array.from(container.querySelectorAll(itemSelector));
+    if (!nodes.length || maxItems <= 0) return [];
+    const cRect = typeof container.getBoundingClientRect === 'function' ? container.getBoundingClientRect() : null;
+    const hasViewport = Boolean(cRect && cRect.width > 0 && cRect.height > 0);
+    if (!hasViewport) return nodes.slice(0, maxItems);
+    const visible = [];
+    for (const node of nodes) {
+      if (node.hidden) continue;
+      const r = typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : null;
+      if (!r || (r.width === 0 && r.height === 0)) continue;
+      if (r.right >= cRect.left - 4 && r.left <= cRect.right + 4 && r.bottom >= cRect.top - 4 && r.top <= cRect.bottom + 4) {
+        visible.push(node);
+        if (visible.length >= maxItems) break;
+      }
+    }
+    return visible.length ? visible : nodes.slice(0, maxItems);
+  }
+
+  let listTransitionSeq = 0;
+
+  function runListTransition(container, mutateFn, { itemSelector = ':scope > *', idAttr = 'data-id', maxItems = 14 } = {}) {
+    if (typeof mutateFn !== 'function') return null;
+    if (!container || reduce.matches || document.hidden || typeof document.startViewTransition !== 'function') {
+      mutateFn();
+      return null;
+    }
+    const limit = Math.max(0, Math.floor(Number(maxItems) || 0));
+    if (limit === 0) {
+      mutateFn();
+      return null;
+    }
+
+    skipActiveViewTransition();
+
+    const prefix = `slt${++listTransitionSeq}`;
+    const assigned = new Set();
+    const clearNames = () => {
+      for (const node of assigned) {
+        if (node?.style) node.style.viewTransitionName = '';
+      }
+      assigned.clear();
+    };
+    const tagVisible = () => {
+      const used = new Set();
+      const items = collectTransitionItems(container, itemSelector, limit);
+      for (const node of items) {
+        const rawId = typeof node.getAttribute === 'function' ? node.getAttribute(idAttr) : node.dataset?.id;
+        if (!rawId) continue;
+        const name = safeTransitionName(prefix, rawId);
+        if (used.has(name)) continue;
+        used.add(name);
+        if (node.style) node.style.viewTransitionName = name;
+        assigned.add(node);
+      }
+    };
+
+    try {
+      tagVisible();
+      activeListCleanup = clearNames;
+      const vt = document.startViewTransition(() => {
+        clearNames();
+        mutateFn();
+        tagVisible();
+      });
+      activeViewTransition = vt;
+      vt.ready?.catch?.(() => {});
+      const done = () => {
+        clearNames();
+        if (activeListCleanup === clearNames) activeListCleanup = null;
+        if (activeViewTransition === vt) activeViewTransition = null;
+      };
+      if (vt.finished && typeof vt.finished.finally === 'function') {
+        vt.finished.catch(() => {}).finally(done);
+      } else {
+        done();
+      }
+      return vt;
+    } catch {
+      clearNames();
+      activeListCleanup = null;
+      mutateFn();
+      return null;
+    }
+  }
+
   function transition(fn) {
     if (typeof fn !== 'function') return;
     if (reduce.matches || document.hidden || typeof document.startViewTransition !== 'function') {
@@ -527,10 +767,7 @@
       return;
     }
     try {
-      if (activeViewTransition) {
-        try { activeViewTransition.skipTransition(); } catch {}
-        activeViewTransition = null;
-      }
+      skipActiveViewTransition();
       const vt = document.startViewTransition(() => fn());
       activeViewTransition = vt;
       vt.ready.catch(() => {});
@@ -560,7 +797,22 @@
   }
 
   // The launcher resets reveal state during preparation; duplicate shown events do not replay it.
-  window.SuiraUI = { openDialog, notify, notifyActionable, transition, copyFeedback, reveal, resetReveal, syncSelections, attachHoverGroup, selectionGroup };
+  window.SuiraUI = {
+    openDialog,
+    notify,
+    notifyActionable,
+    transition,
+    runListTransition,
+    conceal,
+    cancelConceal,
+    deliverPulse,
+    copyFeedback,
+    reveal,
+    resetReveal,
+    syncSelections,
+    attachHoverGroup,
+    selectionGroup
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();

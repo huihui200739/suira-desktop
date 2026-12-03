@@ -71,8 +71,19 @@
       if (activeTimer) { activeTimer.cancel(); activeTimer = null; }
       if (hostEl) {
         hostEl.classList.remove('is-visible');
-        hostEl.hidden = true;
-        hostEl.replaceChildren();
+        const hideToken = currentToken;
+        if (!hostEl.hidden && root.SuiraUI?.conceal) {
+          root.SuiraUI.conceal(hostEl, {
+            duration: 85,
+            onDone: () => {
+              if (hideToken === currentToken && hostEl.hidden) hostEl.replaceChildren();
+            }
+          });
+        } else {
+          root.SuiraUI?.cancelConceal?.(hostEl);
+          hostEl.hidden = true;
+          hostEl.replaceChildren();
+        }
       }
       if (notify) onDismiss();
     }
@@ -81,6 +92,7 @@
       if (!hostEl) return null;
       const token = ++currentToken;
       if (activeTimer) { activeTimer.cancel(); activeTimer = null; }
+      root.SuiraUI?.cancelConceal?.(hostEl);
 
       const title = String(payload.title || payload.message || '').trim();
       const subtitle = String(payload.subtitle || '').trim();

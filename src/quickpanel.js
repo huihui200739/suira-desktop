@@ -312,6 +312,7 @@ function openBindingEditor(keyChar) {
   $('#binding-clear').hidden = !['custom', 'bound'].includes(key.state);
   $('.binding-foot').hidden = $('#binding-clear').hidden;
   $('#binding-url-input').value = '';
+  window.SuiraUI?.cancelConceal?.($('#binding-editor'));
   $('#binding-editor').hidden = false;
   $('#panel')?.classList.add('is-binding-open');
   renderBindingActions();
@@ -323,8 +324,10 @@ function openBindingEditor(keyChar) {
 
 function closeBindingEditor(restore = true) {
   const key = bindingState.key;
-  $('#binding-editor')._dialogCleanup?.(false);
-  $('#binding-editor').hidden = true;
+  const editor = $('#binding-editor');
+  editor._dialogCleanup?.(false);
+  if (restore && !editor.hidden && window.SuiraUI?.conceal) window.SuiraUI.conceal(editor, { duration: 85 });
+  else { window.SuiraUI?.cancelConceal?.(editor); editor.hidden = true; }
   $('#panel')?.classList.remove('is-binding-open');
   bindingState.key = '';
   bindingAppRevision++;clearTimeout(bindingAppTimer);
@@ -926,6 +929,7 @@ function renderTools() {
       if (!tool.implemented) { toast(`「${tool.label}」尚未实现`); return; }
       // 浮引岛是浮层，不是主窗口页面：显示/收起后回到原来的工作面
       if (tool.toggleIsland) {
+        window.SuiraUI?.deliverPulse?.(button, { direction: 'up' });
         const result = await window.suira.island.toggle();
         if (result && result.ok === false) { toast(result.error || '浮引岛不可用', 'error'); return; }
         window.suira.quick.hide();
@@ -1316,14 +1320,20 @@ function renderNextEventChip() {
 }
 
 let submenuTimer=0,submenuSwitchTimer=0;
-function closeMoreSubmenu(){
+function closeMoreSubmenu(animate=false){
   clearTimeout(submenuTimer);clearTimeout(submenuSwitchTimer);
-  $$('[data-menu-group]').forEach(group=>group.hidden=true);
+  $$('[data-menu-group]').forEach(group=>{
+    if(animate&&!group.hidden&&window.SuiraUI?.conceal)window.SuiraUI.conceal(group,{duration:85});
+    else{window.SuiraUI?.cancelConceal?.(group);group.hidden=true;}
+  });
   $$('#panel-more-menu [data-menu-section]').forEach(button=>button.setAttribute('aria-expanded','false'));
 }
 function openMoreSubmenu(name,focus=false){
   clearTimeout(submenuTimer);clearTimeout(submenuSwitchTimer);
-  $$('[data-menu-group]').forEach(group=>group.hidden=group.dataset.menuGroup!==name);
+  $$('[data-menu-group]').forEach(group=>{
+    window.SuiraUI?.cancelConceal?.(group);
+    group.hidden=group.dataset.menuGroup!==name;
+  });
   $$('#panel-more-menu [data-menu-section]').forEach(button=>button.setAttribute('aria-expanded',String(button.dataset.menuSection===name)));
   positionMoreMenu();if(focus)$(`[data-menu-group="${name}"] button`)?.focus();
 }
@@ -1352,7 +1362,11 @@ async function openUpdates(){
 }
 function closeMoreMenu(restore=true){
   const inside=document.activeElement?.closest('#panel-more-menu,[data-menu-group]');
-  closeMoreSubmenu();$('#panel-more-menu').hidden=true;$('#panel-more').setAttribute('aria-expanded','false');
+  const menu=$('#panel-more-menu');
+  closeMoreSubmenu(restore);
+  if(restore&&!menu.hidden&&window.SuiraUI?.conceal)window.SuiraUI.conceal(menu,{duration:85});
+  else{window.SuiraUI?.cancelConceal?.(menu);menu.hidden=true;}
+  $('#panel-more').setAttribute('aria-expanded','false');
   if(restore)$('#panel-more').focus();else if(inside)document.activeElement?.blur();
 }
 function positionMoreMenu(){
@@ -1371,7 +1385,7 @@ function positionMoreMenu(){
 }
 async function toggleMoreMenu(){
   const menu=$('#panel-more-menu');if(!menu.hidden){closeMoreMenu();return;}
-  closeMoreSubmenu();menu.hidden=false;$('#panel-more').setAttribute('aria-expanded','true');
+  closeMoreSubmenu();window.SuiraUI?.cancelConceal?.(menu);menu.hidden=false;$('#panel-more').setAttribute('aria-expanded','true');
   $$('[data-display]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.display===presentation)));
   $$('[data-layout]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.layout===state.mode)));
   positionMoreMenu();menu.querySelector('button').focus();
@@ -2192,6 +2206,7 @@ function installEvents() {
   listen($('#translate-shelf'), 'click', async () => {
     const text = $('#translate-text').value;
     if (!text.trim()) { toast('没有可加入任务匣的译文', 'error'); return; }
+    window.SuiraUI?.deliverPulse?.($('#translate-shelf'), { direction: 'up' });
     const saved = await window.suira.content.addText({ text, title: '译文', source: 'translate' });
     if (!saved?.ok) { toast(saved?.error || '保存失败', 'error'); return; }
     const result = await window.suira.actions.run(saved.item.id, 'output.shelf');
@@ -2232,6 +2247,7 @@ function installEvents() {
   listen($('#ocr-shelf'), 'click', async () => {
     const text = $('#ocr-text').value;
     if (!text.trim()) { toast('没有可加入任务匣的文字', 'error'); return; }
+    window.SuiraUI?.deliverPulse?.($('#ocr-shelf'), { direction: 'up' });
     const saved = await window.suira.content.addText({ text, title: '识别文字', source: 'ocr' });
     if (!saved?.ok) { toast(saved?.error || '保存失败', 'error'); return; }
     const result = await window.suira.actions.run(saved.item.id, 'output.shelf');
