@@ -206,7 +206,7 @@ function keyMarkup(key) {
   // 功能名放在键面下，键面只承载图标与直达键。
   const conflictDot = hasConflict ? '<span class="key-conflict-dot" aria-hidden="true"></span>' : '';
   const inner = bound || custom
-    ? `${conflictDot}<span class="key-glyph">${key.appPath?`<span class="key-app-icon" data-icon-path="${escapeHtml(key.appPath)}">${appIconMarkup(key.appPath)}</span>`:glyph}</span><i class="key-badge">${escapeHtml(key.key)}</i>`
+    ? `${conflictDot}<span class="key-glyph">${key.appPath?`<span class="key-app-icon" data-icon-path="${escapeHtml(key.appPath)}">${appIconMarkup(key.appPath,'',key.label)}</span>`:glyph}</span><i class="key-badge">${escapeHtml(key.key)}</i>`
     : key.state === 'unimplemented'
       ? `<span class="key-letter">${escapeHtml(key.key)}</span>`
       : `<span class="key-letter">${escapeHtml(key.key)}</span>`;
@@ -545,7 +545,7 @@ async function refreshBindingApps(refresh=false){
   positionBindingEditor();
 }
 function renderBindingApps(){
-  $('#binding-app-list').innerHTML=bindingApps.map((app,index)=>`<button type="button" class="binding-app-option ${index===bindingAppIndex?'is-selected':''}" role="option" aria-selected="${index===bindingAppIndex}" data-app-index="${index}" title="${escapeHtml(app.name)}"><span class="picker-app-icon" data-icon-path="${escapeHtml(app.filePath)}">${appIconMarkup(app.filePath)}</span><span>${escapeHtml(app.name)}</span></button>`).join('');
+  $('#binding-app-list').innerHTML=bindingApps.map((app,index)=>`<button type="button" class="binding-app-option ${index===bindingAppIndex?'is-selected':''}" role="option" aria-selected="${index===bindingAppIndex}" data-app-index="${index}" title="${escapeHtml(app.name)}"><span class="picker-app-icon" data-icon-path="${escapeHtml(app.filePath)}">${appIconMarkup(app.filePath,'',app.name)}</span><span>${escapeHtml(app.name)}</span></button>`).join('');
   $$('#binding-app-list button').forEach(button=>listen(button,'click',()=>bindIndexedApp(Number(button.dataset.appIndex))));
   loadAppIcons();
 }
@@ -746,9 +746,28 @@ async function loadApps() {
 const iconJobs=new Map();
 const appIconCache=new Map();
 let iconWorkers=0, iconPumpTimer=0;
-function appIconMarkup(filePath,icon=''){
-  const image=appIconCache.get(filePath)||icon;
-  return image?`<img src="${escapeHtml(image)}" alt="" decoding="async">`:BINDING_GLYPHS.app;
+function appMonogram(name, filePath = '') {
+  const base = String(name || '').trim() || String(filePath || '').replace(/\\/g, '/').split('/').pop().replace(/\.(lnk|exe|url)$/i, '').trim();
+  if (!base) return '应';
+  if (/[\u4e00-\u9fff]/.test(base[0])) return base[0];
+  const words = base.split(/[\s._-]+/).filter(Boolean);
+  if (words.length >= 2 && /[A-Za-z0-9]/.test(words[0][0]) && /[A-Za-z0-9]/.test(words[1][0])) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  return base.slice(0, 2).toUpperCase();
+}
+function appToneIndex(label) {
+  const value = String(label || '');
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+  return hash % 6;
+}
+function appIconMarkup(filePath, icon = '', name = '') {
+  const image = appIconCache.get(filePath) || icon;
+  if (image) return `<img src="${escapeHtml(image)}" alt="" decoding="async">`;
+  const mono = appMonogram(name, filePath);
+  const tone = appToneIndex(name || filePath);
+  return `<span class="app-monogram" data-tone="${tone}" aria-hidden="true">${escapeHtml(mono)}</span>`;
 }
 function pumpIcons() {
   while(iconWorkers<2&&iconJobs.size) {
@@ -784,7 +803,28 @@ async function loadAppIcons() {
 }
 
 const MAX_PINNED_APPS = 12;
+const APP_LAUNCH_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
+const LOW_PRIORITY_SYS_APP_RE = /^(?:live\s*captions|voice\s*access|administrative\s*tools|windows\s*administrative\s*tools|windows\s*tools|magnifier|magnify|narrator|on-screen\s*keyboard|osk|character\s*map|steps\s*recorder|windows\s*speech\s*recognition|recovery\s*drive|math\s*input\s*panel|xps\s*viewer|windows\s*media\s*player\s*legacy|component\s*services|computer\s*management|defragment\s*and\s*optimize\s*drives|disk\s*cleanup|event\s*viewer|iscsi\s*initiator|local\s*security\s*policy|odbc\s*data\s*sources.*|performance\s*monitor|print\s*management|registry\s*editor|resource\s*monitor|services|system\s*configuration|system\s*information|task\s*scheduler|windows\s*defender\s*firewall.*|windows\s*memory\s*diagnostic|windows\s*powershell\s*ise.*|quick\s*assist|实时字幕|语音访问|管理工具|windows\s*管理工具|windows\s*工具|放大镜|讲述人|屏幕键盘|字符映射表|步骤记录器|语音识别|恢复驱动器|数学输入面板|磁盘清理|事件查看器|服务|系统配置|系统信息|任务计划程序|注册表编辑器|资源监视器|性能监视器|计算机管理|组件服务|快速助手)$/i;
+const LOW_PRIORITY_SYS_PATH_RE = /\\(?:accessibility|administrative tools|windows administrative tools|windows tools|maintenance|ease of access)\\/i;
 let appsExpanded = false;
+let localAppUsage = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('suira.appUsage') || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch { return {}; }
+})();
+function recordLocalAppUsage(filePath) {
+  const key = String(filePath || '').toLowerCase();
+  if (!key) return;
+  const prev = localAppUsage[key] || { count: 0, lastUsed: 0 };
+  localAppUsage[key] = { count: (Number(prev.count) || 0) + 1, lastUsed: Date.now() };
+  try { localStorage.setItem('suira.appUsage', JSON.stringify(localAppUsage)); } catch {}
+}
+function isDemotedSystemApp(app) {
+  const name = String(app?.name || '').trim();
+  const filePath = String(app?.filePath || '').replace(/\//g, '\\');
+  return Boolean((name && LOW_PRIORITY_SYS_APP_RE.test(name)) || (filePath && LOW_PRIORITY_SYS_PATH_RE.test(filePath)));
+}
 let pinnedApps = (() => {
   try {
     const raw = JSON.parse(localStorage.getItem('suira.pinnedApps') || '[]');
@@ -832,15 +872,32 @@ function filteredApps() {
     ? state.apps.slice()
     : state.apps.filter((app) => String(app.name || '').toLowerCase().includes(query));
   // Pinned apps float first in pinned order (max 12 -> always visible in top-12 grid),
-  // followed by unpinned apps in server usage-frequency order.
+  // followed by MRU/frequency-boosted apps, then regular apps ahead of Windows system utilities.
   const pinOrder = new Map(pinnedApps.map((k, i) => [k, i]));
-  base.sort((a, b) => {
-    const ai = pinOrder.has(String(a.filePath || '').toLowerCase()) ? pinOrder.get(String(a.filePath || '').toLowerCase()) : Infinity;
-    const bi = pinOrder.has(String(b.filePath || '').toLowerCase()) ? pinOrder.get(String(b.filePath || '').toLowerCase()) : Infinity;
-    if (ai !== bi) return ai - bi;
-    return 0;
+  const indexed = base.map((app, origIndex) => {
+    const key = String(app.filePath || '').toLowerCase();
+    const local = localAppUsage[key] || null;
+    const count = Math.max(Number(app.launchCount || 0), Number(local?.count || 0));
+    const lastUsed = Math.max(Number(app.lastUsed || 0), Number(local?.lastUsed || 0));
+    return {
+      app,
+      origIndex,
+      pin: pinOrder.has(key) ? pinOrder.get(key) : Infinity,
+      count,
+      lastUsed,
+      demoted: count === 0 && isDemotedSystemApp(app) ? 1 : 0
+    };
   });
-  return base;
+  indexed.sort((a, b) => {
+    if (a.pin !== b.pin) return a.pin - b.pin;
+    if (a.count > 0 || b.count > 0) {
+      if (b.count !== a.count) return b.count - a.count;
+      if (b.lastUsed !== a.lastUsed) return b.lastUsed - a.lastUsed;
+    }
+    if (a.demoted !== b.demoted) return a.demoted - b.demoted;
+    return a.origIndex - b.origIndex;
+  });
+  return indexed.map((entry) => entry.app);
 }
 
 function renderApps() {
@@ -874,10 +931,11 @@ function renderApps() {
   }
 
   grid.innerHTML = pageApps.map((app,index) => {
-    const icon = appIconMarkup(app.filePath,app.icon);
+    const icon = appIconMarkup(app.filePath, app.icon, app.name);
     const isPinned = pinnedApps.includes(String(app.filePath || '').toLowerCase());
-    return `<button class="app-item${isPinned ? ' is-pinned' : ''}" type="button" data-path="${escapeHtml(app.filePath || '')}" title="${escapeHtml(app.name || '')}${index < 9 ? `（Alt+${index + 1}）` : ''}">
-      <span class="app-launch-number">${index<9?index+1:''}</span>${isPinned ? '<span class="app-pin-badge" aria-hidden="true">置顶</span>' : ''}<span class="app-icon" data-icon-path="${escapeHtml(app.filePath)}">${icon}</span>
+    const launchKey = APP_LAUNCH_KEYS[index] || '';
+    return `<button class="app-item${isPinned ? ' is-pinned' : ''}" type="button" data-path="${escapeHtml(app.filePath || '')}" title="${escapeHtml(app.name || '')}${launchKey ? `（Alt+${launchKey}）` : ''}">
+      <span class="app-launch-number">${launchKey}</span>${isPinned ? '<span class="app-pin-badge" aria-hidden="true">置顶</span>' : ''}<span class="app-icon" data-icon-path="${escapeHtml(app.filePath)}">${icon}</span>
       <span class="app-name">${escapeHtml(app.name || '')}</span>
     </button>`;
   }).join('');
@@ -903,6 +961,7 @@ async function openApp(filePath) {
   try {
     const result = await window.suira.quick.openApp(filePath);
     if (!result?.ok) { toast(result?.error || '无法启动该应用', 'error'); return; }
+    recordLocalAppUsage(filePath);
     state.appsDirty = true;
     await window.suira.quick.hide();
   } catch (error) {
@@ -1029,7 +1088,7 @@ function renderCommands() {
   list.innerHTML = results.slice(0, 12).map((entry, index) => {
     const appPath=entry.kind==='app'?(entry.appPath||String(entry.id).replace(/^app:/,'')):'';
     const action=String(entry.action||'').replace('navigate:','');
-    const glyph=appPath?appIconMarkup(appPath):GLYPHS[action]||GLYPHS[entry.kind==='task'?'shelf':entry.contentKind==='image'?'edit-image':'note']||BINDING_GLYPHS.file;
+    const glyph=appPath?appIconMarkup(appPath,'',entry.title):GLYPHS[action]||GLYPHS[entry.kind==='task'?'shelf':entry.contentKind==='image'?'edit-image':'note']||BINDING_GLYPHS.file;
     return `<button class="command-item ${index === state.commandIndex ? 'is-selected' : ''}" type="button" role="option" aria-selected="${index===state.commandIndex}" data-index="${index}" data-kind="${escapeHtml(entry.kind)}" data-id="${escapeHtml(entry.id)}">
       <span class="command-icon" ${appPath?`data-icon-path="${escapeHtml(appPath)}"`:''}>${glyph}</span>
       <span class="command-copy"><b>${highlightQuery(entry.title, state.query)}</b><small>${escapeHtml(entry.subtitle || '')}</small></span>
@@ -1588,6 +1647,14 @@ function installEvents() {
     if (codeMatch) return Number(codeMatch[1]);
     return /^[1-9]$/.test(event.key) ? Number(event.key) : 0;
   };
+  const quickAppSlot = (event) => {
+    const digit = quickDigit(event);
+    if (digit) return digit;
+    if (event.code === 'Digit0' || event.key === '0') return 10;
+    if (event.code === 'Minus' || event.key === '-') return 11;
+    if (event.code === 'Equal' || event.key === '=') return 12;
+    return 0;
+  };
   const isModeSwitchKey = (event) => {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
       const digit = quickDigit(event);
@@ -1634,17 +1701,20 @@ function installEvents() {
     if (event.isComposing || state.composing || hasBlockingOverlay()) return;
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       const digit = quickDigit(event);
-      if (digit >= 1 && digit <= 9 && (state.query || state.mode === 'apps')) {
+      if (digit >= 1 && digit <= 9 && state.query) {
         event.preventDefault();
         if (event.repeat) return;
-        if (state.query && state.commandResults[digit - 1]) {
+        if (state.commandResults[digit - 1]) {
           runCommand(digit - 1).catch((error) => toast(error?.message || '执行失败', 'error'));
-          return;
         }
-        if (state.mode === 'apps' && !state.query) {
-          const app = filteredApps()[state.appPage * appPageSize() + digit - 1];
-          if (app) openApp(app.filePath);
-        }
+        return;
+      }
+      const slot = quickAppSlot(event);
+      if (slot >= 1 && slot <= 12 && state.mode === 'apps' && !state.query) {
+        event.preventDefault();
+        if (event.repeat) return;
+        const app = filteredApps()[state.appPage * appPageSize() + slot - 1];
+        if (app) openApp(app.filePath);
         return;
       }
     }
@@ -1822,19 +1892,21 @@ function installEvents() {
       setMode(next);
       return;
     }
-    // Alt+1..9 launches search commands or paged apps even when search input is focused.
+    // Alt+1..9 launches search commands; Alt+1..9/0/-/= launches paged apps even when search input is focused.
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       const digit = quickDigit(event);
-      if (digit >= 1 && digit <= 9 && (state.query || state.mode === 'apps')) {
+      if (digit >= 1 && digit <= 9 && state.query) {
         event.preventDefault();
-        if (state.query && state.commandResults[digit - 1]) {
+        if (state.commandResults[digit - 1]) {
           runCommand(digit - 1).catch((error) => toast(error?.message || '执行失败', 'error'));
-          return;
         }
-        if (state.mode === 'apps' && !state.query) {
-          const app = filteredApps()[state.appPage * appPageSize() + digit - 1];
-          if (app) openApp(app.filePath);
-        }
+        return;
+      }
+      const slot = quickAppSlot(event);
+      if (slot >= 1 && slot <= 12 && state.mode === 'apps' && !state.query) {
+        event.preventDefault();
+        const app = filteredApps()[state.appPage * appPageSize() + slot - 1];
+        if (app) openApp(app.filePath);
         return;
       }
       const voice = keyByChar(event.key);
@@ -1907,8 +1979,9 @@ function installEvents() {
         if (!button.disabled) button.click();
         return;
       }
-      if (/^[1-9]$/.test(event.key)) {
-        const app = filteredApps()[state.appPage * appPageSize() + Number(event.key) - 1];
+      const slot = quickAppSlot(event);
+      if (slot >= 1 && slot <= 12) {
+        const app = filteredApps()[state.appPage * appPageSize() + slot - 1];
         if (app) {
           event.preventDefault();
           openApp(app.filePath);

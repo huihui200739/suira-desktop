@@ -187,23 +187,34 @@
                 </div>
               </div>
             </section>
-            <section class="setting-card" id="snippets-card">
+            <section class="setting-card" id="snippets-card" data-category="tools">
               <details class="setting-accordion">
-                <summary class="setting-accordion-head"><span><b>常用短语自动补全与分屏（进阶）</b><small>打短词自动展开常用地址/邮箱，或一键整理桌面窗口</small></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
+                <summary class="setting-accordion-head"><span><b>全局短语自动展开（Snippets）</b><small>输入 ;email 等短触发词，在任意输入框自动替换为常用地址、邮箱或模板正文</small></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
                 <div class="setting-accordion-body">
-                  <label class="setting-row"><span><b>开启全局短语展开</b><small>输入 ;email 等触发词自动替换成完整正文</small></span><input id="setting-snippet-expander" type="checkbox"></label>
+                  <label class="setting-row"><span><b>开启全局短语展开</b><small>输入触发词后自动展开为完整正文，仅在本地匹配</small></span><input id="setting-snippet-expander" type="checkbox"></label>
                   <div class="snippet-form">
                     <input id="snippet-trigger" class="text-input" placeholder="触发词，例如 ;email" maxlength="40">
                     <textarea id="snippet-body" class="text-input" rows="2" placeholder="展开后的正文内容…"></textarea>
-                    <div class="setting-actions"><button id="snippet-save-btn" class="primary-btn" type="button">保存短语</button><button id="script-run-btn" class="quiet-btn" type="button">运行本地脚本</button></div>
+                    <div class="setting-actions"><button id="snippet-save-btn" class="primary-btn" type="button">保存短语</button></div>
                   </div>
                   <div id="snippet-list" class="snippet-list"></div>
+                </div>
+              </details>
+            </section>
+            <section class="setting-card" id="window-layout-card" data-category="tools">
+              <details class="setting-accordion">
+                <summary class="setting-accordion-head"><span><b>桌面窗口排布与本地脚本</b><small>一键整理当前桌面窗口分屏比例、切换专注模式，或快速运行自定义本地脚本</small></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
+                <div class="setting-accordion-body">
                   <div class="workspace-layout-bar">
                     <span class="setting-hint">一键排布桌面窗口：</span>
                     <button type="button" class="quiet-btn" data-workspace-layout="ide-browser-60-40">60 / 40 左右分屏</button>
                     <button type="button" class="quiet-btn" data-workspace-layout="split-50-50">50 / 50 并排</button>
                     <button type="button" class="quiet-btn" data-workspace-layout="triple-studio">三窗排布</button>
                     <button type="button" class="quiet-btn" id="window-focus-mode-btn">专注模式</button>
+                  </div>
+                  <div class="setting-row">
+                    <span><b>运行自定义本地脚本</b><small>执行已配置的本机自动化脚本并查看返回结果</small></span>
+                    <button id="script-run-btn" class="quiet-btn" type="button">运行本地脚本</button>
                   </div>
                 </div>
               </details>

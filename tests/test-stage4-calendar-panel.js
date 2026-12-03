@@ -83,7 +83,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
   assert.ok(grid.classes.has('is-month-prev'));
 }
 
-// 3. Behavioral test: strict second-boundary clock alignment (23:59:59.980 -> 20ms delay, pauses when hidden)
+// 3. Behavioral test: minute-aligned non-blinking HH:mm clock (23:59:59.980 -> 20ms delay, pauses when hidden)
 {
   const ws = read('src/workspace.js');
   const clockStart = ws.indexOf('      let tick;');
@@ -108,12 +108,14 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
       addEventListener(type, fn) { listeners[type] = fn; }
     },
     window: {
-      CalendarData: { clock: (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}` },
+      CalendarData: {
+        clockHM: (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+      },
       addEventListener() {}
     }
   };
   vm.runInNewContext(clockCode, sandbox);
-  assert.equal(clockEl.textContent, '23:59:59');
+  assert.equal(clockEl.textContent, '23:59', 'titlebar clock omits blinking seconds');
   assert.equal(scheduledDelay, 20, '23:59:59.980 must schedule exact 20ms to 00:00:00.000');
 
   hidden = true;

@@ -81,6 +81,9 @@ kbd {
   border: 1px solid color-mix(in srgb, var(--accent-7) 40%, var(--slate-5));
   font-size: var(--text-1); color: var(--slate-12); min-width: 0;
 }
+.card-smart-bar.is-code-bar {
+  justify-content: space-between;
+}
 .card-smart-badge {
   flex: none; padding: 1px 5px; border-radius: 4px;
   background: var(--accent-9); color: var(--on-accent); font-weight: 600; font-size: var(--text-1);
@@ -99,31 +102,60 @@ kbd {
 }
 
 /* 极速双栏列表视图（左列表 + 右完整预览） */
-.bar[data-view="split"] .bar-body {
+.bar:is([data-view="split"], .is-split-view) .bar-body {
   display: grid; grid-template-columns: minmax(280px, 36%) minmax(0, 1fr); gap: 10px; padding: 4px var(--bar-gutter) 12px;
 }
-.bar[data-view="split"] .bar-track {
-  flex-direction: column; overflow-x: hidden; overflow-y: auto; gap: 4px; padding: 0 4px 0 0; mask-image: none;
+.bar:is([data-view="split"], .is-split-view) .bar-track {
+  flex-direction: column; overflow-x: hidden; overflow-y: auto; gap: 6px; padding: 0 4px 0 0; mask-image: none;
 }
-.bar[data-view="split"] .bar-card {
-  width: 100%; height: 46px; min-height: 46px; flex-direction: row; align-items: center; padding: 6px 10px; gap: 8px; border-radius: 10px;
+.bar:is([data-view="split"], .is-split-view) .bar-card {
+  width: 100%; height: 56px; min-height: 56px; flex-direction: row; align-items: center; padding: 8px 10px; gap: 10px; border-radius: 10px;
 }
-.bar[data-view="split"] .card-head { flex: 0 0 auto; width: auto; }
-.bar[data-view="split"] .card-visual {
-  flex: 1; min-width: 0; height: 30px; max-height: 30px; overflow: hidden;
-  display: flex; align-items: center; gap: 8px;
+.bar:is([data-view="split"], .is-split-view) .card-head { position: static; flex: 0 0 auto; width: auto; flex-basis: auto; gap: 4px; }
+.bar:is([data-view="split"], .is-split-view) .card-head .card-select { display: none; }
+.bar:is([data-view="split"], .is-split-view) .bar-card:is(.is-checked, :hover, :focus-visible) .card-select,
+.bar:is([data-view="split"], .is-split-view) .has-checked-images .bar-card[data-kind="image"] .card-select { display: grid; }
+.bar:is([data-view="split"], .is-split-view) .card-visual {
+  flex: 1; min-width: 0; height: auto; max-height: 40px; overflow: hidden;
+  display: flex; flex-direction: row; align-items: center; gap: 10px;
 }
-.bar[data-view="split"] .card-image {
-  width: 44px; height: 30px; flex: none; border-radius: 6px; padding: 0; overflow: hidden;
+.bar:is([data-view="split"], .is-split-view) .card-image-slot {
+  width: 48px; height: 36px; flex: none; border-radius: 6px; padding: 0; overflow: hidden;
   border: 1px solid var(--slate-5); background: var(--slate-2);
 }
-.bar[data-view="split"] .card-image img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
-.bar[data-view="split"] .card-snippet {
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: 1;
-  font-size: var(--text-2); line-height: 1.35;
+.bar:is([data-view="split"], .is-split-view) .card-image-slot .card-thumb {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 0;
 }
-.bar[data-view="split"] .card-tags, .bar[data-view="split"] .card-smart-bar { display: none; }
-.bar[data-view="split"] .card-foot { flex: 0 0 auto; gap: 6px; }
+.bar:is([data-view="split"], .is-split-view) .card-image-meta {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; flex: 1;
+}
+.bar:is([data-view="split"], .is-split-view) .card-image-title,
+.bar:is([data-view="split"], .is-split-view) .card-name {
+  display: block; font-size: var(--text-2); font-weight: 600; line-height: 18px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bar:is([data-view="split"], .is-split-view) .card-image-sub,
+.bar:is([data-view="split"], .is-split-view) .card-caption,
+.bar:is([data-view="split"], .is-split-view) .card-count {
+  display: block; font-size: var(--text-1); line-height: 16px; color: var(--slate-11);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bar:is([data-view="split"], .is-split-view) .card-stack {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; flex: 1;
+}
+.bar:is([data-view="split"], .is-split-view) .card-snippet {
+  display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  -webkit-line-clamp: unset; font-size: var(--text-2); line-height: 20px;
+}
+.bar:is([data-view="split"], .is-split-view) .card-code-host { width: 100%; min-width: 0; height: auto; overflow: hidden; }
+.bar:is([data-view="split"], .is-split-view) .card-code-host .smart-code-pre.is-compact {
+  padding: 0; border: 0; background: transparent; height: auto; max-height: 20px;
+  font-size: var(--text-2); line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bar:is([data-view="split"], .is-split-view) .card-tags,
+.bar:is([data-view="split"], .is-split-view) .card-smart-bar { display: none; }
+.bar:is([data-view="split"], .is-split-view) .card-foot { flex: 0 0 auto; gap: 6px; }
+.bar:is([data-view="split"], .is-split-view) .card-foot .card-metadata { display: none; }
 .bar-split-preview {
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
   border: 1px solid var(--slate-5); border-radius: 12px; background: var(--slate-1);
@@ -303,10 +335,23 @@ kbd {
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .bar-card:is(.is-selected, :hover) .card-hotkey { border-color: var(--slate-7); background: var(--slate-3); color: var(--slate-12); }
-.card-source-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; overflow: hidden; border-radius: 4px; background: var(--slate-4); font-size: var(--text-1); }
+.card-source-icon {
+  flex: none; display: grid; place-items: center; width: 18px; height: 18px; overflow: hidden;
+  border-radius: 5px; border: 1px solid var(--slate-5); background: var(--slate-3);
+  color: var(--slate-12); font-size: var(--text-1); font-weight: 600;
+}
 .card-source-icon img { width: 100%; height: 100%; object-fit: contain; }
 .card-visual { min-height: 0; min-width: 0; flex: 1; overflow: hidden; }
+.card-image-slot { width: 100%; height: 100%; overflow: hidden; border-radius: 6px; background: var(--slate-2); }
+.card-image-meta { display: none; }
 .card-thumb { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 6px; background: var(--slate-2); }
+.card-visual.is-code { display: flex; flex-direction: column; }
+.card-code-host { flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+.card-code-host .smart-code-pre.is-compact {
+  height: 100%; max-height: 100%; margin: 0; padding: 6px 8px; overflow: hidden;
+  border-radius: 8px; border: 1px solid var(--slate-4); background: var(--slate-2);
+  font: var(--text-1)/1.45 var(--font-mono); white-space: pre; text-overflow: ellipsis;
+}
 .card-snippet { margin: 0; max-height: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; font-size: var(--text-3); line-height: 20px; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
 .card-visual.is-stack, .card-visual.is-placeholder { display: flex; align-items: center; gap: 8px; }
 .card-glyph { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--slate-3); color: var(--slate-11); }
@@ -458,12 +503,12 @@ kbd {
   white-space: pre;
   user-select: text;
 }
-.smart-code-pre .tok-kw { color: var(--action-violet, var(--accent-deep)); font-weight: 600; }
-.smart-code-pre .tok-str { color: var(--jade-9, var(--success)); }
-.smart-code-pre .tok-num { color: var(--action-amber, var(--accent-9)); }
+.smart-code-pre .tok-kw { color: var(--violet-11); font-weight: 600; }
+.smart-code-pre .tok-str { color: var(--jade-11); }
+.smart-code-pre .tok-num { color: var(--amber-11); }
 .smart-code-pre .tok-com { color: var(--ink-muted); font-style: italic; }
-.smart-code-pre .tok-key { color: var(--accent-deep); }
-.smart-code-pre .tok-fn { color: var(--accent-9); }
+.smart-code-pre .tok-key { color: var(--cyan-11); }
+.smart-code-pre .tok-fn { color: var(--blue-11); }
 .smart-url-avatar, .smart-file-badge, .smart-color-block {
   width: 40px;
   height: 40px;

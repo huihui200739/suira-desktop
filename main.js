@@ -4626,7 +4626,8 @@ function registerIpc() {
       name: entry.name,
       filePath: entry.filePath,
       frequent: Boolean(entry.frequent),
-      launchCount: entry.launchCount || 0
+      launchCount: entry.launchCount || 0,
+      lastUsed: entry.lastUsed || 0
     }));
   });
   windowIpc.handle('apps:icons', async (_event, filePaths) => {

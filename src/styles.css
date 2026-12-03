@@ -1140,7 +1140,7 @@ body { background:transparent; }
 #md-find button:hover { background:var(--paper-raised); }
 .tool-window .calendar-day small { margin:2px auto 0; max-width:90%; padding:1px 4px; }
 .tool-window .agenda-card { border:0; border-left:1px solid var(--line); border-radius:0; padding:8px 0 12px 24px; background:transparent; box-shadow:none; max-height:calc(100vh - 175px); }
-.tool-window #calendar-new { width:100%; margin-bottom:22px; text-align:left; background:var(--accent-9); color:var(--on-accent); border:1px solid var(--accent-9); box-shadow:var(--workspace-tools-tool-window-calendar-new-shadow); }
+.tool-window #calendar-new { width:auto; margin-bottom:0; text-align:center; background:var(--accent-9); color:var(--on-accent); border:1px solid var(--accent-9); box-shadow:var(--workspace-tools-tool-window-calendar-new-shadow); }
 .tool-window .agenda-item { margin-top:10px; padding:14px 10px; border:1px solid var(--line); border-radius:14px; background:color-mix(in srgb,var(--paper-raised) 35%,transparent); }
 .calendar-clock { font-size:23px; font-weight:600; font-variant-numeric:tabular-nums; margin:0 10px; }
 @media(max-width:1050px){.tool-window .titlebar{gap:6px;padding-left:16px}.tool-top-actions{gap:2px}.tool-top-actions button{padding:6px;font-size:11px}.tool-top-actions select{max-width:78px}.tool-window .brand b{font-size:14px}.tool-window .page{padding:16px}.tool-window .calendar-month h2{font-size:20px}.tool-window .agenda-card{padding-left:16px}.tool-window .calendar-card{padding-right:16px}}
@@ -1262,10 +1262,10 @@ body { background:transparent; }
 .tool-window .calendar-day .category-personal { color:var(--jade-11); background:color-mix(in srgb,var(--jade-11) 7%,transparent); }
 .tool-window .calendar-day .category-study { color:var(--amber-11); background:color-mix(in srgb,var(--amber-11) 7%,transparent); }
 .tool-window .calendar-clock { font-size:18px; font-weight:500; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
-.calendar-quick-form { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 12px; }
-.calendar-quick-form #calendar-quick-title { flex:1 1 130px; min-width:0; height:32px; padding:4px 10px; font-size:13px; }
-.calendar-quick-form #calendar-quick-date { flex:0 1 124px; min-width:0; height:32px; padding:4px 8px; font-size:12px; }
-.calendar-quick-form #calendar-quick-submit { flex:none; height:32px; padding:0 10px; font-size:12px; }
+.calendar-quick-form { display:flex; flex-wrap:nowrap; align-items:center; gap:5px; margin:0 0 12px; }
+.calendar-quick-form #calendar-quick-title { flex:1 1 0; min-width:0; height:32px; padding:4px 8px; font-size:13px; }
+.calendar-quick-form #calendar-quick-date { flex:0 1 106px; width:106px; min-width:0; height:32px; padding:4px 6px; font-size:12px; }
+.calendar-quick-form #calendar-quick-submit { flex:none; height:32px; padding:0 10px; font-size:12px; white-space:nowrap; }
 @keyframes calendar-month-next { from { opacity:.65; transform:translateY(6px); } to { opacity:1; transform:none; } }
 @keyframes calendar-month-prev { from { opacity:.65; transform:translateY(-6px); } to { opacity:1; transform:none; } }
 .calendar-grid.is-month-next { animation:calendar-month-next 140ms cubic-bezier(.22,1,.36,1); }
@@ -1273,7 +1273,7 @@ body { background:transparent; }
 @media (prefers-reduced-motion: reduce) { .calendar-grid.is-month-next, .calendar-grid.is-month-prev { animation:none; } }
 .tool-window .agenda-card { padding:0 0 12px 24px; border-color:var(--tool-edge); }
 .tool-window .agenda-tabs { margin-bottom:16px; padding:4px; gap:4px; border-radius:8px; }
-.tool-window #calendar-new { min-height:36px; margin-bottom:8px; border-radius:8px; box-shadow:none; font-weight:500; }
+.tool-window #calendar-new { flex:none; width:auto; min-height:32px; height:32px; margin-bottom:0; padding:0 10px; border-radius:8px; box-shadow:none; font-size:12px; font-weight:500; white-space:nowrap; }
 .tool-window .agenda-item,.tool-window .countdown-row { margin:0; padding:16px 0; border:0; border-bottom:1px solid var(--tool-edge); border-radius:0; background:transparent; gap:8px; }
 .tool-window .agenda-content b,.tool-window .countdown-row b { font-size:14px; font-weight:500; }
 .tool-window .agenda-content small { color:var(--ink-soft); font-size:12px; }
