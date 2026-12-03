@@ -29,5 +29,18 @@ windowMock.maximize();assert.deepEqual(windowMock.getNormalBounds(),{x:-1200,y:8
 work={...work,height:920};monitor.emit('display-metrics-changed');assert.deepEqual(bounds,work);
 windowMock.unmaximize();assert.deepEqual(bounds,{x:-1200,y:80,width:900,height:700});assert.equal(windowMock.isMaximized(),false);
 windowMock.maximize();let prevented=false;windowMock.emit('will-move',{preventDefault(){prevented=true;}});assert.equal(prevented,true);assert.equal(windowMock.isMaximized(),false);assert.equal(bounds.width,900);
+// Maximized edge resize must exit maximize in-place without snapping back to old normal bounds.
+windowMock.maximize();assert.deepEqual(bounds,work);assert.equal(windowMock.isMaximized(),true);
+let unmaxEvents=0;windowMock.once('unmaximize',()=>{unmaxEvents++;});
+assert.equal(windowMock.exitMaximizeInPlace(bounds),true);
+assert.equal(windowMock.isMaximized(),false);
+assert.equal(unmaxEvents,1);
+assert.deepEqual(bounds,work);
+const shrunk=resizeBounds(bounds,'se',-220,-140,240,200);
+windowMock.setBounds(shrunk);
+assert.deepEqual(bounds,{x:work.x,y:work.y,width:work.width-220,height:work.height-140});
+// Native will-resize on a custom-maximized frameless window also exits maximize cleanly.
+windowMock.maximize();assert.equal(windowMock.isMaximized(),true);
+windowMock.emit('will-resize');assert.equal(windowMock.isMaximized(),false);assert.deepEqual(bounds,work);
 windowMock.emit('closed');assert.equal(monitor.listenerCount('display-metrics-changed'),0);assert.equal(monitor.listenerCount('display-removed'),0);
-console.log('PASS transparent-window maximize, normal bounds, negative monitors, work-area changes, drag restore and listener cleanup');
+console.log('PASS transparent-window maximize, normal bounds, in-place edge resize, negative monitors, work-area changes, drag restore and listener cleanup');

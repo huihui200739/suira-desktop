@@ -22,7 +22,7 @@
 .liquid-ui.workbench .glass-window>.glass-scene { background:var(--wb-canvas)!important; box-shadow:none; }
 .liquid-ui.workbench .app-shell::after { border-color:var(--line-strong); box-shadow:none; }
 .liquid-ui.workbench .titlebar { position:relative; gap:0; padding:0 var(--space-2) 0 0; background:transparent; backdrop-filter:none; border-bottom:1px solid var(--line); }
-.liquid-ui.workbench .titlebar::before { content:""; position:absolute; left:0; top:0; bottom:calc(var(--space-1) * -0.25); width:var(--wb-rail); background:var(--wb-graphite); }
+.liquid-ui.workbench .titlebar::before { content:""; position:absolute; left:0; top:0; bottom:calc(var(--space-1) * -0.25); width:var(--wb-rail); background:var(--wb-rail-bg, var(--wb-graphite)); box-shadow:inset -1px 0 0 var(--wb-rail-line); }
 .liquid-ui.workbench .titlebar .brand { position:relative; width:var(--wb-rail); height:100%; padding:0 calc(var(--space-1) * 4.5); gap:calc(var(--space-1) * 2.5); }
 .liquid-ui.workbench .titlebar .brand img { width:24px; height:24px; border-radius:6px; }
 .liquid-ui.workbench .titlebar .brand>div { gap:var(--space-2); align-items:baseline; }
@@ -34,7 +34,7 @@
 .liquid-ui.workbench .window-btn.close:hover { background:var(--wb-window-btn-close-hover-surface); color:var(--wb-window-btn-close-hover-ink); }
 
 .liquid-ui.workbench .app-body { grid-template-columns:var(--wb-rail) minmax(0,1fr); }
-.liquid-ui.workbench .sidebar { padding:var(--space-3) calc(var(--space-1) * 2.5) calc(var(--space-1) * 3.5); background:var(--wb-graphite); backdrop-filter:none; border-right:0; color:var(--wb-rail-ink); }
+.liquid-ui.workbench .sidebar { padding:var(--space-3) calc(var(--space-1) * 2.5) calc(var(--space-1) * 3.5); background:var(--wb-rail-bg, var(--wb-graphite)); backdrop-filter:none; border-right:1px solid var(--wb-rail-line); color:var(--wb-rail-ink); }
 .liquid-ui.workbench .nav { gap:calc(var(--space-1) * 0.5);  --selection-edge:transparent; --selection-light:transparent; }
 .liquid-ui.workbench .nav.has-shared-selection>.shared-selection { border-radius:8px; }
 .liquid-ui.workbench .nav-item { min-height:38px; padding:var(--space-2) var(--space-3); gap:var(--space-3); border:0; border-radius:8px; color:var(--wb-rail-ink); background:transparent; }
@@ -159,7 +159,7 @@
 .liquid-ui.workbench .trail-step { gap:var(--space-2); padding:0; border:0; border-radius:0; background:transparent; color:var(--ink-soft); font-size:12px; font-weight:400; }
 .liquid-ui.workbench .trail-step b { width:22px; height:22px; border:1px solid var(--line-strong); border-radius:50%; background:var(--wb-surface); color:var(--ink-soft); font:400 12px/1 var(--wb-num);font-variant-numeric:tabular-nums; }
 .liquid-ui.workbench .trail-step:last-child { color:var(--ink); font-weight:500; }
-.liquid-ui.workbench .trail-step:last-child b { background:var(--wb-graphite); border-color:var(--wb-graphite); color:var(--wb-liquid-ui-workbench-trail-step-ink); }
+.liquid-ui.workbench .trail-step:last-child b { background:var(--accent-9); border-color:var(--accent-9); color:var(--wb-liquid-ui-workbench-trail-step-ink); }
 .liquid-ui.workbench .trail-arrow { display:inline-block; width:20px; height:1px; font-size:0; background:var(--line-strong); }
 .task-content-heading { display:flex; align-items:baseline; gap:var(--space-2); border-top:1px solid var(--line); padding:var(--space-5) 0 var(--space-1); }
 .task-content-heading h3 { margin:0; font-size:13px; font-weight:600; color:var(--ink); }
@@ -255,8 +255,8 @@
 .liquid-ui.workbench .shelf-card .shelf-card-actions,.liquid-ui.workbench .derived-actions { opacity:0;pointer-events:none;transition:opacity 120ms var(--ease-out); }
 .liquid-ui.workbench .shelf-card:is(:hover,:focus-within) .shelf-card-actions,.liquid-ui.workbench .library-card:is(:hover,:focus-within) .shelf-card-actions,.liquid-ui.workbench .derived-card:is(:hover,:focus-within) .derived-actions { opacity:1;pointer-events:auto; }
 @media(hover:none) { .liquid-ui.workbench .shelf-card-actions,.liquid-ui.workbench .derived-actions { opacity:1;pointer-events:auto; } }
-.liquid-ui.workbench .nav { --selection-fill:var(--accent-9);--selection-edge:var(--accent-9); }
-.liquid-ui.workbench .nav-item.is-active svg { color:var(--on-accent); }
+.liquid-ui.workbench .nav { --selection-fill:var(--wb-rail-active-bg, var(--accent-soft)); --selection-edge:var(--wb-rail-active-edge, transparent); }
+.liquid-ui.workbench .nav-item.is-active svg { color:var(--wb-rail-active-icon, var(--accent-11)); }
 /* Page actions stay compact even when an inline SVG has no intrinsic size. */
 .workbench .page-actions button { white-space:nowrap;flex-shrink:0; }
 .workbench .page-actions .primary-btn { justify-content:center;gap:var(--space-2); }

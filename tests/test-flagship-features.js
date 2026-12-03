@@ -678,6 +678,64 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.ok(recJs.includes('stopReviewLoop()') && recJs.includes('parseReviewRadius') && recJs.includes('stageCanvas'));
   });
 
+  await test('第二轮实测体验修复：6 主题轻盈侧栏、速记双色渐变、最大化缩窗、桌面 Alt 唤起与剪贴板直贴', () => {
+    const themeCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'theme.css'), 'utf8');
+    const wbCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'workbench-surface.css'), 'utf8');
+    const notesCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'notes.css'), 'utf8');
+    const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    const qpJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.js'), 'utf8');
+    const barJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'clipboardbar.js'), 'utf8');
+    const fgCs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'foreground-host.cs'), 'utf8');
+
+    // 1. All 5 non-mist themes have bespoke light/dark airy rail gradients (no #252a31 black sidebar)
+    assert.ok(!themeCss.includes('--wb-graphite: #252a31;'), 'black sidebar literal must be removed');
+    for (const preset of ['ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
+      assert.ok(themeCss.includes(`.liquid-ui.workbench[data-theme="${preset}"]`), `missing workbench theme ${preset}`);
+    }
+    assert.ok(wbCss.includes('var(--wb-rail-bg, var(--wb-graphite))'));
+
+    // 2. All 6 Quick Notes tones upgraded to dual-tone radial aurora gradients + subtle page wash
+    for (let i = 0; i < 6; i++) {
+      assert.ok(themeCss.includes(`--note-tone-${i}-bg: radial-gradient(`), `note tone ${i} must use dual-tone radial gradient`);
+      assert.ok(themeCss.includes(`--note-tone-${i}-wash: radial-gradient(`), `note tone ${i} must define page wash`);
+    }
+    assert.ok(notesCss.includes('var(--note-page-wash, none)'));
+
+    // 3. Maximized frameless window edge resize exits maximize in-place instead of snapping back
+    assert.ok(mainJs.includes('win.exitMaximizeInPlace(startBounds)'));
+    assert.ok(mainJs.includes('win.__edgeResizing = true'));
+
+    // 4. Desktop Alt tap: zero dead zone between tap & hold, plus forceForeground & desktop detection
+    let nowMs = 1000;
+    const shown = [];
+    const ctrl = createAltPeekController({
+      holdDelayMs: 360,
+      tapMaxMs: 360,
+      now: () => nowMs,
+      setTimer: () => 1,
+      clearTimer: () => {},
+      showPanel: (o) => shown.push(o)
+    });
+    ctrl.onDown();
+    nowMs += 315; // previously dropped in 301..319ms dead zone
+    assert.equal(ctrl.onUp({ tainted: false }), 'tap-show');
+    assert.equal(shown.length, 1);
+    const { createPanelNative } = require('../lib/panel-native');
+    const nativeApi = createPanelNative({ platform: 'linux' });
+    assert.equal(typeof nativeApi.isDesktopForeground, 'function');
+    assert.equal(typeof nativeApi.forceForeground, 'function');
+    assert.ok(mainJs.includes('panelNative.forceForeground(win)'));
+    assert.ok(mainJs.includes('panelNative.isDesktopForeground()'));
+
+    // 5. Clipboard bar image click pastes directly to active dialog (preserves target across quickpanel & null clickTarget)
+    const openClipFn = qpJs.slice(qpJs.indexOf('async function openClipboardBar()'), qpJs.indexOf('/* ---------- 翻译结果'));
+    assert.ok(!openClipFn.includes('await window.suira.quick.hide()'), 'openClipboardBar must not hide quick panel before showClipboardBar captures target');
+    assert.ok(mainJs.includes('const fallback = resolvedClick || sessionTarget;'));
+    assert.ok(mainJs.includes('quickLastHiddenAt'));
+    assert.ok(barJs.includes("if ((state.pasteStack?.size || 0) === 0) state.stackMode = false;"));
+    assert.ok(fgCs.includes('ActivateTarget(target)') && fgCs.includes('AttachThreadInput'));
+  });
+
   console.log(`\n========== ${passed} 通过 / ${failed} 失败 ==========`);
   if (failed > 0) process.exitCode = 1;
 })();

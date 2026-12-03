@@ -361,55 +361,61 @@ body { font-weight:400; font-variant-numeric:tabular-nums; }
   --writing-focus: #6c7482;
   --writing-scrim: #18202c2e;
 
-  /* 速记本柔和彩色渐变色卡（6 组高颜值低饱和粉彩渐变：晴空 / 蜜桃 / 薄荷 / 薰衣草 / 樱粉 / 晨光） */
-  --note-tone-0-bg: linear-gradient(135deg, #f2f8ff 0%, #e4f0ff 100%);
-  --note-tone-0-bg-active: linear-gradient(135deg, #e7f3ff 0%, #d4e8ff 100%);
-  --note-tone-0-edge: rgba(59, 130, 246, 0.22);
-  --note-tone-0-edge-active: rgba(37, 99, 235, 0.42);
-  --note-tone-0-accent: #2563eb;
-  --note-tone-0-pill: rgba(37, 99, 235, 0.10);
-  --note-tone-0-glow: 0 6px 18px -8px rgba(37, 99, 235, 0.34);
+  /* 速记本柔和双色极光渐变色卡（6 组预览卡同款低饱和柔光双色微渐变：冰川青岚 / 落日蜜桃 / 苍松清露 / 雾紫星云 / 樱霞微光 / 晨曦琉璃） */
+  --note-tone-0-bg: radial-gradient(circle at 16% 18%, rgba(125, 211, 252, 0.34), transparent 58%), radial-gradient(circle at 88% 84%, rgba(45, 212, 191, 0.24), transparent 56%), linear-gradient(150deg, #f5fafe 0%, #e9f4f8 100%);
+  --note-tone-0-bg-active: radial-gradient(circle at 16% 18%, rgba(56, 189, 248, 0.38), transparent 58%), radial-gradient(circle at 88% 84%, rgba(20, 184, 166, 0.28), transparent 56%), linear-gradient(150deg, #ebf6fd 0%, #dbeff5 100%);
+  --note-tone-0-edge: rgba(14, 165, 233, 0.22);
+  --note-tone-0-edge-active: rgba(2, 132, 199, 0.44);
+  --note-tone-0-accent: #0284c7;
+  --note-tone-0-pill: rgba(2, 132, 199, 0.11);
+  --note-tone-0-glow: 0 8px 20px -10px rgba(2, 132, 199, 0.34);
+  --note-tone-0-wash: radial-gradient(ellipse 75% 42% at 14% 0%, rgba(125, 211, 252, 0.18), transparent 72%), radial-gradient(ellipse 60% 36% at 88% 4%, rgba(45, 212, 191, 0.12), transparent 70%);
 
-  --note-tone-1-bg: linear-gradient(135deg, #fff6f0 0%, #ffe9dc 100%);
-  --note-tone-1-bg-active: linear-gradient(135deg, #ffefe4 0%, #ffdec9 100%);
+  --note-tone-1-bg: radial-gradient(circle at 16% 18%, rgba(253, 186, 116, 0.36), transparent 58%), radial-gradient(circle at 88% 84%, rgba(251, 113, 133, 0.22), transparent 56%), linear-gradient(150deg, #fffaf5 0%, #fdefe5 100%);
+  --note-tone-1-bg-active: radial-gradient(circle at 16% 18%, rgba(251, 146, 60, 0.38), transparent 58%), radial-gradient(circle at 88% 84%, rgba(244, 63, 94, 0.24), transparent 56%), linear-gradient(150deg, #fff3e8 0%, #fce3d4 100%);
   --note-tone-1-edge: rgba(249, 115, 22, 0.22);
-  --note-tone-1-edge-active: rgba(234, 88, 12, 0.42);
-  --note-tone-1-accent: #ea580c;
-  --note-tone-1-pill: rgba(234, 88, 12, 0.10);
-  --note-tone-1-glow: 0 6px 18px -8px rgba(234, 88, 12, 0.32);
+  --note-tone-1-edge-active: rgba(217, 93, 34, 0.44);
+  --note-tone-1-accent: #d95d22;
+  --note-tone-1-pill: rgba(217, 93, 34, 0.11);
+  --note-tone-1-glow: 0 8px 20px -10px rgba(217, 93, 34, 0.32);
+  --note-tone-1-wash: radial-gradient(ellipse 75% 42% at 14% 0%, rgba(253, 186, 116, 0.19), transparent 72%), radial-gradient(ellipse 60% 36% at 88% 4%, rgba(251, 113, 133, 0.11), transparent 70%);
 
-  --note-tone-2-bg: linear-gradient(135deg, #effcf6 0%, #dcf7eb 100%);
-  --note-tone-2-bg-active: linear-gradient(135deg, #e3f9ee 0%, #c8f1df 100%);
+  --note-tone-2-bg: radial-gradient(circle at 16% 18%, rgba(110, 231, 183, 0.34), transparent 58%), radial-gradient(circle at 88% 84%, rgba(56, 189, 248, 0.22), transparent 56%), linear-gradient(150deg, #f3fcf8 0%, #e4f5ef 100%);
+  --note-tone-2-bg-active: radial-gradient(circle at 16% 18%, rgba(52, 211, 153, 0.38), transparent 58%), radial-gradient(circle at 88% 84%, rgba(14, 165, 233, 0.24), transparent 56%), linear-gradient(150deg, #e7f9f2 0%, #d4efe7 100%);
   --note-tone-2-edge: rgba(16, 185, 129, 0.24);
-  --note-tone-2-edge-active: rgba(13, 148, 136, 0.42);
-  --note-tone-2-accent: #0d9488;
-  --note-tone-2-pill: rgba(13, 148, 136, 0.11);
-  --note-tone-2-glow: 0 6px 18px -8px rgba(13, 148, 136, 0.32);
+  --note-tone-2-edge-active: rgba(15, 138, 110, 0.44);
+  --note-tone-2-accent: #0f8a6e;
+  --note-tone-2-pill: rgba(15, 138, 110, 0.11);
+  --note-tone-2-glow: 0 8px 20px -10px rgba(15, 138, 110, 0.32);
+  --note-tone-2-wash: radial-gradient(ellipse 75% 42% at 14% 0%, rgba(110, 231, 183, 0.18), transparent 72%), radial-gradient(ellipse 60% 36% at 88% 4%, rgba(56, 189, 248, 0.11), transparent 70%);
 
-  --note-tone-3-bg: linear-gradient(135deg, #f6f3ff 0%, #eae3ff 100%);
-  --note-tone-3-bg-active: linear-gradient(135deg, #eee8ff 0%, #ddd2ff 100%);
+  --note-tone-3-bg: radial-gradient(circle at 16% 18%, rgba(167, 139, 250, 0.30), transparent 58%), radial-gradient(circle at 88% 84%, rgba(96, 165, 250, 0.22), transparent 56%), linear-gradient(150deg, #f8f5ff 0%, #ede9fd 100%);
+  --note-tone-3-bg-active: radial-gradient(circle at 16% 18%, rgba(139, 92, 246, 0.34), transparent 58%), radial-gradient(circle at 88% 84%, rgba(59, 130, 246, 0.26), transparent 56%), linear-gradient(150deg, #f0ebff 0%, #e1dbfc 100%);
   --note-tone-3-edge: rgba(139, 92, 246, 0.22);
-  --note-tone-3-edge-active: rgba(124, 58, 237, 0.42);
-  --note-tone-3-accent: #7c3aed;
-  --note-tone-3-pill: rgba(124, 58, 237, 0.10);
-  --note-tone-3-glow: 0 6px 18px -8px rgba(124, 58, 237, 0.32);
+  --note-tone-3-edge-active: rgba(109, 74, 255, 0.44);
+  --note-tone-3-accent: #6d4aff;
+  --note-tone-3-pill: rgba(109, 74, 255, 0.10);
+  --note-tone-3-glow: 0 8px 20px -10px rgba(109, 74, 255, 0.32);
+  --note-tone-3-wash: radial-gradient(ellipse 75% 42% at 14% 0%, rgba(167, 139, 250, 0.16), transparent 72%), radial-gradient(ellipse 60% 36% at 88% 4%, rgba(96, 165, 250, 0.11), transparent 70%);
 
-  --note-tone-4-bg: linear-gradient(135deg, #fff2f6 0%, #ffe3ec 100%);
-  --note-tone-4-bg-active: linear-gradient(135deg, #ffe8f0 0%, #ffd4e2 100%);
+  --note-tone-4-bg: radial-gradient(circle at 16% 18%, rgba(244, 114, 182, 0.28), transparent 58%), radial-gradient(circle at 88% 84%, rgba(251, 191, 36, 0.22), transparent 56%), linear-gradient(150deg, #fff6f9 0%, #fdeaf0 100%);
+  --note-tone-4-bg-active: radial-gradient(circle at 16% 18%, rgba(236, 72, 153, 0.32), transparent 58%), radial-gradient(circle at 88% 84%, rgba(245, 158, 11, 0.24), transparent 56%), linear-gradient(150deg, #ffecf3 0%, #fadbe6 100%);
   --note-tone-4-edge: rgba(244, 63, 94, 0.22);
-  --note-tone-4-edge-active: rgba(225, 29, 72, 0.40);
-  --note-tone-4-accent: #e11d48;
-  --note-tone-4-pill: rgba(225, 29, 72, 0.10);
-  --note-tone-4-glow: 0 6px 18px -8px rgba(225, 29, 72, 0.30);
+  --note-tone-4-edge-active: rgba(214, 40, 101, 0.42);
+  --note-tone-4-accent: #d62865;
+  --note-tone-4-pill: rgba(214, 40, 101, 0.10);
+  --note-tone-4-glow: 0 8px 20px -10px rgba(214, 40, 101, 0.30);
+  --note-tone-4-wash: radial-gradient(ellipse 75% 42% at 14% 0%, rgba(244, 114, 182, 0.15), transparent 72%), radial-gradient(ellipse 60% 36% at 88% 4%, rgba(251, 191, 36, 0.10), transparent 70%);
 
-  --note-tone-5-bg: linear-gradient(135deg, #fefbec 0%, #fdf1c8 100%);
-  --note-tone-5-bg-active: linear-gradient(135deg, #fdf6dc 0%, #fce8a8 100%);
-  --note-tone-5-edge: rgba(234, 179, 8, 0.26);
-  --note-tone-5-edge-active: rgba(202, 138, 4, 0.44);
-  --note-tone-5-accent: #b45309;
-  --note-tone-5-pill: rgba(202, 138, 4, 0.13);
-  --note-tone-5-glow: 0 6px 18px -8px rgba(202, 138, 4, 0.30);
-  --note-card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --note-tone-5-bg: radial-gradient(circle at 16% 18%, rgba(252, 211, 77, 0.34), transparent 58%), radial-gradient(circle at 88% 84%, rgba(52, 211, 153, 0.20), transparent 56%), linear-gradient(150deg, #fefcf3 0%, #f8f1dc 100%);
+  --note-tone-5-bg-active: radial-gradient(circle at 16% 18%, rgba(250, 204, 21, 0.38), transparent 58%), radial-gradient(circle at 88% 84%, rgba(16, 185, 129, 0.24), transparent 56%), linear-gradient(150deg, #fdf8e4 0%, #f4e8c4 100%);
+  --note-tone-5-edge: rgba(217, 155, 18, 0.26);
+  --note-tone-5-edge-active: rgba(180, 105, 14, 0.44);
+  --note-tone-5-accent: #b4690e;
+  --note-tone-5-pill: rgba(180, 105, 14, 0.12);
+  --note-tone-5-glow: 0 8px 20px -10px rgba(180, 105, 14, 0.30);
+  --note-tone-5-wash: radial-gradient(ellipse 75% 42% at 14% 0%, rgba(252, 211, 77, 0.18), transparent 72%), radial-gradient(ellipse 60% 36% at 88% 4%, rgba(52, 211, 153, 0.10), transparent 70%);
+  --note-card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.88);
 }
 .liquid-ui.tool-window[data-tool="markdown"]:not(.md-home) {
   --md-page: var(--writing-paper);
@@ -1371,11 +1377,18 @@ html,body {
   --utility-text-source-menu-shadow: 0 8px 24px #0003;
 }
 .liquid-ui.workbench {
-  --wb-graphite: #252a31;
-  --wb-rail-ink: #c4cad3;
-  --wb-rail-muted: #8e97a4;
-  --wb-rail-hover: #ffffff0d;
-  --wb-rail-line: #ffffff14;
+  --wb-graphite: var(--slate-3);
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--accent-7) 24%, transparent), transparent 54%),
+    radial-gradient(circle at 86% 88%, color-mix(in srgb, var(--jade-9) 14%, transparent), transparent 52%),
+    linear-gradient(175deg, var(--slate-2), var(--slate-3));
+  --wb-rail-ink: var(--slate-11);
+  --wb-rail-muted: var(--slate-10);
+  --wb-rail-hover: color-mix(in srgb, var(--slate-12) 6%, transparent);
+  --wb-rail-line: color-mix(in srgb, var(--slate-12) 11%, transparent);
+  --wb-rail-active-bg: color-mix(in srgb, var(--accent-9) 13%, var(--slate-1));
+  --wb-rail-active-edge: color-mix(in srgb, var(--accent-9) 34%, transparent);
+  --wb-rail-active-icon: var(--accent-11);
   --wb-canvas: var(--slate-2);
   --wb-surface: var(--slate-1);
   --wb-soft: var(--slate-3);
@@ -1394,24 +1407,99 @@ html,body {
   --glass-button: var(--slate-1);
   --glass-shade: #1d22290d;
 }
+.liquid-ui.workbench[data-theme="ink"] {
+  --wb-graphite: #eaecf1;
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 12%, rgba(148, 163, 184, 0.24), transparent 54%),
+    radial-gradient(circle at 86% 88%, rgba(100, 116, 139, 0.14), transparent 52%),
+    linear-gradient(175deg, #f1f2f5 0%, #e5e7ee 100%);
+  --wb-rail-ink: #343741;
+  --wb-rail-muted: #6c7080;
+  --wb-rail-hover: rgba(24, 24, 32, 0.055);
+  --wb-rail-line: #d4d7e0;
+  --wb-rail-active-bg: #ffffff;
+  --wb-rail-active-edge: #c9cdd8;
+  --wb-rail-active-icon: #18181b;
+  --wb-workbench-nav-item-is-active-ink: #18181b;
+}
+.liquid-ui.workbench[data-theme="paper"] {
+  --wb-graphite: #f2eadc;
+  --wb-rail-bg:
+    radial-gradient(circle at 16% 12%, rgba(224, 152, 108, 0.26), transparent 54%),
+    radial-gradient(circle at 86% 88%, rgba(245, 198, 128, 0.20), transparent 52%),
+    linear-gradient(175deg, #f8f1e4 0%, #efe4d1 100%);
+  --wb-rail-ink: #57442d;
+  --wb-rail-muted: #8a7356;
+  --wb-rail-hover: rgba(129, 86, 36, 0.075);
+  --wb-rail-line: #e2d5be;
+  --wb-rail-active-bg: rgba(204, 78, 0, 0.11);
+  --wb-rail-active-edge: rgba(204, 78, 0, 0.30);
+  --wb-rail-active-icon: #b34400;
+  --wb-workbench-nav-item-is-active-ink: #993800;
+}
+.liquid-ui.workbench[data-theme="pine"] {
+  --wb-graphite: #e2f0e8;
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 12%, rgba(41, 163, 131, 0.22), transparent 54%),
+    radial-gradient(circle at 86% 88%, rgba(56, 189, 248, 0.14), transparent 52%),
+    linear-gradient(175deg, #ebf6f0 0%, #ddece4 100%);
+  --wb-rail-ink: #274838;
+  --wb-rail-muted: #557a67;
+  --wb-rail-hover: rgba(22, 101, 74, 0.07);
+  --wb-rail-line: #c6ddd0;
+  --wb-rail-active-bg: rgba(41, 163, 131, 0.14);
+  --wb-rail-active-edge: rgba(41, 163, 131, 0.36);
+  --wb-rail-active-icon: #18755d;
+  --wb-workbench-nav-item-is-active-ink: #135f4c;
+}
+.liquid-ui.workbench[data-theme="midnight"] {
+  --wb-graphite: #e3eff9;
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 14%, rgba(108, 202, 224, 0.30), transparent 54%),
+    radial-gradient(circle at 86% 86%, rgba(41, 163, 131, 0.17), transparent 52%),
+    linear-gradient(175deg, #eaf3fc 0%, #e1eff8 54%, #dceff4 100%);
+  --wb-rail-ink: #1e3b5c;
+  --wb-rail-muted: #52739a;
+  --wb-rail-hover: rgba(0, 130, 170, 0.08);
+  --wb-rail-line: #c4daec;
+  --wb-rail-active-bg: rgba(0, 162, 199, 0.13);
+  --wb-rail-active-edge: rgba(0, 162, 199, 0.36);
+  --wb-rail-active-icon: #00708a;
+  --wb-workbench-nav-item-is-active-ink: #005d73;
+}
+.liquid-ui.workbench[data-theme="wallpaper"] {
+  --wb-graphite: color-mix(in srgb, var(--accent-3) 50%, var(--slate-3));
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 14%, color-mix(in srgb, var(--accent-7) 26%, transparent), transparent 54%),
+    radial-gradient(circle at 86% 86%, color-mix(in srgb, var(--accent-5) 22%, transparent), transparent 52%),
+    linear-gradient(175deg, color-mix(in srgb, var(--accent-2) 55%, var(--slate-2)), color-mix(in srgb, var(--accent-3) 45%, var(--slate-3)));
+  --wb-rail-ink: var(--slate-12);
+  --wb-rail-muted: var(--slate-11);
+  --wb-rail-hover: color-mix(in srgb, var(--accent-9) 9%, transparent);
+  --wb-rail-line: color-mix(in srgb, var(--accent-7) 28%, var(--line));
+  --wb-rail-active-bg: color-mix(in srgb, var(--accent-9) 14%, var(--slate-1));
+  --wb-rail-active-edge: color-mix(in srgb, var(--accent-9) 34%, transparent);
+  --wb-rail-active-icon: var(--accent-11);
+  --wb-workbench-nav-item-is-active-ink: var(--accent-11);
+}
 .liquid-ui.workbench .titlebar .brand b {
-  --wb-workbench-titlebar-brand-ink: #fff;
+  --wb-workbench-titlebar-brand-ink: var(--slate-12);
 }
 .liquid-ui.workbench .window-btn.close:hover {
   --wb-window-btn-close-hover-surface: #c42b1c;
   --wb-window-btn-close-hover-ink: #fff;
 }
 .liquid-ui.workbench .nav {
-  --selection-fill: #ffffff14;
+  --selection-fill: var(--wb-rail-active-bg);
 }
 .liquid-ui.workbench .nav-item:hover {
-  --wb-workbench-nav-item-hover-ink: #fff;
+  --wb-workbench-nav-item-hover-ink: var(--slate-12);
 }
 .liquid-ui.workbench .nav-item.is-active {
-  --wb-workbench-nav-item-is-active-ink: var(--on-accent);
+  --wb-workbench-nav-item-is-active-ink: var(--accent-11);
 }
 .liquid-ui.workbench #setup-shortcuts:hover {
-  --wb-workbench-setup-shortcuts-hover-ink: #fff;
+  --wb-workbench-setup-shortcuts-hover-ink: var(--slate-12);
 }
 .liquid-ui.workbench .side-status .live-dot {
   --wb-workbench-side-status-live-dot-surface: #4cc49a;
@@ -1440,11 +1528,18 @@ html,body {
 }
 @media(prefers-color-scheme:dark) {
 .liquid-ui.workbench {
-  --wb-graphite: #121519;
-  --wb-rail-ink: #c4cad3;
-  --wb-rail-muted: #8a93a0;
-  --wb-rail-hover: #ffffff0d;
-  --wb-rail-line: #ffffff12;
+  --wb-graphite: var(--slate-2);
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--accent-8) 18%, transparent), transparent 54%),
+    radial-gradient(circle at 86% 88%, color-mix(in srgb, var(--jade-9) 10%, transparent), transparent 52%),
+    linear-gradient(175deg, var(--slate-2), var(--slate-1));
+  --wb-rail-ink: var(--slate-11);
+  --wb-rail-muted: var(--slate-10);
+  --wb-rail-hover: rgba(255, 255, 255, 0.06);
+  --wb-rail-line: rgba(255, 255, 255, 0.09);
+  --wb-rail-active-bg: color-mix(in srgb, var(--accent-9) 20%, var(--slate-3));
+  --wb-rail-active-edge: color-mix(in srgb, var(--accent-9) 42%, transparent);
+  --wb-rail-active-icon: var(--accent-11);
   --wb-canvas: var(--slate-2);
   --wb-surface: var(--slate-1);
   --wb-soft: var(--slate-3);
@@ -1458,6 +1553,67 @@ html,body {
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
   --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
   --glass-shade: #00000033;
+}
+.liquid-ui.workbench[data-theme="ink"] {
+  --wb-graphite: #121318;
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 12%, rgba(148, 163, 184, 0.14), transparent 54%),
+    linear-gradient(175deg, #16171d 0%, #0f1014 100%);
+  --wb-rail-active-bg: rgba(255, 255, 255, 0.10);
+  --wb-rail-active-edge: rgba(255, 255, 255, 0.18);
+  --wb-rail-active-icon: #f4f4f5;
+  --wb-workbench-nav-item-is-active-ink: #fafafa;
+}
+.liquid-ui.workbench[data-theme="paper"] {
+  --wb-graphite: #1d1712;
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 12%, rgba(204, 78, 0, 0.20), transparent 54%),
+    linear-gradient(175deg, #241d17 0%, #19140f 100%);
+  --wb-rail-ink: #d4c6b7;
+  --wb-rail-muted: #9e8d7a;
+  --wb-rail-line: rgba(242, 232, 218, 0.10);
+  --wb-rail-active-bg: rgba(235, 90, 0, 0.20);
+  --wb-rail-active-edge: rgba(255, 183, 138, 0.34);
+  --wb-rail-active-icon: #ffb78a;
+  --wb-workbench-nav-item-is-active-ink: #ffe6d6;
+}
+.liquid-ui.workbench[data-theme="pine"] {
+  --wb-graphite: #101a16;
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 12%, rgba(41, 163, 131, 0.22), transparent 54%),
+    radial-gradient(circle at 86% 88%, rgba(56, 189, 248, 0.10), transparent 52%),
+    linear-gradient(175deg, #15231d 0%, #0e1713 100%);
+  --wb-rail-ink: #bcd4c9;
+  --wb-rail-muted: #7da392;
+  --wb-rail-line: rgba(180, 224, 204, 0.10);
+  --wb-rail-active-bg: rgba(41, 163, 131, 0.22);
+  --wb-rail-active-edge: rgba(161, 231, 213, 0.32);
+  --wb-rail-active-icon: #a1e7d5;
+  --wb-workbench-nav-item-is-active-ink: #def7f0;
+}
+.liquid-ui.workbench[data-theme="midnight"] {
+  --wb-graphite: #0d1624;
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 14%, rgba(0, 162, 199, 0.24), transparent 54%),
+    radial-gradient(circle at 86% 86%, rgba(41, 163, 131, 0.14), transparent 52%),
+    linear-gradient(175deg, #122033 0%, #0b1420 100%);
+  --wb-rail-ink: #b8cde6;
+  --wb-rail-muted: #6f8fb6;
+  --wb-rail-line: rgba(163, 200, 240, 0.11);
+  --wb-rail-active-bg: rgba(0, 162, 199, 0.22);
+  --wb-rail-active-edge: rgba(138, 233, 255, 0.34);
+  --wb-rail-active-icon: #8ae9ff;
+  --wb-workbench-nav-item-is-active-ink: #d6f7ff;
+}
+.liquid-ui.workbench[data-theme="wallpaper"] {
+  --wb-graphite: color-mix(in srgb, var(--accent-2) 55%, var(--slate-2));
+  --wb-rail-bg:
+    radial-gradient(circle at 18% 14%, color-mix(in srgb, var(--accent-8) 22%, transparent), transparent 54%),
+    linear-gradient(175deg, color-mix(in srgb, var(--accent-3) 40%, var(--slate-2)), var(--slate-1));
+  --wb-rail-active-bg: color-mix(in srgb, var(--accent-9) 22%, var(--slate-3));
+  --wb-rail-active-edge: color-mix(in srgb, var(--accent-11) 34%, transparent);
+  --wb-rail-active-icon: var(--accent-11);
+  --wb-workbench-nav-item-is-active-ink: var(--accent-12);
 }
 }
 @media(prefers-color-scheme:dark) {

@@ -27,6 +27,9 @@ public static class ForegroundHost {
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int mode);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint attach, uint attachTo, bool fAttach);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder text, int length);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
@@ -80,11 +83,26 @@ public static class ForegroundHost {
         if(width<0||height<0)flags|=1;
         return new{ok=SetWindowPos(hwnd,IntPtr.Zero,x,y,width,height,flags)};
     }
+    static void ActivateTarget(IntPtr target) {
+        if (IsIconic(target)) ShowWindow(target, 9);
+        if (SetForegroundWindow(target)) return;
+        IntPtr fg = GetForegroundWindow();
+        uint dummy;
+        uint curThread = GetCurrentThreadId();
+        uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out dummy) : 0;
+        bool attached = false;
+        try {
+            if (fgThread != 0 && fgThread != curThread) attached = AttachThreadInput(curThread, fgThread, true);
+            BringWindowToTop(target);
+            SetForegroundWindow(target);
+        } finally {
+            if (attached) AttachThreadInput(curThread, fgThread, false);
+        }
+    }
     static object Focus(string[] args) {
         IntPtr target=new IntPtr(long.Parse(args[1]));int pid=int.Parse(args[2]);long started=long.Parse(args[3]);
         if(!Matches(target,pid,started))return new{ok=false,error="target-changed"};
-        if(IsIconic(target))ShowWindow(target,9);
-        SetForegroundWindow(target);
+        ActivateTarget(target);
         for(int n=0;n<50&&GetForegroundWindow()!=target;n++)Thread.Sleep(4);
         return new{ok=GetForegroundWindow()==target};
     }
@@ -108,15 +126,16 @@ public static class ForegroundHost {
         IntPtr expectedFocus=args.Length>5?new IntPtr(long.Parse(args[5])):IntPtr.Zero;
         if (expectedFocus!=IntPtr.Zero && (foreground!=target || !HasFocus(target,expectedFocus))) return new {ok=false,error="input-changed"};
         if (foreground!=target && foregroundPid!=owner) return new {ok=false,error="foreground-changed"};
-        if (IsIconic(target)) ShowWindow(target,9);
-        if (foreground!=target) SetForegroundWindow(target);
+        bool switched = foreground != target;
+        if (switched) ActivateTarget(target);
         // Wait only as needed, and never paste into a window that stole focus.
-        for (int n=0;n<25 && GetForegroundWindow()!=target;n++) Thread.Sleep(4);
+        for (int n=0;n<40 && GetForegroundWindow()!=target;n++) Thread.Sleep(4);
         if (GetForegroundWindow()!=target) return new {ok=false,error="focus-failed"};
         // Foreground ownership changes before the other UI thread finishes
-        // restoring its focused editor. WM_NULL waits for that activation to run.
+        // restoring its focused editor. WM_NULL + brief settle waits for Blink/WeChat editors.
         UIntPtr ignored;
         if(SendMessageTimeout(target,0,UIntPtr.Zero,IntPtr.Zero,2,250,out ignored)==IntPtr.Zero)return new {ok=false,error="target-unresponsive"};
+        if (switched) Thread.Sleep(45);
         for (int n=0;n<75;n++) {
             bool held=false; foreach (int key in new int[]{0x10,0x11,0x12,0x5B,0x5C}) if ((GetAsyncKeyState(key)&0x8000)!=0) held=true;
             if (!held) break;

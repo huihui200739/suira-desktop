@@ -1131,8 +1131,8 @@ function closeOcr() {
 }
 
 async function openClipboardBar() {
-  await window.suira.quick.hide();
   try {
+    // Let showClipboardBar capture quickInvocationTarget before hiding quickWindow.
     const result=await window.suira.clipboardBar.show();
     if(result?.ok===false)throw new Error(result.error||'剪贴板横栏打开失败');
   } catch(error) {

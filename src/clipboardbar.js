@@ -1358,6 +1358,11 @@
       const img = document.createElement('img');
       img.src = item.thumbnail;
       img.alt = '';
+      img.title = '点击直接粘贴到当前窗口';
+      img.style.cursor = 'pointer';
+      img.addEventListener('click', () => {
+        if (!state.batchMode && !state.stackMode) submitSelected({ plainText: false });
+      });
       body.append(img);
       return;
     }
@@ -1531,6 +1536,7 @@
           closeTagPopover();
           state.batchMode=false;
           state.checkedImages.clear();
+          if ((state.pasteStack?.size || 0) === 0) state.stackMode = false;
           closePreview(false);
           state.hasOnShown = true;
           state.visible = true;
