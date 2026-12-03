@@ -10,6 +10,9 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root && typeof root === 'object') root.SuiraPrimitives = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+  const switchBindings = new WeakMap();
+  const rangeBindings = new WeakMap();
+
   function resolveDoc(doc) {
     if (doc && typeof doc.createElement === 'function') return doc;
     if (typeof document !== 'undefined' && document && typeof document.createElement === 'function') return document;
@@ -98,6 +101,9 @@
 
   function enhanceSwitch(inputEl, options = {}) {
     if (!inputEl || !inputEl.parentElement) return null;
+    const prev = switchBindings.get(inputEl);
+    if (prev) prev.destroy();
+
     const doc = resolveDoc(options.doc || inputEl.ownerDocument);
     const label = inputEl.closest?.('label') || inputEl.parentElement;
     label.classList.add('suira-switch');
@@ -118,9 +124,25 @@
       label.classList.toggle('is-checked', Boolean(inputEl.checked));
       label.classList.toggle('is-disabled', Boolean(inputEl.disabled));
     };
-    inputEl.addEventListener('change', sync);
+    const handleChange = (ev) => {
+      sync();
+      if (typeof options.onChange === 'function') options.onChange(Boolean(inputEl.checked), ev);
+    };
+    inputEl.addEventListener('change', handleChange);
     sync();
-    return { root: label, input: inputEl, track, sync };
+
+    const api = {
+      root: label,
+      input: inputEl,
+      track,
+      sync,
+      destroy() {
+        inputEl.removeEventListener('change', handleChange);
+        if (switchBindings.get(inputEl) === api) switchBindings.delete(inputEl);
+      }
+    };
+    switchBindings.set(inputEl, api);
+    return api;
   }
 
   function createSegmented(options = {}) {
@@ -131,9 +153,10 @@
     root.setAttribute('role', 'radiogroup');
     if (options.ariaLabel) root.setAttribute('aria-label', String(options.ariaLabel));
 
+    const firstEnabledItem = items.find(it => !it.disabled);
     let currentValue = options.value !== undefined
       ? String(options.value)
-      : (items[0] ? String(items[0].value) : '');
+      : (firstEnabledItem ? String(firstEnabledItem.value) : '');
 
     const buttons = items.map((item) => {
       const btn = doc.createElement('button');
@@ -152,12 +175,15 @@
     });
 
     function renderActive() {
+      const enabled = buttons.filter(b => !b.disabled);
+      const activeBtn = enabled.find(b => b.dataset.value === currentValue) || null;
+      const focusTarget = activeBtn || enabled[0] || null;
       for (const btn of buttons) {
-        const active = btn.dataset.value === currentValue;
+        const active = btn === activeBtn;
         btn.classList.toggle('is-active', active);
         btn.setAttribute('aria-checked', String(active));
-        btn.setAttribute('aria-pressed', String(active));
-        btn.tabIndex = active ? 0 : -1;
+        btn.removeAttribute?.('aria-pressed');
+        btn.tabIndex = btn === focusTarget ? 0 : -1;
       }
     }
 
@@ -177,7 +203,9 @@
     root.addEventListener('keydown', (ev) => {
       const enabled = buttons.filter(b => !b.disabled);
       if (!enabled.length) return;
-      const idx = Math.max(0, enabled.findIndex(b => b.dataset.value === currentValue));
+      let idx = enabled.indexOf(doc.activeElement);
+      if (idx < 0) idx = enabled.findIndex(b => b.dataset.value === currentValue);
+      if (idx < 0) idx = 0;
       let nextIdx = -1;
       if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') nextIdx = (idx + 1) % enabled.length;
       else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') nextIdx = (idx - 1 + enabled.length) % enabled.length;
@@ -248,7 +276,10 @@
   }
 
   function bindRange(inputEl, options = {}) {
-    if (!inputEl) return { sync() {}, destroy() {} };
+    if (!inputEl) return { sync() { return 0; }, destroy() {} };
+    const prev = rangeBindings.get(inputEl);
+    if (prev) prev.destroy();
+
     inputEl.classList?.add('suira-range');
     const sync = () => {
       const pct = computeRangePercent(inputEl.value, inputEl.min === '' ? 0 : inputEl.min, inputEl.max === '' ? 100 : inputEl.max);
@@ -268,13 +299,17 @@
     inputEl.addEventListener('input', handleInput);
     inputEl.addEventListener('change', handleChange);
     sync();
-    return {
+
+    const api = {
       sync,
       destroy() {
         inputEl.removeEventListener('input', handleInput);
         inputEl.removeEventListener('change', handleChange);
+        if (rangeBindings.get(inputEl) === api) rangeBindings.delete(inputEl);
       }
     };
+    rangeBindings.set(inputEl, api);
+    return api;
   }
 
   function createRange(options = {}) {

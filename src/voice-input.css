@@ -112,6 +112,13 @@ button { border: 0; background: transparent; color: inherit; cursor: pointer; fo
   50% { transform: scale(1.18); opacity: 1; }
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .dictation {
+    background: var(--tier-float-bg);
+    backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dictation, .dictation[data-phase], .dictation::before, .dictation[data-phase]::before,
   .voice-capsule-ring, .voice-capsule-core { animation: none !important; transition: none !important; }

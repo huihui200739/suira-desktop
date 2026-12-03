@@ -87,10 +87,17 @@
     return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
 
+  function parseFiniteNumber(val, fallback) {
+    if (val === null || val === undefined || typeof val === 'boolean') return fallback;
+    if (typeof val === 'string' && val.trim() === '') return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
   function formatSec(sec) {
-    const s = Math.max(0, Number(sec) || 0);
+    const s = Math.max(0, parseFiniteNumber(sec, 0));
     const m = Math.floor(s / 60);
-    const rem = (s % 60).toFixed(1).padStart(4, '0');
+    const rem = (s % 60).toFixed(2).padStart(5, '0');
     return `${String(m).padStart(2, '0')}:${rem}`;
   }
 
@@ -486,26 +493,50 @@
     reviewRafId = requestAnimationFrame(renderVideoReview);
   }
 
-  function syncTrimUi() {
+  function normalizeTrimFallback(durationSec, startSec, endSec, minSpanSec = 0.3, activeHandle) {
+    const dur = Math.round(Math.max(0, parseFiniteNumber(durationSec, 0)) * 100) / 100;
+    if (dur <= 0) return { start: 0, end: 0, span: 0 };
+    const spanMin = Math.min(dur, Math.max(0, parseFiniteNumber(minSpanSec, 0.3)));
+    const rawStart = parseFiniteNumber(startSec, 0);
+    const rawEnd = parseFiniteNumber(endSec, dur);
+    let start;
+    let end;
+    if (activeHandle === 'start') {
+      end = Math.max(spanMin, Math.min(dur, rawEnd));
+      start = Math.max(0, Math.min(Math.max(0, end - spanMin), rawStart));
+    } else {
+      start = Math.max(0, Math.min(Math.max(0, dur - spanMin), rawStart));
+      end = Math.max(Math.min(dur, start + spanMin), Math.min(dur, rawEnd));
+    }
+    start = Math.round(start * 100) / 100;
+    end = Math.round(end * 100) / 100;
+    return { start, end, span: Math.max(0, Math.round((end - start) * 100) / 100) };
+  }
+
+  function syncTrimUi(activeHandle) {
     if (!reviewState) return;
+    const handle = activeHandle === 'start' || activeHandle === 'end' ? activeHandle : undefined;
     const startInput = $('rec-trim-start');
     const endInput = $('rec-trim-end');
+    const dur = reviewState.durationSec;
+    const rawStart = handle === 'end' ? reviewState.trimStart : startInput.value;
+    const rawEnd = handle === 'start' ? reviewState.trimEnd : endInput.value;
     const range = StudioCam
-      ? StudioCam.normalizeTrimRange(reviewState.durationSec, Number(startInput.value), Number(endInput.value), 0.3)
-      : { start: Number(startInput.value) || 0, end: Number(endInput.value) || reviewState.durationSec, span: reviewState.durationSec };
+      ? StudioCam.normalizeTrimRange(dur, rawStart, rawEnd, 0.3, { activeHandle: handle })
+      : normalizeTrimFallback(dur, rawStart, rawEnd, 0.3, handle);
     reviewState.trimStart = range.start;
     reviewState.trimEnd = range.end;
-    startInput.value = String(range.start);
-    endInput.value = String(range.end);
+    startInput.value = range.start.toFixed(2);
+    endInput.value = range.end.toFixed(2);
     syncRangeVisuals();
     const spanBar = $('rec-trim-span');
-    if (spanBar && reviewState.durationSec > 0) {
-      const leftPct = Math.max(0, Math.min(100, (range.start / reviewState.durationSec) * 100));
-      const widthPct = Math.max(2, Math.min(100 - leftPct, ((range.end - range.start) / reviewState.durationSec) * 100));
-      spanBar.style.left = `${leftPct.toFixed(1)}%`;
-      spanBar.style.width = `${widthPct.toFixed(1)}%`;
+    if (spanBar && dur > 0) {
+      const leftPct = Math.max(0, Math.min(100, (range.start / dur) * 100));
+      const widthPct = Math.max(0, Math.min(100 - leftPct, (range.span / dur) * 100));
+      spanBar.style.left = `${Number(leftPct.toFixed(2))}%`;
+      spanBar.style.width = `${Number(widthPct.toFixed(2))}%`;
     }
-    $('rec-trim-readout').textContent = `${formatSec(range.start)} – ${formatSec(range.end)} · 共 ${range.span.toFixed(1)}s`;
+    $('rec-trim-readout').textContent = `${formatSec(range.start)} – ${formatSec(range.end)} · 共 ${range.span.toFixed(2)}s`;
     if (reviewState.kind === 'video' && reviewState.paused && reviewVideo.readyState >= 1) {
       reviewVideo.currentTime = range.start;
       reviewVideo.addEventListener('seeked', () => paintCurrentReviewFrame(), { once: true });
@@ -515,7 +546,8 @@
   }
 
   function enterReviewMode(state) {
-    reviewState = { ...state, frameIdx: 0 };
+    const dur = Math.round(Math.max(0.3, parseFiniteNumber(state.durationSec, 1)) * 100) / 100;
+    reviewState = { ...state, durationSec: dur, trimStart: 0, trimEnd: dur, frameIdx: 0 };
     $('rec-shell').dataset.stage = 'review';
     setRecordingVisual(false);
     $('rec-live-controls').hidden = true;
@@ -534,15 +566,16 @@
     syncRangeVisuals();
     $('rec-play-toggle').textContent = '暂停';
 
-    const dur = Math.max(0.3, Number(state.durationSec) || 1);
     const startInput = $('rec-trim-start');
     const endInput = $('rec-trim-end');
     startInput.min = '0';
-    startInput.max = String(dur.toFixed(2));
+    startInput.max = dur.toFixed(2);
+    startInput.step = '0.01';
     startInput.value = '0';
     endInput.min = '0';
-    endInput.max = String(dur.toFixed(2));
-    endInput.value = String(dur.toFixed(2));
+    endInput.max = dur.toFixed(2);
+    endInput.step = '0.01';
+    endInput.value = dur.toFixed(2);
     syncTrimUi();
 
     if (state.kind === 'gif') {
@@ -747,7 +780,7 @@
         return;
       }
 
-      const trimUntouched = reviewState.trimStart <= 0.05 && Math.abs(reviewState.trimEnd - reviewState.durationSec) <= 0.12;
+      const trimUntouched = reviewState.trimStart <= 0.005 && Math.abs(reviewState.trimEnd - reviewState.durationSec) <= 0.005;
       const containerDirectOk = targetFormat === reviewState.sourceFormat || (targetFormat === 'mp4' && reviewState.sourceFormat === 'webm');
       const untouched = trimUntouched && bgKey === 'none' && containerDirectOk;
       let payload;
@@ -1037,8 +1070,10 @@
   $('rec-key-hud')?.addEventListener('change', () => { syncHudTelemetry(); });
   $('rec-cursor-zoom')?.addEventListener('change', () => { syncHudTelemetry(); });
   $('rec-zoom-level')?.addEventListener('change', () => { camera?.setZoomFactor(Number($('rec-zoom-level').value) || 1.6); });
-  $('rec-trim-start')?.addEventListener('input', syncTrimUi);
-  $('rec-trim-end')?.addEventListener('input', syncTrimUi);
+  $('rec-trim-start')?.addEventListener('input', () => syncTrimUi('start'));
+  $('rec-trim-start')?.addEventListener('change', () => syncTrimUi('start'));
+  $('rec-trim-end')?.addEventListener('input', () => syncTrimUi('end'));
+  $('rec-trim-end')?.addEventListener('change', () => syncTrimUi('end'));
   $('rec-review-bg')?.addEventListener('change', () => paintCurrentReviewFrame());
   $('rec-review-radius')?.addEventListener('input', () => { updateRadiusReadout(); paintCurrentReviewFrame(); });
   $('rec-review-radius')?.addEventListener('change', () => { updateRadiusReadout(); paintCurrentReviewFrame(); });

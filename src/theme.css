@@ -115,10 +115,10 @@
   --rec-live-glow: color-mix(in srgb, var(--red-9) 32%, transparent);
   --rec-review-dot: var(--jade-9);
   --rec-idle-dot: var(--slate-8);
-  --rec-close-hover-bg: var(--red-9);
-  --rec-close-hover-ink: #ffffff;
+  --rec-close-hover-bg: var(--danger-btn-bg);
+  --rec-close-hover-ink: var(--on-danger);
   --rec-stop-bg: color-mix(in srgb, var(--red-9) 10%, var(--tier-float-control));
-  --rec-stop-hover-bg: var(--red-9);
+  --rec-stop-hover-bg: var(--danger-btn-hover);
   --rec-stop-ink: var(--red-11);
   --rec-stop-edge: color-mix(in srgb, var(--red-9) 38%, transparent);
   --rec-trim-fill: color-mix(in srgb, var(--accent-9) 24%, transparent);
@@ -167,6 +167,9 @@
   --magnifier-surface:#111113; --magnifier-crosshair:#00b050; --magnifier-center-outline:rgba(0,0,0,.55);
   --danger: var(--red-11);
   --danger-solid: var(--red-9);
+  --danger-btn-bg: #c92a2f;
+  --danger-btn-hover: #ad2025;
+  --on-danger: #ffffff;
   --danger-soft: var(--red-3);
   --success: var(--jade-11);
   --success-soft: var(--jade-3);
@@ -378,10 +381,10 @@
     --rec-live-glow: color-mix(in srgb, var(--red-9) 42%, transparent);
     --rec-review-dot: var(--jade-9);
     --rec-idle-dot: var(--slate-8);
-    --rec-close-hover-bg: var(--red-9);
-    --rec-close-hover-ink: #ffffff;
+    --rec-close-hover-bg: var(--danger-btn-bg);
+    --rec-close-hover-ink: var(--on-danger);
     --rec-stop-bg: color-mix(in srgb, var(--red-9) 18%, var(--tier-float-control));
-    --rec-stop-hover-bg: var(--red-9);
+    --rec-stop-hover-bg: var(--danger-btn-hover);
     --rec-stop-ink: var(--red-11);
     --rec-stop-edge: color-mix(in srgb, var(--red-9) 46%, transparent);
     --rec-trim-fill: color-mix(in srgb, var(--accent-9) 28%, transparent);
@@ -418,6 +421,9 @@
     --tool-key: rgba(55, 58, 62, .82);
     --tool-key-bound: rgba(65, 69, 74, .94);
     --tool-hover: #484d53;
+    --danger-btn-bg: #c6282e;
+    --danger-btn-hover: #b02026;
+    --on-danger: #ffffff;
     --danger-soft: var(--red-3);
 
     --shadow-float:
@@ -1878,6 +1884,7 @@ html,body {
   --tier-float-bg: var(--slate-2);
   --tier-float-card: var(--slate-1);
   --tier-float-control: var(--slate-1);
+  --tier-float-control-hover: var(--surface-hover);
   --panel-search-surface: color-mix(in srgb, var(--slate-1) 86%, var(--slate-3));
   --panel-search-hover: color-mix(in srgb, var(--slate-1) 94%, var(--slate-3));
   --panel-search-focus: var(--paper-raised);
@@ -1889,10 +1896,15 @@ html,body {
     --tier-float-bg: var(--slate-2);
     --tier-float-card: var(--slate-3);
     --tier-float-control: var(--slate-3);
+    --tier-float-control-hover: var(--surface-hover);
   }
 }
 :root[data-theme-forced-solid="true"],
 :root[data-glass-mode="solid"][data-theme-forced-solid="true"] {
+  --tier-float-bg: var(--paper);
+  --tier-float-card: var(--surface-raised);
+  --tier-float-control: var(--surface-raised);
+  --tier-float-control-hover: var(--surface-hover);
   --panel-search-surface: var(--paper-raised);
   --panel-search-hover: var(--paper-raised);
   --panel-search-focus: var(--paper-raised);
@@ -1903,8 +1915,14 @@ html,body {
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
   :root, :root[data-glass-mode] {
     --tier-float-bg: var(--paper);
-    --tier-float-card: var(--paper-raised);
-    --tier-float-control: var(--paper-raised);
+    --tier-float-card: var(--surface-raised);
+    --tier-float-control: var(--surface-raised);
+    --tier-float-control-hover: var(--surface-hover);
+    --surface: var(--paper);
+    --select-menu-surface: var(--surface-raised);
+    --floating-surface: var(--paper);
+    --floating-key: var(--surface-raised);
+    --control-top: var(--surface-hover);
     --panel-search-surface: var(--paper-raised);
     --panel-search-hover: var(--paper-raised);
     --panel-search-focus: var(--paper-raised);

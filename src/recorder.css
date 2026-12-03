@@ -356,13 +356,14 @@ button, input, select { font-family: inherit; font-variant-numeric: tabular-nums
   background: var(--accent-10);
 }
 .rec-actions .rec-danger {
-  background: var(--rec-stop-bg);
-  color: var(--rec-stop-ink);
-  border-color: var(--rec-stop-edge);
+  background: var(--danger-btn-bg);
+  color: var(--on-danger);
+  border-color: transparent;
+  box-shadow: var(--tier-paper-control-shadow);
 }
 .rec-actions .rec-danger:hover:not(:disabled) {
-  background: var(--rec-stop-hover-bg);
-  color: var(--rec-close-hover-ink);
+  background: var(--danger-btn-hover);
+  color: var(--on-danger);
   border-color: transparent;
 }
 .rec-actions button:disabled,
@@ -430,6 +431,7 @@ button, input, select { font-family: inherit; font-variant-numeric: tabular-nums
   bottom: 0;
   left: 0;
   width: 100%;
+  min-width: 2px;
   border-radius: var(--radius-pill);
   background: var(--accent-9);
 }
@@ -470,6 +472,19 @@ button, input, select { font-family: inherit; font-variant-numeric: tabular-nums
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rec-shell,
+  .rec-stage-badge {
+    backdrop-filter: none;
+  }
+  .rec-shell {
+    background: var(--tier-float-bg);
+  }
+  .rec-stage-badge {
+    background: var(--tier-float-card);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -176,7 +176,6 @@ html:root .suira-switch > input[type="checkbox"] {
   color: var(--ink);
 }
 .suira-segmented-btn.is-active,
-.suira-segmented-btn[aria-pressed="true"],
 .suira-segmented-btn[aria-checked="true"] {
   background: var(--primitive-seg-active);
   border-color: var(--tier-paper-border);
@@ -318,16 +317,49 @@ input[type="range"].suira-range:disabled {
 }
 
 @media (forced-colors: active) {
-  .suira-switch-track,
   .suira-segmented,
   .suira-empty-icon {
     forced-color-adjust: auto;
   }
-  .suira-switch-track {
+  .suira-switch .suira-switch-track {
+    forced-color-adjust: none;
+    background: Canvas;
     border: 1px solid ButtonText;
+    box-shadow: none;
   }
-  .suira-switch-thumb {
+  .suira-switch .suira-switch-thumb {
+    forced-color-adjust: none;
     background: ButtonText;
+    box-shadow: none;
+  }
+  .suira-switch > input[type="checkbox"]:checked + .suira-switch-track,
+  .suira-switch.is-checked .suira-switch-track {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .suira-switch > input[type="checkbox"]:checked + .suira-switch-track .suira-switch-thumb,
+  .suira-switch.is-checked .suira-switch-thumb {
+    background: HighlightText;
+  }
+  .suira-switch.is-disabled .suira-switch-track,
+  .suira-switch:has(> input[type="checkbox"]:disabled) .suira-switch-track {
+    background: Canvas;
+    border-color: GrayText;
+  }
+  .suira-switch.is-disabled .suira-switch-thumb,
+  .suira-switch:has(> input[type="checkbox"]:disabled) .suira-switch-thumb {
+    background: GrayText;
+  }
+  .suira-switch > input[type="checkbox"]:focus-visible + .suira-switch-track {
+    outline: 2px solid Highlight;
+  }
+  .suira-segmented-btn.is-active,
+  .suira-segmented-btn[aria-checked="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+    box-shadow: none;
   }
   input[type="range"].suira-range {
     appearance: auto;

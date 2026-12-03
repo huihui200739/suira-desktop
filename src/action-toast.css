@@ -176,4 +176,10 @@
   background: var(--accent-9);
   transition: width 240ms linear;
 }
+@media (prefers-reduced-transparency: reduce) {
+  .suira-atoast-card {
+    background: var(--tier-float-bg);
+    backdrop-filter: none;
+  }
+}
 }
