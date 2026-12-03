@@ -40,6 +40,34 @@
 
   // Post-record Studio Review state
   let reviewState = null;
+  const rangeBindings = [];
+
+  function setRecordingVisual(active) {
+    const shell = $('rec-shell');
+    if (shell) shell.dataset.recording = active ? 'true' : 'false';
+    const badge = $('rec-stage-badge');
+    if (badge) {
+      if (active) badge.textContent = '录制中 · REC';
+      else if (shell?.dataset.stage === 'review') badge.textContent = '成片微调';
+      else badge.textContent = '实时预览';
+    }
+  }
+
+  function refreshGlassSelect(idOrEl) {
+    const el = typeof idOrEl === 'string' ? $(idOrEl) : idOrEl;
+    if (el) window.SuiraGlassSelect?.refresh?.(el);
+  }
+
+  function updateRadiusReadout() {
+    const rad = parseReviewRadius();
+    const out = $('rec-radius-val');
+    if (out) out.textContent = `${rad}px`;
+  }
+
+  function syncRangeVisuals() {
+    for (const b of rangeBindings) b.sync();
+    updateRadiusReadout();
+  }
 
   const MAX_GIF_RAW_BYTES = 64 * 1024 * 1024;
   const MAX_GIF_FRAMES = 240;
@@ -142,6 +170,7 @@
   function cleanupStreams() {
     sessionActive = false;
     recordingLive = false;
+    setRecordingVisual(false);
     hudSyncSeq += 1;
     cancelAnimationFrame(rafId);
     rafId = 0;
@@ -177,6 +206,7 @@
     $('rec-studio-review').hidden = true;
     $('rec-live-controls').hidden = false;
     $('rec-shell').dataset.stage = 'live';
+    setRecordingVisual(false);
     canvas.hidden = false;
     $('rec-start').disabled = false;
     $('rec-stop').disabled = true;
@@ -467,6 +497,14 @@
     reviewState.trimEnd = range.end;
     startInput.value = String(range.start);
     endInput.value = String(range.end);
+    syncRangeVisuals();
+    const spanBar = $('rec-trim-span');
+    if (spanBar && reviewState.durationSec > 0) {
+      const leftPct = Math.max(0, Math.min(100, (range.start / reviewState.durationSec) * 100));
+      const widthPct = Math.max(2, Math.min(100 - leftPct, ((range.end - range.start) / reviewState.durationSec) * 100));
+      spanBar.style.left = `${leftPct.toFixed(1)}%`;
+      spanBar.style.width = `${widthPct.toFixed(1)}%`;
+    }
     $('rec-trim-readout').textContent = `${formatSec(range.start)} – ${formatSec(range.end)} · 共 ${range.span.toFixed(1)}s`;
     if (reviewState.kind === 'video' && reviewState.paused && reviewVideo.readyState >= 1) {
       reviewVideo.currentTime = range.start;
@@ -479,6 +517,7 @@
   function enterReviewMode(state) {
     reviewState = { ...state, frameIdx: 0 };
     $('rec-shell').dataset.stage = 'review';
+    setRecordingVisual(false);
     $('rec-live-controls').hidden = true;
     $('rec-studio-review').hidden = false;
     const fmtSel = $('rec-review-format');
@@ -487,9 +526,12 @@
         opt.disabled = state.kind === 'gif' && opt.value !== 'gif';
       });
       fmtSel.value = state.kind === 'gif' ? 'gif' : (state.defaultFormat || activeFormat || 'webm');
+      refreshGlassSelect(fmtSel);
     }
     $('rec-review-bg').value = state.initialBgKey || 'none';
+    refreshGlassSelect('rec-review-bg');
     $('rec-review-radius').value = '16';
+    syncRangeVisuals();
     $('rec-play-toggle').textContent = '暂停';
 
     const dur = Math.max(0.3, Number(state.durationSec) || 1);
@@ -753,6 +795,7 @@
       }
       const sel = $('rec-source');
       sel.replaceChildren(...list.map(s => new Option(s.name, s.id)));
+      refreshGlassSelect(sel);
       if (!Array.isArray(res) && res?.ok === false) {
         const detail = res.error ? `${res.error}，` : '';
         setStatus(`读取屏幕源失败：${detail}请点击「刷新源」重试`);
@@ -877,6 +920,7 @@
         const maxSecs = (gifMaxFrames / 10).toFixed(1).replace(/\.0$/, '');
         gifFrames = [];
         recordingLive = true;
+        setRecordingVisual(true);
         gifTimerId = setInterval(() => {
           if (gifFrames.length >= gifMaxFrames) {
             setStatus(`GIF 已达到 64MB 内存上限（${gifMaxFrames} 帧），进入裁剪页…`);
@@ -931,6 +975,7 @@
         });
       };
       recordingLive = true;
+      setRecordingVisual(true);
       recorder.start(500);
       $('rec-stop').disabled = false;
       setStatus(activeSourceMeta.kind === 'window'
@@ -995,8 +1040,8 @@
   $('rec-trim-start')?.addEventListener('input', syncTrimUi);
   $('rec-trim-end')?.addEventListener('input', syncTrimUi);
   $('rec-review-bg')?.addEventListener('change', () => paintCurrentReviewFrame());
-  $('rec-review-radius')?.addEventListener('input', () => paintCurrentReviewFrame());
-  $('rec-review-radius')?.addEventListener('change', () => paintCurrentReviewFrame());
+  $('rec-review-radius')?.addEventListener('input', () => { updateRadiusReadout(); paintCurrentReviewFrame(); });
+  $('rec-review-radius')?.addEventListener('change', () => { updateRadiusReadout(); paintCurrentReviewFrame(); });
   $('rec-play-toggle')?.addEventListener('click', () => {
     if (!reviewState) return;
     reviewState.paused = !reviewState.paused;
@@ -1012,7 +1057,33 @@
   });
   $('rec-export')?.addEventListener('click', exportFromReview);
   $('rec-refresh')?.addEventListener('click', loadSources);
+  $('rec-win-min')?.addEventListener('click', () => {
+    window.suira?.window?.minimize?.();
+  });
+  $('rec-win-close')?.addEventListener('click', () => {
+    cleanupStreams();
+    clearReviewState();
+    if (typeof window.suira?.window?.close === 'function') {
+      window.suira.window.close();
+    } else {
+      window.close();
+    }
+  });
   $('rec-start').onclick = startRecording;
   $('rec-stop').onclick = stopRecording;
+
+  // Bind UI Primitives switches & ranges
+  for (const id of ['rec-beautify', 'rec-cursor-zoom', 'rec-key-hud', 'rec-cursor-ripple']) {
+    const el = $(id);
+    if (el) window.SuiraPrimitives?.enhanceSwitch?.(el, { variant: 'chip' });
+  }
+  for (const id of ['rec-trim-start', 'rec-trim-end', 'rec-review-radius']) {
+    const el = $(id);
+    if (el && window.SuiraPrimitives?.bindRange) {
+      rangeBindings.push(window.SuiraPrimitives.bindRange(el));
+    }
+  }
+  updateRadiusReadout();
+  window.SuiraGlassSelect?.mount?.(document);
   loadSources();
 })();

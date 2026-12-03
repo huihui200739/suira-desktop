@@ -27,11 +27,11 @@
   min-width: 268px;
   padding: 11px 12px 13px;
   border-radius: 14px;
-  border: 1px solid var(--floating-edge, var(--line-strong));
-  background: var(--surface, var(--paper-raised));
+  border: 1px solid var(--tier-float-edge, var(--floating-edge, var(--line-strong)));
+  background: var(--tier-float-bg, var(--surface, var(--paper-raised)));
   color: var(--ink);
-  box-shadow: var(--shadow-float);
-  backdrop-filter: blur(18px);
+  box-shadow: var(--tier-float-shadow, var(--shadow-float)), var(--tier-float-highlight);
+  backdrop-filter: blur(18px) saturate(1.18);
   overflow: hidden;
   pointer-events: auto;
   transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-spring, var(--dur-base)) var(--ease-spring, var(--ease-out));

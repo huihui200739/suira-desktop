@@ -80,7 +80,7 @@ require(${JSON.stringify(path.join(root, 'main.js'))});`);
         if (facts.url === 'notes.html') {
           assert.equal(await client.evaluate('getComputedStyle(document.getElementById("note")).backgroundColor'),'rgb(255, 255, 255)');
         }
-        assert.equal(facts.fontLoaded,facts.main || facts.url === 'quickpanel.html','VF font policy matches window type');
+        assert.equal(facts.fontLoaded,true,'MiSans VF must be loaded across all windows');
         for(const button of facts.buttons){assert.notEqual(button.background,button.ink,JSON.stringify(button));}
         palettes.push({scheme,...facts});
       }
@@ -418,7 +418,7 @@ class RegionCheck {
     assert.equal((await imageEditor.evaluate(`window.suira.imageEditor.finish({dataUrl:${JSON.stringify(demo)},action:'pin'})`)).ok,true);
     await check('/pin.html');
     console.log('PASS independent windows, real native corners, resize and maximize/restore');
-    if(screenshots && !process.env.SUIRA_REVIEW_SHOTS)fs.writeFileSync(path.join(root,'docs/theme-foundation-'+require('../package.json').version+'.json'),JSON.stringify({version:require('../package.json').version,fontPolicy:'MiSans on main workbench only; system font on utility windows',checks:foundationResults},null,2)+'\n');
+    if(screenshots && !process.env.SUIRA_REVIEW_SHOTS)fs.writeFileSync(path.join(root,'docs/theme-foundation-'+require('../package.json').version+'.json'),JSON.stringify({version:require('../package.json').version,fontPolicy:'MiSans VF unified across all windows',checks:foundationResults},null,2)+'\n');
     if (process.argv.includes('--preview')) await wait(45000);
   } catch (error) {
     if (fs.existsSync(path.join(tmp, 'app.log'))) console.error(fs.readFileSync(path.join(tmp, 'app.log'), 'utf8').slice(-1800));

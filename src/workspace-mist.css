@@ -103,9 +103,15 @@
     --shadow-lift: 0 1px 2px var(--t3-shadow-near), 0 8px 24px var(--t3-shadow-far);
     --shadow-card: 0 1px 2px var(--t3-shadow-near);
 
-    /* Workbench surface tokens (workbench-surface.css reads these). */
-    --wb-graphite: var(--t3-rail); --wb-canvas: var(--t3-canvas);
-    --wb-soft: var(--t3-wash); --wb-surface: var(--t3-card); --wb-sunk: var(--t3-wash);
+    /* Workbench & Immersive Paper Layer tokens (workbench-surface.css reads these). */
+    --tier-paper-canvas: var(--t3-canvas);
+    --tier-paper-sheet: var(--t3-card);
+    --tier-paper-elevated: var(--t3-card);
+    --tier-paper-sunk: var(--t3-wash);
+    --tier-paper-border: var(--t3-line);
+    --tier-paper-border-strong: var(--t3-strong-line);
+    --wb-graphite: var(--t3-rail); --wb-canvas: var(--tier-paper-canvas);
+    --wb-soft: var(--t3-wash); --wb-surface: var(--tier-paper-sheet); --wb-sunk: var(--tier-paper-sunk);
     --wb-rail-hover: var(--t3-wash); --wb-rail-ink: var(--t3-ink);
     --wb-rail-muted: var(--t3-muted); --wb-rail-line: var(--t3-line);
     --wb-workbench-nav-item-hover-ink: var(--t3-ink);
@@ -180,14 +186,14 @@
   /* Headings: tight tracking, shared by both schemes. */
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .page-head h1 { letter-spacing: -0.03em; }
 
-  /* Cards shared by the five pages: solid surface, 1px border, one soft shadow. */
+  /* Cards shared by the five pages: warm layered paper surface, 1px hairline border, top specular edge. */
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.detail-card, .setting-card, .calendar-card,
       .agenda-card, .document-sidebar, .document-main, .calendar-stats > div,
       .library-card, .modal-card) {
-    background: var(--t3-card);
-    border: 1px solid var(--t3-line);
+    background: var(--tier-paper-elevated);
+    border: 1px solid var(--tier-paper-border);
     border-radius: 12px;
-    box-shadow: 0 1px 2px var(--t3-shadow-near);
+    box-shadow: var(--tier-paper-card-shadow);
   }
 
   /* ---------- §3 · Buttons, inputs, switches (five pages only) ---------- */
@@ -202,10 +208,11 @@
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .primary-btn:active:not(:disabled) { transform: scale(0.97); scale: none; transition-duration: 50ms; }
 
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .quiet-btn {
-    background: var(--t3-card);
-    border: 1px solid var(--t3-line);
+    background: var(--tier-paper-elevated);
+    border: 1px solid var(--tier-paper-border);
     border-radius: 8px;
     color: var(--t3-secondary);
+    box-shadow: var(--tier-paper-control-shadow);
     transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-quick) var(--ease-out);
   }
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .quiet-btn:hover { border-color: var(--t3-strong-line); color: var(--t3-accent-ink); }
