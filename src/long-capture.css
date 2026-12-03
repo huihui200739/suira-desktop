@@ -20,9 +20,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .hud-button kbd{font:11px var(--font-ui);font-variant-numeric:tabular-nums;opacity:.5;margin-left:2px}
 .hud-button.is-primary{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent-8) 45%,transparent);color:var(--accent-deep);font-weight:600}
 .hud-button.is-primary:hover{background:color-mix(in srgb,var(--accent-soft) 72%,var(--accent-4))}
+.hud-button.is-scrolling{background:var(--accent-soft);border-color:var(--accent-8);color:var(--accent-deep);font-weight:600}
 .hud-button[disabled]{cursor:default;opacity:.6}
 p{margin:0;font-size:var(--text-1,12px);line-height:1.45;color:var(--ink-soft);
   white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body.is-autoscrolling .hud-dot{background:var(--accent-9);animation:hud-pulse 1s ease-in-out infinite}
 body.is-paused .hud-dot{background:var(--amber-9);box-shadow:0 0 0 3px color-mix(in srgb,var(--amber-9) 20%,transparent)}
 body.is-paused p{color:var(--ink)}
 body.is-misaligned p{color:var(--amber-11,var(--ink))}

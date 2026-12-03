@@ -168,7 +168,7 @@
     if (document.documentElement.dataset.tool !== 'markdown') return;
     document.title = item ? `${item.title} · 随序 Markdown` : 'Markdown · 随序';
   }
-  let agendaMode = 'countdown',
+  let agendaMode = 'todo',
     countdownFilter = 'all',
     upcomingDays = [];
   let calendarView = 'month';
@@ -358,18 +358,29 @@
       .filter((e) => e.meta.date === selected)
       .sort((a, b) => (a.meta.time || '').localeCompare(b.meta.time || ''));
     $('agenda-count').textContent = `${entries.filter((e) => !e.meta.done).length} 项待办`;
+    const extractMeetingUrl = (entry) => {
+      const source = `${entry?.meta?.location || ''}\n${entry?.text || ''}`;
+      const match = source.match(/https:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/i);
+      if (!match) return '';
+      return match[0].replace(/[.,;:!?()[\]]+$/, '');
+    };
     // 倒数日模式下面这整棵待办 DOM 会立刻被覆盖，别白建一次
     if (agendaMode !== 'countdown')
       $('agenda-list').innerHTML = entries.length
         ? entries
-            .map(
-              (e) =>
+            .map((e) => {
+              const meetingUrl = extractMeetingUrl(e);
+              const linkBtn = meetingUrl
+                ? `<button type="button" class="agenda-link-btn" data-open-url="${esc(meetingUrl)}" title="${esc(meetingUrl)}">打开链接</button>`
+                : '';
+              return (
                 `<div class="agenda-item category-${eventCategory(e)} ${e.meta.done ? 'done' : ''}">` +
-                  `<button class="agenda-check" data-done="${esc(e.id)}" aria-label="${e.meta.done ? '重新打开' : '标记完成'}">${e.meta.done ? '✓' : '○'}</button>` +
-                  `<div class="agenda-entry"><button class="agenda-content" data-event="${esc(e.id)}"><small>${esc(e.meta.time || '全天')} ${e.meta.priority === 'high' ? ' · 重要' : ''}</small>` +
-                  `<b>${esc(e.title)}</b><small>${esc(e.meta.location || '')}</small></button>${e.text ? `<details class="agenda-notes"><summary>备注</summary><p>${esc(e.text)}</p></details>` : ''}</div>` +
-                  `<button class="agenda-remove" data-remove="${esc(e.id)}" aria-label="删除日程">×</button></div>`
-            )
+                `<button class="agenda-check" data-done="${esc(e.id)}" aria-label="${e.meta.done ? '重新打开' : '标记完成'}">${e.meta.done ? '✓' : '○'}</button>` +
+                `<div class="agenda-entry"><button class="agenda-content" data-event="${esc(e.id)}"><small>${esc(e.meta.time || '全天')} ${e.meta.priority === 'high' ? ' · 重要' : ''}</small>` +
+                `<b>${esc(e.title)}</b><small>${esc(e.meta.location || '')}</small></button>${linkBtn}${e.text ? `<details class="agenda-notes"><summary>备注</summary><p>${esc(e.text)}</p></details>` : ''}</div>` +
+                `<button class="agenda-remove" data-remove="${esc(e.id)}" aria-label="删除日程">×</button></div>`
+              );
+            })
             .join('')
         : toolEmpty('calendar', '这一天，留给你安排', '添加日程，或给自己留一点空闲。');
     if (agendaMode === 'countdown') {
@@ -419,6 +430,15 @@
             calendar();
           })
       );
+    $('agenda-list')
+      .querySelectorAll('[data-open-url]')
+      .forEach((b) => {
+        b.onclick = (event) => {
+          event.stopPropagation();
+          const url = b.dataset.openUrl || '';
+          if (/^https:\/\//i.test(url)) safe(() => checked(api.openLink(url)))();
+        };
+      });
     $('agenda-list')
       .querySelectorAll('[data-event]')
       .forEach((b) => (b.onclick = () => editEvent(events.find((e) => e.id === b.dataset.event))));
@@ -2817,10 +2837,11 @@
       const tabs = document.createElement('div');
       tabs.className = 'agenda-tabs view-switch';
       tabs.innerHTML =
-        '<button data-agenda="countdown" class="is-active" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10 M7 21h10 M8 3v4l8 10v4 M16 3v4L8 17v4"/></svg>倒数日</button><button data-agenda="todo" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 2 2 3-4 M11 6h10 M3 13h4 M11 13h10 M3 20h4 M11 20h10"/></svg>待办</button>';
+        '<button data-agenda="todo" class="is-active" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 2 2 3-4 M11 6h10 M3 13h4 M11 13h10 M3 20h4 M11 20h10"/></svg>待办</button><button data-agenda="countdown" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10 M7 21h10 M8 3v4l8 10v4 M16 3v4L8 17v4"/></svg>倒数日</button>';
       aside.prepend(tabs);
       const filters = document.createElement('div');
       filters.id = 'countdown-filters';
+      filters.hidden = agendaMode !== 'countdown';
       filters.setAttribute('role', 'group');
       filters.setAttribute('aria-label', '倒数日分类');
       const kinds = [

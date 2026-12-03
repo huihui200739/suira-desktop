@@ -28,7 +28,8 @@
     file: 'blue',
     app: 'iris',
     voice: 'blue',
-    recorder: 'orange'
+    recorder: 'orange',
+    'lan-share': 'jade'
   };
 
   const kinds = {
@@ -56,7 +57,8 @@
     file: 'file-object',
     url: 'web-object',
     app: 'app-object',
-    recorder: 'recorder-object'
+    recorder: 'recorder-object',
+    'lan-share': 'lan-share-object'
   };
 
   function glyph(id, u) {
@@ -76,6 +78,17 @@
           `<rect class="art-rim-hi" x="10.5" y="15" width="19.5" height="18" rx="5" fill="${gh}"/>` +
           `<path class="art-rim-soft" fill="${gl}" d="M31 20.5l6.5-4.2a1.4 1.4 0 0 1 2.2 1.2v13a1.4 1.4 0 0 1-2.2 1.2L31 27.5z"/>` +
           '<circle class="art-ink" cx="20.2" cy="24" r="3.6"/>'
+        );
+
+      case 'lan-share':
+        return (
+          `<rect class="art-rim-hi" x="10.5" y="10.5" width="11" height="11" rx="2.8" fill="${gh}"/>` +
+          '<rect class="art-ink" x="13.8" y="13.8" width="4.4" height="4.4" rx="1"/>' +
+          `<rect class="art-rim-hi" x="26.5" y="10.5" width="11" height="11" rx="2.8" fill="${gh}"/>` +
+          '<rect class="art-ink" x="29.8" y="13.8" width="4.4" height="4.4" rx="1"/>' +
+          `<rect class="art-rim-hi" x="10.5" y="26.5" width="11" height="11" rx="2.8" fill="${gh}"/>` +
+          '<rect class="art-ink" x="13.8" y="29.8" width="4.4" height="4.4" rx="1"/>' +
+          '<path class="art-stroke" stroke-width="2.4" d="M27.5 31.5h9M33 27.5l4 4-4 4"/>'
         );
 
       case 'long-capture':

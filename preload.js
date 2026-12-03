@@ -70,7 +70,12 @@ contextBridge.exposeInMainWorld('suira', {
   lanTransfer: {
     start: () => ipcRenderer.invoke('lan:start'),
     stop: () => ipcRenderer.invoke('lan:stop'),
-    status: () => ipcRenderer.invoke('lan:status')
+    status: () => ipcRenderer.invoke('lan:status'),
+    open: (options) => ipcRenderer.invoke('lan:open', options),
+    shareClipboardImage: () => ipcRenderer.invoke('lan:share-clipboard-image'),
+    pickFiles: () => ipcRenderer.invoke('lan:pick-files'),
+    removeShared: (id) => ipcRenderer.invoke('lan:remove-shared', id),
+    onStatus: (callback) => subscribe('lan:status', callback)
   },
   snippets: {
     list: () => ipcRenderer.invoke('snippets:list'),
@@ -196,6 +201,7 @@ contextBridge.exposeInMainWorld('suira', {
     start: selection => ipcRenderer.invoke('capture:start-long',selection),
     state: () => ipcRenderer.invoke('long-capture:state'),
     command: command => ipcRenderer.invoke('long-capture:command',command),
+    toggleAutoScroll: () => ipcRenderer.invoke('longCapture:toggleAutoScroll'),
     onState: callback => subscribe('long-capture:state',callback),
     // 右下角预览窗：主进程只推缩略图与尺寸，渲染层不碰原始像素
     onPreview: callback => subscribe('long-capture:preview',callback)

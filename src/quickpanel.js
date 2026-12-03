@@ -36,7 +36,8 @@ const GLYPHS = {
   desktop: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2.2"/><path d="M9.5 20.5h5"/><path d="M12 16.5v4"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.8"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/><path d="M12 14.2v2"/></svg>',
   note: '<svg viewBox="0 0 24 24"><path d="M5 5.8A1.8 1.8 0 0 1 6.8 4h10.4A1.8 1.8 0 0 1 19 5.8v7.2L13.2 19H6.8A1.8 1.8 0 0 1 5 17.2z"/><path d="M18.8 13.4h-3.9a1.7 1.7 0 0 0-1.7 1.7v3.7"/><path d="M8.6 9h6.8"/></svg>',
-  recorder: '<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="13" height="11" rx="2.5"/><path d="m16 10.2 5-3v9.6l-5-3z"/><circle cx="9.5" cy="12" r="2.2"/></svg>'
+  recorder: '<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="13" height="11" rx="2.5"/><path d="m16 10.2 5-3v9.6l-5-3z"/><circle cx="9.5" cy="12" r="2.2"/></svg>',
+  'lan-share': '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 17.5h6.5m-2.5-2.5 2.5 2.5-2.5 2.5"/></svg>'
 };
 
 // 自定义绑定（应用/文件夹/网页/文件）的键帽图标
@@ -1730,6 +1731,7 @@ function installEvents() {
         { id: 'p-lay', group: '动作钻取', icon: '窗', title: '桌面窗口布局', detail: '钻取选择分屏或专注模式', keywords: 'layout window buju', children: layoutChildren },
         { id: 'p-mat', group: '动作钻取', icon: '玻', title: '切换玻璃材质', detail: '实时玻璃 / 柔和磨砂 / 轻透 / 纯色', keywords: 'glass material caizhi', children: materialChildren },
         { id: 'p-rec', group: '快捷工具', icon: '录', title: '轻量美化录屏', detail: 'Mini Screen Studio', keywords: 'record gif video luping', run: () => window.suira.recorder?.open?.() },
+        { id: 'p-lan', group: '快捷工具', icon: '传', title: '局域网扫码互传', detail: '手机与电脑双向传原图 / 文件 / 文字', keywords: 'lan qr share transfer airdrop saoma huchuan', run: () => window.suira.lanTransfer?.open?.() },
         { id: 'p-cap', group: '快捷工具', icon: '截', title: '区域截图', detail: '标注、脱敏与实况翻译', shortcut: 'C', keywords: 'capture screenshot jietu', run: () => runAction('capture') },
         { id: 'p-apps', group: '视图切换', icon: '用', title: '高频应用 12 宫格', detail: '打开常用应用与搜索', shortcut: 'Space', keywords: 'apps yingyong', run: () => setMode('apps') },
         { id: 'p-tools', group: '视图切换', icon: '箱', title: '全部内置工具', detail: '展开完整工具箱', keywords: 'toolbox gongju', run: () => setMode('toolbox') }

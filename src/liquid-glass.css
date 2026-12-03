@@ -132,10 +132,8 @@ html { background:transparent!important; color-scheme:normal!important; }
 .liquid-ui .panel .key.is-bound .key-face,.liquid-ui .panel .key.is-custom .key-face { background:var(--glass-key-is-custom-key-face-surface); }
 .liquid-ui .panel .key.is-unbound .key-card { background:var(--glass-key-is-unbound-key-card-surface); }
 .liquid-ui .panel .panel-search,.liquid-ui .panel .toolbox-button { background:var(--glass-liquid-ui-panel-toolbox-button-surface); border-color:var(--glass-edge); }
-.liquid-ui .companion-options { background:var(--tool-content); border-color:var(--tool-edge); }
-.liquid-ui :is(.panel-more-menu,.panel-more-submenu,.binding-card,.modal-card,.preview-card,.companion-options) { background:var(--tool-surface); border-color:var(--glass-edge); box-shadow:var(--glass-modal-card-preview-card-companion-options-shadow); }
+.liquid-ui :is(.panel-more-menu,.panel-more-submenu,.binding-card,.modal-card,.preview-card) { background:var(--tool-surface); border-color:var(--glass-edge); box-shadow:var(--glass-modal-card-preview-card-shadow); }
 .liquid-ui :is(.quiet-btn,.icon-text-btn,.text-input,select,.icon-btn,.shortcut-pill):focus-visible { border-color:var(--accent); }
-.liquid-ui .sidebar .suira-companion { margin-top:var(--space-2); padding:0; }
 .liquid-ui[data-window-maximized="true"] .glass-window { border-radius:0; clip-path:none; border-color:transparent; }
 .liquid-ui ::selection { background:var(--glass-liquid-ui-selection-surface); color:var(--ink); }
 @media(prefers-color-scheme:dark) {

@@ -92,7 +92,7 @@ const MOCK = `
 (function(){
   var params = new URLSearchParams(location.search);
   var scenario = params.get('scenario') || 'default';
-  var calls = window.__calls = { update: [], open: [], create: 0, remove: [], pin: [], hide: 0, minimize: 0 };
+  var calls = window.__calls = { update: [], open: [], create: 0, remove: [], pin: [], hide: 0, minimize: 0, workspaceSave: [], workspaceOpen: [] };
   var notes = [
     { id: 'n1', title: '买牛奶', text: '买牛奶\\n顺便取快递', createdAt: 1, updatedAt: 10, pinned: false, bounds: null }
   ];
@@ -105,6 +105,10 @@ const MOCK = `
   function emitChanged(){ changedCallbacks.forEach(function(cb){ try { cb(clone(notes)); } catch(e){} }); }
   window.__pushOpened = function(id){ openedCallbacks.forEach(function(cb){ try { cb({ id: id }); } catch(e){} }); };
   window.suira = window.suira || {};
+  window.suira.workspace = {
+    save: function(type, payload){ calls.workspaceSave.push({ type: type, payload: payload }); return Promise.resolve({ ok: true, item: { id: 'md-promoted', title: payload && payload.title, text: payload && payload.text } }); },
+    open: function(type){ calls.workspaceOpen.push(type); return Promise.resolve({ ok: true }); }
+  };
   window.suira.notes = {
     list: function(){
       if (scenario === 'error') return Promise.reject(new Error('主进程速记列表读取失败'));
@@ -243,11 +247,13 @@ const PROBE = `
     await sleep(110);
     document.getElementById('note-attach').click();
     await sleep(110);
-    document.getElementById('note-ledger').click();
-    var ledgerBox = document.getElementById('note-ledger-dialog');
-    output.ledgerNoOverflow = ledgerBox.scrollWidth <= ledgerBox.clientWidth;
-    document.querySelector('#note-ledger-form [name=memo]').value = '需求评审';
-    document.getElementById('note-ledger-form').requestSubmit();
+    output.ledgerRemoved = !document.getElementById('note-ledger') && !document.getElementById('note-ledger-dialog');
+    document.getElementById('note-promote-md').click();
+    await sleep(120);
+    output.promoted = {
+      saves: window.__calls.workspaceSave.slice(),
+      opens: window.__calls.workspaceOpen.slice()
+    };
     document.getElementById('note-close').click();
     await sleep(100);
     output.savedToolbar = window.__calls.update.at(-1);
@@ -449,7 +455,7 @@ function buildFixtures() {
   fs.writeFileSync(path.join(TMP, '__notes_error_probe.js'), ERROR_PROBE, 'utf8');
   fs.copyFileSync(path.join(ROOT, 'src', 'theme.css'), path.join(TMP, 'theme.css'));
   fs.copyFileSync(path.join(ROOT, 'src', 'notes.css'), path.join(TMP, 'notes.css'));
-  fs.mkdirSync(path.join(TMP,'art'),{recursive:true});for(const asset of ['utility-surface.css','liquid-glass.js','liquid-glass.css','companion.js','companion.css','ui-motion.css','ui-motion.js','glass-select.css','glass-select.js','icons.js','action-strip.css','action-strip.js','relay-surfaces.js','art/companion-courier.png'])fs.copyFileSync(path.join(ROOT,'src',asset),path.join(TMP,asset));
+  for(const asset of ['utility-surface.css','liquid-glass.js','liquid-glass.css','ui-motion.css','ui-motion.js','glass-select.css','glass-select.js','icons.js','action-strip.css','action-strip.js','relay-surfaces.js'])fs.copyFileSync(path.join(ROOT,'src',asset),path.join(TMP,asset));
   fs.copyFileSync(path.join(ROOT, 'src', 'notes.js'), path.join(TMP, 'notes.js'));
   fs.mkdirSync(path.join(TMP,'vendor'));
   for (const asset of ['document-editor.js','purify.js']) fs.copyFileSync(path.join(ROOT,'src/vendor',asset),path.join(TMP,'vendor',asset));
@@ -615,9 +621,12 @@ async function runScenario(send, scenario, width, height) {
     const toolbar = await runScenario(browser.send, 'toolbar', 760, 550);
     check('四个文字格式都写入所选正文', ['strong','em','u','s'].every(tag => toolbar.markup?.includes('<'+tag+'>')), JSON.stringify(toolbar));
     check('大标题、小标题、正文与项目符号可切换', toolbar.large && toolbar.small && toolbar.paragraph && toolbar.bullets);
-    check('关窗补保存后重开仍有已勾选清单、附件和时间戳片段', toolbar.ledgerNoOverflow === true && toolbar.reopened?.checked && toolbar.reopened?.attachment === '发票.pdf'
-      && /\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(toolbar.reopened?.text || '')
-      && toolbar.reopened?.text.includes('需求评审') && toolbar.reopened?.hidden === 1, JSON.stringify({ledgerNoOverflow:toolbar.ledgerNoOverflow,saved:toolbar.savedToolbar,reopened:toolbar.reopened}));
+    check('移除记账弹窗、支持一键升格为 Markdown 文档且关窗补保存保留清单与附件', toolbar.ledgerRemoved === true
+      && toolbar.promoted?.saves?.length === 1 && toolbar.promoted.saves[0].type === 'markdown'
+      && toolbar.promoted.saves[0].payload?.text?.includes('# ')
+      && toolbar.promoted?.opens?.[0] === 'markdown'
+      && toolbar.reopened?.checked && toolbar.reopened?.attachment === '发票.pdf'
+      && toolbar.reopened?.hidden === 1, JSON.stringify({ledgerRemoved:toolbar.ledgerRemoved,promoted:toolbar.promoted,saved:toolbar.savedToolbar,reopened:toolbar.reopened}));
 
     console.log('\n== 失败路径 ==');
     const pinError = await runScenario(browser.send, 'pinerror', 380, 460);

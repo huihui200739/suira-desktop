@@ -126,6 +126,7 @@ const {shortcutAdapter,shortcutReport}=require('./lib/shortcut-policy');
 const {markdownPaths,createMarkdownFiles}=require('./lib/markdown-files');
 const { EDGES: WINDOW_EDGES, resizeBounds, fitWorkArea, clipToWorkAreas } = require('./lib/window-resize');
 const {LongCaptureSession,sameSource:sameLongCaptureSource}=require('./lib/long-capture-session');
+const {AutoWheelScroller}=require('./lib/wheel-scroller');
 const {RegionCapture}=require('./lib/region-capture');
 const {longCaptureTarget,settledFirstFrame,sourceProbePoint}=require('./lib/long-capture-start');
 const { contains, receiverBounds, receiverDisplay, edgeWindowShape, IslandPointerProbe } = require('./lib/island-wake');
@@ -2891,7 +2892,7 @@ async function readyCaptureHost(retry=false) {
   return executable;
 }
 
-const LONG_HUD_WIDTH=596,LONG_HUD_HEIGHT=104,LONG_PREVIEW_WIDTH=236,LONG_PREVIEW_HEIGHT=302;
+const LONG_HUD_WIDTH=648,LONG_HUD_HEIGHT=104,LONG_PREVIEW_WIDTH=236,LONG_PREVIEW_HEIGHT=302;
 let longCaptureWindow=null;
 let longPreviewWindow=null;
 let longCaptureEscape=false;
@@ -3032,6 +3033,7 @@ async function teardownLongCapture(session) {
   session.canceled=true;
   if(longCapture===session)longCapture=null;
   releaseLongCaptureEscape();
+  try{session.scroller?.dispose();}catch{}
   try{session.controller&&await session.controller.stop();}catch{}
   try{session.worker&&session.worker.stop();}catch{}
   if(longPickerWorker===session.worker)longPickerWorker=null;
@@ -3070,7 +3072,7 @@ async function startLongCapture(selection,fromPicker=false) {
     const hud=longHudBounds(rect);
     win=createLongCaptureWindow();
     win.setBounds(hud);
-    session={win,preview:null,outline:null,worker,rect,physical,target:null,model:null,finishing:false,canceled:false,controller:null,previewAt:0};
+    session={win,preview:null,outline:null,worker,rect,physical,target:null,model:null,finishing:false,canceled:false,controller:null,scroller:null,previewAt:0};
     longCapture=session;
     win.on('closed',()=>{if(longCapture===session)cancelLongCapture();});await win.__loaded;
     await win.__painted;
@@ -3120,8 +3122,37 @@ async function startLongCapture(selection,fromPicker=false) {
     // 命中点要避开自己的两个悬浮窗，否则会把「当前窗口」认成随序自己。
     const probePoint=sourceProbePoint(physical,[hud,previewBox].map(box=>screen.dipToScreenRect(null,box)));
     session.controller=new LongCaptureSession({first,target,current:()=>foregroundProbe.queryAt(probePoint),capture:captureFrame,
+      onAutoScrollStop:()=>{session.scroller?.stop('session');},
       onState:state=>{if(!win.isDestroyed())win.webContents.send('long-capture:state',state);},
       onPreview:()=>sendLongPreview(session)});
+    session.scroller=new AutoWheelScroller({
+      point:probePoint,intervalMs:280,wheelDelta:-240,maxStallPulses:4,maxFrames:60,
+      onStateChange:(active,reason)=>{
+        if(!session.controller||session.canceled||session.finishing)return;
+        if(active)session.controller.setAutoScrolling(true);
+        else if(reason==='inject-failed')session.controller.setAutoScrolling(false,'目标窗口未响应自动滚轮，可手动滚轮继续拼接');
+        else if(!['bottom','limit','disposed','session','session-stopped'].includes(reason))session.controller.setAutoScrolling(false);
+      },
+      onPulse:async()=>{
+        if(session.canceled||session.finishing||!session.controller||session.controller.paused||session.controller.stopped)return {advanced:false,stopped:true,frames:session.controller?.model?.frames||0};
+        const beforeHeight=session.controller.model.height;
+        await new Promise(resolve=>setTimeout(resolve,120));
+        if(session.canceled||session.finishing||session.controller.paused||session.controller.stopped)return {advanced:false,stopped:true,frames:session.controller.model.frames};
+        await session.controller.poll();
+        return {
+          advanced:session.controller.model.height>beforeHeight,
+          frames:session.controller.model.frames,
+          stopped:session.canceled||session.finishing||session.controller.paused||session.controller.stopped,
+          limitReached:session.controller.stage==='limit'
+        };
+      },
+      onDone:({reason})=>{
+        if(longCapture!==session||session.canceled||session.finishing)return;
+        if(reason==='bottom'||reason==='limit'){
+          finishLongCapture().catch(error=>console.warn('自动滚动完成长图失败:',error.message));
+        }
+      }
+    });
     session.controller.start();
     sendLongPreview(session,true);
     releaseLongPickerEscape();
@@ -3135,6 +3166,7 @@ async function startLongCapture(selection,fromPicker=false) {
     // 先摘掉会话再拆窗口：否则 destroyed 触发的 closed 会走取消流程，
     // 把框选层和 payload 一起清掉，用户点「重试」就没法继续了。
     if(longCapture===session)longCapture=null;
+    try{session?.scroller?.dispose();}catch{}
     try{session?.controller&&await session.controller.stop();}catch{}
     try{worker?.stop();}catch{}
     for(const target of [session?.outline,session?.preview,win])if(target&&!target.isDestroyed())target.destroy();
@@ -3162,6 +3194,7 @@ async function finishLongCapture() {
   if(!session||session.finishing)return {ok:false,error:'正在准备长图'};
   if(!session.controller)return {ok:false,error:'正在准备采集，请稍候再完成'};
   session.finishing=true;
+  try{session.scroller?.dispose();}catch{}
   session.controller.pause('正在生成完整长图…','finishing');
   try {
     await session.controller.stop();session.worker?.stop();
@@ -3306,6 +3339,8 @@ function appIndexReady() {
  */
 let panelActions = null;
 let recorderControllerRef = null;
+let openLanShareRef = null;
+let lanShareWindow = null;
 function getPanelActions() {
   if (!panelActions) {
     panelActions = createPanelActions({
@@ -3320,6 +3355,7 @@ function getPanelActions() {
       openNote: noteDomain.openLatest,
       openVoiceInput,
       openRecorder: () => recorderControllerRef ? recorderControllerRef.open() : { ok: false, error: '录屏模块尚未就绪' },
+      openLanShare: (options) => openLanShareRef ? openLanShareRef(options) : { ok: false, error: '扫码互传尚未就绪' },
       openTextTools,
       openImageEditor: () => openImageEditor()
     });
@@ -4053,7 +4089,7 @@ function registerIpc() {
     if(command==='finish')return finishLongCapture();
     if(session.finishing)return {ok:false,error:'正在生成长图'};
     if(!session.controller)return {ok:false,error:'正在准备采集，请稍候'};
-    if(command==='pause'){session.controller.pause();return {ok:true};}
+    if(command==='pause'){session.scroller?.stop('pause');session.controller.pause();return {ok:true};}
     if(command==='resume'){
       session.controller.resume();
       // 用户点「继续」是明确意图：把焦点还给被截的页面，滚轮和键盘都能直接滚。
@@ -4061,6 +4097,22 @@ function registerIpc() {
       return {ok:true};
     }
     return {ok:false,error:'未知操作'};
+  });
+  windowIpc.handle('longCapture:toggleAutoScroll',async(event)=>{
+    const session=longCapture;
+    if(!session||session.win?.isDestroyed?.()||event.sender!==session.win?.webContents)return {ok:false,error:'长截图已结束'};
+    if(session.finishing)return {ok:false,error:'正在生成长图'};
+    if(!session.controller||!session.scroller)return {ok:false,error:'正在准备采集，请稍候'};
+    if(session.scroller.running){
+      session.scroller.stop('manual');
+      return {ok:true,autoScrolling:false};
+    }
+    if(session.controller.paused)session.controller.resume();
+    if(session.target?.hwnd&&typeof foregroundProbe.focusTo==='function'){
+      await foregroundProbe.focusTo(session.target.hwnd).catch(()=>{});
+    }
+    const started=session.scroller.start();
+    return {ok:started,autoScrolling:Boolean(session.scroller.running)};
   });
   windowIpc.handle('image-editor:open', async (event, options={}) => {
     try {
@@ -4311,20 +4363,66 @@ function registerIpc() {
 
   /* ---- 38 键动作面板 ---- */
   let lanTransfer = null;
+  const broadcastLanStatus = () => {
+    const payload = {
+      ok: true,
+      ...(lanTransfer ? lanTransfer.status() : { running: false, url: '', qrDataUrl: '', receivedCount: 0, sharedCount: 0, sharedItems: [] })
+    };
+    broadcast('lan:status', payload);
+    return payload;
+  };
+  const syncLanSharedPool = (server) => {
+    if (!server) return;
+    try {
+      const clipImg = clipboard.readImage();
+      if (clipImg && !clipImg.isEmpty()) {
+        const png = clipImg.toPNG();
+        if (png.length > 0 && png.length <= 25 * 1024 * 1024) {
+          server.shareImage({ id: 'clip-image', name: '剪贴板图片.png', buffer: png, mime: 'image/png' });
+        }
+      }
+    } catch {}
+    try {
+      const latestImg = store?.listItems({ limit: 10, kinds: ['image'] })?.[0];
+      if (latestImg?.filePath && fs.existsSync(latestImg.filePath)) {
+        server.shareImage({
+          id: `shot-${latestImg.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`,
+          name: `${latestImg.title || '最近截图'}.png`,
+          filePath: latestImg.filePath
+        });
+      }
+    } catch {}
+    try {
+      const islandItems = islandStore?.getState?.()?.items || [];
+      for (const entry of islandItems.slice(0, 8)) {
+        const fp = entry?.storedPath || entry?.sourcePath || entry?.filePath || '';
+        if (fp && fs.existsSync(fp)) {
+          server.shareFile({
+            id: `island-${String(entry.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`,
+            name: entry.name || path.basename(fp),
+            filePath: fp
+          });
+        }
+      }
+    } catch {}
+  };
   const ensureLanServer = () => {
     if (!lanTransfer) {
       lanTransfer = new LanTransferServer({
         uploadDir: path.join(app.getPath('downloads'), 'Suira-Transfer'),
         getPcText: () => readClipboardText(),
+        syncSharedItems: (srv) => syncLanSharedPool(srv),
         onReceiveText: async (text) => {
           await writeClipboardText(text);
           store.addItem({ kind: 'text', text, title: actions.safeTitle(text), source: { type: 'lan', appName: '手机随手传' } });
           await store.save();
           broadcast('content:changed');
+          broadcastLanStatus();
           toastToUser('已收到手机发来的文字并写入剪贴板');
         },
         onReceiveFile: async ({ filePath, name }) => {
           const outcome = await addIslandPaths([filePath]);
+          broadcastLanStatus();
           toastToUser(`已收到手机文件「${name}」并放入浮引岛`);
           return outcome;
         }
@@ -4332,13 +4430,102 @@ function registerIpc() {
     }
     return lanTransfer;
   };
-  stopLanTransfer = () => { lanTransfer?.stop().catch(() => {}); };
-  windowIpc.handle('lan:status', () => ({ ok: true, ...(lanTransfer ? lanTransfer.status() : { running: false, url: '', qrDataUrl: '', receivedCount: 0 }) }));
-  windowIpc.handle('lan:start', async () => {
-    try { return await ensureLanServer().start(); }
-    catch (error) { return { ok: false, error: error.message || '启动局域网互传失败' }; }
+  const openLanShare = async (options = {}) => {
+    try {
+      const server = ensureLanServer();
+      if (!server.server) await server.start();
+      syncLanSharedPool(server);
+      if (options?.itemId && store) {
+        const picked = store.getItem(String(options.itemId));
+        if (picked?.kind === 'image' && picked.filePath && fs.existsSync(picked.filePath)) {
+          server.shareImage({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: `${picked.title || '剪贴板图片'}.png`, filePath: picked.filePath });
+        } else if (picked?.kind === 'file' && picked.filePath && fs.existsSync(picked.filePath)) {
+          server.shareFile({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: picked.title || path.basename(picked.filePath), filePath: picked.filePath });
+        } else if (picked?.text) {
+          server.shareText({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: picked.title || '剪贴板文字', text: picked.text });
+        }
+      }
+      if (!lanShareWindow || lanShareWindow.isDestroyed()) {
+        const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+        const w = 420, h = 560;
+        lanShareWindow = windowIpc.create('lanShare', {
+          width: w, height: h,
+          x: Math.round(area.x + (area.width - w) / 2),
+          y: Math.round(area.y + (area.height - h) / 2),
+          show: false, frame: false, resizable: false, minimizable: false, maximizable: false,
+          title: '随序 · 局域网扫码互传',
+          webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+        });
+        lanShareWindow.on('closed', () => { lanShareWindow = null; });
+        await lanShareWindow.loadFile(path.join(__dirname, 'src', 'lan-share.html'));
+      }
+      lanShareWindow.show();
+      lanShareWindow.focus();
+      return broadcastLanStatus();
+    } catch (error) {
+      return { ok: false, error: error.message || '打开局域网扫码互传失败' };
+    }
+  };
+  openLanShareRef = openLanShare;
+  stopLanTransfer = () => {
+    lanTransfer?.stop().catch(() => {});
+    if (lanShareWindow && !lanShareWindow.isDestroyed()) lanShareWindow.destroy();
+  };
+  windowIpc.handle('lan:status', () => {
+    if (lanTransfer?.server) syncLanSharedPool(lanTransfer);
+    return { ok: true, ...(lanTransfer ? lanTransfer.status() : { running: false, url: '', qrDataUrl: '', receivedCount: 0, sharedCount: 0, sharedItems: [] }) };
   });
-  windowIpc.handle('lan:stop', async () => lanTransfer ? lanTransfer.stop() : { ok: true });
+  windowIpc.handle('lan:start', async () => {
+    try {
+      const server = ensureLanServer();
+      await server.start();
+      syncLanSharedPool(server);
+      return broadcastLanStatus();
+    } catch (error) { return { ok: false, error: error.message || '启动局域网互传失败' }; }
+  });
+  windowIpc.handle('lan:stop', async () => {
+    if (lanTransfer) await lanTransfer.stop();
+    return broadcastLanStatus();
+  });
+  windowIpc.handle('lan:open', (_event, options) => openLanShare(options || {}));
+  windowIpc.handle('lan:share-clipboard-image', async () => {
+    try {
+      const img = clipboard.readImage();
+      if (!img || img.isEmpty()) return { ok: false, error: '当前剪贴板里没有图片' };
+      const png = img.toPNG();
+      if (!png.length) return { ok: false, error: '无法读取剪贴板图片' };
+      const server = ensureLanServer();
+      if (!server.server) await server.start();
+      server.shareImage({ id: `clip-${Date.now().toString(36)}`, name: `剪贴板原图-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.png`, buffer: png, mime: 'image/png' });
+      return broadcastLanStatus();
+    } catch (error) {
+      return { ok: false, error: error.message || '推送剪贴板原图失败' };
+    }
+  });
+  windowIpc.handle('lan:pick-files', async (event) => {
+    const owner = senderWindow(event) || lanShareWindow || mainWindow;
+    const picked = await dialog.showOpenDialog(owner, {
+      title: '选择要推送给手机的原图或文件',
+      properties: ['openFile', 'multiSelections']
+    });
+    if (picked.canceled || !picked.filePaths?.length) return { ok: false, canceled: true };
+    try {
+      const server = ensureLanServer();
+      if (!server.server) await server.start();
+      let added = 0;
+      for (const fp of picked.filePaths) {
+        server.shareFile({ filePath: fp, name: path.basename(fp) });
+        added += 1;
+      }
+      return { ...broadcastLanStatus(), added };
+    } catch (error) {
+      return { ok: false, error: error.message || '共享文件失败' };
+    }
+  });
+  windowIpc.handle('lan:remove-shared', (_event, id) => {
+    if (lanTransfer) lanTransfer.removeSharedItem(String(id || ''));
+    return broadcastLanStatus();
+  });
   windowIpc.handle('translate:detect-local', () => detectLocalLlm({ fetchImpl: (...args) => electron.net.fetch(...args) }));
   const snippetExpander = new SnippetExpanderService({
     getSnippets: () => store?.data?.snippets || [],
@@ -5155,6 +5342,7 @@ function createTray() {
     { label: `剪贴板历史  ${prettyAcceleratorLabel(bindings.clipboardBar)}`, click: () => toggleClipboardBar() },
     { label: '浮引岛 · 文件暂存（临时打开）', click: () => toggleIsland() },
     { label: '轻量录屏（导出 GIF / 视频）', click: () => recorderControllerRef?.open?.() },
+    { label: '局域网扫码互传（手机双向传图/文件）', click: () => openLanShareRef?.() },
     { label: '速记（接着上一条写）', click: noteDomain.openLatest },
     { label: '重启并应用更新', click: () => restartApplication() },
     { type: 'separator' },
@@ -5700,6 +5888,7 @@ app.on('before-quit', createQuitCoordinator({
   },
   onReady() {
     if (longCapture) {
+      try { longCapture.scroller?.dispose(); } catch {}
       try { longCapture.worker?.stop(); } catch (error) { reportDiagnostic('warn', 'capture-worker-stop', error); }
       void Promise.resolve().then(() => longCapture?.controller?.stop()).catch(error => reportDiagnostic('warn', 'capture-controller-stop', error));
     }

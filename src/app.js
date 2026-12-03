@@ -1216,6 +1216,7 @@ function bindTranslateSettings() {
     }
   };
   window.suira.lanTransfer?.status?.().then(syncLanUi).catch(() => {});
+  window.suira.lanTransfer?.onStatus?.(syncLanUi);
   $('#lan-toggle-btn')?.addEventListener('click', async () => {
     const btn = $('#lan-toggle-btn');
     btn.disabled = true;
@@ -2014,6 +2015,7 @@ function installEvents() {
       { id: 'cmd-translate', group: '高频动作', icon: '译', title: '翻译最近内容', detail: '钻取选择目标语言', keywords: 'fanyi translate yuyan', children: langChildren },
       { id: 'cmd-capture', group: '高频动作', icon: '截', title: '区域截图', detail: '框选、标注、取色或原地实况翻译', shortcut: 'Alt+C', keywords: 'screenshot capture jietu', run: () => window.suira.capture.start() },
       { id: 'cmd-recorder', group: '高频动作', icon: '录', title: '打开轻量美化录屏', detail: 'Mini Screen Studio · 自动缩放与 GIF/WebM 导出', keywords: 'record video gif luping', run: () => window.suira.recorder?.open?.() },
+      { id: 'cmd-lan-share', group: '高频动作', icon: '传', title: '打开局域网扫码互传', detail: '手机与电脑双向传原图、文件与文字', keywords: 'lan qr share transfer airdrop saoma huchuan', run: () => window.suira.lanTransfer?.open?.() },
       { id: 'cmd-layout', group: '工作区与外观', icon: '窗', title: '桌面窗口布局', detail: '钻取选择分屏或专注模式', keywords: 'window snap layout buju', children: layoutChildren },
       { id: 'cmd-theme', group: '工作区与外观', icon: '色', title: '切换外观主题预设', detail: '钻取选择 6 套东方传统色预设', keywords: 'theme color zhuti', children: themeChildren },
       { id: 'nav-shelf', group: '工作台页面', icon: '匣', title: '任务匣', detail: '围绕任务组织截图、文字与链接', keywords: 'tasks shelf renwu', run: () => navigate('shelf') },
