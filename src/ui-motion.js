@@ -124,15 +124,55 @@
     group.classList.add('has-shared-selection');
     group.append(indicator);
     let previous = null;
+    let motionToken = 0;
+    let activeMotion = null;
+    let hasObservedTransitionStart = false;
+
+    const clearPendingFrames = motion => {
+      if (!motion) return;
+      if (motion.frame1) cancelAnimationFrame(motion.frame1);
+      if (motion.frame2) cancelAnimationFrame(motion.frame2);
+      motion.frame1 = 0;
+      motion.frame2 = 0;
+    };
 
     const stopMoving = () => {
+      motionToken += 1;
+      clearPendingFrames(activeMotion);
+      activeMotion = null;
       indicator.classList.remove('selection-moving', 'selection-kb-gliding');
     };
+
+    const finishMotion = token => {
+      if (!activeMotion || activeMotion.token !== token) return;
+      const finishedClass = activeMotion.className;
+      clearPendingFrames(activeMotion);
+      activeMotion = null;
+      indicator.classList.remove(finishedClass);
+    };
+
+    indicator.addEventListener('transitionstart', event => {
+      if (event.target !== indicator) return;
+      hasObservedTransitionStart = true;
+      if (!activeMotion) return;
+      if (event.propertyName && event.propertyName !== activeMotion.primaryProp) return;
+      if (!activeMotion.superseded || activeMotion.frame1 === 0) activeMotion.started = true;
+    });
     indicator.addEventListener('transitionend', event => {
-      if (event.target === indicator) stopMoving();
+      if (event.target !== indicator || !activeMotion) return;
+      if (event.propertyName && event.propertyName !== activeMotion.primaryProp) return;
+      if (activeMotion.superseded && hasObservedTransitionStart && !activeMotion.started && !activeMotion.settled) return;
+      finishMotion(activeMotion.token);
     });
     indicator.addEventListener('transitioncancel', event => {
-      if (event.target === indicator) stopMoving();
+      if (event.target !== indicator || !activeMotion) return;
+      if (!isVisible(group) || !isVisible(indicator)) {
+        hideIndicator();
+        return;
+      }
+      if (event.propertyName && event.propertyName !== activeMotion.primaryProp) return;
+      if (!activeMotion.settled) return;
+      finishMotion(activeMotion.token);
     });
 
     const hideIndicator = () => {
@@ -176,6 +216,13 @@
         && previous.scrollTop === scrollTop
       );
       const keyboard = inputMode === 'keyboard' || Boolean(active.matches?.(':focus-visible'));
+      const dx = previous ? Math.abs(previous.x - x) : 0;
+      const dy = previous ? Math.abs(previous.y - y) : 0;
+      const dw = previous ? Math.abs(previous.width - width) : 0;
+      const dh = previous ? Math.abs(previous.height - height) : 0;
+      const primaryProp = (dx >= 0.5 || dy >= 0.5)
+        ? 'transform'
+        : (dw >= 0.5 ? 'width' : (dh >= 0.5 ? 'height' : ''));
       // Only a selection change within the same visible, stable container travels.
       // Pointer switches use spring physics (.selection-moving); keyboard navigation uses
       // critically-damped glide (.selection-kb-gliding). First paint, hidden recovery,
@@ -187,11 +234,41 @@
         && previous.active !== active
         && isVisible(previous.active)
         && sameLayout
+        && primaryProp
       );
       const canMove = canTravel && !keyboard;
       const canKbGlide = canTravel && keyboard;
-      indicator.classList.toggle('selection-moving', canMove);
-      indicator.classList.toggle('selection-kb-gliding', canKbGlide);
+      if (canTravel) {
+        const superseded = Boolean(activeMotion);
+        clearPendingFrames(activeMotion);
+        const token = ++motionToken;
+        const className = canMove ? 'selection-moving' : 'selection-kb-gliding';
+        const motion = {
+          token,
+          className,
+          primaryProp,
+          superseded,
+          started: false,
+          settled: false,
+          frame1: 0,
+          frame2: 0
+        };
+        activeMotion = motion;
+        if (typeof requestAnimationFrame === 'function') {
+          motion.frame1 = requestAnimationFrame(() => {
+            motion.frame1 = 0;
+            if (activeMotion !== motion) return;
+            motion.frame2 = requestAnimationFrame(() => {
+              motion.frame2 = 0;
+              if (activeMotion === motion) motion.settled = true;
+            });
+          });
+        }
+        indicator.classList.toggle('selection-moving', canMove);
+        indicator.classList.toggle('selection-kb-gliding', canKbGlide);
+      } else {
+        stopMoving();
+      }
       indicator.hidden = false;
       Object.assign(indicator.style, {
         width: `${width}px`,

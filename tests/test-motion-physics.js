@@ -458,6 +458,14 @@ function createDomEnv({ reducedMotion = false, supportsViewTransition = true } =
     for (const [, entry] of entries) entry.fn();
   }
 
+  function flushFrames(count = 1) {
+    for (let i = 0; i < count; i += 1) {
+      const entries = [...frames.entries()];
+      frames.clear();
+      for (const [, fn] of entries) fn();
+    }
+  }
+
   function notifyMutations(records) {
     for (const obs of [...mutationObservers]) {
       if (!obs.active) continue;
@@ -486,6 +494,7 @@ function createDomEnv({ reducedMotion = false, supportsViewTransition = true } =
     resizeObservers,
     runScript,
     flushTimers,
+    flushFrames,
     notifyMutations,
     setReducedMotion
   };
@@ -621,6 +630,124 @@ async function runAll() {
     b2.setAttribute('aria-pressed', 'true');
     env.notifyMutations([{ type: 'attributes', target: b2, attributeName: 'aria-pressed' }]);
     assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '容器 scroll 变化时必须 0ms 落位');
+  });
+
+  await test('切换滑块动效模式时旧过渡 transitioncancel / 滞后事件不误清当前新动效类', () => {
+    const env = createDomEnv();
+    const group = env.document.createElement('div');
+    group.setAttribute('data-selection-group', '');
+    group.box = { left: 0, top: 0, right: 360, bottom: 40, width: 360, height: 40 };
+    const b1 = env.document.createElement('button');
+    const b2 = env.document.createElement('button');
+    const b3 = env.document.createElement('button');
+    b1.box = { left: 0, top: 0, right: 90, bottom: 36, width: 90, height: 36 };
+    b2.box = { left: 100, top: 0, right: 220, bottom: 36, width: 120, height: 36 };
+    b3.box = { left: 230, top: 0, right: 350, bottom: 36, width: 120, height: 36 };
+    b1.setAttribute('aria-pressed', 'true');
+    b2.setAttribute('aria-pressed', 'false');
+    b3.setAttribute('aria-pressed', 'false');
+    group.append(b1, b2, b3);
+    env.document.body.append(group);
+
+    env.runScript(uiMotionJs, 'src/ui-motion.js');
+    const indicator = group.querySelector('.shared-selection');
+
+    // 1) 指针触发 .selection-moving 尚未结束时，立即键盘切到 b3 启用 .selection-kb-gliding
+    env.document.dispatchEvent({ type: 'pointerdown' });
+    b1.setAttribute('aria-pressed', 'false');
+    b2.setAttribute('aria-pressed', 'true');
+    env.notifyMutations([{ type: 'attributes', target: b2, attributeName: 'aria-pressed' }]);
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false);
+
+    env.document.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+    b2.setAttribute('aria-pressed', 'false');
+    b3.setAttribute('aria-pressed', 'true');
+    b3.focusVisible = true;
+    env.notifyMutations([{ type: 'attributes', target: b3, attributeName: 'aria-pressed' }]);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+    assert.equal(indicator.classList.contains('selection-moving'), false);
+
+    // 紧接着派发旧过渡的 transitioncancel（含 transform / width / 省略 propertyName，及第 1 帧窗口内）
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'width' });
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator });
+    env.flushFrames(1);
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, '旧指针过渡的 transitioncancel 绝不能误清 .selection-kb-gliding');
+    assert.equal(indicator.classList.contains('selection-moving'), false);
+
+    // 旧属性 width 的 transitionend 也不得提前清掉主属性 transform 的滑行类
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'width' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, '非主属性 width 的 transitionend 不得提前清理 .selection-kb-gliding');
+
+    // 正常抵达终点（transform transitionend）后干净回收类名
+    env.flushFrames(1);
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '正常 transform transitionend 应清理 .selection-kb-gliding');
+    assert.equal(indicator.classList.contains('selection-moving'), false);
+
+    // 2) 反向：键盘触发 .selection-kb-gliding 尚未结束时，立即指针切到 b1 启用 .selection-moving
+    env.document.dispatchEvent({ type: 'keydown', key: 'ArrowLeft' });
+    b3.setAttribute('aria-pressed', 'false');
+    b2.setAttribute('aria-pressed', 'true');
+    b3.focusVisible = false;
+    b2.focusVisible = true;
+    env.notifyMutations([{ type: 'attributes', target: b2, attributeName: 'aria-pressed' }]);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+
+    env.document.dispatchEvent({ type: 'pointerdown' });
+    b2.setAttribute('aria-pressed', 'false');
+    b2.focusVisible = false;
+    b1.setAttribute('aria-pressed', 'true');
+    env.notifyMutations([{ type: 'attributes', target: b1, attributeName: 'aria-pressed' }]);
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false);
+
+    // 旧键盘过渡的 transitioncancel 不得误删刚启用的 .selection-moving
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator });
+    assert.equal(indicator.classList.contains('selection-moving'), true, '旧键盘过渡的 transitioncancel 绝不能误清 .selection-moving');
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false);
+
+    // 正常 transitionend 后干净回收 .selection-moving
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-moving'), false, '正常 transform transitionend 应清理 .selection-moving');
+
+    // 3) 浏览器完整事件流：旧过渡已触发 transitionstart，新过渡接管前旧 transform transitionend 滞后抵达也不误清
+    env.document.dispatchEvent({ type: 'pointerdown' });
+    b1.setAttribute('aria-pressed', 'false');
+    b2.setAttribute('aria-pressed', 'true');
+    env.notifyMutations([{ type: 'attributes', target: b2, attributeName: 'aria-pressed' }]);
+    indicator.dispatchEvent({ type: 'transitionstart', target: indicator, propertyName: 'transform' });
+
+    env.document.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+    b2.setAttribute('aria-pressed', 'false');
+    b3.setAttribute('aria-pressed', 'true');
+    b3.focusVisible = true;
+    env.notifyMutations([{ type: 'attributes', target: b3, attributeName: 'aria-pressed' }]);
+    // 旧过渡滞后的 transform transitionend 到达
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, '旧代次滞后 transform transitionend 不得误清新一轮 .selection-kb-gliding');
+
+    // 新代次落稳后，正常 transitionend（或显式 hideIndicator）可干净清理
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false);
+
+    // 4) 显式强制清理能力：隐藏/不可见时即使未落稳也必须立即清空动效类
+    env.document.dispatchEvent({ type: 'pointerdown' });
+    b3.setAttribute('aria-pressed', 'false');
+    b3.focusVisible = false;
+    b1.setAttribute('aria-pressed', 'true');
+    env.notifyMutations([{ type: 'attributes', target: b1, attributeName: 'aria-pressed' }]);
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    group.hidden = true;
+    env.window.SuiraUI.syncSelections();
+    assert.equal(indicator.hidden, true);
+    assert.equal(indicator.classList.contains('selection-moving'), false, 'hideIndicator 必须显式强制清理动效类');
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false);
   });
 
   /* ------------------------------------------------------------------ *
