@@ -750,6 +750,141 @@ async function runAll() {
     assert.equal(indicator.classList.contains('selection-kb-gliding'), false);
   });
 
+  await test('新动效 settled 之后迟到的旧 transitioncancel / transitionend 绝不误清，三重守卫与兜底定时器完整生效', () => {
+    const env = createDomEnv();
+    const group = env.document.createElement('div');
+    group.setAttribute('data-selection-group', '');
+    group.box = { left: 0, top: 0, right: 420, bottom: 40, width: 420, height: 40 };
+    const b1 = env.document.createElement('button');
+    const b2 = env.document.createElement('button');
+    const b3 = env.document.createElement('button');
+    const b4 = env.document.createElement('button');
+    b1.box = { left: 0, top: 0, right: 90, bottom: 36, width: 90, height: 36 };
+    b2.box = { left: 100, top: 0, right: 190, bottom: 36, width: 90, height: 36 };
+    b3.box = { left: 200, top: 0, right: 290, bottom: 36, width: 90, height: 36 };
+    b4.box = { left: 300, top: 0, right: 390, bottom: 36, width: 90, height: 36 };
+    const buttons = [b1, b2, b3, b4];
+    b1.setAttribute('aria-pressed', 'true');
+    for (const b of buttons.slice(1)) b.setAttribute('aria-pressed', 'false');
+    group.append(...buttons);
+    env.document.body.append(group);
+
+    env.runScript(uiMotionJs, 'src/ui-motion.js');
+    const indicator = group.querySelector('.shared-selection');
+
+    const switchTo = (targetBtn, mode) => {
+      if (mode === 'keyboard') {
+        env.document.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+      } else {
+        env.document.dispatchEvent({ type: 'pointerdown' });
+      }
+      for (const b of buttons) {
+        const active = b === targetBtn;
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        b.focusVisible = active && mode === 'keyboard';
+      }
+      env.notifyMutations([{ type: 'attributes', target: targetBtn, attributeName: 'aria-pressed' }]);
+    };
+
+    // a) 指针(.selection-moving) -> 立即键盘(.selection-kb-gliding) -> 先双帧 flushFrames(2) 进入 settled === true
+    //    -> 此时才派发旧过渡迟到的 transitioncancel -> .selection-kb-gliding 必须依然保留
+    switchTo(b2, 'pointer');
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    switchTo(b3, 'keyboard');
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+    assert.equal(indicator.classList.contains('selection-moving'), false);
+
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, 'settled 后迟到的旧 transitioncancel 绝不能误清 .selection-kb-gliding');
+
+    // 随后新动效自身 transitionend 到达，干净清除
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '新动效自身 transitionend 应干净清除 .selection-kb-gliding');
+
+    // 同场景：迟到旧事件消费后，新动效自身正常 transitioncancel 也能干净清除
+    switchTo(b2, 'pointer');
+    switchTo(b1, 'keyboard');
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, '第 1 个迟到旧 transitioncancel 不得误清');
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '新动效自身正常 transitioncancel 应干净清除');
+
+    // b) 反向：键盘(.selection-kb-gliding) -> 立即指针(.selection-moving) -> flushFrames(2) 后旧事件迟到
+    switchTo(b2, 'keyboard');
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+    switchTo(b3, 'pointer');
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false);
+
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-moving'), true, '反向：settled 后迟到的旧键盘 transitioncancel 绝不能误清 .selection-moving');
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-moving'), false, '反向：新指针动效自身 transitionend 应干净清除 .selection-moving');
+
+    // c) 连续切换 3 次（A -> B -> C -> flushFrames(2) -> 连续到达 2 个旧 transitioncancel）时 C 类名存活，第 3 个终态事件干净清除
+    switchTo(b1, 'pointer'); // A (第 1 次切换)
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    switchTo(b2, 'keyboard'); // B (第 2 次切换，supersededPending = 1)
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+    switchTo(b4, 'pointer'); // C (第 3 次切换，supersededPending = 2)
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false);
+
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-moving'), true, '3 连切后第 1 个迟到旧 transitioncancel 不得误清 C');
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-moving'), true, '3 连切后第 2 个迟到旧 transitioncancel 不得误清 C');
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-moving'), false, '3 连切后第 3 个终态事件到达应干净清除 C');
+
+    // d) settled 后滞后的旧 transitionend（早于最小合理时长）同样只消费债务，不误清新动效
+    switchTo(b1, 'pointer');
+    switchTo(b2, 'keyboard');
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, 'settled 后早于合理完成时长的滞后旧 transitionend 不得误清');
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '新动效自身 transitionend 到达后应干净清除');
+
+    // e) 引擎真值 getAnimations() 与 transitionrun 在途计数守卫
+    let mockRunning = true;
+    indicator.getAnimations = () => (mockRunning
+      ? [{ transitionProperty: 'transform', playState: 'running' }]
+      : [{ transitionProperty: 'transform', playState: 'finished' }]);
+    switchTo(b3, 'pointer');
+    indicator.dispatchEvent({ type: 'transitionrun', target: indicator, propertyName: 'transform' });
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitioncancel', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-moving'), true, 'getAnimations() 显示 transform 仍在 running 时绝不能误清');
+    mockRunning = false;
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-moving'), false, '引擎过渡结束后应正常回收类名');
+    delete indicator.getAnimations;
+
+    // f) 代次专属兜底回收定时器：丢事件不永久残留，且被新代次覆盖时旧定时器已取消
+    switchTo(b1, 'pointer');
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    const timerAfterPointer = [...env.timers.values()];
+    assert.equal(timerAfterPointer.length, 1, '应注册 1 个代次兜底定时器');
+    assert.equal(timerAfterPointer[0].delay, 290, '弹簧滑行兜底定时器应为 210 + 80 = 290ms');
+
+    switchTo(b2, 'keyboard');
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+    const timerAfterKb = [...env.timers.values()];
+    assert.equal(timerAfterKb.length, 1, '新代次覆盖时必须 clearTimeout 清理旧代次兜底定时器');
+    assert.equal(timerAfterKb[0].delay, 190, '键盘滑行兜底定时器应为 110 + 80 = 190ms');
+
+    // 模拟浏览器彻底吞掉事件 -> 兜底定时器触发干净回收，且不会影响后续切换
+    env.flushTimers();
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '丢事件时兜底定时器必须干净回收类名');
+    assert.equal(indicator.classList.contains('selection-moving'), false);
+    assert.equal(env.timers.size, 0, '回收后不得残留定时器');
+  });
+
   /* ------------------------------------------------------------------ *
    * 3. 离散弹层退场编排 (SuiraUI.conceal / Actionable Toast)
    * ------------------------------------------------------------------ */

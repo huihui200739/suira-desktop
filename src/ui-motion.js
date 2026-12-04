@@ -123,55 +123,122 @@
     indicator.setAttribute('aria-hidden', 'true');
     group.classList.add('has-shared-selection');
     group.append(indicator);
+    const SPRING_DURATION_MS = 210;
+    const KB_GLIDE_DURATION_MS = 110;
+    const FALLBACK_BUFFER_MS = 80;
+    const now = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
     let previous = null;
     let motionToken = 0;
     let activeMotion = null;
-    let hasObservedTransitionStart = false;
+    let supersededPending = 0;
+    let hasObservedTransitionLifecycle = false;
+    const inFlightTransitions = new Map();
 
-    const clearPendingFrames = motion => {
+    const getInFlight = prop => (prop ? (inFlightTransitions.get(prop) || 0) : 0);
+    const decrementInFlight = prop => {
+      if (!prop) return;
+      const count = inFlightTransitions.get(prop) || 0;
+      if (count <= 1) inFlightTransitions.delete(prop);
+      else inFlightTransitions.set(prop, count - 1);
+    };
+
+    const hasRunningPrimaryAnimation = prop => {
+      if (!prop || typeof indicator.getAnimations !== 'function') return false;
+      try {
+        const animations = indicator.getAnimations();
+        if (!Array.isArray(animations) || animations.length === 0) return false;
+        return animations.some(anim => {
+          if (!anim || anim.playState !== 'running') return false;
+          const animProp = anim.transitionProperty || anim.propertyName || '';
+          return animProp === prop;
+        });
+      } catch {
+        return false;
+      }
+    };
+
+    const isStaleTransitionEnd = (motion, event) => {
+      if (!motion) return false;
+      const prop = event.propertyName || '';
+      if (!prop && !hasObservedTransitionLifecycle) return false;
+      return (now() - motion.startedAt) < motion.minEndMs;
+    };
+
+    const clearPendingMotion = motion => {
       if (!motion) return;
       if (motion.frame1) cancelAnimationFrame(motion.frame1);
       if (motion.frame2) cancelAnimationFrame(motion.frame2);
+      if (motion.fallbackTimer) clearTimeout(motion.fallbackTimer);
       motion.frame1 = 0;
       motion.frame2 = 0;
+      motion.fallbackTimer = 0;
     };
 
     const stopMoving = () => {
       motionToken += 1;
-      clearPendingFrames(activeMotion);
+      clearPendingMotion(activeMotion);
       activeMotion = null;
+      supersededPending = 0;
+      inFlightTransitions.clear();
       indicator.classList.remove('selection-moving', 'selection-kb-gliding');
     };
 
     const finishMotion = token => {
       if (!activeMotion || activeMotion.token !== token) return;
       const finishedClass = activeMotion.className;
-      clearPendingFrames(activeMotion);
+      clearPendingMotion(activeMotion);
       activeMotion = null;
+      supersededPending = 0;
+      inFlightTransitions.clear();
       indicator.classList.remove(finishedClass);
     };
 
+    indicator.addEventListener('transitionrun', event => {
+      if (event.target !== indicator) return;
+      hasObservedTransitionLifecycle = true;
+      const prop = event.propertyName || '';
+      if (prop) inFlightTransitions.set(prop, getInFlight(prop) + 1);
+    });
     indicator.addEventListener('transitionstart', event => {
       if (event.target !== indicator) return;
-      hasObservedTransitionStart = true;
+      hasObservedTransitionLifecycle = true;
       if (!activeMotion) return;
       if (event.propertyName && event.propertyName !== activeMotion.primaryProp) return;
       if (!activeMotion.superseded || activeMotion.frame1 === 0) activeMotion.started = true;
     });
     indicator.addEventListener('transitionend', event => {
-      if (event.target !== indicator || !activeMotion) return;
-      if (event.propertyName && event.propertyName !== activeMotion.primaryProp) return;
-      if (activeMotion.superseded && hasObservedTransitionStart && !activeMotion.started && !activeMotion.settled) return;
+      if (event.target !== indicator) return;
+      const prop = event.propertyName || '';
+      if (prop) decrementInFlight(prop);
+      if (!activeMotion) return;
+      if (prop && prop !== activeMotion.primaryProp) return;
+      if (hasRunningPrimaryAnimation(activeMotion.primaryProp) || getInFlight(activeMotion.primaryProp) > 0) {
+        if (supersededPending > 0) supersededPending -= 1;
+        return;
+      }
+      if (supersededPending > 0 && isStaleTransitionEnd(activeMotion, event)) {
+        supersededPending -= 1;
+        return;
+      }
       finishMotion(activeMotion.token);
     });
     indicator.addEventListener('transitioncancel', event => {
-      if (event.target !== indicator || !activeMotion) return;
+      if (event.target !== indicator) return;
+      const prop = event.propertyName || '';
+      if (prop) decrementInFlight(prop);
+      if (!activeMotion) return;
       if (!isVisible(group) || !isVisible(indicator)) {
         hideIndicator();
         return;
       }
-      if (event.propertyName && event.propertyName !== activeMotion.primaryProp) return;
-      if (!activeMotion.settled) return;
+      if (prop && prop !== activeMotion.primaryProp) return;
+      const stillRunning = hasRunningPrimaryAnimation(activeMotion.primaryProp)
+        || getInFlight(activeMotion.primaryProp) > 0;
+      if (supersededPending > 0) {
+        supersededPending -= 1;
+        return;
+      }
+      if (stillRunning || !activeMotion.settled) return;
       finishMotion(activeMotion.token);
     });
 
@@ -240,18 +307,24 @@
       const canKbGlide = canTravel && keyboard;
       if (canTravel) {
         const superseded = Boolean(activeMotion);
-        clearPendingFrames(activeMotion);
+        if (superseded) supersededPending += 1;
+        clearPendingMotion(activeMotion);
         const token = ++motionToken;
         const className = canMove ? 'selection-moving' : 'selection-kb-gliding';
+        const expectedMs = canMove ? SPRING_DURATION_MS : KB_GLIDE_DURATION_MS;
         const motion = {
           token,
           className,
           primaryProp,
           superseded,
+          expectedMs,
+          minEndMs: Math.round(expectedMs * 0.45),
+          startedAt: now(),
           started: false,
           settled: false,
           frame1: 0,
-          frame2: 0
+          frame2: 0,
+          fallbackTimer: 0
         };
         activeMotion = motion;
         if (typeof requestAnimationFrame === 'function') {
@@ -264,6 +337,10 @@
             });
           });
         }
+        motion.fallbackTimer = setTimeout(() => {
+          motion.fallbackTimer = 0;
+          finishMotion(token);
+        }, expectedMs + FALLBACK_BUFFER_MS);
         indicator.classList.toggle('selection-moving', canMove);
         indicator.classList.toggle('selection-kb-gliding', canKbGlide);
       } else {
