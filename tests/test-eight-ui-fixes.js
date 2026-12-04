@@ -521,6 +521,31 @@ async function runBrowserChecks() {
       assert.ok(guide.bottom <= guide.innerHeight, `guide-card bottom (${guide.bottom}) must fit viewport (${guide.innerHeight})`);
       assert.ok(guide.peekText.includes('0.32 秒') && !guide.peekText.includes('0.45 秒'), `peek copy mismatch: ${guide.peekText}`);
 
+      // Short viewport (961x480) check: .guide-card must also fit with zero vertical scrollbar overflow
+      await client.send('Emulation.setDeviceMetricsOverride', {
+        width: 961, height: 480, deviceScaleFactor: 1, mobile: false
+      });
+      await wait(120);
+      const shortGuide = await client.evaluate(`(() => {
+        const card = document.querySelector('.guide-card');
+        const rect = card.getBoundingClientRect();
+        return {
+          scrollHeight: card.scrollHeight,
+          clientHeight: card.clientHeight,
+          top: Math.round(rect.top),
+          bottom: Math.round(rect.bottom),
+          innerHeight: window.innerHeight
+        };
+      })()`);
+      assert.ok(shortGuide.scrollHeight <= shortGuide.clientHeight + 1,
+        `onboarding .guide-card at 961x480 must fit without scrollbar (scrollHeight=${shortGuide.scrollHeight}, clientHeight=${shortGuide.clientHeight})`);
+      assert.ok(shortGuide.top >= 0 && shortGuide.bottom <= shortGuide.innerHeight,
+        `guide-card at 961x480 must stay inside viewport (top=${shortGuide.top}, bottom=${shortGuide.bottom}, innerHeight=${shortGuide.innerHeight})`);
+      await client.send('Emulation.setDeviceMetricsOverride', {
+        width: QUICK_PANEL_SIZE.width, height: QUICK_PANEL_SIZE.height, deviceScaleFactor: 1, mobile: false
+      });
+      await wait(80);
+
       // Dismiss onboarding
       await client.evaluate('document.getElementById("guide-close").click(); true');
       await until(() => client.evaluate('document.getElementById("panel-guide").hidden'), 3000, 'guide closed');
@@ -574,19 +599,108 @@ async function runBrowserChecks() {
       assert.deepEqual(appsInfo.keys, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=']);
       assert.equal(appsInfo.hasMonogram, true, 'app without icon must render soft .app-monogram[data-tone]');
 
-      // Trigger Alt+0, Alt+-, Alt+= to launch slots 10, 11, 12
-      const launched = await client.evaluate(`(() => {
+      // When #search is focused and empty in apps mode, plain 1/0/-/= (without Alt) must NEVER launch apps or preventDefault
+      const focusedPlainKeys = await client.evaluate(`(() => {
+        const search = document.getElementById('search');
+        search.value = '';
+        search.focus();
+        window.__openedApps = [];
+        const targetEvents = [];
+        for (const [key, code] of [['1', 'Digit1'], ['0', 'Digit0'], ['-', 'Minus'], ['=', 'Equal']]) {
+          const evInput = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true });
+          search.dispatchEvent(evInput);
+          const evDoc = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true });
+          document.dispatchEvent(evDoc);
+          targetEvents.push({ key, inputPrevented: evInput.defaultPrevented, docPrevented: evDoc.defaultPrevented });
+        }
+        return {
+          activeIsSearch: document.activeElement === search,
+          opened: window.__openedApps.slice(),
+          targetEvents
+        };
+      })()`);
+      assert.equal(focusedPlainKeys.activeIsSearch, true, '#search must be focused in apps mode');
+      assert.deepEqual(focusedPlainKeys.opened, [], `plain 1/0/-/= while #search is focused must not launch apps, got ${JSON.stringify(focusedPlainKeys.opened)}`);
+      for (const item of focusedPlainKeys.targetEvents) {
+        assert.equal(item.inputPrevented, false, `plain "${item.key}" on focused #search must not call preventDefault()`);
+        assert.equal(item.docPrevented, false, `plain "${item.key}" on document while #search is focused must not call preventDefault()`);
+      }
+
+      // Real browser keyboard input (CDP Input.dispatchKeyEvent) while #search is focused must type characters, not launch apps
+      await client.evaluate('window.__openedApps = []; const s = document.getElementById("search"); s.value = ""; s.focus(); true');
+      for (const [key, code, vk] of [['-', 'Minus', 189], ['0', 'Digit0', 48], ['=', 'Equal', 187]]) {
+        await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, windowsVirtualKeyCode: vk });
+        await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk });
+      }
+      await wait(80);
+      const typedResult = await client.evaluate(`(() => ({
+        value: document.getElementById('search').value,
+        opened: window.__openedApps.slice()
+      }))()`);
+      assert.equal(typedResult.value, '-0=', `typing -0= into focused #search must populate input, got "${typedResult.value}"`);
+      assert.deepEqual(typedResult.opened, [], `typing -0= into focused #search must not launch apps, got ${JSON.stringify(typedResult.opened)}`);
+      // Clear search and keep #search focused
+      await client.evaluate(`(() => {
+        const s = document.getElementById('search');
+        s.value = '';
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+        s.focus();
+        return true;
+      })()`);
+      await wait(80);
+
+      // Trigger Alt+0, Alt+-, Alt+= while #search is focused to launch slots 10, 11, 12 (each exactly once)
+      const launchedWithAlt = await client.evaluate(`(() => {
+        const search = document.getElementById('search');
+        search.focus();
+        const expectedSlots = Array.from(document.querySelectorAll('#apps-grid .app-item'))
+          .slice(9, 12)
+          .map((el) => el.dataset.path);
         window.__openedApps = [];
         for (const [key, code] of [['0', 'Digit0'], ['-', 'Minus'], ['=', 'Equal']]) {
-          document.dispatchEvent(new KeyboardEvent('keydown', { key, code, altKey: true, bubbles: true, cancelable: true }));
+          search.dispatchEvent(new KeyboardEvent('keydown', { key, code, altKey: true, bubbles: true, cancelable: true }));
         }
-        return window.__openedApps.slice();
+        return { expectedSlots, opened: window.__openedApps.slice() };
       })()`);
-      assert.equal(launched.length, 3, `Alt+0/-/= must launch slots 10-12, got ${JSON.stringify(launched)}`);
-      assert.ok(launched[0].includes('Terminal.lnk') || launched[0].includes('Calc.lnk') || launched[0].includes('Notepad.lnk'),
-        `Alt+0 should open 10th ranked app, got ${launched[0]}`);
-      assert.notEqual(launched[0], launched[1]);
-      assert.notEqual(launched[1], launched[2]);
+      assert.equal(launchedWithAlt.opened.length, 3, `Alt+0/-/= while #search focused must launch slots 10-12 once each, got ${JSON.stringify(launchedWithAlt.opened)}`);
+      assert.deepEqual(launchedWithAlt.opened, launchedWithAlt.expectedSlots,
+        `Alt+0/-/= must launch rendered slots 10-12 (${JSON.stringify(launchedWithAlt.expectedSlots)}), got ${JSON.stringify(launchedWithAlt.opened)}`);
+
+      // Wait for openApp MRU usage update to settle and refresh rendered grid so DOM matches current slots 10-12
+      await wait(60);
+      await client.evaluate('document.getElementById("mode-actions").click(); document.getElementById("mode-apps").click(); true');
+      await until(() => client.evaluate('document.querySelectorAll("#apps-grid .app-item").length === 12'), 3000, 'apps re-rendered');
+      await wait(80);
+
+      // When #search is blurred, plain 0/-/= directly on panel must launch slots 10, 11, 12 (and Shift+- must not)
+      const launchedBlurred = await client.evaluate(`(() => {
+        const search = document.getElementById('search');
+        search.blur();
+        const expectedSlots = Array.from(document.querySelectorAll('#apps-grid .app-item'))
+          .slice(9, 12)
+          .map((el) => el.dataset.path);
+        window.__openedApps = [];
+        const prevented = [];
+        const shiftMinus = new KeyboardEvent('keydown', { key: '_', code: 'Minus', shiftKey: true, bubbles: true, cancelable: true });
+        document.dispatchEvent(shiftMinus);
+        for (const [key, code] of [['0', 'Digit0'], ['-', 'Minus'], ['=', 'Equal']]) {
+          const ev = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true });
+          document.dispatchEvent(ev);
+          prevented.push(ev.defaultPrevented);
+        }
+        return {
+          activeIsSearch: document.activeElement === search,
+          shiftMinusPrevented: shiftMinus.defaultPrevented,
+          expectedSlots,
+          opened: window.__openedApps.slice(),
+          prevented
+        };
+      })()`);
+      assert.equal(launchedBlurred.activeIsSearch, false, '#search must be blurred');
+      assert.equal(launchedBlurred.shiftMinusPrevented, false, 'Shift+- must not trigger slot 11');
+      assert.deepEqual(launchedBlurred.prevented, [true, true, true], 'blurred panel direct 0/-/= must preventDefault');
+      assert.deepEqual(launchedBlurred.opened, launchedBlurred.expectedSlots,
+        `blurred direct 0/-/= must launch current slots 10-12 (${JSON.stringify(launchedBlurred.expectedSlots)}), got ${JSON.stringify(launchedBlurred.opened)}`);
     });
 
     // Real DOM check for Defect 5: Settings theme button single-line + split cards
@@ -856,6 +970,7 @@ async function runBrowserChecks() {
     assert.match(css, /\.panel-guide\s*\{[^}]*padding:\s*10px/);
     assert.match(css, /\.guide-card\s*\{[^}]*gap:\s*8px;[^}]*padding:\s*14px 18px/);
     assert.match(css, /\.guide-preset-card\s*\{[^}]*padding:\s*8px 10px/);
+    assert.match(css, /@media\s*\(max-height:\s*520px\)\s*\{[\s\S]*?\.panel-guide\s*\{/);
   });
 
   // 5. 设置页孤字折行修复与短语 / 窗口排布卡片拆分

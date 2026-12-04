@@ -1691,6 +1691,13 @@ function installEvents() {
   window.addEventListener('resize', () => { cancelKeyDrag(); positionBindingEditor(); });
   $('#panel-body').addEventListener('scroll', positionBindingEditor, true);
   const input = $('#search');
+  const isTextInputControl = (node) => Boolean(
+    node && (
+      node === input ||
+      node.isContentEditable ||
+      (typeof node.closest === 'function' && node.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]'))
+    )
+  );
   input.addEventListener('input', (event) => {
     if (event.target.value) closeRecentContext(false);
     updateSearch(event.target.value);
@@ -1703,6 +1710,7 @@ function installEvents() {
       const digit = quickDigit(event);
       if (digit >= 1 && digit <= 9 && state.query) {
         event.preventDefault();
+        event.stopPropagation();
         if (event.repeat) return;
         if (state.commandResults[digit - 1]) {
           runCommand(digit - 1).catch((error) => toast(error?.message || '执行失败', 'error'));
@@ -1712,6 +1720,7 @@ function installEvents() {
       const slot = quickAppSlot(event);
       if (slot >= 1 && slot <= 12 && state.mode === 'apps' && !state.query) {
         event.preventDefault();
+        event.stopPropagation();
         if (event.repeat) return;
         const app = filteredApps()[state.appPage * appPageSize() + slot - 1];
         if (app) openApp(app.filePath);
@@ -1727,11 +1736,12 @@ function installEvents() {
       else window.suira.quick.hide();
       return;
     }
-    if(state.mode==='apps'&&!state.query&&((presentation==='fullscreen'&&['ArrowLeft','ArrowRight'].includes(event.key))||['PageUp','PageDown'].includes(event.key))){event.preventDefault();const button=event.key==='ArrowLeft'||event.key==='PageUp'?$('#apps-prev'):$('#apps-next');if(!button.disabled)button.click();return;}
+    if(state.mode==='apps'&&!state.query&&((presentation==='fullscreen'&&['ArrowLeft','ArrowRight'].includes(event.key))||['PageUp','PageDown'].includes(event.key))){event.preventDefault();event.stopPropagation();const button=event.key==='ArrowLeft'||event.key==='PageUp'?$('#apps-prev'):$('#apps-next');if(!button.disabled)button.click();return;}
     if (event.key === ' ' && !state.query && !event.ctrlKey && !event.altKey && !event.metaKey) {
       // 搜索条为空时空格是面板切换键，不写入内容。
       // 带修饰键的空格要放过去：那是「按住型唤起」的键位，不能被面板吃掉。
       event.preventDefault();
+      event.stopPropagation();
       toggleApps();
       return;
     }
@@ -1860,7 +1870,9 @@ function installEvents() {
       if (event.key === 'Escape') { event.preventDefault(); closeBindingEditor(); }
       return;
     }
-    const inInput = event.target === input || Boolean(event.target.closest?.('input,textarea,select,[contenteditable="true"]'));
+    const targetInInput = isTextInputControl(event.target);
+    const activeInInput = isTextInputControl(document.activeElement);
+    const inInput = targetInInput || activeInInput;
     if(event.repeat)return;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -1925,7 +1937,13 @@ function installEvents() {
         }
       }
     }
-    if (inInput) return; // 输入框自行处理，避免把字母解释成动作
+    if (!targetInInput && document.activeElement === input && !state.query
+      && event.key === ' ' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      toggleApps();
+      return;
+    }
+    if (inInput) return; // 输入框自行处理，避免把字母、数字或符号解释成动作/应用启动
     // 聚焦控件时保留浏览器的原生激活行为，空格不再误切换面板。
     if (event.target.closest?.('button') && (event.key === ' ' || event.key === 'Enter')) return;
     // 搜索进行中：键盘只服务结果列表，不能把字母再解释成 38 键动作
@@ -1979,13 +1997,15 @@ function installEvents() {
         if (!button.disabled) button.click();
         return;
       }
-      const slot = quickAppSlot(event);
-      if (slot >= 1 && slot <= 12) {
-        const app = filteredApps()[state.appPage * appPageSize() + slot - 1];
-        if (app) {
-          event.preventDefault();
-          openApp(app.filePath);
-          return;
+      if (!event.shiftKey) {
+        const slot = quickAppSlot(event);
+        if (slot >= 1 && slot <= 12) {
+          const app = filteredApps()[state.appPage * appPageSize() + slot - 1];
+          if (app) {
+            event.preventDefault();
+            openApp(app.filePath);
+            return;
+          }
         }
       }
     }

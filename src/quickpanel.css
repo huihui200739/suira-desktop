@@ -1167,6 +1167,30 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 @media (max-width: 520px) {
   .guide-presets { grid-template-columns: 1fr; }
 }
+@media (max-height: 520px) {
+  .panel-guide { padding: 6px 10px; }
+  .guide-card {
+    width: min(620px, calc(100% - 12px));
+    max-height: 100%;
+    gap: 5px;
+    padding: 10px 14px;
+    border-radius: 14px;
+  }
+  .guide-eyebrow { line-height: 1.15; margin-bottom: 0; }
+  .guide-head h2 { font-size: var(--text-2); line-height: 1.25; }
+  .guide-hero-toggles { gap: 4px; }
+  .guide-toggle-row { padding: 5px 8px; gap: 6px; border-radius: 8px; }
+  .guide-toggle-row b { line-height: 1.25; }
+  .guide-toggle-row small { line-height: 1.2; }
+  .guide-presets { gap: 5px; }
+  .guide-preset-card { gap: 2px; padding: 6px 8px; border-radius: 8px; }
+  .guide-preset-card p { line-height: 1.22; }
+  .guide-preset-tags { gap: 3px; margin-top: 0; }
+  .guide-preset-tags span { padding: 0 4px; line-height: 1.3; }
+  .guide-foot { margin-top: 0; }
+  .guide-skip { padding: 4px 10px; }
+  .guide-apply { padding: 4px 12px; }
+}
 .panel .panel-more{border:0;border-radius:50%;box-shadow:none;background:transparent;color:var(--panel-search-placeholder);transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
 .panel .panel-more:hover,.panel .panel-more[aria-expanded="true"]{background:var(--panel-more-hover);color:var(--ink);box-shadow:none}
 .panel .panel-more:focus-visible{outline:1.5px solid var(--accent);outline-offset:0;background:var(--panel-more-hover);color:var(--ink)}
