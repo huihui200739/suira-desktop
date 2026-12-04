@@ -52,8 +52,10 @@ function createDomEnv({ reducedMotion = false, supportsViewTransition = true } =
   const mutationObservers = [];
   const resizeObservers = [];
   let seq = 0;
+  let nowMs = 0;
   let reduced = Boolean(reducedMotion);
   const mediaListeners = new Set();
+  const performanceMock = { now: () => nowMs };
 
   const onMap = (map, type, fn) => {
     if (!map.has(type)) map.set(type, new Set());
@@ -377,7 +379,8 @@ function createDomEnv({ reducedMotion = false, supportsViewTransition = true } =
 
   const setTimeoutMock = (fn, delay = 0) => {
     const id = ++seq;
-    timers.set(id, { fn, delay });
+    const ms = Math.max(0, Number(delay) || 0);
+    timers.set(id, { fn, delay: ms, runAt: nowMs + ms });
     return id;
   };
   const clearTimeoutMock = (id) => {
@@ -397,6 +400,7 @@ function createDomEnv({ reducedMotion = false, supportsViewTransition = true } =
     innerWidth: 900,
     innerHeight: 600,
     matchMedia,
+    performance: performanceMock,
     setTimeout: setTimeoutMock,
     clearTimeout: clearTimeoutMock,
     requestAnimationFrame: requestAnimationFrameMock,
@@ -412,6 +416,7 @@ function createDomEnv({ reducedMotion = false, supportsViewTransition = true } =
     window,
     document,
     matchMedia,
+    performance: performanceMock,
     innerWidth: 900,
     innerHeight: 600,
     setTimeout: setTimeoutMock,
@@ -450,6 +455,25 @@ function createDomEnv({ reducedMotion = false, supportsViewTransition = true } =
 
   function runScript(code, filename) {
     vm.runInNewContext(code, context, { filename });
+  }
+
+  function advanceTime(ms) {
+    const target = nowMs + Math.max(0, Number(ms) || 0);
+    while (true) {
+      let nextId = null;
+      let nextEntry = null;
+      for (const [id, entry] of timers.entries()) {
+        if (entry.runAt <= target && (!nextEntry || entry.runAt < nextEntry.runAt || (entry.runAt === nextEntry.runAt && id < nextId))) {
+          nextId = id;
+          nextEntry = entry;
+        }
+      }
+      if (!nextEntry) break;
+      timers.delete(nextId);
+      nowMs = nextEntry.runAt;
+      nextEntry.fn();
+    }
+    nowMs = target;
   }
 
   function flushTimers() {
@@ -493,6 +517,8 @@ function createDomEnv({ reducedMotion = false, supportsViewTransition = true } =
     mutationObservers,
     resizeObservers,
     runScript,
+    advanceTime,
+    getNow: () => nowMs,
     flushTimers,
     flushFrames,
     notifyMutations,
@@ -865,23 +891,204 @@ async function runAll() {
     assert.equal(indicator.classList.contains('selection-moving'), false, '引擎过渡结束后应正常回收类名');
     delete indicator.getAnimations;
 
-    // f) 代次专属兜底回收定时器：丢事件不永久残留，且被新代次覆盖时旧定时器已取消
+    // f) 代次专属兜底回收定时器：双帧 settled 后起算，丢事件不永久残留，且被新代次覆盖时旧定时器已取消
     switchTo(b1, 'pointer');
     assert.equal(indicator.classList.contains('selection-moving'), true);
+    assert.equal(env.timers.size, 0, '双帧落稳前不应提前启动兜底定时器');
+    env.flushFrames(2);
     const timerAfterPointer = [...env.timers.values()];
-    assert.equal(timerAfterPointer.length, 1, '应注册 1 个代次兜底定时器');
+    assert.equal(timerAfterPointer.length, 1, '双帧落稳后应注册 1 个代次兜底定时器');
     assert.equal(timerAfterPointer[0].delay, 290, '弹簧滑行兜底定时器应为 210 + 80 = 290ms');
 
     switchTo(b2, 'keyboard');
     assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+    assert.equal(env.timers.size, 0, '新代次覆盖时必须 clearTimeout 清理旧代次兜底定时器，且未 settled 前不提前启动新定时器');
+    env.flushFrames(2);
     const timerAfterKb = [...env.timers.values()];
-    assert.equal(timerAfterKb.length, 1, '新代次覆盖时必须 clearTimeout 清理旧代次兜底定时器');
+    assert.equal(timerAfterKb.length, 1, '新代次双帧落稳后应注册 1 个兜底定时器');
     assert.equal(timerAfterKb[0].delay, 190, '键盘滑行兜底定时器应为 110 + 80 = 190ms');
 
     // 模拟浏览器彻底吞掉事件 -> 兜底定时器触发干净回收，且不会影响后续切换
     env.flushTimers();
     assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '丢事件时兜底定时器必须干净回收类名');
     assert.equal(indicator.classList.contains('selection-moving'), false);
+    assert.equal(env.timers.size, 0, '回收后不得残留定时器');
+  });
+
+  await test('回归用例 A：首帧阻塞 140ms 或 getAnimations 仍 running/pending 时，第 195ms 不提前摘除 .selection-kb-gliding，待第 250ms 动画结束干净回收', async () => {
+    const env = createDomEnv();
+    const group = env.document.createElement('div');
+    group.setAttribute('data-selection-group', '');
+    group.box = { left: 0, top: 0, right: 360, bottom: 40, width: 360, height: 40 };
+    const b1 = env.document.createElement('button');
+    const b2 = env.document.createElement('button');
+    const b3 = env.document.createElement('button');
+    b1.box = { left: 0, top: 0, right: 90, bottom: 36, width: 90, height: 36 };
+    b2.box = { left: 100, top: 0, right: 190, bottom: 36, width: 90, height: 36 };
+    b3.box = { left: 200, top: 0, right: 290, bottom: 36, width: 90, height: 36 };
+    const buttons = [b1, b2, b3];
+    b1.setAttribute('aria-pressed', 'true');
+    b2.setAttribute('aria-pressed', 'false');
+    b3.setAttribute('aria-pressed', 'false');
+    group.append(...buttons);
+    env.document.body.append(group);
+
+    env.runScript(uiMotionJs, 'src/ui-motion.js');
+    const indicator = group.querySelector('.shared-selection');
+
+    const kbSwitchTo = (targetBtn) => {
+      env.document.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+      for (const b of buttons) {
+        const active = b === targetBtn;
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        b.focusVisible = active;
+      }
+      env.notifyMutations([{ type: 'attributes', target: targetBtn, attributeName: 'aria-pressed' }]);
+    };
+
+    // 场景 A1：模拟首帧阻塞 140ms 后才跑完双帧并启动真实过渡，第 195ms 绝不提前摘除，第 250ms transitionend 干净回收
+    let animState = 'running';
+    indicator.getAnimations = () => [{ transitionProperty: 'transform', playState: animState }];
+
+    const t0 = env.getNow();
+    kbSwitchTo(b2);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+    assert.equal(env.timers.size, 0, 'update() 同步阶段不得过早启动 fallbackTimer');
+
+    // 首帧阻塞 140ms 后才完成双帧落稳与真实过渡启动
+    env.advanceTime(140);
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitionrun', target: indicator, propertyName: 'transform' });
+    indicator.dispatchEvent({ type: 'transitionstart', target: indicator, propertyName: 'transform' });
+
+    // update() 后第 195ms：真实过渡仍在运行（140ms -> 250ms）
+    env.advanceTime(55);
+    assert.equal(env.getNow() - t0, 195);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, '第 195ms 过渡仍在进行，.selection-kb-gliding 绝不能被提前摘除');
+
+    // 第 250ms：动画自然结束并派发 transitionend
+    env.advanceTime(55);
+    assert.equal(env.getNow() - t0, 250);
+    animState = 'finished';
+    indicator.dispatchEvent({ type: 'transitionend', target: indicator, propertyName: 'transform' });
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '第 250ms 动画结束时应干净回收 .selection-kb-gliding');
+    assert.equal(env.timers.size, 0, '正常结束后应清理兜底定时器');
+
+    // 场景 A2：即便双帧很早落稳使 fallbackTimer 在第 195ms 前到期，只要 getAnimations() 报告 pending/running，
+    //          仍不得提前摘除，并优先等待 Animation.finished 在第 250ms 干净回收（即便 transitionend 丢失）
+    let resolveFinished;
+    const animObj = {
+      transitionProperty: 'transform',
+      playState: 'pending',
+      finished: new Promise((resolve) => { resolveFinished = resolve; })
+    };
+    indicator.getAnimations = () => [animObj];
+
+    const t1 = env.getNow();
+    kbSwitchTo(b3);
+    env.flushFrames(2); // 极早落稳，fallbackTimer 设在 t1 + 190ms
+    assert.equal(env.timers.size, 1);
+
+    // 推进到第 195ms（已跨过 190ms 兜底点）：playState 仍为 pending，必须保留类名并延后核验
+    env.advanceTime(195);
+    assert.equal(env.getNow() - t1, 195);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, 'fallbackTimer 到期时若主属性为 pending 绝不提前清类');
+
+    // 推进到第 230ms，转为 running，仍保留
+    animObj.playState = 'running';
+    env.advanceTime(35);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, '主属性处于 running 时绝不提前清类');
+
+    // 第 250ms：无 transitionend，仅通过 Animation.finished 与 playState: 'finished' 结束
+    env.advanceTime(20);
+    assert.equal(env.getNow() - t1, 250);
+    animObj.playState = 'finished';
+    resolveFinished();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, 'Animation.finished 落定且无运行中动画时应干净回收');
+    assert.equal(env.timers.size, 0, 'Animation.finished 回收后不得残留轮询定时器');
+
+    // 场景 A3：无 Animation.finished Promise 时，依赖 80ms 轮询等待 playState 从 running 变为 finished 后干净回收
+    let plainRunning = true;
+    indicator.getAnimations = () => [{ transitionProperty: 'transform', playState: plainRunning ? 'running' : 'finished' }];
+    kbSwitchTo(b1);
+    env.flushFrames(2);
+    env.advanceTime(195); // 跨越 190ms 兜底点，延后 80ms 至 270ms
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, '无 finished Promise 但仍 running 时必须延后轮询而不提前清类');
+    plainRunning = false;
+    env.advanceTime(80); // 触发下一次 80ms 轮询核验
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, 'running 结束后下一次轮询应干净回收类名');
+    assert.equal(env.timers.size, 0);
+
+    // 场景 A4：无 getAnimations 时，inFlightTransitions 在途且距 transitionstart 未超 expectedMs + 120ms(230ms) 不提前回收，超时后兜底回收
+    delete indicator.getAnimations;
+    kbSwitchTo(b2);
+    env.flushFrames(2);
+    indicator.dispatchEvent({ type: 'transitionrun', target: indicator, propertyName: 'transform' });
+    indicator.dispatchEvent({ type: 'transitionstart', target: indicator, propertyName: 'transform' });
+    env.advanceTime(195); // 距 transitionstart 195ms < 230ms -> 延后 80ms
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true, 'inFlightTransitions 在途且未超 expectedMs + 120ms 时不提前清类');
+    env.advanceTime(80); // 275ms >= 230ms -> 兜底回收
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '超过 expectedMs + 120ms 仍丢失结束事件时应兜底回收');
+    assert.equal(env.timers.size, 0);
+  });
+
+  await test('回归用例 B：双帧 settled 后引擎无运行中过渡且 transitionend 丢失时，兜底定时器干净回收类名不泄漏', () => {
+    const env = createDomEnv();
+    const group = env.document.createElement('div');
+    group.setAttribute('data-selection-group', '');
+    group.box = { left: 0, top: 0, right: 300, bottom: 40, width: 300, height: 40 };
+    const b1 = env.document.createElement('button');
+    const b2 = env.document.createElement('button');
+    const b3 = env.document.createElement('button');
+    b1.box = { left: 0, top: 0, right: 90, bottom: 36, width: 90, height: 36 };
+    b2.box = { left: 100, top: 0, right: 190, bottom: 36, width: 90, height: 36 };
+    b3.box = { left: 200, top: 0, right: 290, bottom: 36, width: 90, height: 36 };
+    b1.setAttribute('aria-pressed', 'true');
+    b2.setAttribute('aria-pressed', 'false');
+    b3.setAttribute('aria-pressed', 'false');
+    group.append(b1, b2, b3);
+    env.document.body.append(group);
+
+    env.runScript(uiMotionJs, 'src/ui-motion.js');
+    const indicator = group.querySelector('.shared-selection');
+
+    // 1) getAnimations() 返回空数组且不派发 transitionend
+    indicator.getAnimations = () => [];
+    env.document.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+    b1.setAttribute('aria-pressed', 'false');
+    b2.setAttribute('aria-pressed', 'true');
+    b2.focusVisible = true;
+    env.notifyMutations([{ type: 'attributes', target: b2, attributeName: 'aria-pressed' }]);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+    assert.equal(env.timers.size, 0, '双帧落稳前不应提前挂兜底定时器');
+
+    env.flushFrames(2);
+    assert.equal(env.timers.size, 1, '双帧落稳后应按 expectedMs + 80ms 启动兜底定时器');
+
+    // 未到 190ms 前类名保留
+    env.advanceTime(180);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), true);
+
+    // 到达 190ms 兜底时刻，引擎无运行中过渡且无 transitionend -> 干净回收
+    env.advanceTime(15);
+    assert.equal(indicator.classList.contains('selection-kb-gliding'), false, '无运行中过渡且丢 transitionend 时兜底定时器必须回收 .selection-kb-gliding');
+    assert.equal(env.timers.size, 0, '回收后不得残留定时器');
+
+    // 2) getAnimations() 仅含已 finished 动画且不派发 transitionend -> 同样干净回收，且不阻塞下一轮切换
+    indicator.getAnimations = () => [{ transitionProperty: 'transform', playState: 'finished' }];
+    env.document.dispatchEvent({ type: 'pointerdown' });
+    b2.setAttribute('aria-pressed', 'false');
+    b2.focusVisible = false;
+    b3.setAttribute('aria-pressed', 'true');
+    env.notifyMutations([{ type: 'attributes', target: b3, attributeName: 'aria-pressed' }]);
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    env.flushFrames(2);
+    env.advanceTime(289);
+    assert.equal(indicator.classList.contains('selection-moving'), true);
+    env.advanceTime(2); // 291ms >= 210 + 80
+    assert.equal(indicator.classList.contains('selection-moving'), false, '弹簧过渡丢 transitionend 且引擎已 finished 时应兜底回收 .selection-moving');
     assert.equal(env.timers.size, 0, '回收后不得残留定时器');
   });
 
