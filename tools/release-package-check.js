@@ -78,6 +78,19 @@ const publish=require('../package.json').build.publish[0],sha512=crypto.createHa
 assert.equal(config.provider,publish.provider);assert.equal(config.owner,publish.owner);assert.equal(config.repo,publish.repo);assert.equal(feed.version,version);
 const updateFile=feed.files.find(file=>file.url===path.basename(installer));assert.ok(updateFile);assert.equal(updateFile.sha512,sha512);assert.equal(updateFile.size,fs.statSync(installer).size);assert.ok(fs.existsSync(installer+'.blockmap'));assert.ok(files.includes('node_modules/electron-updater/out/main.js'));
 const executable = path.join(root, 'dist', 'win-unpacked', '随序.exe');
+const profile = fs.mkdtempSync(path.join(scratch, 'package-startup-'));
+try {
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  execFileSync(executable, ['--diag', `--user-data-dir=${profile}`], {
+    cwd: path.dirname(executable), env, encoding: 'utf8', windowsHide: true, timeout: 45000,
+  });
+  const report = fs.readFileSync(path.join(profile, 'diag-report.txt'), 'utf8');
+  assert.equal(report.match(/^应用版本\s+([^\r\n]+)/m)?.[1]?.trim(), version, 'Packaged startup reported the wrong version');
+  console.log('PASS packaged application starts with an isolated profile');
+} finally {
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
+}
 const requireSignature = process.argv.includes('--require-signature');
 function authenticodeStatus(file) {
   const pathLiteral = file.replace(/'/g, "''");
@@ -99,7 +112,7 @@ const manifest = {
   platform: 'win32', arch: 'x64', electron: '45.0.0', checkedSourceFiles: checked,
   checks: ['source-payload-byte-match', 'no-test-profile-or-obsolete-key-hook', 'installer-archive-crc',
     'updater-feed-and-sha512-match', 'original-font-and-license-sha256-in-nsis-payload',
-    'required-production-dependency-closure', 'authenticode-verified-status'],
+    'required-production-dependency-closure', 'isolated-packaged-startup', 'authenticode-verified-status'],
   fontSha256: fontSource.sha256, signature: installerStatus === 'Valid' ? 'valid' : 'unsigned', published: false,
   payloadSha256: fileHash(payload), executableSha256: fileHash(executable)
 };

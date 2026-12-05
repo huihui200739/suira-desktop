@@ -1,6 +1,6 @@
 {
   "name": "suira-desktop",
-  "version": "0.2.69",
+  "version": "0.2.70",
   "description": "随序 SUIRA — Windows 随手工作台。截图、剪贴板、日历与 Markdown，让零散内容自然接成工作流。",
   "main": "main.js",
   "author": "huihui200739",
@@ -110,9 +110,7 @@
     "electron": "^45.0.0",
     "electron-builder": "^26.15.3",
     "esbuild": "0.28.2",
-    "png-to-ico": "^3.0.2",
-    "pngjs": "^7.0.0",
-    "qrcode": "1.5.4"
+    "png-to-ico": "^3.0.2"
   },
   "build": {
     "afterPack": "build/after-pack.js",
@@ -205,6 +203,8 @@
     "marked": "^18.1.2",
     "opencc-js": "1.4.2",
     "pinyin-pro": "^3.29.5",
+    "pngjs": "^7.0.0",
+    "qrcode": "1.5.4",
     "tesseract.js": "^5.1.1"
   },
   "repository": {
