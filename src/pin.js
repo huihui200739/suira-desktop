@@ -737,19 +737,6 @@
       return;
     }
     if (!drag.moved && Math.hypot(event.screenX - drag.sx, event.screenY - drag.sy) < 4) return;
-    if (!drag.moved && typeof api.beginDrag === 'function') {
-      const capture = drag.capture;
-      const pointer = drag.pointer;
-      if (capture?.hasPointerCapture?.(pointer)) {
-        try { capture.releasePointerCapture(pointer); } catch {}
-      }
-      if (api.beginDrag()) {
-        if (collapsed) suppressRestore = true;
-        drag = movePoint = null;
-        return;
-      }
-      try { capture?.setPointerCapture?.(pointer); } catch {}
-    }
     drag.moved = true;
     movePoint = { x: Math.round(drag.x + event.screenX - drag.sx), y: Math.round(drag.y + event.screenY - drag.sy) };
     if (!moveFrame) moveFrame = requestAnimationFrame(() => { moveFrame = 0; if (movePoint) api.move(movePoint); });

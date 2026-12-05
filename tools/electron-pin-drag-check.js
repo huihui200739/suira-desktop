@@ -1,0 +1,169 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { setTimeout: wait } = require('node:timers/promises');
+const { connect } = require('./runtime-client');
+
+// --native-mouse uses the interactive desktop; the default sends window-local input for CI.
+const root = path.resolve(__dirname, '..');
+const nativeMouse = process.argv.includes('--native-mouse');
+const forcedDpi = process.env.SUIRA_TEST_DPI || (nativeMouse ? '' : '1');
+const waitFor = async (probe, message) => {
+  for (let i = 0; i < 80; i++) {
+    const result = await probe();
+    if (result) return result;
+    await wait(50);
+  }
+  throw Error(message);
+};
+
+function windowsMouse() {
+  const ffi = require('koffi');
+  const user = ffi.load('user32.dll');
+  const setDpiContext = user.func('intptr_t __stdcall SetThreadDpiAwarenessContext(intptr_t context)');
+  const previousDpi = setDpiContext(-4); // PER_MONITOR_AWARE_V2: cursor coordinates are physical pixels.
+  assert.ok(previousDpi, '不能切换测试鼠标的 DPI 坐标系');
+  const point = ffi.struct({ x: 'int32', y: 'int32' });
+  const getCursor = user.func('__stdcall', 'GetCursorPos', 'int', [ffi.out(ffi.pointer(point))]);
+  const setCursor = user.func('int __stdcall SetCursorPos(int x, int y)');
+  const button = user.func('void __stdcall mouse_event(uint32 flags, uint32 dx, uint32 dy, uint32 data, uintptr_t extraInfo)');
+  const saved = {};
+  assert.ok(getCursor(saved), '需要可交互的 Windows 桌面');
+  let pressed = false;
+  return {
+    move(x, y) { assert.ok(setCursor(x, y), '不能移动桌面鼠标'); },
+    down() { button(2, 0, 0, 0, 0); pressed = true; },
+    up() { button(4, 0, 0, 0, 0); pressed = false; },
+    close() { if (pressed) this.up(); this.move(saved.x, saved.y); setDpiContext(previousDpi); }
+  };
+}
+
+async function run() {
+  const exe = [process.env.SUIRA_ELECTRON, 'C:\\suira-electron\\electron.exe', path.join(os.homedir(), 'suira-electron-dist', 'electron.exe'), require('electron')].find(file => file && fs.existsSync(file));
+  assert.ok(exe, '需要 Electron');
+  const server = net.createServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  await new Promise(resolve => server.close(resolve));
+  const tempRoot = fs.realpathSync(os.tmpdir());
+  const temp = fs.mkdtempSync(path.join(tempRoot, 'suira-pin-drag-'));
+  let child, pin, mouse;
+  try {
+    const entry = path.join(temp, 'pin-test-app.cjs');
+    const origin = path.join(temp, 'origin.json');
+    fs.writeFileSync(entry, `
+      const { app, BrowserWindow, ipcMain, screen, nativeImage } = require('electron');
+      const { createWindowBoundary } = require(${JSON.stringify(path.join(root, 'lib/window-ipc.js'))});
+      const { createPinWindows } = require(${JSON.stringify(path.join(root, 'lib/pin-windows.js'))});
+      const { createPanelNative } = require(${JSON.stringify(path.join(root, 'lib/panel-native.js'))});
+      app.setPath('userData', ${JSON.stringify(path.join(temp, 'profile'))});
+      app.whenReady().then(() => {
+        const windowIpc = createWindowBoundary({ ipcMain, BrowserWindow, srcDir: ${JSON.stringify(path.join(root, 'src'))} });
+        const panelNative = createPanelNative();
+        const pins = createPinWindows({ windowIpc, BrowserWindow, screen, nativeImage, app, panelNative,
+          findImage: () => null, onClosed: () => {}, prepareFloatingSurface: () => {} });
+        pins.registerIpc();
+        windowIpc.handle('actions:list', () => []);
+        const { x, y } = screen.getPrimaryDisplay().workArea;
+        const png = nativeImage.createFromBitmap(Buffer.alloc(320 * 200 * 4, 255), { width: 320, height: 200 });
+        const win = pins.create(png.toDataURL(), { width: 320, height: 200 }, null,
+          { bounds: { x: x + 80, y: y + 80, width: 320, height: 200 } });
+        win.webContents.once('did-finish-load', () => {
+          win.focus();
+          require('node:fs').writeFileSync(${JSON.stringify(origin)}, JSON.stringify(panelNative.windowRect(win)));
+        });
+      });
+    `);
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const args = [entry, `--remote-debugging-port=${port}`];
+    if (forcedDpi) args.push(`--force-device-scale-factor=${forcedDpi}`);
+    child = spawn(exe, args, { env, stdio: 'inherit' });
+    pin = await waitFor(() => connect(port, target => target.url.endsWith('/pin.html')).catch(() => null), '测试钉图未打开');
+    await waitFor(() => pin.evaluate('document.getElementById("pin-image")?.naturalWidth === 320'), '测试图片未加载');
+    const dpi = await pin.evaluate('devicePixelRatio');
+    if (forcedDpi) assert.equal(dpi, Number(forcedDpi));
+    const bounds = () => pin.evaluate('window.pinApi.bounds()');
+    await pin.evaluate('window.pinApi.resize(320, 200)');
+    await waitFor(async () => Math.abs((await bounds()).width - 320) <= 1, '钉图初始尺寸未就绪');
+    const original = await bounds();
+    let physical;
+    if (nativeMouse) {
+      physical = JSON.parse(await waitFor(() => fs.existsSync(origin) && fs.readFileSync(origin, 'utf8'), '没拿到测试窗口的物理坐标'));
+      assert.ok(physical, '需要 Windows 原生窗口坐标');
+      mouse = windowsMouse();
+    }
+    const sendMouse = (type, x, y, down) => pin.send('Input.dispatchMouseEvent', {
+      type, x, y, button: type === 'mouseMoved' && !down ? 'none' : 'left', buttons: down ? 1 : 0,
+      clickCount: type === 'mouseMoved' ? 0 : 1
+    });
+    async function gesture(before, steps, checkWhileHeld) {
+      const x = Math.round(before.width / 2), y = Math.round(before.height / 2);
+      const absX = dx => Math.round(physical.x + (before.x - original.x + x + dx) * dpi);
+      const absY = dy => Math.round(physical.y + (before.y - original.y + y + dy) * dpi);
+      if (mouse) {
+        mouse.move(absX(0), absY(0)); await wait(50); mouse.down();
+      } else {
+        await sendMouse('mouseMoved', x, y, false);
+        await sendMouse('mousePressed', x, y, true);
+      }
+      await wait(50);
+      let last = { x: 0, y: 0 };
+      try {
+        for (const step of steps) {
+          if (mouse) mouse.move(absX(step.x), absY(step.y));
+          else await sendMouse('mouseMoved', x + step.x - last.x, y + step.y - last.y, true);
+          last = step;
+          await wait(80);
+        }
+        if (checkWhileHeld) await checkWhileHeld(last);
+      } finally {
+        if (mouse) mouse.up();
+        else await sendMouse('mouseReleased', x, y, false);
+      }
+    }
+    async function checkDrag(label, steps) {
+      const before = await bounds();
+      await gesture(before, steps, async last => {
+        const after = await bounds();
+        const actual = { x: after.x - before.x, y: after.y - before.y };
+        assert.ok(Math.abs(actual.x - last.x) <= 1 && Math.abs(actual.y - last.y) <= 1,
+          `${label}按住拖动：期望 ${JSON.stringify(last)}，实际 ${JSON.stringify(actual)}`);
+        assert.ok(Math.abs(after.width - before.width) <= 1 && Math.abs(after.height - before.height) <= 1,
+          `${label}不能被拖大：${JSON.stringify({ before, after })}`);
+      });
+    }
+    await checkDrag('图片钉图', [{ x: 18, y: 12 }, { x: 190, y: 110 }]);
+    await checkDrag('图片钉图再次拖动', [{ x: -18, y: -12 }, { x: -190, y: -110 }]);
+    await pin.evaluate('document.getElementById("collapse").click()');
+    await waitFor(async () => Math.abs((await bounds()).height - 60) <= 1, '钉图未收起');
+    await checkDrag('收起的钉图', [{ x: 18, y: 10 }, { x: 70, y: 25 }]);
+    assert.ok(await pin.evaluate('document.body.classList.contains("is-collapsed")'), '拖动松手不能误展开');
+    const collapsed = await bounds();
+    await gesture(collapsed, []);
+    const restored = await waitFor(async () => {
+      const current = await bounds();
+      return Math.abs(current.height - original.height) <= 1 && current;
+    }, '点击收起条未展开');
+    const expected = { ...original, x: collapsed.x, y: collapsed.y };
+    for (const key of Object.keys(expected)) assert.ok(Math.abs(restored[key] - expected[key]) <= 1, '展开应保留新位置并恢复原尺寸');
+    console.log(`PASS 钉图连续拖动、尺寸不变、收起拖动不误展开、点击恢复（${mouse ? 'Windows 鼠标' : 'Electron 鼠标事件'}，DPI ${dpi}）`);
+  } finally {
+    try { mouse?.close(); } finally { pin?.ws.close(); }
+    if (child?.pid && child.exitCode === null && child.signalCode === null) {
+      const done = new Promise(resolve => child.once('exit', resolve));
+      child.kill();
+      await done;
+    }
+    const resolved = fs.realpathSync(temp);
+    assert.equal(path.dirname(resolved), tempRoot);
+    assert.ok(path.basename(resolved).startsWith('suira-pin-drag-'));
+    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

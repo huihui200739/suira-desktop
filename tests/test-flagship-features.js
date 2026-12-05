@@ -556,7 +556,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.ok(voiceCss.includes('.dictation[data-phase="transcribing"] .voice-capsule-ring'), 'capsule spin must only run in transcribing phase');
   });
 
-  await test('用户实测体验修复回归：任务匣无大框、悬浮板原版亮色、剪贴板队列/失焦/预览、主窗防闪烁、录屏内置、钉图原生拖拽、浮引岛升级与框图多框圆点', () => {
+  await test('用户实测体验修复回归：任务匣无大框、悬浮板原版亮色、剪贴板队列/失焦/预览、主窗防闪烁、录屏内置、浮引岛升级与框图多框圆点', () => {
     const mistCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'workspace-mist.css'), 'utf8');
     assert.ok(mistCss.includes('#page-shelf .task-detail .shelf-card') && mistCss.includes('border: 0;'));
     const qpCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.css'), 'utf8');
@@ -566,10 +566,6 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     const kb = require('../lib/keybindings');
     assert.ok(kb.PANEL_ACTIONS.recorder && kb.PANEL_ACTIONS.recorder.implemented);
     assert.ok(kb.TOOLBOX_TOOLS.some(t => t.id === 'recorder'));
-    const nativeJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'panel-native.js'), 'utf8');
-    assert.ok(nativeJs.includes('beginNativeDrag') && nativeJs.includes('0x00A1'));
-    const pinJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'pin.js'), 'utf8');
-    assert.ok(pinJs.includes('api.beginDrag'));
     const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
     assert.ok(mainJs.includes('mainWindow.__wasMaximized') && mainJs.includes('mainWindow.__requestedShow'));
     assert.ok(mainJs.includes('island:start-drag-all') && mainJs.includes('island:pick-files') && mainJs.includes('island:set-pinned'));
