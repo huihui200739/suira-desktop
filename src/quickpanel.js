@@ -1128,6 +1128,7 @@ async function runCommand(index) {
   if (action === 'note') { runAction('note'); return; }
   if (action === 'edit-image') { runAction('edit-image'); return; }
   if (action === 'long-capture') { runAction('long-capture'); return; }
+  if (action === 'stepshot') { runAction('stepshot'); return; }
   if (action.startsWith('navigate:')) { window.suira.quick.showMain(action.slice('navigate:'.length)); return; }
   if (action.startsWith('recipe:')) {
     // 配方需要一条具体内容作为输入：用最近内容，没有就直接说明白，
@@ -1150,10 +1151,10 @@ async function runCommand(index) {
 
 /* ---------- 执行动作 ---------- */
 
-async function runAction(actionId) {
+async function runAction(actionId, options) {
   if (!actionId) return;
   try {
-    const result = await window.suira.panel.run(actionId);
+    const result = await window.suira.panel.run(actionId, options);
     await handleActionResult(result);
   } catch (error) {
     toast(error.message || '动作执行失败', 'error');
@@ -1162,6 +1163,7 @@ async function runAction(actionId) {
 
 async function handleActionResult(result) {
     if (!result) return;
+    if (result.quicklinkQuery) { showQuicklinkQuery(result.quicklinkQuery); return; }
     if(result.output)window.SuiraRelay?.showResult(result.output);
     if (result.ocr) { showOcr(result.ocr.text || '', result.ocr.itemId || ''); return; }
     if (result.translate) { await showTranslate(result.translate); return; }
@@ -1176,6 +1178,25 @@ async function handleActionResult(result) {
     }
     if (result.closePanel) window.suira.quick.hide();
 }
+
+const quicklinkDialog = $('#quicklink-dialog');
+let pendingQuicklink;
+function showQuicklinkQuery(link) {
+  pendingQuicklink = link;
+  $('#quicklink-title').textContent = link.name || '查询词';
+  $('#quicklink-query').value = '';
+  if (!quicklinkDialog.open) quicklinkDialog.showModal();
+  $('#quicklink-query').focus();
+}
+$('#quicklink-cancel').addEventListener('click', () => quicklinkDialog.close());
+$('#quicklink-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const query = $('#quicklink-query').value.trim(), link = pendingQuicklink;
+  if (!query || !link) return;
+  quicklinkDialog.close();
+  runAction(`binding:${link.key}`, { query, quicklinkTarget: link.target });
+});
+quicklinkDialog.addEventListener('close', () => { pendingQuicklink = null; $('#quicklink-query').value = ''; });
 
 window.suira.panel.onResult?.(result=>handleActionResult(result).catch(error=>toast(error.message||'动作执行失败','error')));
 
@@ -1652,6 +1673,9 @@ function installEvents() {
   $$('#panel-more-menu [data-menu-action]').forEach(button=>listen(button,'click',async()=>{
     const action=button.dataset.menuAction;closeMoreMenu(false);
     if(action==='settings'||action==='shortcuts')await window.suira.quick.showMain(action==='shortcuts'?'settings:shortcuts':'settings');
+    else if(action==='keymap-poster')await openKeymapPoster();
+    else if(action==='keymap-export')await exportKeymapFile();
+    else if(action==='keymap-import')await importKeymapFile();
     else if(action==='guide')await openGuide($('#panel-more'));
     else if(action==='releases')await openUpdates();
     else if(action==='restart')await window.suira.app.restart();
@@ -1679,6 +1703,7 @@ function installEvents() {
   };
   const hasBlockingOverlay = () =>
     !$('#update-dialog').hidden ||
+    !$('#poster-dialog')?.hidden ||
     !$('#panel-guide')?.hidden ||
     !$('#ocr-panel').hidden ||
     !$('#translate-panel').hidden ||
@@ -1836,13 +1861,14 @@ function installEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || state.composing) return;
+    if (quicklinkDialog.open) return;
     if (document.querySelector('.cmd-overlay-backdrop')) return;
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'p') {
       event.preventDefault();
       openPanelCommandDrawer();
       return;
     }
-    if(!$('#update-dialog').hidden)return;
+    if(!$('#update-dialog').hidden || !$('#poster-dialog')?.hidden)return;
     const guide = $('#panel-guide');
     if (guide && !guide.hidden) {
       if (event.key === 'Escape') {
@@ -2072,7 +2098,7 @@ function installEvents() {
   const canDragPanelFrom = (target) => {
     if (presentation !== 'window') return false;
     if (dragState.source || bindingState.busy || bindingEditorOpen()) return false;
-    if (!$('#update-dialog').hidden || !$('#ocr-panel').hidden || !$('#translate-panel').hidden) return false;
+    if (!$('#update-dialog').hidden || !$('#poster-dialog')?.hidden || !$('#ocr-panel').hidden || !$('#translate-panel').hidden) return false;
     if (!target || typeof target.closest !== 'function') return false;
     return !target.closest(PANEL_DRAG_BLOCKED);
   };
@@ -2253,17 +2279,31 @@ function installEvents() {
   $('#binding-url').addEventListener('click', () => {
     showBindingView('url');
   });
+  $$('[data-quicklink-var]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const inputEl = $('#binding-url-input');
+      const token = chip.dataset.quicklinkVar || '';
+      if (!inputEl || !token) return;
+      const start = inputEl.selectionStart ?? inputEl.value.length;
+      const end = inputEl.selectionEnd ?? inputEl.value.length;
+      inputEl.value = inputEl.value.slice(0, start) + token + inputEl.value.slice(end);
+      inputEl.focus();
+      inputEl.setSelectionRange(start + token.length, start + token.length);
+    });
+  });
   listen($('#binding-url-save'), 'click', async () => {
     const value = $('#binding-url-input').value.trim();
     if (!value) { toast('先粘贴要绑定的网址', 'error'); return; }
-    // 不带协议的网址按 https 处理；主进程会再校验协议白名单
-    let target;
+    // 不带协议的网址按 https 处理，同时完整保留 {selection}/{clipboard}/{query} 动态模板变量
+    const withProto = /^[a-z][a-z\d+.-]*:\/\//i.test(value) || /^(?:javascript|data|file):/i.test(value)
+      ? value
+      : `https://${value}`;
+    const probe = withProto.replace(/\{(selection|clipboard|query)\}/gi, 'suira_var');
     try {
-      const parsed = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(value) || /^(?:javascript|data|file):/i.test(value) ? value : `https://${value}`);
-      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
-      target = parsed.href;
+      const parsed = new URL(probe);
+      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error();
     } catch { toast('请输入有效的 http 或 https 网页地址', 'error'); return; }
-    await setKeyBinding({ type: 'url', target });
+    await setKeyBinding({ type: 'url', target: withProto });
   });
   $('#binding-url-input').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') { event.preventDefault(); $('#binding-url-save').click(); }
@@ -2339,6 +2379,91 @@ function installEvents() {
     if (result?.ok && result.output) { $('#ocr-text').value = result.output.text; toast('已合并换行'); }
     else toast(result?.error || '处理失败', 'error');
   });
+  listen($('#ocr-extract-table'), 'click', async (event) => {
+    const copyFormat = event.shiftKey ? 'markdown' : 'excel';
+    const itemId = $('#ocr-panel').dataset.itemId || '';
+    const payload = itemId ? { itemId, copyFormat } : { fromClipboard: true, copyFormat };
+    toast('正在识别二维表格结构…');
+    const res = await window.suira.ocr.extractTable(payload);
+    if (!res?.ok) { toast(res?.error || '表格提取失败', 'error'); return; }
+    if (res.isTable) {
+      $('#ocr-text').value = res.markdown || res.tsv;
+      toast(copyFormat === 'markdown'
+        ? `已复制 ${res.rowCount}×${res.colCount} Markdown 表格`
+        : `已提取 ${res.rowCount}×${res.colCount} 表格，可直接粘进 Excel`, '', true);
+    } else if (res.code) {
+      $('#ocr-text').value = res.code;
+      toast('未检测到表格，已还原代码缩进');
+    } else {
+      toast('未检测到表格结构', 'error');
+    }
+  });
+
+  async function openKeymapPoster() {
+    const dialogEl = $('#poster-dialog');
+    const canvasEl = $('#poster-canvas');
+    if (!dialogEl || !canvasEl || !window.SuiraKeymapPoster) {
+      toast('键位名片组件未就绪', 'error');
+      return;
+    }
+    const recipes = await window.suira.recipes.list().catch(() => []);
+    const customRecipes = (Array.isArray(recipes) ? recipes : []).filter((r) => String(r?.id || '').startsWith('user.'));
+    const themeName = document.documentElement.dataset.theme || 'mist';
+    const model = window.SuiraKeymapPoster.buildPosterModel({
+      keys: state.layout?.keys || [],
+      recipes: customRecipes,
+      themeName
+    });
+    window.SuiraKeymapPoster.renderKeymapPoster(canvasEl, model, { scale: 2, document });
+    dialogEl.hidden = false;
+    $('#poster-copy')?.focus();
+  }
+  function closeKeymapPoster() {
+    const dialogEl = $('#poster-dialog');
+    if (dialogEl) dialogEl.hidden = true;
+  }
+  $('#poster-close')?.addEventListener('click', closeKeymapPoster);
+  $('#poster-dialog')?.addEventListener('click', (event) => {
+    if (event.target === $('#poster-dialog')) closeKeymapPoster();
+  });
+  $('#poster-dialog')?.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); closeKeymapPoster(); }
+  });
+  listen($('#poster-copy'), 'click', async () => {
+    const canvasEl = $('#poster-canvas');
+    if (!canvasEl) return;
+    const dataUrl = canvasEl.toDataURL('image/png');
+    const res = await window.suira.panel.copyPoster(dataUrl);
+    if (res?.ok) { toast('已复制高清 38 键桌搭海报到剪贴板', '', true); closeKeymapPoster(); }
+    else toast(res?.error || '复制海报失败', 'error');
+  });
+  listen($('#poster-save'), 'click', async () => {
+    const canvasEl = $('#poster-canvas');
+    if (!canvasEl) return;
+    const dataUrl = canvasEl.toDataURL('image/png');
+    const res = await window.suira.panel.savePoster(dataUrl);
+    if (res?.ok) { toast('桌搭海报 PNG 已保存', '', true); closeKeymapPoster(); }
+    else if (!res?.canceled) toast(res?.error || '保存海报失败', 'error');
+  });
+  async function exportKeymapFile() {
+    const res = await window.suira.panel.exportKeymap();
+    if (res?.ok) {
+      const stripped = res.stats?.strippedLocalCount ? `（已自动脱敏 ${res.stats.strippedLocalCount} 项本机路径）` : '';
+      toast(`已导出 38 键预设包${stripped}`, '', true);
+    } else if (!res?.canceled) {
+      toast(res?.error || '导出键位包失败', 'error');
+    }
+  }
+  async function importKeymapFile() {
+    const res = await window.suira.panel.importKeymap();
+    if (res?.ok) {
+      await loadState();
+      toast(`已导入「${res.name || '键位包'}」（${res.stats?.importedBindings || 0} 键 · ${res.stats?.importedRecipes || 0} 组合动作）`, '', true);
+    } else if (!res?.canceled) {
+      toast(res?.error || '导入键位包失败', 'error');
+    }
+  }
   listen($('#ocr-shelf'), 'click', async () => {
     const text = $('#ocr-text').value;
     if (!text.trim()) { toast('没有可加入任务匣的文字', 'error'); return; }
@@ -2379,6 +2504,7 @@ function installEvents() {
     }
   });
   window.suira.quick.onPrepare(async ({token, mode}) => {
+    if (quicklinkDialog.open) quicklinkDialog.close();
     state.peek = false;
     $('#panel').dataset.peek = 'false';
     if ($('#peek-banner')) $('#peek-banner').hidden = true;

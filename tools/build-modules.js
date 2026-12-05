@@ -17,7 +17,8 @@ const entryCode = [
   "require('./src/components/pin-ruler-diff.js');",
   "require('./src/components/studio-camera.js');",
   "require('./src/components/voice-wave.js');",
-  "require('./src/components/ui-primitives.js');"
+  "require('./src/components/ui-primitives.js');",
+  "require('./src/components/keymap-poster.js');"
 ].join('\n');
 
 const outPath = path.join(root, 'src', 'vendor', 'suira-components.js');

@@ -567,6 +567,10 @@ t('preload 订阅的每个事件都有发送方', () => {
     .map(entry => read('lib/' + entry.name))];
   const senderCalls = /(?:\bbroadcast|\bwebContents\.send)\('([^']+)'/g;
   const sends = new Set(mainModules.flatMap(source => [...source.matchAll(senderCalls)].map(match => match[1])));
+  const stepShotIpc = read('lib/stepshot-ipc.js');
+  if (/webContents\.send\(channel, payload\)/.test(stepShotIpc)) {
+    for (const match of stepShotIpc.matchAll(/\bsendToStepWindow\('([^']+)'/g)) sends.add(match[1]);
+  }
   const dead = subs.filter((ch) => !sends.has(ch));
   if (dead.length) throw new Error('无人发送：' + dead.join(', '));
 });

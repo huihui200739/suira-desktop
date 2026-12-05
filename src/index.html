@@ -76,6 +76,18 @@
                   </div>
                 </div>
                 <div id="task-more" class="workbench-menu" popover role="menu" aria-label="任务操作"><button id="task-rename" type="button" role="menuitem">重命名</button><button id="task-copy" type="button" role="menuitem">复制全部文字</button><button id="task-export" type="button" role="menuitem">导出 Markdown</button><hr><button id="task-delete" type="button" role="menuitem" class="danger">删除任务</button></div>
+                <div class="task-context-capsule" id="task-context-capsule" role="region" aria-label="工作现场胶囊">
+                  <div class="task-ctx-info">
+                    <span class="task-ctx-badge" id="task-ctx-badge">工作现场胶囊</span>
+                    <span class="task-ctx-summary" id="task-ctx-summary">未保存工作现场，可一键打包钉图、文档与链接</span>
+                  </div>
+                  <div class="task-ctx-actions">
+                    <button class="quiet-btn" id="task-ctx-capture" type="button">保存现场</button>
+                    <button class="quiet-btn" id="task-ctx-suspend" type="button">挂起清屏</button>
+                    <button class="primary-btn" id="task-ctx-restore" type="button" disabled>恢复现场</button>
+                    <button class="quiet-btn" id="task-ctx-restore-references" type="button" hidden>恢复并打开链接和目录</button>
+                  </div>
+                </div>
                 <div class="task-timeline" id="task-timeline"></div>
                 <div class="task-content-heading"><h3>收集的内容</h3><span id="task-content-count"></span></div>
                 <div class="task-items" id="task-items"></div>

@@ -1689,4 +1689,54 @@ body { background:transparent; }
   cursor: pointer;
 }
 .smart-card-chip:hover { border-color: var(--accent-9); color: var(--accent-deep); }
+.task-context-capsule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+}
+.task-context-capsule[data-state="suspended"] {
+  border-color: var(--action-amber);
+  background: var(--paper-raised);
+}
+.task-context-capsule[data-state="saved"] {
+  border-color: var(--line-strong);
+  background: var(--paper-raised);
+}
+.task-ctx-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.task-ctx-badge {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: var(--text-1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.task-context-capsule[data-state="suspended"] .task-ctx-badge {
+  background: var(--amber-3);
+  color: var(--amber-11);
+}
+.task-ctx-summary {
+  font-size: var(--text-1);
+  color: var(--ink-soft);
+}
+.task-ctx-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 }

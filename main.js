@@ -70,13 +70,13 @@ function updates(){
     }});
   updateController.on('state',state=>{if(state.phase==='error'&&updateInstallPrepared){isQuitting=false;updateInstallPrepared=false;for(const win of workspaceWindows.values())win.__allowClose=false;}broadcast('updates:state',state);});return updateController;
 }
-const { pathToFileURL } = require('node:url');
+const { pathToFileURL, fileURLToPath } = require('node:url');
 const { createPinWindows } = require('./lib/pin-windows');
 const { createToastWindowController } = require('./lib/toast-window');
 const { SuiraStore, makeId } = require('./lib/store');
 const { createManagedImages } = require('./lib/managed-images');
 const { serviceEndpoint } = require('./lib/service-endpoint');
-const { OcrService } = require('./lib/ocr');
+const { OcrService, validatePngBuffer } = require('./lib/ocr');
 const translateLib = require('./lib/translate');
 const { validateEndpoint: validateVoiceEndpoint } = require('./lib/voice-input');
 const { createVoiceWindow, voiceSettingsSummary, VOICE_KEY_AAD } = require('./lib/voice-window');
@@ -93,6 +93,10 @@ const { detectContextScene } = require('./lib/context-row');
 const { expandSnippet, cleanSnippet, runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode } = require('./lib/snippets-scripts');
 const { SnippetExpanderService } = require('./lib/snippet-expander');
 const { registerRecorderIpc } = require('./lib/recorder-ipc');
+const { registerStepShotIpc } = require('./lib/stepshot-ipc');
+const { extractVisualStructure } = require('./lib/table-extract');
+const { createTaskSnapshotService } = require('./lib/task-snapshot');
+const { exportKeymapPackage, readKeymapPackage, mergeImportedKeymap } = require('./lib/keymap-share');
 const calendarSync = require('./lib/calendar-sync');
 const { createAppLauncher } = require('./lib/app-launcher');
 const { createAppIconLoader, extractResourceBatch } = require('./lib/app-icons');
@@ -110,7 +114,7 @@ const {clipboardTarget,currentPasteTarget}=require('./lib/clipboard-session');
 const { keyLayout, TOOLBOX_TOOLS, PANEL_ACTIONS, DEFAULT_KEY_BINDINGS, KEY_ROWS, normalizeKey, implementedPanelActions } = require('./lib/keybindings');
 const { createPanelActions } = require('./lib/panel-actions');
 // 38 键面板的自定义键位绑定：清洗与换位是纯模型，主进程只负责落盘与执行
-const { assignPanelBinding, movePanelBinding, effectiveBinding } = require('./lib/panel-bindings');
+const { assignPanelBinding, movePanelBinding, effectiveBinding, quicklinkVariables, resolveQuicklinkUrl } = require('./lib/panel-bindings');
 const { buildBindingDialogOptions, resolveExistingDirectory, listBindableFolders } = require('./lib/panel-folder-picker');
 const { PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
 // 第三批：按住型唤起用常驻 PowerShell 助手拿「松开」事件；浮引岛纯模型负责暂存语义
@@ -3346,6 +3350,7 @@ let panelActions = null;
 let recorderControllerRef = null;
 let openLanShareRef = null;
 let lanShareWindow = null;
+let stepShotControllerRef = null;
 function getPanelActions() {
   if (!panelActions) {
     panelActions = createPanelActions({
@@ -3361,6 +3366,7 @@ function getPanelActions() {
       openVoiceInput,
       openRecorder: () => recorderControllerRef ? recorderControllerRef.open() : { ok: false, error: '录屏模块尚未就绪' },
       openLanShare: (options) => openLanShareRef ? openLanShareRef(options) : { ok: false, error: '扫码互传尚未就绪' },
+      openStepShot: () => stepShotControllerRef ? stepShotControllerRef.open() : { ok: false, error: '步骤捕手模块尚未就绪' },
       openTextTools,
       openImageEditor: () => openImageEditor()
     });
@@ -3395,9 +3401,39 @@ async function runBindingKey(key, options) {
     return {...result,message:result.ok?'组合动作已完成'+(result.steps.some(step=>!step.ok)?'（已跳过失败步骤，请检查轨迹）':''):result.error};
   }
   if (binding.type === 'url') {
-    if (!isSafeHttpUrl(binding.target)) return { ok: false, error: '不是可打开的网址' };
-    await shell.openExternal(binding.target);
-    return { ok: true, closePanel: true, message: `已打开网页：${binding.name || binding.target}` };
+    let targetUrl = binding.target;
+    const variables = quicklinkVariables(targetUrl);
+    if (variables.size) {
+      if (variables.has('query') && !options?.query?.trim()) {
+        return { ok: true, quicklinkQuery: { key, name: binding.name, target: binding.target } };
+      }
+      if (options?.quicklinkTarget && options.quicklinkTarget !== binding.target) {
+        return { ok: false, error: '链接已变更，请重新打开' };
+      }
+      let selection = '';
+      if (variables.has('selection') && store.getSettings().selectionEnabled) {
+        if (quickWindow?.isVisible() && panelSelection && Date.now() - panelSelection.createdAt < 60000) {
+          selection = panelSelection.text;
+        } else if (options?.source === 'shortcut' && !quickWindow?.isVisible() && foregroundProbe.isReady()) {
+          const fg = await queryForeground();
+          if (fg && !fg.isDesktop && Number(fg.pid) !== process.pid) {
+            const identified = await foregroundProbe.query(fg.hwnd);
+            if (identified) selection = (await selectionReader.read(identified, store.getSettings()))?.text || '';
+          }
+        }
+      }
+      const clipText = variables.has('clipboard') ? await readClipboardText().catch(() => '') : '';
+      const resolved = resolveQuicklinkUrl(targetUrl, {
+        selection,
+        clipboard: clipText,
+        query: options?.query || ''
+      });
+      if (!resolved.ok) return { ok: false, error: resolved.error || '动态参数网页解析失败' };
+      targetUrl = resolved.url;
+    }
+    if (!isSafeHttpUrl(targetUrl)) return { ok: false, error: '不是可打开的网址' };
+    await shell.openExternal(targetUrl);
+    return { ok: true, closePanel: true, message: `已打开网页：${binding.name || targetUrl}` };
   }
   // app / folder / file：应用优先唤起已有窗口（避免微信等软件重复弹出登录窗），其余交系统默认打开
   if (!binding.target || !fs.existsSync(binding.target)) {
@@ -3447,8 +3483,8 @@ async function runGlobalPanelKey(key) {
     const result=await runBindingKey(key,{source:'shortcut'});
     if(result?.openClipboardBar){await showClipboardBar({ fromPanel: panelWasVisible });return;}
     if(result?.openPage){hideQuickPanel();showMain(result.openPage);return;}
-    if(result?.translate||result?.ocr||result?.output||!result?.ok) {
-      await showQuickPanel();
+    if(result?.translate||result?.ocr||result?.output||result?.quicklinkQuery||!result?.ok) {
+      if (!panelWasVisible) await showQuickPanel();
       await quickWindow?.__loaded;
       quickWindow?.webContents.send('panel:result',result);
       return;
@@ -3886,6 +3922,34 @@ function registerIpc() {
   });
   recorderControllerRef = recorderController;
   app.once('before-quit', () => recorderController.cleanup());
+  const stepShotController = registerStepShotIpc({
+    windowIpc,
+    desktopCapturer,
+    dialog,
+    shell,
+    app,
+    screen,
+    nativeImage,
+    writeClipboardImage,
+    foregroundProbe,
+    readyCaptureHost,
+    resolveHudHost: () => nativeHost('input-hud-host'),
+    toastToUser,
+    openMarkdownSop: async ({ filePath }) => {
+      const { item, recovered } = await markdownFiles.open(filePath);
+      const win = showWorkspaceWindow('markdown');
+      win.__openedDoc = item.id;
+      if (!win.webContents.isLoadingMainFrame()) {
+        win.__openedDoc = '';
+        win.webContents.send('workspace:file-opened', { id: item.id, recovered });
+      }
+      broadcast('content:changed');
+      return { ok: true, id: item.id };
+    },
+    srcDir: path.join(__dirname, 'src')
+  });
+  stepShotControllerRef = stepShotController;
+  app.once('before-quit', () => stepShotController.cleanup());
   windowIpc.handle('island:clear', async () => {
     const previous = store.getIsland().items;
     await store.updateIsland({ items: [] });
@@ -4679,9 +4743,11 @@ function registerIpc() {
   }));
   windowIpc.handle('panel:run', async (_event, actionId, options) => {
     const id = String(actionId || '');
-    const safeOptions = options && typeof options === 'object' && typeof options.target === 'string'
-      ? { target: options.target.trim().slice(0, 12) }
-      : undefined;
+    const safeOptions = options && typeof options === 'object' ? {
+      target: typeof options.target === 'string' ? options.target.trim().slice(0, 12) : undefined,
+      query: typeof options.query === 'string' ? options.query.trim().slice(0, 2000) : undefined,
+      quicklinkTarget: typeof options.quicklinkTarget === 'string' ? options.quicklinkTarget.slice(0, 4096) : undefined
+    } : undefined;
     // 自定义绑定（应用/文件夹/网页/文件）走 binding:<键位> 通道
     if (id.startsWith('binding:')) {
       let result;
@@ -4728,6 +4794,96 @@ function registerIpc() {
     }
     return { ok: true, message: outcome.message };
   }));
+  windowIpc.handle('panel:keymap:export', async (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender) || quickWindow || mainWindow;
+    const pkg = exportKeymapPackage({
+      bindings: store.getPanelBindings(),
+      recipes: store.data.recipes || [],
+      themePreset: store.getSettings().themePreset || 'mist'
+    });
+    const picked = await dialog.showSaveDialog(owner, {
+      title: '导出 38 键预设包',
+      defaultPath: path.join(app.getPath('documents'), 'my-keymap.suira-keymap.json'),
+      filters: [{ name: '随序键位预设包', extensions: ['json'] }]
+    });
+    if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+    const outPath = picked.filePath.endsWith('.json') ? picked.filePath : `${picked.filePath}.suira-keymap.json`;
+    await fsp.writeFile(outPath, JSON.stringify(pkg, null, 2), 'utf8');
+    shell.showItemInFolder(outPath);
+    return { ok: true, filePath: outPath, stats: pkg.stats };
+  });
+  windowIpc.handle('panel:keymap:import', (event) => queuePanelConfiguration(async () => {
+    if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
+    const owner = BrowserWindow.fromWebContents(event.sender) || quickWindow || mainWindow;
+    panelBindingPickerOpen = true;
+    try {
+    const picked = await dialog.showOpenDialog(owner, {
+      title: '导入 38 键预设包 (.suira-keymap.json)',
+      properties: ['openFile'],
+      filters: [{ name: '随序键位预设包', extensions: ['json'] }]
+    });
+    if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+    const parsed = await readKeymapPackage(picked.filePaths[0]);
+    if (!parsed.ok) return parsed;
+    if (!parsed.stats.importedBindings && !parsed.stats.importedRecipes) {
+      return { ok: false, error: '文件里没有可导入的键位或组合动作' };
+    }
+    const currentBindings = store.getPanelBindings();
+    const currentRecipes = store.data.recipes || [];
+    const merged = mergeImportedKeymap({
+      currentBindings, currentRecipes, imported: parsed
+    });
+    if (!merged.ok) return merged;
+    const replaced = Object.keys(parsed.bindings).filter(key => Object.hasOwn(currentBindings, key));
+    const replacedRecipes = parsed.recipes.filter(recipe => currentRecipes.some(current => current.id === recipe.id)).length;
+    const confirm = await dialog.showMessageBox(owner, {
+      type: 'question', buttons: ['取消', '导入'], defaultId: 0, cancelId: 0,
+      message: `导入「${parsed.name}」`,
+      detail: [
+        `将导入 ${parsed.stats.importedBindings} 个键位和 ${parsed.stats.importedRecipes} 个组合动作。`,
+        replaced.length ? `覆盖已自定义的键位：${replaced.join('、')}。` : '',
+        replacedRecipes ? `替换 ${replacedRecipes} 个已有组合动作。` : '',
+        '其余键位保持不变。'
+      ].filter(Boolean).join('\n')
+    });
+    if (confirm.response !== 1) return { ok: false, canceled: true };
+    const saved = await commitPanelConfiguration(merged.bindings, {}, { recipes: merged.recipes });
+    if (!saved.ok) return saved;
+    broadcast('panel:changed');
+    return { ok: true, name: parsed.name, stats: parsed.stats };
+    } finally {
+      panelBindingPickerOpen = false;
+      if (owner && !owner.isDestroyed() && owner.isVisible()) owner.focus();
+    }
+  }));
+  windowIpc.handle('panel:poster:copy', async (_event, payload) => {
+    const dataUrl = typeof payload?.dataUrl === 'string' ? payload.dataUrl : '';
+    if (!dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 24 * 1024 * 1024) {
+      return { ok: false, error: '海报图片数据无效' };
+    }
+    const img = nativeImage.createFromDataURL(dataUrl);
+    if (img.isEmpty()) return { ok: false, error: '海报解码失败' };
+    await writeClipboardImage(img);
+    return { ok: true };
+  });
+  windowIpc.handle('panel:poster:save', async (event, payload) => {
+    const dataUrl = typeof payload?.dataUrl === 'string' ? payload.dataUrl : '';
+    if (!dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 24 * 1024 * 1024) {
+      return { ok: false, error: '海报图片数据无效' };
+    }
+    const img = nativeImage.createFromDataURL(dataUrl);
+    if (img.isEmpty()) return { ok: false, error: '海报解码失败' };
+    const owner = BrowserWindow.fromWebContents(event.sender) || quickWindow || mainWindow;
+    const picked = await dialog.showSaveDialog(owner, {
+      title: '保存 38 键随序桌搭海报',
+      defaultPath: path.join(app.getPath('pictures'), `Suira-Keymap-Poster-${Date.now()}.png`),
+      filters: [{ name: 'PNG 图片', extensions: ['png'] }]
+    });
+    if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+    await fsp.writeFile(picked.filePath, img.toPNG());
+    shell.showItemInFolder(picked.filePath);
+    return { ok: true, filePath: picked.filePath };
+  });
   function panelQuickFolderRoots() {
     const entries = [
       ['desktop', '桌面', 'desktop'],
@@ -5045,6 +5201,52 @@ function registerIpc() {
     const result = await actions.execute(String(itemId || ''), 'ocr.local');
     return result;
   });
+  windowIpc.handle('ocr:extractTable', async (_event, payload = {}) => {
+    try {
+      let boxes = Array.isArray(payload?.boxes) ? payload.boxes : null;
+      let rawText = '';
+      if (!boxes) {
+        if (!ocr) return { ok: false, error: '本地文字识别尚未就绪' };
+        const langs = store?.getSettings()?.ocrLangs || 'chi_sim+eng';
+        let ocrResult = null;
+        if (typeof payload?.dataUrl === 'string' && payload.dataUrl.startsWith('data:image/png;base64,')) {
+          if (payload.dataUrl.length > 24 * 1024 * 1024) return { ok: false, error: '图片体积超出上限' };
+          const buf = Buffer.from(payload.dataUrl.slice('data:image/png;base64,'.length), 'base64');
+          ocrResult = await ocr.recognizeBuffer(buf, langs);
+        } else if (payload?.itemId) {
+          const item = store.getItem(String(payload.itemId));
+          const origin = item?.kind === 'image' ? item : store.getItem(String(item?.meta?.originItemId || ''));
+          if (!origin || !origin.filePath) return { ok: false, error: '找不到对应的原图文件' };
+          ocrResult = await ocr.recognizeFile(origin.filePath, langs);
+        } else if (payload?.fromClipboard) {
+          const img = clipboard.readImage();
+          if (!img || img.isEmpty()) return { ok: false, error: '剪贴板里没有图片' };
+          ocrResult = await ocr.recognizeBuffer(img.toPNG(), langs);
+        } else {
+          return { ok: false, error: '缺少待识别的图片或坐标数据' };
+        }
+        boxes = Array.isArray(ocrResult?.boxes) ? ocrResult.boxes : [];
+        rawText = String(ocrResult?.text || '');
+      }
+      if (!boxes.length) {
+        return { ok: false, error: '未识别到带坐标的文字块，无法还原表格结构', rawText };
+      }
+      const extracted = extractVisualStructure(boxes);
+      const copyFormat = String(payload?.copyFormat || '');
+      if (copyFormat === 'excel' && extracted.tsv) {
+        await clipboardHistory.pause(async () => {
+          clipboard.write({ text: extracted.tsv, html: extracted.html });
+        });
+      } else if (copyFormat === 'markdown' && extracted.markdown) {
+        await writeClipboardText(extracted.markdown);
+      } else if (copyFormat === 'code' && extracted.code) {
+        await writeClipboardText(extracted.code);
+      }
+      return { ok: true, ...extracted, copied: Boolean(copyFormat), rawText };
+    } catch (error) {
+      return { ok: false, error: error.message || '结构化表格提取失败' };
+    }
+  });
 
   const workspace = require('./lib/workspace').createWorkspace(store);
   markdownFiles=createMarkdownFiles(store,workspace);
@@ -5205,9 +5407,70 @@ function registerIpc() {
     createExportWindow: () => windowIpc.create('export', { show: false }),
     exportPage: path.join(__dirname, 'src', 'export.html')
   });
+  const taskSnapshotService = createTaskSnapshotService({
+    store,
+    getPinSnapshots: () => pins.getSnapshots(),
+    closePinWindows: ids => pins.closeSnapshots(ids),
+    restorePinWindow: async (pin) => {
+      let targetUrl = '';
+      if (pin.kind === 'image') {
+        if (pin.url.startsWith('data:image/png;base64,')) {
+          validatePngBuffer(Buffer.from(pin.url.split(',')[1], 'base64'));
+          targetUrl = pin.url;
+        } else {
+          const fileName = pin.filePath || (pin.url ? fileURLToPath(pin.url) : '');
+          if (!path.isAbsolute(fileName) || /^[\\/]{2}/.test(fileName) || !/\.(?:png|jpe?g|webp|gif|bmp)$/i.test(fileName)) return null;
+          if (!(await fsp.stat(fileName)).isFile()) return null;
+          targetUrl = pathToFileURL(fileName).href;
+        }
+      }
+      const content = pin.kind === 'text' ? { kind: 'text', text: pin.text, id: pin.itemId } : null;
+      return pins.create(targetUrl, { width: pin.bounds.width, height: pin.bounds.height }, content, {
+        bounds: pin.bounds,
+        pinId: pin.pinId,
+        alwaysOnTop: pin.alwaysOnTop,
+        opacity: pin.opacity,
+        passthrough: pin.passthrough
+      });
+    },
+    getActiveMarkdownDoc: () => {
+      const current = [...activeDocuments.values()]
+        .filter((entry) => !entry.win.isDestroyed() && store.getItem(entry.id)?.meta?.workspace === 'markdown')
+        .sort((a, b) => b.at - a.at)[0];
+      if (!current) return null;
+      const item = store.getItem(current.id);
+      if (!item) return null;
+      return { id: item.id, title: item.title, filePath: item.meta?.externalPath || '' };
+    },
+    closeMarkdownDoc: doc => {
+      const current = [...activeDocuments.values()].find(entry => entry.id === doc.id && !entry.win.isDestroyed());
+      if (!current) return false;
+      // Leave the editor state intact; the existing draft flush still runs on ordinary close.
+      current.win.hide();
+      return true;
+    },
+    openMarkdownDoc: async (doc) => {
+      const item = store.getItem(doc.id);
+      if (item?.meta?.workspace !== 'markdown') return false;
+      const current = [...activeDocuments.values()].find(entry => entry.id === doc.id && !entry.win.isDestroyed());
+      if (current) { current.win.show(); current.win.focus(); return true; }
+      const win = showWorkspaceWindow('markdown');
+      win.__openedDoc = item.id;
+      if (!win.webContents.isLoadingMainFrame()) {
+        win.__openedDoc = '';
+        win.webContents.send('workspace:file-opened', { id: item.id, recovered: false });
+      }
+      return true;
+    },
+    openExternalUrl: (url) => shell.openExternal(url),
+    openFolderPath: (dir) => shell.openPath(dir),
+    getDisplays: () => screen.getAllDisplays(),
+    onChange: () => broadcast('tasks:changed')
+  });
   registerTaskIpc({
     handle: windowIpc.handle,
     store,
+    taskSnapshot: taskSnapshotService,
     onChange: () => broadcast('tasks:changed'),
     copyText: writeClipboardText,
     documentsPath: () => app.getPath('documents'),
@@ -5349,6 +5612,7 @@ function createTray() {
     { label: '浮引岛 · 文件暂存（临时打开）', click: () => toggleIsland() },
     { label: '轻量录屏（导出 GIF / 视频）', click: () => recorderControllerRef?.open?.() },
     { label: '局域网扫码互传（手机双向传图/文件）', click: () => openLanShareRef?.() },
+    { label: '步骤捕手 StepShot（自动生成图文教程）', click: () => stepShotControllerRef?.open?.() },
     { label: '速记（接着上一条写）', click: noteDomain.openLatest },
     { label: '重启并应用更新', click: () => restartApplication() },
     { type: 'separator' },
@@ -5482,19 +5746,15 @@ async function initialize() {
     getEncryptionKey: () => keyVault.key,
     managedImages: createManagedImages({
       captures: capturesDir(), clipboard: clipboardImageDir(),
-      references: pins.referencedFiles
+      references: () => [
+        ...pins.referencedFiles(),
+        ...(store?.data.tasks || []).flatMap(task => (task.snapshot?.pins || []).map(pin => pin.filePath))
+      ]
     }),
     codec: keyVault.isReady() ? {
       isReady: () => keyVault.isReady(),
       decode: (item) => decryptItem(keyVault.key, item),
-      // 任务只加密标题，内容关系保持明文
-      decodeTask: (task) => {
-        if (task.title && typeof task.title === 'object' && task.title.__enc) {
-          try { return { ...task, title: decryptText(keyVault.key, task.title, `${task.id}:title`) }; }
-          catch { return { ...task, title: '' }; }
-        }
-        return task;
-      }
+      decodeTask: task => require('./lib/crypto-store').decryptTask(keyVault.key, task)
     } : null
   });
   // 旧版本的 theme 只存了个 'system'，界面上又没有开关：等于把配色交给系统。

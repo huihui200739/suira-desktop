@@ -42,6 +42,7 @@ t('路径/网页绑定带名字，非法协议拒绝', () => {
   assert.strictEqual(cleanBinding({ type: 'url', target: 'javascript:alert(1)' }), null, '非 http(s) 网址拒绝');
   assert.strictEqual(cleanBinding({ type: 'url', target: 'file:///C:/Windows' }), null);
   const url = cleanBinding({ type: 'url', target: 'https://github.com/' });
+  assert.strictEqual(cleanBinding({ type: 'url', target: 'https://github.com' }).target, url.target);
   assert.strictEqual(url.name, 'github.com');
   assert.strictEqual(cleanBinding({ type: 'folder', target: 'D:\\工作' }).type, 'folder');
   assert.strictEqual(cleanBinding({ type: 'none' }).type, 'none');

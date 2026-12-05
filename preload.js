@@ -100,6 +100,23 @@ contextBridge.exposeInMainWorld('suira', {
     stopHud: () => ipcRenderer.invoke('recorder:stop-hud'),
     onHudEvent: (callback) => subscribe('recorder:hud-event', callback)
   },
+  stepshot: {
+    open: () => ipcRenderer.invoke('stepshot:open'),
+    state: () => ipcRenderer.invoke('stepshot:state'),
+    start: () => ipcRenderer.invoke('stepshot:start'),
+    stop: () => ipcRenderer.invoke('stepshot:stop'),
+    updateStep: (payload) => ipcRenderer.invoke('stepshot:update-step', payload),
+    deleteStep: (payload) => ipcRenderer.invoke('stepshot:delete-step', payload),
+    moveStep: (payload) => ipcRenderer.invoke('stepshot:move-step', payload),
+    clear: () => ipcRenderer.invoke('stepshot:clear'),
+    exportMarkdown: (payload) => ipcRenderer.invoke('stepshot:export-markdown', payload),
+    openInMarkdown: (payload) => ipcRenderer.invoke('stepshot:open-in-markdown', payload),
+    copyLongImage: (payload) => ipcRenderer.invoke('stepshot:copy-long-image', payload),
+    exportLongImage: (payload) => ipcRenderer.invoke('stepshot:export-long-image', payload),
+    onStep: (callback) => subscribe('stepshot:step', callback),
+    onStatus: (callback) => subscribe('stepshot:status', callback),
+    onError: (callback) => subscribe('stepshot:error', callback)
+  },
   // 浮引岛：文件中转浮层。只传路径与元数据，文件本体不进渲染进程。
   island: {
     getState: () => ipcRenderer.invoke('island:get-state'),
@@ -156,7 +173,11 @@ contextBridge.exposeInMainWorld('suira', {
     moveBinding: (payload) => ipcRenderer.invoke('panel:binding:move', payload),
     pickPath: (options) => ipcRenderer.invoke('panel:binding:pick', options),
     listFolders: (options) => ipcRenderer.invoke('panel:folders:list', options),
-    resolveFolder: (target) => ipcRenderer.invoke('panel:folders:resolve', target)
+    resolveFolder: (target) => ipcRenderer.invoke('panel:folders:resolve', target),
+    exportKeymap: () => ipcRenderer.invoke('panel:keymap:export'),
+    importKeymap: () => ipcRenderer.invoke('panel:keymap:import'),
+    copyPoster: (dataUrl) => ipcRenderer.invoke('panel:poster:copy', { dataUrl }),
+    savePoster: (dataUrl) => ipcRenderer.invoke('panel:poster:save', { dataUrl })
   },
   // 应用面板：开始菜单应用目录（图标按需取，保证首帧快）
   apps: {
@@ -281,6 +302,7 @@ contextBridge.exposeInMainWorld('suira', {
   ocr: {
     recognizeItem: (itemId) => ipcRenderer.invoke('ocr:recognize-item', itemId),
     redactBoxes: (dataUrl) => ipcRenderer.invoke('ocr:redact-boxes', { dataUrl }),
+    extractTable: (payload) => ipcRenderer.invoke('ocr:extractTable', payload),
     onProgress: (callback) => subscribe('ocr:progress', callback)
   },
   textTools: {
@@ -337,6 +359,9 @@ contextBridge.exposeInMainWorld('suira', {
     removeItem: (payload) => ipcRenderer.invoke('tasks:remove-item', payload),
     copyText: (taskId) => ipcRenderer.invoke('tasks:copy-text', taskId),
     export: (taskId) => ipcRenderer.invoke('tasks:export', taskId),
+    captureContext: (taskId) => ipcRenderer.invoke('tasks:captureContext', taskId),
+    suspendContext: (taskId) => ipcRenderer.invoke('tasks:suspendContext', taskId),
+    restoreContext: (taskId, options) => ipcRenderer.invoke('tasks:restoreContext', { taskId, ...(options || {}) }),
     onChanged: (callback) => subscribe('tasks:changed', callback)
   },
   executions: {

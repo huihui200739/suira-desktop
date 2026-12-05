@@ -15,7 +15,7 @@ public static class InputHudHost
     private struct POINT { public int X; public int Y; }
 
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
-    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT pt);
+    [DllImport("user32.dll")] private static extern bool GetPhysicalCursorPos(out POINT pt);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
 
     private static volatile bool stopped = false;
@@ -111,7 +111,7 @@ public static class InputHudHost
                     if (lmb && !prev[0x01])
                     {
                         POINT pt;
-                        if (GetCursorPos(out pt))
+                        if (GetPhysicalCursorPos(out pt))
                         {
                             Console.WriteLine("CLICK " + pt.X + " " + pt.Y);
                             Console.Out.Flush();

@@ -193,8 +193,9 @@ while ($true) {
           $maxX = [double]::NegativeInfinity
           $minY = [double]::PositiveInfinity
           $maxY = [double]::NegativeInfinity
-          foreach ($word in $ocrLine.Words) {
+          $wordItems = foreach ($word in $ocrLine.Words) {
             $r = $word.BoundingRect
+            [PSCustomObject]@{ Text = [string]$word.Text; X = $r.X; Y = $r.Y; Right = $r.X + $r.Width; Bottom = $r.Y + $r.Height }
             if ($r.X -lt $minX) { $minX = $r.X }
             if (($r.X + $r.Width) -gt $maxX) { $maxX = $r.X + $r.Width }
             if ($r.Y -lt $minY) { $minY = $r.Y }
@@ -202,6 +203,7 @@ while ($true) {
           }
           if ([double]::IsInfinity($minX)) { $minX = 0; $maxX = 0; $minY = 0; $maxY = 0 }
           $lineItems += [PSCustomObject]@{
+            Words = @($wordItems)
             Text = [string]$ocrLine.Text
             X = $minX
             Right = $maxX
@@ -244,8 +246,18 @@ while ($true) {
             $ny = [Math]::Max(0.0, [Math]::Min(1.0, (($ry1 - $prepPad) / $prepScale) / $origH))
             $nx2 = [Math]::Max(0.0, [Math]::Min(1.0, (($rx2 - $prepPad) / $prepScale) / $origW))
             $ny2 = [Math]::Max(0.0, [Math]::Min(1.0, (($ry2 - $prepPad) / $prepScale) / $origH))
+            $wordsOut = foreach ($item in $ordered) {
+              foreach ($word in $item.Words) {
+                $wx = [Math]::Max(0.0, [Math]::Min(1.0, (($word.X - $prepPad) / $prepScale) / $origW))
+                $wy = [Math]::Max(0.0, [Math]::Min(1.0, (($word.Y - $prepPad) / $prepScale) / $origH))
+                $wx2 = [Math]::Max(0.0, [Math]::Min(1.0, (($word.Right - $prepPad) / $prepScale) / $origW))
+                $wy2 = [Math]::Max(0.0, [Math]::Min(1.0, (($word.Bottom - $prepPad) / $prepScale) / $origH))
+                @{ text = $word.Text; x = $wx; y = $wy; w = ($wx2 - $wx); h = ($wy2 - $wy) }
+              }
+            }
             $boxesOut += @{
               text = $joined
+              words = @($wordsOut)
               x = [Math]::Round($nx, 5)
               y = [Math]::Round($ny, 5)
               w = [Math]::Round([Math]::Max(0.0, $nx2 - $nx), 5)
