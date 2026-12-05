@@ -6,7 +6,7 @@ body { font: var(--text-2)/1.45 var(--font-ui); color: var(--slate-12); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; }
 button:disabled { opacity: .45; cursor: default; }
-[hidden] { display: none !important; }
+[hidden]:not(.is-concealing) { display: none !important; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 kbd {
   display: inline-block; padding: 0 4px; border: 1px solid var(--slate-6); border-radius: 4px;

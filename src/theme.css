@@ -217,6 +217,10 @@
   --edge-line: var(--line);
   --edge-accent: var(--accent-deep);
   --edge-danger: var(--danger);
+  --island-catch-halo: color-mix(in srgb, var(--edge-accent) 32%, transparent);
+  --island-magnet-glow: color-mix(in srgb, var(--edge-accent) 26%, transparent);
+  --island-magnet-ring: color-mix(in srgb, var(--edge-accent) 55%, var(--floating-edge));
+  --deliver-pulse-glow: color-mix(in srgb, var(--accent-9) 24%, transparent);
 
   /* 形状：嵌套处用同心圆角（内层 = 外层 − 间距） */
   --radius-panel: 12px;
@@ -425,6 +429,10 @@
     --danger-btn-hover: #b02026;
     --on-danger: #ffffff;
     --danger-soft: var(--red-3);
+    --island-catch-halo: color-mix(in srgb, var(--edge-accent) 44%, transparent);
+    --island-magnet-glow: color-mix(in srgb, var(--edge-accent) 38%, transparent);
+    --island-magnet-ring: color-mix(in srgb, var(--edge-accent) 62%, var(--floating-edge));
+    --deliver-pulse-glow: color-mix(in srgb, var(--accent-9) 32%, transparent);
 
     --shadow-float:
       0 0 0 1px color-mix(in srgb, var(--slate-1) 28%, transparent),

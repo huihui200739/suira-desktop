@@ -7,7 +7,7 @@
   pointer-events: none;
   max-width: min(380px, calc(100vw - 24px));
 }
-.suira-atoast-host[hidden] { display: none; }
+.suira-atoast-host[hidden]:not(.is-concealing) { display: none; }
 .suira-atoast-host.is-desktop {
   position: static;
   width: 100%;

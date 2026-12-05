@@ -10,6 +10,9 @@
 :root {
   --ease-spring: linear(0, 0.012, 0.048 2%, 0.194 4.5%, 0.728 11.5%, 0.962 16%, 1.044 19.5%, 1.052 22%, 1.028 28%, 1.004 37%, 0.998 50%, 1);
   --dur-spring: 210ms;
+  --ease-kb-glide: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --dur-kb-glide: 110ms;
+  --dur-conceal: 85ms;
 }
 [data-selection-group] { position: relative; isolation: isolate; }
 .shared-selection {
@@ -22,6 +25,9 @@
 }
 .shared-selection.selection-moving {
   transition: transform var(--dur-spring) var(--ease-spring), width var(--dur-spring) var(--ease-spring), height var(--dur-spring) var(--ease-spring);
+}
+.shared-selection.selection-kb-gliding {
+  transition: transform var(--dur-kb-glide) var(--ease-kb-glide), width var(--dur-kb-glide) var(--ease-kb-glide), height var(--dur-kb-glide) var(--ease-kb-glide);
 }
 .has-shared-selection > button[aria-pressed="true"], .has-shared-selection > button.is-active { background: transparent; border-color: transparent; box-shadow: none; }
 .has-shared-selection > .shared-selection { border-radius: 9px; }
@@ -69,13 +75,79 @@
 /* 反馈不阻塞操作；浮层唤起不等动画，内容直接可点。 */
 .panel.is-revealing { animation: panel-reveal var(--dur-fast) var(--ease-out); }
 
+/* Discrete exit choreography for top-layer [popover] surfaces. */
+:where([popover]) {
+  opacity: 0;
+  translate: 0 3px;
+  scale: 0.98;
+  transition:
+    opacity var(--dur-conceal) var(--ease-out),
+    translate var(--dur-conceal) var(--ease-out),
+    scale var(--dur-conceal) var(--ease-out),
+    overlay var(--dur-conceal) allow-discrete,
+    display var(--dur-conceal) allow-discrete;
+  transition-behavior: allow-discrete;
+}
+:where([popover]:not(:popover-open)) {
+  pointer-events: none;
+}
+:where([popover]:popover-open) {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  pointer-events: auto;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    translate var(--dur-spring) var(--ease-spring),
+    scale var(--dur-spring) var(--ease-spring),
+    overlay var(--dur-fast) allow-discrete,
+    display var(--dur-fast) allow-discrete;
+  transition-behavior: allow-discrete;
+  @starting-style { opacity: .45; translate: 0 5px; scale: .975; }
+}
 /* Entrance is visual only. Hidden surfaces never retain focus or hit targets. */
-:where([popover]:popover-open, .glass-select-menu:not([hidden]), .pin-menu:not([hidden]),
+:where(.glass-select-menu:not([hidden]), .pin-menu:not([hidden]),
   .panel :is(.binding-card,.ocr-panel,.translate-panel,.panel-guide):not([hidden]),
   .ocr-result:not([hidden]), .tool-dock:not([hidden]), .color-popover:not([hidden]), .text-editor:not([hidden]),
   dialog[open]) {
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
   @starting-style { opacity: .45; translate: 0 5px; scale: .975; }
+}
+/* Exit choreography via SuiraUI.conceal: business [hidden] applies immediately, pointer-events stays none. */
+@keyframes suira-conceal {
+  from { opacity: 1; translate: 0 0; scale: 1; }
+  to { opacity: 0; translate: 0 3px; scale: 0.98; }
+}
+.is-concealing,
+[hidden].is-concealing {
+  display: var(--conceal-display, block);
+  pointer-events: none !important;
+  user-select: none;
+  animation: suira-conceal var(--dur-conceal, 85ms) var(--ease-out) forwards;
+}
+.binding-editor.is-concealing {
+  animation: none;
+}
+.binding-editor.is-concealing .binding-card {
+  pointer-events: none !important;
+  animation: suira-conceal var(--dur-conceal, 85ms) var(--ease-out) forwards;
+}
+/* Cross-window delivery pulse (source -> top island / shelf) */
+@keyframes suira-deliver-up {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  45% { transform: translate3d(0, -6px, 0) scale(0.94); opacity: 0.86; box-shadow: 0 0 0 3px var(--deliver-pulse-glow, var(--accent-glow)); }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+}
+@keyframes suira-deliver-down {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  45% { transform: translate3d(0, 6px, 0) scale(0.94); opacity: 0.86; box-shadow: 0 0 0 3px var(--deliver-pulse-glow, var(--accent-glow)); }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+}
+.is-delivering {
+  animation: suira-deliver-up 140ms var(--ease-out);
+}
+.is-delivering[data-deliver-dir="down"] {
+  animation: suira-deliver-down 140ms var(--ease-out);
 }
 /* Keep menu positioning and the pointer path into each submenu stable while fading in. */
 :where(.panel :is(.panel-more-menu,.panel-more-submenu):not([hidden])) {
@@ -124,6 +196,7 @@
 }
 .action-toast-btn:hover { background: var(--accent-9); color: var(--on-accent); }
 ::view-transition, ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 185ms; animation-timing-function: var(--ease-out); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 145ms; animation-timing-function: var(--ease-out); }
 .copy-check { display:inline-block;width:var(--space-4);height:var(--space-4);margin-right:var(--space-2);vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
 .copy-check path { stroke-dasharray:24;stroke-dashoffset:0; }
@@ -133,6 +206,7 @@
 @keyframes suira-busy-pulse { 0%, 100% { opacity: .68; } 50% { opacity: .44; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation:none!important;transition:none!important;scroll-behavior:auto!important; }
+  [hidden].is-concealing { display: none !important; }
   :where(button):active:not(:disabled),.panel .key.is-key-pressed .key-card { transform:none!important;scale:none!important;translate:none!important; }
   [data-glass]::after { display: none; }
 }

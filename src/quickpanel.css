@@ -20,7 +20,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 body { color: var(--ink); font-size: 13px; }
 button, input, textarea { font:inherit;font-variant-numeric:tabular-nums; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; }
-[hidden] { display: none !important; }
+[hidden]:not(.is-concealing) { display: none !important; }
 kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 
 /* ---------- 外框 ---------- */

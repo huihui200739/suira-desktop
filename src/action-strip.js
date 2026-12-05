@@ -96,6 +96,9 @@
     });
     async function run(action){
       if(busy||destroyed)return;busy=true;host.setAttribute('aria-busy','true');report('正在处理…');close();
+      if(action?.id==='output.shelf'||action?.id==='item.to-shelf'||String(action?.id||'').includes('island')){
+        window.SuiraUI?.deliverPulse?.(host.closest?.('.bar-card,.shelf-card,.library-card')||host,{direction:'up'});
+      }
       try{const item=await getItem();if(!item||(!item.id&&item.kind!=='image'&&!String(item.text||'').trim()))throw Error('没有可处理的内容');const result=await api.run(item.id||item,action.id);if(!result?.ok)throw Error(result?.error||'操作失败');const latest=await getItem();if(result.output&&JSON.stringify([item.id,item.kind,item.text])!==JSON.stringify([latest?.id,latest?.kind,latest?.text])){report('已处理先前选中的内容');return;}report(result.message||'已完成');await onResult(result,action);}
       catch(error){report(error.message||'操作失败',true);onError(status.textContent);}
       finally{busy=false;host.removeAttribute('aria-busy');}

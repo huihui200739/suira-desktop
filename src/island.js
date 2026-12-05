@@ -60,6 +60,8 @@
     hoverTimer: 0,
     restTimer: 0,
     toastTimer: 0,
+    catchTimer: 0,
+    catchSeq: 0,
     lastPingAt: 0,
     offState: null,
     offExpanded: null,
@@ -139,9 +141,60 @@
     return { id, name, path, kind, addedAt: Number(raw.addedAt) || 0 };
   }
 
+  function isReducedMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch {
+      return false;
+    }
+  }
+
+  function clearCatchPulse() {
+    if (state.catchTimer) {
+      clearTimeout(state.catchTimer);
+      state.catchTimer = 0;
+    }
+    const root = $('#island');
+    if (root) root.classList.remove('is-catching', 'is-swallow');
+    $('#foot-count')?.classList.remove('is-count-bump');
+    $('#rail-count')?.classList.remove('is-count-bump');
+  }
+
+  function triggerCatchPulse() {
+    const root = $('#island');
+    if (!root || isReducedMotion()) {
+      clearCatchPulse();
+      return;
+    }
+    state.catchSeq += 1;
+    clearCatchPulse();
+    try { void root.offsetWidth; } catch {}
+    root.classList.add('is-catching');
+    $('#foot-count')?.classList.add('is-count-bump');
+    $('#rail-count')?.classList.add('is-count-bump');
+    state.catchTimer = window.setTimeout(() => {
+      state.catchTimer = 0;
+      root.classList.remove('is-catching');
+      $('#foot-count')?.classList.remove('is-count-bump');
+      $('#rail-count')?.classList.remove('is-count-bump');
+    }, 260);
+  }
+
   function applyPayload(payload) {
     if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items)) return false;
-    state.items = payload.items.map(normalizeItem).filter(Boolean);
+    const prevLoaded = state.loaded;
+    const prevCount = state.items.length;
+    const prevIds = new Set(state.items.map((item) => item.id));
+    const prevOrderKey = state.items.map((item) => item.id).join('\0');
+    const nextItems = payload.items.map(normalizeItem).filter(Boolean);
+    const nextOrderKey = nextItems.map((item) => item.id).join('\0');
+    const hasNewItems = prevLoaded && (
+      nextItems.length > prevCount
+      || nextItems.some((item) => !prevIds.has(item.id))
+    );
+    const itemsChanged = prevLoaded && prevOrderKey !== nextOrderKey;
+
+    state.items = nextItems;
     state.canUndo = Boolean(payload.canUndo);
     if (typeof payload.pinned === 'boolean') state.pinned = payload.pinned;
     if (payload.policy === 'copy' || payload.policy === 'move') state.policy = payload.policy;
@@ -153,7 +206,8 @@
     }
     state.error = '';
     state.loaded = true;
-    render();
+    render({ animateShelf: itemsChanged });
+    if (hasNewItems) triggerCatchPulse();
     return true;
   }
 
@@ -258,7 +312,7 @@
 
   /* ---------- 渲染 ---------- */
 
-  function render() {
+  function render({ animateShelf = false } = {}) {
     const root = $('#island');
     const rail = $('#rail');
     const sheet = $('#sheet');
@@ -283,11 +337,19 @@
     rail.title = railLabel;
     rail.setAttribute('aria-label', railLabel);
 
-    renderShelf();
-    renderFoot();
+    const shelf = $('#shelf');
+    if (animateShelf && mode === 'sheet' && shelf && window.SuiraUI?.runListTransition) {
+      window.SuiraUI.runListTransition(shelf, () => {
+        renderShelf();
+        renderFoot();
+      }, { itemSelector: '.file-card', idAttr: 'data-id', maxItems: 14 });
+    } else {
+      renderShelf();
+      renderFoot();
+    }
   }
 
-  function cardMarkup(item) {
+  function cardMarkup(item, index = 0) {
     const kind = KIND_TEXT[item.kind] ? item.kind : 'file';
     const name = item.name || item.path;
     const thumb = fileUrl(item.path);
@@ -295,7 +357,7 @@
       ? `<span class="file-mark is-thumb"><img class="file-thumb" src="${escapeHtml(thumb)}" alt="" draggable="false" decoding="async"></span>`
       : `<span class="file-mark">${GLYPHS[kind] || GLYPHS.file}</span>`;
     const title = `${name}（${KIND_TEXT[kind]}）· 拖拽可拖出到其他应用，点击打开`;
-    return `<div class="file-card" role="listitem" draggable="true" data-id="${escapeHtml(item.id)}" title="${escapeHtml(title)}">
+    return `<div class="file-card" role="listitem" draggable="true" data-id="${escapeHtml(item.id)}" style="--item-idx:${index}" title="${escapeHtml(title)}">
       <button class="file-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="打开 ${escapeHtml(name)}">
         ${mark}<span class="file-meta"><span class="file-name">${escapeHtml(name)}</span><span class="file-kind">${escapeHtml(KIND_TEXT[kind])}</span></span>
       </button>
@@ -415,7 +477,7 @@
       const message = payloadError(payload);
       if (!commitPayload(payload)) {
         state.items = state.items.filter((item) => item.id !== id);
-        render();
+        render({ animateShelf: true });
       }
       if (message) toast(message);
     } catch (error) {
@@ -486,7 +548,10 @@
   }
 
   function setDropClass(active) {
-    $('#island').classList.toggle('is-drop', Boolean(active));
+    const root = $('#island');
+    if (!root) return;
+    root.classList.toggle('is-drop', Boolean(active));
+    root.classList.toggle('is-drag-magnet', Boolean(active) && !isReducedMotion());
   }
 
   async function onDrop(event) {
@@ -520,6 +585,7 @@
     try {
       state.receiving = true;
       const before = new Set(state.items.map((item) => item.id));
+      const catchSeqBefore = state.catchSeq;
       const payload = await api.addPaths(paths);
       const message = payloadError(payload);
       if (!commitPayload(payload)) {
@@ -541,14 +607,8 @@
       } else {
         toast(`已暂存 ${added} 个文件`);
       }
-      if (added > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const islandEl = $('#island');
-        if (islandEl) {
-          islandEl.classList.remove('is-swallow');
-          void islandEl.offsetWidth;
-          islandEl.classList.add('is-swallow');
-          setTimeout(() => islandEl.classList.remove('is-swallow'), 260);
-        }
+      if (added > 0 && state.catchSeq === catchSeqBefore) {
+        triggerCatchPulse();
       }
       if (shelf) shelf.scrollTop = 0;
       // 让用户看清"接住了什么"：主进程会在几秒无交互后自动回休眠
@@ -754,7 +814,17 @@
     });
 
     window.addEventListener('resize', () => window.requestAnimationFrame(updateScrollHint));
+    try {
+      const reducedQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+      reducedQuery?.addEventListener?.('change', () => {
+        if (isReducedMotion()) {
+          clearCatchPulse();
+          $('#island')?.classList.remove('is-drag-magnet');
+        }
+      });
+    } catch {}
     window.addEventListener('beforeunload', () => {
+      clearCatchPulse();
       if (typeof state.offState === 'function') state.offState();
       if (typeof state.offExpanded === 'function') state.offExpanded();
       if (typeof state.offMode === 'function') state.offMode();

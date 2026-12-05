@@ -2455,9 +2455,9 @@ function setupEvents() {
       if (action === 'undo') undo();
       else if (action === 'reselect') clearSelection();
       else if (action === 'cancel') cancel();
-      else if (action === 'save') finish('save');
-      else if (action === 'pin') finish('pin');
-      else if (action === 'copy') finish('copy');
+      else if (action === 'save') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('save'); }
+      else if (action === 'pin') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('pin'); }
+      else if (action === 'copy') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('copy'); }
       else if (action === 'ocr') startOcr();
       else if (action === 'privacy-blur') runPrivacyAutoBlur();
       else if (action === 'translate') startTranslate();
@@ -2496,6 +2496,7 @@ function setupEvents() {
     if (!assertPrivacyBlurReady('加入任务匣')) return;
     const text = ocrText.value.trim();
     if (!text) { showAction('没有可加入的文字', 'error'); return; }
+    window.SuiraUI?.deliverPulse?.($('#ocr-result-shelf'), { direction: 'up' });
     try {
       const saved = await window.suira.content.addText({ text, title: '识别文字', source: 'ocr' });
       if (!saved?.ok) throw new Error(saved?.error || '保存失败');

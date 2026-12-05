@@ -21,6 +21,8 @@
   <main class="island" id="island" data-mode="sleep" data-expanded="false" data-policy="copy" aria-label="文件中转（浮引岛）">
     <!-- 顶部 3px 呼吸光条：文件拖近屏幕顶部边缘时磁吸提示 -->
     <div class="island-beacon" id="island-beacon" aria-hidden="true"></div>
+    <!-- 磁吸接住环形光波：收到新暂存项时由中心柔和扩散 -->
+    <div class="island-catch-halo" id="island-catch-halo" aria-hidden="true"></div>
     <!-- 胶囊态：岛图标 + 文件数 + 当前策略 -->
     <button class="rail" id="rail" type="button" title="文件中转：点一下展开，也可以直接把文件拖到屏幕顶部">
       <span class="rail-mark" aria-hidden="true">
@@ -62,6 +64,7 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </main>
+  <script src="ui-motion.js"></script>
   <script src="island.js"></script>
-<script src="ui-motion.js"></script><script src="icons.js"></script><script src="glass-select.js"></script></body>
+<script src="icons.js"></script><script src="glass-select.js"></script></body>
 </html>
