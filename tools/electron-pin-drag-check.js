@@ -116,11 +116,18 @@ async function run() {
       try {
         for (const step of steps) {
           if (mouse) mouse.move(absX(step.x), absY(step.y));
-          else await sendMouse('mouseMoved', x + step.x - last.x, y + step.y - last.y, true);
+          else {
+            // CDP targets the web view. The native mouse path covers leaving it.
+            const nextX = x + step.x - last.x, nextY = y + step.y - last.y;
+            assert.ok(nextX >= 0 && nextX < before.width && nextY >= 0 && nextY < before.height,
+              `CDP drag step is outside the view: ${nextX},${nextY}`);
+            await sendMouse('mouseMoved', nextX, nextY, true);
+          }
           last = step;
-          await wait(80);
+          if (mouse) await wait(80);
+          else if (checkWhileHeld) await checkWhileHeld(last);
         }
-        if (checkWhileHeld) await checkWhileHeld(last);
+        if (mouse && checkWhileHeld) await checkWhileHeld(last);
       } finally {
         if (mouse) mouse.up();
         else await sendMouse('mouseReleased', x, y, false);
@@ -129,16 +136,22 @@ async function run() {
     async function checkDrag(label, steps) {
       const before = await bounds();
       await gesture(before, steps, async last => {
-        const after = await bounds();
-        const actual = { x: after.x - before.x, y: after.y - before.y };
-        assert.ok(Math.abs(actual.x - last.x) <= 1 && Math.abs(actual.y - last.y) <= 1,
-          `${label}按住拖动：期望 ${JSON.stringify(last)}，实际 ${JSON.stringify(actual)}`);
+        let actual;
+        const after = await waitFor(async () => {
+          const current = await bounds();
+          actual = { x: current.x - before.x, y: current.y - before.y };
+          return Math.abs(actual.x - last.x) <= 1 && Math.abs(actual.y - last.y) <= 1 && current;
+        }, `${label}按住拖动：期望 ${JSON.stringify(last)}`).catch(error => {
+          throw Error(`${error.message}，实际 ${JSON.stringify(actual)}`);
+        });
         assert.ok(Math.abs(after.width - before.width) <= 1 && Math.abs(after.height - before.height) <= 1,
           `${label}不能被拖大：${JSON.stringify({ before, after })}`);
       });
     }
-    await checkDrag('图片钉图', [{ x: 18, y: 12 }, { x: 190, y: 110 }]);
-    await checkDrag('图片钉图再次拖动', [{ x: -18, y: -12 }, { x: -190, y: -110 }]);
+    const dragSteps = mouse ? [[18, 12], [190, 110]] : [[18, 12], [110, 55], [190, 110]];
+    const steps = direction => dragSteps.map(([x, y]) => ({ x: direction * x, y: direction * y }));
+    await checkDrag('图片钉图', steps(1));
+    await checkDrag('图片钉图再次拖动', steps(-1));
     await pin.evaluate('document.getElementById("collapse").click()');
     await waitFor(async () => Math.abs((await bounds()).height - 60) <= 1, '钉图未收起');
     await checkDrag('收起的钉图', [{ x: 18, y: 10 }, { x: 70, y: 25 }]);
