@@ -1,0 +1,39 @@
+* { box-sizing:border-box; }
+html, body { height:100%; margin:0; overflow:hidden; background:var(--paper); color:var(--ink); font-family:var(--font-ui); }
+.lan-shell { height:100%; display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:12px; padding:14px 16px; background:var(--paper); }
+.lan-head { display:flex; align-items:center; justify-content:space-between; gap:10px; -webkit-app-region:drag; user-select:none; }
+.lan-brand { display:flex; align-items:center; gap:10px; min-width:0; }
+.lan-brand h1 { margin:0; font-size:15px; font-weight:650; line-height:1.25; }
+.lan-brand p { margin:2px 0 0; font-size:12px; color:var(--ink-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lan-dot { width:9px; height:9px; border-radius:50%; flex:none; background:var(--ink-muted); }
+.lan-dot.is-live { background:var(--accent-9); box-shadow:0 0 0 3px var(--accent-soft); }
+.lan-head-actions { display:flex; align-items:center; gap:6px; -webkit-app-region:no-drag; flex:none; }
+.lan-btn { height:30px; padding:0 11px; border:1px solid var(--line); border-radius:8px; background:var(--paper-raised); color:var(--ink); font:500 12px var(--font-ui); cursor:pointer; white-space:nowrap; }
+.lan-btn:hover { background:var(--surface-hover); border-color:var(--line-strong); }
+.lan-btn.is-primary { border-color:transparent; background:var(--accent-9); color:var(--on-accent); font-weight:600; }
+.lan-btn.is-primary:hover { background:var(--accent-10); }
+.lan-btn:disabled { opacity:.55; cursor:wait; }
+.lan-icon-btn { width:30px; height:30px; display:grid; place-items:center; border:0; border-radius:8px; background:transparent; color:var(--ink-muted); cursor:pointer; }
+.lan-icon-btn:hover { background:var(--surface-hover); color:var(--ink); }
+.lan-icon-btn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.lan-qr-card { display:grid; justify-items:center; gap:10px; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--paper-raised); }
+.lan-qr-frame { width:188px; height:188px; display:grid; place-items:center; border-radius:12px; border:1px solid var(--line); background:var(--writing-paper); overflow:hidden; }
+.lan-qr-frame img { width:176px; height:176px; display:block; image-rendering:pixelated; }
+.lan-qr-empty { font-size:12px; color:var(--ink-muted); }
+.lan-url-row { width:100%; display:flex; align-items:center; gap:8px; }
+.lan-url-row code { flex:1; min-width:0; padding:6px 9px; border-radius:8px; border:1px solid var(--line); background:var(--paper-soft); color:var(--ink-soft); font:11.5px Consolas,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; user-select:text; }
+.lan-tip { margin:0; font-size:11.5px; color:var(--ink-muted); text-align:center; line-height:1.45; }
+.lan-share-section { min-height:0; display:flex; flex-direction:column; gap:8px; }
+.lan-section-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.lan-section-head b { font-size:13px; font-weight:600; }
+.lan-section-head b span { display:inline-block; margin-left:4px; padding:0 6px; border-radius:999px; background:var(--accent-soft); color:var(--accent-deep); font-size:11px; font-variant-numeric:tabular-nums; }
+.lan-share-actions { display:flex; gap:6px; }
+.lan-shared-list { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:2px; }
+.lan-shared-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--paper-raised); }
+.lan-shared-tag { padding:2px 6px; border-radius:6px; background:var(--accent-soft); color:var(--accent-deep); font-size:11px; font-weight:600; flex:none; }
+.lan-shared-info { flex:1; min-width:0; }
+.lan-shared-info b { display:block; font-size:12.5px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lan-shared-info small { display:block; font-size:11px; color:var(--ink-muted); font-variant-numeric:tabular-nums; }
+.lan-shared-empty { padding:16px 8px; text-align:center; font-size:12px; color:var(--ink-muted); border:1px dashed var(--line); border-radius:10px; }
+.lan-notice { position:fixed; left:16px; right:16px; bottom:14px; margin:0; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--paper-raised); color:var(--ink); font-size:12px; text-align:center; box-shadow:var(--shadow-card); }
+.lan-notice.is-error { border-color:var(--danger); color:var(--danger); }

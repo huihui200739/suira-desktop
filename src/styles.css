@@ -998,6 +998,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .agenda-item.done b { text-decoration:line-through; opacity:.5; }
 .agenda-check { color:var(--accent); }
 .agenda-remove { color:var(--ink-muted); }
+.agenda-link-btn { display:inline-flex; align-items:center; gap:4px; margin-top:6px; padding:4px 10px; border-radius:8px; border:1px solid var(--accent-8); background:var(--accent-soft); color:var(--accent-deep); font-size:12px; font-weight:600; cursor:pointer; transition:background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.agenda-link-btn:hover { background:var(--accent-4); border-color:var(--accent-9); }
 #event-form { border-top:1px solid var(--line); padding-top:20px; }#event-form input,#event-form textarea { width:100%; margin-bottom:10px; }.event-fields { display:flex; gap:7px; }#event-notes { min-height:90px; resize:vertical; }#event-form .workspace-toolbar { margin:0; }
 .calendar-draft-notice { color:var(--muted); font-size:12px; margin:10px 0; }
 .markdown-layout:not(.mia-shell) { display:grid; grid-template-columns:216px minmax(0,1fr); gap:18px; min-height:540px; }

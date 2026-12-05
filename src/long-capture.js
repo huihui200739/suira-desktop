@@ -3,17 +3,19 @@
   const api=window.suira.longCapture;
   const sizeEl=document.getElementById('long-size');
   const messageEl=document.getElementById('long-message');
+  const autoScrollEl=document.getElementById('long-autoscroll');
   const pauseEl=document.getElementById('long-pause');
   const finishEl=document.getElementById('long-finish');
   const cancelEl=document.querySelector('[data-command="cancel"]');
   const buttons=[...document.querySelectorAll('[data-command]')];
-  let current={frames:0,width:0,height:0,paused:false,stopped:false,stage:'preparing',message:''};
+  let current={frames:0,width:0,height:0,paused:false,stopped:false,autoScrolling:false,stage:'preparing',message:''};
   let busy=false;
 
   function render(next) {
     if(!next)return;
     current={...current,...next};
     const frames=Number(current.frames)||0;
+    const scrolling=Boolean(current.autoScrolling);
     sizeEl.textContent=frames>0?`${frames} 段 · ${current.width} × ${current.height}`:'正在准备';
     if(current.message)messageEl.textContent=current.message;
     // 准备阶段/暂停/对不上分别用不同颜色提示，但都不锁按钮：
@@ -21,6 +23,13 @@
     document.body.classList.toggle('is-paused',Boolean(current.paused));
     document.body.classList.toggle('is-preparing',current.stage==='preparing');
     document.body.classList.toggle('is-misaligned',current.stage==='misaligned');
+    document.body.classList.toggle('is-autoscrolling',scrolling);
+    if(autoScrollEl){
+      autoScrollEl.hidden=frames<1||Boolean(current.stopped);
+      autoScrollEl.textContent=scrolling?'暂停滚动':'自动滚动';
+      autoScrollEl.classList.toggle('is-scrolling',scrolling);
+      autoScrollEl.setAttribute('aria-pressed',String(scrolling));
+    }
     pauseEl.hidden=frames<1||Boolean(current.stopped);
     pauseEl.textContent=current.paused?'继续':'暂停';
     pauseEl.dataset.command=current.paused?'resume':'pause';
@@ -34,7 +43,9 @@
     if(heavy)busy=true;
     if(heavy&&button)button.disabled=true;
     try {
-      const result=await api.command(command);
+      const result=command==='autoscroll'&&typeof api.toggleAutoScroll==='function'
+        ? await api.toggleAutoScroll()
+        : await api.command(command);
       if(result&&result.ok===false&&result.error)messageEl.textContent=result.error;
     } catch(error) {
       messageEl.textContent=error.message||'操作未完成，请重试';

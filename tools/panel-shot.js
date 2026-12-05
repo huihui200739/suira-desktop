@@ -9,6 +9,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+const os = require('node:os');
+const { pathToFileURL } = require('node:url');
 const { spawn } = require('child_process');
 const assert = require('node:assert/strict');
 const { QUICK_PANEL_SIZE } = require('../lib/display-geometry');
@@ -19,7 +21,6 @@ const CHECK_ONLY = process.argv.includes('--check');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'docs', 'screenshots');
-const TMP = path.join(ROOT, 'tools', '.panel-shot');
 const CHROME_CANDIDATES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -29,9 +30,6 @@ const CHROME_CANDIDATES = [
 const CHROME = CHROME_CANDIDATES.find((p) => fs.existsSync(p));
 const PORT = 9333;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-fs.mkdirSync(OUT, { recursive: true });
-fs.mkdirSync(TMP, { recursive: true });
 
 const MOCK = `
 const now = Date.now();
@@ -104,19 +102,19 @@ window.__barOpened=0;
 window.suira.clipboardBar={show:async()=>{window.__barOpened++;return {ok:true};}};
 `;
 
-function buildPage() {
+function buildPage(tmp) {
   const html = fs.readFileSync(path.join(ROOT, 'src', 'quickpanel.html'), 'utf8')
     .replace('../assets/suira-icon-runtime.png', 'suira-icon-runtime.png')
     .replace('<link rel="stylesheet" href="quickpanel.css">', '<link rel="stylesheet" href="quickpanel.css">')
     .replace('<script src="quickpanel.js"></script>',
       '<script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message||e.error));});window.addEventListener("unhandledrejection",function(e){window.__errs.push("rejection: "+String((e.reason&&e.reason.message)||e.reason));});</script>'
       + '<script src="__mock.js"></script><script src="quickpanel.js"></script>');
-  fs.writeFileSync(path.join(TMP, '__mock.js'), MOCK + bindingFixture, 'utf8');
-  require('./browser-fixture').writeFixture(path.join(TMP, 'panel.html'), html);
-  fs.copyFileSync(path.join(ROOT, 'assets', 'suira-icon-runtime.png'), path.join(TMP, 'suira-icon-runtime.png'));
-  for (const asset of ['theme.css', 'quickpanel.css', 'quickpanel.js', 'ui-motion.css', 'ui-motion.js', 'tool-art.css', 'tool-art.js', 'icons.js','glass-select.js','glass-select.css','liquid-glass.js','liquid-glass.css','companion.js', 'companion.css', 'art/companion-courier.png', 'keycap-material.css', 'keycap-motion.js','action-strip.js','action-strip.css','panel-context.css','panel-context.js','relay-surfaces.js','stage-tools.css']) {
-    fs.mkdirSync(path.dirname(path.join(TMP,asset)),{recursive:true});
-    fs.copyFileSync(path.join(ROOT, 'src', asset), path.join(TMP, asset));
+  fs.writeFileSync(path.join(tmp, '__mock.js'), MOCK + bindingFixture, 'utf8');
+  require('./browser-fixture').writeFixture(path.join(tmp, 'panel.html'), html);
+  fs.copyFileSync(path.join(ROOT, 'assets', 'suira-icon-runtime.png'), path.join(tmp, 'suira-icon-runtime.png'));
+  for (const asset of ['theme.css', 'quickpanel.css', 'quickpanel.js', 'ui-motion.css', 'ui-motion.js', 'tool-art.css', 'tool-art.js', 'icons.js','glass-select.js','glass-select.css','liquid-glass.js','liquid-glass.css', 'keycap-material.css', 'keycap-motion.js','action-strip.js','action-strip.css','panel-context.css','panel-context.js','relay-surfaces.js','stage-tools.css']) {
+    fs.mkdirSync(path.dirname(path.join(tmp, asset)), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'src', asset), path.join(tmp, asset));
   }
 }
 
@@ -162,6 +160,7 @@ async function capture(send, name) {
     format: 'png', fromSurface: true,
     clip: { x: 0, y: 0, ...QUICK_PANEL_SIZE, scale: 1 }
   });
+  fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, name);
   fs.writeFileSync(file, Buffer.from(data, 'base64'));
   return fs.statSync(file).size;
@@ -169,18 +168,19 @@ async function capture(send, name) {
 
 (async () => {
   if (!CHROME) throw new Error('未找到 Chrome/Edge');
-  buildPage();
-
-  const userDataDir = path.join(TMP, 'profile');
-  const child = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--force-device-scale-factor=2',
-    `--remote-debugging-port=${PORT}`, `--user-data-dir=${userDataDir}`,
-    `--window-size=${QUICK_PANEL_SIZE.width},${QUICK_PANEL_SIZE.height}`,
-    'about:blank'
-  ], { stdio: 'ignore', windowsHide: true });
-
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-panel-shot-'));
+  let child, exited, ws;
   try {
+    buildPage(tmp);
+    const userDataDir = path.join(tmp, 'profile');
+    child = spawn(CHROME, [
+      '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+      '--hide-scrollbars', '--force-device-scale-factor=2',
+      `--remote-debugging-port=${PORT}`, `--user-data-dir=${userDataDir}`,
+      `--window-size=${QUICK_PANEL_SIZE.width},${QUICK_PANEL_SIZE.height}`,
+      'about:blank'
+    ], { stdio: 'ignore', windowsHide: true });
+    exited = new Promise(resolve => child.once('close', resolve));
     let targets = null;
     for (let i = 0; i < 40; i += 1) {
       try {
@@ -193,7 +193,9 @@ async function capture(send, name) {
     if (!targets || !targets.length) throw new Error('Chrome 调试端口未就绪');
 
     const page = targets.find((t) => t.type === 'page');
-    const { ws, send } = await connect(page.webSocketDebuggerUrl);
+    const client = await connect(page.webSocketDebuggerUrl);
+    ws = client.ws;
+    const { send } = client;
     await send('Page.enable');
     await send('Runtime.enable');
     // 参考图是浅色材质；强制浅色便于逐项对照（深色模式由 test-render 断言覆盖）
@@ -201,7 +203,7 @@ async function capture(send, name) {
     await send('Emulation.setDeviceMetricsOverride', {
       ...QUICK_PANEL_SIZE, deviceScaleFactor: 2, mobile: false
     });
-    const url = 'file:///' + path.join(TMP, 'panel.html').replace(/\\/g, '/');
+    const url = pathToFileURL(path.join(tmp, 'panel.html')).href;
     await send('Page.navigate', { url });
     await sleep(1200);
     // 模拟主进程唤起面板
@@ -574,9 +576,9 @@ async function capture(send, name) {
     }
     console.log('\n面板交互、键位绑定、拖动、错误路径与四组显示条件全部通过。');
 
-    ws.close();
   } finally {
-    child.kill();
-    await sleep(400);
+    ws?.close();
+    if (child) { child.kill(); await exited; }
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 })().catch((e) => { console.error('FAIL ' + e.stack); process.exit(1); });

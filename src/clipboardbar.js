@@ -1712,6 +1712,14 @@
     $('#bar-preview-close')?.addEventListener('click',()=>closePreview());
     track?.addEventListener('contextmenu',event=>{const card=closestFrom(event.target,'.bar-card');if(!card)return;event.preventDefault();selectIndex(Number(card.dataset.index));previewSelected();});
     $('#bar-refresh-retry')?.addEventListener('click', () => load({ keepItemId: currentSelectedId() }));
+    $('#bar-lan-share')?.addEventListener('click', async () => {
+      try {
+        if (typeof window.suira?.lanTransfer?.open !== 'function') throw new Error('扫码互传暂不可用');
+        const selectedId = currentSelectedId();
+        const result = await window.suira.lanTransfer.open(selectedId ? { itemId: selectedId } : {});
+        if (result?.ok === false) throw new Error(result.error || '打开扫码互传失败');
+      } catch (error) { showNotice(errorText(error, '无法打开扫码互传'), true); }
+    });
     $('#bar-library')?.addEventListener('click', async () => {
       try {
         if (typeof window.suira?.quick?.showMain !== 'function') throw new Error('内容库接口不可用');

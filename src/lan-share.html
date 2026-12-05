@@ -1,0 +1,57 @@
+<!doctype html>
+<html data-theme="mist" lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>随序 · 局域网扫码互传</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="ui-motion.css">
+  <link rel="stylesheet" href="lan-share.css">
+</head>
+<body>
+  <main class="lan-shell">
+    <header class="lan-head">
+      <div class="lan-brand">
+        <span class="lan-dot" id="lan-dot" aria-hidden="true"></span>
+        <div>
+          <h1>局域网扫码互传</h1>
+          <p id="lan-sub">正在启动局域网直连服务…</p>
+        </div>
+      </div>
+      <div class="lan-head-actions">
+        <button type="button" id="lan-toggle" class="lan-btn">停止</button>
+        <button type="button" id="lan-close" class="lan-icon-btn" title="关闭（Esc）" aria-label="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="lan-qr-card" id="lan-qr-card">
+      <div class="lan-qr-frame">
+        <img id="lan-qr" alt="局域网扫码互传二维码" hidden>
+        <span id="lan-qr-empty" class="lan-qr-empty">扫码服务未开启</span>
+      </div>
+      <div class="lan-url-row">
+        <code id="lan-url">—</code>
+        <button type="button" id="lan-copy-url" class="lan-btn">复制地址</button>
+      </div>
+      <p class="lan-tip" id="lan-tip">手机与电脑连在同一 Wi-Fi，用微信或相机扫码即可双向互传文字、原图与文件</p>
+    </section>
+
+    <section class="lan-share-section">
+      <div class="lan-section-head">
+        <b>推送到手机的内容 <span id="lan-shared-count">0</span></b>
+        <div class="lan-share-actions">
+          <button type="button" id="lan-share-clip" class="lan-btn">发剪贴板图</button>
+          <button type="button" id="lan-share-files" class="lan-btn is-primary">添加文件</button>
+        </div>
+      </div>
+      <div id="lan-shared-list" class="lan-shared-list"></div>
+    </section>
+
+    <p class="lan-notice" id="lan-notice" role="status" aria-live="polite" hidden></p>
+  </main>
+  <script src="lan-share.js"></script>
+</body>
+</html>

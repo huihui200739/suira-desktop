@@ -252,28 +252,29 @@ async function boot() {
     finally { button.disabled = false; }
   });
   body.addEventListener('note-file-error', event => showError(event.detail));
-  const ledger = $('#note-ledger-dialog');
-  const form = $('#note-ledger-form');
-  $('#note-ledger').addEventListener('click', () => { form.reset(); ledger.showModal(); });
-  $('#note-ledger-cancel').addEventListener('click', () => ledger.close());
-  $('#note-ledger-close')?.addEventListener('click', () => ledger.close());
-  ledger.addEventListener('click', (event) => { if (event.target === ledger) ledger.close(); });
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const fields = new FormData(form);
-    const kind = String(fields.get('template') || 'timestamp');
-    const memo = String(fields.get('memo') || '').trim();
-    const now = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    const templates = {
-      timestamp: `${stamp}${memo ? ` · ${memo}` : ''}`,
-      meeting: `【会议纪要】${stamp}${memo ? ` · ${memo}` : ''}\n- 议题：\n- 结论：\n- 待办：`,
-      daily: `【每日复盘】${stamp}${memo ? ` · ${memo}` : ''}\n- 已完成：\n- 进行中：\n- 明日计划：`,
-      bug: `【问题排查】${stamp}${memo ? ` · ${memo}` : ''}\n- 现象：\n- 根因：\n- 处理方案：`
-    };
-    ledger.close();
-    editor.ledger(templates[kind] || templates.timestamp);
+  const promoteBtn = $('#note-promote-md');
+  promoteBtn?.addEventListener('click', async () => {
+    promoteBtn.disabled = true;
+    try {
+      await flushBeforeSwitch();
+      const rawTitle = title.value.trim();
+      const plainText = editor.text();
+      const firstLine = plainText.split(/\r?\n/).find(line => line.trim())?.trim() || '';
+      const docTitle = (rawTitle || firstLine || '速记文档').slice(0, 120);
+      const docBody = formatNoteAsMarkdown({ title: docTitle, html: editor.html(), text: plainText });
+      if (!window.suira?.workspace?.save || !window.suira?.workspace?.open) {
+        throw new Error('Markdown 工作台暂不可用');
+      }
+      const saved = await window.suira.workspace.save('markdown', { title: docTitle, text: docBody });
+      if (saved?.ok === false) throw new Error(saved.error || '升格为文档失败');
+      const opened = await window.suira.workspace.open('markdown');
+      if (opened?.ok === false) throw new Error(opened.error || '打开 Markdown 文档失败');
+      showNotice('已升格为 Markdown 文档');
+    } catch (error) {
+      showNotice(error?.message || '升格为文档失败', true);
+    } finally {
+      promoteBtn.disabled = false;
+    }
   });
   async function flushBeforeSwitch() {
     while (state.dirty || saveInFlight) {
@@ -373,7 +374,7 @@ async function boot() {
   // 只监听 textarea 会让 Esc 完全失效。
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (event.isComposing || ledger.open) return;
+    if (event.isComposing) return;
     event.preventDefault();
     if (!$('#note-index').hidden) closeIndex();
     else closeWindow();
@@ -570,5 +571,73 @@ window.addEventListener('beforeunload', () => {
   if (state.id && state.dirty) window.suira.notes.update(noteDraft());
 });
 
-window.NoteUI={text:()=>editor.text(), notice:showNotice, flush:async()=>{ clearTimeout(saveTimer); if (!(await pushText())) throw Error('速记保存失败'); }};
+function inlineNodeToMarkdown(node) {
+  if (!node) return '';
+  if (node.nodeType === 3) return node.textContent || '';
+  if (node.nodeType !== 1) return '';
+  const tag = node.tagName.toLowerCase();
+  if (tag === 'br') return '\n';
+  if (node.dataset?.noteFile) {
+    const label = (node.textContent || '').trim() || node.dataset.noteFile;
+    return `\`${label}\``;
+  }
+  const inner = Array.from(node.childNodes).map(inlineNodeToMarkdown).join('');
+  if (!inner) return '';
+  if (tag === 'strong' || tag === 'b') return `**${inner}**`;
+  if (tag === 'em' || tag === 'i') return `*${inner}*`;
+  if (tag === 's' || tag === 'del') return `~~${inner}~~`;
+  if (tag === 'code') return `\`${inner}\``;
+  return inner;
+}
+
+function formatNoteAsMarkdown({ title = '', html = '', text = '' } = {}) {
+  const cleanTitle = String(title || '').trim();
+  const blocks = [];
+  if (html && typeof document !== 'undefined') {
+    const host = document.createElement('div');
+    host.innerHTML = DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: ['p', 'h1', 'h2', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'code', 'ul', 'ol', 'li', 'div', 'span', 'br'],
+      ALLOWED_ATTR: ['data-type', 'data-checked', 'data-note-file'],
+      ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false
+    });
+    for (const child of Array.from(host.children)) {
+      const tag = child.tagName.toLowerCase();
+      if (tag === 'h1') {
+        const line = inlineNodeToMarkdown(child).trim();
+        if (line) blocks.push(`# ${line}`);
+      } else if (tag === 'h2') {
+        const line = inlineNodeToMarkdown(child).trim();
+        if (line) blocks.push(`## ${line}`);
+      } else if (tag === 'ul' || tag === 'ol') {
+        const isTask = child.getAttribute('data-type') === 'taskList';
+        const items = [];
+        for (const li of Array.from(child.children)) {
+          if (li.tagName.toLowerCase() !== 'li') continue;
+          const itemText = inlineNodeToMarkdown(li).replace(/\s*\n\s*/g, ' ').trim();
+          if (!itemText) continue;
+          if (isTask) {
+            const checked = li.getAttribute('data-checked') === 'true';
+            items.push(`- [${checked ? 'x' : ' '}] ${itemText}`);
+          } else {
+            items.push(`- ${itemText}`);
+          }
+        }
+        if (items.length) blocks.push(items.join('\n'));
+      } else {
+        const line = inlineNodeToMarkdown(child).trim();
+        if (line) blocks.push(line);
+      }
+    }
+  }
+  let body = blocks.length ? blocks.join('\n\n') : String(text || '').trim();
+  if (cleanTitle) {
+    const firstLine = body.split(/\r?\n/)[0]?.trim() || '';
+    if (firstLine !== `# ${cleanTitle}`) {
+      body = body ? `# ${cleanTitle}\n\n${body}` : `# ${cleanTitle}\n`;
+    }
+  }
+  return body;
+}
+
+window.NoteUI={text:()=>editor.text(), toMarkdown:formatNoteAsMarkdown, notice:showNotice, flush:async()=>{ clearTimeout(saveTimer); if (!(await pushText())) throw Error('速记保存失败'); }};
 boot();
