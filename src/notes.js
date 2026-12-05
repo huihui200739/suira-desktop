@@ -122,7 +122,9 @@ function renderNote(note, { windowPinned } = {}) {
   const resolvedPinned = typeof windowPinned === 'boolean' ? windowPinned : Boolean(note.pinned);
   document.title = `随序 ${note.title || '速记'}`;
   $('#note-title').textContent = note.text || note.customTitle ? (note.title || '速记') : '随序速记';
-  $('#note-page-title').value = note.customTitle || '';
+  const titleInput = $('#note-page-title');
+  titleInput.value = note.customTitle || '';
+  titleInput.dataset.hasTitle = String(Boolean(String(note.customTitle || '').trim()));
   if (state.source?.id !== note.id || state.source.text !== note.text || state.source.richText !== note.richText) {
     const rich = note.richText && DOMPurify.sanitize(note.richText, {
       ALLOWED_TAGS:['p','h1','h2','strong','em','u','s','ul','li','label','input','div','span','br'],
@@ -224,7 +226,11 @@ async function boot() {
       body.dispatchEvent(new Event('note-input'));
     },
     onLimit:() => showError('速记正文最多 2 万字，请删减内容后再试。')});
-  title.addEventListener('input', () => { titleDirty = true; update(); });
+  title.addEventListener('input', () => {
+    title.dataset.hasTitle = String(Boolean(title.value.trim()));
+    titleDirty = true;
+    update();
+  });
   title.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); editor.focusEnd(); }
   });
@@ -502,7 +508,16 @@ function renderIndex() {
   const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.id : '';
   list.innerHTML = notes.length ? notes.map(({note,page}) => {
     const text = (note.text || '').trim();
-    const preview = (note.customTitle ? text : text.split(/\r?\n/).slice(1).join(' ')).trim();
+    const lines = String(note.text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const customTitle = String(note.customTitle || '').trim();
+    const cardTitle = customTitle || lines[0] || (text ? note.title : '新页面') || '新页面';
+    const preview = (customTitle ? lines.join(' ') : lines.slice(1).join(' ')).trim();
+    const timeHint = formatNoteTime(note.updatedAt || note.createdAt);
+    const previewLine = preview
+      ? `<span class="note-page-preview">${escapeHtml(preview.slice(0, 100))}</span>`
+      : (!text && !customTitle)
+        ? '<span class="note-page-preview">空白页面</span>'
+        : (timeHint ? `<span class="note-page-preview is-time">${escapeHtml(timeHint)}</span>` : '');
     const tone = noteToneIndex(note.id, page - 1);
     const metaLabel = text.length ? `${text.length} 字` : '空白';
     return `<button type="button" data-id="${escapeHtml(note.id)}" data-tone="${tone}" data-pinned="${Boolean(note.pinned)}" aria-current="${note.id === state.id}">
@@ -510,8 +525,8 @@ function renderIndex() {
         <span class="note-page-pill">第 ${page} 页${note.pinned ? ' · 置顶' : ''}</span>
         <span class="note-page-chars">${escapeHtml(metaLabel)}</span>
       </div>
-      <b>${escapeHtml(text || note.customTitle ? note.title : '新页面')}</b>
-      <span class="note-page-preview">${escapeHtml((preview || (text ? '无摘要' : '空白页面')).slice(0, 100))}</span>
+      <b>${escapeHtml(cardTitle)}</b>
+      ${previewLine}
     </button>`;
   }).join('') : `<p class="note-index-empty">${query ? '没有匹配的速记' : '还没有速记'}</p>`;
   list.scrollTop = scroll;

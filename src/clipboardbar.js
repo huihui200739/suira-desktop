@@ -50,7 +50,6 @@
   const IMAGE_ACTIONS = ['edit', 'pin', 'save'];
   const SOURCE_LABELS = { screenshot: '随序截图', clipboard: '剪贴板', derived: '随序', user: '手动添加' };
   const sizeFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
-  const encoder = new TextEncoder();
   const state = {
     barApi: null,
     contentApi: null,
@@ -193,8 +192,9 @@
 
   function textDetails(text) {
     let characters = 0;
-    for (const character of text) characters++;
-    return `${characters} 字符 · ${formatSize(encoder.encode(text).length)}`;
+    for (const _ of text) characters++;
+    const lines = text.split(/\r?\n/).length;
+    return lines > 1 ? `${lines} 行 · ${characters} 字符` : `${characters} 字符`;
   }
 
   function cardDetails(item) {
@@ -233,9 +233,23 @@
 
   /* ---------- 渲染 ---------- */
 
+  function linkPath(url) {
+    if (!url) return '';
+    try {
+      const parsed = new URL(url);
+      const pathPart = (parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '') + (parsed.search || '') + (parsed.hash || '');
+      return pathPart;
+    } catch {
+      return '';
+    }
+  }
+
   function imageVisual(item) {
     if (item.thumbnail) {
-      return `<img class="card-thumb" src="${escapeHtml(item.thumbnail)}" alt="" draggable="false" decoding="async">`;
+      const title = item.title || '图片';
+      const details = cardDetails(item);
+      return `<div class="card-image-slot"><img class="card-thumb" src="${escapeHtml(item.thumbnail)}" alt="" draggable="false" decoding="async"></div>`
+        + `<div class="card-image-meta"><b class="card-image-title">${escapeHtml(title)}</b>${details ? `<span class="card-image-sub">${escapeHtml(details)}</span>` : ''}</div>`;
     }
     return `<span class="card-glyph">${GLYPHS.image}</span><em class="card-placeholder-text">图片</em>`;
   }
@@ -262,9 +276,20 @@
       if (!item.thumbnail) visualClass += ' is-placeholder';
     } else if (item.kind === 'files' || item.kind === 'link') {
       const isLink = item.kind === 'link';
-      const name = isLink ? linkDomain(item) : filesTitle(item);
+      const domain = isLink ? linkDomain(item) : '';
       const url = isLink ? firstUrl(item.text) || firstUrl(item.title) : '';
-      const details = isLink ? url.replace(/^https?:\/\//i, '') : `${fileCount(item)} 个文件`;
+      const pathPart = isLink ? linkPath(url) : '';
+      const cleanTitle = isLink ? String(item.title || '').trim() : '';
+      const normalizedTitle = cleanTitle.replace(/^https?:\/\//i, '').replace(/^www\./i, '').toLowerCase();
+      const lowerDomain = domain.toLowerCase();
+      const hasDistinctTitle = isLink && Boolean(cleanTitle)
+        && !/^https?:\/\//i.test(cleanTitle)
+        && normalizedTitle !== lowerDomain
+        && !normalizedTitle.startsWith(`${lowerDomain}/`);
+      const name = isLink ? (hasDistinctTitle ? cleanTitle : domain) : filesTitle(item);
+      const details = isLink
+        ? (hasDistinctTitle ? `${domain}${pathPart}` : pathPart)
+        : `${fileCount(item)} 个文件`;
       visualClass += ' is-stack';
       visual = `<span class="card-glyph" aria-hidden="true">${isLink ? GLYPHS.link : GLYPHS.file}</span>
         <div class="card-stack"><b class="card-name">${escapeHtml(name)}</b>
@@ -281,6 +306,9 @@
           <button type="button" class="card-color-fmt" tabindex="-1" data-color-fmt="HSL" data-color-copy="${escapeHtml(c.hsl)}" title="复制 ${escapeHtml(c.hsl)}">HSL</button>
         </div>
       </div>`;
+    } else if (item.smart?.type === 'code') {
+      visualClass += ' is-code';
+      visual = `<div class="card-code-host" data-code-lang="${escapeHtml(item.smart.lang || 'JS')}"></div>`;
     } else {
       visual = `<p class="card-snippet">${escapeHtml(textSummary(item))}</p>`;
     }
@@ -308,9 +336,22 @@
     const tagsHtml = item.tags?.length
       ? `<div class="card-tags" aria-label="分组标签">${item.tags.slice(0, 3).map(t => `<span class="card-tag-chip">#${escapeHtml(t)}</span>`).join('')}${item.tags.length > 3 ? `<span class="card-tag-chip">+${item.tags.length - 3}</span>` : ''}</div>`
       : '';
-    const smartHtml = item.smart
-      ? `<div class="card-smart-bar"><span class="card-smart-badge">${escapeHtml(item.smart.badge)}</span><span class="card-smart-text" title="${escapeHtml(item.smart.summary)}">${escapeHtml(item.smart.summary)}</span>${item.smart.actionLabel ? `<button type="button" class="card-smart-action" data-smart-copy="${escapeHtml(item.smart.actionText || item.smart.decoded)}">${escapeHtml(item.smart.actionLabel)}</button>` : ''}</div>`
-      : '';
+    let smartHtml = '';
+    if (item.smart) {
+      if (item.smart.type === 'code') {
+        const actionBtn = item.smart.actionLabel
+          ? `<button type="button" class="card-smart-action" data-smart-copy="${escapeHtml(item.smart.actionText || item.text)}" data-smart-kind="code">${escapeHtml(item.smart.actionLabel)}</button>`
+          : '';
+        smartHtml = `<div class="card-smart-bar is-code-bar"><span class="card-smart-badge">${escapeHtml(item.smart.badge)}</span>${actionBtn}</div>`;
+      } else if (item.smart.type === 'url') {
+        if (item.smart.cleaned) {
+          smartHtml = `<div class="card-smart-bar"><span class="card-smart-badge">净化</span><span class="card-smart-text">可去除追踪参数</span><button type="button" class="card-smart-action" data-smart-copy="${escapeHtml(item.smart.actionText || item.smart.cleanUrl)}" data-smart-kind="url">${escapeHtml(item.smart.actionLabel || '净化链接')}</button></div>`;
+        }
+      } else {
+        const summaryText = item.smart.summary && item.smart.summary !== item.smart.badge ? item.smart.summary : '';
+        smartHtml = `<div class="card-smart-bar"><span class="card-smart-badge">${escapeHtml(item.smart.badge)}</span>${summaryText ? `<span class="card-smart-text" title="${escapeHtml(summaryText)}">${escapeHtml(summaryText)}</span>` : ''}${item.smart.actionLabel ? `<button type="button" class="card-smart-action" data-smart-copy="${escapeHtml(item.smart.actionText || item.smart.decoded)}">${escapeHtml(item.smart.actionLabel)}</button>` : ''}</div>`;
+      }
+    }
     const stackPos = state.pasteStack ? state.pasteStack.indexOf(item.id) : -1;
     const stackBadge = stackPos >= 0 ? `<span class="card-stack-order" aria-label="队列第 ${stackPos + 1} 项">${stackPos + 1}</span>` : '';
     const name = [label, selectionTitle(item), appName, metadata].filter(Boolean).join('，');
@@ -342,12 +383,36 @@
     }).catch(()=>{missing.forEach(name=>sourceIcons.set(name,''));}).finally(()=>{iconsPending=null;});
   }
 
+  function hydrateCodeCards() {
+    const itemById = new Map(state.items.map(entry => [entry.id, entry]));
+    $$('.bar-card .card-code-host').forEach((host) => {
+      const card = host.closest('.bar-card');
+      const item = card ? itemById.get(card.dataset.id) : null;
+      if (!item || item.smart?.type !== 'code') return;
+      if (host._renderedText === item.text && host.firstElementChild) return;
+      host._renderedText = item.text;
+      const rendered = window.SuiraSmartCard?.renderHighlightedCode?.(item.text, {
+        lang: item.smart.lang || 'JS',
+        maxLines: 5,
+        compact: true
+      });
+      if (rendered?.node) {
+        host.replaceChildren(rendered.node);
+        return;
+      }
+      const pre = document.createElement('pre');
+      pre.className = 'smart-code-pre is-compact';
+      pre.textContent = String(item.text || '').split(/\r?\n/).slice(0, 5).join('\n');
+      host.replaceChildren(pre);
+    });
+  }
+
   function bindImageFallbacks() {
     $$('.card-thumb').forEach((img) => {
       if (img.dataset.fallbackBound) return;
       img.dataset.fallbackBound = 'true';
       const fallback = () => {
-        const holder = img.parentElement;
+        const holder = img.closest('.card-visual') || img.parentElement;
         if (!holder) return;
         holder.classList.add('is-placeholder');
         holder.innerHTML = `<span class="card-glyph">${GLYPHS.image}</span><em class="card-placeholder-text">图片</em>`;
@@ -587,6 +652,7 @@
         card.remove();
       });
       bindImageFallbacks();
+      hydrateCodeCards();
       loadSourceIcons();
     } else {
       closeShare();
@@ -1335,7 +1401,9 @@
     const pane = $('#bar-split-preview');
     if (!pane) return;
     const isSplit = state.viewMode === 'split';
-    $('#bar').dataset.view = state.viewMode;
+    const bar = $('#bar');
+    bar.dataset.view = state.viewMode;
+    bar.classList.toggle('is-split-view', isSplit);
     pane.hidden = !isSplit;
     $('#bar-view-toggle')?.setAttribute('aria-pressed', String(isSplit));
     if (!isSplit) return;
@@ -1450,10 +1518,15 @@
     const smartBtn = closestFrom(event.target, '[data-smart-copy]');
     if (smartBtn) {
       const cleanText = smartBtn.dataset.smartCopy || '';
-      if (cleanText && state.contentApi?.addText) {
-        state.contentApi.addText({ text: cleanText, title: '净化链接', source: 'derived' }).then(saved => {
+      const isCode = smartBtn.dataset.smartKind === 'code';
+      if (cleanText && state.barApi?.copyText && isCode) {
+        Promise.resolve(state.barApi.copyText(cleanText))
+          .then(res => { if (res?.ok === false) throw new Error(res.error || '复制失败'); showNotice('已复制代码', false, true); })
+          .catch(err => showNotice(errorText(err, '复制失败'), true));
+      } else if (cleanText && state.contentApi?.addText) {
+        state.contentApi.addText({ text: cleanText, title: isCode ? '代码片段' : '净化链接', source: 'derived' }).then(saved => {
           if (saved?.ok && state.returnApi) return state.returnApi.commit({ itemId: saved.item.id, intent: 'copy-only' });
-        }).then(() => showNotice('已净化并复制')).catch(err => showNotice(errorText(err, '复制失败'), true));
+        }).then(() => showNotice(isCode ? '已复制代码' : '已净化并复制', false, true)).catch(err => showNotice(errorText(err, '复制失败'), true));
       }
       return;
     }

@@ -316,14 +316,14 @@
     return tokens;
   }
 
-  function renderHighlightedCode(text, { lang = 'JS', maxLines = 18 } = {}) {
+  function renderHighlightedCode(text, { lang = 'JS', maxLines = 18, compact = false } = {}) {
     if (typeof document === 'undefined') return null;
     const raw = String(text || '');
     const allLines = raw.split(/\r?\n/);
     const truncated = allLines.length > maxLines;
     const slice = truncated ? allLines.slice(0, maxLines).join('\n') : raw;
     const pre = document.createElement('pre');
-    pre.className = 'smart-code-pre';
+    pre.className = compact ? 'smart-code-pre is-compact' : 'smart-code-pre';
     const code = document.createElement('code');
     const tokens = tokenizeCode(slice, lang);
     for (const tok of tokens) {
@@ -402,7 +402,9 @@
         lang: codeInfo.lang,
         lineCount: codeInfo.lineCount,
         badge: `${codeInfo.lang} · ${codeInfo.lineCount} 行`,
-        summary: `${codeInfo.lang} 代码片段（${codeInfo.lineCount} 行）`
+        summary: '',
+        actionLabel: '复制代码',
+        actionText: text
       };
     }
     const smart = root?.SuiraSmartPaste?.inspectContent?.(text) || null;

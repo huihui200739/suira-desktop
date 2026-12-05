@@ -396,7 +396,17 @@
           .join('') || toolEmpty('calendar', '还没有即将到来的日程');
     }
     $('countdown-filters')?.toggleAttribute('hidden', agendaMode !== 'countdown');
-    $('calendar-new').textContent = agendaMode === 'countdown' ? '⊕ 添加倒数日' : '⊕ 添加待办';
+    const newBtn = $('calendar-new');
+    if (newBtn) {
+      if (newBtn.closest('#calendar-quick-form')) {
+        const detailLabel = agendaMode === 'countdown' ? '展开完整倒数日表单' : '展开完整待办表单';
+        newBtn.textContent = '详细';
+        newBtn.title = detailLabel;
+        newBtn.setAttribute('aria-label', detailLabel);
+      } else {
+        newBtn.textContent = agendaMode === 'countdown' ? '⊕ 添加倒数日' : '⊕ 添加待办';
+      }
+    }
     const quickTitle = $('calendar-quick-title');
     const quickDate = $('calendar-quick-date');
     if (quickTitle) {
@@ -2352,7 +2362,7 @@
   window.addEventListener('blur', () => flush().catch(() => {}));
   // Preserve every original settings control and listener while changing the layout.
   document.querySelectorAll('.settings-grid > .setting-card').forEach((card) => {
-    card.dataset.category ||= card.querySelector('#recipe-name,#setting-currency,#color-history,#lan-toggle-btn,#snippet-save-btn')
+    card.dataset.category ||= card.querySelector('#recipe-name,#setting-currency,#color-history,#lan-toggle-btn,#snippet-save-btn,#window-focus-mode-btn,#script-run-btn')
       ? 'tools'
       : card.querySelector('#setting-translate-provider')
         ? 'translation'
@@ -2721,8 +2731,12 @@
         if (document.hidden) return;
         const now = new Date();
         clock.dateTime = now.toISOString();
-        clock.textContent = window.CalendarData.clock(now);
-        tick = setTimeout(updateClock, Math.max(1, 1000 - now.getMilliseconds()));
+        const pad2 = (n) => String(n).padStart(2, '0');
+        clock.textContent = typeof window.CalendarData?.clockHM === 'function'
+          ? window.CalendarData.clockHM(now)
+          : `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+        const msToNextMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
+        tick = setTimeout(updateClock, Math.max(1, msToNextMinute));
       };
       document.addEventListener('visibilitychange', updateClock);
       window.addEventListener('beforeunload', () => clearTimeout(tick));
@@ -2812,8 +2826,8 @@
           if (hadFocus || document.activeElement === document.body) quickTitle.focus({ preventScroll: true });
         })();
       });
-      aside.prepend($('calendar-new'));
-      $('calendar-new').after(quickForm);
+      quickForm.append($('calendar-new'));
+      aside.prepend(quickForm);
       const tabs = document.createElement('div');
       tabs.className = 'agenda-tabs view-switch';
       tabs.innerHTML =
