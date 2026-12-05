@@ -12,7 +12,7 @@ function launch(entry,args=[]){const log=fs.openSync(path.join(tmp,'app.log'),'a
   fs.writeFileSync(blocker,`const fs=require('node:fs'),{app,globalShortcut}=require('electron');app.setPath('userData',${JSON.stringify(path.join(tmp,'blocker-profile'))});app.whenReady().then(()=>{const free=[];for(const k of ['Alt+F9','Alt+F10','Alt+F11','Alt+F12','Alt+F13','Alt+F14','Alt+F15']){if(globalShortcut.register(k,()=>{}))free.push(k);if(free.length===2)break;}fs.writeFileSync(${JSON.stringify(ready)},JSON.stringify({key:free[0],spare:free[1]}));setInterval(()=>{if(fs.existsSync(${JSON.stringify(stop)})){globalShortcut.unregisterAll();app.quit();}},40);});`);
   const blockerChild=launch(blocker);const reserved=(await until(()=>fs.existsSync(ready)&&JSON.parse(fs.readFileSync(ready))));const key=reserved.key,captureKey=reserved.spare;assert.ok(key&&captureKey,'Need two free test hotkeys');
   const profile=path.join(tmp,'profile'),store=new SuiraStore(path.join(profile,'suira-data.json'));
-  await store.updateSettings({shortcutQuick:key,shortcutCapture:'',shortcutLongCapture:'',shortcutPanelCycle:'',shortcutPinnedToggle:'',shortcutClipboardBar:'',shortcutMomentary:'',recordClipboard:false});
+  await store.updateSettings({shortcutQuick:key,shortcutCapture:'',shortcutLongCapture:'',shortcutPanelCycle:'',shortcutPinnedToggle:'',shortcutClipboardBar:'',shortcutMomentary:'',recordClipboard:false,panelGuideSeen:true});
   await store.setPanelBindings(Object.fromEntries(KEY_ROWS.flat().map(k=>[k,k==='A'?{type:'url',target:'https://example.com',name:'fixture'}:{type:'none'}])));
   const first=path.join(tmp,'中文 first.md'),second=path.join(tmp,'第二个 file.markdown'),trace=path.join(tmp,'trace'),control=path.join(tmp,'control');
   fs.writeFileSync(first,'# First');fs.writeFileSync(second,'# Second');fs.writeFileSync(control,'2');
@@ -61,6 +61,7 @@ function launch(entry,args=[]){const log=fs.openSync(path.join(tmp,'app.log'),'a
   await main.evaluate('window.suira.quick.show()');const panel=await until(()=>connect(port,t=>t.url.endsWith('/quickpanel.html')));sockets.push(panel.ws);
   await until(()=>panel.evaluate('document.querySelectorAll(".key").length===38'));
   await until(()=>panel.evaluate('document.visibilityState==="visible"'));await wait(400);
+  assert.equal(await panel.evaluate('document.getElementById("panel-guide").hidden'),true,'Shortcut test requires the first-run guide to be dismissed');
   await panel.send('Page.bringToFront');
   await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key:'F3',windowsVirtualKeyCode:114});await panel.send('Input.dispatchKeyEvent',{type:'keyUp',key:'F3',windowsVirtualKeyCode:114});await wait(300);
   await panel.evaluate(`const input=document.getElementById('search');input.value='select this text';input.focus();input.setSelectionRange(3,3);true`);
