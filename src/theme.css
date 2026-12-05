@@ -59,6 +59,70 @@
   --surface-inset: color-mix(in srgb, var(--slate-12) 4%, transparent);
   --surface-hover: var(--slate-3);
 
+  /* Two-Tier Surface Rule · 第一层：瞬态透光浮层（Transient Acrylic Layer） */
+  --tier-float-bg: color-mix(in srgb, var(--slate-2) 86%, transparent);
+  --tier-float-card: color-mix(in srgb, var(--slate-1) 80%, transparent);
+  --tier-float-edge: color-mix(in srgb, #ffffff 74%, var(--slate-7));
+  --tier-float-control: color-mix(in srgb, var(--slate-1) 84%, transparent);
+  --tier-float-control-hover: color-mix(in srgb, var(--slate-1) 96%, var(--slate-3));
+  --tier-float-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 76%, transparent);
+  --tier-float-shadow:
+    0 0 0 1px color-mix(in srgb, var(--slate-12) 6%, transparent),
+    0 4px 12px color-mix(in srgb, var(--slate-12) 8%, transparent),
+    0 16px 38px color-mix(in srgb, var(--slate-12) 12%, transparent);
+
+  /* Two-Tier Surface Rule · 第二层：沉浸温润纸面（Immersive Paper Layer） */
+  --tier-paper-canvas: var(--slate-2);
+  --tier-paper-sheet: var(--slate-1);
+  --tier-paper-elevated: color-mix(in srgb, #ffffff 82%, var(--slate-1));
+  --tier-paper-sunk: color-mix(in srgb, var(--slate-3) 84%, var(--slate-2));
+  --tier-paper-border: color-mix(in srgb, var(--slate-12) 11%, transparent);
+  --tier-paper-border-strong: color-mix(in srgb, var(--slate-12) 19%, transparent);
+  --tier-paper-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
+  --tier-paper-card-shadow:
+    0 1px 2px color-mix(in srgb, var(--slate-12) 4%, transparent),
+    0 4px 14px -4px color-mix(in srgb, var(--slate-12) 6%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 86%, transparent);
+  --tier-paper-control-shadow:
+    0 1px 1.5px color-mix(in srgb, var(--slate-12) 5%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 80%, transparent);
+
+  /* 滚动条与标准 UI 原子原语令牌 */
+  --scrollbar-thumb: color-mix(in srgb, var(--slate-12) 18%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--slate-12) 32%, transparent);
+  --primitive-switch-track: color-mix(in srgb, var(--slate-12) 16%, var(--slate-3));
+  --primitive-switch-track-hover: color-mix(in srgb, var(--slate-12) 24%, var(--slate-3));
+  --primitive-switch-track-on: var(--accent-9);
+  --primitive-switch-thumb: #ffffff;
+  --primitive-switch-thumb-on: var(--on-accent);
+  --primitive-switch-shadow: 0 1px 2.5px color-mix(in srgb, var(--slate-12) 22%, transparent);
+  --primitive-chip-bg: color-mix(in srgb, var(--slate-1) 72%, var(--slate-2));
+  --primitive-chip-hover: color-mix(in srgb, var(--slate-1) 92%, var(--slate-3));
+  --primitive-chip-active-bg: color-mix(in srgb, var(--accent-9) 10%, var(--slate-1));
+  --primitive-chip-active-edge: color-mix(in srgb, var(--accent-9) 34%, var(--tier-paper-border));
+  --primitive-seg-track: color-mix(in srgb, var(--slate-12) 5%, var(--slate-2));
+  --primitive-seg-edge: var(--tier-paper-border);
+  --primitive-seg-active: var(--tier-paper-elevated);
+  --primitive-seg-active-shadow: 0 1px 3px color-mix(in srgb, var(--slate-12) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 85%, transparent);
+  --primitive-range-track: color-mix(in srgb, var(--slate-12) 14%, transparent);
+  --primitive-range-thumb: var(--tier-paper-elevated);
+  --primitive-range-thumb-shadow: 0 1px 3px color-mix(in srgb, var(--slate-12) 20%, transparent);
+
+  /* 轻量美化录屏 Mini Screen Studio 语义令牌 */
+  --rec-stage-bg: color-mix(in srgb, var(--slate-3) 70%, var(--slate-2));
+  --rec-stage-grid: color-mix(in srgb, var(--slate-12) 7%, transparent);
+  --rec-live-dot: var(--red-9);
+  --rec-live-glow: color-mix(in srgb, var(--red-9) 32%, transparent);
+  --rec-review-dot: var(--jade-9);
+  --rec-idle-dot: var(--slate-8);
+  --rec-close-hover-bg: var(--danger-btn-bg);
+  --rec-close-hover-ink: var(--on-danger);
+  --rec-stop-bg: color-mix(in srgb, var(--red-9) 10%, var(--tier-float-control));
+  --rec-stop-hover-bg: var(--danger-btn-hover);
+  --rec-stop-ink: var(--red-11);
+  --rec-stop-edge: color-mix(in srgb, var(--red-9) 38%, transparent);
+  --rec-trim-fill: color-mix(in srgb, var(--accent-9) 24%, transparent);
+
   /* 浮层的透光面：以 slate 中性色为基，白高光描边 */
   --floating-surface: color-mix(in srgb, var(--slate-6) 42%, transparent);
   --floating-light: color-mix(in srgb, #ffffff 40%, transparent);
@@ -103,6 +167,9 @@
   --magnifier-surface:#111113; --magnifier-crosshair:#00b050; --magnifier-center-outline:rgba(0,0,0,.55);
   --danger: var(--red-11);
   --danger-solid: var(--red-9);
+  --danger-btn-bg: #c92a2f;
+  --danger-btn-hover: #ad2025;
+  --on-danger: #ffffff;
   --danger-soft: var(--red-3);
   --success: var(--jade-11);
   --success-soft: var(--jade-3);
@@ -194,7 +261,7 @@
   --text-4: 20px;
 
   --font-system: "Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif;
-  --font-ui: "Segoe UI Variable Text", "Inter", "MiSans VF", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-ui: "MiSans VF", "Segoe UI Variable Text", "Inter", "Microsoft YaHei UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "MiSans VF", monospace;
 
   /* Shared restrained surfaces: desktop color stays outside readable content. */
@@ -258,6 +325,70 @@
     --surface-inset: color-mix(in srgb, var(--slate-12) 45%, transparent);
     --surface-hover: var(--slate-4);
 
+    /* Two-Tier Surface Rule · 第一层：瞬态透光浮层（深色） */
+    --tier-float-bg: color-mix(in srgb, var(--slate-2) 86%, transparent);
+    --tier-float-card: color-mix(in srgb, var(--slate-3) 80%, transparent);
+    --tier-float-edge: color-mix(in srgb, #ffffff 14%, var(--slate-6));
+    --tier-float-control: color-mix(in srgb, var(--slate-4) 76%, transparent);
+    --tier-float-control-hover: color-mix(in srgb, var(--slate-5) 88%, transparent);
+    --tier-float-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 9%, transparent);
+    --tier-float-shadow:
+      0 0 0 1px color-mix(in srgb, #000000 32%, transparent),
+      0 4px 14px color-mix(in srgb, #000000 34%, transparent),
+      0 18px 42px color-mix(in srgb, #000000 42%, transparent);
+
+    /* Two-Tier Surface Rule · 第二层：沉浸温润纸面（深色） */
+    --tier-paper-canvas: var(--slate-2);
+    --tier-paper-sheet: var(--slate-1);
+    --tier-paper-elevated: color-mix(in srgb, var(--slate-3) 84%, var(--slate-2));
+    --tier-paper-sunk: color-mix(in srgb, var(--slate-3) 90%, var(--slate-4));
+    --tier-paper-border: color-mix(in srgb, var(--slate-12) 12%, transparent);
+    --tier-paper-border-strong: color-mix(in srgb, var(--slate-12) 22%, transparent);
+    --tier-paper-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent);
+    --tier-paper-card-shadow:
+      0 1px 2px color-mix(in srgb, #000000 24%, transparent),
+      0 6px 16px -4px color-mix(in srgb, #000000 30%, transparent),
+      inset 0 1px 0 color-mix(in srgb, #ffffff 6%, transparent);
+    --tier-paper-control-shadow:
+      0 1px 2px color-mix(in srgb, #000000 26%, transparent),
+      inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent);
+
+    /* 滚动条与标准 UI 原子原语令牌（深色） */
+    --scrollbar-thumb: color-mix(in srgb, var(--slate-12) 20%, transparent);
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--slate-12) 34%, transparent);
+    --primitive-switch-track: color-mix(in srgb, var(--slate-12) 18%, var(--slate-4));
+    --primitive-switch-track-hover: color-mix(in srgb, var(--slate-12) 26%, var(--slate-4));
+    --primitive-switch-track-on: var(--accent-9);
+    --primitive-switch-thumb: var(--slate-12);
+    --primitive-switch-thumb-on: var(--on-accent);
+    --primitive-switch-shadow: 0 1px 3px color-mix(in srgb, #000000 42%, transparent);
+    --primitive-chip-bg: color-mix(in srgb, var(--slate-3) 78%, var(--slate-2));
+    --primitive-chip-hover: color-mix(in srgb, var(--slate-4) 92%, var(--slate-3));
+    --primitive-chip-active-bg: color-mix(in srgb, var(--accent-9) 16%, var(--slate-3));
+    --primitive-chip-active-edge: color-mix(in srgb, var(--accent-9) 38%, var(--tier-paper-border));
+    --primitive-seg-track: color-mix(in srgb, #000000 24%, var(--slate-2));
+    --primitive-seg-edge: var(--tier-paper-border);
+    --primitive-seg-active: var(--tier-paper-elevated);
+    --primitive-seg-active-shadow: 0 1px 4px color-mix(in srgb, #000000 34%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent);
+    --primitive-range-track: color-mix(in srgb, var(--slate-12) 16%, transparent);
+    --primitive-range-thumb: var(--slate-12);
+    --primitive-range-thumb-shadow: 0 1px 4px color-mix(in srgb, #000000 45%, transparent);
+
+    /* 轻量美化录屏 Mini Screen Studio 语义令牌（深色） */
+    --rec-stage-bg: color-mix(in srgb, var(--slate-1) 88%, var(--slate-2));
+    --rec-stage-grid: color-mix(in srgb, var(--slate-12) 7%, transparent);
+    --rec-live-dot: var(--red-9);
+    --rec-live-glow: color-mix(in srgb, var(--red-9) 42%, transparent);
+    --rec-review-dot: var(--jade-9);
+    --rec-idle-dot: var(--slate-8);
+    --rec-close-hover-bg: var(--danger-btn-bg);
+    --rec-close-hover-ink: var(--on-danger);
+    --rec-stop-bg: color-mix(in srgb, var(--red-9) 18%, var(--tier-float-control));
+    --rec-stop-hover-bg: var(--danger-btn-hover);
+    --rec-stop-ink: var(--red-11);
+    --rec-stop-edge: color-mix(in srgb, var(--red-9) 46%, transparent);
+    --rec-trim-fill: color-mix(in srgb, var(--accent-9) 28%, transparent);
+
     --floating-surface: color-mix(in srgb, var(--slate-6) 42%, transparent);
     --shadow-card: 0 0 0 1px rgb(0 0 0 / .3), inset 0 1px 0 rgb(255 255 255 / .06), 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .3);
     --floating-light: color-mix(in srgb, var(--slate-11) 10%, transparent);
@@ -290,6 +421,9 @@
     --tool-key: rgba(55, 58, 62, .82);
     --tool-key-bound: rgba(65, 69, 74, .94);
     --tool-hover: #484d53;
+    --danger-btn-bg: #c6282e;
+    --danger-btn-hover: #b02026;
+    --on-danger: #ffffff;
     --danger-soft: var(--red-3);
 
     --shadow-float:
@@ -315,17 +449,16 @@
   border-radius: inherit;
 }
 
-/* 极细滚动条（深色/浅色都适用），面板内滚动不再是突兀的白色长条 */
-* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-*::-webkit-scrollbar { width: 8px; height: 8px; }
-*::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: var(--radius-pill); }
+/* 极细现代滚动条（深色/浅色通用），终结粗大灰底原生滚动条 */
+* { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: var(--radius-pill); }
+*::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
 *::-webkit-scrollbar-track { background: transparent; }
 
-/* Full-window VF loading exceeded the 10% memory budget. Keep it on the
-   workbench only; an unused @font-face does not request or decode the font. */
-:root:not(.workbench) { --font-ui:var(--font-system); }
+/* 全站统一 MiSans VF 字体策略与等宽数字节奏，覆盖工作台及所有独立工具窗口 */
 b,strong { font-weight:500; }
-body { font-weight:400; font-variant-numeric:tabular-nums; }
+body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabular-nums; }
 :where(input,textarea,select,button) { font-family:inherit; font-variant-numeric:tabular-nums; }
 .fluent-icon { width:24px; height:24px; display:inline-block; vertical-align:middle; flex:none; fill:currentColor!important; stroke:none!important; }
 
@@ -1389,10 +1522,10 @@ html,body {
   --wb-rail-active-bg: color-mix(in srgb, var(--accent-9) 13%, var(--slate-1));
   --wb-rail-active-edge: color-mix(in srgb, var(--accent-9) 34%, transparent);
   --wb-rail-active-icon: var(--accent-11);
-  --wb-canvas: var(--slate-2);
-  --wb-surface: var(--slate-1);
+  --wb-canvas: var(--tier-paper-canvas);
+  --wb-surface: var(--tier-paper-sheet);
   --wb-soft: var(--slate-3);
-  --wb-sunk: var(--slate-3);
+  --wb-sunk: var(--tier-paper-sunk);
   --wb-done: #2f8466;
   --wb-done-wash: #e3f2ec;
   --ink: var(--slate-12);
@@ -1541,10 +1674,10 @@ html,body {
   --wb-rail-active-edge: color-mix(in srgb, var(--accent-9) 42%, transparent);
   --wb-rail-active-icon: var(--accent-11);
   --wb-workbench-nav-item-is-active-ink: var(--accent-12);
-  --wb-canvas: var(--slate-2);
-  --wb-surface: var(--slate-1);
+  --wb-canvas: var(--tier-paper-canvas);
+  --wb-surface: var(--tier-paper-sheet);
   --wb-soft: var(--slate-3);
-  --wb-sunk: var(--slate-3);
+  --wb-sunk: var(--tier-paper-sunk);
   --wb-done: #4cc49a;
   --wb-done-wash: #173328;
   --ink: var(--slate-12);
@@ -1748,14 +1881,30 @@ html,body {
   }
 }
 :root[data-glass-mode="solid"] {
+  --tier-float-bg: var(--slate-2);
+  --tier-float-card: var(--slate-1);
+  --tier-float-control: var(--slate-1);
+  --tier-float-control-hover: var(--surface-hover);
   --panel-search-surface: color-mix(in srgb, var(--slate-1) 86%, var(--slate-3));
   --panel-search-hover: color-mix(in srgb, var(--slate-1) 94%, var(--slate-3));
   --panel-search-focus: var(--paper-raised);
   --panel-seg-surface: color-mix(in srgb, var(--slate-1) 82%, var(--slate-3));
   --panel-seg-active: var(--paper-raised);
 }
+@media(prefers-color-scheme:dark) {
+  :root[data-glass-mode="solid"] {
+    --tier-float-bg: var(--slate-2);
+    --tier-float-card: var(--slate-3);
+    --tier-float-control: var(--slate-3);
+    --tier-float-control-hover: var(--surface-hover);
+  }
+}
 :root[data-theme-forced-solid="true"],
 :root[data-glass-mode="solid"][data-theme-forced-solid="true"] {
+  --tier-float-bg: var(--paper);
+  --tier-float-card: var(--surface-raised);
+  --tier-float-control: var(--surface-raised);
+  --tier-float-control-hover: var(--surface-hover);
   --panel-search-surface: var(--paper-raised);
   --panel-search-hover: var(--paper-raised);
   --panel-search-focus: var(--paper-raised);
@@ -1765,6 +1914,15 @@ html,body {
 }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
   :root, :root[data-glass-mode] {
+    --tier-float-bg: var(--paper);
+    --tier-float-card: var(--surface-raised);
+    --tier-float-control: var(--surface-raised);
+    --tier-float-control-hover: var(--surface-hover);
+    --surface: var(--paper);
+    --select-menu-surface: var(--surface-raised);
+    --floating-surface: var(--paper);
+    --floating-key: var(--surface-raised);
+    --control-top: var(--surface-hover);
     --panel-search-surface: var(--paper-raised);
     --panel-search-hover: var(--paper-raised);
     --panel-search-focus: var(--paper-raised);

@@ -2,39 +2,72 @@
 <html data-theme="mist" lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>随序 · 轻量美化录屏</title>
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="tool-art.css">
   <link rel="stylesheet" href="ui-motion.css">
+  <link rel="stylesheet" href="glass-select.css">
+  <link rel="stylesheet" href="ui-primitives.css">
   <link rel="stylesheet" href="recorder.css">
 </head>
 <body>
-  <main class="rec-shell" id="rec-shell" data-stage="live">
+  <main class="rec-shell" id="rec-shell" data-stage="live" data-recording="false">
     <header class="rec-head">
-      <div>
-        <h1>轻量美化录屏 · Mini Screen Studio</h1>
-        <small id="rec-status" role="status">弹簧光标跟随、点击自动高亮缩放、按键 HUD 与录后成片裁剪导出</small>
+      <div class="rec-brand">
+        <span class="rec-brand-mark" data-tool-object="recorder" aria-hidden="true"></span>
+        <div class="rec-brand-copy">
+          <div class="rec-brand-title-row">
+            <h1>轻量美化录屏</h1>
+            <span class="rec-brand-tag">Mini Screen Studio</span>
+          </div>
+          <small id="rec-status" role="status">弹簧光标跟随、点击自动高亮缩放、按键 HUD 与录后成片裁剪导出</small>
+        </div>
       </div>
-      <span id="rec-timer" class="rec-timer">00:00</span>
+      <div class="rec-head-right">
+        <div class="rec-timer-pill" aria-label="录制状态与计时">
+          <span class="rec-live-dot" id="rec-live-dot" aria-hidden="true"></span>
+          <span id="rec-timer" class="rec-timer">00:00</span>
+        </div>
+        <div class="rec-win-controls">
+          <button id="rec-win-min" class="rec-win-btn" type="button" aria-label="最小化" title="最小化">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5h9"/></svg>
+          </button>
+          <button id="rec-win-close" class="rec-win-btn is-close" type="button" aria-label="关闭录屏窗口" title="关闭">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6m0-7.6-7.6 7.6"/></svg>
+          </button>
+        </div>
+      </div>
     </header>
 
     <div class="rec-stage">
+      <span class="rec-stage-badge" id="rec-stage-badge" aria-hidden="true">实时预览</span>
       <canvas id="rec-canvas" width="960" height="540"></canvas>
       <video id="rec-review-video" class="rec-review-video" playsinline hidden></video>
     </div>
 
     <section id="rec-studio-review" class="rec-review-panel" aria-label="成片微调与裁剪" hidden>
-      <div class="rec-review-row">
-        <button id="rec-play-toggle" class="rec-quiet" type="button">暂停</button>
+      <div class="rec-review-row rec-review-timeline">
+        <button id="rec-play-toggle" class="rec-quiet rec-play-btn" type="button">暂停</button>
         <div class="rec-trim-group">
-          <label class="rec-slider-label">起点 <input id="rec-trim-start" type="range" min="0" max="100" step="0.1" value="0"></label>
-          <label class="rec-slider-label">终点 <input id="rec-trim-end" type="range" min="0" max="100" step="0.1" value="100"></label>
+          <label class="rec-slider-label">
+            <span>起点</span>
+            <input id="rec-trim-start" class="suira-range" type="range" min="0" max="100" step="0.01" value="0">
+          </label>
+          <div class="rec-trim-meter" aria-hidden="true">
+            <span class="rec-trim-span" id="rec-trim-span"></span>
+          </div>
+          <label class="rec-slider-label">
+            <span>终点</span>
+            <input id="rec-trim-end" class="suira-range" type="range" min="0" max="100" step="0.01" value="100">
+          </label>
         </div>
-        <span id="rec-trim-readout" class="rec-trim-readout">00:00.0 – 00:00.0</span>
+        <span id="rec-trim-readout" class="rec-trim-readout">00:00.00 – 00:00.00</span>
       </div>
       <div class="rec-review-row rec-review-export">
-        <label class="rec-slider-label">套壳背景
+        <label class="rec-field-label">
+          <span>套壳背景</span>
           <select id="rec-review-bg" aria-label="成片套壳背景">
             <option value="mist">雾白柔和</option>
             <option value="pine">青岚松风</option>
@@ -43,8 +76,13 @@
             <option value="none">纯净无边</option>
           </select>
         </label>
-        <label class="rec-slider-label">圆角 <input id="rec-review-radius" type="range" min="0" max="28" step="2" value="16"></label>
-        <label class="rec-slider-label">导出格式
+        <label class="rec-slider-label rec-radius-control">
+          <span>圆角</span>
+          <input id="rec-review-radius" class="suira-range" type="range" min="0" max="28" step="2" value="16">
+          <output id="rec-radius-val" class="rec-radius-val" for="rec-review-radius">16px</output>
+        </label>
+        <label class="rec-field-label">
+          <span>导出格式</span>
           <select id="rec-review-format" aria-label="成片导出格式">
             <option value="webm">WebM 高清</option>
             <option value="gif">GIF 动图</option>
@@ -59,35 +97,73 @@
     </section>
 
     <footer class="rec-controls" id="rec-live-controls">
-      <select id="rec-source" aria-label="录屏画面源"></select>
-      <button id="rec-refresh" class="rec-quiet" type="button" title="重新扫描屏幕与窗口">刷新源</button>
-      <select id="rec-bg-preset" class="rec-format" aria-label="背景套壳预设">
-        <option value="mist" selected>雾白套壳</option>
-        <option value="pine">青岚松风</option>
-        <option value="amber">琥珀暖光</option>
-        <option value="midnight">墨夜曜影</option>
-        <option value="none">纯净无边</option>
-      </select>
-      <select id="rec-zoom-level" class="rec-format" aria-label="点击自动缩放倍率">
-        <option value="1.35">缩放 1.35×</option>
-        <option value="1.6" selected>缩放 1.6×</option>
-        <option value="2">缩放 2.0×</option>
-      </select>
-      <select id="rec-format" class="rec-format" aria-label="默认导出格式">
-        <option value="webm" selected>WebM 高清</option>
-        <option value="gif">GIF 动图</option>
-        <option value="mp4">MP4 (H.264)</option>
-      </select>
-      <label class="rec-check"><input type="checkbox" id="rec-beautify" checked><span>圆角套壳</span></label>
-      <label class="rec-check"><input type="checkbox" id="rec-cursor-zoom" checked><span>弹簧跟随与自动缩放</span></label>
-      <label class="rec-check"><input type="checkbox" id="rec-key-hud"><span>按键 HUD</span></label>
-      <label class="rec-check"><input type="checkbox" id="rec-cursor-ripple" checked><span>柔光阴影</span></label>
-      <div class="rec-actions">
-        <button id="rec-start" class="rec-primary" type="button">开始录制</button>
-        <button id="rec-stop" class="rec-danger" type="button" disabled>停止并微调</button>
+      <div class="rec-controls-row rec-controls-selects">
+        <div class="rec-source-group">
+          <select id="rec-source" aria-label="录屏画面源"></select>
+          <button id="rec-refresh" class="rec-quiet rec-refresh-btn" type="button" title="重新扫描屏幕与窗口">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 5.5v4h-4M4 14.5v-4h4M5.4 7.5a5.5 5.5 0 0 1 9.5-1.4l1.1 1.4M14.6 12.5a5.5 5.5 0 0 1-9.5 1.4L4 12.5"/></svg>
+            <span>刷新源</span>
+          </button>
+        </div>
+        <select id="rec-bg-preset" class="rec-format" aria-label="背景套壳预设">
+          <option value="mist" selected>雾白套壳</option>
+          <option value="pine">青岚松风</option>
+          <option value="amber">琥珀暖光</option>
+          <option value="midnight">墨夜曜影</option>
+          <option value="none">纯净无边</option>
+        </select>
+        <select id="rec-zoom-level" class="rec-format" aria-label="点击自动缩放倍率">
+          <option value="1.35">缩放 1.35×</option>
+          <option value="1.6" selected>缩放 1.6×</option>
+          <option value="2">缩放 2.0×</option>
+        </select>
+        <select id="rec-format" class="rec-format" aria-label="默认导出格式">
+          <option value="webm" selected>WebM 高清</option>
+          <option value="gif">GIF 动图</option>
+          <option value="mp4">MP4 (H.264)</option>
+        </select>
+      </div>
+
+      <div class="rec-controls-row rec-controls-toggles">
+        <div class="rec-switches" role="group" aria-label="录制美化选项">
+          <label class="rec-check suira-switch is-chip">
+            <input type="checkbox" id="rec-beautify" checked>
+            <span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span>
+            <span class="suira-switch-label">圆角套壳</span>
+          </label>
+          <label class="rec-check suira-switch is-chip">
+            <input type="checkbox" id="rec-cursor-zoom" checked>
+            <span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span>
+            <span class="suira-switch-label">弹簧跟随与自动缩放</span>
+          </label>
+          <label class="rec-check suira-switch is-chip">
+            <input type="checkbox" id="rec-key-hud">
+            <span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span>
+            <span class="suira-switch-label">按键 HUD</span>
+          </label>
+          <label class="rec-check suira-switch is-chip">
+            <input type="checkbox" id="rec-cursor-ripple" checked>
+            <span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span>
+            <span class="suira-switch-label">柔光阴影</span>
+          </label>
+        </div>
+        <div class="rec-actions">
+          <button id="rec-start" class="rec-primary" type="button">
+            <span class="rec-btn-dot" aria-hidden="true"></span>
+            <span>开始录制</span>
+          </button>
+          <button id="rec-stop" class="rec-danger" type="button" disabled>
+            <span class="rec-btn-square" aria-hidden="true"></span>
+            <span>停止并微调</span>
+          </button>
+        </div>
       </div>
     </footer>
   </main>
+  <script src="tool-art.js"></script>
+  <script src="icons.js"></script>
+  <script src="glass-select.js"></script>
+  <script src="ui-motion.js"></script>
   <script src="vendor/suira-components.js"></script>
   <script src="recorder.js"></script>
 </body>

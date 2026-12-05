@@ -140,6 +140,8 @@
   [data-glass]::after { display: none; }
   .panel { background: var(--surface-raised); }
   .bar, .sheet, .note, .recorder, .pin-surface, .pin-menu, .tool-dock { background: var(--surface-raised); backdrop-filter: none; }
+  .rec-shell, .dictation, .voice-bar, .voice-shell, .suira-atoast-card { background: var(--tier-float-bg); backdrop-filter: none; }
+  .rec-stage-badge, .glass-select-menu { background: var(--tier-float-card); backdrop-filter: none; }
   .modal, .preview { backdrop-filter: none; }
 }
 @media (forced-colors: active) {

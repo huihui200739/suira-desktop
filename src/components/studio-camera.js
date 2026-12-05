@@ -154,15 +154,55 @@
     return { setZoomFactor, onMove, onClick, step, computeCrop, reset };
   }
 
-  function normalizeTrimRange(durationSec, startSec, endSec, minSpanSec = 0.3) {
-    const dur = Math.max(0, Number(durationSec) || 0);
-    if (dur <= 0) return { start: 0, end: 0, span: 0 };
-    const spanMin = Math.min(dur, Math.max(0.1, Number(minSpanSec) || 0.3));
-    let start = clamp(Number(startSec) || 0, 0, Math.max(0, dur - spanMin));
-    let end = clamp(Number(endSec) || dur, start + spanMin, dur);
-    start = Math.round(start * 100) / 100;
-    end = Math.round(end * 100) / 100;
-    return { start, end, span: Math.max(0, Math.round((end - start) * 100) / 100) };
+  function parseFiniteNumber(val, fallback) {
+    if (val === null || val === undefined || typeof val === 'boolean') return fallback;
+    if (typeof val === 'string' && val.trim() === '') return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function roundCentis(val) {
+    return Math.round(val * 100) / 100;
+  }
+
+  function normalizeTrimRange(durationSec, startSec, endSec, minSpanSec = 0.3, options = {}) {
+    const rawDur = Math.max(0, parseFiniteNumber(durationSec, 0));
+    if (rawDur <= 0) return { start: 0, end: 0, span: 0 };
+    const dur = rawDur >= 0.01 ? roundCentis(rawDur) : rawDur;
+    const spanMin = Math.min(dur, Math.max(0, parseFiniteNumber(minSpanSec, 0.3)));
+    const rawStart = parseFiniteNumber(startSec, 0);
+    const rawEnd = parseFiniteNumber(endSec, dur);
+    const activeHandle = options && typeof options === 'object' ? options.activeHandle : undefined;
+
+    let start;
+    let end;
+    if (activeHandle === 'start') {
+      end = clamp(rawEnd, spanMin, dur);
+      start = clamp(rawStart, 0, Math.max(0, end - spanMin));
+    } else if (activeHandle === 'end') {
+      start = clamp(rawStart, 0, Math.max(0, dur - spanMin));
+      end = clamp(rawEnd, Math.min(dur, start + spanMin), dur);
+    } else {
+      start = clamp(rawStart, 0, Math.max(0, dur - spanMin));
+      end = clamp(rawEnd, Math.min(dur, start + spanMin), dur);
+    }
+
+    start = roundCentis(start);
+    end = roundCentis(end);
+    if (end > dur) end = dur;
+    if (start < 0) start = 0;
+    if (end - start < spanMin - 1e-9) {
+      if (activeHandle === 'start') {
+        start = Math.max(0, roundCentis(end - spanMin));
+      } else {
+        end = Math.min(dur, roundCentis(start + spanMin));
+      }
+    }
+    if (start > end) {
+      if (activeHandle === 'start') start = end;
+      else end = start;
+    }
+    return { start, end, span: Math.max(0, roundCentis(end - start)) };
   }
 
   function sliceGifFramesForTrim(frames, fps, startSec, endSec) {

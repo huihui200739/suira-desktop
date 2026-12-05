@@ -11,17 +11,18 @@ body {
   overflow: hidden;
   background: transparent;
   color: var(--utility-ink);
-  font: 14px/1.6 var(--font-ui, 'Segoe UI', 'Microsoft YaHei UI', sans-serif);
+  font: 14px/1.6 var(--font-ui, "MiSans VF", "Segoe UI Variable Text", sans-serif);
   font-variant-numeric: tabular-nums;
 }
 .utility-window {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--utility-utility-window-surface);
+  background: var(--tier-paper-canvas, var(--utility-utility-window-surface));
   border: var(--utility-utility-window-border);
   border-radius: 8px;
   overflow: hidden;
+  box-shadow: var(--tier-paper-highlight);
 }
 button,
 input,

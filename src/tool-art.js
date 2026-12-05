@@ -288,27 +288,27 @@
             '<stop offset="100%" class="art-stop-3"/>' +
           '</linearGradient>' +
           `<radialGradient id="sa-bl-${u}" cx="0.28" cy="0.15" r="0.72">` +
-            '<stop offset="0%" class="art-stop-bloom" stop-opacity="0.62"/>' +
-            '<stop offset="55%" class="art-stop-bloom" stop-opacity="0.12"/>' +
+            '<stop offset="0%" class="art-stop-bloom" stop-opacity="0.45"/>' +
+            '<stop offset="55%" class="art-stop-bloom" stop-opacity="0.08"/>' +
             '<stop offset="100%" class="art-stop-bloom" stop-opacity="0"/>' +
           '</radialGradient>' +
           `<linearGradient id="sa-rm-${u}" x1="0" y1="0" x2="0" y2="1">` +
-            '<stop offset="0%" class="art-stop-hi" stop-opacity="0.74"/>' +
-            '<stop offset="50%" class="art-stop-hi" stop-opacity="0.18"/>' +
-            '<stop offset="100%" class="art-stop-lo" stop-opacity="0.15"/>' +
+            '<stop offset="0%" class="art-stop-hi" stop-opacity="0.54"/>' +
+            '<stop offset="50%" class="art-stop-hi" stop-opacity="0.13"/>' +
+            '<stop offset="100%" class="art-stop-lo" stop-opacity="0.16"/>' +
           '</linearGradient>' +
           `<linearGradient id="sa-gl-${u}" x1="0" y1="0" x2="0" y2="1">` +
-            '<stop offset="0%" class="art-stop-hi" stop-opacity="0.46"/>' +
-            '<stop offset="100%" class="art-stop-hi" stop-opacity="0.18"/>' +
+            '<stop offset="0%" class="art-stop-hi" stop-opacity="0.36"/>' +
+            '<stop offset="100%" class="art-stop-hi" stop-opacity="0.14"/>' +
           '</linearGradient>' +
           `<linearGradient id="sa-gh-${u}" x1="0" y1="0" x2="0" y2="1">` +
-            '<stop offset="0%" class="art-stop-hi" stop-opacity="0.72"/>' +
-            '<stop offset="100%" class="art-stop-hi" stop-opacity="0.34"/>' +
+            '<stop offset="0%" class="art-stop-hi" stop-opacity="0.56"/>' +
+            '<stop offset="100%" class="art-stop-hi" stop-opacity="0.26"/>' +
           '</linearGradient>' +
         '</defs>' +
         `<rect class="art-base" x="2" y="2" width="44" height="44" rx="12.5" fill="url(#sa-bg-${u})"/>` +
         `<rect class="art-bloom" x="2" y="2" width="44" height="44" rx="12.5" fill="url(#sa-bl-${u})"/>` +
-        `<rect class="art-rim" x="2.7" y="2.7" width="42.6" height="42.6" rx="11.8" fill="none" stroke="url(#sa-rm-${u})" stroke-width="1.4"/>` +
+        `<rect class="art-rim" x="2.7" y="2.7" width="42.6" height="42.6" rx="11.8" fill="none" stroke="url(#sa-rm-${u})" stroke-width="1.2"/>` +
         body +
       '</svg>'
     );

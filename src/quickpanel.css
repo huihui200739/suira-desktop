@@ -33,8 +33,8 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   overflow: hidden;
   border-radius: var(--radius-panel);
   background: radial-gradient(ellipse at 0 0, var(--floating-light), transparent 58%), var(--floating-surface);
-  border: 1px solid var(--floating-edge);
-  box-shadow: inset 0 1px 0 var(--floating-edge), inset 0 -1px 0 var(--control-shade);
+  border: 1px solid var(--tier-float-edge, var(--floating-edge));
+  box-shadow: var(--tier-float-highlight, inset 0 1px 0 var(--floating-edge)), inset 0 -1px 0 var(--control-shade);
   /* The complete frame is prepared before the native window becomes visible. */
 }
 

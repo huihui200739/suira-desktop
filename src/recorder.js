@@ -40,6 +40,34 @@
 
   // Post-record Studio Review state
   let reviewState = null;
+  const rangeBindings = [];
+
+  function setRecordingVisual(active) {
+    const shell = $('rec-shell');
+    if (shell) shell.dataset.recording = active ? 'true' : 'false';
+    const badge = $('rec-stage-badge');
+    if (badge) {
+      if (active) badge.textContent = '录制中 · REC';
+      else if (shell?.dataset.stage === 'review') badge.textContent = '成片微调';
+      else badge.textContent = '实时预览';
+    }
+  }
+
+  function refreshGlassSelect(idOrEl) {
+    const el = typeof idOrEl === 'string' ? $(idOrEl) : idOrEl;
+    if (el) window.SuiraGlassSelect?.refresh?.(el);
+  }
+
+  function updateRadiusReadout() {
+    const rad = parseReviewRadius();
+    const out = $('rec-radius-val');
+    if (out) out.textContent = `${rad}px`;
+  }
+
+  function syncRangeVisuals() {
+    for (const b of rangeBindings) b.sync();
+    updateRadiusReadout();
+  }
 
   const MAX_GIF_RAW_BYTES = 64 * 1024 * 1024;
   const MAX_GIF_FRAMES = 240;
@@ -59,10 +87,17 @@
     return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
 
+  function parseFiniteNumber(val, fallback) {
+    if (val === null || val === undefined || typeof val === 'boolean') return fallback;
+    if (typeof val === 'string' && val.trim() === '') return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
   function formatSec(sec) {
-    const s = Math.max(0, Number(sec) || 0);
+    const s = Math.max(0, parseFiniteNumber(sec, 0));
     const m = Math.floor(s / 60);
-    const rem = (s % 60).toFixed(1).padStart(4, '0');
+    const rem = (s % 60).toFixed(2).padStart(5, '0');
     return `${String(m).padStart(2, '0')}:${rem}`;
   }
 
@@ -142,6 +177,7 @@
   function cleanupStreams() {
     sessionActive = false;
     recordingLive = false;
+    setRecordingVisual(false);
     hudSyncSeq += 1;
     cancelAnimationFrame(rafId);
     rafId = 0;
@@ -177,6 +213,7 @@
     $('rec-studio-review').hidden = true;
     $('rec-live-controls').hidden = false;
     $('rec-shell').dataset.stage = 'live';
+    setRecordingVisual(false);
     canvas.hidden = false;
     $('rec-start').disabled = false;
     $('rec-stop').disabled = true;
@@ -456,18 +493,50 @@
     reviewRafId = requestAnimationFrame(renderVideoReview);
   }
 
-  function syncTrimUi() {
+  function normalizeTrimFallback(durationSec, startSec, endSec, minSpanSec = 0.3, activeHandle) {
+    const dur = Math.round(Math.max(0, parseFiniteNumber(durationSec, 0)) * 100) / 100;
+    if (dur <= 0) return { start: 0, end: 0, span: 0 };
+    const spanMin = Math.min(dur, Math.max(0, parseFiniteNumber(minSpanSec, 0.3)));
+    const rawStart = parseFiniteNumber(startSec, 0);
+    const rawEnd = parseFiniteNumber(endSec, dur);
+    let start;
+    let end;
+    if (activeHandle === 'start') {
+      end = Math.max(spanMin, Math.min(dur, rawEnd));
+      start = Math.max(0, Math.min(Math.max(0, end - spanMin), rawStart));
+    } else {
+      start = Math.max(0, Math.min(Math.max(0, dur - spanMin), rawStart));
+      end = Math.max(Math.min(dur, start + spanMin), Math.min(dur, rawEnd));
+    }
+    start = Math.round(start * 100) / 100;
+    end = Math.round(end * 100) / 100;
+    return { start, end, span: Math.max(0, Math.round((end - start) * 100) / 100) };
+  }
+
+  function syncTrimUi(activeHandle) {
     if (!reviewState) return;
+    const handle = activeHandle === 'start' || activeHandle === 'end' ? activeHandle : undefined;
     const startInput = $('rec-trim-start');
     const endInput = $('rec-trim-end');
+    const dur = reviewState.durationSec;
+    const rawStart = handle === 'end' ? reviewState.trimStart : startInput.value;
+    const rawEnd = handle === 'start' ? reviewState.trimEnd : endInput.value;
     const range = StudioCam
-      ? StudioCam.normalizeTrimRange(reviewState.durationSec, Number(startInput.value), Number(endInput.value), 0.3)
-      : { start: Number(startInput.value) || 0, end: Number(endInput.value) || reviewState.durationSec, span: reviewState.durationSec };
+      ? StudioCam.normalizeTrimRange(dur, rawStart, rawEnd, 0.3, { activeHandle: handle })
+      : normalizeTrimFallback(dur, rawStart, rawEnd, 0.3, handle);
     reviewState.trimStart = range.start;
     reviewState.trimEnd = range.end;
-    startInput.value = String(range.start);
-    endInput.value = String(range.end);
-    $('rec-trim-readout').textContent = `${formatSec(range.start)} – ${formatSec(range.end)} · 共 ${range.span.toFixed(1)}s`;
+    startInput.value = range.start.toFixed(2);
+    endInput.value = range.end.toFixed(2);
+    syncRangeVisuals();
+    const spanBar = $('rec-trim-span');
+    if (spanBar && dur > 0) {
+      const leftPct = Math.max(0, Math.min(100, (range.start / dur) * 100));
+      const widthPct = Math.max(0, Math.min(100 - leftPct, (range.span / dur) * 100));
+      spanBar.style.left = `${Number(leftPct.toFixed(2))}%`;
+      spanBar.style.width = `${Number(widthPct.toFixed(2))}%`;
+    }
+    $('rec-trim-readout').textContent = `${formatSec(range.start)} – ${formatSec(range.end)} · 共 ${range.span.toFixed(2)}s`;
     if (reviewState.kind === 'video' && reviewState.paused && reviewVideo.readyState >= 1) {
       reviewVideo.currentTime = range.start;
       reviewVideo.addEventListener('seeked', () => paintCurrentReviewFrame(), { once: true });
@@ -477,8 +546,10 @@
   }
 
   function enterReviewMode(state) {
-    reviewState = { ...state, frameIdx: 0 };
+    const dur = Math.round(Math.max(0.3, parseFiniteNumber(state.durationSec, 1)) * 100) / 100;
+    reviewState = { ...state, durationSec: dur, trimStart: 0, trimEnd: dur, frameIdx: 0 };
     $('rec-shell').dataset.stage = 'review';
+    setRecordingVisual(false);
     $('rec-live-controls').hidden = true;
     $('rec-studio-review').hidden = false;
     const fmtSel = $('rec-review-format');
@@ -487,20 +558,24 @@
         opt.disabled = state.kind === 'gif' && opt.value !== 'gif';
       });
       fmtSel.value = state.kind === 'gif' ? 'gif' : (state.defaultFormat || activeFormat || 'webm');
+      refreshGlassSelect(fmtSel);
     }
     $('rec-review-bg').value = state.initialBgKey || 'none';
+    refreshGlassSelect('rec-review-bg');
     $('rec-review-radius').value = '16';
+    syncRangeVisuals();
     $('rec-play-toggle').textContent = '暂停';
 
-    const dur = Math.max(0.3, Number(state.durationSec) || 1);
     const startInput = $('rec-trim-start');
     const endInput = $('rec-trim-end');
     startInput.min = '0';
-    startInput.max = String(dur.toFixed(2));
+    startInput.max = dur.toFixed(2);
+    startInput.step = '0.01';
     startInput.value = '0';
     endInput.min = '0';
-    endInput.max = String(dur.toFixed(2));
-    endInput.value = String(dur.toFixed(2));
+    endInput.max = dur.toFixed(2);
+    endInput.step = '0.01';
+    endInput.value = dur.toFixed(2);
     syncTrimUi();
 
     if (state.kind === 'gif') {
@@ -705,7 +780,7 @@
         return;
       }
 
-      const trimUntouched = reviewState.trimStart <= 0.05 && Math.abs(reviewState.trimEnd - reviewState.durationSec) <= 0.12;
+      const trimUntouched = reviewState.trimStart <= 0.005 && Math.abs(reviewState.trimEnd - reviewState.durationSec) <= 0.005;
       const containerDirectOk = targetFormat === reviewState.sourceFormat || (targetFormat === 'mp4' && reviewState.sourceFormat === 'webm');
       const untouched = trimUntouched && bgKey === 'none' && containerDirectOk;
       let payload;
@@ -753,6 +828,7 @@
       }
       const sel = $('rec-source');
       sel.replaceChildren(...list.map(s => new Option(s.name, s.id)));
+      refreshGlassSelect(sel);
       if (!Array.isArray(res) && res?.ok === false) {
         const detail = res.error ? `${res.error}，` : '';
         setStatus(`读取屏幕源失败：${detail}请点击「刷新源」重试`);
@@ -877,6 +953,7 @@
         const maxSecs = (gifMaxFrames / 10).toFixed(1).replace(/\.0$/, '');
         gifFrames = [];
         recordingLive = true;
+        setRecordingVisual(true);
         gifTimerId = setInterval(() => {
           if (gifFrames.length >= gifMaxFrames) {
             setStatus(`GIF 已达到 64MB 内存上限（${gifMaxFrames} 帧），进入裁剪页…`);
@@ -931,6 +1008,7 @@
         });
       };
       recordingLive = true;
+      setRecordingVisual(true);
       recorder.start(500);
       $('rec-stop').disabled = false;
       setStatus(activeSourceMeta.kind === 'window'
@@ -992,11 +1070,13 @@
   $('rec-key-hud')?.addEventListener('change', () => { syncHudTelemetry(); });
   $('rec-cursor-zoom')?.addEventListener('change', () => { syncHudTelemetry(); });
   $('rec-zoom-level')?.addEventListener('change', () => { camera?.setZoomFactor(Number($('rec-zoom-level').value) || 1.6); });
-  $('rec-trim-start')?.addEventListener('input', syncTrimUi);
-  $('rec-trim-end')?.addEventListener('input', syncTrimUi);
+  $('rec-trim-start')?.addEventListener('input', () => syncTrimUi('start'));
+  $('rec-trim-start')?.addEventListener('change', () => syncTrimUi('start'));
+  $('rec-trim-end')?.addEventListener('input', () => syncTrimUi('end'));
+  $('rec-trim-end')?.addEventListener('change', () => syncTrimUi('end'));
   $('rec-review-bg')?.addEventListener('change', () => paintCurrentReviewFrame());
-  $('rec-review-radius')?.addEventListener('input', () => paintCurrentReviewFrame());
-  $('rec-review-radius')?.addEventListener('change', () => paintCurrentReviewFrame());
+  $('rec-review-radius')?.addEventListener('input', () => { updateRadiusReadout(); paintCurrentReviewFrame(); });
+  $('rec-review-radius')?.addEventListener('change', () => { updateRadiusReadout(); paintCurrentReviewFrame(); });
   $('rec-play-toggle')?.addEventListener('click', () => {
     if (!reviewState) return;
     reviewState.paused = !reviewState.paused;
@@ -1012,7 +1092,33 @@
   });
   $('rec-export')?.addEventListener('click', exportFromReview);
   $('rec-refresh')?.addEventListener('click', loadSources);
+  $('rec-win-min')?.addEventListener('click', () => {
+    window.suira?.window?.minimize?.();
+  });
+  $('rec-win-close')?.addEventListener('click', () => {
+    cleanupStreams();
+    clearReviewState();
+    if (typeof window.suira?.window?.close === 'function') {
+      window.suira.window.close();
+    } else {
+      window.close();
+    }
+  });
   $('rec-start').onclick = startRecording;
   $('rec-stop').onclick = stopRecording;
+
+  // Bind UI Primitives switches & ranges
+  for (const id of ['rec-beautify', 'rec-cursor-zoom', 'rec-key-hud', 'rec-cursor-ripple']) {
+    const el = $(id);
+    if (el) window.SuiraPrimitives?.enhanceSwitch?.(el, { variant: 'chip' });
+  }
+  for (const id of ['rec-trim-start', 'rec-trim-end', 'rec-review-radius']) {
+    const el = $(id);
+    if (el && window.SuiraPrimitives?.bindRange) {
+      rangeBindings.push(window.SuiraPrimitives.bindRange(el));
+    }
+  }
+  updateRadiusReadout();
+  window.SuiraGlassSelect?.mount?.(document);
   loadSources();
 })();

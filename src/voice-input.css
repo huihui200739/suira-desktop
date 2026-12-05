@@ -6,9 +6,10 @@ body { display: grid; place-items: center; font: 13px var(--font-ui); color: var
 .dictation {
   position: relative;
   display: flex; width: 204px; height: 44px; align-items: center; gap: 6px; padding: 0 6px 0 12px;
-  border-radius: var(--radius-pill); border: 1px solid var(--floating-edge, var(--line-strong));
-  background: color-mix(in srgb, var(--paper-raised) 94%, transparent);
-  box-shadow: var(--shadow-float), inset 0 1px 0 var(--floating-edge, transparent);
+  border-radius: var(--radius-pill); border: 1px solid var(--tier-float-edge, var(--floating-edge, var(--line-strong)));
+  background: var(--tier-float-bg, color-mix(in srgb, var(--paper-raised) 94%, transparent));
+  box-shadow: var(--tier-float-shadow, var(--shadow-float)), var(--tier-float-highlight, inset 0 1px 0 var(--floating-edge, transparent));
+  backdrop-filter: blur(18px) saturate(1.18);
   transition: width 240ms var(--ease-spring, var(--ease-out)), border-color var(--dur-fast) var(--ease-out), opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
 }
 .dictation.is-fading-out {
@@ -109,6 +110,13 @@ button { border: 0; background: transparent; color: inherit; cursor: pointer; fo
 @keyframes voice-capsule-breathe {
   0%, 100% { transform: scale(0.82); opacity: 0.65; }
   50% { transform: scale(1.18); opacity: 1; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dictation {
+    background: var(--tier-float-bg);
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,368 @@
+@layer components {
+/* 随序 SUIRA · 标准 UI 原子原语层（UI Primitives）
+ * 统一 6px 极细滚动条、胶囊拨片开关、分段控件、空状态与自定义 Range 滑杆。
+ * 严禁硬编码颜色字面量，全部复用 theme.css 语义令牌。
+ */
+
+/* ---------- 1. 全站统一极细现代滚动条（6px 圆角半透明拇指、透明轨道） ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: var(--radius-pill);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---------- 2. 胶囊拨片开关（Pill Switch / Toggle Chip） ---------- */
+.suira-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  font-family: var(--font-ui);
+  font-size: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+html:root .suira-switch > input[type="checkbox"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  appearance: none;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+.suira-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 30px;
+  height: 17px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--primitive-switch-track);
+  transition: background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.suira-switch:hover:not(.is-disabled) .suira-switch-track {
+  background: var(--primitive-switch-track-hover);
+}
+.suira-switch-thumb {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--primitive-switch-thumb);
+  box-shadow: var(--primitive-switch-shadow);
+  transform: translateX(0);
+  transition: transform var(--dur-spring, var(--dur-base)) var(--ease-spring, var(--ease-out)),
+    background-color var(--dur-fast) var(--ease-out);
+}
+.suira-switch > input[type="checkbox"]:checked + .suira-switch-track,
+.suira-switch.is-checked .suira-switch-track {
+  background: var(--primitive-switch-track-on);
+}
+.suira-switch > input[type="checkbox"]:checked + .suira-switch-track .suira-switch-thumb,
+.suira-switch.is-checked .suira-switch-thumb {
+  background: var(--primitive-switch-thumb-on);
+  transform: translateX(13px);
+}
+.suira-switch > input[type="checkbox"]:focus-visible + .suira-switch-track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.suira-switch-label {
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.suira-switch.is-disabled,
+.suira-switch:has(> input[type="checkbox"]:disabled) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Toggle Chip 形态：适合录屏参数栏、工具栏紧凑胶囊开关 */
+.suira-switch.is-chip {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--tier-paper-border);
+  background: var(--primitive-chip-bg);
+  box-shadow: var(--tier-paper-highlight);
+}
+.suira-switch.is-chip:hover:not(.is-disabled) {
+  background: var(--primitive-chip-hover);
+  border-color: var(--tier-paper-border-strong);
+  color: var(--ink);
+}
+.suira-switch.is-chip.is-checked,
+.suira-switch.is-chip:has(> input[type="checkbox"]:checked) {
+  background: var(--primitive-chip-active-bg);
+  border-color: var(--primitive-chip-active-edge);
+  color: var(--ink);
+  font-weight: 500;
+}
+.suira-switch.is-chip:has(> input[type="checkbox"]:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.suira-switch.is-chip > input[type="checkbox"]:focus-visible + .suira-switch-track {
+  outline: none;
+}
+
+/* ---------- 3. 分段控件（Segmented Control） ---------- */
+.suira-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--primitive-seg-edge);
+  background: var(--primitive-seg-track);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.suira-segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: var(--text-1);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.suira-segmented-btn:hover:not(:disabled) {
+  color: var(--ink);
+}
+.suira-segmented-btn.is-active,
+.suira-segmented-btn[aria-checked="true"] {
+  background: var(--primitive-seg-active);
+  border-color: var(--tier-paper-border);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--primitive-seg-active-shadow);
+}
+.suira-segmented-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- 4. 标准空状态（Empty State） ---------- */
+.suira-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+  max-width: 380px;
+  margin: auto;
+  font-family: var(--font-ui);
+}
+.suira-empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--tier-paper-border);
+  background: var(--tier-paper-sunk);
+  color: var(--ink-muted);
+  box-shadow: var(--tier-paper-highlight);
+}
+.suira-empty-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.suira-empty-title {
+  margin: 0;
+  font-size: var(--text-3);
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+.suira-empty-desc {
+  margin: 0;
+  font-size: var(--text-1);
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+.suira-empty-action {
+  margin-top: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--tier-paper-border-strong);
+  background: var(--tier-paper-elevated);
+  color: var(--ink);
+  font-size: var(--text-1);
+  font-weight: 500;
+  box-shadow: var(--tier-paper-control-shadow);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.suira-empty-action:hover:not(:disabled) {
+  background: var(--tier-paper-sunk);
+}
+
+/* ---------- 5. 精致 Range 滑杆（.suira-range） ---------- */
+input[type="range"].suira-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].suira-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--accent-9) 0%,
+    var(--accent-9) var(--range-pct, 0%),
+    var(--primitive-range-track) var(--range-pct, 0%),
+    var(--primitive-range-track) 100%
+  );
+}
+input[type="range"].suira-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-9);
+  background: var(--primitive-range-thumb);
+  box-shadow: var(--primitive-range-thumb-shadow);
+  transition: transform var(--dur-quick) var(--ease-spring, var(--ease-out)),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+input[type="range"].suira-range:hover:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.14);
+}
+input[type="range"].suira-range:active:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.06);
+}
+input[type="range"].suira-range:focus-visible {
+  outline: none;
+}
+input[type="range"].suira-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+input[type="range"].suira-range:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suira-switch,
+  .suira-switch-track,
+  .suira-switch-thumb,
+  .suira-segmented-btn,
+  input[type="range"].suira-range::-webkit-slider-thumb {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .suira-segmented,
+  .suira-empty-icon {
+    forced-color-adjust: auto;
+  }
+  .suira-switch .suira-switch-track {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+  .suira-switch .suira-switch-thumb {
+    forced-color-adjust: none;
+    background: ButtonText;
+    box-shadow: none;
+  }
+  .suira-switch > input[type="checkbox"]:checked + .suira-switch-track,
+  .suira-switch.is-checked .suira-switch-track {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .suira-switch > input[type="checkbox"]:checked + .suira-switch-track .suira-switch-thumb,
+  .suira-switch.is-checked .suira-switch-thumb {
+    background: HighlightText;
+  }
+  .suira-switch.is-disabled .suira-switch-track,
+  .suira-switch:has(> input[type="checkbox"]:disabled) .suira-switch-track {
+    background: Canvas;
+    border-color: GrayText;
+  }
+  .suira-switch.is-disabled .suira-switch-thumb,
+  .suira-switch:has(> input[type="checkbox"]:disabled) .suira-switch-thumb {
+    background: GrayText;
+  }
+  .suira-switch > input[type="checkbox"]:focus-visible + .suira-switch-track {
+    outline: 2px solid Highlight;
+  }
+  .suira-segmented-btn.is-active,
+  .suira-segmented-btn[aria-checked="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+  input[type="range"].suira-range {
+    appearance: auto;
+  }
+}
+}

@@ -29,8 +29,9 @@ html.notes-window {
   --note-tone: var(--writing-ink);
   --note-tone-soft: var(--writing-hover);
   display:flex; position:relative; isolation:isolate; height:100%; overflow:hidden;
-  border:1px solid var(--note-line); border-radius:12px;
+  border:1px solid var(--tier-paper-border, var(--note-line)); border-radius:12px;
   background:var(--note-paper); color:var(--note-ink);
+  box-shadow:var(--tier-paper-highlight);
 }
 .note[data-tone="0"], .note-pages button[data-tone="0"] {
   --note-tone: var(--note-tone-0-accent); --note-tone-soft: var(--note-tone-0-pill);

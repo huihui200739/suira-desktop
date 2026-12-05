@@ -17,8 +17,9 @@ kbd {
   --bar-gutter: 16px;
   --bar-active: color-mix(in srgb, var(--accent-3) 62%, var(--slate-1));
   position: absolute; inset: 0; isolation: isolate; display: grid; grid-template-rows: auto minmax(0, 1fr);
-  overflow: hidden; border: 1px solid var(--slate-6);
-  background: var(--slate-2);
+  overflow: hidden; border: 1px solid var(--tier-float-edge, var(--slate-6));
+  background: var(--tier-float-bg, var(--slate-2));
+  box-shadow: var(--tier-float-highlight);
 }
 .bar-head {
   display: flex; align-items: center; min-width: 0; gap: 8px; min-height: 56px;
