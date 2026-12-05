@@ -333,6 +333,26 @@ function renderTaskDetail() {
   $('#task-content-count').textContent = `${task.items.length} 项`;
   $('#task-detail').dataset.empty=String(!task.items.length);
 
+  const capsule = $('#task-context-capsule');
+  if (capsule) {
+    const snap = task.snapshot;
+    const badge = $('#task-ctx-badge');
+    const summary = $('#task-ctx-summary');
+    const restoreBtn = $('#task-ctx-restore');
+    $('#task-ctx-restore-references').hidden = !(snap?.urls?.length || snap?.folders?.length);
+    if (snap && snap.capturedAt) {
+      capsule.dataset.state = snap.suspended ? 'suspended' : 'saved';
+      badge.textContent = snap.suspended ? '现场已挂起' : '现场已保存';
+      summary.textContent = `${snap.summary || '已保存工作现场'} · ${relativeTime(snap.capturedAt)}`;
+      restoreBtn.disabled = false;
+    } else {
+      capsule.dataset.state = 'empty';
+      badge.textContent = '工作现场胶囊';
+      summary.textContent = '未保存现场，可一键记录当前钉图、Markdown 文档与关联链接';
+      restoreBtn.disabled = true;
+    }
+  }
+
   const chips = taskStepChips(task);
   $('#task-timeline').innerHTML = chips.length ? chips.map((chip, index) => `
     <span class="trail-step"><b>${index + 1}</b>${escapeHtml(chip)}</span>
@@ -1897,6 +1917,68 @@ function installEvents() {
     if (result?.ok) showGlobalToast(`已导出到 ${result.filePath}`, 'success');
     else if (!result?.canceled) showGlobalToast(result?.error || '导出失败', 'error');
   });
+  $('#task-ctx-capture')?.addEventListener('click', async () => {
+    const task = selectedTask();
+    const btn = $('#task-ctx-capture');
+    if (!task || !btn || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const res = await window.suira.tasks.captureContext(task.id);
+      if (!res?.ok) throw new Error(res?.error || '保存工作现场失败');
+      showGlobalToast(`工作现场已保存（${res.summary || '已记录'}）`, 'success');
+      await refreshShelf();
+    } catch (error) {
+      showGlobalToast(error.message || '保存工作现场失败', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#task-ctx-suspend')?.addEventListener('click', async () => {
+    const task = selectedTask();
+    const btn = $('#task-ctx-suspend');
+    if (!task || !btn || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const res = await window.suira.tasks.suspendContext(task.id);
+      if (!res?.ok) throw new Error(res?.error || '挂起现场失败');
+      const closed = res.closedPins ? `，已收起 ${res.closedPins} 张钉图` : '';
+      showGlobalToast(`现场已挂起清屏（${res.summary || '已保存'}）${closed}`, 'success');
+      await refreshShelf();
+    } catch (error) {
+      showGlobalToast(error.message || '挂起现场失败', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  let restoringContext = false;
+  async function restoreTaskContext(openReferences) {
+    const task = selectedTask();
+    const btn = $('#task-ctx-restore');
+    const referencesBtn = $('#task-ctx-restore-references');
+    if (!task || btn.disabled || restoringContext) return;
+    restoringContext = true;
+    btn.disabled = true;
+    referencesBtn.disabled = true;
+    try {
+      const res = await window.suira.tasks.restoreContext(task.id, { openReferences });
+      if (!res?.ok) throw new Error(res?.error || '恢复现场失败');
+      const parts = [];
+      if (res.restoredPins) parts.push(`${res.restoredPins} 张钉图`);
+      if (res.restoredDoc) parts.push('Markdown 文档');
+      if (res.openedUrls?.length) parts.push(`${res.openedUrls.length} 个网页`);
+      if (res.openedFolders?.length) parts.push(`${res.openedFolders.length} 个目录`);
+      showGlobalToast(parts.length ? `已恢复：${parts.join(' · ')}` : '已恢复工作现场状态', 'success');
+      await refreshShelf();
+    } catch (error) {
+      showGlobalToast(error.message || '恢复现场失败', 'error');
+    } finally {
+      restoringContext = false;
+      referencesBtn.disabled = false;
+      btn.disabled = !selectedTask()?.snapshot?.capturedAt;
+    }
+  }
+  $('#task-ctx-restore').addEventListener('click', () => restoreTaskContext(false));
+  $('#task-ctx-restore-references').addEventListener('click', () => restoreTaskContext(true));
   $('#task-delete').addEventListener('click', async () => {
     const task = selectedTask();
     if (!task) return;

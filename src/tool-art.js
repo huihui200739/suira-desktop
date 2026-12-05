@@ -28,7 +28,8 @@
     file: 'blue',
     app: 'iris',
     voice: 'blue',
-    recorder: 'orange'
+    recorder: 'orange',
+    stepshot: 'orange'
   };
 
   const kinds = {
@@ -56,7 +57,8 @@
     file: 'file-object',
     url: 'web-object',
     app: 'app-object',
-    recorder: 'recorder-object'
+    recorder: 'recorder-object',
+    stepshot: 'stepshot-object'
   };
 
   function glyph(id, u) {
@@ -76,6 +78,17 @@
           `<rect class="art-rim-hi" x="10.5" y="15" width="19.5" height="18" rx="5" fill="${gh}"/>` +
           `<path class="art-rim-soft" fill="${gl}" d="M31 20.5l6.5-4.2a1.4 1.4 0 0 1 2.2 1.2v13a1.4 1.4 0 0 1-2.2 1.2L31 27.5z"/>` +
           '<circle class="art-ink" cx="20.2" cy="24" r="3.6"/>'
+        );
+
+      case 'stepshot':
+        return (
+          `<rect class="art-rim-soft" x="11" y="11" width="22" height="26" rx="5.5" fill="${gl}"/>` +
+          '<circle class="art-ink" cx="18" cy="18.5" r="3.2"/>' +
+          '<line class="art-stroke-88" stroke-width="2.2" x1="23.5" y1="18.5" x2="29.5" y2="18.5"/>' +
+          '<circle class="art-stroke-78" stroke-width="2.1" fill="none" cx="18" cy="28.5" r="2.8"/>' +
+          '<line class="art-stroke-62" stroke-width="2.2" x1="23.5" y1="28.5" x2="29.5" y2="28.5"/>' +
+          '<circle class="art-card-solid art-rim-white" cx="34" cy="33" r="6.5"/>' +
+          '<text class="art-cut art-label-md" x="34" y="36.2" text-anchor="middle">1</text>'
         );
 
       case 'long-capture':

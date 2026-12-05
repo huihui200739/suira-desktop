@@ -2492,6 +2492,48 @@ function setupEvents() {
   $('#ocr-translation-copy').addEventListener('click', () => copyOcrText(true));
   $('#ocr-translation-paste').addEventListener('click', () => copyOcrText(true, true));
   $('#ocr-live-btn')?.addEventListener('click', () => startOverlayLiveText(false));
+  $('#ocr-extract-table')?.addEventListener('click', async (event) => {
+    const dataUrl = dataUrlOfSelection();
+    if (!dataUrl && !state.ocrItemId) {
+      showAction('请先框选区域再提取表格', 'error');
+      return;
+    }
+    const copyFormat = event.shiftKey ? 'markdown' : 'excel';
+    const btn = $('#ocr-extract-table');
+    btn.disabled = true;
+    $('#ocr-status').textContent = '正在分析二维表格与缩进结构…';
+    try {
+      const res = await window.suira.ocr.extractTable({
+        ...(dataUrl ? { dataUrl } : { itemId: state.ocrItemId }),
+        copyFormat
+      });
+      if (!res?.ok) throw new Error(res?.error || '表格提取失败');
+      if (res.isTable) {
+        ocrText.value = copyFormat === 'markdown' ? res.markdown : res.markdown;
+        $('#ocr-status').textContent = copyFormat === 'markdown'
+          ? `已提取 ${res.rowCount}×${res.colCount} 表格并复制 Markdown`
+          : `已提取 ${res.rowCount}×${res.colCount} 表格并复制（可直接粘进 Excel / Word / Notion）`;
+        showAction(copyFormat === 'markdown' ? '已复制 Markdown 表格' : `已提取 ${res.rowCount}×${res.colCount} 表格（直粘 Excel）`);
+      } else if (res.code) {
+        const codeRes = await window.suira.ocr.extractTable({
+          ...(dataUrl ? { dataUrl } : { itemId: state.ocrItemId }),
+          copyFormat: 'code'
+        });
+        ocrText.value = codeRes?.code || res.code;
+        $('#ocr-status').textContent = '未检测到多列表格，已按缩进还原为代码并复制';
+        showAction('已按缩进还原代码并复制');
+      } else {
+        $('#ocr-status').textContent = '未检测到明显的表格结构';
+        showAction('未检测到明显表格结构', 'error');
+      }
+      updateOcrButtons();
+    } catch (error) {
+      $('#ocr-status').textContent = error.message || '表格提取失败';
+      showAction(error.message || '表格提取失败', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
   $('#ocr-result-shelf').addEventListener('click', async () => {
     if (!assertPrivacyBlurReady('加入任务匣')) return;
     const text = ocrText.value.trim();

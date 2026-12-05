@@ -46,6 +46,9 @@
       <button type="button" role="menuitem" data-menu-section="display" aria-expanded="false">显示模式<span>›</span></button>
       <div data-menu-group="display" hidden><button type="button" role="menuitemradio" data-display="window">窗口</button><button type="button" role="menuitemradio" data-display="fullscreen">全屏</button></div>
       <button type="button" role="menuitem" data-menu-action="shortcuts">键位与快捷键<span>›</span></button>
+      <button type="button" role="menuitem" data-menu-action="keymap-poster">✨ 生成键位名片<span>海报</span></button>
+      <button type="button" role="menuitem" data-menu-action="keymap-export">导出键位包<span>.json</span></button>
+      <button type="button" role="menuitem" data-menu-action="keymap-import">导入键位包<span>应用</span></button>
       <button type="button" role="menuitem" data-menu-section="layout" aria-expanded="false">布局<span>›</span></button>
       <div data-menu-group="layout" hidden><button id="panel-compact" type="button" role="menuitemcheckbox" aria-checked="false">只显示已绑定的键</button><hr><button type="button" role="menuitemradio" data-layout="actions">动作面板</button><button type="button" role="menuitemradio" data-layout="apps">应用启动台</button><button type="button" role="menuitemradio" data-layout="toolbox">工具箱</button></div>
       <button type="button" role="menuitem" data-menu-section="appearance" aria-expanded="false">外观<span>›</span></button>
@@ -102,6 +105,7 @@
       <div class="ocr-actions">
         <button type="button" class="quiet" id="ocr-original">查看原图</button>
         <button type="button" class="quiet" id="ocr-merge">合并换行</button>
+        <button type="button" class="quiet" id="ocr-extract-table">提取表格</button>
         <button type="button" class="quiet" id="ocr-shelf">加入任务匣</button>
         <button type="button" class="primary" id="ocr-copy">复制文字</button>
       </div>
@@ -189,9 +193,14 @@
         </div>
         <div class="binding-recipes-view" id="binding-recipes-view" hidden><div id="binding-recipe-list"></div><button id="binding-recipe-settings" type="button">编辑组合动作</button><p class="binding-section-title">执行最近的适用内容。翻译步骤仅在执行时发送。</p></div>
         <div class="binding-url-view" id="binding-url-row" hidden>
-          <label for="binding-url-input">网页地址</label>
-          <input id="binding-url-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com">
-          <p class="binding-section-title">支持 http / https 地址</p>
+          <label for="binding-url-input">网页地址（支持动态参数 Quicklinks）</label>
+          <input id="binding-url-input" type="text" autocomplete="off" spellcheck="false" placeholder="https://github.com/search?q={clipboard}">
+          <div class="quicklink-chips" id="quicklink-chips" aria-label="插入动态变量">
+            <button type="button" class="quicklink-chip" data-quicklink-var="{clipboard}">+ {clipboard}</button>
+            <button type="button" class="quicklink-chip" data-quicklink-var="{selection}">+ {selection}</button>
+            <button type="button" class="quicklink-chip" data-quicklink-var="{query}">+ {query}</button>
+          </div>
+          <p class="binding-section-title">支持 http / https，触发时自动用剪贴板或选区安全替换变量</p>
           <button type="button" id="binding-url-save">绑定网页</button>
         </div>
         <footer class="binding-foot">
@@ -202,6 +211,29 @@
     </div>
 
     <div id="update-dialog" class="update-dialog" role="dialog" aria-modal="true" aria-labelledby="update-title" hidden><div class="update-card"><header><b id="update-title">软件更新</b><button id="update-close" type="button" aria-label="关闭更新面板">×</button></header><p id="update-version"></p><p id="update-message" role="status"></p><progress id="update-progress" max="100" value="0" hidden aria-label="下载进度"></progress><button id="update-calendar" type="button" hidden>打开日历</button><button id="update-action" type="button">检查更新</button></div></div>
+    <dialog id="quicklink-dialog" class="update-card" aria-labelledby="quicklink-title">
+      <form id="quicklink-form">
+        <header><label id="quicklink-title" for="quicklink-query">查询词</label><button id="quicklink-cancel" type="button" aria-label="取消">×</button></header>
+        <input id="quicklink-query" type="text" maxlength="2000" required autofocus>
+        <footer><button type="submit" class="primary">打开网页</button></footer>
+      </form>
+    </dialog>
+    <div id="poster-dialog" class="poster-dialog" role="dialog" aria-modal="true" aria-labelledby="poster-title" hidden>
+      <div class="poster-card" data-glass>
+        <header class="poster-head">
+          <div>
+            <b id="poster-title">我的 38 键随序桌搭海报</b>
+            <small id="poster-subtitle">高清 2× 名片预览，配色实时跟随当前主题</small>
+          </div>
+          <button id="poster-close" class="binding-icon-button" type="button" aria-label="关闭键位名片"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </header>
+        <div class="poster-stage"><canvas id="poster-canvas" width="1280" height="720"></canvas></div>
+        <footer class="poster-foot">
+          <button id="poster-save" class="quiet" type="button">保存 PNG</button>
+          <button id="poster-copy" class="primary" type="button">复制高清海报</button>
+        </footer>
+      </div>
+    </div>
     <aside id="panel-guide" class="panel-guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
       <div class="guide-card" data-glass>
         <header class="guide-head">

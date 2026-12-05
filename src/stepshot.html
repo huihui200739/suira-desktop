@@ -1,0 +1,54 @@
+<!doctype html>
+<html data-theme="mist" lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>随序 · StepShot 步骤捕手</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="ui-motion.css">
+  <link rel="stylesheet" href="stepshot.css">
+</head>
+<body>
+  <main class="ss-shell" id="ss-shell" data-state="idle">
+    <header class="ss-head">
+      <div class="ss-title-wrap">
+        <span class="ss-dot" id="ss-dot" aria-hidden="true"></span>
+        <div>
+          <h1>StepShot · 步骤捕手</h1>
+          <small id="ss-subtitle" role="status">点击「开始捕手」后正常操作鼠标，左键操作会截取当前屏幕并加上步骤序号</small>
+        </div>
+      </div>
+      <div class="ss-counter" id="ss-counter">已捕获 <b>0</b> 步</div>
+    </header>
+
+    <section class="ss-toolbar" aria-label="录制控制">
+      <input id="ss-doc-title" class="ss-doc-title" type="text" maxlength="120" value="操作步骤指南" placeholder="输入 SOP 教程标题" aria-label="教程标题">
+      <div class="ss-controls">
+        <button id="ss-start" class="ss-btn ss-primary" type="button">开始捕手</button>
+        <button id="ss-stop" class="ss-btn ss-danger" type="button" disabled>停止录制</button>
+        <button id="ss-clear" class="ss-btn" type="button" disabled>清空</button>
+      </div>
+    </section>
+
+    <section class="ss-list-wrap" aria-label="捕获的步骤列表">
+      <div id="ss-empty" class="ss-empty">
+        <b>把点击操作整理成图文教程</b>
+        <p>开始后窗口会自动置顶并自动忽略自身点击。录完可编辑每步文字、删除误点或调换顺序，一键成片。</p>
+      </div>
+      <ol id="ss-list" class="ss-list" hidden></ol>
+    </section>
+
+    <footer class="ss-foot">
+      <span id="ss-toast" class="ss-toast" role="status" aria-live="polite"></span>
+      <div class="ss-export-actions">
+        <button id="ss-copy-long" class="ss-btn" type="button" disabled>复制步骤长图</button>
+        <button id="ss-save-long" class="ss-btn" type="button" disabled>保存步骤长图</button>
+        <button id="ss-export-md" class="ss-btn" type="button" disabled>导出 Markdown</button>
+        <button id="ss-open-md" class="ss-btn ss-primary" type="button" disabled>打开到 Markdown 工作区</button>
+      </div>
+    </footer>
+  </main>
+  <script src="stepshot.js"></script>
+</body>
+</html>
