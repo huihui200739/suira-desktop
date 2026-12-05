@@ -42,16 +42,6 @@ button { color: inherit; }
   pointer-events: none;
 }
 
-.shade {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background:var(--overlay-shade-surface);
-}
-
-#capture-root.has-selection .shade { background: transparent; }
-
 /* 选区外压暗（4 块矩形）：拖动时只重绘边缘条带，避免 100vmax 阴影整屏重绘 */
 .dim {
   position: absolute;
@@ -62,7 +52,7 @@ button { color: inherit; }
   contain: layout style;
 }
 
-#capture-root.has-selection .dim { display: block; }
+#capture-root.is-dimming .dim { display: block; }
 
 /* 选区框线保持 1px：需要在任意明暗的画面内容上保持可辨 */
 .selection {
@@ -719,7 +709,6 @@ button { color: inherit; }
   pointer-events: none;
   border: 2px solid var(--overlay-snap-edge);
   border-radius: 4px;
-  background: var(--overlay-snap-fill);
   box-shadow: var(--overlay-snap-shadow);
   transition: left var(--dur-instant) var(--ease-out), top var(--dur-instant) var(--ease-out), width var(--dur-instant) var(--ease-out), height var(--dur-instant) var(--ease-out);
 }

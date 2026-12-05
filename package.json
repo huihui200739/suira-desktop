@@ -41,6 +41,7 @@
     "verify:electron": "node tools/electron-real-check.js",
     "verify:ipc": "node tools/electron-verify.js",
     "verify:capture": "node tools/electron-capture-check.js",
+    "verify:capture-preview": "node tools/electron-capture-preview-check.js",
     "verify:latency": "node tools/latency-live-check.js --idle --panel-only",
     "audit:batch3": "node tools/fuyin-modules.js",
     "dist": "electron-builder --win nsis --publish never",

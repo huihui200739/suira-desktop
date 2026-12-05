@@ -123,6 +123,7 @@ const state = {
   // 选区状态机：拖动中（selecting=true）只显示提示条，松开形成有效选区后才显示工具栏
   selecting: false,
   selectionReady: false,
+  selectionSnapped: false,
   // 智能窗口 / 控件边缘吸附
   snapRects: [],
   snapStack: [],
@@ -250,7 +251,7 @@ function renderSelection() {
   if (!hasSelection()) {
     setHidden(selectionEl, true);
     setHidden(toolDock, true);
-    setRootClass('has-selection', false);
+    setRootClass('is-dimming', false);
     // 回到「拖动中 / 还没框选」：只留顶部提示条
     setHintHidden(false);
     return;
@@ -262,7 +263,8 @@ function renderSelection() {
   if (lastSelectionBox.y !== s.y) { selectionEl.style.top = `${s.y}px`; lastSelectionBox.y = s.y; }
   if (lastSelectionBox.w !== s.w) { selectionEl.style.width = `${s.w}px`; lastSelectionBox.w = s.w; }
   if (lastSelectionBox.h !== s.h) { selectionEl.style.height = `${s.h}px`; lastSelectionBox.h = s.h; }
-  renderDimming(s);
+  const dim = !editorMode && !state.selectionSnapped;
+  if (dim) renderDimming(s);
   const physicalW = Math.max(1, Math.round(s.w * state.scaleX));
   const physicalH = Math.max(1, Math.round(s.h * state.scaleY));
   let sizeText = `${physicalW} × ${physicalH}`;
@@ -271,7 +273,7 @@ function renderSelection() {
     sizeText = `美化 · ${layout.width} × ${layout.height}`;
   }
   if (lastSizeText !== sizeText) { sizeBadge.textContent = sizeText; lastSizeText = sizeText; }
-  setRootClass('has-selection', true);
+  setRootClass('is-dimming', dim);
   // 任务 A：只有「松开鼠标形成有效选区」后（selectionReady）才出现编辑工具栏
   const showDock = state.selectionReady && !state.selecting;
   setHintHidden(showDock);
@@ -521,6 +523,7 @@ function selectWholeScreen() {
   hideSnapPreview();
   state.selecting = false;
   state.selectionReady = true;
+  state.selectionSnapped = false;
   state.selection = { x: 0, y: 0, w: metrics.width, h: metrics.height };
   if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; }
   renderSelection();
@@ -1989,6 +1992,7 @@ function beginDrag(event) {
   state.selecting = true;
   invalidatePrivacyBlur();
   state.selectionReady = false;
+  state.selectionSnapped = false;
   state.selection = null;
   if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; }
   renderSelection();
@@ -2350,6 +2354,7 @@ function setupEvents() {
       if (!wasDragged && dragDist < 4 && snapCandidate && snapCandidate.w >= 4 && snapCandidate.h >= 4) {
         invalidatePrivacyBlur();
         state.selection = normalizeSelection(snapCandidate);
+        state.selectionSnapped = true;
       }
       if (state.selection && state.selection.w >= 4 && state.selection.h >= 4) {
         // 先框选、松开后才出现编辑工具栏
@@ -2888,6 +2893,7 @@ function resetOverlay() {
   state.selecting = false;
   state.selectionReady = false;
   state.snapRects = [];
+  state.selectionSnapped = false;
   state.snapStack = [];
   state.snapDepth = 0;
   state.snapTarget = null;
@@ -2945,7 +2951,7 @@ function resetOverlay() {
   setHidden(textEditor, true);
   setHidden(colorPopover, true);
   setHidden(loadingState, false);
-  setRootClass('has-selection', false);
+  setRootClass('is-dimming', false);
   hint.classList.remove('is-hidden');
   if (hintBrand) hintBrand.textContent = DEFAULT_HINT_BRAND;
   sizeBadge.textContent = '0 × 0';

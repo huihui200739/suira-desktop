@@ -322,6 +322,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     const handlers = {};
     const listeners = {};
     const sent = [];
+    const shapes = [];
     const executed = [];
     const fakeWin = {
       isDestroyed: () => false,
@@ -332,6 +333,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
       setAlwaysOnTop: () => {},
       setMenuBarVisibility: () => {},
       setBounds: () => {},
+      setShape: (shape) => shapes.push(shape),
       on: () => {},
       loadFile: () => Promise.resolve(),
       webContents: { send: (ch, data) => sent.push([ch, data]) }
@@ -350,18 +352,26 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     });
     ctrl.registerIpc();
     const shown = await ctrl.show({
-      title: '截图已复制',
+      preview: { src: 'data:image/png;base64,example', width: 40, height: 800 },
       durationMs: 1200,
       actions: [{ id: 'pin', label: '贴图', primary: true }],
       context: { itemId: 'item-1' }
     });
     assert.equal(shown.ok, true);
+    assert.deepEqual(sent.at(-1)[1].preview, {
+      src: 'data:image/png;base64,example', width: 10, height: 190, compact: true
+    });
+    const imageBounds = { x: 198, y: 36, width: 10, height: 190 };
+    if (process.platform === 'win32') assert.deepEqual(shapes.at(-1), [imageBounds]);
     // Disallowed action must be rejected without consuming the toast token
     const bad = await handlers['toast:action']({}, { id: shown.id, actionId: 'ocr' });
     assert.equal(bad.ok, false);
     assert.equal(executed.length, 0);
     // Hover pause keeps token alive, valid action succeeds and consumes token
     listeners['toast:hover']({}, { id: shown.id, hovering: true });
+    if (process.platform === 'win32') assert.deepEqual(shapes.at(-1), [
+      imageBounds, { x: 0, y: 0, width: 208, height: 36 }
+    ]);
     const ok = await handlers['toast:action']({}, { id: shown.id, actionId: 'pin' });
     assert.equal(ok.ok, true);
     assert.deepEqual(executed, [['pin', { itemId: 'item-1' }]]);

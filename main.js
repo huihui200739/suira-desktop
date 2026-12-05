@@ -2639,6 +2639,7 @@ function hideOverlayWindow(options = {}) {
 async function beginScreenCapture(source = 'panel', options = {}) {
   if (longCapture||longCaptureStarting) return {ok:false,error:'请先完成或取消当前长截图'};
   if (captureBusy) return { ok: true };
+  desktopToast.hide();
   // 入口意图：从 38 键面板按 O 进来，框完直接进识别；按 P 进来直接钉图。
   // 意图随 payload 交给覆盖层，覆盖层据此预选工具或自动完成。
   const intent = ['ocr', 'translate', 'ocr-return', 'document-image', 'document-text', 'pin', 'copy', 'save', 'shelf','long'].includes(options?.intent) ? options.intent : 'copy';
@@ -2784,6 +2785,37 @@ async function saveDataUrlImage(dataUrl, prefix = 'capture') {
   return { image, filePath };
 }
 
+async function saveCaptureFile(filePath) {
+  // 隐藏的主窗口不能作为模态对话框的父窗口。
+  const parent = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null;
+  const result = await dialog.showSaveDialog(parent, {
+    title: '保存截图',
+    defaultPath: path.join(app.getPath('pictures'), `随序截图-${Date.now()}.png`),
+    filters: [{ name: 'PNG 图片', extensions: ['png'] }]
+  });
+  if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+  if (path.extname(result.filePath).toLowerCase() !== '.png') return { ok: false, error: '请选择 PNG 格式保存截图' };
+  if (await imageEditor.isOriginalDestination(filePath, result.filePath)) return { ok: false, error: '请选择其他保存位置，原截图会保留' };
+  await fsp.copyFile(filePath, result.filePath);
+  return { ok: true, savedFilePath: result.filePath };
+}
+
+function showCapturePreview(image, itemId) {
+  const { width, height } = image.getSize();
+  const scale = Math.min(1, 560 / width, 380 / height);
+  const thumbnail = scale === 1 ? image : image.resize({
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+    quality: 'good'
+  });
+  desktopToast.show({
+    preview: { src: thumbnail.toDataURL(), width, height },
+    actions: [{ id: 'pin' }, { id: 'save' }, { id: 'edit' }],
+    durationMs: 5500,
+    context: { itemId }
+  }).catch(() => {});
+}
+
 async function completeCapture(dataUrl, action, session) {
   const { image, filePath: writtenPath } = await saveDataUrlImage(dataUrl);
   const item = await addImageToStore(image, { type: 'screenshot', acquisitionMethod: 'screen-capture', confidence: 'certain' }, '屏幕截图', writtenPath);
@@ -2792,16 +2824,9 @@ async function completeCapture(dataUrl, action, session) {
   if (action === 'copy') {
     await writeClipboardImage(image);
   } else if (action === 'save') {
-    // 截图时主窗口通常是隐藏的：不能拿隐藏窗口当模态父窗口，否则对话框可能不出现。
-    const parent = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null;
-    const result = await dialog.showSaveDialog(parent, {
-      title: '保存截图',
-      defaultPath: path.join(app.getPath('pictures'), `随序截图-${Date.now()}.png`),
-      filters: [{ name: 'PNG 图片', extensions: ['png'] }]
-    });
-    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
-    await fsp.copyFile(filePath, result.filePath);
-    savedFilePath = result.filePath;
+    const result = await saveCaptureFile(filePath);
+    if (!result.ok) return result;
+    savedFilePath = result.savedFilePath;
   } else if (action === 'pin') {
     createPinWindow(pathToFileURL(filePath).href, image.getSize());
   } else if (action === 'shelf') {
@@ -2828,10 +2853,10 @@ async function completeCapture(dataUrl, action, session) {
   }
   if (session === capturePayload) hideOverlayWindow();
   broadcast('content:changed', { itemId: item?.id || '' });
-  if (mainWindow && !mainWindow.isDestroyed()) {
+  if (!documentCapture && (action === 'copy' || action === 'save')) {
+    showCapturePreview(image, item.id);
+  } else if (mainWindow && !mainWindow.isDestroyed()) {
     const messages = {
-      copy: '截图已复制，并保存到内容库',
-      save: '截图已保存，并保存到内容库',
       pin: '截图已钉在桌面',
       shelf: '截图已加入任务匣'
     };
@@ -3217,7 +3242,7 @@ async function finishLongCapture() {
     longCapture=null;
     for(const target of [session.outline,session.preview,session.win])if(target&&!target.isDestroyed())target.destroy();
     releaseLongCaptureEscape();mainWasVisible=false;
-    toastToUser('长截图已复制');
+    showCapturePreview(image, item.id);
     return {ok:true,item,copied:true};
   }catch(error){
     session.finishing=false;session.controller.stage='paused';
@@ -3620,44 +3645,15 @@ const togglePinnedVisibility = pins.toggleVisibility;
 const desktopToast = createToastWindowController({
   windowIpc,
   screen,
-  prepareFloatingSurface,
   onAction: async (actionId, ctx) => {
     const itemId = String(ctx?.itemId || '');
     if (!itemId) return { ok: false, error: '内容已不存在' };
     if (actionId === 'pin') return actions.execute(itemId, 'image.pin');
     if (actionId === 'edit') return openImageEditor({ itemId });
-    if (actionId === 'ocr') {
-      const res = await actions.execute(itemId, 'ocr.local');
-      if (res?.ok && res.output?.text) {
-        await writeClipboardText(res.output.text);
-        desktopToast.show({
-          title: `已识别并复制 ${res.output.text.length} 字`,
-          subtitle: res.output.text.replace(/\s+/g, ' ').slice(0, 48),
-          type: 'copied',
-          actions: [
-            { id: 'translate', label: '翻译', primary: true },
-            { id: 'shelf', label: '加入任务匣' }
-          ],
-          context: { itemId: res.output.id }
-        }).catch(() => {});
-      } else if (res?.ok) {
-        desktopToast.show({
-          title: '未在截图中识别到文字',
-          type: 'info',
-          durationMs: 2800
-        }).catch(() => {});
-      }
-      return res;
-    }
-    if (actionId === 'translate') {
+    if (actionId === 'save') {
       const item = store?.getItem(itemId);
-      if (item?.text) return openTextTools('translate', item.text);
-      return { ok: false, error: '没有可翻译的文字' };
-    }
-    if (actionId === 'shelf') return actions.execute(itemId, 'output.shelf');
-    if (actionId === 'reveal' && ctx?.filePath) {
-      shell.showItemInFolder(ctx.filePath);
-      return { ok: true };
+      if (item?.kind !== 'image' || !item.filePath) return { ok: false, error: '原截图不存在或已被清理' };
+      return saveCaptureFile(item.filePath);
     }
     return { ok: false, error: '不支持的快捷动作' };
   }
@@ -4235,23 +4231,6 @@ function registerIpc() {
       }
       if (result.ok && payload?.action === 'ocr' && session === capturePayload && session?.intent === 'ocr-return') {
         hideOverlayWindow({ textToolInput: require('./src/text-spacing').compactCapture(result.output?.text || '') });
-      }
-      const act = payload?.action || 'copy';
-      if (result.ok && !documentCapture && (act === 'copy' || act === 'save') && result.item?.id) {
-        const revealPath = act === 'save' ? (result.savedFilePath || '') : '';
-        desktopToast.show({
-          title: act === 'save' ? '截图已保存' : '截图已复制到剪贴板',
-          subtitle: revealPath ? path.basename(revealPath) : '可一键贴图、美化编辑或提取文字',
-          type: 'copied',
-          thumbnail: result.item.thumbnail || '',
-          durationMs: 5500,
-          actions: [
-            { id: 'pin', label: '贴图', primary: true },
-            { id: 'edit', label: '美化 / 编辑' },
-            act === 'save' && revealPath ? { id: 'reveal', label: '打开位置' } : { id: 'ocr', label: '提取文字' }
-          ],
-          context: { itemId: result.item.id, filePath: revealPath }
-        }).catch(() => {});
       }
       return result;
     } catch (error) {
