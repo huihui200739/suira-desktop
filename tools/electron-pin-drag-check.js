@@ -8,9 +8,11 @@ const { spawn } = require('node:child_process');
 const { setTimeout: wait } = require('node:timers/promises');
 const { connect } = require('./runtime-client');
 
-// --native-mouse uses the interactive desktop; the default sends window-local input for CI.
+// Use desktop input on the dedicated Windows release runner and for explicit local tests.
+// Local npm test otherwise sends window-local input without moving the user's mouse.
 const root = path.resolve(__dirname, '..');
-const nativeMouse = process.argv.includes('--native-mouse');
+const nativeMouse = process.argv.includes('--native-mouse') ||
+  (process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true');
 const forcedDpi = process.env.SUIRA_TEST_DPI || (nativeMouse ? '' : '1');
 const waitFor = async (probe, message) => {
   for (let i = 0; i < 80; i++) {
