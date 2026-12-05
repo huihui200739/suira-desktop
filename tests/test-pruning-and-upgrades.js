@@ -323,6 +323,33 @@ function httpRequest(url) {
     await session.stop();
   });
 
+  await test('长截图关闭时立即销毁滚轮；在途的窗口校验不能补发脉冲', async () => {
+    const { AutoWheelScroller } = require('../lib/wheel-scroller');
+    let release, checked;
+    const pending = new Promise(resolve => { release = resolve; });
+    const entered = new Promise(resolve => { checked = resolve; });
+    let sent = 0;
+    const scroller = new AutoWheelScroller({
+      canSendPulse: () => { checked(); return pending; },
+      sendPulse: () => { sent++; return true; }
+    });
+    scroller.start();
+    const tick = scroller._tick(scroller.generation);
+    await entered;
+    scroller.dispose();
+    assert.equal(scroller.running, false);
+    assert.equal(scroller.timer, null);
+    release(true);
+    await tick;
+    assert.equal(sent, 0);
+
+    const blocked = new AutoWheelScroller({ canSendPulse: async () => false, sendPulse: () => { sent++; } });
+    blocked.start();
+    await blocked._tick(blocked.generation);
+    assert.equal(blocked.running, false);
+    assert.equal(sent, 0);
+  });
+
   await test('长截图控制条与 IPC 已接入 longCapture:toggleAutoScroll', () => {
     const html = fs.readFileSync(path.join(ROOT, 'src', 'long-capture.html'), 'utf8');
     const js = fs.readFileSync(path.join(ROOT, 'src', 'long-capture.js'), 'utf8');

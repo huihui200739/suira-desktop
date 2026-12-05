@@ -3127,9 +3127,14 @@ async function startLongCapture(selection,fromPicker=false) {
       onPreview:()=>sendLongPreview(session)});
     session.scroller=new AutoWheelScroller({
       point:probePoint,intervalMs:280,wheelDelta:-240,maxStallPulses:4,maxFrames:60,
+      canSendPulse:async()=>{
+        if(longCapture!==session||session.canceled||session.finishing||win.isDestroyed()||session.controller.paused||session.controller.stopped)return false;
+        return sameLongCaptureSource(target,await foregroundProbe.queryAt(probePoint));
+      },
       onStateChange:(active,reason)=>{
         if(!session.controller||session.canceled||session.finishing)return;
         if(active)session.controller.setAutoScrolling(true);
+        else if(reason==='source-changed')session.controller.pause('选区窗口已切换，已停止自动滚动。回到原窗口后点击继续。','blocked');
         else if(reason==='inject-failed')session.controller.setAutoScrolling(false,'目标窗口未响应自动滚轮，可手动滚轮继续拼接');
         else if(!['bottom','limit','disposed','session','session-stopped'].includes(reason))session.controller.setAutoScrolling(false);
       },
