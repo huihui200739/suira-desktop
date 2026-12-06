@@ -3,8 +3,10 @@
   const api = window.toastApi;
   const host = document.getElementById('toast-host');
   const preview = document.getElementById('capture-preview');
+  const stage = document.getElementById('capture-preview-stage');
+  const frame = document.getElementById('capture-preview-frame');
   const image = document.getElementById('capture-preview-image');
-  if (!api || !host || !window.SuiraActionToast) return;
+  if (!api || !host || !preview || !stage || !frame || !image || !window.SuiraActionToast) return;
   let activeId = '';
 
   const controller = window.SuiraActionToast.mount(host, {
@@ -26,7 +28,8 @@
     if (activeId) api.setHover(activeId, hovering);
   }
 
-  image.addEventListener('pointerenter', () => setPreviewHover(true));
+  frame.addEventListener('pointerenter', () => setPreviewHover(true));
+  stage.addEventListener('pointerleave', () => setPreviewHover(false));
   preview.addEventListener('pointerleave', () => setPreviewHover(false));
   preview.addEventListener('click', (event) => {
     const action = event.target.closest('button')?.dataset.action;
@@ -47,13 +50,16 @@
     activeId = String(payload.id || '');
     if (payload.preview) {
       controller.hide(false);
-      const { src, width, height, compact } = payload.preview;
+      const { src, width, height, compact, inset = 14 } = payload.preview;
+      preview.style.setProperty('--preview-inset', `${inset}px`);
+      frame.style.width = `${width}px`;
+      frame.style.height = `${height}px`;
       image.width = width;
       image.height = height;
       image.src = src;
       preview.classList.toggle('is-compact', compact);
       preview.hidden = false;
-      if (image.matches(':hover')) setPreviewHover(true);
+      if (frame.matches(':hover')) setPreviewHover(true);
       return;
     }
     const idForToast = activeId;

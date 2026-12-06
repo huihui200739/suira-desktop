@@ -50,11 +50,13 @@ button { color: inherit; }
   pointer-events: none;
   background:var(--overlay-dim-surface);
   contain: layout style;
+  transition: background var(--dur-quick) var(--ease-out);
 }
 
 #capture-root.is-dimming .dim { display: block; }
+#capture-root.is-dimming.is-soft-dim .dim { background: var(--overlay-dim-soft-surface); }
 
-/* 选区框线保持 1px：需要在任意明暗的画面内容上保持可辨 */
+/* 选区框线：高对比双层蓝框，在纯白与纯黑画面上均清晰可辨 */
 .selection {
   position: absolute;
   z-index: 5;
@@ -82,10 +84,10 @@ button { color: inherit; }
   position: absolute;
   width: 10px;
   height: 10px;
-  border: 1.5px solid var(--accent-deep, var(--accent));
+  border: var(--overlay-handle-border);
   border-radius: 999px;
-  background: var(--paper-raised);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--slate-12) 26%, transparent), 0 0 0 1px color-mix(in srgb, var(--paper-raised) 80%, transparent);
+  background: var(--overlay-handle-fill);
+  box-shadow: var(--overlay-handle-shadow);
   z-index: 3;
   pointer-events: auto;
   transition: scale var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);

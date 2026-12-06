@@ -10,63 +10,305 @@ html, body {
   user-select: none;
 }
 
-#capture-preview { position: absolute; inset: 0; }
-#capture-preview-image {
+#capture-preview {
+  --preview-inset: 14px;
   position: absolute;
-  right: 0;
-  bottom: 0;
-  display: block;
-  object-fit: contain;
+  inset: 0;
+  padding: var(--preview-inset);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
 }
+
+.capture-preview-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  animation: preview-enter 200ms var(--ease-out) both;
+}
+
+@keyframes preview-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.972);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.capture-preview-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--capture-preview-surface);
+  box-shadow: var(--capture-preview-shadow);
+  transition: box-shadow 200ms var(--ease-out), transform 220ms var(--ease-out);
+}
+#capture-preview.is-hovered .capture-preview-frame,
+#capture-preview:focus-within .capture-preview-frame {
+  box-shadow: var(--capture-preview-shadow-hover);
+}
+.capture-preview-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--capture-preview-rim);
+  pointer-events: none;
+  z-index: 2;
+}
+
+#capture-preview-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 240ms var(--ease-out);
+  will-change: transform;
+}
+#capture-preview.is-hovered #capture-preview-image,
+#capture-preview:focus-within #capture-preview-image {
+  transform: scale(1.018);
+}
+
+.capture-preview-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--capture-preview-scrim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease-out);
+}
+#capture-preview.is-hovered .capture-preview-scrim,
+#capture-preview:focus-within .capture-preview-scrim {
+  opacity: 1;
+}
+
 .capture-preview-actions {
   position: absolute;
   inset: 0;
+  z-index: 3;
   visibility: hidden;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 160ms var(--ease-out), visibility 0s linear 160ms;
 }
 #capture-preview.is-hovered .capture-preview-actions,
-#capture-preview:focus-within .capture-preview-actions { visibility: visible; }
+#capture-preview:focus-within .capture-preview-actions {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 160ms var(--ease-out), visibility 0s;
+}
+
 .capture-preview-actions button {
-  position: absolute;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  top: 6px;
-  width: 28px;
-  height: 28px;
   padding: 0;
-  border: 1px solid var(--floating-edge);
-  border-radius: 7px;
-  background: var(--paper-raised);
-  color: var(--ink);
-  box-shadow: var(--shadow-lift);
-  font: 600 12px/1 var(--font-ui);
+  border: 1px solid var(--capture-preview-btn-edge);
+  background: var(--capture-preview-btn-bg);
+  color: var(--capture-preview-btn-ink);
+  backdrop-filter: blur(14px) saturate(1.45);
+  box-shadow: var(--capture-preview-btn-shadow);
+  font: 500 12px/1 var(--font-ui);
+  letter-spacing: 0.01em;
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
+  transition:
+    background 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
 }
-.capture-preview-actions button:hover { background: var(--control-selected); }
-.capture-preview-actions button:focus-visible { outline: 2px solid var(--accent-9); outline-offset: -2px; }
+.capture-preview-actions button:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
+}
+
 .capture-preview-actions svg {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
   pointer-events: none;
+  flex-shrink: 0;
 }
-.capture-preview-actions [data-action="close"] { left: 6px; }
-.capture-preview-actions [data-action="pin"] { right: 40px; }
-.capture-preview-actions [data-action="save"] { right: 6px; }
-.capture-preview-actions [data-action="edit"] {
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  width: auto;
-  height: 30px;
-  padding-inline: 12px;
+
+.capture-preview-actions .preview-close-btn {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
 }
-.is-compact .capture-preview-actions { inset: 0 0 auto auto; width: 208px; height: 36px; }
-.is-compact .capture-preview-actions [data-action="edit"] { left: 45%; }
+.capture-preview-actions .preview-close-btn:hover {
+  background: var(--capture-preview-close-hover);
+  border-color: var(--capture-preview-btn-edge-hover);
+  transform: scale(1.06);
+}
+.capture-preview-actions .preview-close-btn:active {
+  transform: scale(0.94);
+}
+
+.capture-preview-actions .preview-top-group {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--capture-preview-btn-edge);
+  background: var(--capture-preview-btn-bg);
+  backdrop-filter: blur(14px) saturate(1.45);
+  box-shadow: var(--capture-preview-btn-shadow);
+  pointer-events: auto;
+}
+.capture-preview-actions .preview-top-group .preview-icon-btn {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.capture-preview-actions .preview-top-group .preview-icon-btn:hover {
+  background: var(--capture-preview-btn-hover);
+  transform: scale(1.06);
+}
+.capture-preview-actions .preview-top-group .preview-icon-btn:active {
+  transform: scale(0.93);
+}
+.capture-preview-actions .preview-group-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--capture-preview-btn-divider);
+  pointer-events: none;
+}
+
+.capture-preview-actions .preview-edit-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  height: 31px;
+  padding: 0 15px 0 12px;
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--capture-preview-pill-bg);
+  box-shadow: var(--capture-preview-pill-shadow);
+}
+.capture-preview-actions .preview-edit-pill svg {
+  width: 13px;
+  height: 13px;
+}
+.capture-preview-actions .preview-edit-pill:hover {
+  background: var(--capture-preview-pill-hover);
+  border-color: var(--capture-preview-btn-edge-hover);
+  transform: translateX(-50%) translateY(-1px) scale(1.025);
+}
+.capture-preview-actions .preview-edit-pill:active {
+  transform: translateX(-50%) scale(0.96);
+}
+
+/* 极细长 / 极窄截图：操作条以统一悬浮磨砂药丸置于缩略图上方 */
+#capture-preview.is-compact .capture-preview-stage {
+  padding-top: 46px;
+  min-width: 226px;
+}
+#capture-preview.is-compact .capture-preview-frame {
+  border-radius: 8px;
+}
+#capture-preview.is-compact.is-hovered .capture-preview-actions,
+#capture-preview.is-compact:focus-within .capture-preview-actions {
+  pointer-events: auto;
+}
+#capture-preview.is-compact .capture-preview-actions {
+  inset: 0 0 auto auto;
+  width: 226px;
+  height: 38px;
+  padding: 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--capture-preview-btn-edge);
+  background: var(--capture-preview-pill-bg);
+  backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: var(--capture-preview-pill-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#capture-preview.is-compact .preview-close-btn,
+#capture-preview.is-compact .preview-top-group,
+#capture-preview.is-compact .preview-edit-pill {
+  position: static;
+  transform: none;
+}
+#capture-preview.is-compact .preview-close-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+#capture-preview.is-compact .preview-close-btn:hover {
+  background: var(--capture-preview-close-hover);
+}
+#capture-preview.is-compact .preview-edit-pill {
+  order: 2;
+  flex: 1 1 auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+#capture-preview.is-compact .preview-edit-pill:hover {
+  background: var(--capture-preview-pill-hover);
+  transform: none;
+}
+#capture-preview.is-compact .preview-edit-pill:active {
+  transform: scale(0.96);
+}
+#capture-preview.is-compact .preview-top-group {
+  order: 3;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  gap: 2px;
+}
+#capture-preview.is-compact .preview-top-group .preview-icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-preview-stage { animation: none; }
+  .capture-preview-frame,
+  #capture-preview-image,
+  .capture-preview-scrim,
+  .capture-preview-actions,
+  .capture-preview-actions button {
+    transition: none;
+  }
+  #capture-preview.is-hovered #capture-preview-image,
+  #capture-preview:focus-within #capture-preview-image {
+    transform: none;
+  }
+}
 }

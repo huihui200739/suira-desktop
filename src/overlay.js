@@ -251,7 +251,10 @@ function renderSelection() {
   if (!hasSelection()) {
     setHidden(selectionEl, true);
     setHidden(toolDock, true);
-    setRootClass('is-dimming', false);
+    if (!state.snapTarget || editorMode || state.drawing) {
+      setRootClass('is-dimming', false);
+      setRootClass('is-soft-dim', false);
+    }
     // 回到「拖动中 / 还没框选」：只留顶部提示条
     setHintHidden(false);
     return;
@@ -263,7 +266,8 @@ function renderSelection() {
   if (lastSelectionBox.y !== s.y) { selectionEl.style.top = `${s.y}px`; lastSelectionBox.y = s.y; }
   if (lastSelectionBox.w !== s.w) { selectionEl.style.width = `${s.w}px`; lastSelectionBox.w = s.w; }
   if (lastSelectionBox.h !== s.h) { selectionEl.style.height = `${s.h}px`; lastSelectionBox.h = s.h; }
-  const dim = !editorMode && !state.selectionSnapped;
+  const dim = !editorMode;
+  const softDim = dim && Boolean(state.selectionSnapped);
   if (dim) renderDimming(s);
   const physicalW = Math.max(1, Math.round(s.w * state.scaleX));
   const physicalH = Math.max(1, Math.round(s.h * state.scaleY));
@@ -274,6 +278,7 @@ function renderSelection() {
   }
   if (lastSizeText !== sizeText) { sizeBadge.textContent = sizeText; lastSizeText = sizeText; }
   setRootClass('is-dimming', dim);
+  setRootClass('is-soft-dim', softDim);
   // 任务 A：只有「松开鼠标形成有效选区」后（selectionReady）才出现编辑工具栏
   const showDock = state.selectionReady && !state.selecting;
   setHintHidden(showDock);
@@ -297,12 +302,20 @@ function hideSnapPreview() {
   state.snapStack = [];
   state.snapDepth = 0;
   setHidden(snapPreview, true);
+  if (!hasSelection()) {
+    setRootClass('is-dimming', false);
+    setRootClass('is-soft-dim', false);
+  }
 }
 
 function renderSnapTarget() {
   const target = state.snapTarget;
   if (!target || editorMode || hasSelection() || state.drawing) {
     setHidden(snapPreview, true);
+    if (!hasSelection()) {
+      setRootClass('is-dimming', false);
+      setRootClass('is-soft-dim', false);
+    }
     return;
   }
   setHidden(snapPreview, false);
@@ -310,6 +323,9 @@ function renderSnapTarget() {
   if (lastSnapBox.y !== target.y) { snapPreview.style.top = `${target.y}px`; lastSnapBox.y = target.y; }
   if (lastSnapBox.w !== target.w) { snapPreview.style.width = `${target.w}px`; lastSnapBox.w = target.w; }
   if (lastSnapBox.h !== target.h) { snapPreview.style.height = `${target.h}px`; lastSnapBox.h = target.h; }
+  renderDimming(target);
+  setRootClass('is-dimming', true);
+  setRootClass('is-soft-dim', true);
   snapPreview.classList.toggle('is-top-edge', target.y < 36);
   const kindLabel = target.kind === 'control' ? '控件' : target.kind === 'window' ? '窗口' : '屏幕';
   const pw = Math.max(1, Math.round(target.w * state.scaleX));
@@ -2950,6 +2966,7 @@ function resetOverlay() {
   setHidden(colorPopover, true);
   setHidden(loadingState, false);
   setRootClass('is-dimming', false);
+  setRootClass('is-soft-dim', false);
   hint.classList.remove('is-hidden');
   if (hintBrand) hintBrand.textContent = DEFAULT_HINT_BRAND;
   sizeBadge.textContent = '0 × 0';

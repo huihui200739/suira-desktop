@@ -104,18 +104,35 @@ async function run() {
   }
 
   await capture(860, 520);
+  await wait(240);
   assert.equal(await preview.evaluate(`getComputedStyle(${button('edit')}).visibility`), 'hidden');
+  const frameBox = await preview.evaluate(`(() => {
+    const el = document.querySelector('#capture-preview-frame');
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, radius: parseFloat(s.borderRadius), shadow: s.boxShadow };
+  })()`);
+  assert.ok(frameBox.radius >= 12, 'preview frame must have rounded corners');
+  assert.ok(frameBox.shadow && frameBox.shadow !== 'none', 'preview frame must render soft elevation shadow');
   const idle = await screenshot('capture-preview-idle');
-  const pixel = (x, y) => [...idle.data.subarray((y * idle.width + x) * 4, (y * idle.width + x) * 4 + 4)];
-  assert.deepEqual(pixel(2, 2), [243, 212, 108, 255]);
-  assert.deepEqual(pixel(idle.width - 3, idle.height - 3), [23, 92, 83, 255]);
+  const dpr = idle.width / await preview.evaluate('window.innerWidth');
+  const pixel = (cssX, cssY) => {
+    const px = Math.round(cssX * dpr);
+    const py = Math.round(cssY * dpr);
+    return [...idle.data.subarray((py * idle.width + px) * 4, (py * idle.width + px) * 4 + 4)];
+  };
+  assert.deepEqual(pixel(frameBox.x + 12, frameBox.y + 12), [243, 212, 108, 255]);
+  assert.deepEqual(pixel(frameBox.right - 12, frameBox.bottom - 12), [23, 92, 83, 255]);
   await move("document.querySelector('#capture-preview-image')");
+  await wait(220);
   assert.equal(await preview.evaluate(`getComputedStyle(${button('edit')}).visibility`), 'visible');
   await screenshot('capture-preview-hover');
   await click('close');
 
   const item = await capture(1600, 28);
+  await wait(220);
   await move("document.querySelector('#capture-preview-image')");
+  await wait(220);
   assert.equal(await preview.evaluate(`getComputedStyle(${button('edit')}).visibility`), 'visible');
   await screenshot('capture-preview-wide-hover');
   await click('save');

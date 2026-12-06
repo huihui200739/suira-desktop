@@ -892,17 +892,21 @@ const check = (name, cond, detail) => {
         window.__fireShown();
         for(let i=0;i<60&&!document.getElementById('loading-state').hidden;i++)await pause();
         const snapEl = document.getElementById('snap-preview');
-        const backdropClear = () => !document.getElementById('shade') &&
-          [...rootEl.querySelectorAll('.dim')].every(el => getComputedStyle(el).display === 'none');
+        const selEl = document.getElementById('selection');
+        const softDimmed = () => !document.getElementById('shade')
+          && rootEl.classList.contains('is-dimming')
+          && rootEl.classList.contains('is-soft-dim')
+          && [...rootEl.querySelectorAll('.dim')].every(el => getComputedStyle(el).display === 'block');
+        const isHighContrastEdge = color => color && color !== 'rgb(255, 255, 255)' && color !== 'rgba(255, 255, 255, 0.96)';
         // 1. Smart snap hover -> hits child control first -> wheel cycles to parent window -> single click locks it
         rootEl.dispatchEvent(new PointerEvent('pointermove',{clientX:160,clientY:130,bubbles:true,pointerId:81}));
         await pause();
         const snapChild=!document.getElementById('snap-preview').hidden&&Math.round(parseFloat(document.getElementById('snap-preview').style.width))===160;
-        const snapChildUnshaded = backdropClear() && getComputedStyle(snapEl).backgroundColor === 'rgba(0, 0, 0, 0)';
+        const snapChildSoftDimmed = softDimmed() && getComputedStyle(snapEl).backgroundColor === 'rgba(0, 0, 0, 0)' && isHighContrastEdge(getComputedStyle(snapEl).borderTopColor);
         rootEl.dispatchEvent(new WheelEvent('wheel',{deltaY:120,bubbles:true,cancelable:true}));
         await pause();
         const snapWindow=Math.round(parseFloat(document.getElementById('snap-preview').style.width))===420;
-        const snapWindowUnshaded = backdropClear() && getComputedStyle(snapEl).backgroundColor === 'rgba(0, 0, 0, 0)';
+        const snapWindowSoftDimmed = softDimmed() && getComputedStyle(snapEl).backgroundColor === 'rgba(0, 0, 0, 0)';
         rootEl.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:160,clientY:130,bubbles:true,pointerId:81}));
         rootEl.dispatchEvent(new PointerEvent('pointermove',{clientX:240,clientY:200,bubbles:true,pointerId:81}));
         rootEl.dispatchEvent(new PointerEvent('pointermove',{clientX:161,clientY:130,bubbles:true,pointerId:81}));
@@ -919,7 +923,7 @@ const check = (name, cond, detail) => {
         rootEl.dispatchEvent(new PointerEvent('pointerup',{button:0,clientX:161,clientY:130,bubbles:true,pointerId:81}));
         await pause();
         const snapClicked=state.selectionReady&&state.selection.w===420&&state.selection.h===300&&document.getElementById('snap-preview').hidden;
-        const snapClickedUnshaded = backdropClear();
+        const snapClickedSoftDimmed = softDimmed() && isHighContrastEdge(getComputedStyle(selEl).borderTopColor);
 
         // 2. New annotation tools: highlighter (H), ellipse (E), blur (B), spotlight (K)
         const press=(k,extra={})=>document.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...extra}));
@@ -1002,7 +1006,7 @@ const check = (name, cond, detail) => {
         press('Escape');
         const beautifyClosed=document.getElementById('beautify-popover').hidden;
 
-        return {snapChild,snapChildUnshaded,snapWindow,snapWindowUnshaded,dragBackNoSnap,snapClicked,snapClickedUnshaded,
+        return {snapChild,snapChildSoftDimmed,snapWindow,snapWindowSoftDimmed,dragBackNoSnap,snapClicked,snapClickedSoftDimmed,
           toolsCreated,resizedByHandle,selectedAndMoved,microMoveUndoKeepsRect,recolored,deletedOnlyOne,undoRestored,textOpened,textEdited,beautifyOpened,beautifySized,beautifyClosed};
       } finally { window.suira.capture.getData=origGetData; }
     })()`);

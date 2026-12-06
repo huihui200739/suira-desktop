@@ -359,9 +359,9 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     });
     assert.equal(shown.ok, true);
     assert.deepEqual(sent.at(-1)[1].preview, {
-      src: 'data:image/png;base64,example', width: 10, height: 190, compact: true
+      src: 'data:image/png;base64,example', width: 10, height: 190, compact: true, inset: 14, toolbarHeight: 46
     });
-    const imageBounds = { x: 198, y: 36, width: 10, height: 190 };
+    const imageBounds = { x: 216, y: 46, width: 38, height: 218 };
     if (process.platform === 'win32') assert.deepEqual(shapes.at(-1), [imageBounds]);
     // Disallowed action must be rejected without consuming the toast token
     const bad = await handlers['toast:action']({}, { id: shown.id, actionId: 'ocr' });
@@ -370,7 +370,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     // Hover pause keeps token alive, valid action succeeds and consumes token
     listeners['toast:hover']({}, { id: shown.id, hovering: true });
     if (process.platform === 'win32') assert.deepEqual(shapes.at(-1), [
-      imageBounds, { x: 0, y: 0, width: 208, height: 36 }
+      imageBounds, { x: 0, y: 0, width: 254, height: 60 }
     ]);
     const ok = await handlers['toast:action']({}, { id: shown.id, actionId: 'pin' });
     assert.equal(ok.ok, true);
