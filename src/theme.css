@@ -90,23 +90,25 @@
   /* 滚动条与标准 UI 原子原语令牌 */
   --scrollbar-thumb: color-mix(in srgb, var(--slate-12) 18%, transparent);
   --scrollbar-thumb-hover: color-mix(in srgb, var(--slate-12) 32%, transparent);
-  --primitive-switch-track: color-mix(in srgb, var(--slate-12) 16%, var(--slate-3));
-  --primitive-switch-track-hover: color-mix(in srgb, var(--slate-12) 24%, var(--slate-3));
-  --primitive-switch-track-on: var(--accent-9);
+  --primitive-switch-track: color-mix(in srgb, var(--slate-12) 52%, var(--slate-2));
+  --primitive-switch-track-hover: color-mix(in srgb, var(--slate-12) 60%, var(--slate-2));
+  --primitive-switch-border: color-mix(in srgb, var(--slate-12) 56%, var(--slate-2));
+  --primitive-switch-track-on: color-mix(in srgb, var(--accent-9) 84%, var(--accent-11));
   --primitive-switch-thumb: #ffffff;
   --primitive-switch-thumb-on: var(--on-accent);
-  --primitive-switch-shadow: 0 1px 2.5px color-mix(in srgb, var(--slate-12) 22%, transparent);
+  --primitive-switch-shadow: 0 1px 2.5px color-mix(in srgb, var(--slate-12) 26%, transparent);
   --primitive-chip-bg: color-mix(in srgb, var(--slate-1) 72%, var(--slate-2));
   --primitive-chip-hover: color-mix(in srgb, var(--slate-1) 92%, var(--slate-3));
   --primitive-chip-active-bg: color-mix(in srgb, var(--accent-9) 10%, var(--slate-1));
-  --primitive-chip-active-edge: color-mix(in srgb, var(--accent-9) 34%, var(--tier-paper-border));
-  --primitive-seg-track: color-mix(in srgb, var(--slate-12) 5%, var(--slate-2));
-  --primitive-seg-edge: var(--tier-paper-border);
+  --primitive-chip-active-edge: color-mix(in srgb, var(--accent-9) 55%, var(--slate-12));
+  --primitive-seg-track: color-mix(in srgb, var(--slate-12) 5.5%, var(--slate-2));
+  --primitive-seg-edge: color-mix(in srgb, var(--slate-12) 16%, transparent);
   --primitive-seg-active: var(--tier-paper-elevated);
   --primitive-seg-active-shadow: 0 1px 3px color-mix(in srgb, var(--slate-12) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 85%, transparent);
-  --primitive-range-track: color-mix(in srgb, var(--slate-12) 14%, transparent);
-  --primitive-range-thumb: var(--tier-paper-elevated);
-  --primitive-range-thumb-shadow: 0 1px 3px color-mix(in srgb, var(--slate-12) 20%, transparent);
+  --primitive-range-track: color-mix(in srgb, var(--slate-12) 52%, var(--slate-1));
+  --primitive-range-fill: color-mix(in srgb, var(--wb-action-bg, var(--accent-9)) 84%, var(--accent-11, var(--ink)));
+  --primitive-range-thumb: #ffffff;
+  --primitive-range-thumb-shadow: 0 1px 3px color-mix(in srgb, var(--slate-12) 26%, transparent);
 
   /* 轻量美化录屏 Mini Screen Studio 语义令牌 */
   --rec-stage-bg: color-mix(in srgb, var(--slate-3) 70%, var(--slate-2));
@@ -408,23 +410,25 @@
     /* 滚动条与标准 UI 原子原语令牌（深色） */
     --scrollbar-thumb: color-mix(in srgb, var(--slate-12) 20%, transparent);
     --scrollbar-thumb-hover: color-mix(in srgb, var(--slate-12) 34%, transparent);
-    --primitive-switch-track: color-mix(in srgb, var(--slate-12) 18%, var(--slate-4));
-    --primitive-switch-track-hover: color-mix(in srgb, var(--slate-12) 26%, var(--slate-4));
-    --primitive-switch-track-on: var(--accent-9);
+    --primitive-switch-track: color-mix(in srgb, var(--slate-12) 44%, var(--slate-2));
+    --primitive-switch-track-hover: color-mix(in srgb, var(--slate-12) 52%, var(--slate-2));
+    --primitive-switch-border: color-mix(in srgb, var(--slate-12) 50%, var(--slate-2));
+    --primitive-switch-track-on: color-mix(in srgb, var(--accent-9) 84%, var(--accent-11));
     --primitive-switch-thumb: var(--slate-12);
     --primitive-switch-thumb-on: var(--on-accent);
-    --primitive-switch-shadow: 0 1px 3px color-mix(in srgb, #000000 42%, transparent);
+    --primitive-switch-shadow: 0 1px 3px color-mix(in srgb, #000000 46%, transparent);
     --primitive-chip-bg: color-mix(in srgb, var(--slate-3) 78%, var(--slate-2));
     --primitive-chip-hover: color-mix(in srgb, var(--slate-4) 92%, var(--slate-3));
     --primitive-chip-active-bg: color-mix(in srgb, var(--accent-9) 16%, var(--slate-3));
-    --primitive-chip-active-edge: color-mix(in srgb, var(--accent-9) 38%, var(--tier-paper-border));
+    --primitive-chip-active-edge: color-mix(in srgb, var(--accent-9) 55%, var(--slate-12));
     --primitive-seg-track: color-mix(in srgb, #000000 24%, var(--slate-2));
-    --primitive-seg-edge: var(--tier-paper-border);
+    --primitive-seg-edge: color-mix(in srgb, var(--slate-12) 18%, transparent);
     --primitive-seg-active: var(--tier-paper-elevated);
     --primitive-seg-active-shadow: 0 1px 4px color-mix(in srgb, #000000 34%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent);
-    --primitive-range-track: color-mix(in srgb, var(--slate-12) 16%, transparent);
+    --primitive-range-track: color-mix(in srgb, var(--slate-12) 46%, var(--slate-2));
+    --primitive-range-fill: var(--wb-action-bg, var(--accent-9));
     --primitive-range-thumb: var(--slate-12);
-    --primitive-range-thumb-shadow: 0 1px 4px color-mix(in srgb, #000000 45%, transparent);
+    --primitive-range-thumb-shadow: 0 1px 4px color-mix(in srgb, #000000 48%, transparent);
 
     /* 轻量美化录屏 Mini Screen Studio 语义令牌（深色） */
     --rec-stage-bg: color-mix(in srgb, var(--slate-1) 88%, var(--slate-2));
@@ -2054,17 +2058,20 @@ html,body {
   --t3-action-hover: #1d4ed8;
   --t3-action-ink: #ffffff;
   --t3-action-glow: rgb(37 99 235 / 0.22);
+  --t3-capsule-edge: #767682;
+  --t3-control-edge: #7e7e8a;
 
   /* 温润触感桌搭工作台共享令牌（全主题预设共享统一骨架，仅随语义色阶换色） */
   --wb-tactile-card-bg: color-mix(in srgb, #ffffff 88%, var(--tier-paper-sheet, var(--paper-raised)));
-  --wb-tactile-card-edge: color-mix(in srgb, var(--slate-12) 8%, transparent);
+  --wb-tactile-card-edge: color-mix(in srgb, var(--slate-12) 10%, transparent);
   --wb-tactile-card-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 94%, transparent), 0 1px 2px color-mix(in srgb, var(--slate-12) 4%, transparent), 0 6px 18px -6px color-mix(in srgb, var(--slate-12) 7%, transparent);
   --wb-tactile-card-hover-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 96%, transparent), 0 2px 5px color-mix(in srgb, var(--slate-12) 6%, transparent), 0 10px 24px -8px color-mix(in srgb, var(--slate-12) 10%, transparent);
+  --wb-control-border: color-mix(in srgb, var(--slate-12) 52%, var(--slate-1));
   --wb-capsule-track: color-mix(in srgb, var(--slate-12) 5.5%, var(--paper-soft));
-  --wb-capsule-track-edge: color-mix(in srgb, var(--slate-12) 7%, transparent);
+  --wb-capsule-track-edge: color-mix(in srgb, var(--slate-12) 14%, transparent);
   --wb-capsule-active-bg: color-mix(in srgb, #ffffff 94%, var(--paper-raised));
-  --wb-capsule-active-edge: color-mix(in srgb, var(--slate-12) 9%, transparent);
-  --wb-capsule-active-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 96%, transparent), 0 1px 3px color-mix(in srgb, var(--slate-12) 8%, transparent), 0 3px 8px -2px color-mix(in srgb, var(--slate-12) 6%, transparent);
+  --wb-capsule-active-edge: color-mix(in srgb, var(--slate-12) 58%, var(--slate-1));
+  --wb-capsule-active-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 96%, transparent), 0 1px 3px color-mix(in srgb, var(--slate-12) 10%, transparent), 0 3px 8px -2px color-mix(in srgb, var(--slate-12) 8%, transparent);
   --wb-action-bg: var(--accent-9);
   --wb-action-hover: var(--accent-10);
   --wb-action-ink: var(--on-accent);
@@ -2141,15 +2148,18 @@ html,body {
     --t3-action-hover: #74a6ff;
     --t3-action-ink: #0f172a;
     --t3-action-glow: rgb(91 148 255 / 0.28);
+    --t3-capsule-edge: #8b8b96;
+    --t3-control-edge: #82828e;
 
     --wb-tactile-card-bg: color-mix(in srgb, var(--slate-3) 82%, var(--slate-2));
-    --wb-tactile-card-edge: color-mix(in srgb, #ffffff 8%, transparent);
+    --wb-tactile-card-edge: color-mix(in srgb, #ffffff 10%, transparent);
     --wb-tactile-card-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent), 0 1px 2px color-mix(in srgb, #000000 30%, transparent), 0 8px 22px -8px color-mix(in srgb, #000000 42%, transparent);
     --wb-tactile-card-hover-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent), 0 2px 6px color-mix(in srgb, #000000 36%, transparent), 0 12px 26px -8px color-mix(in srgb, #000000 50%, transparent);
+    --wb-control-border: color-mix(in srgb, var(--slate-12) 48%, var(--slate-2));
     --wb-capsule-track: color-mix(in srgb, #000000 24%, var(--slate-2));
-    --wb-capsule-track-edge: color-mix(in srgb, #ffffff 7%, transparent);
+    --wb-capsule-track-edge: color-mix(in srgb, #ffffff 14%, transparent);
     --wb-capsule-active-bg: color-mix(in srgb, var(--slate-4) 86%, var(--slate-3));
-    --wb-capsule-active-edge: color-mix(in srgb, #ffffff 11%, transparent);
+    --wb-capsule-active-edge: color-mix(in srgb, var(--slate-12) 56%, var(--slate-2));
     --wb-capsule-active-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent), 0 1px 4px color-mix(in srgb, #000000 38%, transparent);
     --wb-notice-bg: #2c2315;
     --wb-notice-edge: #5a4522;

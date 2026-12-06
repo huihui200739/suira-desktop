@@ -360,6 +360,115 @@ function startServer() {
       assert.equal(interacted.pct, '100%');
     });
 
+    await test('WCAG AA 非文字控件与激活胶囊对比度 >= 3.0:1、正文对比度 >= 4.5:1（浅色/深色 Mist 与全预设）', async () => {
+      const checkScheme = async (scheme, preset) => {
+        await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+        await client.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(preset)}; document.documentElement.dataset.accentSource = 'preset'; true`);
+        await wait(80);
+        const probe = await client.evaluate(`(() => {
+          document.querySelector('.nav-item[data-page="settings"]').click();
+          document.querySelector('[data-setting-tab="general"]').click();
+          // Ensure #setting-panel-compact is unchecked to test OFF-state switch contrast
+          const offCb = document.getElementById('setting-panel-compact');
+          if (offCb.checked) offCb.click();
+          const card = document.querySelector('#page-settings .setting-card:not([hidden])');
+          const offTrack = offCb.closest('.suira-switch').querySelector('.suira-switch-track');
+          const offThumb = offCb.closest('.suira-switch').querySelector('.suira-switch-thumb');
+          const sidebar = document.querySelector('.sidebar');
+          const activeNav = document.querySelector('.nav > .shared-selection') || document.querySelector('.nav-item.is-active');
+          const setNav = document.querySelector('.settings-nav');
+          const activeSetTab = document.querySelector('.settings-nav button.is-active');
+          const selectTrigger = card.querySelector('.glass-select-trigger') || document.getElementById('setting-theme');
+          const muted = card.querySelector('.setting-row small');
+          // Resolve range unfilled track & primary action color via temporary probe nodes
+          const resolveToken = (prop) => {
+            const el = document.createElement('span');
+            el.style.cssText = 'position:fixed;left:-9999px;color:var(' + prop + ')';
+            card.appendChild(el);
+            const c = getComputedStyle(el).color;
+            el.remove();
+            return c;
+          };
+          const rangeTrackColor = resolveToken('--primitive-range-track');
+          const rangeFillColor = resolveToken('--primitive-range-fill');
+          const actionBgColor = resolveToken('--wb-action-bg');
+          const actionInkColor = resolveToken('--wb-action-ink');
+          const cardCs = getComputedStyle(card);
+          const offTrackCs = getComputedStyle(offTrack);
+          const offThumbCs = getComputedStyle(offThumb);
+          const sidebarCs = getComputedStyle(sidebar);
+          const activeNavCs = getComputedStyle(activeNav);
+          const setNavCs = getComputedStyle(setNav);
+          const activeSetTabCs = getComputedStyle(activeSetTab);
+          const selectCs = getComputedStyle(selectTrigger);
+          // Switch to library to inspect segmented filter capsule
+          document.querySelector('.nav-item[data-page="library"]').click();
+          const filterTrack = document.getElementById('library-filters');
+          const activeChip = filterTrack.querySelector(':scope > .shared-selection') || filterTrack.querySelector('.chip.is-active');
+          const filterTrackCs = getComputedStyle(filterTrack);
+          const activeChipCs = getComputedStyle(activeChip);
+          // Switch back to settings
+          document.querySelector('.nav-item[data-page="settings"]').click();
+          return {
+            cardBg: cardCs.backgroundColor,
+            ink: getComputedStyle(document.body).color,
+            muted: getComputedStyle(muted).color,
+            offTrackBg: offTrackCs.backgroundColor,
+            offThumbBg: offThumbCs.backgroundColor,
+            rangeTrackColor,
+            rangeFillColor,
+            actionBgColor,
+            actionInkColor,
+            selectBorder: selectCs.borderTopColor,
+            sidebarBg: sidebarCs.backgroundColor,
+            activeNavBg: activeNavCs.backgroundColor,
+            activeNavBorder: activeNavCs.borderTopColor,
+            setNavBg: setNavCs.backgroundColor,
+            activeSetTabBg: activeSetTabCs.backgroundColor,
+            activeSetTabBorder: activeSetTabCs.borderTopColor,
+            filterTrackBg: filterTrackCs.backgroundColor,
+            activeChipBg: activeChipCs.backgroundColor,
+            activeChipBorder: activeChipCs.borderTopColor
+          };
+        })()`);
+
+        const fallback = scheme === 'dark' ? { r: 19, g: 19, b: 21, a: 1 } : { r: 252, g: 252, b: 252, a: 1 };
+        const ratios = {
+          inkText: contrast(probe.ink, probe.cardBg, fallback),
+          mutedText: contrast(probe.muted, probe.cardBg, fallback),
+          primaryBtnText: contrast(probe.actionInkColor, probe.actionBgColor, fallback),
+          switchOffTrack: contrast(probe.offTrackBg, probe.cardBg, fallback),
+          switchOffThumb: contrast(probe.offThumbBg, probe.offTrackBg, fallback),
+          rangeTrack: contrast(probe.rangeTrackColor, probe.cardBg, fallback),
+          rangeAccent: contrast(probe.rangeFillColor, probe.cardBg, fallback),
+          selectBorder: contrast(probe.selectBorder, probe.cardBg, fallback),
+          navCapsuleVsRail: contrast(probe.activeNavBorder, probe.sidebarBg, fallback),
+          navCapsuleVsFill: contrast(probe.activeNavBorder, probe.activeNavBg, fallback),
+          setTabCapsuleVsTrack: contrast(probe.activeSetTabBorder, probe.setNavBg, fallback),
+          filterCapsuleVsTrack: contrast(probe.activeChipBorder, probe.filterTrackBg, fallback)
+        };
+        assert.ok(ratios.inkText >= 4.5, `${preset}/${scheme} inkText ${ratios.inkText.toFixed(2)}:1 < 4.5`);
+        assert.ok(ratios.mutedText >= 4.5, `${preset}/${scheme} mutedText ${ratios.mutedText.toFixed(2)}:1 < 4.5`);
+        assert.ok(ratios.primaryBtnText >= 4.5, `${preset}/${scheme} primaryBtnText ${ratios.primaryBtnText.toFixed(2)}:1 < 4.5`);
+        for (const key of ['switchOffTrack', 'switchOffThumb', 'rangeTrack', 'rangeAccent', 'selectBorder', 'navCapsuleVsRail', 'navCapsuleVsFill', 'setTabCapsuleVsTrack', 'filterCapsuleVsTrack']) {
+          assert.ok(ratios[key] >= 3.0, `${preset}/${scheme} ${key} ${ratios[key].toFixed(2)}:1 < 3.0 (${JSON.stringify(probe)})`);
+        }
+        return ratios;
+      };
+
+      const report = {};
+      for (const scheme of ['light', 'dark']) {
+        for (const preset of ['mist', 'ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
+          report[`${preset}-${scheme}`] = await checkScheme(scheme, preset);
+        }
+      }
+      await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+      await client.evaluate('document.documentElement.dataset.theme = "mist"; true');
+      const fmt = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v.toFixed(2))]));
+      console.log('    [Contrast Mist Light]', JSON.stringify(fmt(report['mist-light'])));
+      console.log('    [Contrast Mist Dark ]', JSON.stringify(fmt(report['mist-dark'])));
+    });
+
     await test('多预设结构统一：6 套主题预设与明暗模式共享统一圆角、侧栏宽、顶栏高与胶囊结构', async () => {
       const presets = ['mist', 'ink', 'paper', 'pine', 'midnight', 'wallpaper'];
       const snapshots = [];

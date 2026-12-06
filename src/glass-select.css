@@ -5,7 +5,7 @@ select.glass-select-native { position:absolute!important;width:1px!important;hei
 .glass-select[hidden] { display:none; }
 .glass-select-trigger { display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);width:100%;min-height:var(--space-6);padding:var(--space-1) var(--space-3);border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--control-field);color:var(--ink);font:inherit;cursor:pointer;text-align:left;transition:background-color 120ms var(--ease-out),border-color 120ms var(--ease-out); }
 .glass-select-trigger:hover:not(:disabled) { background:var(--surface-hover); }
-.liquid-ui.workbench .glass-select-trigger { background:var(--wb-surface);color:var(--ink); }
+.liquid-ui.workbench .glass-select-trigger { background:var(--wb-surface);color:var(--ink);border-color:var(--wb-control-border, var(--line-strong)); }
 .liquid-ui.workbench .glass-select-trigger:hover:not(:disabled) { background:var(--wb-soft); }
 .glass-select-trigger:focus-visible { outline:2px solid var(--focus-ring);outline-offset:2px; }
 .glass-select-trigger:disabled { opacity:.5;cursor:default; }

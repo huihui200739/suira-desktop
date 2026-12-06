@@ -2984,6 +2984,22 @@ function setupEvents() {
       return;
     }
     if (event.key === 'Enter') {
+      const focusedControl = target instanceof HTMLElement
+        ? target.closest('button, a[href], summary, [role="button"], [role="menuitem"], [role="option"], [role="radio"], [role="tab"], select')
+        : null;
+      if (focusedControl) {
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        const isDisabled = Boolean(focusedControl.disabled) || focusedControl.getAttribute('aria-disabled') === 'true';
+        if (isDisabled) {
+          event.preventDefault();
+          return;
+        }
+        if (focusedControl.matches('button, [role="button"], [role="menuitem"], [role="option"], [role="radio"], [role="tab"]')) {
+          event.preventDefault();
+          if (!event.repeat) focusedControl.click();
+        }
+        return;
+      }
       event.preventDefault();
       if (!event.repeat) {
         if (overlayLive.active) handleOverlayLiveAction('confirm');
@@ -3055,6 +3071,7 @@ function setupEvents() {
       setTool(extraToolShortcuts[key]);
       return;
     }
+    if (key === 'enter') return;
     const shortcutButton = $$('[data-shortcut]', toolDock).find(button => button.dataset.shortcut === key);
     if (shortcutButton && (!toolDock.hidden || key === 'a')) {
       event.preventDefault();

@@ -70,6 +70,7 @@ html:root .suira-switch > input[type="checkbox"] {
   padding: 2px;
   border-radius: var(--radius-pill);
   background: var(--primitive-switch-track);
+  box-shadow: inset 0 0 0 1px var(--primitive-switch-border, var(--primitive-switch-track));
   transition: background-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out);
 }
@@ -271,8 +272,8 @@ input[type="range"].suira-range::-webkit-slider-runnable-track {
   border-radius: var(--radius-pill);
   background: linear-gradient(
     to right,
-    var(--wb-action-bg, var(--accent-9)) 0%,
-    var(--wb-action-bg, var(--accent-9)) var(--range-pct, 0%),
+    var(--primitive-range-fill, var(--wb-action-bg, var(--accent-9))) 0%,
+    var(--primitive-range-fill, var(--wb-action-bg, var(--accent-9))) var(--range-pct, 0%),
     var(--primitive-range-track) var(--range-pct, 0%),
     var(--primitive-range-track) 100%
   );
@@ -284,7 +285,7 @@ input[type="range"].suira-range::-webkit-slider-thumb {
   height: 14px;
   margin-top: -5px;
   border-radius: 50%;
-  border: 2px solid var(--wb-action-bg, var(--accent-9));
+  border: 2px solid var(--primitive-range-fill, var(--wb-action-bg, var(--accent-9)));
   background: var(--primitive-range-thumb);
   box-shadow: var(--primitive-range-thumb-shadow);
   transition: transform var(--dur-quick) var(--ease-spring, var(--ease-out)),

@@ -197,6 +197,82 @@ async function evaluate(send, expression) {
       }
     });
 
+    await check('键盘焦点在工具栏/属性条按钮上按 Enter 仅激活该按钮，不触发完成复制；在完成按钮或画布按 Enter 仅触发 1 次复制', async () => {
+      const pressEnter = async () => {
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+        await sleep(80);
+      };
+      // Setup selection, count finish('copy') calls, draw 1 annotation via pen pointer drag
+      const setup = await evaluate(send, `(() => {
+        window.__copyCalls = 0;
+        const origFinish = window.suira.capture.finish;
+        window.suira.capture.finish = async (payload) => {
+          if (payload?.action === 'copy') window.__copyCalls += 1;
+          return origFinish(payload);
+        };
+        state.selection = { x: 100, y: 100, w: 400, h: 260 };
+        state.selectionReady = true;
+        state.selecting = false;
+        state.annotations = [];
+        state.undoStack = [];
+        state.redoStack = [];
+        setTool('pen');
+        renderSelection();
+        const rootEl = document.getElementById('capture-root');
+        rootEl.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 150, clientY: 160, bubbles: true, pointerId: 7 }));
+        rootEl.dispatchEvent(new PointerEvent('pointermove', { clientX: 210, clientY: 190, bubbles: true, pointerId: 7 }));
+        rootEl.dispatchEvent(new PointerEvent('pointermove', { clientX: 280, clientY: 220, bubbles: true, pointerId: 7 }));
+        rootEl.dispatchEvent(new PointerEvent('pointerup', { clientX: 280, clientY: 220, bubbles: true, pointerId: 7 }));
+        return { count: state.annotations.length, undoDisabled: document.querySelector('[data-action="undo"]').disabled };
+      })()`);
+      assert.equal(setup.count, 1);
+      assert.equal(setup.undoDisabled, false);
+
+      // 1. Focus Undo button + real Enter -> annotations 1 -> 0, copyCalls === 0
+      await evaluate(send, `document.querySelector('[data-action="undo"]').focus(); true`);
+      await pressEnter();
+      const afterUndo = await evaluate(send, `({ count: state.annotations.length, copyCalls: window.__copyCalls, redoDisabled: document.querySelector('[data-action="redo"]').disabled })`);
+      assert.equal(afterUndo.count, 0, `Undo via Enter should clear annotation: ${JSON.stringify(afterUndo)}`);
+      assert.equal(afterUndo.copyCalls, 0, `Enter on focused undo must NOT trigger copy: ${JSON.stringify(afterUndo)}`);
+      assert.equal(afterUndo.redoDisabled, false);
+
+      // 2. Focus Redo button + real Enter -> annotations 0 -> 1, copyCalls === 0
+      await evaluate(send, `document.querySelector('[data-action="redo"]').focus(); true`);
+      await pressEnter();
+      const afterRedo = await evaluate(send, `({ count: state.annotations.length, copyCalls: window.__copyCalls })`);
+      assert.equal(afterRedo.count, 1, `Redo via Enter should restore annotation: ${JSON.stringify(afterRedo)}`);
+      assert.equal(afterRedo.copyCalls, 0, `Enter on focused redo must NOT trigger copy: ${JSON.stringify(afterRedo)}`);
+
+      // 3. Focus #tool-options width pill + real Enter -> activates width pill, copyCalls === 0
+      await evaluate(send, `document.querySelector('#tool-widths [data-width="8"]').focus(); true`);
+      await pressEnter();
+      const afterWidth = await evaluate(send, `({ active: document.querySelector('#tool-widths [data-width="8"]').classList.contains('is-active'), copyCalls: window.__copyCalls })`);
+      assert.equal(afterWidth.active, true, `Width pill via Enter should become active: ${JSON.stringify(afterWidth)}`);
+      assert.equal(afterWidth.copyCalls, 0, `Enter on focused width pill must NOT trigger copy: ${JSON.stringify(afterWidth)}`);
+
+      // 4. Focus complete copy button + real Enter -> triggers copy EXACTLY ONCE
+      await evaluate(send, `document.querySelector('[data-action="copy"]').focus(); true`);
+      await pressEnter();
+      await sleep(120);
+      const afterCompleteBtn = await evaluate(send, `({ copyCalls: window.__copyCalls })`);
+      assert.equal(afterCompleteBtn.copyCalls, 1, `Enter on focused complete button must trigger copy exactly once: ${JSON.stringify(afterCompleteBtn)}`);
+
+      // 5. Blur focus back to body/canvas + real Enter -> triggers copy EXACTLY ONCE
+      await evaluate(send, `(() => {
+        window.__copyCalls = 0;
+        state.selection = { x: 100, y: 100, w: 400, h: 260 };
+        state.selectionReady = true;
+        renderSelection();
+        document.activeElement?.blur?.();
+        return true;
+      })()`);
+      await pressEnter();
+      await sleep(120);
+      const afterCanvasEnter = await evaluate(send, `({ copyCalls: window.__copyCalls })`);
+      assert.equal(afterCanvasEnter.copyCalls, 1, `Global Enter on canvas/body must trigger copy exactly once: ${JSON.stringify(afterCanvasEnter)}`);
+    });
+
     console.log('\n== 一阶段：钉图窄窗响应式收纳（< 280px 常驻 <= 7 按钮且不裁切）==');
     const pinMock = `
       window.pinApi = {

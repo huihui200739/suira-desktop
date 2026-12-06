@@ -102,10 +102,11 @@
     --primitive-switch-thumb-on: var(--t3-action-ink);
     --wb-tactile-card-bg: var(--t3-card);
     --wb-tactile-card-edge: var(--t3-line);
+    --wb-control-border: var(--t3-control-edge);
     --wb-capsule-track: var(--t3-wash);
-    --wb-capsule-track-edge: var(--t3-line);
+    --wb-capsule-track-edge: var(--t3-strong-line);
     --wb-capsule-active-bg: var(--t3-card);
-    --wb-capsule-active-edge: var(--t3-line);
+    --wb-capsule-active-edge: var(--t3-capsule-edge);
 
     /* Workbench & Immersive Paper Layer tokens (workbench-surface.css reads these). */
     --tier-paper-canvas: var(--t3-canvas);
@@ -175,7 +176,7 @@
   /* ---------- §3 · Mist semantic accents (skeleton & capsules unified in §5) ---------- */
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select.text-input, textarea.text-input, input[type="date"], input[type="time"]) {
     background: var(--t3-card);
-    border-color: var(--t3-line);
+    border-color: var(--t3-control-edge);
     color: var(--t3-ink);
   }
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select, textarea):focus {
