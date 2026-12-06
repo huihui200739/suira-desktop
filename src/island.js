@@ -412,6 +412,13 @@
     window.requestAnimationFrame(updateScrollHint);
   }
 
+  function closeBundleMenu() {
+    const menu = $('#bundle-menu');
+    const toggle = $('#bundle-toggle');
+    if (menu) menu.hidden = true;
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  }
+
   function renderFoot() {
     const offline = !state.api;
     const count = state.items.length;
@@ -435,6 +442,9 @@
     if (pickBtn) pickBtn.disabled = offline;
     const dragAllBtn = $('#drag-all');
     if (dragAllBtn) dragAllBtn.disabled = offline || count === 0;
+    const bundleToggle = $('#bundle-toggle');
+    if (bundleToggle) bundleToggle.disabled = offline || count === 0;
+    if (offline || count === 0 || state.mode !== 'sheet') closeBundleMenu();
     const clear = $('#clear');
     clear.disabled = offline || count === 0;
     clear.title = count === 0 ? '暂存是空的' : '清空暂存';
@@ -789,6 +799,7 @@
       button.addEventListener('click', () => onPolicy(button.dataset.policy));
     });
     const runBundle = async (method, successMsg) => {
+      closeBundleMenu();
       const api = state.api;
       if (!api || typeof api[method] !== 'function') { toast('当前环境不支持批量处理'); return; }
       ping();
@@ -800,6 +811,19 @@
         toast(error.message || '处理失败');
       }
     };
+    $('#bundle-toggle')?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const menu = $('#bundle-menu');
+      const toggle = $('#bundle-toggle');
+      if (!menu || !toggle || toggle.disabled) return;
+      const willOpen = menu.hidden;
+      menu.hidden = !willOpen;
+      toggle.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) ping();
+    });
+    document.addEventListener('click', (event) => {
+      if (!closestFrom(event.target, '#bundle-tools')) closeBundleMenu();
+    });
     $('#bundle-zip')?.addEventListener('click', () => runBundle('packZip', '已打包为 ZIP 并定位文件夹'));
     $('#bundle-stitch')?.addEventListener('click', () => runBundle('stitchImages', '已竖向拼成长图并放入浮引岛'));
     $('#bundle-note')?.addEventListener('click', () => runBundle('toNote', '已汇总素材清单到速记'));
@@ -808,6 +832,8 @@
       if (event.key !== 'Escape') return;
       if (state.mode === 'sleep') return;
       event.preventDefault();
+      const menu = $('#bundle-menu');
+      if (menu && !menu.hidden) { closeBundleMenu(); return; }
       state.dragDepth = 0;
       setDropClass(false);
       requestMode('sleep');

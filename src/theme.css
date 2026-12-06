@@ -138,11 +138,11 @@
   --control-selected: color-mix(in srgb, var(--slate-12) 9%, transparent);
   --control-field: color-mix(in srgb, #ffffff 60%, transparent);
 
-  /* 字：12 高反差 / 11 低反差 / 10 弱化 / 9 提示。层级优先用字重与间距表达 */
+  /* 字：12 高反差 / soft 9.4:1 / muted 5.6:1 / faint 4.9:1，层级清晰且满足无障碍对比度 */
   --ink: var(--slate-12);
-  --ink-soft: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-muted: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 
   /* 线：0.5px 发丝线用 6，输入描边用 8 */
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
@@ -276,13 +276,26 @@
   --tool-key-bound: rgba(255, 255, 255, .88);
   --tool-hover: rgba(255, 255, 255, .96);
 
-  /* 截图智能吸附（外部微灰对比 + 高辨识度双层蓝框）、聚光灯与一键美化套壳令牌 */
+  /* 截图智能吸附（外部微灰对比 + 外暗内亮双层边线）、聚光灯与一键美化套壳令牌 */
   --overlay-frame-edge: #1e88ff;
   --overlay-snap-edge: var(--overlay-frame-edge);
   --overlay-snap-fill: transparent;
-  --overlay-snap-shadow: 0 0 0 1px rgba(10, 18, 32, .38), inset 0 0 0 1px rgba(255, 255, 255, .78), 0 0 12px rgba(30, 136, 255, .24);
+  --overlay-snap-shadow: 0 0 0 1px rgba(10, 16, 28, .64), inset 0 0 0 1px rgba(255, 255, 255, .92), 0 0 12px rgba(20, 108, 224, .24);
   --overlay-spotlight-dim: rgba(9, 12, 18, .62);
   --overlay-select-ring: rgba(255, 255, 255, .96);
+  --overlay-capsule-bg: linear-gradient(168deg, rgba(255, 255, 255, .64), rgba(250, 249, 247, .32) 65%), color-mix(in srgb, var(--paper-raised) 90%, transparent);
+  --overlay-capsule-sub-bg: linear-gradient(168deg, rgba(255, 255, 255, .58), rgba(250, 249, 247, .24) 68%), color-mix(in srgb, var(--paper-raised) 88%, transparent);
+  --overlay-capsule-edge: color-mix(in srgb, #ffffff 82%, var(--slate-7));
+  --overlay-capsule-shadow: 0 0 0 1px rgba(15, 23, 42, .08), 0 4px 12px rgba(15, 23, 42, .10), 0 16px 34px rgba(15, 23, 42, .14), inset 0 1px 0 var(--floating-edge);
+  --overlay-tool-active-bg: #e6f1fe;
+  --overlay-tool-active-ink: #0b57c4;
+  --overlay-tool-active-edge: rgba(11, 87, 196, .34);
+  --overlay-focus-ring: #0b57c4;
+  --overlay-primary-bg: linear-gradient(180deg, #146ce0 0%, #0c5ac7 100%);
+  --overlay-primary-hover: linear-gradient(180deg, #0d65d9 0%, #084eb3 100%);
+  --overlay-primary-edge: rgba(255, 255, 255, .28);
+  --overlay-primary-ink: #ffffff;
+  --overlay-primary-shadow: 0 2px 10px rgba(12, 90, 199, .34), inset 0 1px 0 rgba(255, 255, 255, .32);
 
   /* 截图完成右下角浮窗预览卡与熏黑磨砂玻璃按钮 */
   --capture-preview-surface: rgba(246, 248, 252, .92);
@@ -480,6 +493,22 @@
     --shadow-lift: 0 2px 8px color-mix(in srgb, var(--slate-1) 30%, transparent),
       0 8px 20px color-mix(in srgb, var(--slate-1) 28%, transparent);
     --shadow-inset-top: inset 0 1px 0 color-mix(in srgb, #ffffff 6%, transparent);
+    --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+    --ink-muted: var(--slate-11);
+    --ink-faint: color-mix(in srgb, var(--slate-11) 68%, var(--slate-10));
+    --overlay-capsule-bg: linear-gradient(168deg, rgba(255, 255, 255, .08), transparent 65%), color-mix(in srgb, var(--slate-2) 90%, transparent);
+    --overlay-capsule-sub-bg: linear-gradient(168deg, rgba(255, 255, 255, .06), transparent 68%), color-mix(in srgb, var(--slate-2) 88%, transparent);
+    --overlay-capsule-edge: color-mix(in srgb, #ffffff 18%, var(--slate-6));
+    --overlay-capsule-shadow: 0 0 0 1px rgba(0, 0, 0, .42), 0 6px 16px rgba(0, 0, 0, .38), 0 18px 40px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .10);
+    --overlay-tool-active-bg: #142847;
+    --overlay-tool-active-ink: #75b8ff;
+    --overlay-tool-active-edge: rgba(117, 184, 255, .36);
+    --overlay-focus-ring: #75b8ff;
+    --overlay-primary-bg: linear-gradient(180deg, #1b6fe3 0%, #125bc7 100%);
+    --overlay-primary-hover: linear-gradient(180deg, #146ce0 0%, #0c5ac7 100%);
+    --overlay-primary-edge: rgba(255, 255, 255, .24);
+    --overlay-primary-ink: #ffffff;
+    --overlay-primary-shadow: 0 3px 14px rgba(18, 91, 199, .46), inset 0 1px 0 rgba(255, 255, 255, .24);
   }
 }
 
@@ -585,8 +614,8 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --md-text: var(--writing-ink);
   --md-muted: var(--writing-muted);
   --md-selected: var(--writing-selected);
-  --ink-soft: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 }
 .md-format-menus button span {
   --document-md-format-menus-ink: #7b8797;
@@ -791,9 +820,9 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
   --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
   --ink: var(--slate-12);
-  --ink-soft: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-muted: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 }
 .liquid-ui .glass-window {
   --glass-liquid-ui-glass-window-shadow: inset 0 1px 0 #ffffffc2,inset 0 -1px 0 var(--glass-shade);
@@ -822,9 +851,9 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
 }
 .liquid-ui .panel[data-presentation="fullscreen"] {
   --ink: var(--slate-12);
-  --ink-soft: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-muted: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 }
 .liquid-ui .nav-item.is-active {
   --glass-liquid-ui-nav-item-is-active-edge:color-mix(in srgb,var(--accent-9) 18%,transparent);
@@ -892,9 +921,9 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
   --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
   --ink: var(--slate-12);
-  --ink-soft: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-muted: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-faint: color-mix(in srgb, var(--slate-11) 68%, var(--slate-10));
 }
 }
 @media(prefers-color-scheme:dark) {
@@ -935,9 +964,9 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
 @media(prefers-color-scheme:dark) {
 .liquid-ui .panel[data-presentation="fullscreen"] {
   --ink: var(--slate-12);
-  --ink-soft: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-muted: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-faint: color-mix(in srgb, var(--slate-11) 68%, var(--slate-10));
 }
 }
 @media(prefers-color-scheme:dark) {
@@ -1014,18 +1043,18 @@ html, body {
   --overlay-dim-soft-surface: rgba(15, 22, 34, 0.28);
 }
 .selection {
-  --overlay-selection-border: 2px solid var(--overlay-frame-edge);
-  --overlay-selection-outline: 1px solid rgba(10, 18, 32, 0.36);
-  --overlay-selection-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.78), 0 0 10px rgba(30, 136, 255, 0.2);
+  --overlay-selection-border: 1.5px solid var(--overlay-frame-edge);
+  --overlay-selection-outline: 1px solid rgba(10, 16, 28, 0.68);
+  --overlay-selection-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.92), 0 0 0 2px rgba(10, 16, 28, 0.22), 0 0 10px rgba(20, 108, 224, 0.22);
 }
 .selection-grid {
-  --overlay-selection-grid-background-image: linear-gradient(to right, transparent calc(33.333% - 1px), rgba(0, 0, 0, 0.22) calc(33.333% - 1px), rgba(255, 255, 255, 0.5) 33.333%, transparent calc(33.333% + 1px), transparent calc(66.666% - 1px), rgba(0, 0, 0, 0.22) calc(66.666% - 1px), rgba(255, 255, 255, 0.5) 66.666%, transparent calc(66.666% + 1px)),
-    linear-gradient(to bottom, transparent calc(33.333% - 1px), rgba(0, 0, 0, 0.22) calc(33.333% - 1px), rgba(255, 255, 255, 0.5) 33.333%, transparent calc(33.333% + 1px), transparent calc(66.666% - 1px), rgba(0, 0, 0, 0.22) calc(66.666% - 1px), rgba(255, 255, 255, 0.5) 66.666%, transparent calc(66.666% + 1px));
+  --overlay-selection-grid-background-image: linear-gradient(to right, transparent calc(33.333% - 1px), rgba(0, 0, 0, 0.26) calc(33.333% - 1px), rgba(255, 255, 255, 0.62) 33.333%, transparent calc(33.333% + 1px), transparent calc(66.666% - 1px), rgba(0, 0, 0, 0.26) calc(66.666% - 1px), rgba(255, 255, 255, 0.62) 66.666%, transparent calc(66.666% + 1px)),
+    linear-gradient(to bottom, transparent calc(33.333% - 1px), rgba(0, 0, 0, 0.26) calc(33.333% - 1px), rgba(255, 255, 255, 0.62) 33.333%, transparent calc(33.333% + 1px), transparent calc(66.666% - 1px), rgba(0, 0, 0, 0.26) calc(66.666% - 1px), rgba(255, 255, 255, 0.62) 66.666%, transparent calc(66.666% + 1px));
 }
 .handle {
   --overlay-handle-border: 2px solid var(--overlay-frame-edge);
   --overlay-handle-fill: #ffffff;
-  --overlay-handle-shadow: 0 1px 4px rgba(10, 18, 32, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.86);
+  --overlay-handle-shadow: 0 0 0 1.5px rgba(10, 16, 28, 0.68), 0 2px 5px rgba(10, 16, 28, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.92);
 }
 .magnifier {
   --overlay-magnifier-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
@@ -1133,9 +1162,9 @@ html, body {
 }
 .panel[data-presentation="fullscreen"] {
   --ink: var(--slate-12);
-  --ink-soft: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-muted: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
   --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
   --floating-edge: #ffffff38;
@@ -1557,9 +1586,9 @@ html,body {
   --wb-done: #2f8466;
   --wb-done-wash: #e3f2ec;
   --ink: var(--slate-12);
-  --ink-soft: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-muted: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
   --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
   --glass-card: color-mix(in srgb,var(--slate-1) 70%,transparent);
@@ -1709,9 +1738,9 @@ html,body {
   --wb-done: #4cc49a;
   --wb-done-wash: #173328;
   --ink: var(--slate-12);
-  --ink-soft: var(--slate-11);
+  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-muted: var(--slate-11);
-  --ink-faint: var(--slate-11);
+  --ink-faint: color-mix(in srgb, var(--slate-11) 68%, var(--slate-10));
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
   --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
   --glass-shade: #00000033;

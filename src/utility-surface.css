@@ -1,3 +1,4 @@
+@layer components {
 * {
   box-sizing: border-box;
 }
@@ -520,4 +521,5 @@ select:focus-visible {
   .text-tool-split section > header {
     padding: var(--space-2);
   }
+}
 }

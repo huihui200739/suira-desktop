@@ -6,7 +6,7 @@ html, body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--tier-paper-bg, var(--paper));
+  background: var(--tier-paper-canvas, var(--paper));
   color: var(--ink);
   font-family: var(--font-ui);
 }
@@ -16,7 +16,7 @@ html, body {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background: var(--tier-paper-bg, var(--paper));
+  background: var(--tier-paper-canvas, var(--paper));
   border: 1px solid var(--line);
 }
 

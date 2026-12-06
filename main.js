@@ -5781,9 +5781,15 @@ function buildTrayMenu() {
       ]
     });
   }
+  const longCaptureLabel = bindings.longCapture
+    ? `滚动长截图  ${prettyAcceleratorLabel(bindings.longCapture)}`
+    : '滚动长截图';
   return Menu.buildFromTemplate([
-    { label: `随手面板  ${prettyAcceleratorLabel(bindings.quick)}`, click: showQuickPanel },
+    { label: `开始截图  ${prettyAcceleratorLabel(bindings.capture)}`, click: () => beginScreenCapture('tray') },
+    { label: longCaptureLabel, click: () => beginScreenCapture('tray', { intent: 'long' }) },
     { label: `剪贴板历史  ${prettyAcceleratorLabel(bindings.clipboardBar)}`, click: () => toggleClipboardBar() },
+    { label: `随手面板  ${prettyAcceleratorLabel(bindings.quick)}`, click: showQuickPanel },
+    { type: 'separator' },
     ...sceneEntries,
     { label: '浮引岛 · 文件暂存（临时打开）', click: () => toggleIsland() },
     { label: '轻量录屏（导出 GIF / 视频）', click: () => recorderControllerRef?.open?.() },
@@ -5796,8 +5802,6 @@ function buildTrayMenu() {
     { label: '内容库', click: () => showMain('library') },
     { label: '处理轨迹', click: () => showMain('trail') },
     { label: '设置', click: () => showMain('settings') },
-    { type: 'separator' },
-    { label: `开始截图  ${prettyAcceleratorLabel(bindings.capture)}`, click: () => beginScreenCapture('tray') },
     { type: 'separator' },
     { label: '退出随序', click: () => { isQuitting = true; app.quit(); } }
   ]);

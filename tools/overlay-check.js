@@ -644,13 +644,35 @@ const check = (name, cond, detail) => {
       });
     })()`);
     const bd = JSON.parse(bindings);
-    // undo / cancel / pin / save / ocr（.token-button）/ copy（.complete-button）
-    check('工具栏带 data-action 的按钮数量完整', bd.total === 9, bindings);
-    const buttonsWithAction = ['undo', 'reselect', 'cancel', 'pin', 'save', 'ocr', 'translate', 'copy', 'long'];
+    // undo / redo / cancel / pin / save / ocr（.token-button）/ copy（.complete-button）
+    check('工具栏带 data-action 的按钮数量完整', bd.total === 10, bindings);
+    const buttonsWithAction = ['undo', 'redo', 'reselect', 'cancel', 'pin', 'save', 'ocr', 'translate', 'copy', 'long'];
     const wired = bd.classes.map((c) => String(c).split('|')[1]);
     for (const action of buttonsWithAction) {
       check('按钮 ' + action + ' 已绑定', wired.includes(action), JSON.stringify(wired));
     }
+
+    const phase1Overlay = await evaluate(send, `(() => {
+      const dock = document.getElementById('tool-dock');
+      const capsules = dock.querySelectorAll('.tool-capsule');
+      const options = document.getElementById('tool-options');
+      const colorPop = document.getElementById('color-popover');
+      const grid = document.querySelector('.selection-grid');
+      const sizeEl = document.getElementById('size-badge');
+      const completeBtn = dock.querySelector('.complete-button');
+      const redoBtn = dock.querySelector('[data-action="redo"]');
+      const undoBtn = dock.querySelector('[data-action="undo"]');
+      return {
+        twoCapsules: capsules.length === 2,
+        colorInsideOptions: options.contains(colorPop),
+        gridHiddenWhenIdle: !document.getElementById('capture-root').classList.contains('is-selection-adjusting') && parseFloat(getComputedStyle(grid).opacity) === 0,
+        sizeTabular: getComputedStyle(sizeEl).fontVariantNumeric.includes('tabular-nums'),
+        completeLabeled: completeBtn && completeBtn.textContent.trim().includes('完成复制'),
+        undoEnabledAfterRect: undoBtn && undoBtn.disabled === false,
+        redoDisabledBeforeUndo: redoBtn && redoBtn.disabled === true
+      };
+    })()`);
+    for (const [k, ok] of Object.entries(phase1Overlay)) check('一阶段覆盖层 ' + k, ok, JSON.stringify(phase1Overlay));
 
     console.log('\n== 工具栏全部键位与输入保护 ==');
     const keyboardTools=await evaluate(send, `(async()=>{
@@ -658,8 +680,8 @@ const check = (name, cond, detail) => {
       const press=(key,extra={})=>document.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...extra}));
       const expected={a:'select',p:'pen',r:'rect',l:'arrow',t:'text',m:'mosaic',n:'steps'};
       const tools={};for(const [key,tool] of Object.entries(expected)){press(key);tools[key]=document.getElementById('capture-root').dataset.tool===tool;}
-      press('c');const colorsOpened=!document.getElementById('color-popover').hidden;press('3');
-      const colorPicked=document.getElementById('color-popover').hidden&&document.getElementById('color-dot').style.background.includes('106');
+      press('c');const colorsOpened=!document.getElementById('tool-options').hidden&&!document.getElementById('color-popover').hidden;press('3');
+      const colorPicked=!document.getElementById('tool-options').classList.contains('is-color-picking')&&state.color===themePaint('drawing-blue')&&document.querySelector('#color-popover [data-color="drawing-blue"]').classList.contains('is-active');
       const actions={};for(const [key,action] of [['s','save'],['q','pin'],['Enter','copy'],['o','ocr']]){
         window.__finish=null;press(key);await new Promise(r=>setTimeout(r,60));actions[key]=window.__finish?.action===action;
         if(key==='o')document.getElementById('ocr-result-close').click();
@@ -678,6 +700,11 @@ const check = (name, cond, detail) => {
     for(const key of ['colorsOpened','colorPicked','ctrlSave','ctrlCopy','repeatSafe','imeSafe','typingSafe','canceled','labels'])check('键盘 '+key,keyboardTools[key]);
     await evaluate(send, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',bubbles:true,cancelable:true})),true`);
     check('Z 撤销标注',await annotationPixels()===0);
+    const redoStateAfterUndo = await evaluate(send, `document.querySelector('[data-action="redo"]').disabled === false`);
+    check('撤销后重做按钮变为可用', redoStateAfterUndo);
+    await evaluate(send, `document.querySelector('[data-action="redo"]').click(),true`);
+    check('点击重做按钮恢复撤销的标注',await annotationPixels()>0);
+    await evaluate(send, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',bubbles:true,cancelable:true})),true`);
     await evaluate(send, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'y',ctrlKey:true,bubbles:true,cancelable:true})),true`);
     check('Ctrl Y 恢复撤销的标注',await annotationPixels()>0);
 

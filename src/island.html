@@ -47,10 +47,13 @@
         <span class="foot-count" id="foot-count">暂存 0 个</span>
         <button class="clear-btn" id="pick-files" type="button" title="从文件夹选择文件添加到暂存">＋ 添加</button>
         <button class="clear-btn island-drag-all" id="drag-all" type="button" draggable="true" title="按住此按钮一次性把全部暂存文件拖出到其他应用">拖出全部</button>
-        <div class="bundle-tools" id="bundle-tools" role="group" aria-label="批量处理">
-          <button class="clear-btn" id="bundle-zip" type="button" title="打包所有暂存文件为 ZIP">打包</button>
-          <button class="clear-btn" id="bundle-stitch" type="button" title="把多张 PNG 竖向拼成长图">拼图</button>
-          <button class="clear-btn" id="bundle-note" type="button" title="汇总清单到速记">汇总</button>
+        <div class="bundle-tools" id="bundle-tools">
+          <button class="clear-btn bundle-toggle" id="bundle-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="bundle-menu" title="批量处理暂存文件">批量 ▾</button>
+          <div class="bundle-menu" id="bundle-menu" role="menu" aria-label="批量处理" hidden>
+            <button class="bundle-menu-item" id="bundle-zip" type="button" role="menuitem" title="打包所有暂存文件为 ZIP">打包为 ZIP</button>
+            <button class="bundle-menu-item" id="bundle-stitch" type="button" role="menuitem" title="把多张 PNG 竖向拼成长图">竖向拼成长图</button>
+            <button class="bundle-menu-item" id="bundle-note" type="button" role="menuitem" title="汇总清单到速记">汇总到速记</button>
+          </div>
         </div>
         <div class="policy" role="group" aria-label="拖放偏好" title="实际复制或移动由目标应用决定">
           <button class="policy-btn is-active" id="policy-copy" type="button" data-policy="copy" aria-pressed="true">复制</button>

@@ -1,3 +1,5 @@
+@import url("vendor/markdown-layout.css") layer(layout);
+@layer components {
 /* The three panes come from the Windows port. Adapt the surrounding Electron window here. */
 .tool-window[data-tool="markdown"] #page-markdown { padding:0; }
 .liquid-ui.tool-window[data-tool="markdown"] .app-shell { grid-template-rows:34px minmax(0,1fr); }
@@ -745,3 +747,4 @@ button.trace-content:hover{border-color:var(--line-strong)}
 @media(prefers-reduced-motion:reduce){.trace-group-toggle>svg,.trace-step summary>svg,.md-toc-fold svg,.md-row-delete{transition:none}}
 
 .trace-flow>span.trace-branch{max-width:180px;overflow:hidden;text-overflow:ellipsis;background:transparent;font-size:var(--text-1)}
+}

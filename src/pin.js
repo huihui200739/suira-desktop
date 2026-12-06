@@ -18,6 +18,38 @@
     noticeTimer = setTimeout(() => { $('pin-notice').hidden = true; }, 2200);
   };
   let menuAnchor;
+  function syncOverflowUi() {
+    const entries = [
+      ['ocr-btn', 'menu-ocr', ocrMode],
+      ['live-text-btn', 'menu-live', liveTextActive],
+      ['in-place-translate-btn', 'menu-translate', inPlaceTranslated],
+      ['diff-btn', 'menu-diff', diffActive],
+      ['passthrough-btn', 'passthrough-item', passthrough]
+    ];
+    let hasHiddenActive = false;
+    let hiddenCount = 0;
+    for (const [btnId, menuId, active] of entries) {
+      const btn = $(btnId);
+      const menuItem = $(menuId);
+      if (menuItem && menuItem.getAttribute('role') !== 'menuitemcheckbox') {
+        menuItem.classList.toggle('is-active', Boolean(active));
+      }
+      if (btn && !btn.hidden) {
+        const hiddenByLayout = getComputedStyle(btn).display === 'none';
+        if (hiddenByLayout) {
+          hiddenCount += 1;
+          if (active) hasHiddenActive = true;
+        }
+      }
+    }
+    const moreBtn = $('more');
+    if (moreBtn) {
+      moreBtn.classList.toggle('has-active-overflow', hasHiddenActive);
+      const label = hiddenCount > 0 ? '更多操作（含已收纳功能）' : '更多操作';
+      moreBtn.setAttribute('aria-label', label);
+      moreBtn.title = label;
+    }
+  }
   function updateControls() {
     const zoomLabel = Math.round(scale * 100) + '%';
     const opacityLabel = Math.round(opacity * 100) + '%';
@@ -27,6 +59,7 @@
     for (const [id, disabled] of Object.entries(unavailable)) {
       $(id).disabled = menu.querySelector(`[data-adjust=${id}]`).disabled = disabled;
     }
+    syncOverflowUi();
   }
   function zoom(next, announce = false) {
     if (collapsed) return;
@@ -49,6 +82,7 @@
     $('passthrough-unlock').hidden = !passthrough;
     $('passthrough-btn').classList.toggle('is-active', passthrough);
     $('passthrough-item').setAttribute('aria-checked', String(passthrough));
+    syncOverflowUi();
     if (passthrough) {
       ocrSeq += 1;
       exitOcrMode();
@@ -78,6 +112,7 @@
     $('pin-ocr-overlay').hidden = true;
     $('pin-ocr-box').hidden = true;
     $('ocr-btn').classList.remove('is-active');
+    syncOverflowUi();
   }
   function enterOcrMode() {
     if (textMode || collapsed) return;
@@ -90,6 +125,7 @@
     $('pin-ocr-box').hidden = true;
     $('pin-ocr-overlay').hidden = false;
     $('ocr-btn').classList.add('is-active');
+    syncOverflowUi();
   }
   function renderedImageRect() {
     const img = $('pin-image');
@@ -277,6 +313,7 @@
     const show = (liveTextActive || inPlaceTranslated) && liveBoxes.length > 0 && !collapsed && !textMode && !diffActive;
     $('live-text-btn')?.classList.toggle('is-active', liveTextActive);
     $('in-place-translate-btn')?.classList.toggle('is-active', inPlaceTranslated);
+    syncOverflowUi();
     if (!show) {
       layer.hidden = true;
       layer.replaceChildren();
@@ -460,6 +497,7 @@
     $('pin-diff-bar').hidden = true;
     $('pin-split-handle').hidden = true;
     $('diff-btn')?.classList.remove('is-active');
+    syncOverflowUi();
   }
   function renderDiffCanvas() {
     const canvas = $('pin-diff-canvas');
@@ -572,6 +610,7 @@
     diffActive = true;
     $('pin-diff-bar').hidden = false;
     $('diff-btn')?.classList.add('is-active');
+    syncOverflowUi();
     const statEl = $('pin-diff-stat');
     if (diffResult.exactMatch) {
       statEl.textContent = '像素完全一致 ✓';
@@ -670,7 +709,7 @@
       if (reqSeq === diffSeq) notify(err.message || '无法加载拖入的图片', true);
     }
   });
-  window.addEventListener('resize', () => { renderLiveLayer(); renderDiffCanvas(); hideRuler(); });
+  window.addEventListener('resize', () => { renderLiveLayer(); renderDiffCanvas(); hideRuler(); syncOverflowUi(); });
   window.addEventListener('keyup', event => { if (event.key === 'Alt') { altHeld = false; rulerDrag = null; hideRuler(); } });
   $('passthrough-btn').onclick = () => togglePassthrough();
   $('passthrough-unlock').onclick = () => togglePassthrough(false);
@@ -889,5 +928,6 @@
     } else $('pin-image').src = result.data.url;
     baseW = result.data.width;
     baseH = result.data.height;
+    syncOverflowUi();
   }).catch(error => notify(error.message, true));
 })();

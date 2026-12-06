@@ -9,6 +9,8 @@
   document.querySelector('[data-tool="select"] span').textContent = '裁剪';
   document.querySelector('[data-tool="select"]').title = '裁剪区域';
   document.querySelector('[data-action="copy"]').title = '复制图片';
+  const copyLabel = document.querySelector('[data-action="copy"] span');
+  if (copyLabel) copyLabel.textContent = '复制图片';
   const shell = document.createElement('div');
   shell.className = 'editor-shell';
   shell.innerHTML = `<header class="editor-head">

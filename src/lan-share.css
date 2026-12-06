@@ -1,3 +1,4 @@
+@layer components {
 * { box-sizing:border-box; }
 html, body { height:100%; margin:0; overflow:hidden; background:var(--paper); color:var(--ink); font-family:var(--font-ui); }
 .lan-shell { height:100%; display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:12px; padding:14px 16px; background:var(--paper); }
@@ -37,3 +38,4 @@ html, body { height:100%; margin:0; overflow:hidden; background:var(--paper); co
 .lan-shared-empty { padding:16px 8px; text-align:center; font-size:12px; color:var(--ink-muted); border:1px dashed var(--line); border-radius:10px; }
 .lan-notice { position:fixed; left:16px; right:16px; bottom:14px; margin:0; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--paper-raised); color:var(--ink); font-size:12px; text-align:center; box-shadow:var(--shadow-card); }
 .lan-notice.is-error { border-color:var(--danger); color:var(--danger); }
+}

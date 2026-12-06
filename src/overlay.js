@@ -36,7 +36,6 @@ function sampleColor(p){if(!state.image||!p)return null;const x=clamp(Math.round
 const actionToast = $('#action-toast');
 const textEditor = $('#text-editor');
 const textInput = $('#text-input');
-const colorDot = $('#color-dot');
 const colorPopover = $('#color-popover');
 const loadingState = $('#loading-state');
 const originalViewer = $('#original-viewer');
@@ -44,8 +43,10 @@ const snapPreview = $('#snap-preview');
 const snapBadge = $('#snap-badge');
 const toolOptions = $('#tool-options');
 const toolVariants = $('#tool-variants');
+const toolColorSep = $('#tool-color-sep');
 const toolOptionsSep = $('#tool-options-sep');
 const toolWidths = $('#tool-widths');
+const COLOR_TOOLS = ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'text', 'steps'];
 const annotationDeleteBtn = $('#annotation-delete');
 const beautifyToggle = $('#beautify-toggle');
 const beautifyPopover = $('#beautify-popover');
@@ -124,6 +125,7 @@ const state = {
   selecting: false,
   selectionReady: false,
   selectionSnapped: false,
+  colorPickActive: false,
   // 智能窗口 / 控件边缘吸附
   snapRects: [],
   snapStack: [],
@@ -247,10 +249,18 @@ function renderDimming(s) {
   setDimBox('right', right, top, width - right, bottom - top);
 }
 
+function syncHistoryButtons() {
+  const undoBtn = toolDock.querySelector('[data-action="undo"]');
+  const redoBtn = toolDock.querySelector('[data-action="redo"]');
+  if (undoBtn) undoBtn.disabled = state.undoStack.length === 0;
+  if (redoBtn) redoBtn.disabled = state.redoStack.length === 0;
+}
+
 function renderSelection() {
   if (!hasSelection()) {
     setHidden(selectionEl, true);
     setHidden(toolDock, true);
+    setRootClass('is-selection-adjusting', false);
     if (!state.snapTarget || editorMode || state.drawing) {
       setRootClass('is-dimming', false);
       setRootClass('is-soft-dim', false);
@@ -266,6 +276,7 @@ function renderSelection() {
   if (lastSelectionBox.y !== s.y) { selectionEl.style.top = `${s.y}px`; lastSelectionBox.y = s.y; }
   if (lastSelectionBox.w !== s.w) { selectionEl.style.width = `${s.w}px`; lastSelectionBox.w = s.w; }
   if (lastSelectionBox.h !== s.h) { selectionEl.style.height = `${s.h}px`; lastSelectionBox.h = s.h; }
+  selectionEl.classList.toggle('is-top-edge', !editorMode && s.y < 32);
   const dim = !editorMode;
   const softDim = dim && Boolean(state.selectionSnapped);
   if (dim) renderDimming(s);
@@ -279,10 +290,12 @@ function renderSelection() {
   if (lastSizeText !== sizeText) { sizeBadge.textContent = sizeText; lastSizeText = sizeText; }
   setRootClass('is-dimming', dim);
   setRootClass('is-soft-dim', softDim);
-  // 框选、移动/缩放选区、或正在拖拽绘制标注期间隐藏编辑工具栏，避免遮挡底部或边缘选区
+  // 框选、移动/缩放选区、或正在拖拽绘制标注期间隐藏编辑工具栏，避免遮挡底部或边缘选区；
+  // 三分构图线仅在框选或调整选区句柄期间显现，松手进入标注态自动隐藏。
   const isDraggingOverlay = state.selecting
     || state.drawing?.type === 'select'
     || state.drawing?.type === 'move';
+  setRootClass('is-selection-adjusting', !editorMode && isDraggingOverlay);
   const showDock = state.selectionReady && !isDraggingOverlay;
   setHintHidden(showDock);
   if (!showDock) {
@@ -298,6 +311,7 @@ function renderSelection() {
     return;
   }
   setHidden(toolDock, false);
+  syncHistoryButtons();
   positionDock();
   syncToolOptions();
 }
@@ -399,20 +413,22 @@ function positionDock() {
   }
   const s = state.selection;
   const measured = measureDock();
-  const dockWidth = Math.min(measured.width || 720, metrics.width - 24);
-  const dockHeight = measured.height || 50;
-  const gap = 12;
+  const dockWidth = Math.min(measured.width || 740, metrics.width - 24);
+  const dockHeight = measured.height || 44;
+  // 留出 14px 手柄避让间距，保证小选区/贴边时浮条不压住选区拖拽手柄
+  const gap = 14;
   let left = s.x + s.w - dockWidth;
-  left = clamp(left, 12, metrics.width - dockWidth - 12);
+  left = clamp(left, 12, Math.max(12, metrics.width - dockWidth - 12));
   let top;
-  if (s.y + s.h + gap + dockHeight < metrics.height - 10) {
+  if (s.y + s.h + gap + dockHeight <= metrics.height - 10) {
     top = s.y + s.h + gap;
     state.dockSide = 'bottom';
-  } else if (s.y - gap - dockHeight > 10) {
+  } else if (s.y - gap - dockHeight >= 10) {
     top = s.y - gap - dockHeight;
     state.dockSide = 'top';
   } else {
-    top = clamp(s.y + s.h - dockHeight - 8, 10, metrics.height - dockHeight - 10);
+    const innerTopMin = Math.max(12, Math.min(s.y + 16, metrics.height - dockHeight - 12));
+    top = clamp(s.y + s.h - dockHeight - 16, innerTopMin, metrics.height - dockHeight - 12);
     state.dockSide = 'inside';
   }
   if (lastDock.left !== left) { toolDock.style.left = `${left}px`; lastDock.left = left; }
@@ -428,24 +444,48 @@ function positionSubBars() {
   }
   const dockLeft = editorMode ? parseFloat(toolDock.style.left) || 0 : (Number.isFinite(lastDock.left) ? lastDock.left : 12);
   const dockTop = editorMode ? parseFloat(toolDock.style.top) || 0 : (Number.isFinite(lastDock.top) ? lastDock.top : 12);
-  const dockH = dockMetrics.height || 46;
-  const dockW = dockMetrics.width || 720;
+  const dockH = dockMetrics.height || 42;
+  const dockW = dockMetrics.width || 740;
   const viewBottom = editorMode ? (innerHeight - metrics.top - 6) : (metrics.height - 8);
   const viewMinLeft = editorMode ? (12 - metrics.left) : 12;
   const viewMaxRight = editorMode ? (innerWidth - metrics.left - 12) : (metrics.width - 12);
   if (!toolOptions.hidden) {
     const optH = 36;
     const optGap = 6;
-    const optW = Math.min(380, Math.max(200, viewMaxRight - viewMinLeft));
+    const handleClearance = 14;
+    const estW = (!colorPopover.hidden ? 170 : 0)
+      + (toolVariants.children.length ? 165 : 0)
+      + (!toolWidths.hidden ? 105 : 0)
+      + (annotationDeleteBtn && !annotationDeleteBtn.hidden ? 76 : 0)
+      + ($('#privacy-blur-btn') && !$('#privacy-blur-btn').hidden ? 96 : 0)
+      + 32;
+    const optW = Math.min(Math.max(estW, 180), Math.max(180, viewMaxRight - viewMinLeft));
     let optTop;
     if (editorMode) {
       optTop = dockTop + dockH + optGap <= viewBottom - optH
         ? dockTop + dockH + optGap
         : Math.max(8, viewBottom - optH);
     } else {
-      optTop = state.dockSide === 'top'
-        ? Math.max(8, dockTop - optH - optGap)
-        : (dockTop + dockH + optH + optGap <= viewBottom ? dockTop + dockH + optGap : Math.max(8, dockTop - optH - optGap));
+      const s = state.selection;
+      if (state.dockSide === 'top') {
+        if (dockTop - optH - optGap >= 8) {
+          optTop = dockTop - optH - optGap;
+        } else if (s && s.y + s.h + handleClearance + optH <= viewBottom) {
+          optTop = s.y + s.h + handleClearance;
+        } else {
+          optTop = clamp(dockTop + dockH + optGap, 8, Math.max(8, viewBottom - optH));
+        }
+      } else if (state.dockSide === 'inside') {
+        optTop = Math.max(12, dockTop - optH - optGap);
+      } else {
+        if (dockTop + dockH + optGap + optH <= viewBottom) {
+          optTop = dockTop + dockH + optGap;
+        } else if (s && s.y - handleClearance - optH >= 8) {
+          optTop = s.y - handleClearance - optH;
+        } else {
+          optTop = Math.max(8, dockTop - optH - optGap);
+        }
+      }
     }
     const optLeft = clamp(dockLeft, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - optW));
     toolOptions.style.left = `${optLeft}px`;
@@ -475,14 +515,18 @@ function syncToolOptions() {
   const activeTool = state.mode === 'select' ? 'select' : state.tool;
   const variants = TOOL_GROUPS[activeTool] || null;
   const showSteps = activeTool === 'steps';
+  const showColors = state.colorPickActive || (selected
+    ? COLOR_TOOLS.includes(selected.type)
+    : COLOR_TOOLS.includes(activeTool));
   const showWidths = selected
     ? ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'text', 'blur', 'mosaic'].includes(selected.type)
     : ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'text', 'blur', 'mosaic'].includes(activeTool);
-  if (!selected && !variants && !showSteps && !showWidths) {
+  if (!selected && !variants && !showSteps && !showWidths && !showColors) {
     setHidden(toolOptions, true);
     return;
   }
   setHidden(toolOptions, false);
+  toolOptions.classList.toggle('is-color-picking', Boolean(state.colorPickActive));
   if (selected) {
     toolVariants.innerHTML = `<span class="option-pill is-active">已选标注 · 拖动调整</span>`;
   } else if (variants) {
@@ -494,7 +538,10 @@ function syncToolOptions() {
   } else {
     toolVariants.innerHTML = '';
   }
-  toolOptionsSep.hidden = !(toolVariants.children.length && showWidths);
+  setHidden(colorPopover, !showColors);
+  const hasVariants = toolVariants.children.length > 0;
+  if (toolColorSep) toolColorSep.hidden = !(hasVariants && showColors);
+  toolOptionsSep.hidden = !((hasVariants || showColors) && showWidths);
   toolWidths.hidden = !showWidths;
   const currentWidth = selected ? (selected.width || state.lineWidth) : state.lineWidth;
   $$('[data-width]', toolWidths).forEach((btn) => {
@@ -518,7 +565,7 @@ function clearSelection() {
   invalidatePrivacyBlur();
   dropPendingPointer();
   closeOcrResult();
-  colorPopover.hidden = true;
+  state.colorPickActive = false;
   state.intentAutoDone = false;
   state.selection = null;
   state.selecting = false;
@@ -526,6 +573,7 @@ function clearSelection() {
   state.annotations = [];
   state.undoStack = [];
   state.redoStack = [];
+  syncHistoryButtons();
   state.selectedAnnotationId = null;
   state.editingTextId = null;
   state.steps = 0;
@@ -549,7 +597,7 @@ function selectWholeScreen() {
   state.selectionReady = true;
   state.selectionSnapped = false;
   state.selection = { x: 0, y: 0, w: metrics.width, h: metrics.height };
-  if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; }
+  if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; syncHistoryButtons(); }
   renderSelection();
   renderAnnotations();
 }
@@ -578,7 +626,7 @@ function setTool(tool) {
   const dockGroup = DOCK_GROUP_FOR_TOOL[tool] || tool;
   $$('.tool-button[data-tool]').forEach((button) => button.classList.toggle('is-active', button.dataset.tool === dockGroup));
   toolDock.querySelector('[data-tool="select"]').classList.toggle('is-active', tool === 'select');
-  colorPopover.hidden = true;
+  state.colorPickActive = false;
   if (tool === 'text') {
     showAction('在选区中点击以放置文字（双击已有文字可修改）');
   } else if (tool === 'spotlight') {
@@ -660,13 +708,13 @@ function setColor(color) {
   const tokenKey = color.startsWith('drawing-') ? color : '';
   if (color.startsWith('drawing-')) color = themePaint(color);
   state.color = color;
-  colorDot.style.background = color;
   $$('[data-color]', colorPopover).forEach((btn) => {
     const active = tokenKey ? btn.dataset.color === tokenKey : themePaint(btn.dataset.color) === color;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-pressed', String(active));
   });
-  colorPopover.hidden = true;
+  state.colorPickActive = false;
+  syncToolOptions();
   syncTextEditorStyle();
   const selected = selectedAnnotation();
   if (selected && selected.color !== color) {
@@ -1292,6 +1340,7 @@ function pushUndoSnapshot(snapshot) {
   state.undoStack.push(snapshot || { annotations: cloneAnnotations(), steps: state.steps });
   if (state.undoStack.length > 60) state.undoStack.shift();
   state.redoStack = [];
+  syncHistoryButtons();
 }
 
 function addAnnotation(item, { select = false } = {}) {
@@ -1701,6 +1750,7 @@ function undo() {
   state.annotations = prev.annotations;
   state.steps = prev.steps;
   if (state.selectedAnnotationId && !selectedAnnotation()) state.selectedAnnotationId = null;
+  syncHistoryButtons();
   renderAnnotations();
   syncToolOptions();
   updateBeautifyPreview();
@@ -1714,6 +1764,7 @@ function redo() {
   state.annotations = next.annotations;
   state.steps = next.steps;
   if (state.selectedAnnotationId && !selectedAnnotation()) state.selectedAnnotationId = null;
+  syncHistoryButtons();
   renderAnnotations();
   syncToolOptions();
   updateBeautifyPreview();
@@ -2189,7 +2240,7 @@ function beginDrag(event) {
   state.selectionReady = false;
   state.selectionSnapped = false;
   state.selection = null;
-  if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; }
+  if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; syncHistoryButtons(); }
   renderSelection();
   renderAnnotations();
   state.drawing = { type: 'select', start: p, current: p, snapCandidate, dragged: false };
@@ -2640,11 +2691,15 @@ function setupEvents() {
   });
   $$('[data-color]', colorPopover).forEach((button, index) => {
     const label = button.getAttribute('aria-label') || '';
+    const isInitial = button.dataset.color === 'drawing-red';
     button.dataset.colorKey = String(index + 1);
     button.textContent = '';
     button.dataset.hint = `${label} (${index + 1})`;
     button.setAttribute('aria-label', `${label} (${index + 1})`);
+    button.classList.toggle('is-active', isInitial);
+    button.setAttribute('aria-pressed', String(isInitial));
   });
+  syncHistoryButtons();
 
   $$('.tool-button[data-tool]').forEach((button) => {
     button.addEventListener('click', () => setTool(button.dataset.tool));
@@ -2657,6 +2712,7 @@ function setupEvents() {
     button.addEventListener('click', () => {
       const action = button.dataset.action;
       if (action === 'undo') undo();
+      else if (action === 'redo') redo();
       else if (action === 'reselect') clearSelection();
       else if (action === 'cancel') cancel();
       else if (action === 'save') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('save'); }
@@ -2758,13 +2814,6 @@ function setupEvents() {
     }
   });
 
-  $('.color-trigger').addEventListener('click', (event) => {
-    event.stopPropagation();
-    beautifyPopover.hidden = true;
-    beautifyToggle?.setAttribute('aria-expanded', 'false');
-    colorPopover.hidden = !colorPopover.hidden;
-  });
-
   if (beautifySwatches && OverlayTools) {
     beautifySwatches.innerHTML = OverlayTools.BEAUTIFY_PRESETS.map((p) =>
       `<button type="button" class="beautify-swatch${p.id === state.beautify.preset ? ' is-active' : ''}" data-preset="${p.id}" aria-label="${p.label}" title="${p.label}"></button>`
@@ -2792,7 +2841,8 @@ function setupEvents() {
   };
   beautifyToggle?.addEventListener('click', (event) => {
     event.stopPropagation();
-    colorPopover.hidden = true;
+    state.colorPickActive = false;
+    syncToolOptions();
     const willOpen = beautifyPopover.hidden;
     beautifyPopover.hidden = !willOpen;
     beautifyToggle.setAttribute('aria-expanded', String(willOpen));
@@ -2836,7 +2886,10 @@ function setupEvents() {
   });
 
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('.color-control')) colorPopover.hidden = true;
+    if (state.colorPickActive && !event.target.closest('#tool-options')) {
+      state.colorPickActive = false;
+      syncToolOptions();
+    }
     if (!event.target.closest('#beautify-popover, #beautify-toggle')) {
       beautifyPopover.hidden = true;
       beautifyToggle?.setAttribute('aria-expanded', 'false');
@@ -2912,7 +2965,7 @@ function setupEvents() {
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!colorPopover.hidden) colorPopover.hidden = true;
+      if (state.colorPickActive) { state.colorPickActive = false; syncToolOptions(); }
       else if (!beautifyPopover.hidden) { beautifyPopover.hidden = true; beautifyToggle?.setAttribute('aria-expanded', 'false'); }
       else if (overlayLive.active) { clearOverlayLive(); updateBeautifyPreview(); }
       else if (state.selectedAnnotationId) { state.selectedAnnotationId = null; renderAnnotations(); syncToolOptions(); }
@@ -2984,7 +3037,15 @@ function setupEvents() {
       }
     }
     if (event.ctrlKey || event.altKey || event.metaKey) return;
-    if (!colorPopover.hidden) {
+    if (!toolDock.hidden && key === 'c') {
+      event.preventDefault();
+      beautifyPopover.hidden = true;
+      beautifyToggle?.setAttribute('aria-expanded', 'false');
+      state.colorPickActive = !state.colorPickActive;
+      syncToolOptions();
+      return;
+    }
+    if (!toolOptions.hidden && !colorPopover.hidden) {
       const color = $$('[data-color]', colorPopover).find(button => button.dataset.colorKey === key);
       if (color) { event.preventDefault(); color.click(); return; }
     }
@@ -3107,6 +3168,7 @@ function resetOverlay() {
   state.drawing = null;
   state.selecting = false;
   state.selectionReady = false;
+  state.colorPickActive = false;
   state.snapRects = [];
   state.selectionSnapped = false;
   state.snapStack = [];
@@ -3168,6 +3230,9 @@ function resetOverlay() {
   setHidden(loadingState, false);
   setRootClass('is-dimming', false);
   setRootClass('is-soft-dim', false);
+  setRootClass('is-selection-adjusting', false);
+  selectionEl.classList.remove('is-top-edge');
+  syncHistoryButtons();
   hint.classList.remove('is-hidden');
   if (hintBrand) hintBrand.textContent = DEFAULT_HINT_BRAND;
   sizeBadge.textContent = '0 × 0';
@@ -3217,6 +3282,8 @@ function releaseOverlay() {
   state.annotations = [];
   state.undoStack = [];
   state.redoStack = [];
+  state.colorPickActive = false;
+  syncHistoryButtons();
   state.selectedAnnotationId = null;
   state.editingTextId = null;
   state.drawing = null;

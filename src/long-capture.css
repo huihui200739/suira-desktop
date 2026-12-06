@@ -1,3 +1,4 @@
+@layer components {
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:var(--font-ui);color:var(--ink);user-select:none;-webkit-user-select:none}
 .hud{height:100%;padding:13px 15px;display:flex;flex-direction:column;justify-content:center;gap:9px;overflow:hidden;
@@ -32,3 +33,4 @@ body.is-preparing .hud-dot{animation:hud-pulse 1.1s ease-in-out infinite}
 body.is-preparing .hud-button.is-primary{opacity:.55}
 @keyframes hud-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){body.is-preparing .hud-dot{animation:none}}
+}

@@ -108,7 +108,7 @@
 /* Entrance is visual only. Hidden surfaces never retain focus or hit targets. */
 :where(.glass-select-menu:not([hidden]), .pin-menu:not([hidden]),
   .panel :is(.binding-card,.ocr-panel,.translate-panel,.panel-guide):not([hidden]),
-  .ocr-result:not([hidden]), .tool-dock:not([hidden]), .color-popover:not([hidden]), .text-editor:not([hidden]),
+  .ocr-result:not([hidden]), .tool-dock:not([hidden]), .text-editor:not([hidden]),
   dialog[open]) {
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
   @starting-style { opacity: .45; translate: 0 5px; scale: .975; }
@@ -213,7 +213,7 @@
 @media (prefers-reduced-transparency: reduce) {
   [data-glass]::after { display: none; }
   .panel { background: var(--surface-raised); }
-  .bar, .sheet, .note, .recorder, .pin-surface, .pin-menu, .tool-dock { background: var(--surface-raised); backdrop-filter: none; }
+  .bar, .sheet, .note, .recorder, .pin-surface, .pin-menu, .tool-capsule, .tool-options { background: var(--surface-raised); backdrop-filter: none; }
   .rec-shell, .dictation, .voice-bar, .voice-shell, .suira-atoast-card { background: var(--tier-float-bg); backdrop-filter: none; }
   .rec-stage-badge, .glass-select-menu { background: var(--tier-float-card); backdrop-filter: none; }
   .modal, .preview { backdrop-filter: none; }

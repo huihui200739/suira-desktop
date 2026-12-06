@@ -1,3 +1,4 @@
+@layer components {
 .is-image-editor { border-radius:var(--radius-panel);overflow:hidden; background:var(--paper);color:var(--ink);font-family:var(--font-ui); }
 .is-image-editor .editor-head { position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:16px;height:var(--titlebar-height);padding:0 12px 0 22px;background:linear-gradient(135deg,var(--floating-light),transparent),var(--floating-surface);border-bottom:1px solid var(--line);-webkit-app-region:drag; }
 .editor-brand { display:flex;align-items:center;gap:10px;min-width:0;flex:1; }
@@ -31,9 +32,10 @@
 .is-image-editor .selection { box-shadow:none; }
 .editor-drag-over::after { content:'松开打开图片';position:fixed;inset:70px 16px 44px;display:grid;place-items:center;border:2px dashed var(--accent-deep);border-radius:20px;background:var(--surface);color:var(--accent-deep);font-size:var(--text-3);pointer-events:none;z-index:100; }
 @media (max-width:760px) {
-  .is-image-editor .tool-dock { gap:2px;padding:4px; }
-  .is-image-editor .tool-button { width:32px;flex-basis:32px; }
-  .is-image-editor .capture-mode { width:64px;flex-basis:64px; }
+  .is-image-editor .tool-dock { gap:4px; }
+  .is-image-editor .tool-capsule { gap:1px;padding:3px 4px; }
+  .is-image-editor .tool-button { width:30px;flex-basis:30px; }
+  .is-image-editor .capture-mode { width:auto;min-width:52px; }
   .editor-brand span { max-width:180px; }
 }
 
@@ -57,4 +59,5 @@ html:has(body.editor-compact), body.editor-compact { background:transparent !imp
 .editor-compact #screen-canvas { border-radius:10px; box-shadow:var(--shadow-lift); }
 .editor-compact .editor-foot { padding:2px 12px; }
 .editor-compact .editor-foot #editor-size, .editor-compact #editor-status:not(.is-error) { display:none; }
-.editor-compact .tool-dock { box-shadow:var(--shadow-lift); animation:none; transition:none; }
+.editor-compact .tool-dock { box-shadow:none; animation:none; transition:none; }
+}
