@@ -83,6 +83,18 @@
       <button class="tool-button complete-button" type="button" data-action="copy" data-shortcut="enter" title="完成并复制"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></button>
     </div>
 
+    <div class="ocr-live-dock" id="ocr-live-dock" role="toolbar" aria-label="原地提取文字操作栏" hidden>
+      <button class="ocr-dock-btn" type="button" data-ocr-dock="back" title="返回标注工具栏 (Esc)" aria-label="返回标注"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <span class="tool-separator"></span>
+      <button class="ocr-dock-btn is-labeled" type="button" data-ocr-dock="popout" title="小窗对照编辑 (Tab)" aria-label="小窗"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M12.5 4.5v15M15.5 9h2.5m-2.5 3h2.5m-2.5 3h2"/></svg><span>小窗</span><kbd>Tab</kbd></button>
+      <button class="ocr-dock-btn" type="button" id="ocr-dock-translate" data-ocr-dock="toggle-translate" title="原地翻译 / 切回原图" aria-label="原地翻译" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5h11M8 3v2m-3 3c1 4 4 7 8 9M12 5c-1 6-4 10-9 13m11 2 4-11 4 11m-6-4h4"/></svg></button>
+      <button class="ocr-dock-btn" type="button" data-ocr-dock="extract-table" title="提取表格（直粘 Excel / Shift 复制 Markdown）" aria-label="提取表格"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15"/></svg></button>
+      <button class="ocr-dock-btn" type="button" data-ocr-dock="copy-text" title="复制选中文字或全文 (Ctrl+C)" aria-label="复制文字"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg></button>
+      <span class="tool-separator"></span>
+      <button class="ocr-dock-btn is-cancel" type="button" data-ocr-dock="cancel" title="退出截图" aria-label="取消"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button class="ocr-dock-btn is-confirm" type="button" data-ocr-dock="confirm" title="复制并完成 (Enter)" aria-label="完成"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></button>
+    </div>
+
     <div class="tool-options" id="tool-options" hidden>
       <div class="tool-option-group" id="tool-variants"></div>
       <span class="tool-option-sep" id="tool-options-sep"></span>

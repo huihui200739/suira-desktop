@@ -94,6 +94,7 @@ const { expandSnippet, cleanSnippet, runScriptCommand, snapForegroundWindow, app
 const { SnippetExpanderService } = require('./lib/snippet-expander');
 const { registerRecorderIpc } = require('./lib/recorder-ipc');
 const { registerStepShotIpc } = require('./lib/stepshot-ipc');
+const { registerOcrWindowIpc } = require('./lib/ocr-window-ipc');
 const { extractVisualStructure } = require('./lib/table-extract');
 const { createTaskSnapshotService } = require('./lib/task-snapshot');
 const { exportKeymapPackage, readKeymapPackage, mergeImportedKeymap } = require('./lib/keymap-share');
@@ -3946,6 +3947,35 @@ function registerIpc() {
   });
   stepShotControllerRef = stepShotController;
   app.once('before-quit', () => stepShotController.cleanup());
+  const ocrWindowController = registerOcrWindowIpc({
+    windowIpc,
+    screen,
+    nativeImage,
+    writeClipboardText,
+    writeClipboardImage,
+    addTextToShelf: async ({ text, title, source }) => {
+      const item = store.addItem({
+        kind: 'text',
+        text,
+        title,
+        source: { type: 'derived', acquisitionMethod: source || 'ocr' }
+      });
+      await store.save();
+      const shelfResult = await actions.execute(item.id, 'output.shelf');
+      broadcast('content:changed');
+      if (!shelfResult?.ok) {
+        return { ok: false, id: item.id, error: shelfResult?.error || '加入任务匣失败' };
+      }
+      return { ok: true, id: item.id, message: shelfResult.message || '已加入任务匣', shelf: shelfResult };
+    },
+    closeCaptureOverlay: () => {
+      if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+        hideOverlayWindow({ restoreMain: false });
+      }
+    },
+    srcDir: path.join(__dirname, 'src')
+  });
+  app.once('before-quit', () => ocrWindowController.cleanup());
   windowIpc.handle('island:clear', async () => {
     const previous = store.getIsland().items;
     await store.updateIsland({ items: [] });

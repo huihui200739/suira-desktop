@@ -1,0 +1,502 @@
+@layer components {
+* { box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--tier-paper-bg, var(--paper));
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+.ocr-win-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--tier-paper-bg, var(--paper));
+  border: 1px solid var(--line);
+}
+
+.ocr-win-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-raised);
+  -webkit-app-region: drag;
+  user-select: none;
+  flex: 0 0 auto;
+}
+
+.ocr-win-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.ocr-win-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--accent-9);
+  box-shadow: 0 0 0 3px var(--accent-3);
+  flex: 0 0 auto;
+}
+.ocr-win-brand h1 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+.ocr-win-meta {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--paper-soft);
+  border: 0.5px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocr-win-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+}
+.ocr-win-ctrl {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out);
+}
+.ocr-win-ctrl svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.ocr-win-ctrl:hover { background: var(--control-selected); color: var(--ink); }
+.ocr-win-ctrl.is-close:hover { background: var(--danger-btn-bg, var(--danger)); color: var(--on-danger, var(--on-accent)); }
+
+.ocr-win-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 左侧原图对照画布 */
+.ocr-win-left {
+  position: relative;
+  flex: 1 1 60%;
+  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+  background: var(--ocr-win-canvas-bg);
+  overflow: hidden;
+}
+
+.ocr-win-viewport {
+  flex: 1 1 auto;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: 24px 24px 68px;
+}
+
+.ocr-win-canvas-wrap {
+  position: relative;
+  display: inline-block;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  background: var(--paper-raised);
+  line-height: 0;
+}
+
+#ocr-win-img {
+  display: block;
+  user-select: none;
+}
+
+.ocr-win-live-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ocr-win-live-layer[hidden] { display: none; }
+.ocr-win-live-layer .live-spotlight-svg {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+}
+.ocr-win-live-layer .live-text-box {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  border-radius: 4px;
+  user-select: text;
+  pointer-events: auto;
+  cursor: text;
+  color: transparent;
+  background: transparent;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background var(--dur-quick) var(--ease-out);
+}
+.ocr-win-live-layer .live-text-box:hover { background: var(--live-box-hover); }
+.ocr-win-live-layer .live-text-box::selection { background: var(--live-box-selection); color: transparent; }
+.ocr-win-live-layer .live-text-box.is-translated {
+  display: block;
+  padding: 2px 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--live-ink, var(--ink));
+  background: var(--live-bg, var(--paper-raised));
+  border-color: var(--live-border, var(--line-strong));
+  font-weight: 500;
+}
+.ocr-win-live-layer .live-text-box.is-translated::selection {
+  background: var(--live-box-selection);
+  color: var(--live-ink, var(--ink));
+}
+.ocr-win-live-layer .live-translate-fab {
+  position: absolute;
+  z-index: 6;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--live-fab-ring);
+  background: var(--live-fab-bg);
+  color: var(--live-fab-ink);
+  box-shadow: var(--live-fab-shadow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform var(--dur-quick) var(--ease-out), background var(--dur-quick) var(--ease-out);
+}
+.ocr-win-live-layer .live-translate-fab svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.ocr-win-live-layer .live-translate-fab:hover { background: var(--live-fab-hover); transform: scale(1.07); }
+.ocr-win-live-layer .live-translate-fab.is-active { background: var(--live-fab-active-bg); box-shadow: var(--live-fab-active-shadow); }
+.ocr-win-live-layer .live-translate-fab.is-busy { opacity: 0.7; pointer-events: none; }
+
+/* 底部居中悬浮磨砂缩放条 */
+.ocr-win-zoom-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--ocr-win-zoom-bg);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: var(--ocr-win-zoom-shadow);
+}
+.ocr-zoom-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out);
+}
+.ocr-zoom-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.ocr-zoom-btn:hover { background: var(--control-selected); color: var(--ink); }
+.ocr-zoom-readout {
+  min-width: 48px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ocr-zoom-readout:hover { background: var(--control-selected); }
+.ocr-zoom-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--line);
+}
+
+/* 右侧文本编辑与复制区 */
+.ocr-win-right {
+  flex: 0 0 38%;
+  min-width: 300px;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.ocr-right-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px 10px;
+  flex: 0 0 auto;
+}
+
+.ocr-right-tabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--radius-inner);
+  background: var(--paper-soft);
+  border: 0.5px solid var(--line);
+}
+.ocr-right-tabs[hidden] { display: none; }
+.ocr-tab {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--radius-inner) - 2px);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ocr-tab.is-active {
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-lift);
+}
+
+.ocr-right-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ocr-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 0.5px solid var(--line);
+  background: var(--paper-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
+}
+.ocr-pill-btn svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.ocr-pill-btn:hover { background: var(--control-selected); color: var(--ink); }
+.ocr-pill-btn.is-active {
+  border-color: var(--accent-7);
+  background: var(--accent-3);
+  color: var(--accent-11);
+}
+
+.ocr-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 0.5px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
+}
+.ocr-icon-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.ocr-icon-btn:hover { background: var(--control-selected); color: var(--ink); }
+.ocr-icon-btn.is-active {
+  border-color: var(--accent-7);
+  background: var(--accent-3);
+  color: var(--accent-11);
+}
+
+.ocr-editor-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 14px 8px;
+  display: flex;
+}
+
+.ocr-win-editor {
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-inner);
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px/1.72 var(--font-ui);
+  resize: none;
+  outline: none;
+  transition: border-color var(--dur-quick) var(--ease-out), background var(--dur-quick) var(--ease-out);
+}
+.ocr-win-editor:focus {
+  border-color: var(--accent-7);
+  background: var(--paper);
+}
+.ocr-win-editor[readonly] {
+  cursor: text;
+}
+
+.ocr-right-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 16px 10px;
+  flex: 0 0 auto;
+}
+.ocr-tool-chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 0.5px solid var(--line);
+  background: var(--paper-soft);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
+}
+.ocr-tool-chip:hover { background: var(--control-selected); color: var(--ink); }
+.ocr-tool-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.ocr-right-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.ocr-win-status {
+  min-height: 16px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.ocr-win-status[data-tone="ok"] { color: var(--accent-11); }
+.ocr-win-status[data-tone="error"] { color: var(--danger); }
+
+.ocr-copy-all-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 36px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), transform var(--dur-quick) var(--ease-out);
+}
+.ocr-copy-all-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.ocr-copy-all-btn:hover {
+  background: var(--accent-9);
+  border-color: var(--accent-9);
+  color: var(--on-accent);
+}
+.ocr-copy-all-btn:active { transform: scale(0.985); }
+
+button:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ocr-win-ctrl, .ocr-zoom-btn, .ocr-pill-btn, .ocr-icon-btn, .ocr-win-editor, .ocr-tool-chip, .ocr-copy-all-btn, .live-translate-fab {
+    transition: none !important;
+  }
+}
+}

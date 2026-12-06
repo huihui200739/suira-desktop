@@ -424,15 +424,95 @@
     }
   }
 
+  let spotlightMaskSeq = 0;
+
+  /**
+   * Clusters normalized OCR line boxes into cohesive paragraph/cell spotlight rectangles
+   * relative to `fitRect` (0..fitRect.w, 0..fitRect.h), keeping distinct table columns separate.
+   */
+  function groupBoxesIntoSpotlightBlocks(boxes, fitRect) {
+    const list = Array.isArray(boxes) ? boxes : [];
+    const fw = Number(fitRect?.w) || 0;
+    const fh = Number(fitRect?.h) || 0;
+    if (!list.length || fw <= 0 || fh <= 0) return [];
+
+    const items = list.map((b) => {
+      const bx = clamp(Number(b?.x) || 0, 0, 1) * fw;
+      const by = clamp(Number(b?.y) || 0, 0, 1) * fh;
+      const bw = Math.max(12, clamp(Number(b?.w) || 0, 0, 1) * fw);
+      const bh = Math.max(12, clamp(Number(b?.h) || 0, 0, 1) * fh);
+      return {
+        x1: clamp(bx, 0, fw),
+        y1: clamp(by, 0, fh),
+        x2: clamp(bx + bw, 0, fw),
+        y2: clamp(by + bh, 0, fh),
+        lineH: bh
+      };
+    }).sort((a, b) => (Math.abs(a.y1 - b.y1) > Math.min(a.lineH, b.lineH) * 0.45 ? a.y1 - b.y1 : a.x1 - b.x1));
+
+    const blocks = [];
+    for (const item of items) {
+      let target = null;
+      for (let i = blocks.length - 1; i >= 0; i -= 1) {
+        const blk = blocks[i];
+        const refH = Math.max(blk.avgH, item.lineH);
+        const hOverlap = Math.min(blk.x2, item.x2) - Math.max(blk.x1, item.x1);
+        const vOverlap = Math.min(blk.y2, item.y2) - Math.max(blk.y1, item.y1);
+        const hGap = Math.max(0, Math.max(blk.x1, item.x1) - Math.min(blk.x2, item.x2));
+        const vGap = item.y1 - blk.y2;
+
+        const sameRow = vOverlap > Math.min(blk.avgH, item.lineH) * 0.45 && hGap <= Math.max(6, Math.min(12, refH * 0.55));
+        const nextLine = vGap >= -refH * 0.35 && vGap <= Math.max(10, refH * 0.85)
+          && hOverlap > 0
+          && Math.abs(blk.x1 - item.x1) <= Math.max(28, refH * 2.2);
+
+        if (sameRow || nextLine) {
+          target = blk;
+          break;
+        }
+      }
+      if (target) {
+        target.x1 = Math.min(target.x1, item.x1);
+        target.y1 = Math.min(target.y1, item.y1);
+        target.x2 = Math.max(target.x2, item.x2);
+        target.y2 = Math.max(target.y2, item.y2);
+        target.count += 1;
+        target.avgH = (target.avgH * (target.count - 1) + item.lineH) / target.count;
+      } else {
+        blocks.push({ ...item, avgH: item.lineH, count: 1 });
+      }
+    }
+
+    return blocks.map((b) => {
+      const padX = Math.max(4, Math.min(7, Math.round(b.avgH * 0.24)));
+      const padY = Math.max(2, Math.min(4, Math.round(b.avgH * 0.14)));
+      const x1 = clamp(b.x1 - padX, 0, fw);
+      const y1 = clamp(b.y1 - padY, 0, fh);
+      const x2 = clamp(b.x2 + padX, 0, fw);
+      const y2 = clamp(b.y2 + padY, 0, fh);
+      return {
+        x: Math.round(x1),
+        y: Math.round(y1),
+        w: Math.max(12, Math.round(x2 - x1)),
+        h: Math.max(12, Math.round(y2 - y1))
+      };
+    });
+  }
+
   /**
    * Renders interactive Live Text / In-Place Translated DOM elements inside `layerEl`.
-   * Supports calibrated text selection, sampled-background patches, and floating control bar.
+   * Supports calibrated text selection, sampled-background patches, spotlight cutouts,
+   * bottom-right blue translate FAB, and floating control bar.
    */
   function renderLiveLayerDom({
     layerEl,
     boxes,
     fitRect,
     mode = 'live',
+    variant = 'default',
+    showBar = variant !== 'spotlight',
+    showTranslateFab = variant === 'spotlight',
+    busy = false,
     comparing = false,
     onAction = () => {}
   }) {
@@ -445,10 +525,76 @@
     }
     layerEl.hidden = false;
     layerEl.dataset.mode = mode;
+    layerEl.dataset.variant = variant;
     layerEl.classList.toggle('is-comparing', Boolean(comparing));
+    layerEl.classList.toggle('is-spotlight', variant === 'spotlight');
 
     const frag = document.createDocumentFragment();
     const isTranslate = mode === 'translate';
+
+    // Spotlight cutout veil: gently dims non-text background while keeping text blocks crisp & bright
+    if (variant === 'spotlight' && typeof document !== 'undefined') {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('class', 'live-spotlight-svg' + (isTranslate ? ' is-hidden' : ''));
+      svg.setAttribute('width', String(Math.round(fitRect.w)));
+      svg.setAttribute('height', String(Math.round(fitRect.h)));
+      svg.setAttribute('viewBox', `0 0 ${Math.round(fitRect.w)} ${Math.round(fitRect.h)}`);
+      svg.setAttribute('aria-hidden', 'true');
+      svg.style.left = `${fitRect.x}px`;
+      svg.style.top = `${fitRect.y}px`;
+      svg.style.width = `${fitRect.w}px`;
+      svg.style.height = `${fitRect.h}px`;
+
+      const maskId = `suira-live-spotlight-${++spotlightMaskSeq}`;
+      const defs = document.createElementNS(svgNS, 'defs');
+      const mask = document.createElementNS(svgNS, 'mask');
+      mask.setAttribute('id', maskId);
+      const baseRect = document.createElementNS(svgNS, 'rect');
+      baseRect.setAttribute('x', '0');
+      baseRect.setAttribute('y', '0');
+      baseRect.setAttribute('width', String(Math.round(fitRect.w)));
+      baseRect.setAttribute('height', String(Math.round(fitRect.h)));
+      baseRect.setAttribute('fill', 'white');
+      mask.append(baseRect);
+
+      const blocks = groupBoxesIntoSpotlightBlocks(list, fitRect);
+      for (const blk of blocks) {
+        const cut = document.createElementNS(svgNS, 'rect');
+        cut.setAttribute('x', String(blk.x));
+        cut.setAttribute('y', String(blk.y));
+        cut.setAttribute('width', String(blk.w));
+        cut.setAttribute('height', String(blk.h));
+        cut.setAttribute('rx', '6');
+        cut.setAttribute('ry', '6');
+        cut.setAttribute('fill', 'black');
+        mask.append(cut);
+      }
+      defs.append(mask);
+      svg.append(defs);
+
+      const veil = document.createElementNS(svgNS, 'rect');
+      veil.setAttribute('class', 'live-spotlight-veil');
+      veil.setAttribute('x', '0');
+      veil.setAttribute('y', '0');
+      veil.setAttribute('width', String(Math.round(fitRect.w)));
+      veil.setAttribute('height', String(Math.round(fitRect.h)));
+      veil.setAttribute('mask', `url(#${maskId})`);
+      svg.append(veil);
+
+      for (const blk of blocks) {
+        const outline = document.createElementNS(svgNS, 'rect');
+        outline.setAttribute('class', 'live-spotlight-outline');
+        outline.setAttribute('x', String(blk.x + 0.5));
+        outline.setAttribute('y', String(blk.y + 0.5));
+        outline.setAttribute('width', String(Math.max(1, blk.w - 1)));
+        outline.setAttribute('height', String(Math.max(1, blk.h - 1)));
+        outline.setAttribute('rx', '6');
+        outline.setAttribute('ry', '6');
+        svg.append(outline);
+      }
+      frag.append(svg);
+    }
 
     for (let i = 0; i < list.length; i += 1) {
       const box = list[i];
@@ -490,54 +636,83 @@
       frag.append(span);
     }
 
-    // Sleek floating control bar pinned at top-center of the fitRect
-    const bar = document.createElement('div');
-    bar.className = 'live-text-bar';
-    bar.style.left = `${Math.max(8, Math.round(fitRect.x + fitRect.w / 2))}px`;
-    bar.style.top = `${Math.max(8, Math.round(fitRect.y + 10))}px`;
-    const addBtn = (id, label, title) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.dataset.liveAction = id;
-      btn.textContent = label;
-      if (title) btn.title = title;
-      if (id === 'compare') {
-        btn.addEventListener('pointerdown', (e) => {
-          e.stopPropagation();
-          layerEl.classList.add('is-comparing');
-        });
-        const release = () => layerEl.classList.remove('is-comparing');
-        btn.addEventListener('pointerup', release);
-        btn.addEventListener('pointerleave', release);
-        btn.addEventListener('pointercancel', release);
-      } else {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          onAction(id);
-        });
-      }
-      bar.append(btn);
-      return btn;
-    };
-
-    const badge = document.createElement('span');
-    badge.className = 'live-text-badge';
-    badge.textContent = isTranslate ? `原地译文 · ${list.length} 行` : `实况文本 · ${list.length} 行`;
-    bar.append(badge);
-
-    if (isTranslate) {
-      addBtn('compare', '按住看原图', '按住临时隐藏译文层，对比原文');
-      addBtn('copy-image', '复制译图', '将覆盖译文后的整张图片复制到剪贴板');
-      addBtn('copy-all', '复制译文', '复制全部译文');
-      addBtn('mode-live', '实况选字', '切回透明实况选字层');
-    } else {
-      addBtn('copy-selected', '复制选中', '复制当前划选的文字');
-      addBtn('copy-all', '复制全部', '复制全部识别文字');
-      addBtn('mode-translate', '原地翻译', '自动取底色原位覆盖译文');
+    // Bottom-right circular blue translate toggle FAB inside selection (click to translate, click again to restore original)
+    if (showTranslateFab && typeof document !== 'undefined') {
+      const fab = document.createElement('button');
+      fab.type = 'button';
+      fab.className = 'live-translate-fab' + (isTranslate ? ' is-active' : '') + (busy ? ' is-busy' : '');
+      fab.dataset.liveAction = 'toggle-translate';
+      fab.setAttribute('aria-pressed', String(isTranslate));
+      fab.setAttribute('aria-label', isTranslate ? '切回原图' : '原地翻译');
+      fab.title = isTranslate ? '切回原图（再点重新翻译）' : '原地翻译（再点切回原图）';
+      const fabSize = 34;
+      const fabPad = fitRect.w < 120 || fitRect.h < 90 ? 6 : 12;
+      const fabX = Math.max(fitRect.x + 4, Math.round(fitRect.x + fitRect.w - fabSize - fabPad));
+      const fabY = Math.max(fitRect.y + 4, Math.round(fitRect.y + fitRect.h - fabSize - fabPad));
+      fab.style.left = `${fabX}px`;
+      fab.style.top = `${fabY}px`;
+      fab.innerHTML = isTranslate
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.4"/><path d="m20.5 15.5-4.8-4.8-6.2 6.2"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8m8 0h2.5A1.5 1.5 0 0 1 20 5.5V8m0 8v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M7.5 9.5h6M10.5 8v1.5m-1.8 0c.5 2.1 2 3.8 4 4.8m-1-4.8c-.6 2.3-2.1 4-4.2 5m5.8 2 2.2-5.5 2.2 5.5m-3.6-1.8h2.8"/></svg>';
+      fab.addEventListener('pointerdown', (e) => e.stopPropagation());
+      fab.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onAction('toggle-translate');
+      });
+      frag.append(fab);
     }
-    addBtn('close', '×', '关闭实况层 (Esc)');
 
-    frag.append(bar);
+    if (showBar) {
+      // Sleek floating control bar pinned at top-center of the fitRect (used by Pin windows)
+      const bar = document.createElement('div');
+      bar.className = 'live-text-bar';
+      bar.style.left = `${Math.max(8, Math.round(fitRect.x + fitRect.w / 2))}px`;
+      bar.style.top = `${Math.max(8, Math.round(fitRect.y + 10))}px`;
+      const addBtn = (id, label, title) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.liveAction = id;
+        btn.textContent = label;
+        if (title) btn.title = title;
+        if (id === 'compare') {
+          btn.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            layerEl.classList.add('is-comparing');
+          });
+          const release = () => layerEl.classList.remove('is-comparing');
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointerleave', release);
+          btn.addEventListener('pointercancel', release);
+        } else {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            onAction(id);
+          });
+        }
+        bar.append(btn);
+        return btn;
+      };
+
+      const badge = document.createElement('span');
+      badge.className = 'live-text-badge';
+      badge.textContent = isTranslate ? `原地译文 · ${list.length} 行` : `实况文本 · ${list.length} 行`;
+      bar.append(badge);
+
+      if (isTranslate) {
+        addBtn('compare', '按住看原图', '按住临时隐藏译文层，对比原文');
+        addBtn('copy-image', '复制译图', '将覆盖译文后的整张图片复制到剪贴板');
+        addBtn('copy-all', '复制译文', '复制全部译文');
+        addBtn('mode-live', '实况选字', '切回透明实况选字层');
+      } else {
+        addBtn('copy-selected', '复制选中', '复制当前划选的文字');
+        addBtn('copy-all', '复制全部', '复制全部识别文字');
+        addBtn('mode-translate', '原地翻译', '自动取底色原位覆盖译文');
+      }
+      addBtn('close', '×', '关闭实况层 (Esc)');
+
+      frag.append(bar);
+    }
+
     layerEl.append(frag);
   }
 
@@ -550,6 +725,7 @@
     enrichBoxesWithColors,
     paintTranslatedOverlayToContext,
     bakeTranslatedImage,
+    groupBoxesIntoSpotlightBlocks,
     renderLiveLayerDom
   };
 

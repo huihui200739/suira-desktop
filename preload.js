@@ -305,6 +305,15 @@ contextBridge.exposeInMainWorld('suira', {
     extractTable: (payload) => ipcRenderer.invoke('ocr:extractTable', payload),
     onProgress: (callback) => subscribe('ocr:progress', callback)
   },
+  ocrWindow: {
+    open: (payload) => ipcRenderer.invoke('ocr-window:open', payload),
+    getData: () => ipcRenderer.invoke('ocr-window:data'),
+    onData: (callback) => subscribe('ocr-window:data', callback),
+    setPinned: (pinned) => ipcRenderer.invoke('ocr-window:pin', Boolean(pinned)),
+    copyText: (text) => ipcRenderer.invoke('ocr-window:copy-text', text),
+    copyImage: (dataUrl) => ipcRenderer.invoke('ocr-window:copy-image', dataUrl),
+    toShelf: (payload) => ipcRenderer.invoke('ocr-window:to-shelf', payload)
+  },
   textTools: {
     open: payload => ipcRenderer.invoke('text-tools:open',payload),
     initial: () => ipcRenderer.invoke('text-tools:initial'),
@@ -389,7 +398,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const page = location.pathname.split('/').pop();
   const searchParams = new URLSearchParams(location.search);
   const isCompactEditor = page === 'overlay.html' && searchParams.get('mode') === 'image-editor' && searchParams.get('compact') === '1';
-  if (!['index.html', 'notes.html'].includes(page) && !(page === 'overlay.html' && searchParams.get('mode') === 'image-editor' && !isCompactEditor)) return;
+  if (!['index.html', 'notes.html', 'ocr-window.html'].includes(page) && !(page === 'overlay.html' && searchParams.get('mode') === 'image-editor' && !isCompactEditor)) return;
   const style = document.createElement('style');
   style.textContent = `.suira-resize{position:fixed;z-index:2147483647;-webkit-app-region:no-drag;touch-action:none}
   .suira-resize[data-edge=n],.suira-resize[data-edge=s]{left:24px;right:24px;height:6px;cursor:ns-resize}

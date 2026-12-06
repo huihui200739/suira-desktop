@@ -1,0 +1,101 @@
+<!doctype html>
+<html data-theme="mist" lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>随序 · 提取文字结果</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="ui-motion.css">
+  <link rel="stylesheet" href="ui-primitives.css">
+  <link rel="stylesheet" href="ocr-window.css">
+</head>
+<body>
+  <main class="ocr-win-shell" id="ocr-win-shell">
+    <header class="ocr-win-header">
+      <div class="ocr-win-brand">
+        <span class="ocr-win-dot" aria-hidden="true"></span>
+        <h1>提取文字结果</h1>
+        <span class="ocr-win-meta" id="ocr-win-meta">0 行 · 0 字</span>
+      </div>
+      <div class="ocr-win-controls">
+        <button type="button" class="ocr-win-ctrl" id="ocr-win-min" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5h9"/></svg>
+        </button>
+        <button type="button" class="ocr-win-ctrl" id="ocr-win-max" title="最大化" aria-label="最大化">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/></svg>
+        </button>
+        <button type="button" class="ocr-win-ctrl is-close" id="ocr-win-close" title="关闭 (Esc)" aria-label="关闭">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6m0-7.6-7.6 7.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="ocr-win-body">
+      <section class="ocr-win-left" id="ocr-win-left" aria-label="原图对照预览">
+        <div class="ocr-win-viewport" id="ocr-win-viewport">
+          <div class="ocr-win-canvas-wrap" id="ocr-win-canvas-wrap">
+            <img id="ocr-win-img" alt="识别原图" draggable="false">
+            <div class="ocr-win-live-layer" id="ocr-win-live" hidden aria-label="原图文字层"></div>
+          </div>
+        </div>
+        <div class="ocr-win-zoom-bar" role="group" aria-label="缩放控制">
+          <button type="button" class="ocr-zoom-btn" id="ocr-zoom-out" title="缩小" aria-label="缩小">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M8.5 11h5M16 16l4 4"/></svg>
+          </button>
+          <button type="button" class="ocr-zoom-readout" id="ocr-zoom-reset" title="重置为 100%">100%</button>
+          <button type="button" class="ocr-zoom-btn" id="ocr-zoom-in" title="放大" aria-label="放大">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M11 8.5v5M8.5 11h5M16 16l4 4"/></svg>
+          </button>
+          <span class="ocr-zoom-sep" aria-hidden="true"></span>
+          <button type="button" class="ocr-zoom-btn" id="ocr-zoom-fit" title="适配窗口" aria-label="适配窗口">
+            <svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <aside class="ocr-win-right" aria-label="文本编辑与操作">
+        <div class="ocr-right-head">
+          <div class="ocr-right-tabs" id="ocr-right-tabs" hidden>
+            <button type="button" class="ocr-tab is-active" data-tab="source" aria-pressed="true">原文</button>
+            <button type="button" class="ocr-tab" data-tab="translated" aria-pressed="false">译文</button>
+          </div>
+          <div class="ocr-right-head-actions">
+            <button type="button" class="ocr-pill-btn" id="ocr-edit-toggle" aria-pressed="true" title="编辑校对文本">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.86 3.49a2.1 2.1 0 0 1 2.97 2.97L8.5 17.8 4 19l1.2-4.5L16.86 3.49Z"/></svg>
+              <span>编辑</span>
+            </button>
+            <button type="button" class="ocr-icon-btn" id="ocr-pin-toggle" aria-pressed="false" title="窗口置顶" aria-label="窗口置顶">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 3 7 7-4 1-4 5-5-5 5-4 1-4ZM8 16l-5 5"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="ocr-editor-wrap">
+          <textarea id="ocr-win-editor" class="ocr-win-editor" spellcheck="false" maxlength="200000" placeholder="未识别到文字"></textarea>
+        </div>
+
+        <div class="ocr-right-tools">
+          <button type="button" class="ocr-tool-chip" id="ocr-merge-btn" title="智能合并断行并规范中英文空格">合并换行</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-table-btn" title="提取为 Excel 真表格（Shift 复制 Markdown）">提取表格</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-translate-btn" title="翻译全文并原地对照">翻译</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-shelf-btn" title="将当前文本加入任务匣">加入任务匣</button>
+        </div>
+
+        <footer class="ocr-right-foot">
+          <span class="ocr-win-status" id="ocr-win-status" role="status" aria-live="polite"></span>
+          <button type="button" class="ocr-copy-all-btn" id="ocr-copy-all">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
+            <span>复制全文</span>
+          </button>
+        </footer>
+      </aside>
+    </div>
+  </main>
+
+  <script src="text-spacing.js"></script>
+  <script src="translate-language.js"></script>
+  <script src="components/live-text-layer.js"></script>
+  <script src="ocr-window.js"></script>
+</body>
+</html>

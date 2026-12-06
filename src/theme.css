@@ -301,6 +301,22 @@
   --capture-preview-pill-bg: rgba(18, 24, 34, .72);
   --capture-preview-pill-hover: rgba(30, 124, 246, .92);
   --capture-preview-pill-shadow: 0 6px 18px rgba(8, 12, 20, .32), inset 0 1px 0 rgba(255, 255, 255, .28);
+
+  /* 原地文字聚光提取与独立对照窗令牌 */
+  --live-spotlight-veil: rgba(15, 22, 34, .30);
+  --live-spotlight-outline: rgba(255, 255, 255, .72);
+  --live-box-hover: rgba(30, 136, 255, .14);
+  --live-box-selection: rgba(30, 136, 255, .36);
+  --live-fab-bg: #1e88ff;
+  --live-fab-hover: #0e76f0;
+  --live-fab-active-bg: rgba(18, 24, 34, .82);
+  --live-fab-ink: #ffffff;
+  --live-fab-ring: rgba(255, 255, 255, .42);
+  --live-fab-shadow: 0 6px 18px rgba(14, 118, 240, .38), inset 0 1px 0 rgba(255, 255, 255, .32);
+  --live-fab-active-shadow: 0 6px 18px rgba(10, 18, 32, .34), inset 0 1px 0 rgba(255, 255, 255, .26);
+  --ocr-win-canvas-bg: color-mix(in srgb, var(--slate-3) 76%, var(--paper));
+  --ocr-win-zoom-bg: rgba(255, 255, 255, .86);
+  --ocr-win-zoom-shadow: 0 8px 24px rgba(15, 23, 42, .14), inset 0 1px 0 rgba(255, 255, 255, .85);
   --beautify-1-a: #38bdf8; --beautify-1-b: #0284c7;
   --beautify-2-a: #fb7185; --beautify-2-b: #f59e0b;
   --beautify-3-a: #0ea5e9; --beautify-3-b: #1e3a8a;
@@ -452,6 +468,9 @@
     --island-magnet-glow: color-mix(in srgb, var(--edge-accent) 38%, transparent);
     --island-magnet-ring: color-mix(in srgb, var(--edge-accent) 62%, var(--floating-edge));
     --deliver-pulse-glow: color-mix(in srgb, var(--accent-9) 32%, transparent);
+    --ocr-win-canvas-bg: color-mix(in srgb, var(--slate-2) 86%, var(--paper));
+    --ocr-win-zoom-bg: rgba(24, 30, 42, .84);
+    --ocr-win-zoom-shadow: 0 10px 26px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .14);
 
     --shadow-float:
       0 0 0 1px color-mix(in srgb, var(--slate-1) 28%, transparent),
