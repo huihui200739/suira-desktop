@@ -93,15 +93,19 @@
     --control-shadow: 0 1px 2px var(--t3-shadow-near);
     --control-selected: var(--t3-wash); --control-field: var(--t3-card);
 
-    /* Geometry / motion */
-    --radius-panel: 16px;
-    --radius-card: 12px;
-    --radius-inner: 8px;
-    --radius-sm: 6px;
-    --radius-chip: 8px;
-    --shadow-float: 0 1px 2px var(--t3-shadow-near), 0 8px 24px var(--t3-shadow-far);
-    --shadow-lift: 0 1px 2px var(--t3-shadow-near), 0 8px 24px var(--t3-shadow-far);
-    --shadow-card: 0 1px 2px var(--t3-shadow-near);
+    /* Tactile Mist primary action & switch tokens (warm cobalt glow instead of harsh black). */
+    --wb-action-bg: var(--t3-action-bg);
+    --wb-action-hover: var(--t3-action-hover);
+    --wb-action-ink: var(--t3-action-ink);
+    --wb-action-glow: var(--t3-action-glow);
+    --primitive-switch-track-on: var(--t3-action-bg);
+    --primitive-switch-thumb-on: var(--t3-action-ink);
+    --wb-tactile-card-bg: var(--t3-card);
+    --wb-tactile-card-edge: var(--t3-line);
+    --wb-capsule-track: var(--t3-wash);
+    --wb-capsule-track-edge: var(--t3-line);
+    --wb-capsule-active-bg: var(--t3-card);
+    --wb-capsule-active-edge: var(--t3-line);
 
     /* Workbench & Immersive Paper Layer tokens (workbench-surface.css reads these). */
     --tier-paper-canvas: var(--t3-canvas);
@@ -111,13 +115,14 @@
     --tier-paper-border: var(--t3-line);
     --tier-paper-border-strong: var(--t3-strong-line);
     --wb-graphite: var(--t3-rail); --wb-canvas: var(--tier-paper-canvas);
+    --wb-rail-bg: var(--t3-rail);
     --wb-soft: var(--t3-wash); --wb-surface: var(--tier-paper-sheet); --wb-sunk: var(--tier-paper-sunk);
     --wb-rail-hover: var(--t3-wash); --wb-rail-ink: var(--t3-ink);
     --wb-rail-muted: var(--t3-muted); --wb-rail-line: var(--t3-line);
     --wb-workbench-nav-item-hover-ink: var(--t3-ink);
-    --wb-workbench-nav-item-is-active-ink: var(--t3-accent-ink);
+    --wb-workbench-nav-item-is-active-ink: var(--t3-ink);
     --wb-workbench-setup-shortcuts-hover-ink: var(--t3-ink);
-    --glass-primary: var(--t3-accent); --glass-selected: var(--t3-wash);
+    --glass-primary: var(--t3-action-bg); --glass-selected: var(--t3-wash);
     --glass-hover: var(--t3-wash); --glass-accent-ink: var(--t3-accent-ink);
     --glass-light: transparent; --glass-chrome: transparent;
 
@@ -131,43 +136,27 @@
     --workspace-tools-date-badge-holiday-surface: var(--t3-cinnabar-wash);
   }
 
-  /* ---------- §2 · Window chrome, five pages ---------- */
+  /* ---------- §2 · Mist palette surfaces (geometry is shared in §5) ---------- */
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .app-shell { background: var(--t3-canvas); }
 
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar {
     background: var(--t3-canvas);
-    border-bottom: 1px solid var(--t3-line);
+    border-bottom-color: var(--t3-line);
     backdrop-filter: none;
   }
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar::before { background: var(--t3-rail); }
 
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar {
     background: var(--t3-rail);
-    border-right: 1px solid var(--t3-line);
+    border-right-color: var(--t3-line);
     backdrop-filter: none;
   }
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar .brand b,
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar-label { color: var(--t3-ink); }
 
-  /* Nav: active item uses a neutral surface and a high-contrast edge bar. */
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .nav-item { border-radius: 8px; color: var(--t3-secondary); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .nav-item:hover { background: var(--t3-wash); color: var(--t3-ink); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .nav-item.is-active {
-    background: var(--t3-wash);
-    color: var(--t3-accent-ink);
-  }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .nav-item.is-active b { color: var(--t3-accent-ink); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .nav-item.is-active svg { color: var(--t3-accent-ink); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .nav-item.is-active::after,
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"]::after { background: var(--t3-accent-ink); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .nav .shared-selection,
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .nav.has-shared-selection > .shared-selection {
-    background: var(--t3-wash);
-    border: 1px solid var(--t3-line);
-    box-shadow: none;
-  }
+  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"]::after { background: var(--t3-action-bg); }
 
-  /* Keep the five pages on solid surfaces. */
+  /* Keep the five pages on solid opaque reading surfaces in Mist. */
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) [data-glass]::after { display: none; }
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .app-shell.glass-window > .glass-scene {
     --glass-glass-scene-surface: var(--t3-canvas);
@@ -183,57 +172,10 @@
     backdrop-filter: none;
   }
 
-  /* Headings: tight tracking, shared by both schemes. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .page-head h1 { letter-spacing: -0.03em; }
-
-  /* Cards shared by the five pages: warm layered paper surface, 1px hairline border, top specular edge. */
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.detail-card, .setting-card, .calendar-card,
-      .agenda-card, .document-sidebar, .document-main, .calendar-stats > div,
-      .library-card, .modal-card) {
-    background: var(--tier-paper-elevated);
-    border: 1px solid var(--tier-paper-border);
-    border-radius: 12px;
-    box-shadow: var(--tier-paper-card-shadow);
-  }
-
-  /* ---------- §3 · Buttons, inputs, switches (five pages only) ---------- */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .primary-btn {
-    background: var(--t3-accent);
-    color: var(--t3-on-accent);
-    border-radius: 8px;
-    box-shadow: none;
-    transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-quick) var(--ease-out);
-  }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .primary-btn:hover { background: var(--t3-press); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .primary-btn:active:not(:disabled) { transform: scale(0.97); scale: none; transition-duration: 50ms; }
-
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .quiet-btn {
-    background: var(--tier-paper-elevated);
-    border: 1px solid var(--tier-paper-border);
-    border-radius: 8px;
-    color: var(--t3-secondary);
-    box-shadow: var(--tier-paper-control-shadow);
-    transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-quick) var(--ease-out);
-  }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .quiet-btn:hover { border-color: var(--t3-strong-line); color: var(--t3-accent-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .quiet-btn:active:not(:disabled) { transform: scale(0.97); scale: none; transition-duration: 50ms; }
-
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.chip, .view-switch button, .agenda-tabs button),
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.view-switch button, .agenda-tabs button) {
-    border-radius: 8px;
-    transition: none;
-  }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.chip.is-active, .view-switch button.is-active, .agenda-tabs button.is-active),
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.view-switch button.is-active, .agenda-tabs button.is-active) {
-    background: var(--t3-accent);
-    border-color: var(--t3-accent);
-    color: var(--t3-on-accent);
-  }
-
+  /* ---------- §3 · Mist semantic accents (skeleton & capsules unified in §5) ---------- */
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select.text-input, textarea.text-input, input[type="date"], input[type="time"]) {
     background: var(--t3-card);
-    border: 1px solid var(--t3-line);
-    border-radius: 8px;
+    border-color: var(--t3-line);
     color: var(--t3-ink);
   }
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select, textarea):focus {
@@ -243,62 +185,25 @@
   }
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-  /* Docked panes share an edge. The rail and detail sheet are not floating cards. */
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .task-column {
     background: var(--t3-card);
-    border: 0;
-    border-right: 1px solid var(--t3-line);
-    border-radius: 0;
-    box-shadow: none;
+    border-right-color: var(--t3-line);
   }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .task-detail { box-shadow: none; }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .task-list { padding-inline-end: var(--space-3); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .task-row { border: 1px solid transparent; border-radius: var(--radius-inner); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .task-row.is-active { box-shadow: none; }
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .trail-step:last-child b {
-    background: var(--t3-accent);
-    border-color: var(--t3-accent);
-    color: var(--t3-on-accent);
+    background: var(--t3-action-bg);
+    border-color: var(--t3-action-bg);
+    color: var(--t3-action-ink);
   }
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .derived-card {
     background: var(--t3-wash);
-    border: 1px solid var(--t3-line);
-    border-radius: var(--radius-inner);
+    border-color: var(--t3-line);
   }
-
-  /* One field outline around each composite search control. */
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.task-search, .searchbox):focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(#task-search, #library-search):focus-visible { outline: none; }
-
-  /* Filtering is frequent: selected state updates directly on the button. */
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #library-filters { gap: var(--space-1); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #library-filters > .shared-selection { display: none; }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #library-filters > .chip {
-    min-width: 52px;
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-    color: var(--t3-secondary);
-    transition: none;
-  }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #library-filters > .chip:hover { background: var(--t3-wash); color: var(--t3-ink); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #library-filters > .chip[aria-pressed="true"] {
-    background: var(--t3-accent);
-    border-color: var(--t3-accent);
-    color: var(--t3-on-accent);
-  }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .theme-swatch[data-theme="mist"]::after { background: var(--t3-accent); }
-
-  /* Shelf / library rows: selection uses a neutral surface. */
+  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .theme-swatch[data-theme="mist"]::after { background: var(--t3-action-bg); }
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row:hover { background: var(--t3-wash); }
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row.is-active,
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row[aria-current="true"] {
     background: var(--t3-wash);
     border-color: var(--t3-line);
-  }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .settings-nav button.is-active {
-    background: var(--t3-wash);
-    color: var(--t3-accent-ink);
   }
 
   /* ---------- §4 · Calendar only: traditional colours ---------- */
@@ -340,12 +245,14 @@
     color: var(--t3-accent-ink);
   }
   html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #calendar-new {
-    border-color: var(--t3-accent);
+    background: var(--t3-action-bg);
+    border-color: var(--t3-action-bg);
+    color: var(--t3-action-ink);
     justify-content: center;
     text-align: center;
     transition: none;
   }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #calendar-new:hover { background: var(--t3-press); filter: none; }
+  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #calendar-new:hover { background: var(--t3-action-hover); filter: none; }
   html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-tabs { width: 100%; margin-bottom: 12px; }
   html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-tabs button { flex: 1; }
   html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters { justify-content: stretch; gap: 4px; margin-bottom: 12px; }
@@ -496,6 +403,55 @@
   html.workbench[data-window-maximized="true"] .app-shell {
     border: 0;
     border-radius: 0;
+  }
+  /* Unified tactile geometry across ALL presets: radii, cards, docked task shelf, search rings & capsules. */
+  html:is(.workbench, .tool-window) .page-head h1 { letter-spacing: -0.025em; }
+  html.workbench :is(.setting-card, .library-card, .modal-card, .preview-card) {
+    background: var(--wb-tactile-card-bg);
+    border: 1px solid var(--wb-tactile-card-edge);
+    border-radius: 14px;
+    box-shadow: var(--wb-tactile-card-shadow);
+  }
+  html.workbench .library-card:hover {
+    border-color: var(--tier-paper-border-strong, var(--line-strong));
+    box-shadow: var(--wb-tactile-card-hover-shadow);
+  }
+  html.workbench.liquid-ui .task-column {
+    border: 0;
+    border-right: 1px solid var(--tier-paper-border, var(--line));
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html.workbench.liquid-ui .task-detail { box-shadow: none; }
+  html.workbench.liquid-ui .task-list { padding-inline-end: var(--space-3); }
+  html.workbench.liquid-ui .task-row { border: 1px solid transparent; border-radius: var(--radius-inner); }
+  html.workbench.liquid-ui .task-row.is-active { box-shadow: none; }
+  html.workbench.liquid-ui .derived-card { border-radius: var(--radius-inner); }
+  html.workbench :is(.task-search, .searchbox):focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+  html.workbench :is(#task-search, #library-search):focus-visible { outline: none; }
+  html.workbench #library-filters > .chip { min-width: 50px; }
+  html:is(.workbench, .tool-window) :is(.view-switch, .agenda-tabs) {
+    padding: 3px;
+    gap: 2px;
+    border-radius: 10px;
+    border: 1px solid var(--wb-capsule-track-edge);
+    background: var(--wb-capsule-track);
+    box-shadow: none;
+  }
+  html:is(.workbench, .tool-window) :is(.view-switch, .agenda-tabs) button {
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+  html:is(.workbench, .tool-window) :is(.view-switch, .agenda-tabs) button:hover { color: var(--ink); }
+  html:is(.workbench, .tool-window) :is(.view-switch, .agenda-tabs) button.is-active {
+    background: var(--wb-capsule-active-bg);
+    border-color: var(--wb-capsule-active-edge);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: var(--wb-capsule-active-shadow);
   }
   /* Buttons: one height everywhere in the five pages and dialogs. */
   html:is(.workbench, .tool-window) :is(.detail-actions, .preview-actions, .page-actions, .document-heading, .workspace-toolbar) :is(.primary-btn, .quiet-btn) {
@@ -659,11 +615,11 @@
     max-width: 640px; width: min(640px, calc(100vw - 32px));
   }
   html:is(.workbench, .tool-window) .preview-actions #preview-copy {
-    background: var(--accent-9); color: var(--on-accent); border-color: var(--accent-9);
+    background: var(--wb-action-bg); color: var(--wb-action-ink); border-color: transparent;
   }
 }
 
-/* ---------- §6 · Mist-only monochrome refinements ---------- */
+/* ---------- §6 · Mist-only semantic color refinements ---------- */
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) body {
   background: var(--t3-canvas);
 }
@@ -696,12 +652,9 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .kind-tag::before { background: var(--t3-ink); }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .lib-menu {
   background: var(--t3-card); border-color: var(--t3-line);
-  box-shadow: 0 1px 2px var(--t3-shadow-near), 0 8px 24px var(--t3-shadow-far);
+  box-shadow: var(--shadow-float);
 }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .lib-menu button.is-danger { color: var(--t3-cinnabar); }
-html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .preview-actions #preview-copy {
-  background: var(--t3-accent); color: var(--t3-on-accent); border-color: var(--t3-accent);
-}
 .pv-compact-row {
   display: flex; align-items: center; gap: 12px; margin: 12px 0 4px;
 }
@@ -709,12 +662,4 @@ html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-sou
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-settings .setting-row .theme-status { color: var(--t3-muted); }
 html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-preview { border-top-color: var(--t3-line); }
 html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-row { color: var(--t3-ink); }
-/* 温润表面微光边框与纸面层次对比（避免雾白大留白单薄） */
-html.workbench[data-theme="mist"] :is(.setting-card, .library-card, .preview-card, .modal-card) {
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 85%, transparent), 0 1px 2px var(--t3-shadow-near, transparent);
-}
-html.workbench[data-theme="mist"] .library-card:hover {
-  border-color: color-mix(in srgb, var(--t3-ink, var(--ink)) 18%, var(--t3-line, var(--line)));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 92%, transparent), 0 4px 14px var(--t3-shadow-far, transparent);
-}
 }

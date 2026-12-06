@@ -1189,10 +1189,10 @@ body { background:transparent; }
 @media(max-width:1000px){.tool-top-actions{gap:3px}.tool-window .calendar-month #calendar-selected{display:none}.tool-window .calendar-day>span{font-size:22px}}
 
 /* Content tools share one quiet surface; the document is the focal layer. */
-.tool-window .app-shell { background:var(--tool-surface); border-color:var(--tool-edge); grid-template-rows:56px minmax(0,1fr); grid-template-columns:minmax(0,1fr); }
+.tool-window .app-shell { background:var(--tool-surface); border-color:var(--tool-edge); grid-template-rows:var(--titlebar-height) minmax(0,1fr); grid-template-columns:minmax(0,1fr); }
 .tool-window .titlebar { min-width:0; }
 .tool-window .page { padding:16px 24px 24px; }
-.tool-window .brand b { font-size:15px; font-weight:500; }
+.tool-window .brand b { font-size:13.5px; font-weight:600; }
 .tool-top-actions { gap:4px; overflow-x:auto; scrollbar-width:thin; }
 .tool-top-actions .tool-icon { width:32px; height:32px; min-height:32px; padding:8px; border-radius:8px; }
 .tool-top-actions .tool-icon svg,.tool-top-actions .view-switch svg { width:18px; height:18px; }

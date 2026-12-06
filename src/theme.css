@@ -229,9 +229,9 @@
   --radius-sm: 6px;
   --radius-chip: 9px;
   --radius-pill: 999px;
-  --titlebar-height: 44px;
-  --window-control-width: 34px;
-  --window-control-height: 32px;
+  --titlebar-height: 40px;
+  --window-control-width: 32px;
+  --window-control-height: 28px;
   --gap: var(--space-2);
 
   /* 光影：浮层与内容卡片分别使用，避免所有容器叠加投影。 */
@@ -2019,7 +2019,7 @@ html,body {
   --t3-wash: #f4f4f5;
   --t3-ink: #27272a;
   --t3-secondary: #52525b;
-  --t3-muted: #71717b;
+  --t3-muted: #63636e;
   --t3-line: #e4e4e7;
   --t3-strong-line: #d4d4d8;
   --t3-accent: #18181b;
@@ -2050,6 +2050,52 @@ html,body {
   --t3-control-shade: rgb(39 39 42 / 0.06);
   --t3-shadow-near: rgb(0 0 0 / 0.04);
   --t3-shadow-far: rgb(0 0 0 / 0.06);
+  --t3-action-bg: #2563eb;
+  --t3-action-hover: #1d4ed8;
+  --t3-action-ink: #ffffff;
+  --t3-action-glow: rgb(37 99 235 / 0.22);
+
+  /* 温润触感桌搭工作台共享令牌（全主题预设共享统一骨架，仅随语义色阶换色） */
+  --wb-tactile-card-bg: color-mix(in srgb, #ffffff 88%, var(--tier-paper-sheet, var(--paper-raised)));
+  --wb-tactile-card-edge: color-mix(in srgb, var(--slate-12) 8%, transparent);
+  --wb-tactile-card-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 94%, transparent), 0 1px 2px color-mix(in srgb, var(--slate-12) 4%, transparent), 0 6px 18px -6px color-mix(in srgb, var(--slate-12) 7%, transparent);
+  --wb-tactile-card-hover-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 96%, transparent), 0 2px 5px color-mix(in srgb, var(--slate-12) 6%, transparent), 0 10px 24px -8px color-mix(in srgb, var(--slate-12) 10%, transparent);
+  --wb-capsule-track: color-mix(in srgb, var(--slate-12) 5.5%, var(--paper-soft));
+  --wb-capsule-track-edge: color-mix(in srgb, var(--slate-12) 7%, transparent);
+  --wb-capsule-active-bg: color-mix(in srgb, #ffffff 94%, var(--paper-raised));
+  --wb-capsule-active-edge: color-mix(in srgb, var(--slate-12) 9%, transparent);
+  --wb-capsule-active-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 96%, transparent), 0 1px 3px color-mix(in srgb, var(--slate-12) 8%, transparent), 0 3px 8px -2px color-mix(in srgb, var(--slate-12) 6%, transparent);
+  --wb-action-bg: var(--accent-9);
+  --wb-action-hover: var(--accent-10);
+  --wb-action-ink: var(--on-accent);
+  --wb-action-glow: color-mix(in srgb, var(--accent-9) 24%, transparent);
+  --wb-notice-bg: #fdf6e9;
+  --wb-notice-edge: #ebd9b8;
+  --wb-notice-ink: #6b4810;
+  --wb-notice-dot: #c8841c;
+  --wb-notice-ok-bg: #edf7f1;
+  --wb-notice-ok-edge: #c4e4d1;
+  --wb-notice-ok-ink: #1e5c3a;
+  --wb-notice-ok-dot: #268755;
+  --wb-notice-err-bg: #fdf0ee;
+  --wb-notice-err-edge: #f1c8c2;
+  --wb-notice-err-ink: #9f2720;
+  --wb-notice-err-dot: #d64035;
+  --mineral-blue-bg: #eaf1ff;
+  --mineral-blue-edge: #c9dcff;
+  --mineral-blue-ink: #2563eb;
+  --mineral-green-bg: #e8f6ee;
+  --mineral-green-edge: #c2e7d2;
+  --mineral-green-ink: #1b7a4c;
+  --mineral-orange-bg: #fdf1e6;
+  --mineral-orange-edge: #f5d4b6;
+  --mineral-orange-ink: #a84d0e;
+  --mineral-violet-bg: #f1ecfd;
+  --mineral-violet-edge: #d8c8fb;
+  --mineral-violet-ink: #6d46c7;
+  --mineral-slate-bg: #eef0f4;
+  --mineral-slate-edge: #d6dbe4;
+  --mineral-slate-ink: #475569;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -2091,6 +2137,47 @@ html,body {
     --t3-control-shade: rgb(0 0 0 / 0.18);
     --t3-shadow-near: rgb(0 0 0 / 0.18);
     --t3-shadow-far: rgb(0 0 0 / 0.28);
+    --t3-action-bg: #5b94ff;
+    --t3-action-hover: #74a6ff;
+    --t3-action-ink: #0f172a;
+    --t3-action-glow: rgb(91 148 255 / 0.28);
+
+    --wb-tactile-card-bg: color-mix(in srgb, var(--slate-3) 82%, var(--slate-2));
+    --wb-tactile-card-edge: color-mix(in srgb, #ffffff 8%, transparent);
+    --wb-tactile-card-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent), 0 1px 2px color-mix(in srgb, #000000 30%, transparent), 0 8px 22px -8px color-mix(in srgb, #000000 42%, transparent);
+    --wb-tactile-card-hover-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent), 0 2px 6px color-mix(in srgb, #000000 36%, transparent), 0 12px 26px -8px color-mix(in srgb, #000000 50%, transparent);
+    --wb-capsule-track: color-mix(in srgb, #000000 24%, var(--slate-2));
+    --wb-capsule-track-edge: color-mix(in srgb, #ffffff 7%, transparent);
+    --wb-capsule-active-bg: color-mix(in srgb, var(--slate-4) 86%, var(--slate-3));
+    --wb-capsule-active-edge: color-mix(in srgb, #ffffff 11%, transparent);
+    --wb-capsule-active-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent), 0 1px 4px color-mix(in srgb, #000000 38%, transparent);
+    --wb-notice-bg: #2c2315;
+    --wb-notice-edge: #5a4522;
+    --wb-notice-ink: #f5d08a;
+    --wb-notice-dot: #f0b354;
+    --wb-notice-ok-bg: #172a20;
+    --wb-notice-ok-edge: #2d553f;
+    --wb-notice-ok-ink: #8fdcb0;
+    --wb-notice-ok-dot: #4bc480;
+    --wb-notice-err-bg: #301c1a;
+    --wb-notice-err-edge: #63342e;
+    --wb-notice-err-ink: #f7a19a;
+    --wb-notice-err-dot: #ef6c60;
+    --mineral-blue-bg: #1b2842;
+    --mineral-blue-edge: #2d4470;
+    --mineral-blue-ink: #7cb0ff;
+    --mineral-green-bg: #182d22;
+    --mineral-green-edge: #2a523d;
+    --mineral-green-ink: #6fd6a0;
+    --mineral-orange-bg: #322416;
+    --mineral-orange-edge: #5c3f21;
+    --mineral-orange-ink: #f5aa63;
+    --mineral-violet-bg: #271f3b;
+    --mineral-violet-edge: #46366e;
+    --mineral-violet-ink: #b99cff;
+    --mineral-slate-bg: #23262d;
+    --mineral-slate-edge: #3a404c;
+    --mineral-slate-ink: #b4becc;
   }
 }
 

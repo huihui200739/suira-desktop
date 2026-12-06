@@ -90,6 +90,7 @@ html:root .suira-switch > input[type="checkbox"] {
 .suira-switch > input[type="checkbox"]:checked + .suira-switch-track,
 .suira-switch.is-checked .suira-switch-track {
   background: var(--primitive-switch-track-on);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--primitive-switch-track-on) 28%, transparent);
 }
 .suira-switch > input[type="checkbox"]:checked + .suira-switch-track .suira-switch-thumb,
 .suira-switch.is-checked .suira-switch-thumb {
@@ -147,8 +148,8 @@ html:root .suira-switch > input[type="checkbox"] {
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-inner);
-  border: 1px solid var(--primitive-seg-edge);
-  background: var(--primitive-seg-track);
+  border: 1px solid var(--wb-capsule-track-edge, var(--primitive-seg-edge));
+  background: var(--wb-capsule-track, var(--primitive-seg-track));
   font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
@@ -176,12 +177,13 @@ html:root .suira-switch > input[type="checkbox"] {
   color: var(--ink);
 }
 .suira-segmented-btn.is-active,
-.suira-segmented-btn[aria-checked="true"] {
-  background: var(--primitive-seg-active);
-  border-color: var(--tier-paper-border);
+.suira-segmented-btn[aria-checked="true"],
+.suira-segmented-btn[aria-pressed="true"] {
+  background: var(--wb-capsule-active-bg, var(--primitive-seg-active));
+  border-color: var(--wb-capsule-active-edge, var(--tier-paper-border));
   color: var(--ink);
   font-weight: 600;
-  box-shadow: var(--primitive-seg-active-shadow);
+  box-shadow: var(--wb-capsule-active-shadow, var(--primitive-seg-active-shadow));
 }
 .suira-segmented-btn:disabled {
   opacity: 0.45;
@@ -269,8 +271,8 @@ input[type="range"].suira-range::-webkit-slider-runnable-track {
   border-radius: var(--radius-pill);
   background: linear-gradient(
     to right,
-    var(--accent-9) 0%,
-    var(--accent-9) var(--range-pct, 0%),
+    var(--wb-action-bg, var(--accent-9)) 0%,
+    var(--wb-action-bg, var(--accent-9)) var(--range-pct, 0%),
     var(--primitive-range-track) var(--range-pct, 0%),
     var(--primitive-range-track) 100%
   );
@@ -282,7 +284,7 @@ input[type="range"].suira-range::-webkit-slider-thumb {
   height: 14px;
   margin-top: -5px;
   border-radius: 50%;
-  border: 2px solid var(--accent-9);
+  border: 2px solid var(--wb-action-bg, var(--accent-9));
   background: var(--primitive-range-thumb);
   box-shadow: var(--primitive-range-thumb-shadow);
   transition: transform var(--dur-quick) var(--ease-spring, var(--ease-out)),

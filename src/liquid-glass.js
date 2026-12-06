@@ -13,7 +13,7 @@
   mode=['liquid','soft','clear','solid'].includes(settings.panelMaterial)?settings.panelMaterial:'liquid';
   const solid=!isPanel||(root.dataset.themeRevision?root.dataset.themeForcedSolid==='true':reduced);
   root.dataset.glassMode=solid?'solid':mode;
-  document.querySelectorAll('[data-glass-setting]').forEach(input=>{const idx=Math.max(0,modes.indexOf(mode));input.value=String(idx);input.setAttribute('aria-valuetext',labels[idx]);if(input.nextElementSibling)input.nextElementSibling.textContent=labels[idx];});
+  document.querySelectorAll('[data-glass-setting]').forEach(input=>{const idx=Math.max(0,modes.indexOf(mode));input.value=String(idx);input.style.setProperty('--range-pct',Math.round((idx/(modes.length-1))*100)+'%');input.setAttribute('aria-valuetext',labels[idx]);if(input.nextElementSibling)input.nextElementSibling.textContent=labels[idx];});
   syncPreview(mode);
  }
  async function mount(){
@@ -25,12 +25,12 @@
   if(!input){
    const card=document.getElementById('setting-theme')?.closest('.setting-card');
    if(card){
-    const row=document.createElement('label');row.className='setting-row';row.innerHTML='<span><b>悬浮板通透度</b><small>仅作用于悬浮板；工作台、剪贴板条、日历与 Markdown 保持清晰纯色</small></span><span class="glass-density"><input data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮板通透度"><output>实时玻璃</output></span>';
+    const row=document.createElement('label');row.className='setting-row';row.innerHTML='<span><b>悬浮板通透度</b><small>仅作用于悬浮板；工作台、剪贴板条、日历与 Markdown 保持清晰纯色</small></span><span class="glass-density"><input class="suira-range" data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮板通透度"><output>实时玻璃</output></span>';
     card.append(row);input=row.querySelector('input');
    }
   }
   if(input){
-   input.addEventListener('input',()=>{const idx=Math.max(0,Math.min(modes.length-1,Number(input.value)||0));input.setAttribute('aria-valuetext',labels[idx]);if(input.nextElementSibling)input.nextElementSibling.textContent=labels[idx];syncPreview(modes[idx]);});
+   input.addEventListener('input',()=>{const idx=Math.max(0,Math.min(modes.length-1,Number(input.value)||0));input.style.setProperty('--range-pct',Math.round((idx/(modes.length-1))*100)+'%');input.setAttribute('aria-valuetext',labels[idx]);if(input.nextElementSibling)input.nextElementSibling.textContent=labels[idx];syncPreview(modes[idx]);});
    input.addEventListener('change',async event=>{const nextMode=modes[Math.max(0,Math.min(modes.length-1,Number(event.target.value)||0))];try{const result=await api.settings.update({panelMaterial:nextMode});sync(result?.settings||{panelMaterial:nextMode});}catch{sync({panelMaterial:mode});}});
   }
   api?.settings?.get?.().then(sync).catch(()=>sync());api?.settings?.onChanged?.(sync);sync();

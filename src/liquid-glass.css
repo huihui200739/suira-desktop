@@ -14,7 +14,7 @@
 }
 .liquid-ui body { background:transparent!important; }
 html { background:transparent!important; color-scheme:normal!important; }
-.liquid-ui .glass-window { background:transparent!important; position:relative; isolation:isolate; overflow:hidden; border-radius:12px; clip-path:inset(0 round 12px); border:1px solid var(--glass-edge); box-shadow:var(--glass-liquid-ui-glass-window-shadow); }
+.liquid-ui .glass-window { background:transparent; position:relative; isolation:isolate; overflow:hidden; border-radius:12px; clip-path:inset(0 round 12px); border:1px solid var(--glass-edge); box-shadow:var(--glass-liquid-ui-glass-window-shadow); }
 .liquid-ui :is(.panel,.bar) { position:absolute; inset:0; width:100%; height:100%; }
 .liquid-ui .panel[data-presentation="fullscreen"] { border-radius:0; clip-path:none; }
 .glass-scene { position:absolute; inset:0; z-index:-1; overflow:hidden; border-radius:inherit; pointer-events:none; background:var(--glass-glass-scene-surface); box-shadow:var(--glass-glass-scene-shadow); }
@@ -138,13 +138,13 @@ html { background:transparent!important; color-scheme:normal!important; }
 .liquid-ui ::selection { background:var(--glass-liquid-ui-selection-surface); color:var(--ink); }
 @media(prefers-color-scheme:dark) {
  .liquid-ui {      --glass-selected:var(--accent-soft);   --glass-accent-ink:var(--accent-deep);   --glass-primary:var(--accent-9);           }
- .glass-scene { background:var(--glass-glass-scene-surface)!important; }
- .liquid-ui[data-glass-backend="native"] .glass-scene { background:var(--glass-liquid-ui-native-glass-scene-surface)!important; }
- .liquid-ui[data-glass-backend="native"] .app-shell>.glass-scene { background:var(--glass-native-app-shell-glass-scene-surface)!important; }
- .liquid-ui[data-glass-backend="native"][data-glass-mode="soft"] .glass-scene { background:var(--glass-native-soft-glass-scene-surface)!important; }
- .liquid-ui[data-glass-backend="native"][data-glass-mode="clear"] .glass-scene { background:var(--glass-native-clear-glass-scene-surface)!important; }
- .liquid-ui[data-glass-backend="native"][data-glass-mode="clear"] .app-shell>.glass-scene { background:var(--glass-clear-app-shell-glass-scene-surface)!important; }
- .liquid-ui[data-glass-mode="solid"] .glass-window>.glass-scene { background:var(--glass-solid-glass-window-glass-scene-surface)!important; }
+ .glass-scene { background:var(--glass-glass-scene-surface); }
+ .liquid-ui[data-glass-backend="native"] .glass-scene { background:var(--glass-liquid-ui-native-glass-scene-surface); }
+ .liquid-ui[data-glass-backend="native"] .app-shell>.glass-scene { background:var(--glass-native-app-shell-glass-scene-surface); }
+ .liquid-ui[data-glass-backend="native"][data-glass-mode="soft"] .glass-scene { background:var(--glass-native-soft-glass-scene-surface); }
+ .liquid-ui[data-glass-backend="native"][data-glass-mode="clear"] .glass-scene { background:var(--glass-native-clear-glass-scene-surface); }
+ .liquid-ui[data-glass-backend="native"][data-glass-mode="clear"] .app-shell>.glass-scene { background:var(--glass-clear-app-shell-glass-scene-surface); }
+ .liquid-ui[data-glass-mode="solid"] .glass-window>.glass-scene { background:var(--glass-solid-glass-window-glass-scene-surface); }
  .liquid-ui .primary-btn { background:var(--glass-primary); color:var(--glass-liquid-ui-primary-btn-ink); }
  .liquid-ui .quiet-btn:hover { background:var(--glass-hover); }
  .liquid-ui :is(.view-switch,.agenda-tabs) button.is-active { background:var(--glass-button); border-color:var(--glass-edge); }
@@ -181,8 +181,9 @@ html { background:transparent!important; color-scheme:normal!important; }
 .liquid-ui .glass-window>.glass-scene { background:var(--floating-surface); }
 .liquid-ui .panel .key:is(.is-bound,.is-custom,.is-unbound,.is-unimplemented) .key-face { background:linear-gradient(145deg,var(--cap-top),var(--cap-bottom)); }
 .liquid-ui .panel .key:is(.is-bound,.is-custom):is(.is-key-hover,:hover) .key-face { background:linear-gradient(145deg,var(--cap-hover-top),var(--cap-hover-bottom)); }
-.liquid-ui [data-selection-group] { --selection-fill:var(--accent-9);--selection-edge:var(--accent-9);--selection-light:transparent; }
-.liquid-ui :is(.view-switch,.agenda-tabs) button.is-active { background:var(--accent-9);color:var(--on-accent); }
+.liquid-ui [data-selection-group] { --selection-fill:var(--wb-capsule-active-bg);--selection-edge:var(--wb-capsule-active-edge);--selection-light:transparent; }
+.liquid-ui :is(.view-switch,.agenda-tabs) { background:var(--wb-capsule-track);border:1px solid var(--wb-capsule-track-edge);box-shadow:none; }
+.liquid-ui :is(.view-switch,.agenda-tabs) button.is-active { background:var(--wb-capsule-active-bg);color:var(--ink);border-color:var(--wb-capsule-active-edge);box-shadow:var(--wb-capsule-active-shadow);font-weight:600; }
 .liquid-ui.tool-window .agenda-card { box-shadow:var(--shadow-card); }
 
 .panel[data-presentation] .key .key-face :is(.key-letter,.key-badge) { color:var(--cap-ink); }

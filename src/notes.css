@@ -73,7 +73,7 @@ html.notes-window {
 .note button { border:0; background:transparent; cursor:pointer; }
 .note-page {
   position:relative; z-index:1; flex:1; min-width:0; height:100%;
-  display:grid; grid-template:"head" 46px "writing" minmax(0,1fr) "foot" auto / minmax(0,1fr);
+  display:grid; grid-template:"head" var(--titlebar-height) "writing" minmax(0,1fr) "foot" auto / minmax(0,1fr);
   background:var(--note-paper);
   box-shadow:-10px 0 24px -18px var(--writing-scrim);
   transition:box-shadow 240ms var(--ease-out);
@@ -86,10 +86,12 @@ html.notes-window {
 .note-mark { display:grid; place-items:center; color:var(--note-tone); flex:none; }
 .note.with-index .note-mark { display:none; }
 .note svg { display:block; width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
-.note .note-title { flex:1; min-width:0; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:14.5px; font-weight:600; }
+.note .note-title { flex:1; min-width:0; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:13.5px; font-weight:600; }
 .note-tools { display:flex; align-items:center; gap:2px; -webkit-app-region:no-drag; }
 .note-tools-sep { width:1px; height:16px; margin:0 4px; background:var(--note-line); }
-.note .note-tools > button, .note .note-tools .action-strip > .action-strip-more > summary, .note-foot button { display:grid; place-items:center; padding:0 6px; min-width:28px; height:30px; border-radius:7px; color:var(--note-muted); }
+.note .note-tools > button, .note .note-tools .action-strip > .action-strip-more > summary, .note-foot button { display:grid; place-items:center; padding:0 6px; min-width:28px; height:var(--window-control-height); border-radius:7px; color:var(--note-muted); transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.note .note-tools > :is(#note-min,#note-close) { width:var(--window-control-width); min-width:var(--window-control-width); padding:0; }
+.note .note-tools > #note-close:hover { background:var(--danger-solid); color:var(--on-danger); }
 .note .note-tools > button:hover,.note .note-tools > button[aria-pressed="true"],.note .note-tools .action-strip > .action-strip-more > summary:hover,.note .note-tools .action-strip > .action-strip-more[open] > summary,.note-foot button:hover { background:var(--note-tint); color:var(--note-ink); }
 .note .note-tools #note-pin[aria-pressed="true"] { color:var(--action-amber); background:var(--amber-3); }
 .note .note-tools .note-delete-btn:hover { background:var(--danger-soft); color:var(--danger); }
@@ -175,7 +177,7 @@ html.notes-window {
   display:flex; flex-direction:column; gap:8px;
 }
 .note-index-head {
-  height:46px; flex:none; display:flex; align-items:center; gap:8px;
+  height:var(--titlebar-height); flex:none; display:flex; align-items:center; gap:8px;
   padding:0 4px; border-block-end:1px solid var(--note-line);
   -webkit-app-region:drag; user-select:none;
 }

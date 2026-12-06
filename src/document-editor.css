@@ -2,7 +2,7 @@
 @layer components {
 /* The three panes come from the Windows port. Adapt the surrounding Electron window here. */
 .tool-window[data-tool="markdown"] #page-markdown { padding:0; }
-.liquid-ui.tool-window[data-tool="markdown"] .app-shell { grid-template-rows:34px minmax(0,1fr); }
+.liquid-ui.tool-window[data-tool="markdown"] .app-shell { grid-template-rows:var(--titlebar-height) minmax(0,1fr); }
 .tool-window[data-tool="markdown"] .titlebar { background:var(--md-side); backdrop-filter:none; padding-inline:14px 8px; box-shadow:none; gap:8px; }
 .tool-window[data-tool="markdown"] .titlebar #md-panes {
   -webkit-app-region:no-drag;
@@ -34,7 +34,7 @@
 .mia-compact-loc:hover { background:var(--mia-hover); color:var(--mia-ink); }
 .mia-compact-loc[aria-pressed="true"] { background:var(--mia-selected); color:var(--mia-ink); font-weight:600; }
 .tool-window[data-tool="markdown"] .titlebar .tool-kind { width:22px; height:22px; }
-.liquid-ui.tool-window[data-tool="markdown"] .glass-window>.glass-scene { background:var(--md-page)!important; box-shadow:none; }
+.liquid-ui.tool-window[data-tool="markdown"] .glass-window>.glass-scene { background:var(--md-page); box-shadow:none; }
 .tool-window[data-tool="markdown"] .mia-shell {
   --mia-side:var(--md-side);
   --mia-paper:var(--md-page);
