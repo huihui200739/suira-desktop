@@ -937,7 +937,10 @@ async function main() {
           window.__pendingHostResize = null;
           window.suira = {
             clipboardPreview: {
-              onShown(fn) { window.__emitShown = fn; },
+              onShown(fn) {
+                // Simulate a renderer that registers after the old 400ms sleep.
+                setTimeout(() => { window.__emitShown = fn; }, 750);
+              },
               getData: async () => ({ ok: false }),
               navigate: async () => ({ ok: false }),
               close() { window.__testCloseCount += 1; },
@@ -953,8 +956,13 @@ async function main() {
         `
       });
       const pageUrl = pathToFileURL(path.join(ROOT, 'src', 'clipboard-preview.html')).href;
-      await cdp('Page.navigate', { url: pageUrl });
-      await new Promise((r) => setTimeout(r, 400));
+      const navigation = await cdp('Page.navigate', { url: pageUrl });
+      assert.ok(!navigation.errorText, navigation.errorText);
+      const readyDeadline = Date.now() + 8000;
+      while (!await evalJs('typeof window.__emitShown === "function"')) {
+        assert.ok(Date.now() < readyDeadline, 'Clipboard preview did not register its onShown callback');
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
 
       const layout = await evalJs(`(async () => {
         window.__emitShown({
