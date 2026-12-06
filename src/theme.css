@@ -163,7 +163,8 @@
   --accent-soft: var(--accent-3);
   --accent-glow: color-mix(in srgb, var(--accent-9) 14%, transparent);
   --on-accent:#ffffff;
-  --focus-ring:var(--accent-8);
+  --focus-ring-color: var(--accent-11);
+  --focus-ring: var(--focus-ring-color);
   --drawing-red:#ff646f; --drawing-orange:#ffb457; --drawing-blue:#6aa7ff;
   --drawing-green:#64dca2; --drawing-white:#fff; --drawing-black:#171923;
   --magnifier-surface:#111113; --magnifier-crosshair:#00b050; --magnifier-center-outline:rgba(0,0,0,.55);

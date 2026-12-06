@@ -99,7 +99,7 @@ html:root .suira-switch > input[type="checkbox"] {
   transform: translateX(13px);
 }
 .suira-switch > input[type="checkbox"]:focus-visible + .suira-switch-track {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--focus-ring-color, var(--focus-ring));
   outline-offset: 2px;
 }
 .suira-switch-label {
@@ -135,7 +135,7 @@ html:root .suira-switch > input[type="checkbox"] {
   font-weight: 500;
 }
 .suira-switch.is-chip:has(> input[type="checkbox"]:focus-visible) {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--focus-ring-color, var(--focus-ring));
   outline-offset: 2px;
 }
 .suira-switch.is-chip > input[type="checkbox"]:focus-visible + .suira-switch-track {
@@ -301,7 +301,7 @@ input[type="range"].suira-range:focus-visible {
   outline: none;
 }
 input[type="range"].suira-range:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--focus-ring-color, var(--focus-ring));
   outline-offset: 2px;
 }
 input[type="range"].suira-range:disabled {

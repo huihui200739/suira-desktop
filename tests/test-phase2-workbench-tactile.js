@@ -469,6 +469,115 @@ function startServer() {
       console.log('    [Contrast Mist Dark ]', JSON.stringify(fmt(report['mist-dark'])));
     });
 
+    await test('键盘 Tab :focus-visible 焦点环对比度 >= 3.0:1（6 套主题预设 × 明暗 12 种组合，真实 Chromium 键盘聚焦）', async () => {
+      const dispatchTab = async () => {
+        await client.send('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key: 'Tab',
+          code: 'Tab',
+          windowsVirtualKeyCode: 9,
+          nativeVirtualKeyCode: 9
+        });
+        await client.send('Input.dispatchKeyEvent', {
+          type: 'keyUp',
+          key: 'Tab',
+          code: 'Tab',
+          windowsVirtualKeyCode: 9,
+          nativeVirtualKeyCode: 9
+        });
+        await wait(30);
+      };
+
+      const focusReport = {};
+      for (const scheme of ['light', 'dark']) {
+        await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+        const fallback = scheme === 'dark' ? { r: 19, g: 19, b: 21, a: 1 } : { r: 252, g: 252, b: 252, a: 1 };
+        for (const preset of ['mist', 'ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
+          await client.evaluate(`(() => {
+            document.documentElement.dataset.theme = ${JSON.stringify(preset)};
+            document.documentElement.dataset.accentSource = 'preset';
+            document.querySelector('.nav-item[data-page="settings"]').click();
+            document.querySelector('[data-setting-tab="general"]').click();
+            document.querySelector('.nav-item[data-page="settings"]').focus();
+            return true;
+          })()`);
+          await wait(50);
+
+          // Real keyboard Tab from sidebar Settings item to active settings tab (通用与外观)
+          await dispatchTab();
+          const tabProbe = await client.evaluate(`(() => {
+            const activeTab = document.querySelector('.settings-nav button.is-active');
+            const setNav = document.querySelector('.settings-nav');
+            const cs = getComputedStyle(activeTab);
+            return {
+              isFocused: document.activeElement === activeTab,
+              focusVisible: activeTab.matches(':focus-visible'),
+              outlineStyle: cs.outlineStyle,
+              outlineWidth: parseFloat(cs.outlineWidth),
+              outlineOffset: parseFloat(cs.outlineOffset),
+              outlineColor: cs.outlineColor,
+              activeBorderColor: cs.borderTopColor,
+              trackBg: getComputedStyle(setNav).backgroundColor
+            };
+          })()`);
+
+          assert.equal(tabProbe.isFocused, true, `${preset}/${scheme} Tab did not focus .settings-nav button.is-active`);
+          assert.equal(tabProbe.focusVisible, true, `${preset}/${scheme} .settings-nav button.is-active did not match :focus-visible`);
+          assert.equal(tabProbe.outlineStyle, 'solid', `${preset}/${scheme} tab outlineStyle expected solid`);
+          assert.ok(tabProbe.outlineWidth >= 2, `${preset}/${scheme} tab outlineWidth ${tabProbe.outlineWidth} < 2`);
+          assert.ok(tabProbe.outlineOffset >= 2, `${preset}/${scheme} tab outlineOffset ${tabProbe.outlineOffset} < 2`);
+          assert.notEqual(tabProbe.outlineColor, tabProbe.activeBorderColor, `${preset}/${scheme} focus ring should remain visually distinct from active capsule border`);
+
+          // Real keyboard Tab from #setting-panel-compact to #setting-panel-recent (面板最近内容)
+          await client.evaluate(`(() => {
+            const prev = document.getElementById('setting-panel-compact');
+            prev.scrollIntoView({ block: 'center' });
+            prev.focus();
+            return true;
+          })()`);
+          await wait(30);
+          await dispatchTab();
+          const switchProbe = await client.evaluate(`(() => {
+            const cb = document.getElementById('setting-panel-recent');
+            const track = cb.closest('.suira-switch').querySelector('.suira-switch-track');
+            const card = cb.closest('.setting-card');
+            const cs = getComputedStyle(track);
+            return {
+              isFocused: document.activeElement === cb,
+              focusVisible: cb.matches(':focus-visible'),
+              outlineStyle: cs.outlineStyle,
+              outlineWidth: parseFloat(cs.outlineWidth),
+              outlineOffset: parseFloat(cs.outlineOffset),
+              outlineColor: cs.outlineColor,
+              cardBg: getComputedStyle(card).backgroundColor
+            };
+          })()`);
+
+          assert.equal(switchProbe.isFocused, true, `${preset}/${scheme} Tab did not focus #setting-panel-recent`);
+          assert.equal(switchProbe.focusVisible, true, `${preset}/${scheme} #setting-panel-recent did not match :focus-visible`);
+          assert.equal(switchProbe.outlineStyle, 'solid', `${preset}/${scheme} switch outlineStyle expected solid`);
+          assert.ok(switchProbe.outlineWidth >= 2, `${preset}/${scheme} switch outlineWidth ${switchProbe.outlineWidth} < 2`);
+          assert.ok(switchProbe.outlineOffset >= 2, `${preset}/${scheme} switch outlineOffset ${switchProbe.outlineOffset} < 2`);
+
+          const tabVsTrack = contrast(tabProbe.outlineColor, tabProbe.trackBg, fallback);
+          const switchVsCard = contrast(switchProbe.outlineColor, switchProbe.cardBg, fallback);
+          assert.ok(tabVsTrack >= 3.0, `${preset}/${scheme} tab :focus-visible outline ${tabProbe.outlineColor} vs track ${tabProbe.trackBg} = ${tabVsTrack.toFixed(2)}:1 < 3.0`);
+          assert.ok(switchVsCard >= 3.0, `${preset}/${scheme} switch :focus-visible outline ${switchProbe.outlineColor} vs card ${switchProbe.cardBg} = ${switchVsCard.toFixed(2)}:1 < 3.0`);
+
+          focusReport[`${preset}/${scheme}`] = {
+            outline: switchProbe.outlineColor,
+            switchVsCard: Number(switchVsCard.toFixed(2)),
+            tabVsTrack: Number(tabVsTrack.toFixed(2))
+          };
+        }
+      }
+      await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+      await client.evaluate('document.documentElement.dataset.theme = "mist"; true');
+      for (const [k, v] of Object.entries(focusReport)) {
+        console.log(`    [Focus-Visible ${k.padEnd(15)}] switch/card=${v.switchVsCard}:1  tab/track=${v.tabVsTrack}:1  outline=${v.outline}`);
+      }
+    });
+
     await test('多预设结构统一：6 套主题预设与明暗模式共享统一圆角、侧栏宽、顶栏高与胶囊结构', async () => {
       const presets = ['mist', 'ink', 'paper', 'pine', 'midnight', 'wallpaper'];
       const snapshots = [];

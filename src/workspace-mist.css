@@ -47,7 +47,8 @@
     --checkbox-mixed: var(--t3-checkbox-mixed);
     --switch-thumb-on: var(--t3-switch-thumb);
     --switch-thumb-off: var(--t3-switch-thumb-off);
-    --focus-ring: var(--t3-accent-ink);
+    --focus-ring-color: var(--t3-action-hover);
+    --focus-ring: var(--focus-ring-color);
     --action-blue: var(--t3-accent);
     --wb-liquid-ui-workbench-selection-surface: var(--t3-line);
     --tool-surface: var(--t3-canvas);

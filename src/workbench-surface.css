@@ -52,12 +52,12 @@
 .liquid-ui.workbench .nav.has-shared-selection .nav-item.is-active { background:transparent; border-color:transparent; box-shadow:none; }
 .liquid-ui.workbench .nav-item.is-active b { font-weight:600; color:var(--ink); }
 .liquid-ui.workbench .nav-item.is-active::after { display:none; }
-.liquid-ui.workbench .nav-item:focus-visible { outline-color:var(--focus-ring); }
+.liquid-ui.workbench .nav-item:focus-visible { outline-color:var(--focus-ring-color, var(--focus-ring)); }
 .liquid-ui.workbench .sidebar-foot { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:var(--space-2); padding:var(--space-3) 0 0; border-top:1px solid var(--wb-rail-line); color:var(--wb-rail-muted); }
 .liquid-ui.workbench #setup-shortcuts { display:flex; align-items:center; gap:var(--space-3); order:0; flex:none; width:100%; margin:0; padding:var(--space-2) var(--space-3); border-radius:8px; color:var(--wb-rail-ink); font:12px/1.5 var(--font-ui);font-variant-numeric:tabular-nums; text-align:left; }
 .liquid-ui.workbench #setup-shortcuts svg { width:18px; height:18px; flex:none; stroke-width:1.5; color:var(--wb-rail-muted); }
 .liquid-ui.workbench #setup-shortcuts:hover { background:var(--wb-rail-hover); color:var(--wb-workbench-setup-shortcuts-hover-ink); }
-.liquid-ui.workbench #setup-shortcuts:focus-visible { outline-color:var(--focus-ring); }
+.liquid-ui.workbench #setup-shortcuts:focus-visible { outline-color:var(--focus-ring-color, var(--focus-ring)); }
 .side-status { display:flex; align-items:center; gap:var(--space-2); padding:0 var(--space-3); font-size:12px; }
 .liquid-ui.workbench .side-status .live-dot { background:var(--wb-workbench-side-status-live-dot-surface); box-shadow:var(--wb-workbench-side-status-live-dot-shadow); }
 .liquid-ui.workbench .side-status b { margin-left:auto; font:400 12px/1 var(--wb-num);font-variant-numeric:tabular-nums; letter-spacing:.04em; color:var(--wb-rail-muted); }
@@ -108,7 +108,7 @@
 .liquid-ui.workbench .chip[aria-pressed="true"] { background:var(--wb-capsule-active-bg); border-color:var(--wb-capsule-active-edge); box-shadow:var(--wb-capsule-active-shadow); color:var(--ink); font-weight:600; }
 .liquid-ui.workbench .filter-chips.has-shared-selection .chip.is-active,
 .liquid-ui.workbench .filter-chips.has-shared-selection .chip[aria-pressed="true"] { background:transparent; border-color:transparent; box-shadow:none; }
-.liquid-ui.workbench :is(button,input,select,textarea):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.liquid-ui.workbench :is(button,input,select,textarea):focus-visible { outline:2px solid var(--focus-ring-color, var(--focus-ring)); outline-offset:2px; }
 .liquid-ui.workbench ::selection { background:var(--wb-liquid-ui-workbench-selection-surface); color:var(--ink); }
 
 /* ---------- task desk: rail → index → sheet ---------- */
