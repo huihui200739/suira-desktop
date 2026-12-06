@@ -133,7 +133,7 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
 }
 .preview-actions button.is-primary:hover:not(:disabled) { background: var(--accent-10); }
 
-/* 纯净图片预览：去掉白色外框与棋盘格，直接悬浮呈现原图；悬停时轻柔浮现操作胶囊 */
+/* 纯净图片预览：直接原样悬浮呈现原图，可任意拖动、整窗等比缩放，图片内部不叠加按钮 */
 .preview-shell.is-pure-image {
   grid-template-rows: minmax(0, 1fr);
   border: 0;
@@ -142,104 +142,62 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   box-shadow: none;
   overflow: visible;
 }
+.preview-shell.is-pure-image .preview-head,
+.preview-shell.is-pure-image .preview-foot {
+  display: none;
+}
 .preview-shell.is-pure-image .preview-stage {
   background: transparent;
   overflow: visible;
 }
 .preview-shell.is-pure-image .preview-image-wrap {
-  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
   background: transparent;
-  overflow: visible;
+  overflow: hidden;
+  cursor: grab;
 }
-.preview-shell.is-pure-image .preview-image-wrap.is-zoomed {
-  overflow: auto;
+.preview-shell.is-pure-image .preview-image-wrap.is-dragging {
+  cursor: grabbing;
 }
 .preview-shell.is-pure-image #preview-image {
+  display: block;
+  flex: none;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
   border-radius: 10px;
   box-shadow: var(--shadow-float);
-  -webkit-app-region: no-drag;
+  user-select: none;
+  -webkit-user-drag: none;
 }
-.preview-shell.is-pure-image .preview-head {
+.preview-pure-toast {
   position: absolute;
-  top: 10px;
-  right: 12px;
-  z-index: 6;
-  min-height: 0;
-  max-width: calc(100% - 24px);
-  padding: 4px 6px;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 8;
+  max-width: calc(100% - 32px);
+  padding: 4px 12px;
   border: 1px solid var(--floating-edge);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--paper-raised) 88%, transparent);
-  backdrop-filter: blur(14px);
-  box-shadow: var(--shadow-lift);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-quick) var(--ease-out);
-}
-.preview-shell.is-pure-image .preview-meta { display: none; }
-.preview-shell.is-pure-image .preview-nav,
-.preview-shell.is-pure-image .preview-zoom {
-  border: 0;
-  background: transparent;
-  padding: 0;
-}
-.preview-shell.is-pure-image .preview-foot {
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  transform: translateX(-50%);
-  z-index: 6;
-  min-height: 0;
-  width: max-content;
-  max-width: calc(100% - 16px);
-  padding: 4px 7px;
-  border: 1px solid var(--floating-edge);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--paper-raised) 90%, transparent);
-  backdrop-filter: blur(14px);
-  box-shadow: var(--shadow-lift);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-quick) var(--ease-out);
-}
-.preview-shell.is-pure-image .preview-toast {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 6px);
-  transform: translateX(-50%);
-  max-width: calc(100vw - 24px);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   box-shadow: var(--shadow-lift);
   pointer-events: none;
 }
-.preview-shell.is-pure-image .preview-hint { display: none; }
-.preview-shell.is-pure-image .preview-actions {
-  flex: 1 1 auto;
-  min-width: 0;
-  gap: 4px;
-  max-width: 100%;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.preview-shell.is-pure-image .preview-actions button {
-  height: 26px;
-  padding: 0 9px;
-  font-size: 12px;
-  white-space: nowrap;
-  border-radius: var(--radius-pill);
-}
-@media (max-width: 360px) {
-  .preview-shell.is-pure-image .preview-actions button {
-    height: 24px;
-    padding: 0 7px;
-    font-size: 11px;
-  }
-}
-.preview-shell.is-pure-image:hover .preview-head,
-.preview-shell.is-pure-image:hover .preview-foot,
-.preview-shell.is-pure-image:focus-within .preview-head,
-.preview-shell.is-pure-image:focus-within .preview-foot {
-  opacity: 1;
-  pointer-events: auto;
+.preview-pure-toast.is-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger);
 }

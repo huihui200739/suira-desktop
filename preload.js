@@ -244,6 +244,9 @@ contextBridge.exposeInMainWorld('suira', {
     getData: () => ipcRenderer.invoke('clipboard-preview:data'),
     navigate: delta => ipcRenderer.invoke('clipboard-preview:navigate', delta),
     close: () => ipcRenderer.invoke('clipboard-preview:close'),
+    move: point => ipcRenderer.send('clipboard-preview:move', point),
+    resize: payload => ipcRenderer.invoke('clipboard-preview:resize', payload),
+    showContextMenu: payload => ipcRenderer.invoke('clipboard-preview:context-menu', payload),
     onShown: (callback) => subscribe('clipboard-preview:shown', callback)
   },
   content: {

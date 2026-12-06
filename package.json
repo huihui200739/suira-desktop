@@ -147,6 +147,7 @@
       "assets/fonts/**/*"
     ],
     "asarUnpack": [
+      "assets/icon.ico",
       "assets/tessdata/**/*",
       "assets/foreground-helper.ps1",
       "assets/key-watch.ps1",

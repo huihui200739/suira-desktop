@@ -36,6 +36,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { createWindowBoundary, blockNavigation } = require('./lib/window-ipc');
 const { registerTaskIpc } = require('./lib/task-ipc');
+const { registerClipboardPreviewIpc } = require('./lib/clipboard-preview-ipc');
 const { registerWorkspaceFileIpc } = require('./lib/workspace-file-ipc');
 const { registerContentIpc } = require('./lib/content-ipc');
 const { registerTranslationIpc } = require('./lib/translation-ipc');
@@ -43,7 +44,12 @@ const { createRemovalUndo } = require('./lib/removal-undo');
 const { createQuitCoordinator } = require('./lib/quit-coordinator');
 const { flushRendererDrafts, runRendererScript } = require('./lib/renderer-flush');
 const { recordDiagnostic } = require('./lib/diagnostic-log');
-const windowIpc = createWindowBoundary({ ipcMain, BrowserWindow, srcDir: path.join(__dirname, 'src'), defaultIcon: () => appWindowIcon() });
+const windowIpc = createWindowBoundary({
+  ipcMain, BrowserWindow, srcDir: path.join(__dirname, 'src'),
+  defaultIcon: () => appWindowIcon(),
+  defaultAppDetails: () => appWindowDetails(),
+  applyNativeIcon: (win, ico) => panelNative?.applyWindowIcon?.(win, ico)
+});
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { createWindowMaterial, shouldEnableBlur,supportsSystemGlass } = require('./lib/window-material');
@@ -241,6 +247,8 @@ let clipboardPreviewWindow = null;
 let clipboardPreviewState = { itemIds: [], index: 0 };
 let clipboardPreviewSession = 0;
 let clipboardPreviewRequestSeq = 0;
+let clipboardPreviewCurrentItemId = '';
+let clipboardPreviewExpectedSize = null;
 let quickShowRevision = 0;
 let clipboardShowRevision = 0;
 let clipboardShowPending = false;
@@ -1086,6 +1094,18 @@ function appWindowIcon() {
   return assetPath('suira-icon-runtime.png');
 }
 
+function appWindowDetails() {
+  const ico = appWindowIcon();
+  const appPath = typeof app.getAppPath === 'function' ? app.getAppPath() : __dirname;
+  const relaunchCommand = app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${appPath}"`;
+  return {
+    appId: APP_ID,
+    ...(ico && /\.ico$/i.test(ico) ? { appIconPath: ico, appIconIndex: 0 } : {}),
+    relaunchCommand,
+    relaunchDisplayName: APP_NAME
+  };
+}
+
 function createQuickWindow() {
   quickWindow = windowIpc.create('panel', {
     width: QUICK_WIDTH,
@@ -1817,6 +1837,7 @@ async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequ
       continue;
     }
     clipboardPreviewState = { itemIds: freshLiveIds, index: freshIndex };
+    clipboardPreviewCurrentItemId = freshItem.id;
     return {
       ok: true,
       item: freshItem,
@@ -1831,12 +1852,14 @@ async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequ
     return { ok: false, stale: true, seq: expectedSeq };
   }
   clipboardPreviewState = { itemIds: [], index: 0 };
+  clipboardPreviewCurrentItemId = '';
   return { ok: true, empty: true, item: null, index: 0, total: 0, seq: expectedSeq, session };
 }
 
 function closeClipboardPreview(restoreBarFocus = true) {
   clipboardPreviewSession++;
   clipboardPreviewRequestSeq++;
+  clipboardPreviewCurrentItemId = '';
   if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) {
     clipboardBarWindow.__previewOpen = false;
   }
@@ -1858,6 +1881,7 @@ function syncClipboardPreviewBounds(item) {
   if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed() || !item) return;
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const bounds = computeClipboardPreviewBounds(item, area, previewBarBounds());
+  clipboardPreviewExpectedSize = { width: bounds.width, height: bounds.height };
   try { clipboardPreviewWindow.setBounds(bounds); } catch {}
 }
 
@@ -1875,15 +1899,18 @@ async function openClipboardPreview(payload = {}) {
   const session = ++clipboardPreviewSession;
   const reqSeq = ++clipboardPreviewRequestSeq;
   clipboardPreviewState = { itemIds, index };
+  clipboardPreviewCurrentItemId = initialItem.id;
   const payloadPromise = buildClipboardPreviewPayload(reqSeq, 0);
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const { x, y, width, height } = computeClipboardPreviewBounds(initialItem, area, previewBarBounds());
+  clipboardPreviewExpectedSize = { width, height };
   if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed()) {
     const created = windowIpc.create('clipboardPreview', {
       x, y, width, height,
       show: false, frame: false, thickFrame: false, hasShadow: false, transparent: true,
+      resizable: false, maximizable: false,
       backgroundColor: '#00000000', alwaysOnTop: true, skipTaskbar: true,
-      title: '随序 · 剪贴板预览', icon: assetPath('icon.ico'),
+      title: '随序 · 剪贴板预览', icon: appWindowIcon(),
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
         contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false
@@ -1905,10 +1932,10 @@ async function openClipboardPreview(payload = {}) {
     created.__loaded.catch(() => {});
     created.setMenuBarVisibility(false);
     created.on('blur', () => {
-      if (clipboardPreviewWindow !== created || created.isDestroyed() || !created.isVisible() || created.__savingImage) return;
+      if (clipboardPreviewWindow !== created || created.isDestroyed() || !created.isVisible() || created.__savingImage || created.__contextMenuOpen) return;
       const blurSession = clipboardPreviewSession;
       setTimeout(() => {
-        if (clipboardPreviewSession !== blurSession || clipboardPreviewWindow !== created || created.isDestroyed() || !created.isVisible() || created.isFocused() || created.__savingImage) return;
+        if (clipboardPreviewSession !== blurSession || clipboardPreviewWindow !== created || created.isDestroyed() || !created.isVisible() || created.isFocused() || created.__savingImage || created.__contextMenuOpen) return;
         const barFocused = Boolean(clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isFocused());
         if (barFocused) closeClipboardPreview(false);
         else if (clipboardBarWindow && !clipboardBarWindow.isDestroyed() && !clipboardBarWindow.__shelfPinned && !isCaptureSurfaceActive()) hideClipboardBar();
@@ -4173,17 +4200,23 @@ function registerIpc() {
     }
     return openClipboardPreview(payload);
   });
-  windowIpc.handle('clipboard-preview:data', () => buildClipboardPreviewPayload(++clipboardPreviewRequestSeq, 0));
-  windowIpc.handle('clipboard-preview:navigate', async (_event, delta) => {
-    const seq = ++clipboardPreviewRequestSeq;
-    const step = Number(delta) < 0 ? -1 : 1;
-    const result = await buildClipboardPreviewPayload(seq, step);
-    if (result?.ok && !result.stale && result.item) syncClipboardPreviewBounds(result.item);
-    return result;
-  });
-  windowIpc.handle('clipboard-preview:close', () => {
-    closeClipboardPreview(true);
-    return { ok: true };
+  registerClipboardPreviewIpc({
+    windowIpc,
+    screen,
+    Menu,
+    panelNative,
+    getWindow: () => clipboardPreviewWindow,
+    getActiveState: () => ({
+      session: clipboardPreviewSession,
+      seq: clipboardPreviewRequestSeq,
+      itemId: clipboardPreviewCurrentItemId
+    }),
+    nextRequestSeq: () => ++clipboardPreviewRequestSeq,
+    buildPayload: (seq, step) => buildClipboardPreviewPayload(seq, step),
+    syncBounds: (item) => syncClipboardPreviewBounds(item),
+    closePreview: (restore) => closeClipboardPreview(restore),
+    getExpectedSize: () => clipboardPreviewExpectedSize,
+    setExpectedSize: (size) => { clipboardPreviewExpectedSize = size; }
   });
   windowIpc.handle('clipboard-bar:save-image', async (event, id) => {
     const fromPreview = clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed() && event.sender === clipboardPreviewWindow.webContents;

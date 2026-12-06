@@ -173,7 +173,7 @@
 .liquid-ui.workbench .shelf-card-head time { margin-left:auto; font:400 12px/1 var(--wb-num);font-variant-numeric:tabular-nums; color:var(--ink-muted); }
 .liquid-ui.workbench .kind-tag { display:inline-flex; align-items:center; gap:calc(var(--space-1) * 1.5); padding:0; background:transparent; font-size:12px; font-weight:500; }
 .liquid-ui.workbench .kind-tag::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
-.liquid-ui.workbench .shelf-text { max-width:68ch; margin:var(--space-2) 0 0; font-size:14px; line-height:1.55; color:var(--ink-soft); letter-spacing:normal; word-spacing:normal; text-align:left; white-space:pre-wrap; }
+.liquid-ui.workbench .shelf-text { margin:var(--space-2) 0 0; font-size:14px; line-height:1.55; color:var(--ink-soft); letter-spacing:normal; word-spacing:normal; text-align:left; white-space:pre-wrap; }
 .liquid-ui.workbench .shelf-thumb { margin-top:var(--space-3); border:1px solid var(--line); border-radius:8px; }
 .liquid-ui.workbench .derived-wrap { margin-top:var(--space-3); }
 .liquid-ui.workbench .derived-card { padding:calc(var(--space-1) * 2.5) calc(var(--space-1) * 3.5); background:var(--wb-sunk); border:0; border-left:2px solid var(--accent-9); border-radius:0 8px 8px 0; box-shadow:none; }

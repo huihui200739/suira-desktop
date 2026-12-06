@@ -403,11 +403,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 }
 .shelf-text {
   margin: 0;
-  max-height: 220px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-right: 4px;
-  scrollbar-width: thin;
   white-space: pre-wrap;
   word-break: break-word;
   font-size: var(--text-2);
@@ -424,7 +419,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 }
 .derived-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .derived-tag { color: var(--accent-deep); font-size: var(--text-1); font-weight:600; }
-.derived-card p { margin: 5px 0 0; max-height: 220px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; font-size: var(--text-2); line-height: 1.65; color: var(--ink-soft); white-space: pre-wrap; word-break: break-word; }
+.derived-card p { margin: 5px 0 0; font-size: var(--text-2); line-height: 1.65; color: var(--ink-soft); white-space: pre-wrap; word-break: break-word; }
 .derived-actions { display: flex; gap: 10px; margin-top: 0; }
 .derived-actions button { color: var(--accent-deep); font-size: var(--text-1); font-weight:500; }
 .derived-actions button:hover { text-decoration: underline; }

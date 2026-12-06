@@ -1370,7 +1370,6 @@ async function loadState() {
     state.conflictCount = Number(snapshot?.conflictCount || 0);
     state.nextEvent = snapshot?.nextEvent || null;
     state.contextScene = snapshot?.contextScene || null;
-    state.recentScenes = Array.isArray(snapshot?.recentScenes) ? snapshot.recentScenes : [];
   } catch (error) {
     state.keys = [];
     toast(error?.message || '面板加载失败，请重新打开', 'error');
@@ -1385,40 +1384,23 @@ function renderContextSceneRow() {
   const host = $('#context-scene-row');
   if (!host) return;
   const scene = state.contextScene;
-  const recentScenes = state.recentScenes || [];
-  if ((!scene && !recentScenes.length) || state.mode !== 'actions' || state.query || presentation === 'fullscreen') {
+  if (!scene || state.mode !== 'actions' || state.query || presentation === 'fullscreen') {
     host.hidden = true;
     return;
   }
   const labelMap = Object.fromEntries((state.actions || []).map(a => [a.id, a.label]));
   host.hidden = false;
-  const parts = [];
-  if (scene) {
-    parts.push(`<span class="context-scene-badge">${escapeHtml(scene.label)}${scene.appName ? `（${escapeHtml(scene.appName)}）` : ''}</span>`);
-    parts.push(...scene.actions.map(id => `<button type="button" class="context-scene-btn" data-scene-action="${escapeHtml(id)}">${escapeHtml(labelMap[id] || id)}</button>`));
-    parts.push(`<button type="button" class="context-scene-btn" data-snap-mode="left" title="当前窗口贴左半屏">左分屏</button>`);
-    parts.push(`<button type="button" class="context-scene-btn" data-snap-mode="right" title="当前窗口贴右半屏">右分屏</button>`);
-  } else {
-    parts.push(`<span class="context-scene-badge">工作现场</span>`);
-  }
-  for (const taskScene of recentScenes.slice(0, 2)) {
-    const label = `${taskScene.suspended ? '继续' : '恢复'}「${taskScene.title}」`;
-    parts.push(`<button type="button" class="context-scene-btn" data-restore-scene="${escapeHtml(taskScene.id)}" title="${escapeHtml(taskScene.summary)}">${escapeHtml(label)}</button>`);
-  }
-  host.innerHTML = parts.join('');
+  host.innerHTML = [
+    `<span class="context-scene-badge">${escapeHtml(scene.label)}${scene.appName ? `（${escapeHtml(scene.appName)}）` : ''}</span>`,
+    ...scene.actions.map(id => `<button type="button" class="context-scene-btn" data-scene-action="${escapeHtml(id)}">${escapeHtml(labelMap[id] || id)}</button>`),
+    `<button type="button" class="context-scene-btn" data-snap-mode="left" title="当前窗口贴左半屏">左分屏</button>`,
+    `<button type="button" class="context-scene-btn" data-snap-mode="right" title="当前窗口贴右半屏">右分屏</button>`
+  ].join('');
   $$('[data-scene-action]', host).forEach(btn => {
     btn.onclick = () => runAction(btn.dataset.sceneAction);
   });
   $$('[data-snap-mode]', host).forEach(btn => {
     btn.onclick = () => window.suira.windowSnap?.apply?.(btn.dataset.snapMode);
-  });
-  $$('[data-restore-scene]', host).forEach(btn => {
-    btn.onclick = async () => {
-      const id = btn.dataset.restoreScene;
-      const res = await window.suira.tasks?.restoreContext?.(id, { openReferences: false });
-      if (res?.ok) { toast('已恢复工作现场'); window.suira.quick.hide(); }
-      else toast(res?.error || '恢复现场失败', 'error');
-    };
   });
 }
 
