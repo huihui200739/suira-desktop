@@ -356,8 +356,7 @@ async function runBrowserChecks() {
     throw new Error('Headless Chrome/Edge not found; required for real DOM & geometry verification');
   }
   console.log('\n== 真实无头浏览器 DOM / 渲染几何 / 交互核验 ==');
-  const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-eight-ui-'));
-  const cdpPort = await freePort();
+const { openPageSession } = require('../tools/cdp-browser');
   const { server, port: httpPort } = await startFixtureServer({
     'clipboardbar.html': CLIPBOARD_MOCK,
     'quickpanel.html': QUICKPANEL_MOCK,
@@ -365,22 +364,9 @@ async function runBrowserChecks() {
     'notes.html': NOTES_MOCK
   });
   const baseUrl = `http://127.0.0.1:${httpPort}`;
-  const chrome = spawn(CHROME, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${tmpProfile}`,
-    'about:blank'
-  ], { windowsHide: true, stdio: 'ignore' });
-
   let client = null;
   try {
-    client = await until(() => connect(cdpPort, (t) => t.type === 'page'), 10000, 'CDP page');
-    await client.send('Page.enable');
-    await client.send('Runtime.enable');
+    client = await openPageSession({ width: 1280, height: 800 });
     const pageErrors = [];
     client.ws.addEventListener('message', (event) => {
       const msg = JSON.parse(event.data);
@@ -843,11 +829,8 @@ async function runBrowserChecks() {
       assert.deepEqual(pageErrors, [], `Unexpected page errors: ${pageErrors.join(' | ')}`);
     });
   } finally {
-    try { client?.ws?.close(); } catch {}
-    try { chrome.kill(); } catch {}
+    if (client) await client.close().catch(() => {});
     try { server.close(); } catch {}
-    await wait(150);
-    try { fs.rmSync(tmpProfile, { recursive: true, force: true }); } catch {}
   }
 }
 

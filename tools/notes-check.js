@@ -516,40 +516,9 @@ async function evaluate(send, expression) {
   return result.result ? result.result.value : undefined;
 }
 
+const { openPageSession } = require('./cdp-browser');
 async function startChrome(profile) {
-  const child = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--remote-debugging-port=0', '--user-data-dir=' + profile,
-    'about:blank'
-  ], { stdio: 'ignore', windowsHide: true });
-
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  let port = 0;
-  for (let attempt = 0; attempt < 120; attempt += 1) {
-    try {
-      const text = fs.readFileSync(portFile, 'utf8');
-      const first = Number(String(text).split(/\r?\n/)[0].trim());
-      if (Number.isFinite(first) && first > 0) { port = first; break; }
-    } catch { /* 端口文件还没写出来 */ }
-    await sleep(150);
-  }
-  if (!port) { child.kill(); throw new Error('Chrome 调试端口未就绪'); }
-
-  let targets = null;
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    try {
-      const response = await fetch('http://127.0.0.1:' + port + '/json/list');
-      targets = await response.json();
-      if (targets && targets.length) break;
-    } catch { /* 端口未就绪 */ }
-    await sleep(200);
-  }
-  if (!targets || !targets.length) { child.kill(); throw new Error('Chrome 调试目标未就绪'); }
-  const page = targets.find((target) => target.type === 'page') || targets[0];
-  const connection = await connect(page.webSocketDebuggerUrl);
-  await connection.send('Page.enable');
-  await connection.send('Runtime.enable');
-  return { child, send: connection.send };
+  return openPageSession({ profileDir: profile });
 }
 
 async function waitForResult(send, token, timeoutMs = 30000) {
@@ -665,7 +634,7 @@ async function runScenario(send, scenario, width, height) {
     console.log('  FAIL  无头 Chrome 检查异常 -> ' + error.message);
     fail += 1;
   } finally {
-    if (browser && browser.child) browser.child.kill();
+    if (browser) await browser.close();
     try { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 2 }); } catch { /* 清理失败不影响结果 */ }
   }
   finish();

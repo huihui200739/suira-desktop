@@ -544,13 +544,33 @@ window.addEventListener('load', function () {
   fs.writeFileSync(path.join(FIXTURES, '__fx_qp_mock.js'), qpMock, 'utf8');
 }
 
-function runChrome(file, extraArgs = [], query = '') {
-  return execFileSync(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-sandbox',
-    '--virtual-time-budget=6000', '--window-size=1180,820', '--dump-dom',
-    ...extraArgs,
-    url(path.join(FIXTURES, file)) + query
-  ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 90000 });
+const { startSharedBrowser, dumpDomVirtual } = require('../tools/cdp-browser');
+
+let sharedChromePort = Number(process.env.SUIRA_SHARED_CHROME_PORT || 0);
+const domCache = new Map();
+
+function parseWindowSize(extraArgs = []) {
+  let width = 1180;
+  let height = 820;
+  for (const arg of extraArgs) {
+    const m = /^--window-size=(\d+),(\d+)$/.exec(String(arg || ''));
+    if (m) { width = Number(m[1]); height = Number(m[2]); }
+  }
+  return { width, height };
+}
+
+async function runChrome(file, extraArgs = [], query = '') {
+  const { width, height } = parseWindowSize(extraArgs);
+  const key = `${file}|${width}x${height}|${query}`;
+  if (domCache.has(key)) return domCache.get(key);
+  const promise = dumpDomVirtual(url(path.join(FIXTURES, file)) + query, {
+    port: sharedChromePort,
+    width,
+    height,
+    virtualTimeBudget: 6000
+  });
+  domCache.set(key, promise);
+  return promise;
 }
 
 function probe(html, prefix) {
@@ -581,11 +601,37 @@ function probe(html, prefix) {
 
 const { writeFixture } = require('../tools/browser-fixture');
 const probes = [];
+(async () => {
+let ownedBrowser = null;
 try {
   buildFixtures();
+  if (!sharedChromePort) {
+    ownedBrowser = await startSharedBrowser();
+    sharedChromePort = ownedBrowser.port;
+  }
+
+  // Pre-render all unique pages concurrently (max 3 tabs at a time on the shared Chrome)
+  // so every assertion below stays identical while total wall time drops by >20x.
+  const jobs = [
+    ['__fx_main.html', [], '?page=shelf'],
+    ['__fx_main.html', [], '?page=library'],
+    ['__fx_main.html', [], '?page=trail'],
+    ['__fx_main.html', [], '?page=settings'],
+    ['__fx_main.html', [], '?page=settings&momentary=off'],
+    ['__fx_main.html', [], '?page=newui'],
+    ['__fx_overlay.html', ['--window-size=1440,810'], ''],
+    ['__fx_qp.html', ['--window-size=720,620'], '']
+  ];
+  let idx = 0;
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    while (idx < jobs.length) {
+      const [file, extraArgs, query] = jobs[idx++];
+      await runChrome(file, extraArgs, query);
+    }
+  }));
 
   console.log('\n== 主窗口四页面渲染断言 ==');
-  const shelf = probe(runChrome('__fx_main.html', [], '?page=shelf'), 'P');
+  const shelf = probe(await runChrome('__fx_main.html', [], '?page=shelf'), 'P');
   t('任务匣：3 个任务行', () => assert.strictEqual(shelf.taskRows, 3));
   t('任务匣：3 张内容卡', () => assert.strictEqual(shelf.shelfCards, 3));
   t('任务匣：派生内容卡存在（截图→识别文字）', () => assert.strictEqual(shelf.derivedCards, 1));
@@ -596,7 +642,7 @@ try {
   t('任务匣：自动整理文字后不再出现手动「整理文字」按钮', () => assert.strictEqual(shelf.recipeButtons, 0, 'recipeButtons=' + shelf.recipeButtons));
   t('主窗口可用拼音搜索接口', () => assert.strictEqual(shelf.hasSearchApi, true));
 
-  const lib = probe(runChrome('__fx_main.html', [], '?page=library'), 'P');
+  const lib = probe(await runChrome('__fx_main.html', [], '?page=library'), 'P');
   t('内容库：渲染 5 张内容卡', () => assert.strictEqual(lib.libraryCards, 5));
   t('内容库：每张卡都有固定按钮', () => assert.strictEqual(lib.fixButtons, 5));
   t('内容库：已固定的条目显示「固定」标记', () => assert.strictEqual(lib.pinMarks, 1));
@@ -618,7 +664,7 @@ try {
     assert.strictEqual(lib.previewBody, true);
   });
 
-  const trail = probe(runChrome('__fx_main.html', [], '?page=trail'), 'P');
+  const trail = probe(await runChrome('__fx_main.html', [], '?page=trail'), 'P');
   t('内容详情：只显示本条内容及派生结果的处理链', () => assert.strictEqual(trail.trailRows, 1));
   t('内容详情：不再显示独立页面的统计区', () => assert.strictEqual(trail.summaryCards, 0));
   t('处理轨迹：失败记录有独立样式', () => assert.strictEqual(trail.failedRows, 1));
@@ -628,7 +674,7 @@ try {
   });
 
   console.log('\n== 内容库预览 / 粘贴 / 轨迹重试交互断言 ==');
-  const libFlow = probe(runChrome('__fx_main.html', [], '?page=library'), 'L');
+  const libFlow = probe(await runChrome('__fx_main.html', [], '?page=library'), 'L');
   t('内容库：点卡片主体打开预览并显示全文', () => {
     assert.strictEqual(libFlow.preview.opened, true);
     assert.strictEqual(libFlow.preview.kind, '文字');
@@ -667,14 +713,14 @@ try {
     assert.strictEqual(libFlow.pasteErrorToast, '目标窗口已关闭');
   });
 
-  const trailFlow = probe(runChrome('__fx_main.html', [], '?page=trail'), 'L');
+  const trailFlow = probe(await runChrome('__fx_main.html', [], '?page=trail'), 'L');
   t('处理轨迹：展开步骤后重试调用 executions.retry 并反馈结果', () => {
     assert.strictEqual(trailFlow.retriedId, 'e4');
     assert.strictEqual(trailFlow.retryToast, '这一步已重新处理');
     assert.strictEqual(trailFlow.rowsAfterRetry, 1);
   });
 
-  const set = probe(runChrome('__fx_main.html', [], '?page=settings'), 'P');
+  const set = probe(await runChrome('__fx_main.html', [], '?page=settings'), 'P');
   t('设置：当前页正确', () => assert.strictEqual(set.activePage, 'page-settings'));
   t('设置：包含长截图和语音输入的八个改键输入框', () => assert.strictEqual(set.shortcutInputs, 8));
   t('设置：改键框显示当前键位（Ctrl + Alt + Space）', () => {
@@ -718,14 +764,14 @@ try {
     assert.strictEqual(set.encryptChecked, true);
   });
 
-  const setOff = probe(runChrome('__fx_main.html', [], '?page=settings&momentary=off'), 'P');
+  const setOff = probe(await runChrome('__fx_main.html', [], '?page=settings&momentary=off'), 'P');
   t('设置：按住型侦测未运行时显示原因与警告/错误样式', () => {
     assert.match(setOff.momentaryStatus, /按住型侦测未运行/);
     assert.ok(!/按住型侦测未运行：按住型侦测未运行/.test(setOff.momentaryStatus), '不应重复拼接同一句：' + setOff.momentaryStatus);
     assert.ok(/is-error|is-warn/.test(setOff.momentaryStatusClass), '实际 class: ' + setOff.momentaryStatusClass);
   });
 
-  const newUi = probe(runChrome('__fx_main.html', [], '?page=newui'), 'L');
+  const newUi = probe(await runChrome('__fx_main.html', [], '?page=newui'), 'L');
   t('设置：? 帮助浮层可见且不撑开标题行、Esc 关闭后恢复焦点且完整说明上传/费用/指令发送', () => {
     assert.strictEqual(newUi.helpTitleVisible, true);
     assert.strictEqual(newUi.helpPopoverVisible, true);
@@ -763,7 +809,7 @@ try {
   });
 
   console.log('\n== 截图覆盖层渲染断言 ==');
-  const ov = probe(runChrome('__fx_overlay.html', ['--window-size=1440,810']), 'R');
+  const ov = probe(await runChrome('__fx_overlay.html', ['--window-size=1440,810']), 'R');
   t('屏幕画面已绘制（canvas 非默认 300x150）', () => {
     assert.ok(ov.canvasW > 1000, 'canvasW=' + ov.canvasW);
     assert.ok(ov.canvasH > 500, 'canvasH=' + ov.canvasH);
@@ -775,7 +821,7 @@ try {
   t('OCR 结果面板已挂载', () => assert.strictEqual(ov.ocrPanelExists, true));
 
   console.log('\n== 38 键动作面板渲染断言 ==');
-  const qp = probe(runChrome('__fx_qp.html', ['--window-size=720,620']), 'Q');
+  const qp = probe(await runChrome('__fx_qp.html', ['--window-size=720,620']), 'Q');
   t('面板渲染 38 个键位', () => assert.strictEqual(qp.before.keys, 38));
   t('键位按 4 行排列（12/10/9/7）', () => assert.strictEqual(qp.before.rows, 4));
   t('已实现动作显示为彩色绑定键', () => assert.strictEqual(qp.before.boundKeys, 8));
@@ -840,6 +886,7 @@ try {
     assert.ok(!/input\[type="checkbox"\]::after/.test(css), '不应依赖 ::after');
   });
 } finally {
+  if (ownedBrowser) await ownedBrowser.close().catch(() => {});
   for (const script of probes) fs.rmSync(script, { force: true });
   for (const name of ['__fx_mock.js', '__fx_main.html', '__fx_overlay.html', '__fx_qp.html', '__fx_qp_mock.js']) {
     try { fs.rmSync(path.join(FIXTURES, name), { force: true }); } catch {}
@@ -848,4 +895,8 @@ try {
 
 console.log('\n========== ' + pass + ' 通过 / ' + fail + ' 失败 ==========');
 process.exit(fail ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 

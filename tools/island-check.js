@@ -553,49 +553,9 @@ async function evaluate(send, expression) {
   return result.result ? result.result.value : undefined;
 }
 
+const { openPageSession } = require('./cdp-browser');
 async function startChrome(profile) {
-  // 调试端口交给 Chrome 自己挑，再从 DevToolsActivePort 读回。
-  // 这样不会和 tools/shortcut-check.js 等固定端口（9337）冲突，
-  // 并发跑测试时也不会互相劫持到对方的浏览器实例。
-  const child = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--remote-debugging-port=0', '--user-data-dir=' + profile,
-    'about:blank'
-  ], { stdio: 'ignore', windowsHide: true });
-
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  let port = 0;
-  for (let attempt = 0; attempt < 120; attempt += 1) {
-    try {
-      const text = fs.readFileSync(portFile, 'utf8');
-      const first = Number(String(text).split(/\r?\n/)[0].trim());
-      if (Number.isFinite(first) && first > 0) { port = first; break; }
-    } catch { /* 端口文件还没写出来 */ }
-    await sleep(150);
-  }
-  if (!port) {
-    child.kill();
-    throw new Error('Chrome 调试端口未就绪');
-  }
-
-  let targets = null;
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    try {
-      const response = await fetch('http://127.0.0.1:' + port + '/json/list');
-      targets = await response.json();
-      if (targets && targets.length) break;
-    } catch { /* 端口未就绪 */ }
-    await sleep(200);
-  }
-  if (!targets || !targets.length) {
-    child.kill();
-    throw new Error('Chrome 调试目标未就绪');
-  }
-  const page = targets.find((target) => target.type === 'page') || targets[0];
-  const connection = await connect(page.webSocketDebuggerUrl);
-  await connection.send('Page.enable');
-  await connection.send('Runtime.enable');
-  return { child, ws: connection.ws, send: connection.send, port };
+  return openPageSession({ profileDir: profile });
 }
 
 async function waitForResult(send, token, timeoutMs = 30000) {
@@ -823,9 +783,7 @@ async function runChecks(send) {
     fail += 1;
   } finally {
     if (chrome) {
-      try { chrome.ws.close(); } catch {}
-      try { chrome.child.kill(); } catch {}
-      await sleep(300);
+      await chrome.close();
     }
     try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
   }

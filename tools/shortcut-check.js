@@ -11,22 +11,14 @@
  * 用法：node tools/shortcut-check.js
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { findChrome, openPageSession } = require('./cdp-browser');
 
 const ROOT = path.join(__dirname, '..');
-const TMP = path.join(ROOT, 'tools', '.panel-shot');
-const CHROME_CANDIDATES = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-];
-const CHROME = CHROME_CANDIDATES.find((p) => fs.existsSync(p));
-const PORT = 9337;
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-shortcut-'));
+const CHROME = findChrome();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-fs.mkdirSync(TMP, { recursive: true });
 
 const appJs = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
 
@@ -178,30 +170,12 @@ const check = (name, cond, detail) => {
   fs.writeFileSync(path.join(TMP, 'shortcut.html'), PAGE, 'utf8');
   fs.copyFileSync(path.join(ROOT, 'src', 'styles.css'), path.join(TMP, 'styles.css'));
 
-  const userDataDir = path.join(TMP, 'profile-shortcut');
-  const child = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', `--remote-debugging-port=${PORT}`, `--user-data-dir=${userDataDir}`,
-    '--window-size=900,700', 'about:blank'
-  ], { stdio: 'ignore', windowsHide: true });
+  const session = await openPageSession({ width: 900, height: 700 });
+  const { send } = session;
 
   try {
-    let targets = null;
-    for (let i = 0; i < 40; i += 1) {
-      try {
-        const res = await fetch(`http://127.0.0.1:${PORT}/json/list`);
-        targets = await res.json();
-        if (targets.length) break;
-      } catch { /* 端口未就绪 */ }
-      await sleep(250);
-    }
-    if (!targets || !targets.length) throw new Error('Chrome 调试端口未就绪');
-    const page = targets.find((t) => t.type === 'page');
-    const { ws, send } = await connect(page.webSocketDebuggerUrl);
-    await send('Page.enable');
-    await send('Runtime.enable');
     await send('Page.navigate', { url: 'file:///' + path.join(TMP, 'shortcut.html').replace(/\\/g, '/') });
-    await sleep(900);
+    await sleep(300);
 
     await evaluate(send, 'window.__ready');
     await sleep(200);
@@ -286,9 +260,9 @@ const check = (name, cond, detail) => {
     view=JSON.parse(await evaluate(send,`JSON.stringify({capture:document.getElementById('setting-key-capture').value,status:document.getElementById('status-capture').textContent,calls:window.__calls})`));
     check('改键失败后保留原绑定并释放录入状态',view.capture.includes('Ctrl')&&view.capture.includes('Shift')&&view.calls.some(c=>c[0]==='capture'&&c[1]===false),JSON.stringify(view));
 
-    ws.close();
   } finally {
-    try { child.kill(); } catch {}
+    await session.close();
+    try { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 4, retryDelay: 50 }); } catch {}
   }
 
   console.log('\n========== ' + pass + ' 通过 / ' + fail + ' 失败 ==========');

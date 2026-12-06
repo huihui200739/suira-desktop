@@ -13,22 +13,14 @@
  * 用法：node tools/overlay-check.js
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { findChrome, openPageSession } = require('./cdp-browser');
 
 const ROOT = path.join(__dirname, '..');
-const TMP = path.join(ROOT, 'tools', '.panel-shot');
-const CHROME_CANDIDATES = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-];
-const CHROME = CHROME_CANDIDATES.find((p) => fs.existsSync(p));
-const PORT = 9335;
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-overlay-'));
+const CHROME = findChrome();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-fs.mkdirSync(TMP, { recursive: true });
 
 // 覆盖层需要一份「屏幕画面」：用 canvas 生成纯色 PNG 当作 payload.dataUrl，
 // 这样 compositeSelection 能真的裁出一张图。
@@ -169,29 +161,10 @@ const check = (name, cond, detail) => {
     fs.copyFileSync(path.join(ROOT, 'src', asset), path.join(TMP, asset));
   }
 
-  const userDataDir = path.join(TMP, 'profile-overlay');
-  const child = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', `--remote-debugging-port=${PORT}`, `--user-data-dir=${userDataDir}`,
-    '--window-size=800,600', 'about:blank'
-  ], { stdio: 'ignore', windowsHide: true });
+  const session = await openPageSession({ width: 800, height: 600, deviceScaleFactor: 1 });
+  const { send } = session;
 
   try {
-    let targets = null;
-    for (let i = 0; i < 40; i += 1) {
-      try {
-        const res = await fetch(`http://127.0.0.1:${PORT}/json/list`);
-        targets = await res.json();
-        if (targets.length) break;
-      } catch { /* 端口未就绪 */ }
-      await sleep(250);
-    }
-    if (!targets || !targets.length) throw new Error('Chrome 调试端口未就绪');
-    const page = targets.find((t) => t.type === 'page');
-    const { ws, send } = await connect(page.webSocketDebuggerUrl);
-    await send('Page.enable');
-    await send('Runtime.enable');
-    await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: 'file:///' + path.join(TMP, 'overlay.html').replace(/\\/g, '/') });
 
     console.log('\n== 预热契约：页面就绪后等待 capture:shown ==');
@@ -1046,10 +1019,9 @@ const check = (name, cond, detail) => {
       (overlaySource.match(/toolDock\.offsetWidth/g) || []).length === 1);
 
     console.log('\n========== ' + pass + ' 通过 / ' + fail + ' 失败 ==========');
-    ws.close();
   } finally {
-    child.kill();
-    await sleep(400);
+    await session.close();
+    try { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 4, retryDelay: 50 }); } catch {}
   }
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FAIL ' + e.message); process.exit(1); });

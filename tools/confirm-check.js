@@ -8,22 +8,14 @@
  * 用法：node tools/confirm-check.js
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { findChrome, openPageSession } = require('./cdp-browser');
 
 const ROOT = path.join(__dirname, '..');
-const TMP = path.join(ROOT, 'tools', '.panel-shot');
-const CHROME_CANDIDATES = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-];
-const CHROME = CHROME_CANDIDATES.find((p) => fs.existsSync(p));
-const PORT = 9334;
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-confirm-'));
+const CHROME = findChrome();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-fs.mkdirSync(TMP, { recursive: true });
 
 // 只加载 index.html 的确认框部分 + 真实 styles.css + 从 app.js 抽出的 openModal 逻辑。
 // 直接加载整个 index.html 会因为没有 preload 而报错，所以这里构造最小页面。
@@ -105,31 +97,12 @@ const check = (name, cond, detail) => {
   fs.copyFileSync(path.join(ROOT, 'src', 'styles.css'), path.join(TMP, 'styles.css'));
   for (const asset of ['theme.css','ui-motion.css','ui-motion.js','icons.js','glass-select.css','glass-select.js']) fs.copyFileSync(path.join(ROOT,'src',asset),path.join(TMP,asset));
 
-  const userDataDir = path.join(TMP, 'profile-confirm');
-  const child = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', `--remote-debugging-port=${PORT}`, `--user-data-dir=${userDataDir}`,
-    '--window-size=900,700', 'about:blank'
-  ], { stdio: 'ignore', windowsHide: true });
+  const session = await openPageSession({ width: 900, height: 700, colorScheme: 'light' });
+  const { send } = session;
 
   try {
-    let targets = null;
-    for (let i = 0; i < 40; i += 1) {
-      try {
-        const res = await fetch(`http://127.0.0.1:${PORT}/json/list`);
-        targets = await res.json();
-        if (targets.length) break;
-      } catch { /* 端口未就绪 */ }
-      await sleep(250);
-    }
-    if (!targets || !targets.length) throw new Error('Chrome 调试端口未就绪');
-    const page = targets.find((t) => t.type === 'page');
-    const { ws, send } = await connect(page.webSocketDebuggerUrl);
-    await send('Page.enable');
-    await send('Runtime.enable');
-    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
     await send('Page.navigate', { url: 'file:///' + path.join(TMP, 'confirm.html').replace(/\\/g, '/') });
-    await sleep(900);
+    await sleep(300);
 
     console.log('\n== 确认词校验（真实 DOM）==');
 
@@ -263,10 +236,9 @@ const check = (name, cond, detail) => {
     const reduced=await evaluate(send,`(()=>{const box=document.createElement('div');box.className='panel is-revealing';document.body.append(box);const c=getComputedStyle(box);const result={animation:c.animationName,transition:getComputedStyle(document.querySelector('[role="combobox"]')).transitionDuration};box.remove();return result;})()`);
     check('减少动态效果关闭动画与控件过渡',reduced.animation==='none'&&reduced.transition==='0s',JSON.stringify(reduced));
     console.log('\n========== ' + pass + ' 通过 / ' + fail + ' 失败 ==========');
-    ws.close();
   } finally {
-    child.kill();
-    await sleep(400);
+    await session.close();
+    try { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 4, retryDelay: 50 }); } catch {}
   }
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FAIL ' + e.message); process.exit(1); });

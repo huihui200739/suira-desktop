@@ -1163,7 +1163,7 @@ async function rememberReturnTarget(selectionMethod = 'unknown',knownSnapshot) {
  * 截图隐藏时立即释放图像和画布，兼顾再次唤起速度与大图内存占用。
  */
 const HOT_WINDOW_IDLE_MS = 15 * 1000;
-const HOT_LAUNCHER_IDLE_MS = 10 * 60 * 1000;
+const HOT_LAUNCHER_IDLE_MS = 3 * 60 * 1000;
 const MAIN_WINDOW_IDLE_MS = 10 * 1000;
 
 /** 窗口隐藏后开始计时；期间被再次唤起会取消。 */
@@ -1184,6 +1184,9 @@ function scheduleIdleTeardown(win, label, delay = HOT_WINDOW_IDLE_MS) {
     }
     console.log(`[窗口] ${label} 闲置超时，释放渲染进程`);
     win.destroy();
+    if (win === clipboardBarWindow || win === mainWindow) {
+      trimClipboardImageCaches({ previewMaxBytes: 0, nativeMaxBytes: 8 * 1024 * 1024 });
+    }
   }, delay);
   if (win.__teardownTimer.unref) win.__teardownTimer.unref();
 }
@@ -1762,7 +1765,11 @@ function resolveClipboardPreviewState(state, step = 0) {
   return { itemIds: liveIds, index };
 }
 
-const { readImagePreviewDataUrl, loadClipboardNativeImage } = createClipboardImageLoader({ nativeImage });
+const {
+  readImagePreviewDataUrl,
+  loadClipboardNativeImage,
+  trim: trimClipboardImageCaches
+} = createClipboardImageLoader({ nativeImage });
 
 async function buildClipboardPreviewPayload(expectedSeq = ++clipboardPreviewRequestSeq, step = 0) {
   const session = clipboardPreviewSession;
@@ -2025,6 +2032,7 @@ async function setupAltPeekProbe() {
     vkCodes: ALT_PEEK_VK_CODES,
     excludeVkCodes: ALT_PEEK_EXCLUDE_VK_CODES,
     pollMs: 25,
+    autoRestart: true,
     scriptPath: assetPath('key-watch.ps1'),
     nativeHost: keyWatchHost || '',
     onDown: () => { if (altPeekProbe === probe) altPeek.onDown(); },
@@ -2066,6 +2074,7 @@ async function setupMomentaryProbe() {
   if (shortcutCaptureActive || accelerator !== momentaryAccelerator()) return { ok: true, watching: false, localOnly: true };
   momentaryProbe = new KeyWatchProbe({
     accelerator,
+    autoRestart: true,
     scriptPath: assetPath('key-watch.ps1'),
     nativeHost: keyWatchHost || '',
     onDown: () => {

@@ -663,7 +663,9 @@ await test('forced-colors 与 prefers-reduced-transparency 覆盖开关滑块、
   assert.ok(rtSection.includes('--tier-float-control-hover: var(--surface-hover);'));
 
   const pkg = JSON.parse(read('package.json'));
-  assert.ok(pkg.scripts.test.includes('node tests/test-ui-visual-system.js'), 'default npm test must include test-ui-visual-system.js');
+  const runsVisualSystem = pkg.scripts.test.includes('node tests/test-ui-visual-system.js') ||
+    (pkg.scripts.test.includes('tools/run-tests.js') && String(pkg.scripts['test:serial'] || '').includes('node tests/test-ui-visual-system.js'));
+  assert.ok(runsVisualSystem, 'default npm test must include test-ui-visual-system.js');
 });
 
 console.log('\n== 7. 真实 Electron / Chromium 渲染与交互行为验证 ==');

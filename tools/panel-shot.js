@@ -21,14 +21,8 @@ const CHECK_ONLY = process.argv.includes('--check');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'docs', 'screenshots');
-const CHROME_CANDIDATES = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-];
-const CHROME = CHROME_CANDIDATES.find((p) => fs.existsSync(p));
-const PORT = 9333;
+const { findChrome, openPageSession } = require('./cdp-browser');
+const CHROME = findChrome();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const MOCK = `
@@ -169,43 +163,18 @@ async function capture(send, name) {
 (async () => {
   if (!CHROME) throw new Error('未找到 Chrome/Edge');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-panel-shot-'));
-  let child, exited, ws;
+  let session;
   try {
     buildPage(tmp);
-    const userDataDir = path.join(tmp, 'profile');
-    child = spawn(CHROME, [
-      '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-      '--hide-scrollbars', '--force-device-scale-factor=2',
-      `--remote-debugging-port=${PORT}`, `--user-data-dir=${userDataDir}`,
-      `--window-size=${QUICK_PANEL_SIZE.width},${QUICK_PANEL_SIZE.height}`,
-      'about:blank'
-    ], { stdio: 'ignore', windowsHide: true });
-    exited = new Promise(resolve => child.once('close', resolve));
-    let targets = null;
-    for (let i = 0; i < 40; i += 1) {
-      try {
-        const res = await fetch(`http://127.0.0.1:${PORT}/json/list`);
-        targets = await res.json();
-        if (targets.length) break;
-      } catch { /* 端口还没起来 */ }
-      await sleep(250);
-    }
-    if (!targets || !targets.length) throw new Error('Chrome 调试端口未就绪');
-
-    const page = targets.find((t) => t.type === 'page');
-    const client = await connect(page.webSocketDebuggerUrl);
-    ws = client.ws;
-    const { send } = client;
-    await send('Page.enable');
-    await send('Runtime.enable');
-    // 参考图是浅色材质；强制浅色便于逐项对照（深色模式由 test-render 断言覆盖）
-    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-    await send('Emulation.setDeviceMetricsOverride', {
-      ...QUICK_PANEL_SIZE, deviceScaleFactor: 2, mobile: false
+    session = await openPageSession({
+      ...QUICK_PANEL_SIZE,
+      deviceScaleFactor: 2,
+      colorScheme: 'light'
     });
+    const { send } = session;
     const url = pathToFileURL(path.join(tmp, 'panel.html')).href;
     await send('Page.navigate', { url });
-    await sleep(1200);
+    await sleep(450);
     // 模拟主进程唤起面板
     await evaluate(send, `(async function(){ for(const cb of window.__handlers['quick:prepare']||[])await cb({token:1}); var cbs = window.__handlers['quick:shown'] || []; for (var i=0;i<cbs.length;i++){ try{ cbs[i](); }catch(e){} } return 'ok'; })()`);
     await sleep(900);
@@ -577,8 +546,7 @@ async function capture(send, name) {
     console.log('\n面板交互、键位绑定、拖动、错误路径与四组显示条件全部通过。');
 
   } finally {
-    ws?.close();
-    if (child) { child.kill(); await exited; }
+    if (session) await session.close();
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 })().catch((e) => { console.error('FAIL ' + e.stack); process.exit(1); });
