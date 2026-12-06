@@ -343,15 +343,16 @@ const check = (name, cond, detail) => {
       selTop: parseFloat(document.getElementById('selection').style.top)
     })`);
     const mv = JSON.parse(moving);
-    check('移动已有选区时工具栏保持可见', mv.dockHidden === false, moving);
-    check('移动已有选区时工具栏跟随（top 变化）', Number.isFinite(mv.top) && mv.top !== mv.before.top, moving);
+    check('移动已有选区时工具栏自动隐藏避免遮挡', mv.dockHidden === true, moving);
     await evaluate(send, `(function(){
       var root = document.getElementById('capture-root');
       root.dispatchEvent(new PointerEvent('pointerup', {clientX:330, clientY:450, bubbles:true, pointerId:13}));
     })(), 'ok'`);
     await sleep(120);
-    const movedEnd = await evaluate(send, `JSON.stringify({ dockHidden: document.getElementById('tool-dock').hidden })`);
-    check('移动结束后工具栏仍在', JSON.parse(movedEnd).dockHidden === false, movedEnd);
+    const movedEnd = await evaluate(send, `JSON.stringify({ dockHidden: document.getElementById('tool-dock').hidden, top: parseInt(document.getElementById('tool-dock').style.top, 10) })`);
+    const me = JSON.parse(movedEnd);
+    check('移动结束后工具栏重新出现', me.dockHidden === false, movedEnd);
+    check('移动结束后工具栏跟随到新位置（top 变化）', Number.isFinite(me.top) && me.top !== mv.before.top, movedEnd);
 
     // 幽灵箭头回归：松手时提交重绘若读到残缺的进行中形状会抛错，
     // state.drawing 残留后鼠标一动就拖出一条从旧起点跟随光标的箭头，

@@ -252,6 +252,12 @@ button { color: inherit; }
   backdrop-filter: blur(20px) saturate(1.18);
 }
 .tool-dock[hidden] { display: none; }
+#capture-root.is-annotating-drag .tool-dock,
+#capture-root.is-annotating-drag .tool-options,
+#capture-root.is-annotating-drag .beautify-popover {
+  opacity: 0;
+  pointer-events: none;
+}
 #capture-root[data-intent="record"] .tool-dock > :not(.tool-tooltip):not([data-tool="select"]):not([data-action="cancel"]):not([data-action="reselect"]):not(.complete-button) { display: none; }
 #capture-root[data-intent="record"] .complete-button svg { display: none; }
 

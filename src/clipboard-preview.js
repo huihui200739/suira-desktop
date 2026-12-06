@@ -76,6 +76,7 @@
   function renderEmpty(message = '该记录已不存在或无可预览内容') {
     current = null;
     imgZoom = 0;
+    $('preview-shell')?.classList.remove('is-pure-image');
     $('preview-kind').textContent = '记录';
     $('preview-kind').dataset.kind = 'text';
     $('preview-title').textContent = '暂无预览';
@@ -151,12 +152,14 @@
     if (kind === 'image') {
       const src = imageDataUrl || item.thumbnail || '';
       if (src) {
+        $('preview-shell')?.classList.add('is-pure-image');
         const expectedId = item.id;
         imgEl.onerror = () => {
           if (current?.item?.id !== expectedId) return;
           if (item.thumbnail && imgEl.src !== item.thumbnail) {
             imgEl.src = item.thumbnail;
           } else {
+            $('preview-shell')?.classList.remove('is-pure-image');
             imgWrapEl.hidden = true;
             $('preview-empty').textContent = '原图片无法读取或已被移动';
             $('preview-empty').hidden = false;
@@ -166,10 +169,12 @@
         imgEl.src = src;
         $('preview-empty').hidden = true;
       } else {
+        $('preview-shell')?.classList.remove('is-pure-image');
         imgEl.removeAttribute('src');
         imgWrapEl.hidden = true;
       }
     } else if (kind === 'files') {
+      $('preview-shell')?.classList.remove('is-pure-image');
       imgEl.removeAttribute('src');
       const ul = $('preview-files');
       ul.replaceChildren();
@@ -187,6 +192,7 @@
       }
       $('preview-empty').hidden = lines.length > 0;
     } else {
+      $('preview-shell')?.classList.remove('is-pure-image');
       $('preview-text').textContent = item.text || item.title || '';
       $('preview-empty').hidden = Boolean((item.text || item.title || '').length);
     }
@@ -266,6 +272,11 @@
   };
 
   const imgWrap = $('preview-image-wrap');
+  imgWrap.addEventListener('click', event => {
+    if ($('preview-shell')?.classList.contains('is-pure-image') && event.target === imgWrap) {
+      api?.close();
+    }
+  });
   imgWrap.addEventListener('pointerdown', event => {
     if (!imgWrap.classList.contains('is-zoomed') || event.button !== 0) return;
     pan = { x: event.clientX, y: event.clientY, sl: imgWrap.scrollLeft, st: imgWrap.scrollTop, id: event.pointerId };

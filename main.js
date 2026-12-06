@@ -185,6 +185,28 @@ let contentRevision = 0;
 let panelBindingPickerOpen = false;
 let overlayWindow = null;
 let tray = null;
+let taskSnapshotServiceRef = null;
+
+function listRecentTaskScenes(limit = 5) {
+  if (!store) return [];
+  return store.listTasks({})
+    .filter((task) => !task.archived && task.snapshot?.capturedAt)
+    .sort((a, b) => {
+      const aSus = a.snapshot?.suspended ? 1 : 0;
+      const bSus = b.snapshot?.suspended ? 1 : 0;
+      if (bSus !== aSus) return bSus - aSus;
+      return (b.snapshot?.capturedAt || 0) - (a.snapshot?.capturedAt || 0);
+    })
+    .slice(0, limit)
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      suspended: Boolean(task.snapshot?.suspended),
+      summary: task.snapshot?.summary || '已保存工作现场',
+      capturedAt: task.snapshot?.capturedAt || 0,
+      hasRefs: Boolean(task.snapshot?.urls?.length || task.snapshot?.folders?.length)
+    }));
+}
 let capturePayload = null;
 let clipboardWatcherReady = Promise.resolve();
 let isQuitting = false;
@@ -470,7 +492,8 @@ function panelState() {
     altHoldPeek: store.getSettings().altHoldPeek !== false,
     conflictCount,
     nextEvent: findNextUpcomingEvent(calendarEvents),
-    contextScene: detectContextScene(returnTarget?.appName, returnTarget?.windowTitle)
+    contextScene: detectContextScene(returnTarget?.appName, returnTarget?.windowTitle),
+    recentScenes: listRecentTaskScenes(3)
   };
 }
 
@@ -1057,6 +1080,12 @@ function prepareDesktopWindow(win) {
   schedule();
 }
 
+function appWindowIcon() {
+  const ico = assetPath('icon.ico');
+  if (process.platform === 'win32' && fs.existsSync(ico)) return ico;
+  return assetPath('suira-icon-runtime.png');
+}
+
 function createQuickWindow() {
   quickWindow = windowIpc.create('panel', {
     width: QUICK_WIDTH,
@@ -1075,7 +1104,7 @@ function createQuickWindow() {
     alwaysOnTop: true,
     fullscreenable: false,
     title: APP_NAME,
-    icon: assetPath('suira-icon-runtime.png'),
+    icon: appWindowIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -1812,6 +1841,43 @@ function closeClipboardPreview(restoreBarFocus = true) {
   }
 }
 
+function computeClipboardPreviewBounds(item, area) {
+  const barVisible = Boolean(clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isVisible());
+  const barReserve = barVisible ? Math.min(340, Math.max(160, clipboardBarWindow.getBounds().height + 24)) : 120;
+  const availH = Math.max(160, area.height - barReserve - 24);
+  const availW = Math.max(320, area.width - 64);
+  let width;
+  let height;
+  if (item?.kind === 'image') {
+    const nw = Number(item.meta?.width) || 0;
+    const nh = Number(item.meta?.height) || 0;
+    if (nw > 0 && nh > 0) {
+      const pad = 36;
+      const maxImgW = Math.min(1160, availW) - pad;
+      const maxImgH = Math.min(740, availH) - pad;
+      const scale = Math.min(1, maxImgW / nw, maxImgH / nh);
+      width = Math.min(availW, Math.max(260, Math.round(nw * scale) + pad));
+      height = Math.min(availH, Math.max(116, Math.round(nh * scale) + pad));
+    } else {
+      width = Math.min(820, availW);
+      height = Math.min(560, availH);
+    }
+  } else {
+    width = Math.min(760, Math.max(460, availW));
+    height = Math.min(540, Math.max(320, availH));
+  }
+  const x = Math.round(area.x + (area.width - width) / 2);
+  const y = Math.round(area.y + Math.max(16, (area.height - barReserve - height) / 2));
+  return { x, y, width, height };
+}
+
+function syncClipboardPreviewBounds(item) {
+  if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed() || !item) return;
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const bounds = computeClipboardPreviewBounds(item, area);
+  try { clipboardPreviewWindow.setBounds(bounds); } catch {}
+}
+
 async function openClipboardPreview(payload = {}) {
   const rawId = String(payload?.itemId || '');
   const list = Array.isArray(payload?.itemIds)
@@ -1819,7 +1885,8 @@ async function openClipboardPreview(payload = {}) {
     : [];
   const itemIds = list.length ? list : (rawId ? [rawId] : []);
   const index = Math.max(0, itemIds.indexOf(rawId));
-  if (!itemIds.length || !store.getItem(itemIds[index])) {
+  const initialItem = itemIds.length ? store.getItem(itemIds[index]) : null;
+  if (!initialItem) {
     return { ok: false, error: '找不到要预览的记录' };
   }
   const session = ++clipboardPreviewSession;
@@ -1827,10 +1894,7 @@ async function openClipboardPreview(payload = {}) {
   clipboardPreviewState = { itemIds, index };
   const payloadPromise = buildClipboardPreviewPayload(reqSeq, 0);
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const width = Math.min(880, Math.max(460, area.width - 64));
-  const height = Math.min(640, Math.max(360, area.height - 120));
-  const x = Math.round(area.x + (area.width - width) / 2);
-  const y = Math.round(area.y + Math.max(24, (area.height - height) / 2 - 48));
+  const { x, y, width, height } = computeClipboardPreviewBounds(initialItem, area);
   if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed()) {
     const created = windowIpc.create('clipboardPreview', {
       x, y, width, height,
@@ -2297,10 +2361,11 @@ function showWorkspaceWindow(type) {
   if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();return win;}
   const area=screen.getPrimaryDisplay().workArea;
   win=windowIpc.create(type,{width:Math.min(type==='markdown'?1300:1180,area.width-40),height:Math.min(860,area.height-40),minWidth:800,minHeight:600,show:false,frame:false,thickFrame:SYSTEM_GLASS,
-    title:type==='markdown'?'Markdown · 随序':'日历 · 随序',transparent:true,backgroundColor:'#00000000',hasShadow:SYSTEM_GLASS,roundedCorners:true,icon:assetPath('suira-icon-runtime.png'),
+    title:type==='markdown'?'Markdown · 随序':'日历 · 随序',transparent:true,backgroundColor:'#00000000',hasShadow:SYSTEM_GLASS,roundedCorners:true,icon:appWindowIcon(),
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
   prepareFloatingSurface(win, 12, false);
   prepareDesktopWindow(win);
+  if (process.platform === 'win32') { try { win.setIcon(appWindowIcon()); } catch {} }
   workspaceWindows.set(type,win);win.__tool=type;
 
 
@@ -2335,7 +2400,7 @@ function createMainWindow() {
     backgroundColor: '#00000000',
     hasShadow: SYSTEM_GLASS,
     title: APP_NAME,
-    icon: assetPath('suira-icon-runtime.png'),
+    icon: appWindowIcon(),
     roundedCorners: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -2347,6 +2412,7 @@ function createMainWindow() {
     }
   });
   prepareFloatingSurface(mainWindow, 12, false);
+  if (process.platform === 'win32') { try { mainWindow.setIcon(appWindowIcon()); } catch {} }
   if(saved?.physicalWidth&&saved?.physicalHeight)mainWindow.__restorePhysicalSize={width:saved.physicalWidth,height:saved.physicalHeight,scale:saved.scaleFactor};
   prepareDesktopWindow(mainWindow);
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
@@ -2469,7 +2535,7 @@ async function openTextTools(mode='convert',input,operation='compact',target='')
   if(request!==textToolRequest)return {ok:true};
   let win=textToolWindows.get('text'),fresh=!win||win.isDestroyed();
   if(fresh){
-    win=windowIpc.create('text',{width:960,height:680,minWidth:640,minHeight:440,show:false,frame:false,thickFrame:SYSTEM_GLASS,transparent:true,backgroundColor:'#00000000',title:mode==='translate'?'随序 · 翻译':'随序 · 文本转换',icon:assetPath('suira-icon-runtime.png'),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
+    win=windowIpc.create('text',{width:960,height:680,minWidth:640,minHeight:440,show:false,frame:false,thickFrame:SYSTEM_GLASS,transparent:true,backgroundColor:'#00000000',title:mode==='translate'?'随序 · 翻译':'随序 · 文本转换',icon:appWindowIcon(),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
     textToolWindows.set('text',win);win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};
     prepareFloatingSurface(win,12,false);prepareDesktopWindow(win);panelNative.disableTransitions(win);
     win.__loaded=win.loadFile(path.join(__dirname,'src','text-tools.html'),{query:{mode}});win.on('closed',()=>{if(textToolWindows.get('text')===win)textToolWindows.delete('text');});win.setMenuBarVisibility(false);
@@ -2550,7 +2616,7 @@ function createOverlayWindow() {
       backgroundThrottling: true
     }
   });
-  overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
   overlayWindow.loadFile(path.join(__dirname, 'src', 'overlay.html'));
   overlayDidLoad = new Promise((resolve) => {
     let settled = false;
@@ -2576,12 +2642,23 @@ function createOverlayWindow() {
  * 显示覆盖层：按当前显示器重设边界，再通知渲染层拉取这一帧画面。
  * 渲染层收到 'capture:shown' 后自行 reset 并 loadCapture()。
  */
+function applyOverlayBounds(win, bounds) {
+  if (!win || win.isDestroyed() || !bounds) return;
+  try {
+    win.setResizable(true);
+    win.setBounds(bounds);
+    win.setResizable(false);
+  } catch {
+    try { win.setBounds(bounds); } catch {}
+  }
+}
+
 async function showOverlayWindow(payload, revision = regionCaptureRevision) {
   capturePayload = payload;
   const win = createOverlayWindow();
   cancelIdleTeardown(win);
   const bounds = currentVirtualBounds();
-  if (!sameBounds(win.getBounds(), bounds)) win.setBounds(bounds);
+  if (!sameBounds(win.getBounds(), bounds)) applyOverlayBounds(win, bounds);
   if (!overlayReady) {
     await Promise.race([
       overlayDidLoad || Promise.resolve(false),
@@ -2596,7 +2673,13 @@ async function showOverlayWindow(payload, revision = regionCaptureRevision) {
   // 先通知渲染层 reset + 取新画面，再显示窗口：
   // 反过来做会有一帧左右先露出上一轮的旧截图（预热窗口的副作用）。
   overlayWindow.webContents.send('capture:shown');
+  // Windows 11 下复用的非全屏顶层窗在 hide/show 后可能落到任务栏下方：
+  // 显示前后重申 screen-saver 置顶层级 + 完整物理桌面 bounds + moveTop，确保连同任务栏可完整框选。
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
   overlayWindow.show();
+  if (!sameBounds(overlayWindow.getBounds(), bounds)) applyOverlayBounds(overlayWindow, bounds);
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+  try { overlayWindow.moveTop(); } catch {}
   overlayWindow.focus();
   return true;
 }
@@ -4106,10 +4189,12 @@ function registerIpc() {
     return openClipboardPreview(payload);
   });
   windowIpc.handle('clipboard-preview:data', () => buildClipboardPreviewPayload(++clipboardPreviewRequestSeq, 0));
-  windowIpc.handle('clipboard-preview:navigate', (_event, delta) => {
+  windowIpc.handle('clipboard-preview:navigate', async (_event, delta) => {
     const seq = ++clipboardPreviewRequestSeq;
     const step = Number(delta) < 0 ? -1 : 1;
-    return buildClipboardPreviewPayload(seq, step);
+    const result = await buildClipboardPreviewPayload(seq, step);
+    if (result?.ok && !result.stale && result.item) syncClipboardPreviewBounds(result.item);
+    return result;
   });
   windowIpc.handle('clipboard-preview:close', () => {
     closeClipboardPreview(true);
@@ -4418,7 +4503,26 @@ function registerIpc() {
       });
     }
     for (const task of store.listTasks({})) {
-      candidates.push({ id: task.id, kind: 'task', title: task.title, subtitle: `${task.itemIds.length} 项内容`, taskId: task.id });
+      const hasSnap = Boolean(task.snapshot?.capturedAt);
+      const snapLabel = hasSnap ? (task.snapshot.suspended ? '已挂起' : '有现场') : '';
+      candidates.push({
+        id: task.id,
+        kind: 'task',
+        title: task.title,
+        subtitle: hasSnap ? `${snapLabel} · ${task.snapshot.summary || '工作现场'}` : `${task.itemIds.length} 项内容`,
+        taskId: task.id,
+        hasSnapshot: hasSnap
+      });
+      if (hasSnap) {
+        candidates.push({
+          id: `task-restore:${task.id}`,
+          kind: 'command',
+          title: `${task.snapshot.suspended ? '继续现场' : '恢复现场'}：${task.title}`,
+          subtitle: `${task.snapshot.summary || '恢复钉图与文档'} · Enter 立即还原`,
+          keywords: `huifu xianchang jixu gongzuo restore scene ${task.title}`,
+          action: `task-restore:${task.id}`
+        });
+      }
     }
     for(const recipe of store.data.recipes||[])candidates.push({id:'recipe:'+recipe.id,kind:'command',title:recipe.title,subtitle:recipe.description,action:'recipe:'+recipe.id});
     const results=searchCandidates(value, candidates, { limit: 40 }),command=require('./lib/search').commandCandidate(value,{exchangeEnabled:store.getSettings().currencyEnabled===true});
@@ -5492,13 +5596,14 @@ function registerIpc() {
     openExternalUrl: (url) => shell.openExternal(url),
     openFolderPath: (dir) => shell.openPath(dir),
     getDisplays: () => screen.getAllDisplays(),
-    onChange: () => broadcast('tasks:changed')
+    onChange: () => { broadcast('tasks:changed'); refreshTrayMenu(); }
   });
+  taskSnapshotServiceRef = taskSnapshotService;
   registerTaskIpc({
     handle: windowIpc.handle,
     store,
     taskSnapshot: taskSnapshotService,
-    onChange: () => broadcast('tasks:changed'),
+    onChange: () => { broadcast('tasks:changed'); refreshTrayMenu(); },
     copyText: writeClipboardText,
     documentsPath: () => app.getPath('documents'),
     chooseExportPath(options) {
@@ -5628,14 +5733,39 @@ function prettyAcceleratorLabel(accelerator) {
   return String(accelerator || '').replace(/CommandOrControl/gi, 'Ctrl') || '未绑定';
 }
 
-function createTray() {
-  const trayImage = nativeImage.createFromPath(assetPath('suira-icon-runtime.png')).resize({ width: 32, height: 32 });
-  tray = new Tray(trayImage);
-  tray.setToolTip(`${APP_NAME} · 顺手接住，让工作继续。`);
+function buildTrayMenu() {
   const bindings = shortcutBindings();
-  const menu = Menu.buildFromTemplate([
+  const scenes = listRecentTaskScenes(5);
+  const sceneEntries = [];
+  if (scenes.length) {
+    sceneEntries.push({
+      label: `工作现场（${scenes.length}）`,
+      submenu: [
+        ...scenes.map((scene) => ({
+          label: `${scene.suspended ? '继续' : '恢复'} · ${scene.title}（${scene.summary}）`,
+          click: async () => {
+            const res = await taskSnapshotServiceRef?.restoreContext?.(scene.id, { openReferences: false });
+            if (res?.ok) toastToUser(`已恢复「${scene.title}」的工作现场`, 'success');
+            else toastToUser(res?.error || '恢复现场失败', 'error');
+          }
+        })),
+        { type: 'separator' },
+        {
+          label: `挂起清屏 · ${scenes[0].title}`,
+          click: async () => {
+            const res = await taskSnapshotServiceRef?.suspendContext?.(scenes[0].id);
+            if (res?.ok) toastToUser(`已挂起「${scenes[0].title}」并清屏`, 'success');
+            else toastToUser(res?.error || '挂起现场失败', 'error');
+          }
+        },
+        { label: '管理全部任务匣…', click: () => showMain('shelf') }
+      ]
+    });
+  }
+  return Menu.buildFromTemplate([
     { label: `随手面板  ${prettyAcceleratorLabel(bindings.quick)}`, click: showQuickPanel },
     { label: `剪贴板历史  ${prettyAcceleratorLabel(bindings.clipboardBar)}`, click: () => toggleClipboardBar() },
+    ...sceneEntries,
     { label: '浮引岛 · 文件暂存（临时打开）', click: () => toggleIsland() },
     { label: '轻量录屏（导出 GIF / 视频）', click: () => recorderControllerRef?.open?.() },
     { label: '局域网扫码互传（手机双向传图/文件）', click: () => openLanShareRef?.() },
@@ -5652,7 +5782,18 @@ function createTray() {
     { type: 'separator' },
     { label: '退出随序', click: () => { isQuitting = true; app.quit(); } }
   ]);
-  tray.setContextMenu(menu);
+}
+
+function refreshTrayMenu() {
+  if (!tray || tray.isDestroyed?.()) return;
+  try { tray.setContextMenu(buildTrayMenu()); } catch {}
+}
+
+function createTray() {
+  const trayImage = nativeImage.createFromPath(assetPath('suira-icon-runtime.png')).resize({ width: 32, height: 32 });
+  tray = new Tray(trayImage);
+  tray.setToolTip(`${APP_NAME} · 顺手接住，让工作继续。`);
+  refreshTrayMenu();
   tray.on('double-click', showQuickPanel);
 }
 

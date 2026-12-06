@@ -279,8 +279,11 @@ function renderSelection() {
   if (lastSizeText !== sizeText) { sizeBadge.textContent = sizeText; lastSizeText = sizeText; }
   setRootClass('is-dimming', dim);
   setRootClass('is-soft-dim', softDim);
-  // 任务 A：只有「松开鼠标形成有效选区」后（selectionReady）才出现编辑工具栏
-  const showDock = state.selectionReady && !state.selecting;
+  // 框选、移动/缩放选区、或正在拖拽绘制标注期间隐藏编辑工具栏，避免遮挡底部或边缘选区
+  const isDraggingOverlay = state.selecting
+    || state.drawing?.type === 'select'
+    || state.drawing?.type === 'move';
+  const showDock = state.selectionReady && !isDraggingOverlay;
   setHintHidden(showDock);
   if (!showDock) {
     setHidden(toolDock, true);
@@ -2208,8 +2211,8 @@ function startMove(event) {
   if (editorMode) refreshMetrics();
   const p = point(event);
   const handleEl = event.target.closest?.('.handle');
-  // 已有选区上的移动 / 缩放：工具栏保持可见并跟随
-  state.selecting = false;
+  // 拖动或调整选区边界时暂时收起编辑栏，避免挡住屏幕底部或目标区域，松手后再出现
+  state.selecting = true;
   state.drawing = {
     type: 'move',
     start: p,
@@ -2218,6 +2221,7 @@ function startMove(event) {
   };
   root.style.cursor = state.drawing.handle ? `${state.drawing.handle}-resize` : 'move';
   setMagnifierVisible(false);
+  renderSelection();
   try { root.setPointerCapture?.(event.pointerId); } catch { }
 }
 
@@ -2478,6 +2482,7 @@ function setupEvents() {
     }
     beginDrag(event);
     if (state.drawing && (ANNOTATION_TYPES.includes(state.drawing.type) || state.drawing.type === 'move-annotation' || state.drawing.type === 'resize-annotation')) {
+      setRootClass('is-annotating-drag', true);
       // 捕获失败（指针已失效等）只影响窗口外收点，不能让按下流程中断
       try { annotationCanvas.setPointerCapture?.(event.pointerId); } catch { }
     }
@@ -2533,6 +2538,7 @@ function setupEvents() {
   root.addEventListener('pointerup', (event) => {
     const p = point(event);
     const type = state.drawing?.type;
+    setRootClass('is-annotating-drag', false);
     if (type === 'select') {
       const snapCandidate = state.drawing.snapCandidate;
       const startPt = state.drawing.start;
@@ -2606,6 +2612,7 @@ function setupEvents() {
   // 系统手势 / 失焦 / 触摸笔取消时不会有 pointerup：必须收掉进行中的绘制，
   // 否则 state.drawing 残留，之后移动鼠标会拖出幽灵选区或幽灵箭头。
   const cancelPointer = () => {
+    setRootClass('is-annotating-drag', false);
     dropPendingPointer();
     if (state.drawing) {
       if ((state.drawing.type === 'move-annotation' || state.drawing.type === 'resize-annotation') && state.drawing.snapshot) {

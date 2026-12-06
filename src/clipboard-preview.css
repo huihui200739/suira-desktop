@@ -132,3 +132,84 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   border-color: transparent; background: var(--accent-9); color: var(--on-accent);
 }
 .preview-actions button.is-primary:hover:not(:disabled) { background: var(--accent-10); }
+
+/* 纯净图片预览：去掉白色外框与棋盘格，直接悬浮呈现原图；悬停时轻柔浮现操作胶囊 */
+.preview-shell.is-pure-image {
+  grid-template-rows: minmax(0, 1fr);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.preview-shell.is-pure-image .preview-stage {
+  background: transparent;
+  overflow: visible;
+}
+.preview-shell.is-pure-image .preview-image-wrap {
+  padding: 16px;
+  background: transparent;
+  overflow: visible;
+}
+.preview-shell.is-pure-image .preview-image-wrap.is-zoomed {
+  overflow: auto;
+}
+.preview-shell.is-pure-image #preview-image {
+  border-radius: 10px;
+  box-shadow: var(--shadow-float);
+  -webkit-app-region: no-drag;
+}
+.preview-shell.is-pure-image .preview-head {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  z-index: 6;
+  min-height: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--floating-edge);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--paper-raised) 88%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-lift);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+.preview-shell.is-pure-image .preview-meta { display: none; }
+.preview-shell.is-pure-image .preview-nav,
+.preview-shell.is-pure-image .preview-zoom {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.preview-shell.is-pure-image .preview-foot {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 6;
+  min-height: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--floating-edge);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--paper-raised) 90%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-lift);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+.preview-shell.is-pure-image .preview-hint { display: none; }
+.preview-shell.is-pure-image .preview-actions button {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: var(--radius-pill);
+}
+.preview-shell.is-pure-image:hover .preview-head,
+.preview-shell.is-pure-image:hover .preview-foot,
+.preview-shell.is-pure-image:focus-within .preview-head,
+.preview-shell.is-pure-image:focus-within .preview-foot {
+  opacity: 1;
+  pointer-events: auto;
+}

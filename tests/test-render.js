@@ -593,7 +593,7 @@ try {
   t('任务匣：任意时刻只显示一个页面', () => assert.strictEqual(shelf.visiblePageCount, 1));
   t('任务匣：无横向溢出', () => assert.strictEqual(shelf.bodyOverflowX, 0));
   t('任务匣：导航高亮唯一', () => assert.strictEqual(shelf.navActive, 1));
-  t('任务匣：文字与派生文字卡都有「整理文字」按钮', () => assert.ok(shelf.recipeButtons >= 2, 'recipeButtons=' + shelf.recipeButtons));
+  t('任务匣：自动整理文字后不再出现手动「整理文字」按钮', () => assert.strictEqual(shelf.recipeButtons, 0, 'recipeButtons=' + shelf.recipeButtons));
   t('主窗口可用拼音搜索接口', () => assert.strictEqual(shelf.hasSearchApi, true));
 
   const lib = probe(runChrome('__fx_main.html', [], '?page=library'), 'P');

@@ -372,15 +372,24 @@ function renderTaskDetail() {
 
 function taskItemCard(item) {
   const children = derivedChildren(item.id);
-  const hasCleanedText = children.some((c) => ['text.clean', 'text.merge-lines'].includes(c.meta?.derivedBy));
-  const latestChild = children[children.length - 1];
-  const latestChildCleaned = latestChild && derivedChildren(latestChild.id).some((c) => ['text.clean', 'text.merge-lines'].includes(c.meta?.derivedBy));
-  const childHtml = children.map((child) => `
+  const cleanDerived = children.filter((c) => ['text.clean', 'text.merge-lines'].includes(c.meta?.derivedBy));
+  const otherChildren = children.filter((c) => !['text.clean', 'text.merge-lines'].includes(c.meta?.derivedBy));
+  const latestClean = cleanDerived[cleanDerived.length - 1] || null;
+  // 文本/链接已自动整理：如果历史数据曾生成过「整理」派生版本，直接展示整理后的正文，不再重复堆两段文字
+  const useCleanBody = (item.kind === 'text' || item.kind === 'link') && Boolean(latestClean?.text);
+  const displayItem = useCleanBody ? latestClean : item;
+  const visibleChildren = item.kind === 'image'
+    ? otherChildren.map((child) => {
+        const subCleaned = derivedChildren(child.id).filter((c) => ['text.clean', 'text.merge-lines'].includes(c.meta?.derivedBy));
+        return subCleaned[subCleaned.length - 1] || child;
+      })
+    : otherChildren;
+  const childHtml = visibleChildren.map((child) => `
     <div class="derived-card">
       <div class="derived-head">
-        <span class="derived-tag">${escapeHtml(SOURCE_LABELS[child.source?.type] || '整理结果')}</span>
+        <span class="derived-tag">${escapeHtml(SOURCE_LABELS[child.source?.type] || '识别文字')}</span>
         <div class="derived-actions">
-          <button type="button" data-copy="${escapeHtml(child.id)}">复制结果</button><button type="button" data-preview-item="${escapeHtml(child.id)}">详情</button>
+          <button type="button" data-copy="${escapeHtml(child.id)}">复制</button><button type="button" data-preview-item="${escapeHtml(child.id)}">详情</button>
         </div>
       </div>
       <p>${escapeHtml(SuiraTextSpacing.compactCapture(child.text || child.title || '').slice(0, 20000))}</p>
@@ -390,19 +399,17 @@ function taskItemCard(item) {
     <article class="shelf-card ${item.kind === 'image' ? 'is-image' : ''}" data-id="${escapeHtml(item.id)}">
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</b>
+        <b title="${escapeHtml(displayItem.title || item.title)}">${escapeHtml(displayItem.title || item.title)}</b>
         <time>${relativeTime(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && item.thumbnail
         ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="">`
-        : `<p class="shelf-text">${escapeHtml(SuiraTextSpacing.compactCapture(item.text || item.filePath || '').slice(0, 20000))}</p>`}
+        : `<p class="shelf-text">${escapeHtml(SuiraTextSpacing.compactCapture(displayItem.text || item.filePath || '').slice(0, 20000))}</p>`}
       ${childHtml ? `<div class="derived-wrap">${childHtml}</div>` : ''}
-      <footer class="shelf-card-actions"><button type="button" data-preview-item="${escapeHtml(item.id)}">查看详情</button>
-        <button type="button" data-copy="${escapeHtml(item.id)}">${children.length ? '复制原文' : '复制'}</button>
+      <footer class="shelf-card-actions"><button type="button" data-preview-item="${escapeHtml(displayItem.id)}">查看详情</button>
+        <button type="button" data-copy="${escapeHtml(displayItem.id)}">复制</button>
         ${item.kind === 'image' ? `<button type="button" data-edit-image="${escapeHtml(item.id)}">编辑图片</button>` : ''}
-        ${item.kind === 'image' && !children.length ? `<button type="button" data-ocr="${escapeHtml(item.id)}"${state.ocrBusy.has(item.id) ? ' disabled' : ''}>${state.ocrBusy.has(item.id) ? '识别中…' : '提取文字'}</button>` : ''}
-        ${item.kind === 'image' && children.length ? `<button type="button" data-recipe="clean-text" data-recipe-item="${escapeHtml(latestChild.id)}"${latestChildCleaned ? ' class="is-cleaned" aria-disabled="true"' : ''}>${latestChildCleaned ? '已整理' : '整理文字'}</button>` : ''}
-        ${(item.kind === 'text' || item.kind === 'link') ? `<button type="button" data-recipe="clean-text" data-recipe-item="${escapeHtml(item.id)}"${hasCleanedText ? ' class="is-cleaned" aria-disabled="true"' : ''}>${hasCleanedText ? '已整理' : '整理文字'}</button>` : ''}
+        ${item.kind === 'image' && !visibleChildren.length ? `<button type="button" data-ocr="${escapeHtml(item.id)}"${state.ocrBusy.has(item.id) ? ' disabled' : ''}>${state.ocrBusy.has(item.id) ? '识别中…' : '提取文字'}</button>` : ''}
         ${item.kind === 'files' || item.kind === 'link' ? `<button type="button" data-open="${escapeHtml(item.id)}">打开</button>` : ''}
         <button type="button" class="is-danger" data-remove="${escapeHtml(item.id)}">移出任务</button>
       </footer>
@@ -1893,7 +1900,7 @@ function installEvents() {
       const added = await window.suira.tasks.addItem({ taskId, itemId: result.item.id });
       if (!added?.ok) throw new Error(added?.error || '未能加入任务，内容已保留在内容库');
       window.SuiraUI?.deliverPulse?.(button, { direction: 'up' });
-      showGlobalToast('剪贴板内容已加入任务匣', 'success');
+      showGlobalToast('已自动整理并加入任务匣', 'success');
       await refreshShelf();
     } catch (error) { showGlobalToast(error.message || '加入失败', 'error'); }
     finally { button.disabled = false; }
@@ -2095,7 +2102,24 @@ function installEvents() {
       detail: '一键编排桌面窗口',
       run: () => (id === 'focus' ? window.suira.window.focusMode?.() : window.suira.window.layout?.(id))
     }));
+    const sceneCommands = (state.tasks || [])
+      .filter((task) => !task.archived && task.snapshot?.capturedAt)
+      .slice(0, 4)
+      .map((task) => ({
+        id: `scene-restore:${task.id}`,
+        group: '工作现场',
+        icon: '场',
+        title: `${task.snapshot.suspended ? '继续现场' : '恢复现场'}：${task.title}`,
+        detail: task.snapshot.summary || '一键恢复钉图与 Markdown 文档',
+        keywords: `huifu xianchang jixu restore scene ${task.title}`,
+        run: async () => {
+          const res = await window.suira.tasks.restoreContext(task.id, { openReferences: false });
+          if (res?.ok) { showGlobalToast(`已恢复「${task.title}」的工作现场`, 'success'); await refreshShelf(); }
+          else showGlobalToast(res?.error || '恢复现场失败', 'error');
+        }
+      }));
     const commands = [
+      ...sceneCommands,
       { id: 'cmd-translate', group: '高频动作', icon: '译', title: '翻译最近内容', detail: '钻取选择目标语言', keywords: 'fanyi translate yuyan', children: langChildren },
       { id: 'cmd-capture', group: '高频动作', icon: '截', title: '区域截图', detail: '框选、标注、取色或原地实况翻译', shortcut: 'Alt+C', keywords: 'screenshot capture jietu', run: () => window.suira.capture.start() },
       { id: 'cmd-recorder', group: '高频动作', icon: '录', title: '打开轻量美化录屏', detail: 'Mini Screen Studio · 自动缩放与 GIF/WebM 导出', keywords: 'record video gif luping', run: () => window.suira.recorder?.open?.() },
