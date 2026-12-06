@@ -702,7 +702,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
       assert.ok(themeCss.includes(`.liquid-ui.workbench[data-theme="${preset}"]`), `missing workbench theme ${preset}`);
     }
     assert.ok(wbCss.includes('var(--wb-rail-bg, var(--wb-graphite))'));
-    assert.ok(wbCss.includes('--selection-ink:var(--wb-workbench-nav-item-is-active-ink'));
+    assert.ok(wbCss.includes('--selection-ink:var(--ink)') && wbCss.includes('--selection-fill:var(--wb-capsule-active-bg)') && wbCss.includes('--selection-edge:var(--wb-capsule-active-edge)'), 'active navigation uses the current capsule fill, edge, and readable ink tokens');
     assert.ok(motionCss.includes('color:var(--selection-ink, var(--on-accent))'));
 
     // 2. All 6 Quick Notes tones upgraded to dual-tone radial aurora gradients + high-contrast muted ink

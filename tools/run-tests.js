@@ -60,6 +60,10 @@ const ELECTRON_TESTS = new Set([
   'tools/electron-pin-drag-check.js'
 ]);
 
+// The real foreground probe compiles a PowerShell helper within a fixed startup budget.
+// Keep it clear of the parallel workers and the shared browser's cold start.
+const EXCLUSIVE_WINDOWS_UNIT_TESTS = new Set(['tests/test-foreground.js']);
+
 const ALWAYS_RUN_ON_CHANGED = new Set([
   'tools/check-source-lines.js',
   'tools/token-lint.js',
@@ -446,7 +450,14 @@ async function main() {
     ` | 并发=${opts.jobs} | 优先级=${opts.gentle ? 'LOW' : 'BELOW_NORMAL'}`
   );
 
-  // Kick off shared headless Chrome startup in parallel with unit tests if needed.
+  const exclusiveUnits = process.platform === 'win32'
+    ? unitEntries.filter((entry) => EXCLUSIVE_WINDOWS_UNIT_TESTS.has(entry.file))
+    : [];
+  for (const entry of exclusiveUnits) {
+    report(await runInChild(entry, {}, opts.gentle));
+  }
+
+  // Kick off shared headless Chrome startup in parallel with the remaining unit tests.
   let sharedBrowserPromise = null;
   if (chromeEntries.length > 0 && !opts.noSharedChrome) {
     sharedBrowserPromise = startSharedBrowser().catch((err) => {
@@ -458,7 +469,7 @@ async function main() {
   // Phase 1: Pure JS unit tests & static checks (worker_threads pool + native child fallbacks).
   if (unitEntries.length > 0) {
     const unitWorkers = unitEntries.filter((e) => e.mode === 'worker');
-    const unitChildren = unitEntries.filter((e) => e.mode === 'child');
+    const unitChildren = unitEntries.filter((e) => e.mode === 'child' && !exclusiveUnits.includes(e));
 
     // Run worker tests with configured concurrency, and native child tests alongside capped at 2.
     await Promise.all([

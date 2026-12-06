@@ -7,8 +7,9 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { once } = require('node:events');
+const { EventEmitter, once } = require('node:events');
 const { createHook } = require('node:async_hooks');
+const { runInNewContext } = require('node:vm');
 
 const { ForegroundProbe, resolveScriptPath } = require('../lib/foreground-probe');
 
@@ -17,6 +18,46 @@ const t = (n, f) => { try { f(); console.log('  PASS  ' + n); pass++; } catch (e
 const ta = async (n, f) => { try { await f(); console.log('  PASS  ' + n); pass++; } catch (e) { console.log('  FAIL  ' + n + ' -> ' + e.message); fail++; } };
 
 (async () => {
+  await ta('Windows runner isolates the foreground suite and preserves its failure', async () => {
+    const foreground = 'tests/test-foreground.js';
+    const keyWatch = 'tests/test-key-watch.js';
+    const events = [];
+    const runnerPath = path.join(PROJECT_ROOT, 'tools/run-tests.js');
+    const manifest = { scripts: { 'test:serial': `node ${keyWatch} && node ${foreground} && node tools/island-check.js` } };
+    const cdp = { startSharedBrowser: async () => { events.push('browser'); return null; } };
+    class Worker extends EventEmitter {
+      constructor() {
+        super();
+        events.push('worker');
+        setImmediate(() => this.emit('exit', 0));
+      }
+    }
+    const spawn = (_file, [suite]) => {
+      events.push(suite);
+      const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
+      child.stdout.setEncoding = child.stderr.setEncoding = () => {};
+      setImmediate(() => {
+        events.push(`${suite}:close`);
+        child.emit('close', suite === foreground ? 1 : 0);
+      });
+      return child;
+    };
+    const modules = {
+      'node:fs': { readFileSync: () => JSON.stringify(manifest) },
+      'node:os': { ...os, setPriority() {} },
+      'node:child_process': { spawn },
+      'node:worker_threads': { Worker },
+      './cdp-browser': cdp
+    };
+    const result = await new Promise(resolve => runInNewContext(fs.readFileSync(runnerPath, 'utf8'), {
+      __dirname: path.dirname(runnerPath), require: id => modules[id] || require(id),
+      process: { platform: 'win32', argv: [], env: {}, stdout: { write() {} }, stderr: { write() {} }, exit: resolve },
+      console: { log() {}, error: error => events.push(String(error)) }, setTimeout, clearTimeout
+    }, { filename: runnerPath }));
+    assert.equal(result, 1);
+    assert.deepEqual(events, [foreground, `${foreground}:close`, 'browser', keyWatch, `${keyWatch}:close`, 'worker']);
+  });
+
   console.log('\n== 可用性判定 ==');
   t('脚本存在且为 Windows 时可用', () => {
     const probe = new ForegroundProbe();

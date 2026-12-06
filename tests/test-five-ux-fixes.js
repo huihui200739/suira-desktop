@@ -310,7 +310,6 @@ async function main() {
     const appJs = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
     const overlayJs = fs.readFileSync(path.join(ROOT, 'src', 'overlay.js'), 'utf8');
     const overlayCss = fs.readFileSync(path.join(ROOT, 'src', 'overlay.css'), 'utf8');
-    const prevCss = fs.readFileSync(path.join(ROOT, 'src', 'clipboard-preview.css'), 'utf8');
     const prevJs = fs.readFileSync(path.join(ROOT, 'src', 'clipboard-preview.js'), 'utf8');
     const stylesCss = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');
     const wbCss = fs.readFileSync(path.join(ROOT, 'src', 'workbench-surface.css'), 'utf8');
@@ -335,7 +334,6 @@ async function main() {
     assert.ok(mainJs.includes('defaultAppDetails: () => appWindowDetails()') && mainJs.includes('applyWindowIcon'), '主进程需下发 setAppDetails 与原生图标替换');
 
     // 3) 纯净图片预览：图片内部零按钮、可拖动、整窗缩放、原生右键菜单
-    assert.ok(prevCss.includes('.preview-shell.is-pure-image .preview-head,\n.preview-shell.is-pure-image .preview-foot') && prevCss.includes('display: none;'), '纯净图片模式隐藏内嵌头部与底部按钮');
     assert.ok(prevJs.includes('api?.move?.(movePoint)') && prevJs.includes('api.resize(') && prevJs.includes('api.showContextMenu('), '纯净图片支持直接拖动、整窗缩放与原生右键菜单');
     assert.ok(prevJs.includes('pureOpQueue') && prevJs.includes('flushPureResize'), '快速连续滚轮缩放按相对操作队列串行刷新，不丢失步数');
     assert.ok(mainJs.includes('registerClipboardPreviewIpc(') && mainJs.includes('clipboardPreviewCurrentItemId'), '主进程挂载统一剪贴板预览 IPC 模块并维护当前条目状态');
@@ -970,12 +968,16 @@ async function main() {
         const r = img.getBoundingClientRect();
         const centerHit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2))?.id;
         const marginHit = document.elementFromPoint(6, 200)?.id;
-        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, centerHit, marginHit };
+        const headDisplay = getComputedStyle(document.querySelector('.preview-head')).display;
+        const footDisplay = getComputedStyle(document.querySelector('.preview-foot')).display;
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, centerHit, marginHit, headDisplay, footDisplay };
       })()`);
 
       assert.ok(Math.abs(layout.width - 12) <= 1, `窄长图宽度应保持 ~12px，实际: ${JSON.stringify(layout)}`);
       assert.ok(Math.abs(layout.height - 400) <= 1, `窄长图高度应完整显示 ~400px，实际: ${JSON.stringify(layout)}`);
       assert.ok(layout.top >= 10 && layout.bottom <= 414, `窄长图上下端均在视口内无裁切: ${JSON.stringify(layout)}`);
+      assert.equal(layout.headDisplay, 'none', 'Pure image mode must hide the preview header');
+      assert.equal(layout.footDisplay, 'none', 'Pure image mode must hide the preview footer');
       assert.equal(layout.centerHit, 'preview-image', '图片中心命中应为 preview-image');
       assert.equal(layout.marginHit, 'preview-image-wrap', '两侧留白命中应为 preview-image-wrap');
 
