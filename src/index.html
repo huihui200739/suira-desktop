@@ -58,8 +58,8 @@
           <div class="shelf-layout">
             <div class="task-column">
               <div class="column-head"><h1>任务匣</h1><small id="task-count">0 个</small><button class="task-add" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-              <label class="task-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="task-search" type="search" placeholder="查找任务" aria-label="查找任务"></label>
               <div class="task-filters" aria-label="任务状态"><button type="button" data-task-filter="all" aria-pressed="true">全部</button><button type="button" data-task-filter="active" aria-pressed="false">进行中</button><button type="button" data-task-filter="done" aria-pressed="false">已完成</button></div>
+              <label class="task-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="task-search" type="search" placeholder="查找任务" aria-label="查找任务"></label>
               <div class="task-list" id="task-list"></div>
             </div>
             <div class="task-detail" id="task-detail">
@@ -442,7 +442,7 @@
     </form>
   </dialog>
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
-  <script src="icons.js"></script><script src="ui-motion.js"></script><script src="vendor/suira-components.js"></script>
+  <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
   <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="app.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>

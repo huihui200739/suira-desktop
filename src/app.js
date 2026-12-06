@@ -416,11 +416,15 @@ function taskItemCard(item) {
       <p>${escapeHtml(String(child.text || child.title || '').slice(0, 20000))}</p>
     </div>
   `).join('');
+  const rawTitle = view.title || item.title;
+  const displayTitle = item.kind === 'files' && window.SuiraFileName
+    ? window.SuiraFileName.formatFileLabel(rawTitle, 36)
+    : rawTitle;
   return `
     <article class="shelf-card ${item.kind === 'image' ? 'is-image' : ''}" data-id="${escapeHtml(item.id)}">
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b title="${escapeHtml(view.title || item.title)}">${escapeHtml(view.title || item.title)}</b>
+        <b title="${escapeHtml(rawTitle)}">${escapeHtml(displayTitle)}</b>
         <time>${relativeTime(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && item.thumbnail
@@ -734,12 +738,15 @@ function ensureLibraryGridDelegation(grid) {
 }
 
 function createLibraryCard(item, derivedCount, sig) {
+  const displayTitle = item.kind === 'files' && window.SuiraFileName
+    ? window.SuiraFileName.formatFileLabel(item.title, 28)
+    : item.title;
   const tpl = document.createElement('template');
   tpl.innerHTML = `
     <article class="library-card" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</b>
+        <b title="${escapeHtml(item.title)}">${escapeHtml(displayTitle)}</b>
         ${item.pinned ? '<span class="pin-mark" title="已固定，不会被自动清理">固定</span>' : ''}
         <time>${relativeTime(item.createdAt)}</time>
       </header>
@@ -1445,6 +1452,53 @@ function bindTranslateSettings() {
     const settings = await window.suira.settings.get();
     applyTranslateSettings(settings);
   });
+  const isPlausibleApiUrl = (raw) => {
+    const v = String(raw || '').trim();
+    if (!v) return true;
+    if (/\s/.test(v)) return false;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) return /^https?:\/\/[^/\s]+/i.test(v);
+    return /^[a-z0-9.-]+(?::\d+)?(?:\/[^\s]*)?$/i.test(v);
+  };
+  const bindDeferredUrlValidation = (inputSel, statusSel) => {
+    const input = $(inputSel);
+    const status = $(statusSel);
+    if (!input) return;
+    input.addEventListener('input', () => {
+      input.removeAttribute('aria-invalid');
+      if (status?.classList.contains('is-error')) {
+        status.className = 'setting-hint';
+        status.textContent = '修改完成后将自动保存';
+      }
+    });
+    input.addEventListener('blur', () => {
+      if (!isPlausibleApiUrl(input.value)) {
+        input.setAttribute('aria-invalid', 'true');
+        if (status) {
+          status.className = 'setting-hint is-error';
+          status.textContent = '服务地址格式有误，请输入有效的域名或 https:// 地址';
+        }
+      } else {
+        input.removeAttribute('aria-invalid');
+      }
+    });
+  };
+  bindDeferredUrlValidation('#setting-translate-base', '#setting-translate-status');
+  bindDeferredUrlValidation('#setting-voice-base', '#setting-voice-status');
+  for (const [inputSel, statusSel] of [
+    ['#setting-translate-model', '#setting-translate-status'],
+    ['#setting-translate-key', '#setting-translate-status'],
+    ['#setting-voice-model', '#setting-voice-status'],
+    ['#setting-voice-key', '#setting-voice-status']
+  ]) {
+    $(inputSel)?.addEventListener('input', () => {
+      $(inputSel).removeAttribute('aria-invalid');
+      const status = $(statusSel);
+      if (status?.classList.contains('is-error')) {
+        status.className = 'setting-hint';
+        status.textContent = '继续填写后可重新测试';
+      }
+    });
+  }
   for (const [id, key] of [
     ['#setting-translate-base', 'translateBaseUrl'],
     ['#setting-translate-model', 'translateModel'],
@@ -1855,23 +1909,42 @@ function openModal(title, placeholder, onConfirm, options = {}) {
   confirmBtn.textContent = options.confirmLabel || '创建';
   const hint = $('#modal-hint');
   let submitting = false;
-  const sync = () => {
+  let dirty = false;
+  let showError = false;
+  const sync = ({ revealError = false } = {}) => {
     const ok = !expect || input.value.trim() === expect;
     confirmBtn.disabled = submitting || !ok || !input.value.trim();
+    if (revealError) showError = true;
+    const isErr = Boolean(showError && !ok && expect && (dirty || revealError));
+    if (isErr) input.setAttribute?.('aria-invalid', 'true');
+    else input.removeAttribute?.('aria-invalid');
     if (hint) {
       hint.hidden = !expect;
-      hint.textContent = expect ? (ok ? `已确认：${expect}` : `请输入「${expect}」以继续`) : '';
-      hint.className = `modal-hint ${ok ? 'is-ok' : ''}`.trim();
+      hint.textContent = expect
+        ? (ok ? `已确认：${expect}` : (isErr ? `输入不匹配，请输入「${expect}」以继续` : `请输入「${expect}」以继续`))
+        : '';
+      hint.className = `modal-hint ${ok ? 'is-ok' : (isErr ? 'is-error' : '')}`.trim();
     }
     return ok;
   };
-  input.oninput = sync;
+  input.oninput = () => {
+    dirty = true;
+    showError = false;
+    sync();
+  };
+  input.onblur = () => {
+    if (dirty && input.value.trim()) sync({ revealError: true });
+  };
   sync();
 
   confirmBtn.onclick = async () => {
     const value = input.value.trim();
-    if (!value) return;
-    if (!sync()) {
+    if (!value) {
+      if (expect) sync({ revealError: true });
+      input.focus();
+      return;
+    }
+    if (!sync({ revealError: true })) {
       input.focus();
       return;
     }
@@ -1897,6 +1970,8 @@ function closeModal() {
   $('#modal')._dialogCleanup?.();
   const input = $('#modal-input');
   input.oninput = null;
+  input.onblur = null;
+  input.removeAttribute?.('aria-invalid');
   $('#modal-confirm').disabled = false;
 }
 

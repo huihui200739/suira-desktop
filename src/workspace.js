@@ -819,14 +819,34 @@
       }
     });
   }
+  if ($('calendar-sub-url')) {
+    const subUrlInput = $('calendar-sub-url');
+    const isValidSubUrl = (raw) => /^(?:https?|webcal):\/\/\S+/i.test(String(raw || '').trim());
+    subUrlInput.addEventListener('input', () => {
+      subUrlInput.removeAttribute('aria-invalid');
+    });
+    subUrlInput.addEventListener('blur', () => {
+      const val = subUrlInput.value.trim();
+      if (val && !isValidSubUrl(val)) subUrlInput.setAttribute('aria-invalid', 'true');
+      else subUrlInput.removeAttribute('aria-invalid');
+    });
+  }
   if ($('calendar-sub-add')) {
     $('calendar-sub-add').onclick = safe(async () => {
       const name = $('calendar-sub-name')?.value || '';
       const url = $('calendar-sub-url')?.value || '';
+      if (!/^(?:https?|webcal):\/\/\S+/i.test(url.trim())) {
+        $('calendar-sub-url')?.setAttribute('aria-invalid', 'true');
+        $('calendar-sub-url')?.focus();
+        throw Error('请输入以 https:// 或 webcal:// 开头的订阅地址');
+      }
       const res = await api.calendarSubsAdd({ name, url });
       if (!res?.ok) throw Error(res?.error || '添加订阅失败');
       if ($('calendar-sub-name')) $('calendar-sub-name').value = '';
-      if ($('calendar-sub-url')) $('calendar-sub-url').value = '';
+      if ($('calendar-sub-url')) {
+        $('calendar-sub-url').value = '';
+        $('calendar-sub-url').removeAttribute('aria-invalid');
+      }
       renderCalendarSubs(res.subs);
       await loadCalendar();
       notify(res.sync?.ok ? `订阅已添加并同步 ${res.sync.synced} 条日程` : `已保存订阅（${res.sync?.error || '稍后自动重试'}）`);

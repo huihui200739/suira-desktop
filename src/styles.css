@@ -107,7 +107,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   background: var(--paper);
 }
 .sidebar-label {
-  padding: 0 9px 9px;
+  padding: 0 10px 9px;
   color: var(--ink-faint);
   font-size: var(--text-1);
   font-weight:600;
@@ -576,6 +576,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   border-bottom: 0.5px solid var(--line);
 }
 .setting-row:last-child { border-bottom: 0; }
+label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: none; }
 .setting-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .setting-row b { font-size: var(--text-2); font-weight:500; }
 .setting-row small { color: var(--ink-muted); font-size: var(--text-1); }
@@ -790,10 +791,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   outline: 0;
 }
 .modal-input:focus { border-color: var(--accent); }
-/* 确认词提示：不匹配时说明差什么，匹配后给正向反馈 */
+:is(.modal-input, .text-input)[aria-invalid="true"] { border-color: var(--danger); }
+/* 确认词提示：不匹配时说明差什么，匹配后给正向反馈；输入中不亮红错 */
 .modal-hint { margin: 8px 0 0; font-size: var(--text-1); color: var(--ink-soft); }
 .modal-hint[hidden] { display: none; }
 .modal-hint.is-ok { color: var(--success); }
+.modal-hint.is-error { color: var(--danger); }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -1057,7 +1060,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .calendar-stats span { color:var(--ink-muted); font-size:12px; }.calendar-stats b { font-size:25px; font-weight:600; }
 .calendar-controls { display:flex; align-items:center; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
 .calendar-controls>input { flex:1; min-width:140px; }.calendar-controls select,.event-fields select { padding:8px 10px; border:1px solid var(--line); }
-.completed-filter { display:flex; align-items:center; gap:6px; color:var(--ink-muted); font-size:12px; white-space:nowrap; }
+.completed-filter { display:flex; align-items:center; gap:6px; color:var(--ink-muted); font-size:12px; white-space:nowrap; cursor:pointer; user-select:none; }
+.document-foot label { display:inline-flex; align-items:center; gap:5px; cursor:pointer; user-select:none; }
 .tool-window .calendar-layout { grid-template-columns:minmax(0,1fr) 286px; gap:18px; }.tool-window .calendar-day { min-height:66px; }
 .tool-window .calendar-month { padding:16px 20px; }.tool-window .calendar-month h2 { font-size:18px; }
 .calendar-legend { display:flex; gap:16px; padding:12px 18px; color:var(--accent-11); font-size:11px; }.calendar-legend span:nth-child(2) { color:var(--jade-11); }.calendar-legend span:nth-child(3) { color:var(--amber-11); }

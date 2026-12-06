@@ -175,6 +175,13 @@
   }
 
   /* ---------- §3 · Mist semantic accents (skeleton & capsules unified in §5) ---------- */
+  /* Shadowed cards use a ring inside box-shadow instead of a pale border on top. */
+  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.detail-card, .setting-card, .calendar-card,
+      .agenda-card, .document-sidebar, .document-main, .calendar-stats > div,
+      .library-card, .modal-card) {
+    border: 0;
+    box-shadow: var(--tier-paper-card-ring-shadow);
+  }
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select.text-input, textarea.text-input, input[type="date"], input[type="time"]) {
     background: var(--t3-card);
     border-color: var(--t3-control-edge);
@@ -631,10 +638,10 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-detail .shelf-card {
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--t3-strong-line);
+  border-bottom: 1px solid var(--t3-line);
   border-radius: 0;
   box-shadow: none;
-  padding: 14px 0;
+  padding: 18px 0;
 }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-detail .shelf-card:last-child {
   border-bottom: 0;
@@ -664,4 +671,12 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-settings .setting-row .theme-status { color: var(--t3-muted); }
 html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-preview { border-top-color: var(--t3-line); }
 html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-row { color: var(--t3-ink); }
+/* 温润表面微光外环与纸面层次对比（带投影卡片用外环取代实边，避免边缘发灰） */
+html.workbench[data-theme="mist"] :is(.setting-card, .library-card, .preview-card, .modal-card) {
+  border: 0;
+  box-shadow: 0 0 0 1px var(--t3-line, var(--tier-paper-border)), inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 85%, transparent), 0 1px 2px var(--t3-shadow-near, transparent);
+}
+html.workbench[data-theme="mist"] .library-card:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--t3-ink, var(--ink)) 18%, var(--t3-line, var(--line))), inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 92%, transparent), 0 4px 14px var(--t3-shadow-far, transparent);
+}
 }

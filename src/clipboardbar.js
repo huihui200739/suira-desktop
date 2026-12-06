@@ -286,13 +286,16 @@
         && !/^https?:\/\//i.test(cleanTitle)
         && normalizedTitle !== lowerDomain
         && !normalizedTitle.startsWith(`${lowerDomain}/`);
-      const name = isLink ? (hasDistinctTitle ? cleanTitle : domain) : filesTitle(item);
+      const rawName = isLink ? (hasDistinctTitle ? cleanTitle : domain) : filesTitle(item);
+      const displayName = !isLink && window.SuiraFileName
+        ? window.SuiraFileName.formatFileLabel(rawName, 24)
+        : rawName;
       const details = isLink
         ? (hasDistinctTitle ? `${domain}${pathPart}` : pathPart)
         : `${fileCount(item)} 个文件`;
       visualClass += ' is-stack';
       visual = `<span class="card-glyph" aria-hidden="true">${isLink ? GLYPHS.link : GLYPHS.file}</span>
-        <div class="card-stack"><b class="card-name">${escapeHtml(name)}</b>
+        <div class="card-stack"><b class="card-name" title="${escapeHtml(rawName)}">${escapeHtml(displayName)}</b>
           ${details ? `<span class="${isLink ? 'card-caption' : 'card-count'}">${escapeHtml(details)}</span>` : ''}</div>`;
     } else if (item.color) {
       const c = item.color;

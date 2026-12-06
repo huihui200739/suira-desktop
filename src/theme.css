@@ -83,6 +83,17 @@
     0 1px 2px color-mix(in srgb, var(--slate-12) 4%, transparent),
     0 4px 14px -4px color-mix(in srgb, var(--slate-12) 6%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 86%, transparent);
+  /* 带阴影卡片用 1px 外环（ring）与投影融合为一条锐利边缘，避免实边盖在阴影上发灰 */
+  --tier-paper-card-ring-shadow:
+    0 0 0 1px var(--tier-paper-border),
+    0 1px 2px color-mix(in srgb, var(--slate-12) 4%, transparent),
+    0 4px 14px -4px color-mix(in srgb, var(--slate-12) 6%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 86%, transparent);
+  --tier-paper-card-ring-shadow-hover:
+    0 0 0 1px var(--tier-paper-border-strong),
+    0 2px 6px color-mix(in srgb, var(--slate-12) 6%, transparent),
+    0 8px 20px -6px color-mix(in srgb, var(--slate-12) 9%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 92%, transparent);
   --tier-paper-control-shadow:
     0 1px 1.5px color-mix(in srgb, var(--slate-12) 5%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 80%, transparent);
@@ -392,18 +403,28 @@
       0 4px 14px color-mix(in srgb, #000000 34%, transparent),
       0 18px 42px color-mix(in srgb, #000000 42%, transparent);
 
-    /* Two-Tier Surface Rule · 第二层：沉浸温润纸面（深色） */
+    /* Two-Tier Surface Rule · 第二层：沉浸温润纸面（深色 · 低眩光对比度） */
     --tier-paper-canvas: var(--slate-2);
     --tier-paper-sheet: var(--slate-1);
     --tier-paper-elevated: color-mix(in srgb, var(--slate-3) 84%, var(--slate-2));
     --tier-paper-sunk: color-mix(in srgb, var(--slate-3) 90%, var(--slate-4));
-    --tier-paper-border: color-mix(in srgb, var(--slate-12) 12%, transparent);
-    --tier-paper-border-strong: color-mix(in srgb, var(--slate-12) 22%, transparent);
-    --tier-paper-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent);
+    --tier-paper-border: color-mix(in srgb, var(--slate-12) 9%, transparent);
+    --tier-paper-border-strong: color-mix(in srgb, var(--slate-12) 16%, transparent);
+    --tier-paper-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent);
     --tier-paper-card-shadow:
       0 1px 2px color-mix(in srgb, #000000 24%, transparent),
       0 6px 16px -4px color-mix(in srgb, #000000 30%, transparent),
-      inset 0 1px 0 color-mix(in srgb, #ffffff 6%, transparent);
+      inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent);
+    --tier-paper-card-ring-shadow:
+      0 0 0 1px var(--tier-paper-border),
+      0 1px 2px color-mix(in srgb, #000000 24%, transparent),
+      0 6px 16px -4px color-mix(in srgb, #000000 30%, transparent),
+      inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent);
+    --tier-paper-card-ring-shadow-hover:
+      0 0 0 1px var(--tier-paper-border-strong),
+      0 2px 6px color-mix(in srgb, #000000 30%, transparent),
+      0 10px 22px -6px color-mix(in srgb, #000000 38%, transparent),
+      inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent);
     --tier-paper-control-shadow:
       0 1px 2px color-mix(in srgb, #000000 26%, transparent),
       inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent);
@@ -463,15 +484,15 @@
     --control-selected: color-mix(in srgb, var(--slate-12) 16%, transparent);
     --control-field: color-mix(in srgb, var(--slate-1) 28%, transparent);
 
-    --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
-    --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
-    --line-glass: color-mix(in srgb, #ffffff 9%, transparent);
+    --line: color-mix(in srgb,var(--slate-12) 10%,transparent);
+    --line-strong: color-mix(in srgb,var(--slate-12) 18%,transparent);
+    --line-glass: color-mix(in srgb, #ffffff 8%, transparent);
 
     --accent-1:#141416; --accent-2:#1b1b1e; --accent-3:#27272a; --accent-4:#323236;
     --accent-5:#3f3f46; --accent-6:#52525b; --accent-7:#71717a; --accent-8:#a1a1aa;
-    --accent-9:#f4f4f5; --accent-10:#e4e4e7; --accent-11:#e4e4e7; --accent-12:#fafafa;
+    --accent-9:#e4e4e7; --accent-10:#d4d4d8; --accent-11:#d4d4d8; --accent-12:#ededf0;
     --accent: var(--accent-11);
-    --on-accent: #000000;
+    --on-accent: #141416;
     --tool-surface: color-mix(in srgb,var(--slate-2) 94%,transparent);
     --tool-content: var(--slate-1);
     --tool-edge: color-mix(in srgb,var(--slate-12) 14%,transparent);
@@ -2111,14 +2132,14 @@ html,body {
     --t3-canvas: #131315;
     --t3-rail: #18181a;
     --t3-card: #1c1c1f;
-    --t3-wash: #29292c;
-    --t3-ink: #f5f5f5;
-    --t3-secondary: #d4d4d4;
-    --t3-muted: #a3a3a3;
-    --t3-line: #353538;
-    --t3-strong-line: #565659;
-    --t3-accent: #f4f4f5;
-    --t3-press: #e4e4e7;
+    --t3-wash: #27272b;
+    --t3-ink: #e4e5e9;
+    --t3-secondary: #b0b3bc;
+    --t3-muted: #8a8e98;
+    --t3-line: #28292e;
+    --t3-strong-line: #3b3d44;
+    --t3-accent: #e4e4e7;
+    --t3-press: #d4d4d8;
     --t3-accent-ink: var(--t3-ink);
     --t3-on-accent: #131315;
     --t3-badge-ink: #ffffff;
