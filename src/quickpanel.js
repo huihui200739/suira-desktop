@@ -2393,7 +2393,7 @@ function installEvents() {
         : `已提取 ${res.rowCount}×${res.colCount} 表格，可直接粘进 Excel`, '', true);
     } else if (res.code) {
       $('#ocr-text').value = res.code;
-      toast('未检测到表格，已还原代码缩进');
+      toast(res.copied ? '未检测到表格，已按缩进还原代码并复制' : '未检测到表格，已还原代码缩进');
     } else {
       toast('未检测到表格结构', 'error');
     }

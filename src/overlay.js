@@ -2514,19 +2514,17 @@ function setupEvents() {
       });
       if (!res?.ok) throw new Error(res?.error || '表格提取失败');
       if (res.isTable) {
-        ocrText.value = copyFormat === 'markdown' ? res.markdown : res.markdown;
+        ocrText.value = res.markdown || res.tsv;
         $('#ocr-status').textContent = copyFormat === 'markdown'
           ? `已提取 ${res.rowCount}×${res.colCount} 表格并复制 Markdown`
           : `已提取 ${res.rowCount}×${res.colCount} 表格并复制（可直接粘进 Excel / Word / Notion）`;
         showAction(copyFormat === 'markdown' ? '已复制 Markdown 表格' : `已提取 ${res.rowCount}×${res.colCount} 表格（直粘 Excel）`);
       } else if (res.code) {
-        const codeRes = await window.suira.ocr.extractTable({
-          ...(dataUrl ? { dataUrl } : { itemId: state.ocrItemId }),
-          copyFormat: 'code'
-        });
-        ocrText.value = codeRes?.code || res.code;
-        $('#ocr-status').textContent = '未检测到多列表格，已按缩进还原为代码并复制';
-        showAction('已按缩进还原代码并复制');
+        ocrText.value = res.code;
+        $('#ocr-status').textContent = res.copied
+          ? '未检测到多列表格，已按缩进还原为代码并复制'
+          : '未检测到多列表格，已按缩进还原为代码';
+        showAction(res.copied ? '已按缩进还原代码并复制' : '已按缩进还原代码');
       } else {
         $('#ocr-status').textContent = '未检测到明显的表格结构';
         showAction('未检测到明显表格结构', 'error');

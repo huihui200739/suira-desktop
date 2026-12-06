@@ -21,6 +21,7 @@ const {
   exportStepShotMarkdown,
   exportStepShotLongImage
 } = require('../lib/stepshot');
+const { registerStepShotIpc } = require('../lib/stepshot-ipc');
 
 const {
   extractStructuredTable,
@@ -710,6 +711,98 @@ function pixelAt(png, x, y) {
 
     const tokenLint = require('../tools/token-lint');
     assert.deepEqual(tokenLint.lint(), [], 'all authored src/ files must pass token-lint with zero hardcoded colors');
+  });
+
+  await test('StepShot IPC open-in-markdown 实跑闭环：写入相对图床目录、空白标题回退并打开工作区', async () => {
+    const tmpUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-stepshot-ipc-'));
+    const handlers = new Map();
+    const openedFiles = [];
+    const controller = registerStepShotIpc({
+      windowIpc: {
+        handle: (channel, fn) => handlers.set(channel, fn),
+        create: () => { throw new Error('unexpected window creation'); }
+      },
+      desktopCapturer: { getSources: async () => [] },
+      dialog: { showSaveDialog: async () => ({ canceled: true }) },
+      shell: { showItemInFolder: () => {} },
+      app: { getPath: () => tmpUserData },
+      screen: { getAllDisplays: () => [], getDisplayNearestPoint: () => ({ id: 1, bounds: { x: 0, y: 0, width: 320, height: 200 }, scaleFactor: 1 }) },
+      nativeImage: { createFromBuffer: () => ({ isEmpty: () => false }) },
+      writeClipboardImage: async () => {},
+      foregroundProbe: { queryAt: async () => null },
+      readyCaptureHost: async () => null,
+      resolveHudHost: async () => null,
+      openMarkdownSop: async ({ filePath }) => {
+        openedFiles.push(filePath);
+        return { ok: true, id: 'doc-sop-1' };
+      },
+      toastToUser: () => {},
+      srcDir: path.join(__dirname, '..', 'src')
+    });
+    try {
+      const stateRes = await handlers.get('stepshot:state')();
+      assert.equal(stateRes.ok, true);
+      const session = controller.getSession();
+      const raw = makeSolidPng(160, 100);
+      const recorded = await session.recordClick({
+        force: true,
+        x: 64,
+        y: 48,
+        frameBuffer: raw,
+        displayBounds: { x: 0, y: 0, width: 160, height: 100 },
+        scaleFactor: 1,
+        windowTitle: '设置窗口'
+      });
+      assert.equal(recorded.ok, true);
+
+      const opened = await handlers.get('stepshot:open-in-markdown')(null, { title: '   ' });
+      assert.equal(opened.ok, true);
+      assert.equal(opened.id, 'doc-sop-1');
+      assert.equal(opened.stepCount, 1);
+      assert.equal(openedFiles.length, 1);
+      assert.equal(openedFiles[0], opened.filePath);
+      assert.ok(opened.filePath.startsWith(path.join(tmpUserData, 'stepshot-assets', 'sop-')));
+      assert.equal(fs.existsSync(opened.filePath), true);
+      assert.equal(opened.imagePaths.length, 1);
+      assert.equal(fs.existsSync(opened.imagePaths[0]), true);
+      const md = fs.readFileSync(opened.filePath, 'utf8');
+      assert.match(md, /^# 步骤教程 · /);
+      assert.ok(md.includes('step-01.png'));
+    } finally {
+      controller.cleanup();
+      fs.rmSync(tmpUserData, { recursive: true, force: true });
+    }
+  });
+
+  await test('收口守卫：导出键位包与保存海报防面板失焦隐藏，OCR 表格回退代码单次执行', () => {
+    const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    const exportBlock = mainSrc.slice(
+      mainSrc.indexOf("windowIpc.handle('panel:keymap:export'"),
+      mainSrc.indexOf("windowIpc.handle('panel:keymap:import'")
+    );
+    assert.ok(exportBlock.includes('panelBindingPickerOpen = true'), 'panel:keymap:export must guard blur while save dialog is open');
+    assert.ok(exportBlock.includes('panelBindingPickerOpen = false'), 'panel:keymap:export must clear blur guard in finally');
+
+    const posterSaveBlock = mainSrc.slice(
+      mainSrc.indexOf("windowIpc.handle('panel:poster:save'"),
+      mainSrc.indexOf('function panelQuickFolderRoots()')
+    );
+    assert.ok(posterSaveBlock.includes('panelBindingPickerOpen = true'), 'panel:poster:save must guard blur while save dialog is open');
+    assert.ok(posterSaveBlock.includes('panelBindingPickerOpen = false'), 'panel:poster:save must clear blur guard in finally');
+
+    const extractBlock = mainSrc.slice(
+      mainSrc.indexOf("windowIpc.handle('ocr:extractTable'"),
+      mainSrc.indexOf('const workspace = require')
+    );
+    assert.ok(extractBlock.includes("copiedFormat = 'code'") && extractBlock.includes('!extracted.isTable'), 'ocr:extractTable should fallback-copy code in one pass');
+
+    const overlaySrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay.js'), 'utf8');
+    const overlayExtractBlock = overlaySrc.slice(
+      overlaySrc.indexOf("$('#ocr-extract-table')?.addEventListener"),
+      overlaySrc.indexOf("$('#ocr-result-shelf').addEventListener")
+    );
+    const extractCalls = overlayExtractBlock.match(/window\.suira\.ocr\.extractTable\(/g) || [];
+    assert.equal(extractCalls.length, 1, 'overlay must not run OCR twice when falling back from table to code');
   });
 
   console.log(`\n========== ${passed} 通过 / ${failed} 失败 ==========`);

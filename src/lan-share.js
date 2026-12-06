@@ -132,13 +132,6 @@
     }
   });
 
-  window.suira?.theme?.state?.().then((t) => {
-    if (t?.theme) document.documentElement.dataset.theme = t.theme;
-  }).catch(() => {});
-  window.suira?.theme?.onChanged?.((t) => {
-    if (t?.theme) document.documentElement.dataset.theme = t.theme;
-  });
-
   api?.onStatus?.(render);
   api?.status?.().then(render).catch(() => {});
 })();

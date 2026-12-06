@@ -4774,22 +4774,29 @@ function registerIpc() {
     return { ok: true, message: outcome.message };
   }));
   windowIpc.handle('panel:keymap:export', async (event) => {
+    if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
     const owner = BrowserWindow.fromWebContents(event.sender) || quickWindow || mainWindow;
     const pkg = exportKeymapPackage({
       bindings: store.getPanelBindings(),
       recipes: store.data.recipes || [],
       themePreset: store.getSettings().themePreset || 'mist'
     });
-    const picked = await dialog.showSaveDialog(owner, {
-      title: '导出 38 键预设包',
-      defaultPath: path.join(app.getPath('documents'), 'my-keymap.suira-keymap.json'),
-      filters: [{ name: '随序键位预设包', extensions: ['json'] }]
-    });
-    if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
-    const outPath = picked.filePath.endsWith('.json') ? picked.filePath : `${picked.filePath}.suira-keymap.json`;
-    await fsp.writeFile(outPath, JSON.stringify(pkg, null, 2), 'utf8');
-    shell.showItemInFolder(outPath);
-    return { ok: true, filePath: outPath, stats: pkg.stats };
+    panelBindingPickerOpen = true;
+    try {
+      const picked = await dialog.showSaveDialog(owner, {
+        title: '导出 38 键预设包',
+        defaultPath: path.join(app.getPath('documents'), 'my-keymap.suira-keymap.json'),
+        filters: [{ name: '随序键位预设包', extensions: ['json'] }]
+      });
+      if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+      const outPath = picked.filePath.endsWith('.json') ? picked.filePath : `${picked.filePath}.suira-keymap.json`;
+      await fsp.writeFile(outPath, JSON.stringify(pkg, null, 2), 'utf8');
+      shell.showItemInFolder(outPath);
+      return { ok: true, filePath: outPath, stats: pkg.stats };
+    } finally {
+      panelBindingPickerOpen = false;
+      if (owner && !owner.isDestroyed() && owner.isVisible()) owner.focus();
+    }
   });
   windowIpc.handle('panel:keymap:import', (event) => queuePanelConfiguration(async () => {
     if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
@@ -4846,6 +4853,7 @@ function registerIpc() {
     return { ok: true };
   });
   windowIpc.handle('panel:poster:save', async (event, payload) => {
+    if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
     const dataUrl = typeof payload?.dataUrl === 'string' ? payload.dataUrl : '';
     if (!dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 24 * 1024 * 1024) {
       return { ok: false, error: '海报图片数据无效' };
@@ -4853,15 +4861,21 @@ function registerIpc() {
     const img = nativeImage.createFromDataURL(dataUrl);
     if (img.isEmpty()) return { ok: false, error: '海报解码失败' };
     const owner = BrowserWindow.fromWebContents(event.sender) || quickWindow || mainWindow;
-    const picked = await dialog.showSaveDialog(owner, {
-      title: '保存 38 键随序桌搭海报',
-      defaultPath: path.join(app.getPath('pictures'), `Suira-Keymap-Poster-${Date.now()}.png`),
-      filters: [{ name: 'PNG 图片', extensions: ['png'] }]
-    });
-    if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
-    await fsp.writeFile(picked.filePath, img.toPNG());
-    shell.showItemInFolder(picked.filePath);
-    return { ok: true, filePath: picked.filePath };
+    panelBindingPickerOpen = true;
+    try {
+      const picked = await dialog.showSaveDialog(owner, {
+        title: '保存 38 键随序桌搭海报',
+        defaultPath: path.join(app.getPath('pictures'), `Suira-Keymap-Poster-${Date.now()}.png`),
+        filters: [{ name: 'PNG 图片', extensions: ['png'] }]
+      });
+      if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+      await fsp.writeFile(picked.filePath, img.toPNG());
+      shell.showItemInFolder(picked.filePath);
+      return { ok: true, filePath: picked.filePath };
+    } finally {
+      panelBindingPickerOpen = false;
+      if (owner && !owner.isDestroyed() && owner.isVisible()) owner.focus();
+    }
   });
   function panelQuickFolderRoots() {
     const entries = [
@@ -5212,16 +5226,20 @@ function registerIpc() {
       }
       const extracted = extractVisualStructure(boxes);
       const copyFormat = String(payload?.copyFormat || '');
+      let copiedFormat = '';
       if (copyFormat === 'excel' && extracted.tsv) {
         await clipboardHistory.pause(async () => {
           clipboard.write({ text: extracted.tsv, html: extracted.html });
         });
+        copiedFormat = 'excel';
       } else if (copyFormat === 'markdown' && extracted.markdown) {
         await writeClipboardText(extracted.markdown);
-      } else if (copyFormat === 'code' && extracted.code) {
+        copiedFormat = 'markdown';
+      } else if ((copyFormat === 'code' || ((copyFormat === 'excel' || copyFormat === 'markdown') && !extracted.isTable)) && extracted.code) {
         await writeClipboardText(extracted.code);
+        copiedFormat = 'code';
       }
-      return { ok: true, ...extracted, copied: Boolean(copyFormat), rawText };
+      return { ok: true, ...extracted, copied: Boolean(copiedFormat), copiedFormat, rawText };
     } catch (error) {
       return { ok: false, error: error.message || '结构化表格提取失败' };
     }
