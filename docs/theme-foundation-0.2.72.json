@@ -1,0 +1,184 @@
+{
+  "version": "0.2.72",
+  "fontPolicy": "MiSans VF unified across all windows",
+  "checks": [
+    {
+      "scheme": "light",
+      "url": "index.html",
+      "main": true,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#18181b",
+      "focus": "#18181b",
+      "buttons": []
+    },
+    {
+      "scheme": "dark",
+      "url": "index.html",
+      "main": true,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#f4f4f5",
+      "focus": "#f5f5f5",
+      "buttons": []
+    },
+    {
+      "scheme": "light",
+      "url": "quickpanel.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#18181b",
+      "focus": "#71717a",
+      "buttons": []
+    },
+    {
+      "scheme": "dark",
+      "url": "quickpanel.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#e4e4e7",
+      "focus": "#a1a1aa",
+      "buttons": []
+    },
+    {
+      "scheme": "light",
+      "url": "overlay.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#18181b",
+      "focus": "#71717a",
+      "buttons": []
+    },
+    {
+      "scheme": "dark",
+      "url": "overlay.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#e4e4e7",
+      "focus": "#a1a1aa",
+      "buttons": []
+    },
+    {
+      "scheme": "light",
+      "url": "clipboardbar.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#18181b",
+      "focus": "#71717a",
+      "buttons": []
+    },
+    {
+      "scheme": "dark",
+      "url": "clipboardbar.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#e4e4e7",
+      "focus": "#a1a1aa",
+      "buttons": []
+    },
+    {
+      "scheme": "light",
+      "url": "index.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#18181b",
+      "focus": "#18181b",
+      "buttons": [
+        {
+          "id": "calendar-new",
+          "label": "详细",
+          "root": "tool-window liquid-ui",
+          "primary": "#18181b",
+          "background": "rgb(24, 24, 27)",
+          "ink": "rgb(255, 255, 255)"
+        }
+      ]
+    },
+    {
+      "scheme": "dark",
+      "url": "index.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#f4f4f5",
+      "focus": "#f5f5f5",
+      "buttons": [
+        {
+          "id": "calendar-new",
+          "label": "详细",
+          "root": "tool-window liquid-ui",
+          "primary": "#f4f4f5",
+          "background": "rgb(244, 244, 245)",
+          "ink": "rgb(19, 19, 21)"
+        }
+      ]
+    },
+    {
+      "scheme": "light",
+      "url": "index.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#6c7482",
+      "focus": "#6c7482",
+      "buttons": []
+    },
+    {
+      "scheme": "dark",
+      "url": "index.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#f5f5f5",
+      "focus": "#f5f5f5",
+      "buttons": []
+    },
+    {
+      "scheme": "light",
+      "url": "notes.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#18181b",
+      "focus": "#6c7482",
+      "buttons": []
+    },
+    {
+      "scheme": "dark",
+      "url": "notes.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#e4e4e7",
+      "focus": "#6c7482",
+      "buttons": []
+    },
+    {
+      "scheme": "light",
+      "url": "overlay.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#18181b",
+      "focus": "#71717a",
+      "buttons": []
+    },
+    {
+      "scheme": "dark",
+      "url": "overlay.html",
+      "main": false,
+      "font": "\"MiSans VF\", \"Segoe UI Variable Text\", Inter, \"Microsoft YaHei UI\", system-ui, sans-serif",
+      "fontLoaded": true,
+      "accent": "#e4e4e7",
+      "focus": "#a1a1aa",
+      "buttons": []
+    }
+  ]
+}
