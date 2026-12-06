@@ -372,15 +372,19 @@ function renderTaskDetail() {
 
 function taskItemCard(item) {
   const children = derivedChildren(item.id);
-  const cleanDerived = children.filter((c) => ['text.clean', 'text.merge-lines'].includes(c.meta?.derivedBy));
-  const otherChildren = children.filter((c) => !['text.clean', 'text.merge-lines'].includes(c.meta?.derivedBy));
+  const cleanDerived = children.filter((c) => ['text.clean', 'text.merge-lines', 'shelf.auto-clean'].includes(c.meta?.derivedBy));
+  const otherChildren = children.filter((c) => !['text.clean', 'text.merge-lines', 'shelf.auto-clean'].includes(c.meta?.derivedBy));
   const latestClean = cleanDerived[cleanDerived.length - 1] || null;
-  // 文本/链接已自动整理：如果历史数据曾生成过「整理」派生版本，直接展示整理后的正文，不再重复堆两段文字
-  const useCleanBody = (item.kind === 'text' || item.kind === 'link') && Boolean(latestClean?.text);
-  const displayItem = useCleanBody ? latestClean : item;
+  const shelfText = item.kind === 'text' && typeof item.meta?.shelfText === 'string' && item.meta.shelfText.trim()
+    ? item.meta.shelfText : '';
+  // 文本/链接已非破坏性自动整理：优先展示 meta.shelfText，其次历史整理派生版本，不再重复堆两段文字
+  const useLegacyClean = !shelfText && (item.kind === 'text' || item.kind === 'link') && Boolean(latestClean?.text);
+  const displayItem = useLegacyClean ? latestClean : item;
+  const displayTitle = shelfText ? (item.meta?.shelfTitle || item.title) : (displayItem.title || item.title);
+  const displayText = shelfText || displayItem.text || item.filePath || '';
   const visibleChildren = item.kind === 'image'
     ? otherChildren.map((child) => {
-        const subCleaned = derivedChildren(child.id).filter((c) => ['text.clean', 'text.merge-lines'].includes(c.meta?.derivedBy));
+        const subCleaned = derivedChildren(child.id).filter((c) => ['text.clean', 'text.merge-lines', 'shelf.auto-clean'].includes(c.meta?.derivedBy));
         return subCleaned[subCleaned.length - 1] || child;
       })
     : otherChildren;
@@ -399,15 +403,15 @@ function taskItemCard(item) {
     <article class="shelf-card ${item.kind === 'image' ? 'is-image' : ''}" data-id="${escapeHtml(item.id)}">
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b title="${escapeHtml(displayItem.title || item.title)}">${escapeHtml(displayItem.title || item.title)}</b>
+        <b title="${escapeHtml(displayTitle)}">${escapeHtml(displayTitle)}</b>
         <time>${relativeTime(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && item.thumbnail
         ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="">`
-        : `<p class="shelf-text">${escapeHtml(SuiraTextSpacing.compactCapture(displayItem.text || item.filePath || '').slice(0, 20000))}</p>`}
+        : `<p class="shelf-text">${escapeHtml(SuiraTextSpacing.compactCapture(displayText).slice(0, 20000))}</p>`}
       ${childHtml ? `<div class="derived-wrap">${childHtml}</div>` : ''}
       <footer class="shelf-card-actions"><button type="button" data-preview-item="${escapeHtml(displayItem.id)}">查看详情</button>
-        <button type="button" data-copy="${escapeHtml(displayItem.id)}">复制</button>
+        <button type="button" data-copy="${escapeHtml(displayItem.id)}" data-copy-shelf="${shelfText ? '1' : ''}">复制</button>
         ${item.kind === 'image' ? `<button type="button" data-edit-image="${escapeHtml(item.id)}">编辑图片</button>` : ''}
         ${item.kind === 'image' && !visibleChildren.length ? `<button type="button" data-ocr="${escapeHtml(item.id)}"${state.ocrBusy.has(item.id) ? ' disabled' : ''}>${state.ocrBusy.has(item.id) ? '识别中…' : '提取文字'}</button>` : ''}
         ${item.kind === 'files' || item.kind === 'link' ? `<button type="button" data-open="${escapeHtml(item.id)}">打开</button>` : ''}
@@ -432,7 +436,8 @@ function bindItemCardActions(root, task) {
   $$('[data-copy]', root).forEach((button) => {
     button.addEventListener('click', async () => {
       const id = button.dataset.copy;
-      const result = await window.suira.actions.run(id, 'output.copy');
+      const actionId = button.dataset.copyShelf === '1' ? 'output.copy-shelf' : 'output.copy';
+      const result = await window.suira.actions.run(id, actionId);
       if (result?.ok) {
         const item = state.items.find((entry) => entry.id === id);
         if (item?.kind === 'image') {

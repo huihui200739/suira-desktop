@@ -43,7 +43,7 @@ const { createRemovalUndo } = require('./lib/removal-undo');
 const { createQuitCoordinator } = require('./lib/quit-coordinator');
 const { flushRendererDrafts, runRendererScript } = require('./lib/renderer-flush');
 const { recordDiagnostic } = require('./lib/diagnostic-log');
-const windowIpc = createWindowBoundary({ ipcMain, BrowserWindow, srcDir: path.join(__dirname, 'src') });
+const windowIpc = createWindowBoundary({ ipcMain, BrowserWindow, srcDir: path.join(__dirname, 'src'), defaultIcon: () => appWindowIcon() });
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { createWindowMaterial, shouldEnableBlur,supportsSystemGlass } = require('./lib/window-material');
@@ -1856,8 +1856,9 @@ function computeClipboardPreviewBounds(item, area) {
       const maxImgW = Math.min(1160, availW) - pad;
       const maxImgH = Math.min(740, availH) - pad;
       const scale = Math.min(1, maxImgW / nw, maxImgH / nh);
-      width = Math.min(availW, Math.max(260, Math.round(nw * scale) + pad));
-      height = Math.min(availH, Math.max(116, Math.round(nh * scale) + pad));
+      // 留足悬浮操作胶囊（改图/钉在桌面/另存/复制）与顶部导航的最小空间，避免小图预览被原生窗口边界裁切
+      width = Math.min(availW, Math.max(380, Math.round(nw * scale) + pad));
+      height = Math.min(availH, Math.max(168, Math.round(nh * scale) + pad));
     } else {
       width = Math.min(820, availW);
       height = Math.min(560, availH);
