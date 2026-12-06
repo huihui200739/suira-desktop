@@ -370,48 +370,65 @@ function renderTaskDetail() {
   }
 }
 
-function taskItemCard(item) {
-  const children = derivedChildren(item.id);
-  const cleanDerived = children.filter((c) => ['text.clean', 'text.merge-lines', 'shelf.auto-clean'].includes(c.meta?.derivedBy));
+function taskItemView(item) {
+  if (item.shelfView) return item.shelfView;
+  // 回退路径（用于无主进程 shelfView 的纯渲染测试夹具）：按 createdAt 确定性选择最新整理派生项
+  const sortByCreated = (list) => list
+    .map((entry, idx) => ({ entry, idx }))
+    .sort((a, b) => ((Number(a.entry?.createdAt) || 0) - (Number(b.entry?.createdAt) || 0)) || (a.idx - b.idx))
+    .map(({ entry }) => entry);
+  const children = sortByCreated(state.items.filter((entry) => (entry.parentIds || []).includes(item.id)));
+  const cleanDerived = children.filter((c) => ['text.clean', 'text.merge-lines', 'shelf.auto-clean'].includes(c.meta?.derivedBy) && String(c.text || '').trim());
   const otherChildren = children.filter((c) => !['text.clean', 'text.merge-lines', 'shelf.auto-clean'].includes(c.meta?.derivedBy));
   const latestClean = cleanDerived[cleanDerived.length - 1] || null;
-  const shelfText = item.kind === 'text' && typeof item.meta?.shelfText === 'string' && item.meta.shelfText.trim()
-    ? item.meta.shelfText : '';
-  // 文本/链接已非破坏性自动整理：优先展示 meta.shelfText，其次历史整理派生版本，不再重复堆两段文字
-  const useLegacyClean = !shelfText && (item.kind === 'text' || item.kind === 'link') && Boolean(latestClean?.text);
-  const displayItem = useLegacyClean ? latestClean : item;
-  const displayTitle = shelfText ? (item.meta?.shelfTitle || item.title) : (displayItem.title || item.title);
-  const displayText = shelfText || displayItem.text || item.filePath || '';
-  const visibleChildren = item.kind === 'image'
+  if (item.kind === 'text' || item.kind === 'link') {
+    const chosen = latestClean || item;
+    return {
+      displayItemId: chosen.id,
+      title: chosen.title || item.title,
+      text: chosen.text || item.filePath || '',
+      bodyText: chosen.text || '',
+      ocrChildren: otherChildren.map((c) => ({ id: c.id, title: c.title, text: c.text || c.title || '', sourceType: c.source?.type || 'derived' }))
+    };
+  }
+  const ocrChildren = item.kind === 'image'
     ? otherChildren.map((child) => {
-        const subCleaned = derivedChildren(child.id).filter((c) => ['text.clean', 'text.merge-lines', 'shelf.auto-clean'].includes(c.meta?.derivedBy));
-        return subCleaned[subCleaned.length - 1] || child;
+        const sub = sortByCreated(state.items.filter((e) => (e.parentIds || []).includes(child.id)))
+          .filter((c) => ['text.clean', 'text.merge-lines', 'shelf.auto-clean'].includes(c.meta?.derivedBy) && String(c.text || '').trim());
+        const chosen = sub[sub.length - 1] || child;
+        return { id: chosen.id, title: chosen.title, text: chosen.text || chosen.title || '', sourceType: child.source?.type || 'ocr' };
       })
-    : otherChildren;
+    : [];
+  return { displayItemId: item.id, title: item.title, text: item.text || item.filePath || '', bodyText: item.text || '', ocrChildren };
+}
+
+function taskItemCard(item) {
+  const view = taskItemView(item);
+  const visibleChildren = view.ocrChildren || [];
   const childHtml = visibleChildren.map((child) => `
     <div class="derived-card">
       <div class="derived-head">
-        <span class="derived-tag">${escapeHtml(SOURCE_LABELS[child.source?.type] || '识别文字')}</span>
+        <span class="derived-tag">${escapeHtml(SOURCE_LABELS[child.sourceType] || '识别文字')}</span>
         <div class="derived-actions">
-          <button type="button" data-copy="${escapeHtml(child.id)}">复制</button><button type="button" data-preview-item="${escapeHtml(child.id)}">详情</button>
+          <button type="button" data-copy="${escapeHtml(child.id)}" data-copy-shelf="1">复制</button><button type="button" data-preview-item="${escapeHtml(child.id)}" data-preview-ocr="${escapeHtml(item.id)}">详情</button>
         </div>
       </div>
-      <p>${escapeHtml(SuiraTextSpacing.compactCapture(child.text || child.title || '').slice(0, 20000))}</p>
+      <p>${escapeHtml(String(child.text || child.title || '').slice(0, 20000))}</p>
     </div>
   `).join('');
   return `
     <article class="shelf-card ${item.kind === 'image' ? 'is-image' : ''}" data-id="${escapeHtml(item.id)}">
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b title="${escapeHtml(displayTitle)}">${escapeHtml(displayTitle)}</b>
+        <b title="${escapeHtml(view.title || item.title)}">${escapeHtml(view.title || item.title)}</b>
         <time>${relativeTime(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && item.thumbnail
         ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="">`
-        : `<p class="shelf-text">${escapeHtml(SuiraTextSpacing.compactCapture(displayText).slice(0, 20000))}</p>`}
+        : `<p class="shelf-text">${escapeHtml(String(view.text || item.filePath || '').slice(0, 20000))}</p>`}
       ${childHtml ? `<div class="derived-wrap">${childHtml}</div>` : ''}
-      <footer class="shelf-card-actions"><button type="button" data-preview-item="${escapeHtml(displayItem.id)}">查看详情</button>
-        <button type="button" data-copy="${escapeHtml(displayItem.id)}" data-copy-shelf="${shelfText ? '1' : ''}">复制</button>
+      <footer class="shelf-card-actions"><button type="button" data-preview-item="${escapeHtml(item.id)}" data-preview-shelf="1">查看详情</button>
+        <button type="button" data-copy="${escapeHtml(item.id)}" data-copy-shelf="${item.kind === 'text' || item.kind === 'link' ? '1' : ''}">复制</button>
         ${item.kind === 'image' ? `<button type="button" data-edit-image="${escapeHtml(item.id)}">编辑图片</button>` : ''}
         ${item.kind === 'image' && !visibleChildren.length ? `<button type="button" data-ocr="${escapeHtml(item.id)}"${state.ocrBusy.has(item.id) ? ' disabled' : ''}>${state.ocrBusy.has(item.id) ? '识别中…' : '提取文字'}</button>` : ''}
         ${item.kind === 'files' || item.kind === 'link' ? `<button type="button" data-open="${escapeHtml(item.id)}">打开</button>` : ''}
@@ -432,7 +449,26 @@ function bindImageEditorButtons(root) {
 
 function bindItemCardActions(root, task) {
   bindImageEditorButtons(root);
-  $$('[data-preview-item]',root).forEach(button=>button.addEventListener('click',()=>openPreview(button.dataset.previewItem)));
+  $$('[data-preview-item]', root).forEach((button) => button.addEventListener('click', () => {
+    const id = button.dataset.previewItem;
+    if (button.dataset.previewShelf === '1') {
+      const taskItem = task.items.find((entry) => entry.id === id);
+      if (taskItem) {
+        const view = (taskItem.kind === 'text' || taskItem.kind === 'link') ? taskItemView(taskItem) : null;
+        openPreview(id, { item: taskItem, shelfView: view });
+        return;
+      }
+    }
+    if (button.dataset.previewOcr) {
+      const parentItem = task.items.find((entry) => entry.id === button.dataset.previewOcr);
+      const ocrChild = parentItem ? (taskItemView(parentItem).ocrChildren || []).find((c) => c.id === id) : null;
+      if (ocrChild) {
+        openPreview(id, { shelfView: { title: ocrChild.title || '识别文字', text: ocrChild.text || '' } });
+        return;
+      }
+    }
+    openPreview(id);
+  }));
   $$('[data-copy]', root).forEach((button) => {
     button.addEventListener('click', async () => {
       const id = button.dataset.copy;
@@ -859,20 +895,32 @@ function previewPlaceholder(message) {
   return el;
 }
 
-function openPreview(itemId) {
-  const item = state.items.find((entry) => entry.id === itemId);
+let previewLoadSeq = 0;
+async function openPreview(itemId, options = {}) {
+  const seq = ++previewLoadSeq;
+  let item = options?.item || state.items.find((entry) => entry.id === itemId) || null;
+  if (!item && typeof window.suira?.content?.get === 'function') {
+    try {
+      const fetched = await window.suira.content.get(itemId);
+      if (seq !== previewLoadSeq) return;
+      item = fetched?.item || (fetched?.id ? fetched : null);
+    } catch {}
+  }
   const preview = $('#preview');
-  if (!preview) return;
+  if (!preview || seq !== previewLoadSeq) return;
   if (!item) {
     showGlobalToast('内容不存在或已被清理', 'error');
     return;
   }
+  const shelfView = options?.shelfView && ['text', 'link'].includes(item.kind) ? options.shelfView : null;
   state.previewId = item.id;
+  state.previewCopyAction = shelfView ? 'output.copy-shelf' : 'output.copy';
   const kind = $('#preview-kind');
   kind.textContent = KIND_LABELS[item.kind] || '内容';
   kind.className = `kind-tag ${item.kind}`;
-  $('#preview-title').textContent = item.title || '未命名内容';
-  $('#preview-title').title = item.title || '';
+  const displayTitle = shelfView?.title || item.title || '未命名内容';
+  $('#preview-title').textContent = displayTitle;
+  $('#preview-title').title = displayTitle;
   $('#preview-time').textContent = relativeTime(item.createdAt);
 
   const body = $('#preview-body');
@@ -929,22 +977,22 @@ function openPreview(itemId) {
       body.appendChild(list);
     }
   } else {
-    const text = String(item.text || '');
+    const text = String(shelfView ? shelfView.text : (item.text || ''));
     if (!text.trim()) {
       body.appendChild(previewPlaceholder('（无文字内容）'));
     } else {
       // 只读、可选中复制的全文区；内容用 textContent 写入，不拼 innerHTML
       const content = document.createElement('div');
       content.className = 'preview-text';
-      content.textContent = SuiraTextSpacing.compactCapture(text);
+      content.textContent = shelfView ? text : SuiraTextSpacing.compactCapture(text);
       body.appendChild(content);
     }
   }
 
   const cleanup = $('#preview-clean-spacing');
   const cleanupRow = $('#preview-clean-row');
-  cleanupRow.hidden = !['text', 'link'].includes(item.kind);
-  $('#preview-copy').textContent = cleanupRow.hidden ? '复制' : '复制原文';
+  cleanupRow.hidden = Boolean(shelfView) || !['text', 'link'].includes(item.kind);
+  $('#preview-copy').textContent = shelfView ? '复制' : (cleanupRow.hidden ? '复制' : '复制原文');
   cleanup.onclick=async()=>{try{const result=await window.suira.textTools.transform(String(item.text||''),'compact');if(!result?.ok)throw Error(result?.error||'整理失败');const saved=await window.suira.content.addText({text:result.text,title:'整理间距后的文字',source:'derived'});if(!saved?.ok)throw Error(saved?.error||'保存失败');const copied=await window.suira.actions.run(saved.item.id,'output.copy');if(!copied?.ok)throw Error(copied?.error||'复制失败');const content=$('.preview-text');if(content)content.textContent=result.text;showGlobalToast('已清理间距并复制，原文保持不变','copied');}catch(error){showGlobalToast(error.message,'error');}};
   $('#preview-trail').open=false;
   renderTrail();
@@ -956,6 +1004,7 @@ function openPreview(itemId) {
 
 /** 关闭预览层；返回本次是否真的关闭了（供 Esc 判断要不要拦截）。 */
 function closePreview() {
+  previewLoadSeq += 1;
   const preview = $('#preview');
   if (!preview || preview.hidden) return false;
   preview.hidden = true;
@@ -2066,7 +2115,7 @@ function installEvents() {
   $('#preview-copy').addEventListener('click', async () => {
     const id = state.previewId;
     if (!id) return;
-    const result = await window.suira.actions.run(id, 'output.copy');
+    const result = await window.suira.actions.run(id, state.previewCopyAction || 'output.copy');
     if (result?.ok) showGlobalToast('已复制', 'copied');
     else showGlobalToast(result?.error || '复制失败', 'error');
   });

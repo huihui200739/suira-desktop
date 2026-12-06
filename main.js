@@ -109,7 +109,7 @@ const { ForegroundProbe } = require('./lib/foreground-probe');
 const { DEFAULT_BINDINGS, DEFAULT_MOMENTARY_BINDINGS, ShortcutManager, normalizeAccelerator, validateMomentaryAccelerator, momentaryConflict } = require('./lib/shortcuts');
 const { KeyVault, decryptItem, encryptText, decryptText } = require('./lib/crypto-store');
 const { unionBounds, maxScaleFactor, tileLayout, sanitizeWindowBounds, QUICK_PANEL_SIZE, quickPanelBounds,
-  clampQuickPosition, clipboardShelfBounds, roundedWindowShape } = require('./lib/display-geometry');
+  clampQuickPosition, clipboardShelfBounds, computeClipboardPreviewBounds, roundedWindowShape } = require('./lib/display-geometry');
 const { InputInjector } = require('./lib/input-injector');
 const {clipboardTarget,currentPasteTarget}=require('./lib/clipboard-session');
 const { keyLayout, TOOLBOX_TOOLS, PANEL_ACTIONS, DEFAULT_KEY_BINDINGS, KEY_ROWS, normalizeKey, implementedPanelActions } = require('./lib/keybindings');
@@ -1841,41 +1841,16 @@ function closeClipboardPreview(restoreBarFocus = true) {
   }
 }
 
-function computeClipboardPreviewBounds(item, area) {
-  const barVisible = Boolean(clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isVisible());
-  const barReserve = barVisible ? Math.min(340, Math.max(160, clipboardBarWindow.getBounds().height + 24)) : 120;
-  const availH = Math.max(160, area.height - barReserve - 24);
-  const availW = Math.max(320, area.width - 64);
-  let width;
-  let height;
-  if (item?.kind === 'image') {
-    const nw = Number(item.meta?.width) || 0;
-    const nh = Number(item.meta?.height) || 0;
-    if (nw > 0 && nh > 0) {
-      const pad = 36;
-      const maxImgW = Math.min(1160, availW) - pad;
-      const maxImgH = Math.min(740, availH) - pad;
-      const scale = Math.min(1, maxImgW / nw, maxImgH / nh);
-      // 留足悬浮操作胶囊（改图/钉在桌面/另存/复制）与顶部导航的最小空间，避免小图预览被原生窗口边界裁切
-      width = Math.min(availW, Math.max(380, Math.round(nw * scale) + pad));
-      height = Math.min(availH, Math.max(168, Math.round(nh * scale) + pad));
-    } else {
-      width = Math.min(820, availW);
-      height = Math.min(560, availH);
-    }
-  } else {
-    width = Math.min(760, Math.max(460, availW));
-    height = Math.min(540, Math.max(320, availH));
-  }
-  const x = Math.round(area.x + (area.width - width) / 2);
-  const y = Math.round(area.y + Math.max(16, (area.height - barReserve - height) / 2));
-  return { x, y, width, height };
+function previewBarBounds() {
+  return clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isVisible()
+    ? clipboardBarWindow.getBounds()
+    : null;
 }
 
 function syncClipboardPreviewBounds(item) {
   if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed() || !item) return;
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const bounds = computeClipboardPreviewBounds(item, area);
+  const bounds = computeClipboardPreviewBounds(item, area, previewBarBounds());
   try { clipboardPreviewWindow.setBounds(bounds); } catch {}
 }
 
@@ -1895,7 +1870,7 @@ async function openClipboardPreview(payload = {}) {
   clipboardPreviewState = { itemIds, index };
   const payloadPromise = buildClipboardPreviewPayload(reqSeq, 0);
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const { x, y, width, height } = computeClipboardPreviewBounds(initialItem, area);
+  const { x, y, width, height } = computeClipboardPreviewBounds(initialItem, area, previewBarBounds());
   if (!clipboardPreviewWindow || clipboardPreviewWindow.isDestroyed()) {
     const created = windowIpc.create('clipboardPreview', {
       x, y, width, height,
@@ -5604,6 +5579,7 @@ function registerIpc() {
     handle: windowIpc.handle,
     store,
     taskSnapshot: taskSnapshotService,
+    isMainSender: (sender) => windowIpc.roleOf(sender) === 'main',
     onChange: () => { broadcast('tasks:changed'); refreshTrayMenu(); },
     copyText: writeClipboardText,
     documentsPath: () => app.getPath('documents'),

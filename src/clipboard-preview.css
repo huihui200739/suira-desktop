@@ -190,10 +190,11 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   transform: translateX(-50%);
   z-index: 6;
   min-height: 0;
+  width: max-content;
   max-width: calc(100% - 16px);
   padding: 4px 7px;
   border: 1px solid var(--floating-edge);
-  border-radius: var(--radius-pill);
+  border-radius: 14px;
   background: color-mix(in srgb, var(--paper-raised) 90%, transparent);
   backdrop-filter: blur(14px);
   box-shadow: var(--shadow-lift);
@@ -201,11 +202,25 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   pointer-events: none;
   transition: opacity var(--dur-quick) var(--ease-out);
 }
+.preview-shell.is-pure-image .preview-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--shadow-lift);
+  pointer-events: none;
+}
 .preview-shell.is-pure-image .preview-hint { display: none; }
 .preview-shell.is-pure-image .preview-actions {
+  flex: 1 1 auto;
+  min-width: 0;
   gap: 4px;
   max-width: 100%;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 .preview-shell.is-pure-image .preview-actions button {
   height: 26px;
@@ -213,6 +228,13 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   font-size: 12px;
   white-space: nowrap;
   border-radius: var(--radius-pill);
+}
+@media (max-width: 360px) {
+  .preview-shell.is-pure-image .preview-actions button {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
 }
 .preview-shell.is-pure-image:hover .preview-head,
 .preview-shell.is-pure-image:hover .preview-foot,

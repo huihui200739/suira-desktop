@@ -1145,13 +1145,6 @@ async function runCommand(index) {
     else toast(res?.error || '恢复现场失败', 'error');
     return;
   }
-  if (action.startsWith('task-suspend:')) {
-    const taskId = action.slice('task-suspend:'.length);
-    const res = await window.suira.tasks?.suspendContext?.(taskId);
-    if (res?.ok) { toast('已挂起工作现场并清屏'); window.suira.quick.hide(); }
-    else toast(res?.error || '挂起现场失败', 'error');
-    return;
-  }
   if (action.startsWith('navigate:')) { window.suira.quick.showMain(action.slice('navigate:'.length)); return; }
   if (action.startsWith('recipe:')) {
     // 配方需要一条具体内容作为输入：用最近内容，没有就直接说明白，
