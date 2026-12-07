@@ -827,7 +827,11 @@
     suppressRestore = false;
     lastMoveX = lastMoveY = NaN;
     const native = Boolean(api.startDrag?.());
-    drag = { sx: event.screenX, sy: event.screenY, x: window.screenX, y: window.screenY, pointer: event.pointerId, moved: false, native, capture: restoring ? $('restore') : $('pin-surface') };
+    const bounds = api.bounds?.();
+    drag = { sx: event.screenX, sy: event.screenY,
+      x: Number.isFinite(bounds?.x) ? bounds.x : window.screenX,
+      y: Number.isFinite(bounds?.y) ? bounds.y : window.screenY,
+      pointer: event.pointerId, moved: false, native, capture: restoring ? $('restore') : $('pin-surface') };
     if (!native) drag.capture.setPointerCapture(event.pointerId);
   });
 

@@ -246,6 +246,35 @@ function httpRequest(url) {
 
   console.log('\n== 5. 长截图自动平滑滚动拼接 ==');
 
+  await test('自动滚动只在鼠标下仍是截图目标窗口时发送系统滚轮', async () => {
+    const { sendWheelPulse } = require('../lib/wheel-scroller');
+    const sent = [];
+    const posted = [];
+    const native = {
+      getCursorPos: point => { point.x = 600; point.y = 450; return 1; },
+      windowFromPoint: point => point.x === 600 ? 77777n : 12345n,
+      getWindowPid: (hwnd, buffer) => { buffer.writeUInt32LE(hwnd === 12345n ? 4242 : 9999, 0); return 1; },
+      isWindow: () => 1,
+      postMessage: hwnd => { posted.push(hwnd); return 1; },
+      sendInput: () => { sent.push(true); return 1; }
+    };
+    const options = {
+      x: 500, y: 400, targetHwnd: '12345', targetPid: 4242, ownerPid: 1000,
+      captureRect: { x: 100, y: 100, width: 800, height: 600 }, native
+    };
+    assert.equal(sendWheelPulse({ ...options, preferSendInput: true }), true);
+    assert.deepEqual(posted, [12345n]);
+    assert.equal(sent.length, 0, 'other application under cursor must not receive SendInput');
+
+    native.postMessage = () => 0;
+    assert.equal(sendWheelPulse(options), false);
+    assert.equal(sent.length, 0, 'failed PostMessage must not enable SendInput on another application');
+
+    native.windowFromPoint = () => 12345n;
+    assert.equal(sendWheelPulse({ ...options, preferSendInput: true }), true);
+    assert.equal(sent.length, 1, 'the captured target under cursor may receive SendInput');
+  });
+
   await test('wheel-scroller 正确构造 40 字节 MOUSEINPUT 滚轮脉冲并在连续 4 次无位移后自动收尾', async () => {
     const {
       INPUT_MOUSE,
@@ -264,7 +293,7 @@ function httpRequest(url) {
     assert.equal(buffer.readUInt32LE(20), MOUSEEVENTF_WHEEL);
 
     // 验证 sendWheelPulse 默认走不抢鼠标的 WM_MOUSEWHEEL，绝不调用 SetCursorPos；
-    // 若命中其他无关进程窗口则拒绝并回退到已捕获 targetHwnd；光标在选区外不误发 SendInput
+    // 命中其他无关进程窗口时拒绝发送；光标在选区外不误发 SendInput
     const postedMsgs = [];
     let sendInputCalls = 0;
     const wheelOk = sendWheelPulse({
@@ -288,25 +317,41 @@ function httpRequest(url) {
     assert.equal(postedMsgs[0].msg, WM_MOUSEWHEEL);
     assert.equal(sendInputCalls, 0);
 
-    // 命中非目标进程覆盖窗口时，应拒绝误滚并安全回退到已锁定的 targetHwnd（且回退句柄本身也校验 PID）
-    const fallbackMsgs = [];
-    const fallbackOk = sendWheelPulse({
-      x: 500,
-      y: 400,
-      wheelDelta: -240,
+    // 焦点异步校验期间若其他进程覆盖探测点，不得回退到已捕获的旧句柄
+    let foregroundHwnd = 12345n;
+    let hitHwnd = 12345n;
+    const raceMsgs = [];
+    const raceScroller = new AutoWheelScroller({
+      point: { x: 500, y: 400 },
       targetHwnd: '12345',
       targetPid: 4242,
-      captureRect: { x: 100, y: 100, width: 800, height: 600 },
-      native: {
-        windowFromPoint: () => 77777n,
-        getWindowPid: (h, buf) => { buf.writeUInt32LE(h === 12345n ? 4242 : 9999, 0); return 1; },
-        isWindow: () => 1,
-        postMessage: (hwnd, msg) => { fallbackMsgs.push({ hwnd, msg }); return 1; }
-      }
+      canSendPulse: async () => {
+        assert.equal(foregroundHwnd, 12345n);
+        await Promise.resolve();
+        foregroundHwnd = 77777n;
+        hitHwnd = 77777n;
+        return true;
+      },
+      sendPulse: options => sendWheelPulse({
+        ...options,
+        ownerPid: 1000,
+        native: {
+          windowFromPoint: () => hitHwnd,
+          getWindowPid: (hwnd, buffer) => {
+            buffer.writeUInt32LE(hwnd === 12345n ? 4242 : 9999, 0);
+            return 1;
+          },
+          isWindow: () => 1,
+          postMessage: hwnd => { raceMsgs.push(hwnd); return 1; }
+        }
+      }),
+      onPulse: async () => ({ stopped: true })
     });
-    assert.equal(fallbackOk, true);
-    assert.equal(fallbackMsgs.length, 1);
-    assert.equal(fallbackMsgs[0].hwnd, 12345n);
+    raceScroller.running = true;
+    raceScroller.generation = 1;
+    await raceScroller._tick(1);
+    assert.equal(foregroundHwnd, 77777n);
+    assert.deepEqual(raceMsgs, []);
 
     // 若回退句柄已被系统复用给其他进程（PID 不符），则绝不发送滚轮消息
     const recycledMsgs = [];

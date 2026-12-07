@@ -30,6 +30,8 @@ BrowserWindow.prototype.hookWindowMessage=function(message,callback){
 const keys=new Set();globalShortcut.register=k=>{keys.add(k);return true};globalShortcut.unregister=k=>keys.delete(k);globalShortcut.unregisterAll=()=>keys.clear();
 const snapshot=name=>name==='self'?{hwnd:'300',pid:process.pid,processStartedAt:123,title:'随序'}:{hwnd:name==='A'?'100':'200',pid:name==='A'?777:888,processStartedAt:123,title:name==='A'?'ChatGPT 当前聊天':'另一个聊天',bounds:{x:0,y:0,width:900,height:700}};
 const f=require(${JSON.stringify(path.join(root,'lib/foreground-probe.js'))});f.ForegroundProbe=class {constructor(){this.ready=true;}isAvailable(){return true}isReady(){return true}async start(){return true}stop(){}dispose(){}async query(hwnd){return hwnd?snapshot(hwnd==='100'?'A':'B'):snapshot(config().current)}async queryAt(){return snapshot(config().hit||config().current)}async focusTo(){throw Error('测试禁止强制激活')}async pasteTo(target){log('paste',{target});return{ok:true}}};
+  const panelNativeModule=require(${JSON.stringify(path.join(root,'lib/panel-native.js'))}),createPanelNative=panelNativeModule.createPanelNative;
+  panelNativeModule.createPanelNative=options=>{const api=createPanelNative(options);api.foreground=()=>snapshot(config().current);return api;};
 const native=require(${JSON.stringify(path.join(root,'lib/native-capture.js'))});native.captureNative=async()=>screen.getAllDisplays().map(d=>{const size=screen.dipToScreenRect(null,d.bounds),data=Buffer.alloc(size.width*size.height*4,230);return {...size,dataUrl:nativeImage.createFromBitmap(data,{width:size.width,height:size.height}).toDataURL()}});
 let fixtureWindow,fixtureReady;const seen=new Set();
 async function browserCapture(rect){
@@ -77,8 +79,9 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   console.log('PASS 真实 IPC：每次唤起使用当前聊天、提交时切窗、面板交接、查询自身不复用旧目标、复制失败不误报成功');
   const png=await main.evaluate(`(()=>{const c=document.createElement('canvas');c.width=100;c.height=80;c.getContext('2d').fillRect(0,0,100,80);return c.toDataURL()})()`);
   assert.equal((await main.evaluate('window.suira.capture.start()')).ok,true);
-  const image=await main.evaluate(`window.suira.capture.finish({action:'copy',dataUrl:${JSON.stringify(png)}})`);assert.equal(image.ok,true,JSON.stringify(image));
-  await main.evaluate('window.suira.capture.cancel()');
+  const captureOverlay=await page(t=>t.url.endsWith('/overlay.html'));
+  const image=await captureOverlay.evaluate(`window.suira.capture.finish({action:'copy',dataUrl:${JSON.stringify(png)}})`);assert.equal(image.ok,true,JSON.stringify(image));
+  await captureOverlay.evaluate('window.suira.capture.cancel()');
   await openBar('B');await commit(image.item.id);assert.equal(records().filter(x=>x.type==='clipboard').at(-1).kind,'image');assert.equal(records().filter(x=>x.type==='paste').at(-1).target.hwnd,'200');await wait(100);assert.equal(records().filter(x=>x.type==='clipboard').at(-1).kind,'image');
   console.log('PASS 历史图片复制位图并发往当前聊天，完成后剪贴板仍保留选中图片');
   assert.ok(image.item.filePath.startsWith(tmp+path.sep));fs.unlinkSync(image.item.filePath);
@@ -121,7 +124,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   fs.copyFileSync(item.filePath,path.join(root,'docs','screenshots','30-long-capture-result.png'));
   await until(()=>records().filter(r=>r.type==='clipboard'&&r.kind==='image').length>clipboardBefore);
   assert.equal((await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).some(t=>t.url.includes('mode=image-editor')),false,'完成直接复制，不弹编辑预览');
-  assert.equal(await main.evaluate('window.suira.longCapture.state()'),null);
+  assert.equal((await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).some(t=>t.url.endsWith('/long-capture.html')),false,'完成后长截图窗口应关闭');
   console.log('PASS G 键框选启动、停稳后自动拼接、切换页面暂停、继续后完成长图、回车直接复制且无编辑预览');
   update({current:'A',offset:0});await main.evaluate(`window.suira.panel.run('long-capture')`);await until(()=>overlay.evaluate(`window.__longPickerState?.ready`));
   await overlay.send('Input.dispatchMouseEvent',{type:'mousePressed',x:80,y:90,button:'left',buttons:1,clickCount:1});await overlay.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:320,y:330,button:'left',buttons:1});await overlay.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:320,y:330,button:'left',buttons:0,clickCount:1});
@@ -145,7 +148,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   update({delayRegion:500});await main.evaluate(`window.suira.panel.run('long-capture')`);const requests=records().filter(r=>r.type==='region-request').length;
   await overlay.send('Input.dispatchMouseEvent',{type:'mousePressed',x:80,y:90,button:'left',buttons:1,clickCount:1});await overlay.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:320,y:330,button:'left',buttons:1});await overlay.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:320,y:330,button:'left',buttons:0,clickCount:1});
   await until(()=>records().filter(r=>r.type==='region-request').length>requests);const workers=records().filter(r=>r.type==='worker').length;await overlay.evaluate('window.suira.longCapture.cancelPicker()');await wait(700);
-  assert.equal(records().filter(r=>r.type==='worker').length,workers,'准备首帧期间取消不会重新启动组件');assert.equal(await main.evaluate('window.suira.longCapture.state()'),null);update({delayRegion:0});
+  assert.equal(records().filter(r=>r.type==='worker').length,workers,'准备首帧期间取消不会重新启动组件');assert.equal((await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).some(t=>t.url.endsWith('/long-capture.html')),false,'首帧等待期间取消不应打开长截图窗口');update({delayRegion:0});
   console.log('PASS 启动失败保留选区可直接重试；非前台可见源继续采集；框选取消和过期提交不启动采集');
 })().catch(error=>{console.error(error);for(const offset of [0,70]){const file=path.join(tmp,'frame-'+offset+'.png');if(fs.existsSync(file))fs.copyFileSync(file,path.join(root,'.workbuddy','long-frame-'+offset+'.png'));}const trace=path.join(tmp,'trace.jsonl');if(fs.existsSync(trace)){const records=fs.readFileSync(trace,'utf8').trim().split('\n').filter(line=>line.includes('"type":"capture"'));console.error(records.slice(0,3).join('\n'));}if(fs.existsSync(path.join(tmp,'app.log')))console.error(fs.readFileSync(path.join(tmp,'app.log'),'utf8').slice(-3000));process.exitCode=1;}).finally(async()=>{
   for(const socket of sockets)socket.close();if(child&&child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill();await done;}await wait(300);try{fs.rmSync(tmp,{recursive:true,force:true});}catch{}
