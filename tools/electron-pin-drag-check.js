@@ -89,6 +89,9 @@ async function run() {
     await waitFor(() => pin.evaluate('document.getElementById("pin-image")?.naturalWidth === 320'), '测试图片未加载');
     const dpi = await pin.evaluate('devicePixelRatio');
     if (forcedDpi) assert.equal(dpi, Number(forcedDpi));
+    if (nativeMouse) {
+      await pin.evaluate('window.__nativeDragEndCount = 0; window.pinApi.onDragEnded(() => { window.__nativeDragEndCount += 1; })');
+    }
     const bounds = () => pin.evaluate('window.pinApi.bounds()');
     await pin.evaluate('window.pinApi.resize(320, 200)');
     await waitFor(async () => Math.abs((await bounds()).width - 320) <= 1, '钉图初始尺寸未就绪');
@@ -137,6 +140,7 @@ async function run() {
     }
     async function checkDrag(label, steps) {
       const before = await bounds();
+      const dragEndCount = nativeMouse ? await pin.evaluate('window.__nativeDragEndCount') : 0;
       await gesture(before, steps, async last => {
         let actual;
         const after = await waitFor(async () => {
@@ -149,6 +153,9 @@ async function run() {
         assert.ok(Math.abs(after.width - before.width) <= 1 && Math.abs(after.height - before.height) <= 1,
           `${label}不能被拖大：${JSON.stringify({ before, after })}`);
       });
+      if (nativeMouse) {
+        await waitFor(() => pin.evaluate(`window.__nativeDragEndCount > ${dragEndCount}`), `${label}原生拖动未结束`);
+      }
     }
     const dragSteps = mouse ? [[18, 12], [190, 110]] : [[18, 12], [110, 55], [190, 110]];
     const steps = direction => dragSteps.map(([x, y]) => ({ x: direction * x, y: direction * y }));
