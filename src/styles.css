@@ -792,6 +792,8 @@ label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: no
 }
 .modal-input:focus { border-color: var(--accent); }
 :is(.modal-input, .text-input)[aria-invalid="true"] { border-color: var(--danger); }
+.field-error { margin: 4px 0 0; font-size: var(--text-1); color: var(--danger); line-height: 1.4; }
+.field-error[hidden] { display: none; }
 /* 确认词提示：不匹配时说明差什么，匹配后给正向反馈；输入中不亮红错 */
 .modal-hint { margin: 8px 0 0; font-size: var(--text-1); color: var(--ink-soft); }
 .modal-hint[hidden] { display: none; }

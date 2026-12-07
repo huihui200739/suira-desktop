@@ -173,6 +173,10 @@
   }
 
   function filesTitle(item) {
+    if (window.SuiraFileName) {
+      const desc = window.SuiraFileName.describeFileItem(item, 24, item.title);
+      if (desc.full) return desc.full;
+    }
     if (item.title) return item.title;
     const first = fileLines(item)[0] || item.filePath;
     return baseName(first) || '文件';
@@ -225,9 +229,9 @@
 
   function selectionTitle(item) {
     if (item.kind === 'link') return linkDomain(item);
+    if (item.kind === 'files') return filesTitle(item);
     if (item.title) return item.title;
     if (item.kind === 'image') return '图片';
-    if (item.kind === 'files') return filesTitle(item);
     return textSummary(item);
   }
 
@@ -286,10 +290,11 @@
         && !/^https?:\/\//i.test(cleanTitle)
         && normalizedTitle !== lowerDomain
         && !normalizedTitle.startsWith(`${lowerDomain}/`);
-      const rawName = isLink ? (hasDistinctTitle ? cleanTitle : domain) : filesTitle(item);
-      const displayName = !isLink && window.SuiraFileName
-        ? window.SuiraFileName.formatFileLabel(rawName, 24)
-        : rawName;
+      const fileDesc = !isLink && window.SuiraFileName
+        ? window.SuiraFileName.describeFileItem(item, 24, filesTitle(item))
+        : null;
+      const rawName = isLink ? (hasDistinctTitle ? cleanTitle : domain) : (fileDesc ? fileDesc.full : filesTitle(item));
+      const displayName = isLink ? rawName : (fileDesc ? fileDesc.display : rawName);
       const details = isLink
         ? (hasDistinctTitle ? `${domain}${pathPart}` : pathPart)
         : `${fileCount(item)} 个文件`;

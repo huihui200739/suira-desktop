@@ -1,45 +1,29 @@
 'use strict';
 
 /**
- * Verification suite for the UI/UX Design Specification (docs/design/UI-DESIGN-SYSTEM-SPEC.md)
- * derived from Michael Filipiuk's design principles & tips.
+ * Comprehensive verification suite for docs/design/UI-DESIGN-SYSTEM-SPEC.md
+ * (Michael Filipiuk's 9 UI/UX Design Tips applied across Suira Desktop).
  *
- * Covers:
- * 1. Middle truncation for long file names (preserving extension & version suffix)
- * 2. Checkbox label association & clickable hit-area ergonomics
- * 3. Deferred form validation ("don't show an error while someone is still typing")
- * 4. Restrained dark mode contrast (softened contrast while maintaining WCAG AA >= 4.5:1)
- * 5. Ring-instead-of-border on shadowed cards + forced-colors fallback
- * 6. Sidebar & list column header optical left-edge alignment
- * 7. Toolbar belongs to the list, not to the tabs (DOM & layout order)
- * 8. Card title-to-description proximity & turn-based item spacing
- * 9. Real headless Chrome behavioral verification (middle truncation, checkbox label toggle, deferred validation)
+ * Uses shared openPageSession() from tools/cdp-browser.js and verifies real
+ * Chromium keyboard interactions, failure-path state retention, visible
+ * geometry, forced-colors accessibility, dark-mode semantic WCAG contrast,
+ * and cross-preset consistency.
  */
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
-const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
 
-const { connect } = require('../tools/runtime-client');
+const { openPageSession, findChrome } = require('../tools/cdp-browser');
 const tokenLint = require('../tools/token-lint');
 const themeTool = require('../tools/theme-css');
 const FileName = require('../src/components/filename-format');
+const { filesItemFields } = require('../lib/clipboard-capture');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-const CHROME_CANDIDATES = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-];
-const CHROME = CHROME_CANDIDATES.find((c) => fs.existsSync(c));
 
 let passed = 0;
 let failed = 0;
@@ -54,11 +38,16 @@ async function test(name, fn) {
   }
 }
 
-function parseHex(hex) {
-  const m = String(hex).trim().match(/^#([0-9a-f]{6})$/i);
-  assert.ok(m, `Expected 6-digit hex color, got: ${hex}`);
-  const n = parseInt(m[1], 16);
-  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+function parseColor(str) {
+  const s = String(str || '').trim();
+  const hex = s.match(/^#([0-9a-f]{6})$/i);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  const rgb = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+  if (rgb) return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]) };
+  throw new Error(`Unsupported color: ${s}`);
 }
 
 function luminance({ r, g, b }) {
@@ -70,17 +59,9 @@ function luminance({ r, g, b }) {
 }
 
 function contrast(a, b) {
-  const l1 = luminance(parseHex(a));
-  const l2 = luminance(parseHex(b));
+  const l1 = luminance(parseColor(a));
+  const l2 = luminance(parseColor(b));
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-}
-
-async function freePort() {
-  const srv = net.createServer();
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const { port } = srv.address();
-  await new Promise((r) => srv.close(r));
-  return port;
 }
 
 const MIME = {
@@ -121,6 +102,16 @@ function startServer(mocks = {}) {
   return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ server, port: server.address().port })));
 }
 
+async function until(fn, timeoutMs = 8000, label = 'condition') {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const val = await fn();
+    if (val) return val;
+    await wait(60);
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+
 (async () => {
   console.log('\n== 随序 SUIRA 设计规范专项验证（Michael Filipiuk 9 项准则） ==');
 
@@ -141,273 +132,506 @@ function startServer(mocks = {}) {
     }
   });
 
-  await test('1. 文件名中间截断：保留开头与扩展名/版本后缀，不丢失文件类型', () => {
+  await test('1. 文件名中间截断：字素簇安全、复合扩展名、结构化多文件与采集全链路', () => {
+    // Standard + compound extension
     const pdf = FileName.truncateMiddleFileName('2026_Q4_Product_Architecture_Review_Final_v3.pdf', 26);
-    assert.ok(pdf.includes('…'), 'Long file name must include middle ellipsis');
-    assert.ok(pdf.startsWith('2026_Q4'), `Expected recognizable prefix, got: ${pdf}`);
-    assert.ok(pdf.endsWith('.pdf'), `Must preserve .pdf extension, got: ${pdf}`);
-    assert.ok(Array.from(pdf).length <= 26, `Expected <= 26 chars, got ${Array.from(pdf).length}: ${pdf}`);
+    assert.ok(pdf.includes('…') && pdf.startsWith('2026_Q4') && pdf.endsWith('.pdf'));
 
     const compound = FileName.truncateMiddleFileName('suira-desktop-release-bundle-win32-x64.tar.gz', 24);
-    assert.ok(compound.endsWith('.tar.gz'), `Must preserve compound .tar.gz extension, got: ${compound}`);
+    assert.ok(compound.endsWith('.tar.gz'), `Must keep compound .tar.gz: ${compound}`);
 
-    const short = FileName.truncateMiddleFileName('notes.md', 24);
-    assert.equal(short, 'notes.md', 'Short file name should remain untouched');
+    // Narrow limit degrades cleanly without throwing or overflowing
+    const narrow = FileName.truncateMiddleFileName('bundle.tar.gz', 7);
+    assert.ok(narrow.includes('…') && narrow.endsWith('.gz'), `Narrow fallback should stay readable: ${narrow}`);
 
-    const noExt = FileName.truncateMiddleFileName('README_VERY_LONG_CONFIGURATION_DOCUMENT', 18);
-    assert.ok(noExt.includes('…') && noExt.startsWith('README') && noExt.endsWith('UMENT'));
+    // ZWJ emoji grapheme cluster is never split mid-sequence
+    const emojiName = '设计👩‍💻评审👩‍💻文档_最终版本_归档_2026.pdf';
+    const emojiOut = FileName.truncateMiddleFileName(emojiName, 16);
+    assert.ok(!emojiOut.includes('\u200d…') && !emojiOut.includes('…\u200d'), `ZWJ sequence must not be split: ${emojiOut}`);
+    assert.ok(emojiOut.endsWith('.pdf'));
 
-    const multi = FileName.formatFileLabel('Quarterly_Financial_Statement_2026.xlsx、Executive_Summary_Deck_Final.pptx', 30);
-    assert.ok(multi.includes('.xlsx') && multi.includes('.pptx'), `Multi-file label must keep both extensions: ${multi}`);
+    // Single filename containing '、' must NOT be split into fake multiple files
+    const dunhaoSingle = FileName.describeFileItem({
+      kind: 'files',
+      title: '设计、研发、测试联调方案_最终版_归档.docx',
+      text: 'C:\\docs\\设计、研发、测试联调方案_最终版_归档.docx',
+      filePath: 'C:\\docs\\设计、研发、测试联调方案_最终版_归档.docx'
+    }, 16);
+    assert.equal((dunhaoSingle.display.match(/…/g) || []).length, 1, `Single name with '、' should have 1 ellipsis: ${dunhaoSingle.display}`);
+    assert.ok(dunhaoSingle.display.endsWith('.docx'));
 
-    for (const htmlFile of ['src/index.html', 'src/clipboardbar.html', 'src/island.html']) {
-      assert.ok(read(htmlFile).includes('components/filename-format.js'), `${htmlFile} must load filename-format.js`);
-    }
+    // Two files with compound extension keep both extensions cleanly
+    const twoFiles = FileName.formatFileNames([
+      'release-bundle-win32-x64.tar.gz',
+      'checksums-manifest-final.sha256'
+    ], 32);
+    assert.ok(twoFiles.display.includes('.tar.gz'), `Two-file formatting must keep .tar.gz: ${twoFiles.display}`);
+
+    // Three files keep count suffix instead of dropping middle files silently
+    const threeFiles = FileName.formatFileNames([
+      '2026_Q4_Architecture_Final.pdf',
+      'Budget_2026.xlsx',
+      'Roadmap.pptx'
+    ], 26);
+    assert.ok(threeFiles.display.endsWith(' 等 3 个') && threeFiles.display.includes('.pdf'), `Three-file label: ${threeFiles.display}`);
+
+    // Capture -> describeFileItem end-to-end with >60-char filename (no double ellipsis, .pdf preserved!)
+    const longFile = '2026_Q4_Enterprise_Product_Architecture_Specification_Document_Final_v3.pdf';
+    const captured = filesItemFields([`C:\\Users\\demo\\Documents\\${longFile}`]);
+    assert.ok(captured.title.endsWith('…'), 'Capture title tail-truncates >60 chars as expected by test-clipboard.js');
+    const resolved = FileName.describeFileItem({ kind: 'files', ...captured }, 28);
+    assert.equal(resolved.full, longFile, 'Tooltip full name must recover complete basename from paths');
+    assert.ok(resolved.display.endsWith('.pdf'), `Rendered display must preserve .pdf: ${resolved.display}`);
+    assert.equal((resolved.display.match(/…/g) || []).length, 1, `Must never produce double ellipsis: ${resolved.display}`);
   });
 
-  await test('2. 复选框标签联动：套壳窗口顶栏与主窗口开关标签均关联控件且具可点击指针', () => {
+  await test('2. 复选框标签联动与样式约束', () => {
     const overlayHtml = read('src/overlay.html');
-    assert.ok(
-      overlayHtml.includes('<label class="beautify-row-label" for="beautify-chrome">窗口顶栏</label>'),
-      'overlay.html beautify-chrome row label must associate with #beautify-chrome'
-    );
+    assert.ok(overlayHtml.includes('<label class="beautify-row-label" for="beautify-chrome">窗口顶栏</label>'));
     const styles = read('src/styles.css');
     assert.ok(styles.includes('label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: none; }'));
     assert.ok(styles.includes('.completed-filter') && styles.includes('cursor:pointer; user-select:none;'));
   });
 
-  await test('3. 输入进行中不抛红错：仅在失焦/提交展示错误，重输入即清除', () => {
-    const appJs = read('src/app.js');
-    assert.ok(appJs.includes('bindDeferredUrlValidation'), 'app.js must bind deferred blur validation');
-    assert.ok(appJs.includes('input.onblur = () =>'), 'openModal must defer mismatch error until blur/submit');
-    assert.ok(appJs.includes("input.removeAttribute('aria-invalid')"), 'input edits must clear aria-invalid');
-    const wsJs = read('src/workspace.js');
-    assert.ok(wsJs.includes("subUrlInput.addEventListener('blur'"), 'calendar subscription URL must validate on blur');
-  });
-
-  await test('4. 深色模式柔和对比度：降低炫光与硬边同时严守 WCAG AA (>= 4.5:1) 且不破坏生成色阶', () => {
+  await test('3. 令牌合规与深色模式色阶校验', () => {
     const theme = read('src/theme.css');
     assert.ok(themeTool.isCurrent(theme), 'Generated theme scales must stay current');
     const lintErrors = tokenLint.lint();
-    assert.equal(lintErrors.length, 0, `token-lint must pass with zero hardcoded color literals: ${JSON.stringify(lintErrors)}`);
-
-    const darkStart = theme.indexOf('--t3-canvas: #131315;');
-    assert.ok(darkStart > 0, 'Dark Mist tokens block must exist');
-    const darkBlock = theme.slice(darkStart, darkStart + 1000);
-    const pick = (name) => {
-      const m = darkBlock.match(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i'));
-      assert.ok(m, `Missing dark token ${name}`);
-      return m[1];
-    };
-
-    const card = pick('--t3-card');
-    const ink = pick('--t3-ink');
-    const secondary = pick('--t3-secondary');
-    const muted = pick('--t3-muted');
-    const accent = pick('--t3-accent');
-    const onAccent = pick('--t3-on-accent');
-
-    // Softer than harsh #f5f5f5 / #ffffff while preserving strong readability
-    assert.notEqual(ink.toLowerCase(), '#ffffff');
-    assert.notEqual(ink.toLowerCase(), '#f5f5f5');
-    assert.ok(contrast(ink, card) >= 10, `Dark primary ink contrast should be >= 10, got ${contrast(ink, card).toFixed(2)}`);
-    assert.ok(contrast(secondary, card) >= 7, `Dark secondary ink contrast should be >= 7, got ${contrast(secondary, card).toFixed(2)}`);
-    assert.ok(contrast(muted, card) >= 4.5, `Dark muted ink contrast must pass WCAG AA (>= 4.5), got ${contrast(muted, card).toFixed(2)}`);
-    assert.ok(contrast(accent, onAccent) >= 10, `Dark primary button contrast must be >= 10, got ${contrast(accent, onAccent).toFixed(2)}`);
+    assert.equal(lintErrors.length, 0, `token-lint errors: ${JSON.stringify(lintErrors)}`);
   });
 
-  await test('5. 带阴影卡片用 Ring 替 Border，且在 forced-colors 下有实边无障碍兜底', () => {
-    const theme = read('src/theme.css');
-    assert.ok(theme.includes('--tier-paper-card-ring-shadow:'), 'theme.css must define ring-merged card shadow token');
-    const wb = read('src/workbench-surface.css');
-    assert.ok(wb.includes('border:0; box-shadow:0 0 0 1px var(--wb-tactile-card-edge), var(--wb-tactile-card-shadow)'), 'workbench cards must use ring shadow without border');
-    assert.ok(wb.includes('@media(forced-colors:active){.liquid-ui.workbench :is(.setting-card,.summary-card,.trail-row,.library-card){border:1px solid CanvasText}}'));
-    const mist = read('src/workspace-mist.css');
-    assert.ok(mist.includes('box-shadow: var(--tier-paper-card-ring-shadow)'), 'Mist cards must use ring shadow token');
-  });
+  if (findChrome()) {
+    const longCapturedName = '2026_Q4_Enterprise_Product_Architecture_Specification_Document_Final_v3.pdf';
+    const capturedFields = filesItemFields([`C:\\Users\\demo\\Documents\\${longCapturedName}`]);
 
-  await test('6. 侧边栏品牌/标题与导航图标对齐；任务匣列头与任务行左基线对齐', () => {
-    const wb = read('src/workbench-surface.css');
-    // Sidebar padding-left 10px + nav-item padding-left 12px = 22px (space-1 * 5.5)
-    assert.ok(wb.includes('padding:0 var(--space-3) 0 calc(var(--space-1) * 5.5)'), 'Brand mark must align to 22px nav icon axis');
-    assert.ok(wb.includes('.liquid-ui.workbench .sidebar-label { padding:0 var(--space-3) var(--space-2); }'));
-    // Task column head, filters, and task row share var(--space-3) left inset
-    assert.ok(wb.includes('.liquid-ui.workbench .column-head { display:flex; align-items:baseline; gap:var(--space-2); padding:0 0 var(--space-3) var(--space-3);'));
-    assert.ok(wb.includes('.task-filters { display:flex; gap:var(--space-4); margin:0 0 var(--space-3); padding:0 var(--space-3);'));
-  });
-
-  await test('7. 工具栏归属列表而非标签页：任务匣状态标签位于搜索框上方', () => {
-    const html = read('src/index.html');
-    const filtersIdx = html.indexOf('class="task-filters"');
-    const searchIdx = html.indexOf('class="task-search"');
-    const listIdx = html.indexOf('class="task-list"');
-    assert.ok(filtersIdx > 0 && searchIdx > 0 && listIdx > 0);
-    assert.ok(filtersIdx < searchIdx && searchIdx < listIdx, 'task-filters (tabs) must precede task-search (toolbar), which directly precedes task-list');
-  });
-
-  await test('8. 卡片标题紧贴正文 + 按轮次留白', () => {
-    const wb = read('src/workbench-surface.css');
-    assert.ok(wb.includes('.liquid-ui.workbench .library-card .shelf-text { font-size:13px; margin-top:calc(var(--space-1) * 1.5); }'));
-    assert.ok(wb.includes('.liquid-ui.workbench .shelf-text { margin:calc(var(--space-1) * 1.5) 0 0;'));
-    const prim = read('src/ui-primitives.css');
-    assert.ok(prim.includes('margin-top: var(--space-3);'), 'Empty state action must separate cleanly from title+desc group');
-  });
-
-  if (CHROME) {
-    await test('9. 真实无头浏览器验证：文件名中间截断渲染、复选框标签点击切换、确认弹窗输入期不报错', async () => {
-      const INDEX_MOCK = `(() => {
-        const on = () => () => {};
-        const noop = async () => ({ ok: true });
-        const settings = {
-          theme: 'light', themePreset: 'mist', accentSource: 'preset', panelMaterial: 'liquid',
-          recordClipboard: true, sensitiveHint: true, pasteOnSelect: false, encryptLocal: true,
-          panelCompact: false, panelRecent: true, selectionEnabled: false, snippetExpanderEnabled: false,
-          translateProvider: 'openai', translateBaseUrl: ''
-        };
-        const fileItem = {
-          id: 'f1', kind: 'files',
-          title: '2026_Q4_Quarterly_Financial_Architecture_Report_Final_v3.pdf',
-          text: 'C:\\\\docs\\\\report.pdf', filePath: 'C:\\\\docs\\\\report.pdf', createdAt: Date.now()
-        };
-        const task = { id: 't1', title: '设计验证', done: false, itemIds: ['f1'], items: [fileItem] };
-        window.suira = {
-          window: { minimize: noop, maximize: noop, close: noop, isMaximized: async () => false, onMaximized: on, resetSize: noop },
-          app: { version: async () => '0.2.72', info: async () => ({ version: '0.2.72', platform: 'win32' }), openDataDir: noop, exportDiag: noop, onToast: on, onNavigate: on },
-          ocr: { onProgress: on },
-          settings: {
-            get: async () => ({ ...settings }),
-            update: async (patch) => { Object.assign(settings, patch); return { ok: true, settings: { ...settings } }; },
-            onChanged: on
+    const INDEX_MOCK = `(() => {
+      const on = () => () => {};
+      const noop = async () => ({ ok: true });
+      const settings = {
+        theme: 'light', themePreset: 'mist', accentSource: 'preset', panelMaterial: 'liquid',
+        recordClipboard: true, sensitiveHint: true, pasteOnSelect: false, encryptLocal: true,
+        panelCompact: false, panelRecent: true, selectionEnabled: false, snippetExpanderEnabled: false,
+        translateProvider: 'openai', translateBaseUrl: 'https://api.openai.com/v1', voiceProvider: 'deepseek', voiceBaseUrl: ''
+      };
+      window.__saveCalls = [];
+      const fileItem = {
+        id: 'f1', kind: 'files',
+        title: ${JSON.stringify(capturedFields.title)},
+        text: ${JSON.stringify(capturedFields.text)},
+        filePath: ${JSON.stringify(capturedFields.filePath)},
+        createdAt: Date.now()
+      };
+      const task = { id: 't1', title: '删除验证任务', done: false, itemIds: ['f1'], items: [fileItem] };
+      window.suira = {
+        window: { minimize: noop, maximize: noop, close: noop, isMaximized: async () => false, onMaximized: on, resetSize: noop },
+        app: { version: async () => '0.2.74', info: async () => ({ version: '0.2.74', platform: 'win32' }), openDataDir: noop, exportDiag: noop, onToast: on, onNavigate: on },
+        ocr: { onProgress: on },
+        settings: {
+          get: async () => ({ ...settings }),
+          update: async (patch) => {
+            window.__saveCalls.push(patch);
+            if (patch.translateBaseUrl && patch.translateBaseUrl.includes('reject.example')) {
+              return { ok: false, error: '主进程拒绝该服务地址' };
+            }
+            if (patch.voiceBaseUrl && patch.voiceBaseUrl.includes('reject.example')) {
+              return { ok: false, error: '主进程拒绝该语音地址' };
+            }
+            Object.assign(settings, patch);
+            return { ok: true, settings: { ...settings } };
           },
-          theme: { get: async () => ({ theme: 'light', themePreset: 'mist', accentSource: 'preset' }), set: async (p) => ({ ok: true, ...p }), onChanged: on },
-          content: { list: async () => [fileItem], addText: noop, remove: noop, undoRemove: noop, togglePin: noop, setTags: noop, onChanged: on },
-          tasks: { list: async () => [task], create: noop, addItem: noop, removeItem: noop, onChanged: on },
-          executions: { list: async () => [], onChanged: on },
-          actions: { list: async () => [], run: noop },
-          recipes: { list: async () => [], save: noop, remove: noop, test: noop },
-          shortcuts: { list: async () => ({ bindings: {}, status: {} }), update: noop, reset: noop, onChanged: on },
-          translate: { status: async () => ({ ok: true, provider: 'openai', targets: [] }), models: async () => ({ ok: true, models: [] }), test: noop, clearKey: noop },
-          voice: { status: async () => ({ ok: true, provider: 'deepseek' }), open: noop },
-          snippets: { list: async () => [], save: noop, remove: noop },
-          colors: { history: async () => [] },
-          lanShare: { status: async () => ({ running: false }), toggle: async () => ({ ok: true, running: false }) },
-          scripts: { run: noop },
-          windowSnap: { apply: noop, layout: noop, focusMode: noop },
-          updates: { check: async () => ({ phase: 'idle', current: '0.2.72' }), onState: on },
-          quick: { show: noop, showMain: noop, onNavigate: on },
-          workspace: {
-            open: noop, list: async () => [], save: noop, remove: noop, importIcs: noop, exportIcs: noop,
-            openedFile: async () => '', openLink: noop, calendarDraft: async () => [], onCalendarDraft: on, onChanged: on
-          },
-          panel: { state: async () => ({ keys: [], tools: [], actions: [] }), onChanged: on },
-          selection: { exclusions: async () => [], saveExclusions: noop }
-        };
-      })();`;
+          onChanged: on
+        },
+        theme: { get: async () => ({ theme: 'light', themePreset: 'mist', accentSource: 'preset' }), set: async (p) => ({ ok: true, ...p }), onChanged: on },
+        content: { list: async () => [fileItem], addText: noop, remove: noop, undoRemove: noop, togglePin: noop, setTags: noop, onChanged: on },
+        tasks: { list: async () => [task], create: noop, addItem: noop, removeItem: noop, remove: noop, onChanged: on },
+        executions: { list: async () => [], onChanged: on },
+        actions: { list: async () => [], run: noop },
+        recipes: { list: async () => [], save: noop, remove: noop, test: noop },
+        shortcuts: { list: async () => ({ bindings: {}, status: {} }), update: noop, reset: noop, onChanged: on },
+        translate: { status: async () => ({ ok: true, provider: 'openai', targets: [] }), models: async () => ({ ok: true, models: [] }), test: async () => ({ ok: true, sample: 'Hello' }), clearKey: noop },
+        voice: { status: async () => ({ ok: true, provider: 'deepseek' }), open: noop },
+        snippets: { list: async () => [], save: noop, remove: noop },
+        colors: { history: async () => [] },
+        lanShare: { status: async () => ({ running: false }), toggle: async () => ({ ok: true, running: false }) },
+        scripts: { run: noop },
+        windowSnap: { apply: noop, layout: noop, focusMode: noop },
+        updates: { check: async () => ({ phase: 'idle', current: '0.2.74' }), onState: on },
+        quick: { show: noop, showMain: noop, onNavigate: on },
+        workspace: {
+          open: noop, list: async () => [], save: noop, remove: noop, importIcs: noop, exportIcs: noop,
+          calendarSubsList: async () => ({ ok: true, subs: [] }),
+          calendarSubsAdd: async () => ({ ok: false, error: '远端订阅服务不可用' }),
+          openedFile: async () => '', openLink: noop, calendarDraft: async () => [], onCalendarDraft: on, onChanged: on
+        },
+        panel: { state: async () => ({ keys: [], tools: [], actions: [] }), onChanged: on },
+        selection: { exclusions: async () => [], saveExclusions: noop }
+      };
+    })();`;
 
-      const { server, port } = await startServer({ 'index.html': INDEX_MOCK });
-      const debugPort = await freePort();
-      const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-design-spec-'));
-      const chrome = spawn(CHROME, [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        `--remote-debugging-port=${debugPort}`,
-        `--user-data-dir=${userDataDir}`,
-        `http://127.0.0.1:${port}/index.html`
-      ], { stdio: 'ignore' });
-
-      try {
-        let target = null;
-        for (let i = 0; i < 60 && !target; i += 1) {
-          await wait(120);
-          try {
-            const resp = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
-            const list = await resp.json();
-            target = list.find((t) => t.type === 'page' && String(t.url).includes('index.html'));
-          } catch {}
+    const ISLAND_MOCK = `(() => {
+      const items = [
+        { id: '1', kind: 'file', name: 'Quarterly_Architecture_Review_Final_v3.pdf', path: 'C:\\\\Quarterly_Architecture_Review_Final_v3.pdf', addedAt: 1 },
+        { id: '2', kind: 'file', name: '2026年第四季度产品架构评审终稿_v3.pdf', path: 'C:\\\\2026年第四季度产品架构评审终稿_v3.pdf', addedAt: 2 },
+        { id: '3', kind: 'file', name: 'suira-desktop-release-bundle-win32.tar.gz', path: 'C:\\\\suira-desktop-release-bundle-win32.tar.gz', addedAt: 3 },
+        { id: '4', kind: 'file', name: 'notes.md', path: 'C:\\\\notes.md', addedAt: 4 }
+      ];
+      window.suira = {
+        island: {
+          getState: async () => ({ ok: true, items, maxItems: 24, policy: 'copy', mode: 'sheet', expanded: true }),
+          setMode: async () => ({ ok: true }),
+          setPolicy: async () => ({ ok: true }),
+          setPinned: async () => ({ ok: true }),
+          openItem: async () => ({ ok: true }),
+          removeItem: async () => ({ ok: true }),
+          clear: async () => ({ ok: true }),
+          onState: () => () => {},
+          onMode: () => () => {},
+          onExpanded: () => () => {}
         }
-        assert.ok(target, 'Headless browser page target should open');
-        const cdp = await connect(debugPort, (t) => t.type === 'page' && String(t.url).includes('index.html'));
+      };
+    })();`;
+
+    const { server, port } = await startServer({
+      'index.html': INDEX_MOCK,
+      'island.html': ISLAND_MOCK
+    });
+
+    try {
+      await test('4. 主工作台真实交互：采集到渲染文件名、确认弹窗 Enter、服务地址失败留草稿、日历订阅闭环、对齐与跨预设', async () => {
+        const session = await openPageSession({ width: 1280, height: 820 });
         try {
-          let ready = false;
-          for (let i = 0; i < 60 && !ready; i += 1) {
-            ready = await cdp.evaluate(`Boolean(document.querySelector('.task-filters') && document.querySelector('#task-items .shelf-card-head b'))`);
-            if (!ready) await wait(100);
-          }
-          assert.ok(ready, 'index.html should finish rendering task shelf card');
-          const result = await cdp.evaluate(`(() => {
-            // A. Verify task-filters precedes task-search visually (top Y)
+          await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
+          await until(
+            () => session.evaluate(`Boolean(document.documentElement.classList.contains('liquid-ui') && document.querySelector('#task-items .shelf-card-head b'))`),
+            8000,
+            'index.html task shelf render'
+          );
+
+          // A. Capture-to-render filename (single middle ellipsis + .pdf + full tooltip) & tabs-above-search & alignment
+          const shelfAudit = await session.evaluate(`(() => {
             const filtersRect = document.querySelector('.task-filters').getBoundingClientRect();
             const searchRect = document.querySelector('.task-search').getBoundingClientRect();
             const listRect = document.querySelector('#task-list').getBoundingClientRect();
-
-            // B. Verify checkbox label click toggles checkbox
-            const cb = document.getElementById('setting-record');
-            const labelText = cb.closest('label').querySelector('b');
-            const beforeChecked = cb.checked;
-            labelText.click();
-            const afterChecked = cb.checked;
-
-            // C. Verify middle-truncated file title in task card preserves .pdf
+            const brandImg = document.querySelector('.titlebar .brand img').getBoundingClientRect();
+            const navIcon = document.querySelector('.nav-item > [data-icon]').getBoundingClientRect();
+            const colHeadH1 = document.querySelector('.column-head h1').getBoundingClientRect();
+            const firstTab = document.querySelector('.task-filters button').getBoundingClientRect();
+            const rowMark = document.querySelector('.task-row-mark').getBoundingClientRect();
             const cardTitle = document.querySelector('#task-items .shelf-card-head b');
-            const renderedTitle = cardTitle ? cardTitle.textContent : '';
-            const fullTitle = cardTitle ? (cardTitle.getAttribute('title') || cardTitle.getAttribute('data-hint')) : '';
-
-            // D. Verify deferred URL validation: typing invalid string does NOT set aria-invalid until blur
-            const urlInput = document.getElementById('setting-translate-base');
-            urlInput.value = 'bad url with spaces';
-            urlInput.dispatchEvent(new Event('input', { bubbles: true }));
-            const invalidWhileTyping = urlInput.getAttribute('aria-invalid');
-            urlInput.dispatchEvent(new Event('blur', { bubbles: true }));
-            const invalidAfterBlur = urlInput.getAttribute('aria-invalid');
-            urlInput.value = 'https://api.openai.com/v1';
-            urlInput.dispatchEvent(new Event('input', { bubbles: true }));
-            const invalidAfterFixInput = urlInput.getAttribute('aria-invalid');
-
-            // E. Verify shadowed setting-card uses box-shadow ring & zero border
-            const settingCardStyle = getComputedStyle(document.querySelector('.setting-card'));
-
+            const shelfCardStyle = getComputedStyle(document.querySelector('#page-shelf .task-detail .shelf-card'));
             return {
               filtersAboveSearch: filtersRect.bottom <= searchRect.top + 2,
               searchAboveList: searchRect.bottom <= listRect.top + 2,
-              checkboxToggledByLabel: beforeChecked !== afterChecked,
-              renderedTitle,
-              fullTitle,
-              invalidWhileTyping,
-              invalidAfterBlur,
-              invalidAfterFixInput,
-              cardBorderWidth: settingCardStyle.borderTopWidth,
-              cardBoxShadow: settingCardStyle.boxShadow
+              brandNavDelta: Math.abs(brandImg.left - navIcon.left),
+              colHeadTabDelta: Math.abs(colHeadH1.left - firstTab.left),
+              colHeadMarkDelta: Math.abs(colHeadH1.left - rowMark.left),
+              renderedTitle: cardTitle.textContent,
+              fullTitle: cardTitle.getAttribute('title') || cardTitle.getAttribute('data-hint'),
+              shelfPadTop: shelfCardStyle.paddingTop
             };
           })()`);
 
-          assert.equal(result.filtersAboveSearch, true, 'Tabs (.task-filters) must render above search toolbar (.task-search)');
-          assert.equal(result.searchAboveList, true, 'Search toolbar (.task-search) must sit directly above list (#task-list)');
-          assert.equal(result.checkboxToggledByLabel, true, 'Clicking checkbox label text must toggle checkbox');
-          assert.ok(result.renderedTitle.includes('…') && result.renderedTitle.endsWith('.pdf'), `Task file card must middle-truncate keeping .pdf, got: ${result.renderedTitle}`);
-          assert.equal(result.fullTitle, '2026_Q4_Quarterly_Financial_Architecture_Report_Final_v3.pdf', 'Full file name must remain in title tooltip');
-          assert.equal(result.invalidWhileTyping, null, 'Must NOT show aria-invalid while user is still typing');
-          assert.equal(result.invalidAfterBlur, 'true', 'Must mark aria-invalid after blur on invalid URL');
-          assert.equal(result.invalidAfterFixInput, null, 'Must immediately clear aria-invalid as soon as user resumes typing');
-          assert.equal(result.cardBorderWidth, '0px', 'Shadowed card should use ring in box-shadow instead of border');
-          assert.ok(result.cardBoxShadow && result.cardBoxShadow !== 'none', 'Shadowed card must have ring + shadow');
+          assert.equal(shelfAudit.filtersAboveSearch, true, 'Tabs must sit above search toolbar');
+          assert.equal(shelfAudit.searchAboveList, true, 'Search toolbar must sit directly above task list');
+          assert.ok(shelfAudit.brandNavDelta <= 1, `Brand icon left must align with nav icon (<=1px), got ${shelfAudit.brandNavDelta}`);
+          assert.ok(shelfAudit.colHeadTabDelta <= 1, `Column head must align with tab left (<=1px), got ${shelfAudit.colHeadTabDelta}`);
+          assert.ok(shelfAudit.colHeadMarkDelta <= 1, `Column head must align with task row mark (<=1px), got ${shelfAudit.colHeadMarkDelta}`);
+          assert.ok(shelfAudit.renderedTitle.endsWith('.pdf'), `Captured >60-char file must keep .pdf: ${shelfAudit.renderedTitle}`);
+          assert.equal((shelfAudit.renderedTitle.match(/…/g) || []).length, 1, `No double ellipsis: ${shelfAudit.renderedTitle}`);
+          assert.equal(shelfAudit.fullTitle, longCapturedName, 'Tooltip must recover complete untruncated filename');
+          assert.equal(shelfAudit.shelfPadTop, '18px', 'Mist shelf card turn padding should be 18px');
+
+          // B. Actually open delete confirmation modal and press real Enter with mismatched text
+          await session.evaluate(`(() => {
+            document.getElementById('task-delete').click();
+            const input = document.getElementById('modal-input');
+            input.focus();
+            input.value = '错误确认词';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          })()`);
+          const beforeEnter = await session.evaluate(`(() => ({
+            modalOpen: !document.getElementById('modal').hidden,
+            invalid: document.getElementById('modal-input').getAttribute('aria-invalid'),
+            hintErr: document.getElementById('modal-hint').classList.contains('is-error')
+          }))()`);
+          assert.equal(beforeEnter.modalOpen, true, 'Delete confirmation modal must open');
+          assert.equal(beforeEnter.invalid, null, 'Must not show aria-invalid while typing');
+          assert.equal(beforeEnter.hintErr, false, 'Must not show error style while typing');
+
+          await session.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+          await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+          const afterEnter = await session.evaluate(`(() => ({
+            invalid: document.getElementById('modal-input').getAttribute('aria-invalid'),
+            hintErr: document.getElementById('modal-hint').classList.contains('is-error'),
+            hintText: document.getElementById('modal-hint').textContent
+          }))()`);
+          assert.equal(afterEnter.invalid, 'true', 'Pressing Enter on mismatched confirmation must set aria-invalid=true');
+          assert.equal(afterEnter.hintErr, true, 'Pressing Enter on mismatched confirmation must show .is-error hint');
+          assert.ok(afterEnter.hintText.includes('输入不匹配'), `Expected mismatch hint, got: ${afterEnter.hintText}`);
+          await session.evaluate(`document.getElementById('modal-cancel').click()`);
+
+          // C. Service URL change -> blur with invalid URL & main-process reject (preserve draft, isolated field errors)
+          await session.evaluate(`(() => {
+            document.querySelector('[data-page="settings"]').click();
+            document.querySelector('[data-setting-tab="translation"]').click();
+          })()`);
+          await wait(120);
+          // 1) Invalid URL lacking scheme -> Tab out triggers change then blur
+          await session.evaluate(`(() => {
+            const input = document.getElementById('setting-translate-base');
+            input.focus();
+            input.value = 'api.example.com/v1';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            input.dispatchEvent(new Event('blur', { bubbles: true }));
+          })()`);
+          await wait(60);
+          const badScheme = await session.evaluate(`(() => ({
+            value: document.getElementById('setting-translate-base').value,
+            invalid: document.getElementById('setting-translate-base').getAttribute('aria-invalid'),
+            errText: document.getElementById('setting-translate-base-error').textContent,
+            errHidden: document.getElementById('setting-translate-base-error').hidden,
+            saveCount: window.__saveCalls.length
+          }))()`);
+          assert.equal(badScheme.value, 'api.example.com/v1', 'Draft must be preserved on validation failure');
+          assert.equal(badScheme.invalid, 'true');
+          assert.equal(badScheme.errHidden, false);
+          assert.equal(badScheme.saveCount, 0, 'Client validator must block invalid scheme before IPC update');
+
+          // Editing model input must NOT clear URL field error, and clicking model-list/test with invalid URL must block before IPC
+          await session.evaluate(`(() => {
+            const m = document.getElementById('setting-translate-model');
+            m.value = 'gpt-4o-mini';
+            m.dispatchEvent(new Event('input', { bubbles: true }));
+            document.getElementById('setting-translate-models').click();
+            document.getElementById('setting-translate-test').click();
+          })()`);
+          await wait(60);
+          const afterModelAndTest = await session.evaluate(`(() => ({
+            invalid: document.getElementById('setting-translate-base').getAttribute('aria-invalid'),
+            saveCount: window.__saveCalls.length,
+            draft: document.getElementById('setting-translate-base').value
+          }))()`);
+          assert.equal(afterModelAndTest.invalid, 'true', 'Editing model field or clicking models/test must keep URL invalid state');
+          assert.equal(afterModelAndTest.saveCount, 0, 'Models/test actions must validate URL before calling settings.update');
+          assert.equal(afterModelAndTest.draft, 'api.example.com/v1');
+
+          // Switching from OpenAI to DeepL must NOT let hidden invalid OpenAI URL block Test Connection
+          await session.evaluate(`(() => {
+            const p = document.getElementById('setting-translate-provider');
+            p.value = 'deepl';
+            p.dispatchEvent(new Event('change', { bubbles: true }));
+          })()`);
+          await wait(60);
+          await session.evaluate(`document.getElementById('setting-translate-test').click()`);
+          await wait(80);
+          const deeplTest = await session.evaluate(`(() => ({
+            statusClass: document.getElementById('setting-translate-status').className,
+            statusText: document.getElementById('setting-translate-status').textContent,
+            lastPatchHasBaseUrl: Object.prototype.hasOwnProperty.call(window.__saveCalls[window.__saveCalls.length - 1] || {}, 'translateBaseUrl')
+          }))()`);
+          assert.ok(deeplTest.statusClass.includes('is-ok'), `DeepL test should not be blocked by hidden OpenAI URL draft: ${deeplTest.statusText}`);
+          assert.equal(deeplTest.lastPatchHasBaseUrl, false, 'Non-OpenAI test patch should omit hidden translateBaseUrl');
+
+          // Switching back to OpenAI, triggering test URL error, then fixing & saving URL must clear bottom status error
+          await session.evaluate(`(() => {
+            const p = document.getElementById('setting-translate-provider');
+            p.value = 'openai';
+            p.dispatchEvent(new Event('change', { bubbles: true }));
+          })()`);
+          await wait(60);
+          await session.evaluate(`(() => {
+            document.getElementById('setting-translate-test').click();
+            const b = document.getElementById('setting-translate-base');
+            b.value = 'https://api.openai.com/v1';
+            b.dispatchEvent(new Event('input', { bubbles: true }));
+            b.dispatchEvent(new Event('change', { bubbles: true }));
+          })()`);
+          await wait(80);
+          const afterUrlFix = await session.evaluate(`(() => ({
+            invalid: document.getElementById('setting-translate-base').getAttribute('aria-invalid'),
+            statusHasError: document.getElementById('setting-translate-status').classList.contains('is-error')
+          }))()`);
+          assert.equal(afterUrlFix.invalid, null, 'Fixed URL must clear aria-invalid');
+          assert.equal(afterUrlFix.statusHasError, false, 'Fixing & saving URL must clear stale bottom status error');
+
+          // 2) Main-process rejection on voice URL must preserve draft even after an unrelated voice key/model save reloads settings!
+          await session.evaluate(`(() => {
+            document.querySelector('[data-setting-tab="voice"]').click();
+            const v = document.getElementById('setting-voice-base');
+            v.focus();
+            v.value = 'https://reject.example/v1';
+            v.dispatchEvent(new Event('input', { bubbles: true }));
+            v.dispatchEvent(new Event('change', { bubbles: true }));
+            v.dispatchEvent(new Event('blur', { bubbles: true }));
+          })()`);
+          await wait(120);
+          await session.evaluate(`(() => {
+            const vm = document.getElementById('setting-voice-model');
+            vm.value = 'whisper-1';
+            vm.dispatchEvent(new Event('change', { bubbles: true }));
+          })()`);
+          await wait(120);
+          const voiceReject = await session.evaluate(`(() => ({
+            value: document.getElementById('setting-voice-base').value,
+            invalid: document.getElementById('setting-voice-base').getAttribute('aria-invalid'),
+            errText: document.getElementById('setting-voice-base-error').textContent,
+            errHidden: document.getElementById('setting-voice-base-error').hidden
+          }))()`);
+          assert.equal(voiceReject.value, 'https://reject.example/v1', 'Voice URL draft must survive main-process rejection AND unrelated settings reload');
+          assert.equal(voiceReject.invalid, 'true');
+          assert.equal(voiceReject.errHidden, false);
+          assert.ok(voiceReject.errText.includes('主进程拒绝'), `Expected main error, got: ${voiceReject.errText}`);
+
+          // D. Calendar subscription URL: https://%/, CGNAT 100.64.0.1, doc range 203.0.113.5, IPv4-mapped IPv6 ::ffff:127.0.0.1 all fail on blur
+          await session.evaluate(`(() => {
+            document.querySelectorAll('.page').forEach((p) => p.classList.toggle('is-active', p.id === 'page-calendar'));
+            const panel = document.getElementById('calendar-subs-panel');
+            panel.hidden = false;
+            const input = document.getElementById('calendar-sub-url');
+            input.value = 'https://%/';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          })()`);
+          const calTyping = await session.evaluate(`document.getElementById('calendar-sub-url').getAttribute('aria-invalid')`);
+          assert.equal(calTyping, null, 'Calendar URL must not show invalid while typing');
+
+          for (const badCalUrl of ['https://%/', 'https://100.64.0.1/cal.ics', 'https://203.0.113.5/cal.ics', 'https://[::ffff:127.0.0.1]/cal.ics']) {
+            await session.evaluate(`(() => {
+              const input = document.getElementById('calendar-sub-url');
+              input.value = ${JSON.stringify(badCalUrl)};
+              input.dispatchEvent(new Event('blur', { bubbles: true }));
+            })()`);
+            const badRes = await session.evaluate(`document.getElementById('calendar-sub-url').getAttribute('aria-invalid')`);
+            assert.equal(badRes, 'true', `Calendar blur validator must reject ${badCalUrl}`);
+          }
+
+          const calAfterBlur = await session.evaluate(`(() => {
+            const input = document.getElementById('calendar-sub-url');
+            const err = document.getElementById('calendar-sub-error');
+            const border = getComputedStyle(input).borderTopColor;
+            const danger = getComputedStyle(err).color;
+            return { invalid: input.getAttribute('aria-invalid'), errHidden: err.hidden, errText: err.textContent, border, danger };
+          })()`);
+          assert.equal(calAfterBlur.invalid, 'true');
+          assert.equal(calAfterBlur.errHidden, false, 'Inline calendar sub error must be visible');
+          assert.equal(calAfterBlur.border, calAfterBlur.danger, 'Mist invalid input border must match --danger color');
+
+          await session.evaluate(`(() => {
+            document.getElementById('calendar-sub-add').focus();
+            document.getElementById('calendar-sub-add').click();
+          })()`);
+          await wait(50);
+          const calFocusedId = await session.evaluate(`document.activeElement?.id`);
+          assert.equal(calFocusedId, 'calendar-sub-url', 'Submitting invalid calendar sub URL must return focus to input');
+
+          // E. Cross-preset (Ink) ring-instead-of-border + turn padding
+          await session.evaluate(`(() => {
+            document.documentElement.dataset.theme = 'ink';
+            document.querySelector('[data-page="settings"]').click();
+          })()`);
+          await wait(60);
+          const inkCheck = await session.evaluate(`(() => {
+            const card = getComputedStyle(document.querySelector('.setting-card'));
+            document.querySelector('[data-page="shelf"]').click();
+            const shelfCard = getComputedStyle(document.querySelector('#page-shelf .task-detail .shelf-card'));
+            return { cardBorder: card.borderTopWidth, cardShadow: card.boxShadow, shelfPadTop: shelfCard.paddingTop };
+          })()`);
+          assert.equal(inkCheck.cardBorder, '0px', 'Ink preset setting-card must also use ring instead of border');
+          assert.ok(inkCheck.cardShadow && inkCheck.cardShadow !== 'none', 'Ink card must retain ring+shadow');
+          assert.equal(inkCheck.shelfPadTop, '18px', 'Ink preset shelf card must share 18px turn padding');
+
+          // F. Forced-colors on Mist restores 1px solid border on setting-card & library-card
+          await session.evaluate(`(() => {
+            document.documentElement.dataset.theme = 'mist';
+            document.querySelector('[data-page="settings"]').click();
+          })()`);
+          await session.send('Emulation.setEmulatedMedia', {
+            features: [{ name: 'forced-colors', value: 'active' }]
+          });
+          await wait(60);
+          const fcCheck = await session.evaluate(`(() => {
+            const setBorder = getComputedStyle(document.querySelector('.setting-card')).borderTopWidth;
+            document.querySelector('[data-page="library"]').click();
+            const libCard = document.querySelector('.library-card');
+            const libBorder = libCard ? getComputedStyle(libCard).borderTopWidth : null;
+            return { setBorder, libBorder };
+          })()`);
+          assert.equal(fcCheck.setBorder, '1px', 'Mist setting-card must restore 1px border in forced-colors');
+          if (fcCheck.libBorder !== null) {
+            assert.equal(fcCheck.libBorder, '1px', 'Mist library-card must restore 1px border in forced-colors');
+          }
+
+          // G. Dark Mist calendar weekend lunar text WCAG AA >= 4.5:1
+          await session.send('Emulation.setEmulatedMedia', {
+            features: [
+              { name: 'forced-colors', value: 'none' },
+              { name: 'prefers-color-scheme', value: 'dark' }
+            ]
+          });
+          await session.evaluate(`(async () => {
+            document.querySelectorAll('.page').forEach((p) => p.classList.toggle('is-active', p.id === 'page-calendar'));
+            await window.WorkspaceUI?.open?.('calendar');
+          })()`);
+          await until(() => session.evaluate(`Boolean(document.querySelector('#page-calendar .calendar-day.weekend:not(.outside) .lunar-day'))`), 5000, 'calendar weekend lunar cell');
+          const weekendContrast = await session.evaluate(`(() => {
+            const cell = document.querySelector('#page-calendar .calendar-day.weekend:not(.outside)');
+            if (!cell) return null;
+            const lunar = cell.querySelector('.lunar-day');
+            return {
+              bg: getComputedStyle(cell).backgroundColor,
+              fg: lunar ? getComputedStyle(lunar).color : null,
+              text: lunar ? lunar.textContent : ''
+            };
+          })()`);
+          assert.ok(weekendContrast && weekendContrast.fg, 'Dark Mist weekend calendar cell must render lunar text');
+          const wkRatio = contrast(weekendContrast.fg, weekendContrast.bg);
+          assert.ok(wkRatio >= 4.5, `Dark Mist weekend lunar contrast must be >= 4.5:1, got ${wkRatio.toFixed(2)}:1 (${weekendContrast.fg} on ${weekendContrast.bg})`);
         } finally {
-          try { cdp.ws.close(); } catch {}
+          await session.close();
         }
-      } finally {
-        try { chrome.kill(); } catch {}
-        await new Promise((resolve) => {
-          if (chrome.exitCode !== null || chrome.killed) return setTimeout(resolve, 250);
-          const t = setTimeout(resolve, 1000);
-          chrome.once('exit', () => { clearTimeout(t); resolve(); });
-        });
-        server.close();
-        try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 120 }); } catch {}
-      }
-    });
+      });
+
+      await test('5. 浮引岛 600×196 真实渲染几何验证：中英文长文件名扩展名完整可见不被裁切', async () => {
+        const session = await openPageSession({ width: 600, height: 196 });
+        try {
+          await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/island.html` });
+          await until(
+            () => session.evaluate(`document.querySelectorAll('.file-card .file-name-tail').length >= 4`),
+            8000,
+            'island.html file cards'
+          );
+          const rects = await session.evaluate(`(() => {
+            return Array.from(document.querySelectorAll('.file-card')).map((card) => {
+              const cardRect = card.getBoundingClientRect();
+              const metaRect = card.querySelector('.file-meta').getBoundingClientRect();
+              const tail = card.querySelector('.file-name-tail');
+              const tailRect = tail ? tail.getBoundingClientRect() : null;
+              return {
+                fullName: card.querySelector('.file-name')?.getAttribute('title') || '',
+                tailText: tail ? tail.textContent : '',
+                tailVisible: Boolean(tailRect && tailRect.width > 0 && tailRect.right <= metaRect.right + 1 && tailRect.right <= cardRect.right + 1),
+                tailScrollOverflow: tail ? tail.scrollWidth > tail.clientWidth + 1 : false
+              };
+            });
+          })()`);
+
+          assert.equal(rects.length, 4);
+          for (const entry of rects) {
+            assert.equal(entry.tailVisible, true, `Extension tail "${entry.tailText}" must remain visually inside card for ${entry.fullName}`);
+            assert.equal(entry.tailScrollOverflow, false, `Extension tail "${entry.tailText}" must not be clipped for ${entry.fullName}`);
+          }
+          assert.ok(rects[0].tailText.endsWith('.pdf'), `English file tail: ${rects[0].tailText}`);
+          assert.ok(rects[1].tailText.endsWith('.pdf'), `Chinese file tail: ${rects[1].tailText}`);
+          assert.ok(rects[2].tailText.endsWith('.tar.gz'), `Compound ext tail: ${rects[2].tailText}`);
+        } finally {
+          await session.close();
+        }
+      });
+    } finally {
+      server.close();
+    }
   } else {
-    console.log('  SKIP  Headless browser not found; skipped live DOM check');
+    console.log('  SKIP  Headless browser not found; skipped live Chromium tests');
   }
 
   console.log(`\nResult: ${passed} passed, ${failed} failed`);

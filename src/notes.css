@@ -178,7 +178,7 @@ html.notes-window {
 }
 .note-index-head {
   height:var(--titlebar-height); flex:none; display:flex; align-items:center; gap:8px;
-  padding:0 4px 0 12px; border-block-end:1px solid var(--note-line);
+  padding:0 4px 0 10px; border-block-end:1px solid var(--note-line);
   -webkit-app-region:drag; user-select:none;
 }
 .note-index-badge { width:9px; height:9px; border-radius:3px; background:var(--note-tone); opacity:.9; flex:none; box-shadow:0 0 0 3px var(--note-tone-soft); }

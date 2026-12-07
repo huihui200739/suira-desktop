@@ -352,7 +352,13 @@
   function cardMarkup(item, index = 0) {
     const kind = KIND_TEXT[item.kind] ? item.kind : 'file';
     const name = item.name || item.path;
-    const displayName = window.SuiraFileName ? window.SuiraFileName.truncateMiddleFileName(name, 16) : name;
+    const extLen = window.SuiraFileName ? window.SuiraFileName.extractExtension(name).length : 0;
+    const parts = window.SuiraFileName
+      ? window.SuiraFileName.splitForMiddleEllipsis(name, extLen >= 6 ? 0 : 1)
+      : { head: name, tail: '' };
+    const nameHtml = parts.tail
+      ? `<span class="file-name-head">${escapeHtml(parts.head)}</span><span class="file-name-tail">${escapeHtml(parts.tail)}</span>`
+      : `<span class="file-name-head">${escapeHtml(parts.head)}</span>`;
     const thumb = fileUrl(item.path);
     const mark = kind === 'image' && thumb
       ? `<span class="file-mark is-thumb"><img class="file-thumb" src="${escapeHtml(thumb)}" alt="" draggable="false" decoding="async"></span>`
@@ -360,7 +366,7 @@
     const title = `${name}（${KIND_TEXT[kind]}）· 拖拽可拖出到其他应用，点击打开`;
     return `<div class="file-card" role="listitem" draggable="true" data-id="${escapeHtml(item.id)}" style="--item-idx:${index}" title="${escapeHtml(title)}">
       <button class="file-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="打开 ${escapeHtml(name)}">
-        ${mark}<span class="file-meta"><span class="file-name" title="${escapeHtml(name)}">${escapeHtml(displayName)}</span><span class="file-kind">${escapeHtml(KIND_TEXT[kind])}</span></span>
+        ${mark}<span class="file-meta"><span class="file-name" title="${escapeHtml(name)}">${nameHtml}</span><span class="file-kind">${escapeHtml(KIND_TEXT[kind])}</span></span>
       </button>
       <span class="file-card-actions">
         <button class="file-reveal" type="button" data-reveal="${escapeHtml(item.id)}" aria-label="定位 ${escapeHtml(name)}" title="在文件夹中显示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h7.5a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg></button>

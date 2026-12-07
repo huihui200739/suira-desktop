@@ -416,10 +416,11 @@ function taskItemCard(item) {
       <p>${escapeHtml(String(child.text || child.title || '').slice(0, 20000))}</p>
     </div>
   `).join('');
-  const rawTitle = view.title || item.title;
-  const displayTitle = item.kind === 'files' && window.SuiraFileName
-    ? window.SuiraFileName.formatFileLabel(rawTitle, 36)
-    : rawTitle;
+  const fileDesc = item.kind === 'files' && window.SuiraFileName
+    ? window.SuiraFileName.describeFileItem(item, 36, view.title || item.title)
+    : null;
+  const rawTitle = fileDesc ? fileDesc.full : (view.title || item.title);
+  const displayTitle = fileDesc ? fileDesc.display : rawTitle;
   return `
     <article class="shelf-card ${item.kind === 'image' ? 'is-image' : ''}" data-id="${escapeHtml(item.id)}">
       <header class="shelf-card-head">
@@ -738,15 +739,17 @@ function ensureLibraryGridDelegation(grid) {
 }
 
 function createLibraryCard(item, derivedCount, sig) {
-  const displayTitle = item.kind === 'files' && window.SuiraFileName
-    ? window.SuiraFileName.formatFileLabel(item.title, 28)
-    : item.title;
+  const fileDesc = item.kind === 'files' && window.SuiraFileName
+    ? window.SuiraFileName.describeFileItem(item, 28, item.title)
+    : null;
+  const rawTitle = fileDesc ? fileDesc.full : item.title;
+  const displayTitle = fileDesc ? fileDesc.display : item.title;
   const tpl = document.createElement('template');
   tpl.innerHTML = `
     <article class="library-card" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b title="${escapeHtml(item.title)}">${escapeHtml(displayTitle)}</b>
+        <b title="${escapeHtml(rawTitle)}">${escapeHtml(displayTitle)}</b>
         ${item.pinned ? '<span class="pin-mark" title="已固定，不会被自动清理">固定</span>' : ''}
         <time>${relativeTime(item.createdAt)}</time>
       </header>
@@ -1204,7 +1207,10 @@ function syncTranslateRows(provider) {
 function applyTranslateSettings(settings) {
   const provider = settings.translateProvider || 'none';
   $('#setting-translate-provider').value = provider;
-  $('#setting-translate-base').value = settings.translateBaseUrl || '';
+  const translateBaseInput = $('#setting-translate-base');
+  if (translateBaseInput && translateBaseInput.getAttribute('aria-invalid') !== 'true') {
+    translateBaseInput.value = settings.translateBaseUrl || '';
+  }
   $('#setting-translate-model').value = settings.translateModel || '';
   $('#setting-translate-region').value = settings.translateRegion || '';
   $('#setting-translate-target').value = settings.translateTarget || 'zh';
@@ -1233,7 +1239,10 @@ function applyTranslateSettings(settings) {
     status.className = 'setting-hint';
   }
   $('#setting-voice-provider').value = settings.voiceProvider || 'deepseek';
-  $('#setting-voice-base').value = settings.voiceBaseUrl || '';
+  const voiceBaseInput = $('#setting-voice-base');
+  if (voiceBaseInput && voiceBaseInput.getAttribute('aria-invalid') !== 'true') {
+    voiceBaseInput.value = settings.voiceBaseUrl || '';
+  }
   $('#setting-voice-model').value = settings.voiceModel || '';
   $('#setting-voice-key').value = '';
   const voiceProvider = settings.voiceProvider || 'deepseek';
@@ -1265,6 +1274,8 @@ function bindTranslateSettings() {
     const btn = $('#setting-detect-local');
     const status = $('#setting-translate-status');
     btn.disabled = true;
+    delete status.dataset.errorField;
+    status.className = 'setting-hint';
     status.textContent = '正在扫描本机 Ollama / LM Studio…';
     try {
       const res = await window.suira.translate?.detectLocal?.();
@@ -1280,6 +1291,9 @@ function bindTranslateSettings() {
         translateApiKey: 'ollama-local'
       });
       if (!saved?.ok) throw new Error(saved?.error || '保存本地模型配置失败');
+      $('#setting-translate-base')?.removeAttribute?.('aria-invalid');
+      const baseErr = $('#setting-translate-base-error');
+      if (baseErr) { baseErr.textContent = ''; baseErr.hidden = true; }
       applyTranslateSettings(saved.settings || await window.suira.settings.get());
       status.className = 'setting-hint is-ok';
       status.textContent = `已接入 ${svc.label}（发现 ${svc.models.length} 个模型${firstModel ? '，已选 ' + firstModel : ''}）`;
@@ -1402,6 +1416,7 @@ function bindTranslateSettings() {
       if (!result?.ok) throw Error(result?.error || '无法打开录音窗口');
     } catch (error) {
       const status = $('#setting-voice-status');
+      delete status.dataset.errorField;
       status.className = 'setting-hint is-error';
       status.textContent = error.message;
     }
@@ -1414,12 +1429,93 @@ function bindTranslateSettings() {
     await window.suira.settings.update({ voiceProvider: event.target.value });
     applyTranslateSettings(await window.suira.settings.get());
   });
-  for (const [id, key] of [['#setting-voice-base', 'voiceBaseUrl'], ['#setting-voice-model', 'voiceModel']]) {
-    $(id).addEventListener('change', async event => {
-      await window.suira.settings.update({ [key]: event.target.value });
-      applyTranslateSettings(await window.suira.settings.get());
+  const SERVICE_LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+  const validateServiceUrl = (raw) => {
+    const value = String(raw || '').trim();
+    if (!value) return { ok: true, value: '' };
+    if (value.length > 2048 || !/^https?:\/\//i.test(value)) {
+      return { ok: false, error: '请填写完整的接口地址（需以 https:// 开头）' };
+    }
+    let parsed;
+    try { parsed = new URL(value); }
+    catch { return { ok: false, error: '接口地址无效，请检查地址格式' }; }
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && SERVICE_LOOPBACK.has(parsed.hostname))) {
+      return { ok: false, error: '远程接口必须使用 HTTPS，本机接口可使用 HTTP' };
+    }
+    if (parsed.username || parsed.password || /[?#]/.test(value)) {
+      return { ok: false, error: '接口地址不能包含账号、查询参数或锚点' };
+    }
+    return { ok: true, value: parsed.href };
+  };
+  const setFieldError = (input, errorEl, message) => {
+    if (!input) return;
+    if (message) {
+      input.setAttribute?.('aria-invalid', 'true');
+      if (errorEl) { errorEl.textContent = message; errorEl.hidden = false; }
+    } else {
+      input.removeAttribute?.('aria-invalid');
+      if (errorEl) { errorEl.textContent = ''; errorEl.hidden = true; }
+    }
+  };
+  const clearUrlStatusError = (statusEl, inputId) => {
+    if (!statusEl || !statusEl.classList.contains('is-error')) return;
+    if (!inputId || statusEl.dataset.errorField === inputId) {
+      delete statusEl.dataset.errorField;
+      statusEl.className = 'setting-hint';
+      statusEl.textContent = '—';
+    }
+  };
+  const bindServiceUrlField = ({ inputSel, errorSel, statusSel, settingKey, onSaved }) => {
+    const input = $(inputSel);
+    const errorEl = $(errorSel);
+    const statusEl = statusSel ? $(statusSel) : null;
+    if (!input) return;
+    input.addEventListener('input', () => {
+      setFieldError(input, errorEl, '');
+      clearUrlStatusError(statusEl, input.id);
     });
-  }
+    input.addEventListener('blur', () => {
+      const checked = validateServiceUrl(input.value);
+      if (!checked.ok) setFieldError(input, errorEl, checked.error);
+    });
+    input.addEventListener('change', async () => {
+      const checked = validateServiceUrl(input.value);
+      if (!checked.ok) {
+        setFieldError(input, errorEl, checked.error);
+        return;
+      }
+      try {
+        const result = await window.suira.settings.update({ [settingKey]: input.value.trim() });
+        if (!result?.ok) {
+          setFieldError(input, errorEl, result?.error || '保存接口地址失败');
+          return;
+        }
+        setFieldError(input, errorEl, '');
+        if (statusEl?.classList.contains('is-error') && statusEl.dataset.errorField === input.id) {
+          delete statusEl.dataset.errorField;
+          statusEl.className = 'setting-hint is-ok';
+          statusEl.textContent = '服务地址已保存';
+        }
+        if (onSaved) await onSaved(result.settings);
+      } catch (error) {
+        setFieldError(input, errorEl, error?.message || '保存接口地址失败');
+      }
+    });
+  };
+  bindServiceUrlField({
+    inputSel: '#setting-voice-base',
+    errorSel: '#setting-voice-base-error',
+    statusSel: '#setting-voice-status',
+    settingKey: 'voiceBaseUrl',
+    onSaved: async (savedSettings) => {
+      applyTranslateSettings(savedSettings || await window.suira.settings.get());
+    }
+  });
+  $('#setting-voice-model').addEventListener('change', async event => {
+    const result = await window.suira.settings.update({ voiceModel: event.target.value });
+    if (result?.ok) applyTranslateSettings(result.settings || await window.suira.settings.get());
+    else showGlobalToast(result?.error || '保存转写模型失败', 'error');
+  });
   $('#setting-voice-key').addEventListener('change', async event => {
     const value = String(event.target.value || '').trim();
     if (!value) return;
@@ -1435,9 +1531,25 @@ function bindTranslateSettings() {
     showGlobalToast('已清除单独保存的 ASR 密钥', 'success');
   });
   $('#setting-translate-models').addEventListener('click',async()=>{
-    const button=$('#setting-translate-models'),status=$('#setting-translate-status');button.disabled=true;status.textContent='正在获取模型…';
-    try{const patch={translateProvider:$('#setting-translate-provider').value,translateBaseUrl:$('#setting-translate-base').value};if($('#setting-translate-key').value.trim())patch.translateApiKey=$('#setting-translate-key').value.trim();
-      const saved=await window.suira.settings.update(patch);if(!saved?.ok)throw Error(saved?.error||'保存失败');$('#setting-translate-key').value='';
+    const button=$('#setting-translate-models'),status=$('#setting-translate-status');
+    const provider=$('#setting-translate-provider').value;
+    const baseInput=$('#setting-translate-base'),baseErr=$('#setting-translate-base-error');
+    if(provider==='openai'){
+      const checkedUrl=validateServiceUrl(baseInput.value);
+      if(!checkedUrl.ok){
+        setFieldError(baseInput,baseErr,checkedUrl.error);
+        status.dataset.errorField=baseInput.id;
+        status.className='setting-hint is-error';status.textContent=checkedUrl.error;
+        baseInput.focus();return;
+      }
+      setFieldError(baseInput,baseErr,'');
+    }
+    delete status.dataset.errorField;
+    button.disabled=true;status.className='setting-hint';status.textContent='正在获取模型…';
+    try{const patch={translateProvider:provider};if(provider==='openai')patch.translateBaseUrl=baseInput.value.trim();if($('#setting-translate-key').value.trim())patch.translateApiKey=$('#setting-translate-key').value.trim();
+      const saved=await window.suira.settings.update(patch);
+      if(!saved?.ok){if(provider==='openai'){setFieldError(baseInput,baseErr,saved?.error||'保存失败');status.dataset.errorField=baseInput.id;}throw Error(saved?.error||'保存失败');}
+      $('#setting-translate-key').value='';
       const result=await window.suira.translate.models();if(!result.ok)throw Error(result.error);
       $('#translate-models').replaceChildren(...result.models.map(model=>{const option=document.createElement('option');option.value=model;return option;}));
       const input=$('#setting-translate-model'),slug=input.value.trim().replace(/\s+/g,'-').toLowerCase(),match=result.models.find(model=>model.toLowerCase()===slug);
@@ -1448,59 +1560,18 @@ function bindTranslateSettings() {
   $('#setting-translate-provider').addEventListener('change', async (event) => {
     const provider = event.target.value;
     syncTranslateRows(provider);
+    if (provider !== 'openai') clearUrlStatusError($('#setting-translate-status'), 'setting-translate-base');
     await window.suira.settings.update({ translateProvider: provider });
     const settings = await window.suira.settings.get();
     applyTranslateSettings(settings);
   });
-  const isPlausibleApiUrl = (raw) => {
-    const v = String(raw || '').trim();
-    if (!v) return true;
-    if (/\s/.test(v)) return false;
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) return /^https?:\/\/[^/\s]+/i.test(v);
-    return /^[a-z0-9.-]+(?::\d+)?(?:\/[^\s]*)?$/i.test(v);
-  };
-  const bindDeferredUrlValidation = (inputSel, statusSel) => {
-    const input = $(inputSel);
-    const status = $(statusSel);
-    if (!input) return;
-    input.addEventListener('input', () => {
-      input.removeAttribute('aria-invalid');
-      if (status?.classList.contains('is-error')) {
-        status.className = 'setting-hint';
-        status.textContent = '修改完成后将自动保存';
-      }
-    });
-    input.addEventListener('blur', () => {
-      if (!isPlausibleApiUrl(input.value)) {
-        input.setAttribute('aria-invalid', 'true');
-        if (status) {
-          status.className = 'setting-hint is-error';
-          status.textContent = '服务地址格式有误，请输入有效的域名或 https:// 地址';
-        }
-      } else {
-        input.removeAttribute('aria-invalid');
-      }
-    });
-  };
-  bindDeferredUrlValidation('#setting-translate-base', '#setting-translate-status');
-  bindDeferredUrlValidation('#setting-voice-base', '#setting-voice-status');
-  for (const [inputSel, statusSel] of [
-    ['#setting-translate-model', '#setting-translate-status'],
-    ['#setting-translate-key', '#setting-translate-status'],
-    ['#setting-voice-model', '#setting-voice-status'],
-    ['#setting-voice-key', '#setting-voice-status']
-  ]) {
-    $(inputSel)?.addEventListener('input', () => {
-      $(inputSel).removeAttribute('aria-invalid');
-      const status = $(statusSel);
-      if (status?.classList.contains('is-error')) {
-        status.className = 'setting-hint';
-        status.textContent = '继续填写后可重新测试';
-      }
-    });
-  }
+  bindServiceUrlField({
+    inputSel: '#setting-translate-base',
+    errorSel: '#setting-translate-base-error',
+    statusSel: '#setting-translate-status',
+    settingKey: 'translateBaseUrl'
+  });
   for (const [id, key] of [
-    ['#setting-translate-base', 'translateBaseUrl'],
     ['#setting-translate-model', 'translateModel'],
     ['#setting-translate-region', 'translateRegion']
   ]) {
@@ -1528,15 +1599,32 @@ function bindTranslateSettings() {
   });
   $('#setting-translate-test').addEventListener('click', async () => {
     const status = $('#setting-translate-status');
+    const provider = $('#setting-translate-provider').value;
+    const baseInput = $('#setting-translate-base');
+    const baseErr = $('#setting-translate-base-error');
+    if (provider === 'openai') {
+      const checkedUrl = validateServiceUrl(baseInput.value);
+      if (!checkedUrl.ok) {
+        setFieldError(baseInput, baseErr, checkedUrl.error);
+        status.dataset.errorField = baseInput.id;
+        status.textContent = checkedUrl.error;
+        status.className = 'setting-hint is-error';
+        baseInput.focus();
+        return;
+      }
+      setFieldError(baseInput, baseErr, '');
+    }
+    delete status.dataset.errorField;
     status.textContent = '正在测试…';
     status.className = 'setting-hint';
     const button=$('#setting-translate-test');button.disabled=true;
     let result;
     try {
-      const patch={translateProvider:$('#setting-translate-provider').value,translateBaseUrl:$('#setting-translate-base').value,translateModel:$('#setting-translate-model').value,translateRegion:$('#setting-translate-region').value,translateTarget:$('#setting-translate-target').value};
+      const patch={translateProvider:provider,translateModel:$('#setting-translate-model').value,translateRegion:$('#setting-translate-region').value,translateTarget:$('#setting-translate-target').value};
+      if(provider==='openai')patch.translateBaseUrl=baseInput.value.trim();
       if($('#setting-translate-key').value.trim())patch.translateApiKey=$('#setting-translate-key').value.trim();
       const saved=await window.suira.settings.update(patch);
-      if(!saved?.ok)throw Error(saved?.error||'保存失败');
+      if(!saved?.ok){if(provider==='openai'){setFieldError(baseInput,baseErr,saved?.error||'保存失败');status.dataset.errorField=baseInput.id;}throw Error(saved?.error||'保存失败');}
       $('#setting-translate-key').value='';
       result=await window.suira.translate.test();
     }catch(error){result={ok:false,error:error.message};}finally{button.disabled=false;}
@@ -1891,6 +1979,7 @@ function syncMaximizeIcon(maximized) {
     : '<svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>';
 }
 let modalVersion = 0;
+let modalSubmit = null;
 function openModal(title, placeholder, onConfirm, options = {}) {
   const version = ++modalVersion;
   $('#modal').hidden = false;
@@ -1937,15 +2026,15 @@ function openModal(title, placeholder, onConfirm, options = {}) {
   };
   sync();
 
-  confirmBtn.onclick = async () => {
+  const submitModal = async () => {
     const value = input.value.trim();
     if (!value) {
       if (expect) sync({ revealError: true });
-      input.focus();
+      input.focus?.();
       return;
     }
     if (!sync({ revealError: true })) {
-      input.focus();
+      input.focus?.();
       return;
     }
     if (submitting) return;
@@ -1962,10 +2051,13 @@ function openModal(title, placeholder, onConfirm, options = {}) {
       if (version === modalVersion && !$('#modal').hidden) sync();
     }
   };
+  modalSubmit = submitModal;
+  confirmBtn.onclick = submitModal;
 }
 
 function closeModal() {
   ++modalVersion;
+  modalSubmit = null;
   $('#modal').hidden = true;
   $('#modal')._dialogCleanup?.();
   const input = $('#modal-input');
@@ -2178,7 +2270,12 @@ function installEvents() {
     if (event.target === $('#modal')) closeModal();
   });
   $('#modal-input').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') { event.preventDefault(); $('#modal-confirm').click(); }
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (typeof modalSubmit === 'function') modalSubmit();
+      else $('#modal-confirm').click();
+    }
     if (event.key === 'Escape') closeModal();
   });
 

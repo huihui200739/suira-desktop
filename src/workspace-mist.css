@@ -187,6 +187,9 @@
     border-color: var(--t3-control-edge);
     color: var(--t3-ink);
   }
+  html:is(.workbench, .tool-window)[data-theme] :is(.modal-input, .text-input)[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select, textarea):focus {
     border-color: var(--focus-ring);
     outline: 2px solid var(--focus-ring);
@@ -413,17 +416,16 @@
     border: 0;
     border-radius: 0;
   }
-  /* Unified tactile geometry across ALL presets: radii, cards, docked task shelf, search rings & capsules. */
+  /* Unified tactile geometry across ALL presets: radii, ring-shadow cards, docked task shelf, search rings & capsules. */
   html:is(.workbench, .tool-window) .page-head h1 { letter-spacing: -0.025em; }
   html.workbench :is(.setting-card, .library-card, .modal-card, .preview-card) {
     background: var(--wb-tactile-card-bg);
-    border: 1px solid var(--wb-tactile-card-edge);
+    border: 0;
     border-radius: 14px;
-    box-shadow: var(--wb-tactile-card-shadow);
+    box-shadow: 0 0 0 1px var(--wb-tactile-card-edge), var(--wb-tactile-card-shadow);
   }
   html.workbench .library-card:hover {
-    border-color: var(--tier-paper-border-strong, var(--line-strong));
-    box-shadow: var(--wb-tactile-card-hover-shadow);
+    box-shadow: 0 0 0 1px var(--tier-paper-border-strong, var(--line-strong)), var(--wb-tactile-card-hover-shadow);
   }
   html.workbench.liquid-ui .task-column {
     border: 0;
@@ -492,9 +494,9 @@
   }
   html:is(.workbench, .tool-window) .dialog-foot { align-items: center; }
 
-  /* Task shelf & Library: uniform metadata scale, equal-height cards, crisp menu. */
+  /* Task shelf & Library: uniform metadata scale, turn-based item spacing, equal-height cards, crisp menu. */
   html.workbench #page-shelf .detail-head h2 { font-size: 20px; line-height: 1.3; }
-  html.workbench #page-shelf .task-detail .shelf-card { padding-top: 12px; padding-bottom: 12px; }
+  html.workbench #page-shelf .task-detail .shelf-card { padding-top: 18px; padding-bottom: 18px; }
   html.workbench .side-status,
   html.workbench .side-status b { font-size: var(--text-1); }
   html.workbench .task-filters button .filter-count { margin-left: 4px; font-size: var(--text-1); font-weight: 400; color: var(--ink-muted); }
@@ -671,12 +673,19 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-settings .setting-row .theme-status { color: var(--t3-muted); }
 html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-preview { border-top-color: var(--t3-line); }
 html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-row { color: var(--t3-ink); }
-/* 温润表面微光外环与纸面层次对比（带投影卡片用外环取代实边，避免边缘发灰） */
-html.workbench[data-theme="mist"] :is(.setting-card, .library-card, .preview-card, .modal-card) {
-  border: 0;
-  box-shadow: 0 0 0 1px var(--t3-line, var(--tier-paper-border)), inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 85%, transparent), 0 1px 2px var(--t3-shadow-near, transparent);
+/* 温润表面微光外环与纸面层次对比（带投影卡片用外环取代实边，强制色模式下恢复系统实边） */
+@media (forced-colors: none) {
+  html.workbench[data-theme="mist"] :is(.setting-card, .library-card, .preview-card, .modal-card) {
+    border: 0;
+    box-shadow: 0 0 0 1px var(--t3-line, var(--tier-paper-border)), inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 85%, transparent), 0 1px 2px var(--t3-shadow-near, transparent);
+  }
+  html.workbench[data-theme="mist"] .library-card:hover {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--t3-ink, var(--ink)) 18%, var(--t3-line, var(--line))), inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 92%, transparent), 0 4px 14px var(--t3-shadow-far, transparent);
+  }
 }
-html.workbench[data-theme="mist"] .library-card:hover {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--t3-ink, var(--ink)) 18%, var(--t3-line, var(--line))), inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 92%, transparent), 0 4px 14px var(--t3-shadow-far, transparent);
+@media (forced-colors: active) {
+  html.workbench :is(.detail-card, .setting-card, .summary-card, .trail-row, .library-card, .calendar-card, .agenda-card, .document-sidebar, .document-main, .calendar-stats > div, .modal-card, .preview-card) {
+    border: 1px solid CanvasText;
+  }
 }
 }

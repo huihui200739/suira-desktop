@@ -819,34 +819,156 @@
       }
     });
   }
+  const calIpv4ToInt = (ip) => {
+    const parts = String(ip || '').split('.');
+    if (parts.length !== 4) return null;
+    let val = 0;
+    for (const part of parts) {
+      if (!/^\d{1,3}$/.test(part)) return null;
+      const n = Number(part);
+      if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+      val = ((val << 8) | n) >>> 0;
+    }
+    return val;
+  };
+  const calIpv4InCidr = (ipInt, baseStr, prefix) => {
+    const base = calIpv4ToInt(baseStr);
+    if (base === null) return false;
+    const mask = prefix === 0 ? 0 : (~0 << (32 - prefix)) >>> 0;
+    return ((ipInt & mask) >>> 0) === ((base & mask) >>> 0);
+  };
+  const CAL_PRIVATE_IPV4_CIDRS = [
+    ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
+    ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
+    ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24],
+    ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]
+  ];
+  const calIpv6ToBigInt = (rawIp) => {
+    const ip = String(rawIp || '').split('%')[0].toLowerCase();
+    if (!ip.includes(':')) return null;
+    const halves = ip.split('::');
+    if (halves.length > 2) return null;
+    const parseSide = (side) => {
+      if (!side) return [];
+      const tokens = side.split(':');
+      const out = [];
+      for (let i = 0; i < tokens.length; i += 1) {
+        const tok = tokens[i];
+        if (tok.includes('.')) {
+          if (i !== tokens.length - 1) return null;
+          const v4 = calIpv4ToInt(tok);
+          if (v4 === null) return null;
+          out.push((v4 >>> 16) & 0xffff, v4 & 0xffff);
+        } else {
+          if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+          out.push(parseInt(tok, 16));
+        }
+      }
+      return out;
+    };
+    const left = parseSide(halves[0]);
+    const right = halves.length === 2 ? parseSide(halves[1]) : [];
+    if (!left || !right) return null;
+    let groups;
+    if (halves.length === 1) {
+      if (left.length !== 8) return null;
+      groups = left;
+    } else {
+      const missing = 8 - (left.length + right.length);
+      if (missing < 1) return null;
+      groups = [...left, ...new Array(missing).fill(0), ...right];
+    }
+    let res = 0n;
+    for (const g of groups) res = (res << 16n) | BigInt(g);
+    return res;
+  };
+  const calIpv6InCidr = (val, baseStr, prefix) => {
+    const base = calIpv6ToBigInt(baseStr);
+    if (base === null) return false;
+    const shift = BigInt(128 - prefix);
+    return (val >> shift) === (base >> shift);
+  };
+  const CAL_RESERVED_IPV6_CIDRS = [
+    ['::', 128], ['::1', 128], ['::ffff:0:0:0', 96], ['64:ff9b::', 96],
+    ['64:ff9b:1::', 48], ['100::', 64], ['2001::', 23], ['2001:db8::', 32],
+    ['2002::', 16], ['3fff::', 20], ['fc00::', 7], ['fe80::', 10],
+    ['fec0::', 10], ['ff00::', 8]
+  ];
+  const isPrivateCalendarHost = (host) => {
+    const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+    if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+    const v4 = calIpv4ToInt(h);
+    if (v4 !== null) {
+      return CAL_PRIVATE_IPV4_CIDRS.some(([base, prefix]) => calIpv4InCidr(v4, base, prefix));
+    }
+    if (h.includes(':')) {
+      const v6 = calIpv6ToBigInt(h);
+      if (v6 === null) return true;
+      if (calIpv6InCidr(v6, '::ffff:0:0', 96)) {
+        const mapped = Number(v6 & 0xffffffffn) >>> 0;
+        return CAL_PRIVATE_IPV4_CIDRS.some(([base, prefix]) => calIpv4InCidr(mapped, base, prefix));
+      }
+      if (CAL_RESERVED_IPV6_CIDRS.some(([base, prefix]) => calIpv6InCidr(v6, base, prefix))) return true;
+      if (!calIpv6InCidr(v6, '2000::', 3)) return true;
+      return false;
+    }
+    return false;
+  };
+  const validateCalendarSubUrl = (raw) => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed || trimmed.length > 2048) return { ok: false, error: '请输入有效的日历订阅地址' };
+    const normalized = trimmed.replace(/^webcal:\/\//i, 'https://');
+    let parsed;
+    try { parsed = new URL(normalized); }
+    catch { return { ok: false, error: '日历订阅地址格式无效，请检查链接是否完整' }; }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return { ok: false, error: '仅支持 https:// 或 webcal:// 日历订阅地址' };
+    }
+    if (!parsed.hostname || isPrivateCalendarHost(parsed.hostname)) {
+      return { ok: false, error: '不允许订阅本地回环或内网地址' };
+    }
+    return { ok: true, url: parsed.href };
+  };
+  const setCalendarSubError = (message) => {
+    const input = $('calendar-sub-url');
+    const errorEl = $('calendar-sub-error');
+    if (message) {
+      input?.setAttribute('aria-invalid', 'true');
+      if (errorEl) { errorEl.textContent = message; errorEl.hidden = false; }
+    } else {
+      input?.removeAttribute('aria-invalid');
+      if (errorEl) { errorEl.textContent = ''; errorEl.hidden = true; }
+    }
+  };
   if ($('calendar-sub-url')) {
     const subUrlInput = $('calendar-sub-url');
-    const isValidSubUrl = (raw) => /^(?:https?|webcal):\/\/\S+/i.test(String(raw || '').trim());
-    subUrlInput.addEventListener('input', () => {
-      subUrlInput.removeAttribute('aria-invalid');
-    });
+    subUrlInput.addEventListener('input', () => setCalendarSubError(''));
     subUrlInput.addEventListener('blur', () => {
       const val = subUrlInput.value.trim();
-      if (val && !isValidSubUrl(val)) subUrlInput.setAttribute('aria-invalid', 'true');
-      else subUrlInput.removeAttribute('aria-invalid');
+      if (!val) { setCalendarSubError(''); return; }
+      const checked = validateCalendarSubUrl(val);
+      setCalendarSubError(checked.ok ? '' : checked.error);
     });
   }
   if ($('calendar-sub-add')) {
     $('calendar-sub-add').onclick = safe(async () => {
       const name = $('calendar-sub-name')?.value || '';
       const url = $('calendar-sub-url')?.value || '';
-      if (!/^(?:https?|webcal):\/\/\S+/i.test(url.trim())) {
-        $('calendar-sub-url')?.setAttribute('aria-invalid', 'true');
+      const checked = validateCalendarSubUrl(url);
+      if (!checked.ok) {
+        setCalendarSubError(checked.error);
         $('calendar-sub-url')?.focus();
-        throw Error('请输入以 https:// 或 webcal:// 开头的订阅地址');
+        return;
       }
       const res = await api.calendarSubsAdd({ name, url });
-      if (!res?.ok) throw Error(res?.error || '添加订阅失败');
-      if ($('calendar-sub-name')) $('calendar-sub-name').value = '';
-      if ($('calendar-sub-url')) {
-        $('calendar-sub-url').value = '';
-        $('calendar-sub-url').removeAttribute('aria-invalid');
+      if (!res?.ok) {
+        setCalendarSubError(res?.error || '添加订阅失败');
+        $('calendar-sub-url')?.focus();
+        return;
       }
+      setCalendarSubError('');
+      if ($('calendar-sub-name')) $('calendar-sub-name').value = '';
+      if ($('calendar-sub-url')) $('calendar-sub-url').value = '';
       renderCalendarSubs(res.subs);
       await loadCalendar();
       notify(res.sync?.ok ? `订阅已添加并同步 ${res.sync.synced} 条日程` : `已保存订阅（${res.sync?.error || '稍后自动重试'}）`);

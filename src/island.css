@@ -112,7 +112,9 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 .file-mark.is-thumb { background:var(--edge-item); }
 .file-thumb { display:block; width:100%; height:100%; object-fit:cover; }
 .file-meta { flex:1; min-width:0; display:flex; flex-direction:column; }
-.file-name { font-size:var(--text-1); font-weight:500; line-height:1.3; color:var(--edge-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.file-name { display:flex; align-items:baseline; min-width:0; max-width:100%; font-size:var(--text-1); font-weight:500; line-height:1.3; color:var(--edge-ink); }
+.file-name-head { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.file-name-tail { flex:0 0 auto; max-width:76%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .file-kind { display:none; }
 .file-card-actions { position:absolute; right:4px; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:2px; opacity:0; transition:opacity var(--dur-fast); }
 .file-card:hover .file-card-actions, .file-card:focus-within .file-card-actions { opacity:1; }
