@@ -34,7 +34,12 @@
 
     <section class="preview-stage" id="preview-stage" tabindex="0">
       <div class="preview-image-wrap" id="preview-image-wrap" hidden>
-        <img id="preview-image" alt="图片放大预览" decoding="async" draggable="false">
+        <div class="preview-image-frame" id="preview-image-frame">
+          <img id="preview-image" alt="图片放大预览" decoding="async" draggable="false">
+          <button type="button" id="preview-pure-close" class="preview-pure-close" title="关闭预览 (Esc / Space)" aria-label="关闭预览" hidden>
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
       </div>
       <div class="preview-text-wrap" id="preview-text-wrap" hidden>
         <pre id="preview-text" class="preview-text"></pre>

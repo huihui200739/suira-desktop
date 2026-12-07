@@ -15,7 +15,7 @@
     <header class="ocr-win-header">
       <div class="ocr-win-brand">
         <span class="ocr-win-dot" aria-hidden="true"></span>
-        <h1>提取文字结果</h1>
+        <h1 id="ocr-win-title">提取文字结果</h1>
         <span class="ocr-win-meta" id="ocr-win-meta">0 行 · 0 字</span>
       </div>
       <div class="ocr-win-controls">
@@ -57,10 +57,20 @@
       <aside class="ocr-win-right" aria-label="文本编辑与操作">
         <div class="ocr-right-head">
           <div class="ocr-right-tabs" id="ocr-right-tabs" hidden>
-            <button type="button" class="ocr-tab is-active" data-tab="source" aria-pressed="true">原文</button>
-            <button type="button" class="ocr-tab" data-tab="translated" aria-pressed="false">译文</button>
+            <button type="button" class="ocr-tab is-active" data-tab="translated" aria-pressed="true">译文</button>
+            <button type="button" class="ocr-tab" data-tab="bilingual" aria-pressed="false">对照</button>
+            <button type="button" class="ocr-tab" data-tab="source" aria-pressed="false">原文</button>
           </div>
           <div class="ocr-right-head-actions">
+            <label class="ocr-lang-wrap" id="ocr-lang-wrap" hidden>
+              <span class="ocr-lang-arrow" aria-hidden="true">译至</span>
+              <select id="ocr-target-lang" class="ocr-lang-select" aria-label="目标语言">
+                <option value="zh">中文</option>
+                <option value="en">英文</option>
+                <option value="ja">日文</option>
+                <option value="ko">韩文</option>
+              </select>
+            </label>
             <button type="button" class="ocr-pill-btn" id="ocr-edit-toggle" aria-pressed="true" title="编辑校对文本">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.86 3.49a2.1 2.1 0 0 1 2.97 2.97L8.5 17.8 4 19l1.2-4.5L16.86 3.49Z"/></svg>
               <span>编辑</span>
@@ -71,22 +81,36 @@
           </div>
         </div>
 
-        <div class="ocr-editor-wrap">
-          <textarea id="ocr-win-editor" class="ocr-win-editor" spellcheck="false" maxlength="200000" placeholder="未识别到文字"></textarea>
+        <div class="ocr-editor-wrap" id="ocr-editor-wrap">
+          <div class="ocr-split-pane" id="ocr-source-pane" hidden>
+            <span class="ocr-pane-label">原文（可校对后重新翻译）</span>
+            <textarea id="ocr-win-source-editor" class="ocr-win-editor is-secondary" spellcheck="false" maxlength="200000" placeholder="识别原文"></textarea>
+          </div>
+          <div class="ocr-split-pane is-main" id="ocr-main-pane">
+            <span class="ocr-pane-label" id="ocr-main-pane-label" hidden>译文</span>
+            <textarea id="ocr-win-editor" class="ocr-win-editor" spellcheck="false" maxlength="200000" placeholder="未识别到文字"></textarea>
+          </div>
         </div>
 
-        <div class="ocr-right-tools">
+        <div class="ocr-right-tools" id="ocr-tools-ocr">
           <button type="button" class="ocr-tool-chip" id="ocr-merge-btn" title="智能合并断行并规范中英文空格">合并换行</button>
           <button type="button" class="ocr-tool-chip" id="ocr-table-btn" title="提取为 Excel 真表格（Shift 复制 Markdown）">提取表格</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-translate-btn" title="翻译全文并原地对照">翻译</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-translate-btn" title="切换到截图翻译并原地对照">翻译</button>
           <button type="button" class="ocr-tool-chip" id="ocr-shelf-btn" title="将当前文本加入任务匣">加入任务匣</button>
+        </div>
+
+        <div class="ocr-right-tools" id="ocr-tools-translate" hidden>
+          <button type="button" class="ocr-tool-chip" id="ocr-retranslate-btn" title="按当前原文与目标语言重新翻译">重新翻译</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-copy-source-btn" title="复制识别原文">复制原文</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-copy-image-btn" title="复制带原地译文的图片到剪贴板">复制译图</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-trans-shelf-btn" title="将当前译文加入任务匣">加入任务匣</button>
         </div>
 
         <footer class="ocr-right-foot">
           <span class="ocr-win-status" id="ocr-win-status" role="status" aria-live="polite"></span>
           <button type="button" class="ocr-copy-all-btn" id="ocr-copy-all">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
-            <span>复制全文</span>
+            <span id="ocr-copy-all-label">复制全文</span>
           </button>
         </footer>
       </aside>

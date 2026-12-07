@@ -512,6 +512,8 @@
     variant = 'default',
     showBar = variant !== 'spotlight',
     showTranslateFab = variant === 'spotlight',
+    fabKind = mode === 'translate' ? 'translate-toggle' : 'live-toggle',
+    overlayEnabled = true,
     busy = false,
     comparing = false,
     onAction = () => {}
@@ -526,17 +528,21 @@
     layerEl.hidden = false;
     layerEl.dataset.mode = mode;
     layerEl.dataset.variant = variant;
+    layerEl.dataset.fabKind = fabKind;
+    layerEl.dataset.overlayEnabled = String(Boolean(overlayEnabled));
     layerEl.classList.toggle('is-comparing', Boolean(comparing));
     layerEl.classList.toggle('is-spotlight', variant === 'spotlight');
 
     const frag = document.createDocumentFragment();
     const isTranslate = mode === 'translate';
+    const showOverlayContent = Boolean(overlayEnabled);
 
-    // Spotlight cutout veil: gently dims non-text background while keeping text blocks crisp & bright
-    if (variant === 'spotlight' && typeof document !== 'undefined') {
+    // Spotlight cutout veil: gently dims non-text background while keeping text blocks crisp & bright.
+    // Hidden completely when the user toggles overlay off (pure original image) or in translate mode.
+    if (variant === 'spotlight' && showOverlayContent && !isTranslate && typeof document !== 'undefined') {
       const svgNS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(svgNS, 'svg');
-      svg.setAttribute('class', 'live-spotlight-svg' + (isTranslate ? ' is-hidden' : ''));
+      svg.setAttribute('class', 'live-spotlight-svg');
       svg.setAttribute('width', String(Math.round(fitRect.w)));
       svg.setAttribute('height', String(Math.round(fitRect.h)));
       svg.setAttribute('viewBox', `0 0 ${Math.round(fitRect.w)} ${Math.round(fitRect.h)}`);
@@ -596,68 +602,82 @@
       frag.append(svg);
     }
 
-    for (let i = 0; i < list.length; i += 1) {
-      const box = list[i];
-      const left = fitRect.x + box.x * fitRect.w;
-      const top = fitRect.y + box.y * fitRect.h;
-      const width = Math.max(18, box.w * fitRect.w);
-      const height = Math.max(14, box.h * fitRect.h);
-      const span = document.createElement('span');
-      span.className = 'live-text-box' + (isTranslate && box.translated ? ' is-translated' : '');
-      span.dataset.index = String(i);
+    if (showOverlayContent) {
+      for (let i = 0; i < list.length; i += 1) {
+        const box = list[i];
+        const left = fitRect.x + box.x * fitRect.w;
+        const top = fitRect.y + box.y * fitRect.h;
+        const width = Math.max(18, box.w * fitRect.w);
+        const height = Math.max(14, box.h * fitRect.h);
+        const span = document.createElement('span');
+        span.className = 'live-text-box' + (isTranslate && box.translated ? ' is-translated' : '');
+        span.dataset.index = String(i);
 
-      if (isTranslate && box.translated) {
-        const layout = computeTranslatedPatchLayout(box, fitRect);
-        span.style.left = `${layout.patchX}px`;
-        span.style.top = `${layout.patchY}px`;
-        span.style.width = `${layout.patchW}px`;
-        span.style.height = `${layout.patchH}px`;
-        span.style.fontSize = `${layout.fontSize}px`;
-        span.style.lineHeight = `${layout.lineHeight}px`;
-        span.style.whiteSpace = 'pre';
-        if (box.colors) {
-          span.style.setProperty('--live-bg', box.colors.bgCss);
-          span.style.setProperty('--live-ink', box.colors.inkCss);
-          span.style.setProperty('--live-border', box.colors.borderCss);
+        if (isTranslate && box.translated) {
+          const layout = computeTranslatedPatchLayout(box, fitRect);
+          span.style.left = `${layout.patchX}px`;
+          span.style.top = `${layout.patchY}px`;
+          span.style.width = `${layout.patchW}px`;
+          span.style.height = `${layout.patchH}px`;
+          span.style.fontSize = `${layout.fontSize}px`;
+          span.style.lineHeight = `${layout.lineHeight}px`;
+          span.style.whiteSpace = 'pre';
+          if (box.colors) {
+            span.style.setProperty('--live-bg', box.colors.bgCss);
+            span.style.setProperty('--live-ink', box.colors.inkCss);
+            span.style.setProperty('--live-border', box.colors.borderCss);
+          }
+          span.textContent = layout.lines.join('\n');
+          span.title = `原文：${box.text}`;
+        } else {
+          const fontSize = clamp(Math.round(height * 0.76), 10, 30);
+          span.style.left = `${left}px`;
+          span.style.top = `${top}px`;
+          span.style.width = `${width}px`;
+          span.style.height = `${height}px`;
+          span.style.fontSize = `${fontSize}px`;
+          span.style.lineHeight = `${height}px`;
+          span.textContent = box.text;
+          span.title = '可直接划选复制';
         }
-        span.textContent = layout.lines.join('\n');
-        span.title = `原文：${box.text}`;
-      } else {
-        const fontSize = clamp(Math.round(height * 0.76), 10, 30);
-        span.style.left = `${left}px`;
-        span.style.top = `${top}px`;
-        span.style.width = `${width}px`;
-        span.style.height = `${height}px`;
-        span.style.fontSize = `${fontSize}px`;
-        span.style.lineHeight = `${height}px`;
-        span.textContent = box.text;
-        span.title = '可直接划选复制';
+        frag.append(span);
       }
-      frag.append(span);
     }
 
-    // Bottom-right circular blue translate toggle FAB inside selection (click to translate, click again to restore original)
+    // Bottom-right circular FAB inside selection:
+    // - In OCR mode (fabKind === 'live-toggle'): toggles text-selection spotlight ON/OFF (pure original image when OFF).
+    // - In Translation mode (fabKind === 'translate-toggle'): toggles in-place translated overlay ON/OFF (pure original image when OFF).
     if (showTranslateFab && typeof document !== 'undefined') {
       const fab = document.createElement('button');
       fab.type = 'button';
-      fab.className = 'live-translate-fab' + (isTranslate ? ' is-active' : '') + (busy ? ' is-busy' : '');
-      fab.dataset.liveAction = 'toggle-translate';
-      fab.setAttribute('aria-pressed', String(isTranslate));
-      fab.setAttribute('aria-label', isTranslate ? '切回原图' : '原地翻译');
-      fab.title = isTranslate ? '切回原图（再点重新翻译）' : '原地翻译（再点切回原图）';
+      const isTranslateFab = fabKind === 'translate-toggle';
+      const isOn = isTranslateFab ? (isTranslate && showOverlayContent) : showOverlayContent;
+      const actionId = isTranslateFab ? 'toggle-translate' : 'toggle-live-overlay';
+      fab.className = 'live-translate-fab'
+        + (isOn ? ' is-active' : ' is-inactive')
+        + (busy ? ' is-busy' : '');
+      fab.dataset.liveAction = actionId;
+      fab.setAttribute('aria-pressed', String(isOn));
+      if (isTranslateFab) {
+        fab.setAttribute('aria-label', isOn ? '隐藏译文，查看原图' : '显示原地译文');
+        fab.title = isOn ? '点击切回原图（隐藏译文覆盖）' : '点击显示原地译文';
+      } else {
+        fab.setAttribute('aria-label', isOn ? '关闭文字圈选，查看原图' : '开启文字圈选，提取文字');
+        fab.title = isOn ? '点击关闭文字圈选（查看原图）' : '点击开启文字圈选（提取文字）';
+      }
       const fabSize = 34;
       const fabPad = fitRect.w < 120 || fitRect.h < 90 ? 6 : 12;
       const fabX = Math.max(fitRect.x + 4, Math.round(fitRect.x + fitRect.w - fabSize - fabPad));
       const fabY = Math.max(fitRect.y + 4, Math.round(fitRect.y + fitRect.h - fabSize - fabPad));
       fab.style.left = `${fabX}px`;
       fab.style.top = `${fabY}px`;
-      fab.innerHTML = isTranslate
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.4"/><path d="m20.5 15.5-4.8-4.8-6.2 6.2"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8m8 0h2.5A1.5 1.5 0 0 1 20 5.5V8m0 8v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M7.5 9.5h6M10.5 8v1.5m-1.8 0c.5 2.1 2 3.8 4 4.8m-1-4.8c-.6 2.3-2.1 4-4.2 5m5.8 2 2.2-5.5 2.2 5.5m-3.6-1.8h2.8"/></svg>';
+      fab.innerHTML = isTranslateFab
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h9M8.5 4.5v2m-2.3 0c.7 2.8 2.5 5 5.1 6.4M11.3 6.5c-.8 3-2.8 5.2-5.6 6.6M13 19.5l3.2-8.5 3.3 8.5m-5.3-2.8h4.1"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8m8 0h2.5A1.5 1.5 0 0 1 20 5.5V8m0 8v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12.5h6M8 15.5h4.5"/></svg>';
       fab.addEventListener('pointerdown', (e) => e.stopPropagation());
       fab.addEventListener('click', (e) => {
         e.stopPropagation();
-        onAction('toggle-translate');
+        onAction(actionId);
       });
       frag.append(fab);
     }

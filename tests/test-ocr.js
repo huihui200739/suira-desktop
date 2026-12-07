@@ -91,9 +91,10 @@ t('ENGINE_VERSION 标明引擎与语言包版本', () => {
   assert.match(ENGINE_VERSION, /tesseract\.js@\d/);
   assert.match(ENGINE_VERSION, /tessdata/);
 });
-t('postProcessOcrText 清洗全角小数点、序号与中英间距', () => {
+t('postProcessOcrText 清洗全角小数点、序号、引号空格与中英间距', () => {
   assert.strictEqual(postProcessOcrText('2 ． 用 Astra 6 ． 2 的 MAX 模 式 （ 没 错 ）'), '2. 用 Astra 6.2 的 MAX 模式（没错）');
   assert.strictEqual(postProcessOcrText('Dan McAteer · 9 小 时'), 'Dan McAteer · 9小时');
+  assert.strictEqual(postProcessOcrText('真正 " 赚到钱 " 的 ，我没看到'), '真正"赚到钱"的，我没看到');
 });
 t('postProcessOcrText 不把跨行编号或括号合并到上一行', () => {
   assert.strictEqual(postProcessOcrText('6\n． 2'), '6\n． 2');
@@ -357,14 +358,15 @@ async function idleTests() {
     assert.strictEqual(fallbackRes.text, 'fallback ok');
   });
 
-  // 双语 chi_sim+eng：即使只装中文的 WinRT 能返回非空文本，文件和缓冲两条入口都必须走双语 Tesseract
+  // 双语 chi_sim+eng：Windows WinRT 中文引擎原生识别中英混排（小字如 Eddy 显著优于 Tesseract 4），
+  // 若 WinRT 缺少中文语言包或失败再自动降级离线双语 Tesseract；非中/日/韩+英的多语组合（如 jpn+kor）仍直接走 Tesseract。
   const bilingualService = new OcrService({ langPath: langDir, cachePath: cacheDir });
   let winCalledForBilingual = 0;
   let tessCallsForBilingual = 0;
   bilingualService.winOcr = {
     unavailable: false,
-    async recognizeFile() { winCalledForBilingual++; return { text: '仅中文部分结果', langs: 'zh-Hans-CN' }; },
-    async recognizeBuffer() { winCalledForBilingual++; return { text: '仅中文部分结果', langs: 'zh-Hans-CN' }; },
+    async recognizeFile(_p, langs) { winCalledForBilingual++; return { text: `WinRT中英结果 Eddy (${langs})`, langs: 'zh-Hans-CN', boxes: [] }; },
+    async recognizeBuffer(_b, langs) { winCalledForBilingual++; return { text: `WinRT中英结果 Eddy (${langs})`, langs: 'zh-Hans-CN', boxes: [] }; },
     kill() {}
   };
   bilingualService.worker = {
@@ -378,12 +380,41 @@ async function idleTests() {
   const validPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
   const biFileRes = await bilingualService.recognizeFile(fakeScript, 'chi_sim+eng');
   const biBufRes = await bilingualService.recognizeBuffer(validPng, 'chi_sim+eng');
-  t('双语请求（chi_sim+eng）不接受单语言 WinRT 非空结果，文件与截图缓冲均走离线双语 Tesseract', () => {
-    assert.strictEqual(winCalledForBilingual, 0);
-    assert.strictEqual(tessCallsForBilingual, 2);
-    assert.strictEqual(biFileRes.text, '双语 Tesseract 结果 Hello');
-    assert.strictEqual(biBufRes.text, '双语 Tesseract 结果 Hello');
+  t('中英混排请求（chi_sim+eng）优先走 Windows WinRT 识别小字与中英混排', () => {
+    assert.strictEqual(winCalledForBilingual, 2);
+    assert.strictEqual(tessCallsForBilingual, 0);
+    assert.strictEqual(biFileRes.text, 'WinRT中英结果 Eddy (chi_sim+eng)');
+    assert.strictEqual(biBufRes.text, 'WinRT中英结果 Eddy (chi_sim+eng)');
   });
+
+  // WinRT 不可用或缺少对应语言包时，chi_sim+eng 自动降级离线双语 Tesseract；非 CJK+eng 多语组合直接走 Tesseract
+  const biFallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  let biFallbackWinCalls = 0;
+  let biFallbackTessCalls = 0;
+  biFallbackService.winOcr = {
+    unavailable: false,
+    async recognizeBuffer(_b, langs) {
+      biFallbackWinCalls++;
+      throw new Error('language-unavailable:' + langs);
+    },
+    kill() {}
+  };
+  biFallbackService.worker = {
+    async recognize() {
+      biFallbackTessCalls++;
+      return { data: { text: '降级 Tesseract 双语 Hello', confidence: 90, blocks: [] } };
+    },
+    async terminate() {}
+  };
+  biFallbackService.workerLangs = 'chi_sim+eng';
+  const biFallbackRes = await biFallbackService.recognizeBuffer(validPng, 'chi_sim+eng');
+  assert.strictEqual(biFallbackService.canUseWinOcr('jpn+kor'), false);
+  t('chi_sim+eng 在 WinRT 缺失语言包时无缝降级双语 Tesseract，非 CJK+eng 多语组合不走 WinRT', () => {
+    assert.strictEqual(biFallbackWinCalls, 1);
+    assert.strictEqual(biFallbackTessCalls, 1);
+    assert.strictEqual(biFallbackRes.text, '降级 Tesseract 双语 Hello');
+  });
+  await biFallbackService.terminate();
 
   const { findSensitiveBoxes } = require('../lib/privacy-redact');
   const makeTestPng = (w, h) => {
@@ -415,7 +446,7 @@ async function idleTests() {
   const filePngPath = path.join(tmp, 'redact-file-distinct.png');
   fs.writeFileSync(filePngPath, filePng);
   let redactRecognizeCalls = 0;
-  const redactService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  const redactService = new OcrService({ langPath: langDir, cachePath: cacheDir, useWinOcr: false });
   redactService.worker = {
     async recognize(input) {
       redactRecognizeCalls += 1;
@@ -519,7 +550,7 @@ async function idleTests() {
 
   // 回归：词坐标分支必须保留全角句点归一化并同步映射坐标（如 192．168．10．10）
   const ipv4Png = makeTestPng(600, 100);
-  const ipv4Service = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  const ipv4Service = new OcrService({ langPath: langDir, cachePath: cacheDir, useWinOcr: false });
   ipv4Service.worker = {
     async recognize() {
       return {

@@ -250,7 +250,9 @@ function httpRequest(url) {
     const {
       INPUT_MOUSE,
       MOUSEEVENTF_WHEEL,
+      WM_MOUSEWHEEL,
       buildWheelInputBuffer,
+      sendWheelPulse,
       AutoWheelScroller
     } = require('../lib/wheel-scroller');
 
@@ -260,6 +262,70 @@ function httpRequest(url) {
     assert.equal(buffer.readUInt32LE(0), INPUT_MOUSE);
     assert.equal(buffer.readInt32LE(16), -240);
     assert.equal(buffer.readUInt32LE(20), MOUSEEVENTF_WHEEL);
+
+    // 验证 sendWheelPulse 默认走不抢鼠标的 WM_MOUSEWHEEL，绝不调用 SetCursorPos；
+    // 若命中其他无关进程窗口则拒绝并回退到已捕获 targetHwnd；光标在选区外不误发 SendInput
+    const postedMsgs = [];
+    let sendInputCalls = 0;
+    const wheelOk = sendWheelPulse({
+      x: 500,
+      y: 400,
+      wheelDelta: -240,
+      targetHwnd: '12345',
+      targetPid: 4242,
+      captureRect: { x: 100, y: 100, width: 800, height: 600 },
+      native: {
+        windowFromPoint: () => 98765n,
+        getWindowPid: (_h, buf) => { buf.writeUInt32LE(4242, 0); return 1; },
+        postMessage: (hwnd, msg, wp, lp) => { postedMsgs.push({ hwnd, msg, wp, lp }); return 1; },
+        getCursorPos: (pt) => { pt.x = 10; pt.y = 10; return 1; },
+        sendInput: () => { sendInputCalls += 1; return 1; }
+      }
+    });
+    assert.equal(wheelOk, true);
+    assert.equal(postedMsgs.length, 1);
+    assert.equal(postedMsgs[0].hwnd, 98765n);
+    assert.equal(postedMsgs[0].msg, WM_MOUSEWHEEL);
+    assert.equal(sendInputCalls, 0);
+
+    // 命中非目标进程覆盖窗口时，应拒绝误滚并安全回退到已锁定的 targetHwnd（且回退句柄本身也校验 PID）
+    const fallbackMsgs = [];
+    const fallbackOk = sendWheelPulse({
+      x: 500,
+      y: 400,
+      wheelDelta: -240,
+      targetHwnd: '12345',
+      targetPid: 4242,
+      captureRect: { x: 100, y: 100, width: 800, height: 600 },
+      native: {
+        windowFromPoint: () => 77777n,
+        getWindowPid: (h, buf) => { buf.writeUInt32LE(h === 12345n ? 4242 : 9999, 0); return 1; },
+        isWindow: () => 1,
+        postMessage: (hwnd, msg) => { fallbackMsgs.push({ hwnd, msg }); return 1; }
+      }
+    });
+    assert.equal(fallbackOk, true);
+    assert.equal(fallbackMsgs.length, 1);
+    assert.equal(fallbackMsgs[0].hwnd, 12345n);
+
+    // 若回退句柄已被系统复用给其他进程（PID 不符），则绝不发送滚轮消息
+    const recycledMsgs = [];
+    const recycledOk = sendWheelPulse({
+      x: 500,
+      y: 400,
+      wheelDelta: -240,
+      targetHwnd: '12345',
+      targetPid: 4242,
+      captureRect: { x: 100, y: 100, width: 800, height: 600 },
+      native: {
+        windowFromPoint: () => 77777n,
+        getWindowPid: (_h, buf) => { buf.writeUInt32LE(9999, 0); return 1; },
+        isWindow: () => 1,
+        postMessage: (hwnd, msg) => { recycledMsgs.push({ hwnd, msg }); return 1; }
+      }
+    });
+    assert.equal(recycledOk, false);
+    assert.equal(recycledMsgs.length, 0);
 
     // 2 advancing frames followed by 4 stalled frames -> auto-done with reason 'bottom'
     let pulseCalls = 0;

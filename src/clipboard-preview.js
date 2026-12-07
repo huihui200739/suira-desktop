@@ -223,11 +223,17 @@
     }
   }
 
+  function syncPureCloseBtn() {
+    const btn = $('preview-pure-close');
+    if (btn) btn.hidden = !isPureImage();
+  }
+
   function renderEmpty(message = '该记录已不存在或无可预览内容') {
     current = null;
     imgZoom = 0;
     resetPureResizeState();
     $('preview-shell')?.classList.remove('is-pure-image');
+    syncPureCloseBtn();
     $('preview-kind').textContent = '记录';
     $('preview-kind').dataset.kind = 'text';
     $('preview-title').textContent = '暂无预览';
@@ -334,6 +340,7 @@
           } else {
             resetPureResizeState();
             $('preview-shell')?.classList.remove('is-pure-image');
+            syncPureCloseBtn();
             imgWrapEl.hidden = true;
             $('preview-empty').textContent = '原图片无法读取或已被移动';
             $('preview-empty').hidden = false;
@@ -376,6 +383,7 @@
     $('act-edit').hidden = kind !== 'image';
     $('act-pin').hidden = !(kind === 'image' || kind === 'text');
     $('act-save').hidden = kind !== 'image';
+    syncPureCloseBtn();
     $('preview-hint').textContent = kind === 'image'
       ? '滚轮或 +/- 放大查看 · 点击比例切换 1:1 / 适应 · ←/→ 切换 · Space / Esc 关闭'
       : 'Ctrl+滚轮或 +/- 调整字号 · 可直接选中文字复制 · ←/→ 切换 · Space / Esc 关闭';
@@ -407,6 +415,15 @@
   $('preview-zoom-out').onclick = () => stepZoom(-1);
   $('preview-zoom-reset').onclick = resetZoom;
   $('preview-close').onclick = () => api?.close();
+  const pureCloseBtn = $('preview-pure-close');
+  if (pureCloseBtn) {
+    pureCloseBtn.addEventListener('pointerdown', event => event.stopPropagation());
+    pureCloseBtn.addEventListener('dblclick', event => event.stopPropagation());
+    pureCloseBtn.onclick = event => {
+      event.stopPropagation();
+      api?.close();
+    };
+  }
 
   $('act-copy').onclick = async () => {
     if (!current?.item) return;
@@ -460,8 +477,9 @@
     }
   });
   imgWrap.addEventListener('pointerdown', event => {
-    if (!isPureImage() || event.button !== 0) return;
+    if (!isPureImage() || event.button !== 0 || event.target?.closest?.('#preview-pure-close')) return;
     suppressClickClose = false;
+    const native = Boolean(api?.startDrag?.());
     drag = {
       sx: event.screenX,
       sy: event.screenY,
@@ -469,11 +487,12 @@
       y: window.screenY,
       pointer: event.pointerId,
       moved: false,
+      native,
       captured: false
     };
   });
   window.addEventListener('pointermove', event => {
-    if (!drag || event.pointerId !== drag.pointer) return;
+    if (!drag || event.pointerId !== drag.pointer || drag.native) return;
     if (!drag.moved && Math.hypot(event.screenX - drag.sx, event.screenY - drag.sy) < 3) return;
     if (!drag.moved) {
       drag.moved = true;
@@ -484,12 +503,7 @@
     }
     imgWrap.classList.add('is-dragging');
     movePoint = { x: Math.round(drag.x + event.screenX - drag.sx), y: Math.round(drag.y + event.screenY - drag.sy) };
-    if (!moveFrame) {
-      moveFrame = requestAnimationFrame(() => {
-        moveFrame = 0;
-        if (movePoint) api?.move?.(movePoint);
-      });
-    }
+    api?.move?.(movePoint);
   });
   const endDrag = (event = null) => {
     if (!drag) return;
@@ -499,18 +513,31 @@
       moveFrame = 0;
       if (movePoint) api?.move?.(movePoint);
     }
-    if (drag.moved) {
-      suppressClickClose = true;
-      setTimeout(() => { suppressClickClose = false; }, 0);
-    }
+    const wasNative = drag.native;
+    let moved = drag.moved;
     const pid = drag.pointer;
     const captured = drag.captured;
     drag = movePoint = null;
+    if (wasNative && api?.endDrag?.()) moved = true;
+    if (moved) {
+      suppressClickClose = true;
+      setTimeout(() => { suppressClickClose = false; }, 0);
+    }
     imgWrap.classList.remove('is-dragging');
     if (captured && pid !== undefined && imgWrap.hasPointerCapture?.(pid)) {
       try { imgWrap.releasePointerCapture(pid); } catch {}
     }
   };
+  api?.onDragMoved?.(() => {
+    if (!drag) return;
+    drag.moved = true;
+    imgWrap.classList.add('is-dragging');
+  });
+  api?.onDragEnded?.((moved) => {
+    if (!drag || !drag.native) return;
+    if (moved) drag.moved = true;
+    endDrag();
+  });
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
   window.addEventListener('resize', syncPureImageBox);

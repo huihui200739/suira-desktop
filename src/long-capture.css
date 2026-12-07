@@ -3,8 +3,8 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:var(--font-ui);color:var(--ink);user-select:none;-webkit-user-select:none}
 .hud{height:100%;padding:13px 15px;display:flex;flex-direction:column;justify-content:center;gap:9px;overflow:hidden;
   border:1px solid var(--floating-edge);border-radius:var(--radius-card);
-  background:linear-gradient(150deg,var(--floating-light,transparent),transparent 60%),color-mix(in srgb,var(--paper-raised) 88%,transparent);
-  box-shadow:var(--long-capture-hud-shadow);
+  background:linear-gradient(150deg,var(--floating-light,transparent),transparent 60%),color-mix(in srgb,var(--paper-raised) 92%,transparent);
+  box-shadow:inset 0 1px 0 var(--floating-edge);
   backdrop-filter:blur(14px) saturate(150%)}
 .hud-row{display:flex;align-items:center;gap:12px}
 .hud-status{display:flex;align-items:center;gap:8px;min-width:0;flex:1}

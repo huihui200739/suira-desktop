@@ -984,6 +984,16 @@ button { color: inherit; }
   background: var(--live-fab-active-bg);
   box-shadow: var(--live-fab-active-shadow);
 }
+.overlay-live-layer .live-translate-fab.is-inactive {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--ink-soft);
+  border-color: var(--floating-edge);
+  box-shadow: var(--shadow-lift);
+}
+.overlay-live-layer .live-translate-fab.is-inactive:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
 .overlay-live-layer .live-translate-fab.is-busy {
   opacity: 0.72;
   pointer-events: none;
@@ -1062,6 +1072,32 @@ button { color: inherit; }
 .ocr-dock-btn.is-active { background: var(--accent-3); color: var(--accent-11); }
 .ocr-dock-btn.is-cancel { color: var(--overlay-tool-button-cancel-ink); }
 .ocr-dock-btn.is-confirm { color: var(--accent-11); }
+.ocr-dock-btn[hidden] { display: none; }
+.ocr-dock-lang-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-inner);
+  border: 0.5px solid var(--line);
+  background: var(--control-field);
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.ocr-dock-lang-wrap[hidden] { display: none; }
+.ocr-dock-lang {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12px/1 var(--font-ui);
+  cursor: pointer;
+  outline: none;
+}
+.ocr-dock-lang option {
+  background: var(--paper-raised);
+  color: var(--ink);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .tool-tooltip, .action-toast, .tool-button, .handle, .snap-preview, .tool-options, .beautify-popover, .option-pill, .beautify-swatch, .ocr-live-dock, .live-translate-fab, .live-spotlight-svg { transition: none !important; }

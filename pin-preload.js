@@ -18,6 +18,18 @@ contextBridge.exposeInMainWorld('pinApi', {
   readClipboardImage: () => ipcRenderer.invoke('pin:clipboard-image'),
   toggleTop: () => ipcRenderer.invoke('pin:top'),
   move: point => ipcRenderer.send('pin:move', point),
+  startDrag: () => ipcRenderer.sendSync('pin:drag-start'),
+  endDrag: () => ipcRenderer.sendSync('pin:drag-end'),
+  onDragMoved: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('pin:drag-moved', handler);
+    return () => ipcRenderer.removeListener('pin:drag-moved', handler);
+  },
+  onDragEnded: (callback) => {
+    const handler = (_event, moved) => callback(Boolean(moved));
+    ipcRenderer.on('pin:drag-ended', handler);
+    return () => ipcRenderer.removeListener('pin:drag-ended', handler);
+  },
   resize: (width, height) => ipcRenderer.send('pin:resize', { width, height }),
   setOpacity: (value) => ipcRenderer.send('pin:opacity', value),
   collapse: (collapsed) => ipcRenderer.send('pin:collapse', Boolean(collapsed)),

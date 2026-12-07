@@ -12,7 +12,7 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
   border: 1px solid var(--line-strong); border-radius: 14px;
   background: var(--paper-raised); color: var(--ink);
-  box-shadow: var(--shadow-float); overflow: hidden;
+  box-shadow: none; overflow: hidden;
 }
 
 .preview-head {
@@ -75,9 +75,18 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
 }
 .preview-image-wrap.is-zoomed { cursor: grab; place-items: start; }
 .preview-image-wrap.is-dragging { cursor: grabbing; }
+.preview-image-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  line-height: 0;
+}
 #preview-image {
   display: block; max-width: 100%; max-height: 100%; width: auto; height: auto;
-  border-radius: 8px; box-shadow: var(--shadow-lift);
+  border-radius: 8px; box-shadow: none; border: 1px solid var(--line);
   object-fit: contain;
 }
 .preview-image-wrap.is-zoomed #preview-image { max-width: none; max-height: none; margin: auto; }
@@ -174,9 +183,45 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   min-height: 0;
   object-fit: contain;
   border-radius: 10px;
-  box-shadow: var(--shadow-float);
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
   user-select: none;
   -webkit-user-drag: none;
+}
+.preview-pure-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 10;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--paper-raised) 28%, transparent);
+  background: color-mix(in srgb, var(--ink) 64%, transparent);
+  color: var(--paper-raised);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease-out), transform var(--dur-quick) var(--ease-out);
+}
+.preview-pure-close svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.1;
+}
+.preview-pure-close:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger, var(--on-accent));
+  transform: scale(1.06);
+}
+.preview-pure-close:active {
+  transform: scale(0.94);
+}
+.preview-pure-close:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
 }
 .preview-pure-toast {
   position: absolute;

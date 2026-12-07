@@ -4,18 +4,29 @@
   const $ = (sel) => document.querySelector(sel);
   const api = window.suira?.ocrWindow;
 
+  const titleEl = $('#ocr-win-title');
   const imgEl = $('#ocr-win-img');
   const canvasWrap = $('#ocr-win-canvas-wrap');
   const viewportEl = $('#ocr-win-viewport');
   const liveLayerEl = $('#ocr-win-live');
   const editorEl = $('#ocr-win-editor');
+  const sourceEditorEl = $('#ocr-win-source-editor');
+  const sourcePaneEl = $('#ocr-source-pane');
+  const mainPaneLabelEl = $('#ocr-main-pane-label');
   const metaEl = $('#ocr-win-meta');
   const statusEl = $('#ocr-win-status');
   const zoomReadoutEl = $('#ocr-zoom-reset');
   const editToggleBtn = $('#ocr-edit-toggle');
   const pinToggleBtn = $('#ocr-pin-toggle');
   const tabsEl = $('#ocr-right-tabs');
+  const langWrapEl = $('#ocr-lang-wrap');
+  const targetLangEl = $('#ocr-target-lang');
+  const toolsOcrEl = $('#ocr-tools-ocr');
+  const toolsTranslateEl = $('#ocr-tools-translate');
   const translateBtn = $('#ocr-translate-btn');
+  const retranslateBtn = $('#ocr-retranslate-btn');
+  const copyImageBtn = $('#ocr-copy-image-btn');
+  const copyAllLabelEl = $('#ocr-copy-all-label');
 
   const state = {
     seq: 0,
@@ -27,8 +38,11 @@
     zoom: 1,
     fitZoom: 1,
     boxes: [],
-    mode: 'live',
-    activeTab: 'source',
+    workspace: 'ocr', // 'ocr' | 'translate'
+    mode: 'live', // 'live' | 'translate'
+    overlayVisible: true,
+    activeTab: 'source', // 'source' | 'translated' | 'bilingual'
+    targetLang: 'zh',
     sourceText: '',
     translatedText: '',
     editable: true,
@@ -50,30 +64,85 @@
     }
   }
 
-  function currentText() {
-    return editorEl ? editorEl.value : '';
+  function currentPrimaryText() {
+    if (state.workspace === 'translate') {
+      if (state.activeTab === 'source') return state.sourceText;
+      return state.translatedText;
+    }
+    return editorEl ? editorEl.value : state.sourceText;
   }
 
   function updateMeta() {
-    const val = currentText();
+    const val = currentPrimaryText();
     const lines = val ? val.split(/\r?\n/).filter((l) => l.trim()).length : 0;
     const chars = val.replace(/\s+/g, '').length;
     if (metaEl) metaEl.textContent = `${lines} 行 · ${chars} 字`;
   }
 
-  function syncTabs() {
-    const hasTrans = Boolean(state.translatedText.trim() || state.boxes.some((b) => b.translated));
-    if (tabsEl) tabsEl.hidden = !hasTrans;
-    tabsEl?.querySelectorAll('.ocr-tab').forEach((btn) => {
-      const active = btn.dataset.tab === state.activeTab;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
+  function syncWorkspaceChrome() {
+    const isTranslateWorkspace = state.workspace === 'translate';
+    if (titleEl) titleEl.textContent = isTranslateWorkspace ? '截图翻译结果' : '提取文字结果';
+    document.title = isTranslateWorkspace ? '随序 · 截图翻译结果' : '随序 · 提取文字结果';
+    if (tabsEl) tabsEl.hidden = !isTranslateWorkspace;
+    if (langWrapEl) langWrapEl.hidden = !isTranslateWorkspace;
+    if (editToggleBtn) editToggleBtn.hidden = isTranslateWorkspace;
+    if (toolsOcrEl) toolsOcrEl.hidden = isTranslateWorkspace;
+    if (toolsTranslateEl) toolsTranslateEl.hidden = !isTranslateWorkspace;
+    if (targetLangEl && targetLangEl.value !== state.targetLang) {
+      targetLangEl.value = state.targetLang;
+    }
+    if (copyImageBtn) {
+      copyImageBtn.disabled = !state.dataUrl || !state.boxes.some((b) => b.translated);
+    }
+    if (copyAllLabelEl) {
+      if (!isTranslateWorkspace) copyAllLabelEl.textContent = '复制全文';
+      else if (state.activeTab === 'source') copyAllLabelEl.textContent = '复制原文';
+      else copyAllLabelEl.textContent = '复制译文';
+    }
+  }
+
+  function syncEditorViews() {
+    const isTranslateWorkspace = state.workspace === 'translate';
+    if (tabsEl) {
+      tabsEl.querySelectorAll('.ocr-tab').forEach((btn) => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    }
+    if (isTranslateWorkspace && state.activeTab === 'bilingual') {
+      if (sourcePaneEl) sourcePaneEl.hidden = false;
+      if (mainPaneLabelEl) mainPaneLabelEl.hidden = false;
+      if (sourceEditorEl) {
+        sourceEditorEl.value = state.sourceText;
+        sourceEditorEl.readOnly = false;
+      }
+      if (editorEl) {
+        editorEl.value = state.translatedText;
+        editorEl.placeholder = state.translating ? '正在翻译…' : '等待译文';
+        editorEl.readOnly = false;
+      }
+    } else {
+      if (sourcePaneEl) sourcePaneEl.hidden = true;
+      if (mainPaneLabelEl) mainPaneLabelEl.hidden = true;
+      if (editorEl) {
+        const showTranslated = isTranslateWorkspace && state.activeTab === 'translated';
+        editorEl.value = showTranslated ? state.translatedText : state.sourceText;
+        editorEl.placeholder = showTranslated
+          ? (state.translating ? '正在翻译…' : '暂无译文')
+          : '未识别到文字';
+        editorEl.readOnly = isTranslateWorkspace ? false : !state.editable;
+      }
+    }
+    syncWorkspaceChrome();
+    updateMeta();
   }
 
   function syncEditState() {
     if (!editorEl || !editToggleBtn) return;
-    editorEl.readOnly = !state.editable;
+    if (state.workspace !== 'translate') {
+      editorEl.readOnly = !state.editable;
+    }
     editToggleBtn.classList.toggle('is-active', state.editable);
     editToggleBtn.setAttribute('aria-pressed', String(state.editable));
   }
@@ -95,14 +164,17 @@
     }
     const w = Math.max(1, Math.round(state.naturalW * state.zoom));
     const h = Math.max(1, Math.round(state.naturalH * state.zoom));
+    const isTranslateWorkspace = state.workspace === 'translate';
     window.SuiraLiveText.renderLiveLayerDom({
       layerEl: liveLayerEl,
       boxes: state.boxes,
       fitRect: { x: 0, y: 0, w, h },
-      mode: state.mode,
+      mode: isTranslateWorkspace ? 'translate' : 'live',
       variant: 'spotlight',
       showBar: false,
       showTranslateFab: true,
+      fabKind: isTranslateWorkspace ? 'translate-toggle' : 'live-toggle',
+      overlayEnabled: state.overlayVisible,
       busy: state.translating,
       onAction: handleLiveAction
     });
@@ -130,44 +202,46 @@
     applyZoom(state.fitZoom);
   }
 
-  async function runTranslateToggle() {
-    if (state.translating) return;
-    if (state.mode === 'translate') {
-      state.mode = 'live';
-      if (state.activeTab === 'translated') {
-        state.activeTab = 'source';
-        editorEl.value = state.sourceText;
-      }
-      syncTabs();
-      updateMeta();
-      renderLiveOverlay();
-      setStatus('已切回原图与原文');
-      return;
-    }
+  function setTranslateBusy(busy) {
+    state.translating = busy;
+    if (translateBtn) translateBtn.disabled = busy;
+    if (retranslateBtn) retranslateBtn.disabled = busy;
+    if (targetLangEl) targetLangEl.disabled = busy;
+    renderLiveOverlay();
+  }
 
+  async function executeTranslate({ force = false, targetLang = '' } = {}) {
+    if (state.translating && !force) return false;
     const reqSeq = state.seq;
     const opRev = ++state.translateOpRev;
-    const needBoxes = state.boxes.length > 0 && state.boxes.some((b) => !b.translated);
-    const needPlain = !state.boxes.length && !state.translatedText.trim();
+    const reqEditRev = state.editRev;
+    const chosenTarget = targetLang || state.targetLang || window.SuiraTranslateLanguage.defaultTarget(state.sourceText);
+    state.targetLang = chosenTarget;
+
+    const sourceEdited = state.boxes.length > 0 && state.sourceText.trim() !== state.boxes.map((b) => b.text).join('\n').trim();
+    const useBoxes = state.boxes.length > 0 && !sourceEdited && Boolean(window.SuiraLiveText);
+    const needBoxes = useBoxes && (force || state.boxes.some((b) => !b.translated));
+    const needPlain = !useBoxes && (force || !state.translatedText.trim());
 
     if (needBoxes || needPlain) {
-      state.translating = true;
-      if (translateBtn) translateBtn.disabled = true;
-      renderLiveOverlay();
+      setTranslateBusy(true);
       setStatus('正在翻译…');
       try {
         const status = await window.suira?.translate?.status?.();
-        if (reqSeq !== state.seq || opRev !== state.translateOpRev) return;
+        if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
         if (!status?.configured) {
           setStatus('请先在设置中配置翻译服务', 'error');
-          return;
+          return false;
         }
-        if (state.boxes.length && window.SuiraLiveText) {
+        if (useBoxes) {
           const packed = window.SuiraLiveText.packTranslationLines(state.boxes);
-          const target = window.SuiraTranslateLanguage.defaultTarget(state.boxes.map((b) => b.text).join('\n'));
-          const res = await window.suira.translate.run({ text: packed, source: 'auto', target });
-          if (reqSeq !== state.seq || opRev !== state.translateOpRev) return;
+          const res = await window.suira.translate.run({ text: packed, source: 'auto', target: chosenTarget });
+          if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
           if (!res?.ok) throw new Error(res?.error || '翻译失败');
+          if (state.editRev !== reqEditRev) {
+            setStatus('翻译期间检测到手动修改，已保留当前编辑内容');
+            return false;
+          }
           const unpacked = window.SuiraLiveText.unpackTranslationLines(
             typeof res.rawText === 'string' ? res.rawText : res.text,
             state.boxes
@@ -176,43 +250,69 @@
           state.translatedText = state.boxes.map((b) => b.translated || b.text).join('\n');
         } else {
           const text = state.sourceText.trim();
-          if (!text) { setStatus('没有可翻译的文字', 'error'); return; }
-          const target = window.SuiraTranslateLanguage.defaultTarget(text);
-          const res = await window.suira.translate.run({ text, source: 'auto', target });
-          if (reqSeq !== state.seq || opRev !== state.translateOpRev) return;
+          if (!text) { setStatus('没有可翻译的文字', 'error'); return false; }
+          const res = await window.suira.translate.run({ text, source: 'auto', target: chosenTarget });
+          if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
           if (!res?.ok) throw new Error(res?.error || '翻译失败');
+          if (state.editRev !== reqEditRev) {
+            setStatus('翻译期间检测到手动修改，已保留当前编辑内容');
+            return false;
+          }
+          // Source text diverged from OCR boxes: invalidate stale box translations so the image
+          // overlay and "复制译图" cannot show outdated text from before user edits.
+          state.boxes.forEach((b) => { b.translated = ''; });
           state.translatedText = String(res.text || '').trim();
         }
       } catch (error) {
         if (reqSeq === state.seq && opRev === state.translateOpRev) {
           setStatus(error?.message || '翻译失败', 'error');
         }
-        return;
+        return false;
       } finally {
         if (reqSeq === state.seq && opRev === state.translateOpRev) {
-          state.translating = false;
-          if (translateBtn) translateBtn.disabled = false;
-          renderLiveOverlay();
+          setTranslateBusy(false);
         }
       }
     }
 
-    if (reqSeq !== state.seq || opRev !== state.translateOpRev) return;
+    if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
+    state.workspace = 'translate';
     state.mode = 'translate';
-    if (state.translatedText.trim()) {
-      state.activeTab = 'translated';
-      editorEl.value = state.translatedText;
-      state.editRev += 1;
-    }
-    syncTabs();
-    updateMeta();
+    state.overlayVisible = state.boxes.some((b) => Boolean(b.translated));
+    if (state.activeTab === 'source') state.activeTab = 'translated';
+    state.editRev += 1;
+    syncEditorViews();
     renderLiveOverlay();
-    setStatus('已原地显示译文，再点蓝钮切回原图', 'ok');
+    setStatus(
+      state.overlayVisible ? '翻译完成 · 点图上蓝钮可切换原图/译图' : '已按修改后的原文完成翻译',
+      'ok'
+    );
+    return true;
   }
 
   function handleLiveAction(action) {
+    if (action === 'toggle-live-overlay') {
+      state.overlayVisible = !state.overlayVisible;
+      renderLiveOverlay();
+      setStatus(state.overlayVisible ? '已开启文字圈选，可在图上划选文字' : '已切回原图');
+      return;
+    }
     if (action === 'toggle-translate') {
-      void runTranslateToggle();
+      if (state.workspace === 'translate') {
+        if (state.overlayVisible) {
+          state.overlayVisible = false;
+          renderLiveOverlay();
+          setStatus('已隐藏译文，查看原图');
+        } else if (state.boxes.some((b) => b.translated)) {
+          state.overlayVisible = true;
+          renderLiveOverlay();
+          setStatus('已显示原地译文');
+        } else {
+          void executeTranslate({ force: true });
+        }
+      } else {
+        void executeTranslate({ force: false });
+      }
     }
   }
 
@@ -225,19 +325,24 @@
     state.editRev += 1;
     state.translating = false;
     if (translateBtn) translateBtn.disabled = false;
+    if (retranslateBtn) retranslateBtn.disabled = false;
+    if (targetLangEl) targetLangEl.disabled = false;
     state.dataUrl = String(data.dataUrl || '');
     state.boxes = Array.isArray(data.boxes) ? data.boxes.map((b) => ({ ...b })) : [];
-    state.mode = data.mode === 'translate' ? 'translate' : 'live';
+    state.workspace = data.mode === 'translate' ? 'translate' : 'ocr';
+    state.mode = state.workspace === 'translate' ? 'translate' : 'live';
+    state.overlayVisible = true;
     state.sourceText = String(data.text || state.boxes.map((b) => b.text).join('\n'));
     state.translatedText = String(data.translatedText || '');
+    state.targetLang = ['zh', 'en', 'ja', 'ko'].includes(data.targetLang)
+      ? data.targetLang
+      : window.SuiraTranslateLanguage.defaultTarget(state.sourceText);
     state.pinned = Boolean(data.pinned);
-    state.activeTab = state.mode === 'translate' && state.translatedText.trim() ? 'translated' : 'source';
+    state.activeTab = state.workspace === 'translate' ? 'translated' : 'source';
 
-    editorEl.value = state.activeTab === 'translated' ? state.translatedText : state.sourceText;
-    syncTabs();
+    syncEditorViews();
     syncEditState();
     syncPinState();
-    updateMeta();
 
     if (state.dataUrl) {
       imgEl.onload = () => {
@@ -252,12 +357,25 @@
       state.naturalH = 0;
       renderLiveOverlay();
     }
+
+    if (state.workspace === 'translate' && !state.translatedText.trim() && state.sourceText.trim()) {
+      void executeTranslate({ force: true, targetLang: state.targetLang });
+    }
   }
 
   editorEl?.addEventListener('input', () => {
     state.editRev += 1;
-    if (state.activeTab === 'translated') state.translatedText = editorEl.value;
-    else state.sourceText = editorEl.value;
+    if (state.workspace === 'translate' && state.activeTab !== 'source') {
+      state.translatedText = editorEl.value;
+    } else {
+      state.sourceText = editorEl.value;
+    }
+    updateMeta();
+  });
+
+  sourceEditorEl?.addEventListener('input', () => {
+    state.editRev += 1;
+    state.sourceText = sourceEditorEl.value;
     updateMeta();
   });
 
@@ -265,11 +383,16 @@
     const btn = event.target.closest('[data-tab]');
     if (!btn) return;
     const next = btn.dataset.tab;
-    if (next !== 'source' && next !== 'translated') return;
+    if (!['source', 'translated', 'bilingual'].includes(next)) return;
     state.activeTab = next;
-    editorEl.value = next === 'translated' ? state.translatedText : state.sourceText;
-    syncTabs();
-    updateMeta();
+    syncEditorViews();
+  });
+
+  targetLangEl?.addEventListener('change', () => {
+    const nextLang = targetLangEl.value;
+    if (!['zh', 'en', 'ja', 'ko'].includes(nextLang)) return;
+    state.targetLang = nextLang;
+    void executeTranslate({ force: true, targetLang: nextLang });
   });
 
   editToggleBtn?.addEventListener('click', () => {
@@ -310,7 +433,7 @@
   }, { passive: false });
 
   $('#ocr-merge-btn')?.addEventListener('click', () => {
-    const text = currentText();
+    const text = currentPrimaryText();
     if (!text.trim()) return;
     const merged = text
       .replace(/\r\n/g, '\n')
@@ -373,30 +496,63 @@
     }
   });
 
-  translateBtn?.addEventListener('click', () => { void runTranslateToggle(); });
+  translateBtn?.addEventListener('click', () => { void executeTranslate({ force: false }); });
+  retranslateBtn?.addEventListener('click', () => { void executeTranslate({ force: true, targetLang: state.targetLang }); });
 
-  $('#ocr-shelf-btn')?.addEventListener('click', async () => {
-    const text = currentText().trim();
+  $('#ocr-copy-source-btn')?.addEventListener('click', async () => {
+    const text = state.sourceText;
+    if (!text.trim()) { setStatus('没有可复制的原文', 'error'); return; }
+    try {
+      const res = await api?.copyText?.(text);
+      if (res?.ok) setStatus(`已复制原文（${text.length} 字）`, 'ok');
+      else setStatus(res?.error || '复制失败', 'error');
+    } catch (error) {
+      setStatus(error?.message || '复制失败', 'error');
+    }
+  });
+
+  copyImageBtn?.addEventListener('click', async () => {
+    if (!imgEl?.naturalWidth || !state.boxes.some((b) => b.translated) || !window.SuiraLiveText) {
+      setStatus('暂无可复制的译图', 'error');
+      return;
+    }
+    try {
+      const baked = window.SuiraLiveText.bakeTranslatedImage(imgEl, state.boxes);
+      if (!baked) throw new Error('生成译图失败');
+      const res = await api?.copyImage?.(baked);
+      if (res?.ok) setStatus('已复制原地译文图片', 'ok');
+      else setStatus(res?.error || '复制译图失败', 'error');
+    } catch (error) {
+      setStatus(error?.message || '复制译图失败', 'error');
+    }
+  });
+
+  const addToShelf = async () => {
+    const isTrans = state.workspace === 'translate' && state.activeTab !== 'source';
+    const text = (isTrans ? state.translatedText : state.sourceText).trim();
     if (!text) { setStatus('没有可加入的文字', 'error'); return; }
     try {
       const res = await api?.toShelf?.({
         text,
-        title: state.activeTab === 'translated' ? '截图译文' : '提取文字',
-        translated: state.activeTab === 'translated'
+        title: isTrans ? '截图译文' : '提取文字',
+        translated: isTrans
       });
       if (res?.ok) setStatus('已加入任务匣', 'ok');
       else setStatus(res?.error || '加入任务匣失败', 'error');
     } catch (error) {
       setStatus(error?.message || '加入任务匣失败', 'error');
     }
-  });
+  };
+  $('#ocr-shelf-btn')?.addEventListener('click', addToShelf);
+  $('#ocr-trans-shelf-btn')?.addEventListener('click', addToShelf);
 
   $('#ocr-copy-all')?.addEventListener('click', async () => {
-    const text = currentText();
+    const text = currentPrimaryText();
     if (!text.trim()) { setStatus('没有可复制的文字', 'error'); return; }
     try {
       const res = await api?.copyText?.(text);
-      if (res?.ok) setStatus(`已复制全文（${text.length} 字）`, 'ok');
+      const label = state.workspace === 'translate' && state.activeTab !== 'source' ? '译文' : '全文';
+      if (res?.ok) setStatus(`已复制${label}（${text.length} 字）`, 'ok');
       else setStatus(res?.error || '复制失败', 'error');
     } catch (error) {
       setStatus(error?.message || '复制失败', 'error');

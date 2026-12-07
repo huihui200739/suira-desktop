@@ -234,17 +234,28 @@ async function run() {
   );
   await saveShot(overlay, '01-spotlight-live');
 
-  // 3. P1-2 回归：用真实 CDP 鼠标点击右下角蓝钮 -> 原地翻译 -> 再用真实鼠标点击切回原图
+  // 3. 回归：在提取文字模式下，点击右下角蓝钮 -> 关闭圈选显示纯原图 -> 再点击恢复圈选文字；
+  // 再点工具栏翻译按钮进入截图翻译模式，此时右下角蓝钮切换原地译文 / 原图
   await mouseClick(overlay, '.live-translate-fab');
-  await until(() => overlay.evaluate('document.getElementById("overlay-live-layer").dataset.mode === "translate"'), 'in-place translated');
+  await until(() => overlay.evaluate('document.getElementById("overlay-live-layer").dataset.overlayEnabled === "false" && document.querySelectorAll("#overlay-live-layer .live-text-box").length === 0'), 'OCR FAB toggled off text selection to pure original image');
+  await mouseClick(overlay, '.live-translate-fab');
+  await until(() => overlay.evaluate('document.getElementById("overlay-live-layer").dataset.overlayEnabled === "true" && document.querySelectorAll("#overlay-live-layer .live-text-box").length > 0'), 'OCR FAB toggled text selection back on');
+  assert.equal(Number(fs.existsSync(translateCallsPath) ? fs.readFileSync(translateCallsPath, 'utf8') : '0'), 0, 'OCR FAB must toggle live selection, not trigger translation');
+
+  await mouseClick(overlay, '#ocr-dock-translate');
+  await until(() => overlay.evaluate('document.getElementById("overlay-live-layer").dataset.mode === "translate" && document.getElementById("overlay-live-layer").dataset.fabKind === "translate-toggle"'), 'in-place translated');
   await wait(160);
   await saveShot(overlay, '02-spotlight-translated');
 
   await mouseClick(overlay, '.live-translate-fab');
-  await until(() => overlay.evaluate('document.getElementById("overlay-live-layer").dataset.mode === "live"'), 'real mouse click toggled back to original');
+  await until(() => overlay.evaluate('document.getElementById("overlay-live-layer").dataset.overlayEnabled === "false"'), 'translate FAB toggled back to pure original');
+  await mouseClick(overlay, '.live-translate-fab');
+  await until(() => overlay.evaluate('document.getElementById("overlay-live-layer").dataset.overlayEnabled === "true"'), 'translate FAB restored translated overlay');
   assert.equal(Number(fs.readFileSync(translateCallsPath, 'utf8')), 1, 'toggle back must not re-call translate');
 
-  // 4. 按 Tab 打开独立「提取文字结果」小窗
+  // 切回提取文字模式后按 Tab 打开独立「提取文字结果」小窗
+  await overlay.evaluate('handleOverlayLiveAction("mode-live"); true');
+  await until(() => overlay.evaluate('document.getElementById("overlay-live-layer").dataset.mode === "live"'), 'returned to OCR live mode');
   await overlay.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
   const ocrWin = await page((t) => t.url.endsWith('/ocr-window.html'), 'ocr-window');
   await until(() => ocrWin.evaluate('document.getElementById("ocr-win-img").naturalWidth > 0 && document.getElementById("ocr-win-editor").value.includes("REW")'), 'ocr window loaded');
@@ -264,7 +275,7 @@ async function run() {
   const totalTaskItems = (Array.isArray(tasksAfterShelf) ? tasksAfterShelf : []).reduce((n, t) => n + (t.itemIds?.length || 0), 0);
   assert.ok(totalTaskItems >= 1, `item must be added to task shelf, got tasks: ${JSON.stringify(tasksAfterShelf)}`);
 
-  // P1-2 小窗翻译失败后必须清除忙碌态，真实鼠标仍可点击蓝钮（交接一份未译载荷以真实触发翻译请求）
+  // P1-2 小窗翻译失败后必须清除忙碌态，真实鼠标仍可点击翻译按钮（交接一份未译载荷以真实触发翻译请求）
   const openUntranslated = await main.evaluate(`window.suira.ocrWindow.open(${JSON.stringify({
     dataUrl: redactedDataUrl,
     width: 740,
@@ -277,7 +288,7 @@ async function run() {
   await until(() => ocrWin.evaluate('document.getElementById("ocr-win-editor").value === "待翻译新文本 A"'), 'untranslated payload loaded');
   await wait(80);
   fs.writeFileSync(translateModePath, 'fail', 'utf8');
-  await mouseClick(ocrWin, '#ocr-win-live .live-translate-fab');
+  await mouseClick(ocrWin, '#ocr-translate-btn');
   await until(() => ocrWin.evaluate('document.getElementById("ocr-win-status").dataset.tone === "error"'), 'translate error shown');
   const fabBusyAfterFail = await ocrWin.evaluate('document.querySelector("#ocr-win-live .live-translate-fab").classList.contains("is-busy")');
   assert.equal(fabBusyAfterFail, false, 'FAB must not remain busy after failed translate');
@@ -287,7 +298,7 @@ async function run() {
   png4k.data.fill(240);
   const dataUrl4k = 'data:image/png;base64,' + PNG.sync.write(png4k).toString('base64');
   fs.writeFileSync(translateModePath, 'slow', 'utf8');
-  await mouseClick(ocrWin, '#ocr-win-live .live-translate-fab');
+  await mouseClick(ocrWin, '#ocr-translate-btn');
   await wait(40);
   // 翻译在途时立刻交接一张新截图（4K）
   const open2 = await main.evaluate(`window.suira.ocrWindow.open(${JSON.stringify({

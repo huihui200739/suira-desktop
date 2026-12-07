@@ -7,6 +7,8 @@ button { font:inherit;font-variant-numeric:tabular-nums;color:inherit;cursor:poi
 #pin-image { display:block;width:100%;height:100%;object-fit:contain;pointer-events:none; }
 .pin-bar { position:absolute;left:50%;bottom:8px;z-index:8;transform:translate(-50%,4px);display:flex;align-items:center;gap:2px;max-width:calc(100% - 12px);padding:4px;border-radius:12px;border:1px solid var(--overlay-capsule-edge, var(--floating-edge));background:var(--overlay-capsule-bg, var(--surface));box-shadow:var(--overlay-capsule-shadow, var(--control-shadow));backdrop-filter:blur(16px) saturate(1.16);opacity:0;transition:opacity var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out); }
 .pin-surface:hover .pin-bar,.pin-bar:focus-within { opacity:1;transform:translate(-50%,0); }
+body.is-dragging .pin-surface { cursor:grabbing; }
+body.is-dragging .pin-bar { opacity:0 !important;pointer-events:none !important;backdrop-filter:none !important;transition:none !important; }
 .pin-bar button { position:relative;flex:0 0 28px;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:7px;color:var(--ink-soft); }
 .pin-bar button:hover:not(:disabled) { background:var(--control-selected);color:var(--ink); }
 .pin-bar button:focus-visible { outline:2px solid var(--overlay-focus-ring, var(--focus-ring));outline-offset:2px;z-index:2; }

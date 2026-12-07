@@ -3022,6 +3022,7 @@ let longCaptureWindow=null;
 let longPreviewWindow=null;
 let longCaptureEscape=false;
 let longCaptureEnter=false;
+let longCaptureSpace=false;
 let longOutlineWindow=null;
 
 function createLongOutlineWindow() {
@@ -3067,6 +3068,7 @@ function longPreviewBounds(rect,avoid=null) {
 }
 
 function releaseLongCaptureEscape() {
+  if(longCaptureSpace){try{globalShortcut.unregister('Space');}catch{}longCaptureSpace=false;}
   if(longCaptureEnter){try{globalShortcut.unregister('Return');}catch{}longCaptureEnter=false;}
   if(!longCaptureEscape)return;
   try{if(globalShortcut.isRegistered('Escape'))globalShortcut.unregister('Escape');}catch{}
@@ -3251,7 +3253,8 @@ async function startLongCapture(selection,fromPicker=false) {
       onState:state=>{if(!win.isDestroyed())win.webContents.send('long-capture:state',state);},
       onPreview:()=>sendLongPreview(session)});
     session.scroller=new AutoWheelScroller({
-      point:probePoint,intervalMs:280,wheelDelta:-240,maxStallPulses:4,maxFrames:60,
+      point:probePoint,targetHwnd:target.hwnd,targetPid:target.pid,captureRect:physical,
+      intervalMs:280,wheelDelta:-240,maxStallPulses:4,maxFrames:60,
       canSendPulse:async()=>{
         if(longCapture!==session||session.canceled||session.finishing||win.isDestroyed()||session.controller.paused||session.controller.stopped)return false;
         return sameLongCaptureSource(target,await foregroundProbe.queryAt(probePoint));
@@ -3260,7 +3263,7 @@ async function startLongCapture(selection,fromPicker=false) {
         if(!session.controller||session.canceled||session.finishing)return;
         if(active)session.controller.setAutoScrolling(true);
         else if(reason==='source-changed')session.controller.pause('选区窗口已切换，已停止自动滚动。回到原窗口后点击继续。','blocked');
-        else if(reason==='inject-failed')session.controller.setAutoScrolling(false,'目标窗口未响应自动滚轮，可手动滚轮继续拼接');
+        else if(reason==='inject-failed')session.controller.setAutoScrolling(false,'目标窗口未响应自动滚轮，可直接手动滚轮继续拼接');
         else if(!['bottom','limit','disposed','session','session-stopped'].includes(reason))session.controller.setAutoScrolling(false);
       },
       onPulse:async()=>{
@@ -3288,6 +3291,13 @@ async function startLongCapture(selection,fromPicker=false) {
     releaseLongPickerEscape();
     try{longCaptureEscape=globalShortcut.register('Escape',()=>cancelLongCapture());}catch(error){console.warn('长截图 Esc 注册失败:',error.message);}
     try{longCaptureEnter=globalShortcut.register('Return',()=>{finishLongCapture().catch(error=>console.warn(error.message));});}catch(error){console.warn('长截图回车注册失败:',error.message);}
+    try{longCaptureSpace=globalShortcut.register('Space',()=>{
+      const cur=longCapture;
+      if(!cur||cur.finishing||cur.canceled||!cur.controller)return;
+      if(cur.scroller?.running){cur.scroller.stop('manual');cur.controller.pause('已按空格停在当前位置，可点击继续或按回车完成');return;}
+      if(cur.controller.paused)cur.controller.resume();
+      else cur.controller.pause('已暂停采集，可按空格继续或按回车完成');
+    });}catch(error){console.warn('长截图空格注册失败:',error.message);}
     if(fromPicker){longPickerPayload=null;captureBusy=false;}
     else if(overlayWindow&&!overlayWindow.isDestroyed())overlayWindow.webContents.send('capture:release');
     return {ok:true};

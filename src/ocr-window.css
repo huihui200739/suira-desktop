@@ -212,6 +212,16 @@ html, body {
 }
 .ocr-win-live-layer .live-translate-fab:hover { background: var(--live-fab-hover); transform: scale(1.07); }
 .ocr-win-live-layer .live-translate-fab.is-active { background: var(--live-fab-active-bg); box-shadow: var(--live-fab-active-shadow); }
+.ocr-win-live-layer .live-translate-fab.is-inactive {
+  background: color-mix(in srgb, var(--paper-raised) 90%, transparent);
+  color: var(--ink-soft);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-lift);
+}
+.ocr-win-live-layer .live-translate-fab.is-inactive:hover {
+  background: var(--paper-raised);
+  color: var(--ink);
+}
 .ocr-win-live-layer .live-translate-fab.is-busy { opacity: 0.7; pointer-events: none; }
 
 /* 底部居中悬浮磨砂缩放条 */
@@ -329,6 +339,38 @@ html, body {
   margin-left: auto;
 }
 
+.ocr-lang-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 0.5px solid var(--line);
+  background: var(--paper-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.ocr-lang-wrap[hidden] { display: none; }
+.ocr-lang-arrow {
+  color: var(--ink-muted);
+  font-size: 11px;
+  user-select: none;
+}
+.ocr-lang-select {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12px/1 var(--font-ui);
+  cursor: pointer;
+  outline: none;
+  padding-right: 2px;
+}
+.ocr-lang-select option {
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+
 .ocr-pill-btn {
   display: inline-flex;
   align-items: center;
@@ -395,6 +437,31 @@ html, body {
   min-height: 0;
   padding: 4px 14px 8px;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ocr-split-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 4px;
+}
+.ocr-split-pane[hidden] { display: none; }
+.ocr-pane-label {
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  letter-spacing: 0.01em;
+}
+.ocr-pane-label[hidden] { display: none; }
+.ocr-win-editor.is-secondary {
+  border-color: var(--line);
+  background: var(--paper-soft);
+  font-size: 13px;
+  line-height: 1.62;
+  color: var(--ink-soft);
 }
 
 .ocr-win-editor {
@@ -425,6 +492,7 @@ html, body {
   padding: 6px 16px 10px;
   flex: 0 0 auto;
 }
+.ocr-right-tools[hidden] { display: none; }
 .ocr-tool-chip {
   height: 26px;
   padding: 0 10px;

@@ -31,7 +31,9 @@
       autoScrollEl.setAttribute('aria-pressed',String(scrolling));
     }
     pauseEl.hidden=frames<1||Boolean(current.stopped);
-    pauseEl.textContent=current.paused?'继续':'暂停';
+    const pauseLabel=document.getElementById('long-pause-label');
+    if(pauseLabel)pauseLabel.textContent=current.paused?'继续':'暂停';
+    else pauseEl.textContent=current.paused?'继续':'暂停';
     pauseEl.dataset.command=current.paused?'resume':'pause';
     finishEl.disabled=busy||frames<1;
     cancelEl.disabled=false;

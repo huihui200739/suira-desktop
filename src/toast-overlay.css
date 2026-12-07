@@ -43,13 +43,14 @@ html, body {
   position: relative;
   overflow: hidden;
   border-radius: 13px;
+  border: 1px solid var(--line-strong);
   background: var(--capture-preview-surface);
-  box-shadow: var(--capture-preview-shadow);
-  transition: box-shadow 200ms var(--ease-out), transform 220ms var(--ease-out);
+  box-shadow: none;
+  transition: border-color 200ms var(--ease-out), transform 220ms var(--ease-out);
 }
 #capture-preview.is-hovered .capture-preview-frame,
 #capture-preview:focus-within .capture-preview-frame {
-  box-shadow: var(--capture-preview-shadow-hover);
+  border-color: var(--accent-7);
 }
 .capture-preview-frame::after {
   content: '';

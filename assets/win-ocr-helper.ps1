@@ -26,11 +26,21 @@ function Get-PreferredTagsForSpec([string]$LangSpec) {
     return @('zh-Hans-CN', 'zh-Hans', 'zh-CN', 'zh-Hant-TW', 'zh-Hant', 'en-US', 'en')
   }
   $parts = @($spec -split '\+' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-  # Windows WinRT OcrEngine is single-language per instance; reject multi-language specs so caller falls back to bilingual OCR.
-  if ($parts.Count -gt 1) {
+  # Windows WinRT CJK OcrEngine natively recognizes both CJK and Latin/English characters.
+  # Allow CJK+English bilingual pairs (e.g. chi_sim+eng); reject other multi-language combos.
+  $single = ''
+  if ($parts.Count -eq 1) {
+    $single = $parts[0]
+  } elseif ($parts.Count -eq 2) {
+    $nonEng = @($parts | Where-Object { $_ -ne 'eng' -and $_ -notlike 'en*' })
+    if ($nonEng.Count -eq 1 -and $nonEng[0] -in @('chi_sim', 'zh-hans', 'zh-cn', 'chi_tra', 'zh-hant', 'zh-tw', 'zh-hk', 'jpn', 'ja', 'kor', 'ko')) {
+      $single = $nonEng[0]
+    } else {
+      return @()
+    }
+  } else {
     return @()
   }
-  $single = $parts[0]
   if ($single -eq 'chi_sim' -or $single -eq 'zh-hans' -or $single -eq 'zh-cn') {
     return @('zh-Hans-CN', 'zh-Hans', 'zh-CN')
   }
@@ -75,15 +85,16 @@ function Prepare-OcrImage([string]$SourcePath) {
     $h = $srcBmp.Height
     if ($w -lt 1 -or $h -lt 1) { return $null }
 
-    # Upscale low-DPI / small external-monitor crops so small screen fonts (10-16px) become crisp 28-40px characters.
+    # Upscale low-DPI / small screen crops so small faint UI fonts (10-16px, e.g. chat nicknames)
+    # become crisp 30-42px characters without exceeding WinRT bitmap limits.
     $scale = 1.0
     $maxDim = [Math]::Max($w, $h)
     $minDim = [Math]::Min($w, $h)
-    if ($minDim -lt 48 -and $maxDim * 3 -le 2600) {
+    if ($minDim -lt 140 -and $maxDim * 3 -le 3000) {
       $scale = 3.0
-    } elseif ($maxDim -lt 1400) {
-      $scale = [Math]::Min(2.5, [Math]::Floor((2400.0 / [Math]::Max(1, $maxDim)) * 2) / 2)
-      if ($scale -lt 2.0 -and $maxDim * 2 -le 2600) { $scale = 2.0 }
+    } elseif ($maxDim -lt 1500) {
+      $scale = [Math]::Min(2.5, [Math]::Floor((2600.0 / [Math]::Max(1, $maxDim)) * 2) / 2)
+      if ($scale -lt 2.0 -and $maxDim * 2 -le 3000) { $scale = 2.0 }
       if ($scale -lt 1.0) { $scale = 1.0 }
     }
 
@@ -104,7 +115,9 @@ function Prepare-OcrImage([string]$SourcePath) {
     $dest = New-Object System.Drawing.Bitmap($outW, $outH, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     try {
       $g = [System.Drawing.Graphics]::FromImage($dest)
+      $imgAttr = New-Object System.Drawing.Imaging.ImageAttributes
       try {
+        $imgAttr.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
         $g.Clear($bgColor)
         $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
@@ -112,8 +125,9 @@ function Prepare-OcrImage([string]$SourcePath) {
         $g.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
         $drawW = $outW - ($pad * 2)
         $drawH = $outH - ($pad * 2)
-        $g.DrawImage($srcBmp, (New-Object System.Drawing.Rectangle($pad, $pad, $drawW, $drawH)), (New-Object System.Drawing.Rectangle(0, 0, $w, $h)), [System.Drawing.GraphicsUnit]::Pixel)
+        $g.DrawImage($srcBmp, (New-Object System.Drawing.Rectangle($pad, $pad, $drawW, $drawH)), 0, 0, $w, $h, [System.Drawing.GraphicsUnit]::Pixel, $imgAttr)
       } finally {
+        $imgAttr.Dispose()
         $g.Dispose()
       }
       $tmpDir = if ($env:SUIRA_OCR_TMPDIR -and (Test-Path -LiteralPath $env:SUIRA_OCR_TMPDIR)) { $env:SUIRA_OCR_TMPDIR } else { [System.IO.Path]::GetTempPath() }

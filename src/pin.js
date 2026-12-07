@@ -8,7 +8,7 @@
   let rulerPixels = null, rulerDims = null, altHeld = false, rulerDrag = null;
   let diffActive = false, diffMode = 'diff', diffSplit = 0.5, diffOnion = 0.5, diffSeq = 0;
   let diffOtherImg = null, diffOtherPixels = null, diffOtherDims = null, diffResult = null, splitDragging = false;
-  let drag = null, moveFrame = 0, movePoint = null, noticeTimer, suppressRestore = false;
+  let drag = null, lastMoveX = NaN, lastMoveY = NaN, noticeTimer, suppressRestore = false;
   const notify = (message, error = false, copied = false) => {
     clearTimeout(noticeTimer);
     $('pin-notice').textContent = message;
@@ -219,6 +219,16 @@
   window.PinUI = { revealMenu: () => openMenu(undefined, false) };
   updateControls();
   api.onPassthrough?.(applyPassthroughState);
+  api.onDragMoved?.(() => {
+    if (!drag) return;
+    drag.moved = true;
+    document.body.classList.add('is-dragging');
+  });
+  api.onDragEnded?.((moved) => {
+    if (!drag || !drag.native) return;
+    if (moved) drag.moved = true;
+    endDrag(true);
+  });
 
   async function command(name) {
     hideMenu();
@@ -775,10 +785,19 @@
       else if (altHeld) { altHeld = false; hideRuler(); }
       return;
     }
+    if (drag.native) return;
     if (!drag.moved && Math.hypot(event.screenX - drag.sx, event.screenY - drag.sy) < 4) return;
-    drag.moved = true;
-    movePoint = { x: Math.round(drag.x + event.screenX - drag.sx), y: Math.round(drag.y + event.screenY - drag.sy) };
-    if (!moveFrame) moveFrame = requestAnimationFrame(() => { moveFrame = 0; if (movePoint) api.move(movePoint); });
+    if (!drag.moved) {
+      drag.moved = true;
+      document.body.classList.add('is-dragging');
+    }
+    const nx = Math.round(drag.x + event.screenX - drag.sx);
+    const ny = Math.round(drag.y + event.screenY - drag.sy);
+    if (nx !== lastMoveX || ny !== lastMoveY) {
+      lastMoveX = nx;
+      lastMoveY = ny;
+      api.move({ x: nx, y: ny });
+    }
   });
 
   document.addEventListener('pointerdown', event => {
@@ -806,8 +825,10 @@
     }
     if (event.button !== 0 || (!restoring && event.target?.closest?.('button,input,.pin-menu,.pin-bar,.pin-diff-bar,.pin-split-handle,.pin-ocr-result'))) return;
     suppressRestore = false;
-    drag = { sx: event.screenX, sy: event.screenY, x: window.screenX, y: window.screenY, pointer: event.pointerId, moved: false, capture: restoring ? $('restore') : $('pin-surface') };
-    drag.capture.setPointerCapture(event.pointerId);
+    lastMoveX = lastMoveY = NaN;
+    const native = Boolean(api.startDrag?.());
+    drag = { sx: event.screenX, sy: event.screenY, x: window.screenX, y: window.screenY, pointer: event.pointerId, moved: false, native, capture: restoring ? $('restore') : $('pin-surface') };
+    if (!native) drag.capture.setPointerCapture(event.pointerId);
   });
 
   const endDrag = (commit = true, event = null) => {
@@ -831,12 +852,19 @@
       if (box && box.w >= 6 && box.h >= 6) runPinOcr(box);
       return;
     }
-    if (drag && pid !== undefined && pid !== drag.pointer) return;
-    if (moveFrame) { cancelAnimationFrame(moveFrame); moveFrame = 0; if (movePoint) api.move(movePoint); }
-    if (collapsed && drag?.moved) suppressRestore = true;
-    const pointer = drag?.pointer, capture = drag?.capture;
-    drag = movePoint = null;
-    if (pointer !== undefined && capture.hasPointerCapture(pointer)) capture.releasePointerCapture(pointer);
+    if (!drag) return;
+    if (pid !== undefined && pid !== drag.pointer) return;
+    const wasNative = drag.native;
+    let moved = drag.moved;
+    const pointer = drag.pointer, capture = drag.capture;
+    drag = null;
+    lastMoveX = lastMoveY = NaN;
+    document.body.classList.remove('is-dragging');
+    if (wasNative) {
+      if (api.endDrag?.()) moved = true;
+    }
+    if (collapsed && moved) suppressRestore = true;
+    if (!wasNative && pointer !== undefined && capture.hasPointerCapture(pointer)) capture.releasePointerCapture(pointer);
   };
   document.addEventListener('pointerup', event => endDrag(true, event));
   document.addEventListener('pointercancel', event => endDrag(false, event));
