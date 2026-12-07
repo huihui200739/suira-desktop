@@ -306,6 +306,7 @@ function httpRequest(url) {
       native: {
         windowFromPoint: () => 98765n,
         getWindowPid: (_h, buf) => { buf.writeUInt32LE(4242, 0); return 1; },
+        getRootWindow: () => 12345n,
         postMessage: (hwnd, msg, wp, lp) => { postedMsgs.push({ hwnd, msg, wp, lp }); return 1; },
         getCursorPos: (pt) => { pt.x = 10; pt.y = 10; return 1; },
         sendInput: () => { sendInputCalls += 1; return 1; }
@@ -352,6 +353,43 @@ function httpRequest(url) {
     await raceScroller._tick(1);
     assert.equal(foregroundHwnd, 77777n);
     assert.deepEqual(raceMsgs, []);
+
+    // 同进程的另一个顶层窗口覆盖探测点时，PID 相同也不能代替目标句柄校验。
+    const sameProcessMessages = [];
+    const sameProcessResult = sendWheelPulse({
+      x: 500,
+      y: 400,
+      targetHwnd: '12345',
+      targetPid: 4242,
+      ownerPid: 1000,
+      native: {
+        windowFromPoint: () => 77777n,
+        getWindowPid: (_hwnd, buffer) => { buffer.writeUInt32LE(4242, 0); return 1; },
+        isWindow: () => 1,
+        getRootWindow: hwnd => hwnd,
+        postMessage: hwnd => { sameProcessMessages.push(hwnd); return 1; }
+      }
+    });
+    assert.equal(sameProcessResult, false);
+    assert.deepEqual(sameProcessMessages, []);
+
+    const childWindowMessages = [];
+    const childWindowResult = sendWheelPulse({
+      x: 500,
+      y: 400,
+      targetHwnd: '12345',
+      targetPid: 4242,
+      ownerPid: 1000,
+      native: {
+        windowFromPoint: () => 77778n,
+        getWindowPid: (_hwnd, buffer) => { buffer.writeUInt32LE(4242, 0); return 1; },
+        isWindow: () => 1,
+        getRootWindow: hwnd => hwnd === 77778n ? 12345n : hwnd,
+        postMessage: hwnd => { childWindowMessages.push(hwnd); return 1; }
+      }
+    });
+    assert.equal(childWindowResult, true);
+    assert.deepEqual(childWindowMessages, [77778n]);
 
     // 若回退句柄已被系统复用给其他进程（PID 不符），则绝不发送滚轮消息
     const recycledMsgs = [];

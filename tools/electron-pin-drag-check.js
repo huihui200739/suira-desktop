@@ -157,12 +157,34 @@ async function run() {
         await waitFor(() => pin.evaluate(`window.__nativeDragEndCount > ${dragEndCount}`), `${label}原生拖动未结束`);
       }
     }
+    async function clickCollapseButton() {
+      const point = await pin.evaluate(`(()=>{
+        const rect = document.getElementById('collapse').getBoundingClientRect();
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      })()`);
+      if (mouse) {
+        const current = await bounds();
+        mouse.move(
+          Math.round(physical.x + (current.x - original.x + point.x) * dpi),
+          Math.round(physical.y + (current.y - original.y + point.y) * dpi)
+        );
+        await wait(60);
+        mouse.down();
+        await wait(60);
+        mouse.up();
+      } else {
+        await sendMouse('mouseMoved', point.x, point.y, false);
+        await sendMouse('mousePressed', point.x, point.y, true);
+        await sendMouse('mouseReleased', point.x, point.y, false);
+      }
+    }
     const dragSteps = mouse ? [[18, 12], [190, 110]] : [[18, 12], [110, 55], [190, 110]];
     const steps = direction => dragSteps.map(([x, y]) => ({ x: direction * x, y: direction * y }));
     await checkDrag('图片钉图', steps(1));
     await checkDrag('图片钉图再次拖动', steps(-1));
-    await pin.evaluate('document.getElementById("collapse").click()');
-    await waitFor(async () => Math.abs((await bounds()).height - 60) <= 1, '钉图未收起');
+    await clickCollapseButton();
+    await waitFor(async () => Math.abs((await bounds()).height - 60) <= 1,
+      `钉图未收起 ${JSON.stringify({ bounds: await bounds(), collapsed: await pin.evaluate('document.body.classList.contains("is-collapsed")') })}`);
     await checkDrag('收起的钉图', [{ x: 18, y: 10 }, { x: 70, y: 25 }]);
     assert.ok(await pin.evaluate('document.body.classList.contains("is-collapsed")'), '拖动松手不能误展开');
     const collapsed = await bounds();
