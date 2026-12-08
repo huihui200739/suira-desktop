@@ -1078,16 +1078,39 @@ function syncAutoLaunchUi(settings) {
   if (!autoInput || !silentInput) return;
   const info = settings?.autoLaunchStatus || {};
   const supported = info.supported !== false;
+  const silentSupported = info.silentSupported !== false;
   const enabled = Boolean(settings?.launchAtLogin);
   const silent = settings?.launchAtLoginSilent !== false;
   autoInput.checked = enabled;
   autoInput.disabled = !supported;
   silentInput.checked = silent;
-  silentInput.disabled = !supported || !enabled;
+  silentInput.disabled = !supported || !silentSupported || !enabled;
+  const silentRow = silentInput.closest('.setting-row');
+  if (silentRow) silentRow.hidden = !silentSupported;
+  const hasOsEntry = Boolean(info.enabled);
   if (statusEl) {
     let notice = '';
-    if (!supported) notice = '当前系统暂不支持应用内配置开机自启。';
-    else if (enabled && info.disabledBySystem) notice = '已在 Windows 任务管理器「启动应用」中被禁用，请到任务管理器重新启用随序。';
+    if (!supported) {
+      notice = info.reason || info.notice || '当前系统暂不支持应用内配置开机自启。';
+    } else if (info.syncError) {
+      notice = [`开机自启同步失败：${info.syncError}`, info.notice].filter(Boolean).join(' ');
+    } else if (info.readError) {
+      notice = '暂时无法读取系统开机自启状态，请稍后重试。';
+    } else if (!enabled && hasOsEntry) {
+      notice = info.pathMismatch
+        ? '检测到系统中仍存在指向旧程序路径的随序开机启动项，请开启以更新为当前位置，或先开启再关闭以移除。'
+        : (info.disabledBySystem
+          ? '检测到系统中仍存在被任务管理器禁用的随序开机启动项，如需移除请先开启再关闭「开机自动启动」开关。'
+          : '检测到系统中仍存在随序开机启动项，如需移除请先开启再关闭「开机自动启动」开关。');
+    } else if (enabled && (info.notice || info.orphanedDisabled || info.disabledBySystem || info.requiresApproval || info.pathMismatch)) {
+      notice = info.notice || (info.orphanedDisabled
+        ? '系统开机启动项已缺失且残留任务管理器禁用记录，请先关闭再重新开启「开机自动启动」以重新创建。'
+        : (info.requiresApproval
+          ? '已在系统登记开机启动项，请前往「系统设置 → 通用 → 登录项」批准随序。'
+          : (info.pathMismatch
+            ? '当前系统开机启动项仍指向旧程序路径，请先关闭再重新开启「开机自动启动」以更新为当前程序位置。'
+            : '已在 Windows 任务管理器「启动应用」中被禁用，请到任务管理器重新启用随序。')));
+    }
     statusEl.textContent = notice;
     statusEl.hidden = !notice;
   }
@@ -1171,20 +1194,20 @@ function bindSettings() {
     input.disabled = true;
     try {
       const result = await window.suira.settings.update({ launchAtLogin: enabled });
+      if (result?.settings) state.settings = result.settings;
       if (!result?.ok) throw new Error(result?.error || '配置开机自启失败');
-      state.settings = result.settings;
-      syncAutoLaunchUi(result.settings);
-      if (enabled && result.settings?.autoLaunchStatus?.disabledBySystem) {
-        showGlobalToast('已写入开机自启，但系统任务管理器当前已禁用该启动项', 'warn');
+      syncAutoLaunchUi(state.settings || {});
+      const notice = state.settings?.autoLaunchStatus?.notice || '';
+      if (enabled && notice) {
+        showGlobalToast(notice, 'warn');
       } else {
         showGlobalToast(enabled ? '已开启开机自动启动' : '已关闭开机自动启动', 'success');
       }
     } catch (error) {
-      input.checked = !enabled;
-      syncAutoLaunchUi({ ...(state.settings || {}), launchAtLogin: !enabled });
+      syncAutoLaunchUi(state.settings || {});
       showGlobalToast(error.message || '配置开机自启失败', 'error');
     } finally {
-      if (state.settings?.autoLaunchStatus?.supported !== false) input.disabled = false;
+      syncAutoLaunchUi(state.settings || {});
     }
   });
   $('#setting-auto-launch-silent')?.addEventListener('change', async (event) => {
@@ -1193,13 +1216,12 @@ function bindSettings() {
     input.disabled = true;
     try {
       const result = await window.suira.settings.update({ launchAtLoginSilent: silent });
+      if (result?.settings) state.settings = result.settings;
       if (!result?.ok) throw new Error(result?.error || '保存静默启动设置失败');
-      state.settings = result.settings;
-      syncAutoLaunchUi(result.settings);
+      syncAutoLaunchUi(state.settings || {});
       showGlobalToast(silent ? '开机自启将静默驻留系统托盘' : '开机自启时将显示主工作台窗口', 'success');
     } catch (error) {
-      input.checked = !silent;
-      syncAutoLaunchUi({ ...(state.settings || {}), launchAtLoginSilent: !silent });
+      syncAutoLaunchUi(state.settings || {});
       showGlobalToast(error.message || '保存静默启动设置失败', 'error');
     } finally {
       syncAutoLaunchUi(state.settings || {});

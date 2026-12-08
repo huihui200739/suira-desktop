@@ -145,9 +145,50 @@ const { contains, receiverBounds, receiverDisplay, edgeWindowShape, IslandPointe
 // 核心框架：剪贴板捕获（文件引用/去重比较）的纯模型，便于单元测试
 const clipboardCapture = require('./lib/clipboard-capture');
 const { createClipboardHistory } = require('./lib/clipboard-history');
-const { createAutoLaunchController } = require('./lib/auto-launch');
+const {
+  createAutoLaunchController,
+  createAutoLaunchCoordinator,
+  readWindowsLoginItem,
+  writeWindowsRunValue,
+  deleteWindowsRunValue,
+  deleteWindowsStartupApproval,
+  restoreWindowsLoginItem
+} = require('./lib/auto-launch');
 const { execFile } = require('node:child_process');
-const autoLaunch = createAutoLaunchController({ app, appRoot: __dirname });
+let autoLaunch = null;
+function getAutoLaunch() {
+  if (!autoLaunch) {
+    autoLaunch = createAutoLaunchController({
+      app,
+      appRoot: __dirname,
+      appId: APP_ID,
+      readNamedEntry: process.platform === 'win32' ? readWindowsLoginItem : null,
+      writeRunValue: process.platform === 'win32' ? writeWindowsRunValue : null,
+      deleteRunValue: process.platform === 'win32' ? deleteWindowsRunValue : null,
+      deleteStartupApproval: process.platform === 'win32' ? deleteWindowsStartupApproval : null,
+      restoreWinEntry: process.platform === 'win32' ? restoreWindowsLoginItem : null
+    });
+  }
+  return autoLaunch;
+}
+const autoLaunchCoordinator = createAutoLaunchCoordinator({
+  getAutoLaunch,
+  getStore: () => store,
+  getPublicSettings: () => publicSettings(),
+  broadcast: (channel, payload) => broadcast(channel, payload),
+  refreshTrayMenu: () => refreshTrayMenu(),
+  onSyncError: (message) => {
+    console.warn('[suira] auto-launch sync failed:', message);
+    toastToUser(`开机自启同步失败：${message}`, 'error');
+    if (!process.argv.includes('--diag') && Notification?.isSupported?.()) {
+      try {
+        const note = new Notification({ title: '随序开机自启同步失败', body: message });
+        note.on('click', () => showMain('settings'));
+        note.show();
+      } catch {}
+    }
+  }
+});
 
 const APP_NAME = '随序 SUIRA';
 const APP_ID = 'com.suira.desktop';
@@ -353,12 +394,17 @@ function decryptSecret(envelope, aad = TRANSLATE_KEY_AAD) {
 /** 渲染层能看到的设置：密钥换成布尔标记，密文不出主进程。 */
 function publicSettings() {
   const settings = store ? store.getSettings() : {};
-  const { translateApiKeyEnc, voiceApiKeyEnc, ...rest } = settings;
+  const { translateApiKeyEnc, voiceApiKeyEnc, launchAtLoginTx, ...rest } = settings;
+  const baseAutoLaunch = getAutoLaunch().status({ silent: settings.launchAtLoginSilent !== false });
+  const syncError = autoLaunchCoordinator.getLastSyncError();
+  const autoLaunchStatus = syncError && (settings.launchAtLogin === true || Boolean(launchAtLoginTx))
+    ? { ...baseAutoLaunch, syncError }
+    : baseAutoLaunch;
   return {
     ...rest,
     translateApiKeySet: Boolean(translateApiKeyEnc),
     ...voiceSettingsSummary(settings),
-    autoLaunchStatus: autoLaunch.status({ silent: settings.launchAtLoginSilent !== false })
+    autoLaunchStatus
   };
 }
 
@@ -5740,29 +5786,16 @@ function registerIpc() {
         voiceKeyTouched = true;
       }
     }
-    const currentSettings = store.getSettings();
+    delete incoming.launchAtLoginTx;
     const autoLaunchTouched = Object.hasOwn(incoming, 'launchAtLogin') || Object.hasOwn(incoming, 'launchAtLoginSilent');
+    const recordedClipboard = store.getSettings().recordClipboard;
     if (autoLaunchTouched) {
-      if (Object.hasOwn(incoming, 'launchAtLogin') && typeof incoming.launchAtLogin !== 'boolean') {
-        return { ok: false, error: '开机自启参数无效' };
-      }
-      if (Object.hasOwn(incoming, 'launchAtLoginSilent') && typeof incoming.launchAtLoginSilent !== 'boolean') {
-        return { ok: false, error: '静默启动参数无效' };
-      }
-      const nextEnabled = Object.hasOwn(incoming, 'launchAtLogin')
-        ? incoming.launchAtLogin
-        : Boolean(currentSettings.launchAtLogin);
-      const nextSilent = Object.hasOwn(incoming, 'launchAtLoginSilent')
-        ? incoming.launchAtLoginSilent
-        : currentSettings.launchAtLoginSilent !== false;
-      if (Object.hasOwn(incoming, 'launchAtLogin') || nextEnabled) {
-        const applied = autoLaunch.apply({ enabled: nextEnabled, silent: nextSilent });
-        if (!applied.ok) return { ok: false, error: applied.error };
-      }
+      const result = await autoLaunchCoordinator.update(incoming);
+      if (!result.ok || Object.keys(incoming).every(key => key === 'launchAtLogin' || key === 'launchAtLoginSilent')) return result;
+    } else {
+      await store.updateSettings(incoming);
     }
-    const recordedClipboard = currentSettings.recordClipboard;
-    const settings = await store.updateSettings(incoming);
-    if (autoLaunchTouched) refreshTrayMenu();
+    const settings = store.getSettings();
     if (settings.recordClipboard !== recordedClipboard) {
       try { await clipboardHistory.start(); }
       catch (error) {
@@ -5858,23 +5891,18 @@ function buildTrayMenu() {
       label: '开机自动启动',
       type: 'checkbox',
       checked: Boolean(store?.getSettings()?.launchAtLogin),
-      enabled: autoLaunch.supported,
+      enabled: getAutoLaunch().supported,
       click: async (menuItem) => {
         if (!store) return;
         const want = Boolean(menuItem.checked);
-        const silent = store.getSettings().launchAtLoginSilent !== false;
-        const applied = autoLaunch.apply({ enabled: want, silent });
-        if (!applied.ok) {
-          refreshTrayMenu();
-          toastToUser(applied.error || '配置开机自启失败', 'error');
+        const res = await autoLaunchCoordinator.update({ launchAtLogin: want });
+        if (!res?.ok) {
+          toastToUser(res?.error || '配置开机自启失败', 'error');
           return;
         }
-        await store.updateSettings({ launchAtLogin: want });
-        const safe = publicSettings();
-        broadcast('settings:changed', safe);
-        refreshTrayMenu();
-        if (want && applied.disabledBySystem) {
-          toastToUser('已写入开机自启，但系统任务管理器当前已禁用该启动项', 'warn');
+        const notice = res.settings?.autoLaunchStatus?.notice || '';
+        if (want && notice) {
+          toastToUser(notice, 'warn');
         } else {
           toastToUser(want ? '已开启开机自动启动' : '已关闭开机自动启动', 'success');
         }
@@ -6104,11 +6132,11 @@ async function initialize() {
   });
   registerIpc();
   windowIpc.assertCoverage();
-  const startHidden = process.argv.includes('--background') || autoLaunch.openedHiddenAtLogin();
+  const startHidden = getAutoLaunch().shouldStartHidden(process.argv);
   if (!startHidden) createMainWindow();
   createTray();
-  if (!process.argv.includes('--diag') && store.getSettings().launchAtLogin === true) {
-    autoLaunch.sync({ enabled: true, silent: store.getSettings().launchAtLoginSilent !== false });
+  if (!process.argv.includes('--diag') && (store.getSettings().launchAtLogin === true || Boolean(store.getSettings().launchAtLoginTx))) {
+    void autoLaunchCoordinator.sync();
   }
   let calendarReminderTimer = null;
   const notifiedCalendarIds = new Set();
@@ -6383,7 +6411,7 @@ async function collectDiagnostics() {
 
   section('设置');
   try {
-    const settings = store ? store.getSettings() : {};
+    const { launchAtLoginTx, ...settings } = store ? store.getSettings() : {};
     for (const key of Object.keys(settings).sort()) {
       add(key, JSON.stringify(settings[key]));
     }
@@ -6491,6 +6519,7 @@ else {
     const files=markdownPaths(args.slice(app.isPackaged?1:2),cwd);
     if(files.length){queueMarkdownFiles(files);return;}
     if (!app.isReady()) return;
+    if (getAutoLaunch().shouldStartHidden(args)) return;
     showMain();
   });
 }
