@@ -30,13 +30,14 @@ const targets = {
       'overlay_surface.cpp',
       'mini_surfaces.cpp',
       'quickpanel_surface.cpp',
-      'clipboardbar_surface.cpp'
+      'clipboardbar_surface.cpp',
+      'host_workspace_ipc.cpp'
     ],
     defines: ['UNICODE', '_UNICODE', 'SUIRA_HOST_FULL', `SUIRA_HOST_VERSION=\\"${pkgVersion}\\"`],
     libs: [
       'user32.lib', 'shell32.lib', 'gdi32.lib', 'dwmapi.lib', 'advapi32.lib',
       'ole32.lib', 'kernel32.lib', 'uuid.lib', 'winsqlite3.lib', 'bcrypt.lib',
-      'crypt32.lib', 'windowscodecs.lib', 'ws2_32.lib',
+      'crypt32.lib', 'windowscodecs.lib', 'ws2_32.lib', 'shlwapi.lib',
       'd3d11.lib', 'dxgi.lib', 'd2d1.lib', 'dcomp.lib', 'dwrite.lib'
     ]
   }

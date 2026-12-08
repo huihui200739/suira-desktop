@@ -430,7 +430,19 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
     }
     const auto* policy = std::find_if(std::begin(policies), std::end(policies),
         [&](const Policy& candidate) { return candidate.channel == channel.text; });
-    if (policy == std::end(policies) || (caller != IpcRole::Host &&
+    if (policy == std::end(policies)) {
+        if (backends_.services && backends_.services->HandlesWorkspaceChannel(channel.text)) {
+            try {
+                auto result = backends_.services->DispatchWorkspace(channel.text, args.raw, caller);
+                if (result.errorCode.empty()) JsonParser(result.json).Parse();
+                return Reply(replyId, result);
+            } catch (...) {
+                return Reply(replyId, RpcResult::Error("IPC_FAILED", "操作未完成"));
+            }
+        }
+        return Reply(replyId, RpcResult::Error("IPC_FORBIDDEN", "此窗口不能执行该操作"));
+    }
+    if ((caller != IpcRole::Host &&
         (static_cast<unsigned>(caller) > static_cast<unsigned>(IpcRole::Export) || !(policy->roles & Role(caller)))) ||
         (channel.text == "settings:update" && !AllowedSettings(caller, args))) {
         return Reply(replyId, RpcResult::Error("IPC_FORBIDDEN", "此窗口不能执行该操作"));

@@ -93,6 +93,10 @@ class ISuiraServicesBackend {
 public:
     virtual ~ISuiraServicesBackend() = default;
     virtual RpcResult Request(std::string_view channel, std::string_view argsJson) = 0;
+    virtual bool HandlesWorkspaceChannel(std::string_view) const noexcept { return false; }
+    virtual RpcResult DispatchWorkspace(std::string_view, std::string_view, IpcRole) {
+        return RpcResult::Error("IPC_FORBIDDEN", "此窗口不能执行该操作");
+    }
 };
 
 struct HostBackends {

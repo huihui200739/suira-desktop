@@ -212,7 +212,7 @@ const ta = async (n, f) => { try { await f(); console.log('  PASS  ' + n); pass+
 
   console.log('\n== dispose 清理 ==');
   if (process.platform === 'win32') await ta('dispose 结束实际子进程并关闭管道，不留下延迟强杀任务', async () => {
-    const probe = new ForegroundProbe();
+    const probe = new ForegroundProbe({ useNative: false });
     assert.ok(await probe.start());
     const child = probe.child;
     const closed = once(child, 'close', { signal: AbortSignal.timeout(3000) });

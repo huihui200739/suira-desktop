@@ -7,6 +7,7 @@
 #include "suira_services.h"
 #include "suira_store.h"
 #include "suira_webview2.h"
+#include "suira_workspace_ipc.h"
 
 #include <objbase.h>
 #include <shellapi.h>
@@ -684,6 +685,9 @@ private:
 
 class FullServicesBackend final : public ISuiraServicesBackend {
 public:
+    FullServicesBackend(std::wstring userDataDir, std::wstring appRootDir)
+        : userDataDir_(std::move(userDataDir)), appRootDir_(std::move(appRootDir)) {}
+
     RpcResult Request(std::string_view channel, std::string_view argsJson) override {
         if (channel == "apps:list") {
             EnsureApps();
@@ -710,6 +714,21 @@ public:
         return RpcResult::Error("IPC_FORBIDDEN", "不支持的服务操作");
     }
 
+    bool HandlesWorkspaceChannel(std::string_view channel) const noexcept override {
+        try {
+            EnsureWorkspace();
+            return workspace_ && workspace_->handles(channel);
+        } catch (...) {
+            return false;
+        }
+    }
+
+    RpcResult DispatchWorkspace(std::string_view channel, std::string_view argsJson, IpcRole caller) override {
+        EnsureWorkspace();
+        if (!workspace_) return RpcResult::Error("IPC_FAILED", "工作区服务不可用");
+        return workspace_->dispatch(channel, argsJson, caller);
+    }
+
 private:
     void EnsureApps() {
         if (appsLoaded_) return;
@@ -717,8 +736,17 @@ private:
         appsLoaded_ = true;
     }
 
+    void EnsureWorkspace() const {
+        if (!workspace_) {
+            workspace_ = std::make_unique<WorkspaceIpcRouter>(userDataDir_, appRootDir_);
+        }
+    }
+
+    std::wstring userDataDir_;
+    std::wstring appRootDir_;
     std::vector<AppEntry> apps_;
     bool appsLoaded_ = false;
+    mutable std::unique_ptr<WorkspaceIpcRouter> workspace_;
     LocalHttpServer http_;
 };
 
@@ -730,7 +758,7 @@ HostBackends CreateFullHostBackends(const HostConfig& config) {
     auto* storePtr = store.get();
     backends.store = std::move(store);
     backends.webView = std::make_unique<FullWebViewBackend>(config, storePtr);
-    backends.services = std::make_unique<FullServicesBackend>();
+    backends.services = std::make_unique<FullServicesBackend>(config.userDataDir, config.appRootDir);
     return backends;
 }
 

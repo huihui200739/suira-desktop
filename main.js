@@ -345,11 +345,11 @@ let foregroundIdleTimer = null;
 /** 每次查询后重置闲置计时：到点就把常驻助手还回去。 */
 function scheduleForegroundStop() {
   if (foregroundIdleTimer) clearTimeout(foregroundIdleTimer);
-  // 原生助手只占少量内存，保持就绪，避免闲置后的首次唤起重新启动。
-  if (foregroundProbe.nativeHost) return;
+  // 原生后端保持就绪，只回收 PowerShell 兼容助手。
+  if (foregroundProbe.nativeHost || foregroundProbe.usingNative) return;
   foregroundIdleTimer = setTimeout(() => {
     foregroundIdleTimer = null;
-    if (foregroundProbe.nativeHost) return;
+    if (foregroundProbe.nativeHost || foregroundProbe.usingNative) return;
     foregroundProbe.stop();
     console.log('[助手] 前台窗口查询助手闲置 5 分钟，已释放');
   }, FOREGROUND_IDLE_STOP_MS);
@@ -672,6 +672,11 @@ const assetPath = (...parts) => {
 const nativeHost = (name, onError) => appNativeHost(name, {
   userRoot: userRoot(), sourceDir: assetPath(), resourcesPath: app.isPackaged ? process.resourcesPath : null, onError
 });
+
+function nativeInputBridgeAvailable() {
+  try { return require('./lib/native-input-bridge').isAvailable(); }
+  catch { return false; }
+}
 
 function hashBuffer(buffer) {
   return crypto.createHash('sha1').update(buffer).digest('hex');
@@ -1231,11 +1236,11 @@ async function rememberReturnTarget(selectionMethod = 'unknown',knownSnapshot) {
 /* ---------- 浮层生命周期：用完一段时间就还内存 ---------- */
 
 /*
- * 隐藏窗口闲置后回收；高频热键入口保留 15 秒，之后释放渲染进程。
+ * 隐藏窗口闲置后回收；动作面板和剪贴板保留 20 秒，其他浮层默认保留 15 秒。
  * 截图隐藏时立即释放图像和画布，兼顾再次唤起速度与大图内存占用。
  */
 const HOT_WINDOW_IDLE_MS = 15 * 1000;
-const HOT_LAUNCHER_IDLE_MS = 3 * 60 * 1000;
+const HOT_LAUNCHER_IDLE_MS = 20 * 1000;
 const MAIN_WINDOW_IDLE_MS = 10 * 1000;
 
 /** 窗口隐藏后开始计时；期间被再次唤起会取消。 */
@@ -1342,7 +1347,7 @@ function hideQuickPanel() {
     quickDragState = null;
     quickWindow.__showRequested=false;quickWindow.__prepareShow?.cancel();
     quickWindow.hide();
-    // Keep the panel warm for frequent hotkey use, then release after extended idle.
+    // Keep the panel warm briefly for repeated hotkey use.
     primeQuickFrame(quickWindow);
     scheduleIdleTeardown(quickWindow, '动作面板', HOT_LAUNCHER_IDLE_MS);
   }
@@ -1583,10 +1588,11 @@ function handleIslandPointer(point) {
 
 async function setupIslandPointer() {
   if (process.platform !== 'win32' || isQuitting) return;
-  const executable = await nativeHost('island-pointer-host');
+  const useNative = nativeInputBridgeAvailable();
+  const executable = useNative ? undefined : await nativeHost('island-pointer-host');
   if (isQuitting) return;
-  if (!executable) { islandWakeError = '拖动侦测未能启动，可从工具箱或托盘打开文件中转'; return; }
-  islandPointerProbe = new IslandPointerProbe({ executable, onPointer:handleIslandPointer, onError:(message) => {
+  if (!useNative && !executable) { islandWakeError = '拖动侦测未能启动，可从工具箱或托盘打开文件中转'; return; }
+  islandPointerProbe = new IslandPointerProbe({ executable, useNative, onPointer:handleIslandPointer, onError:(message) => {
     islandWakeError = message;
     if (islandMode === 'sleep') hideIsland();
     console.warn('[文件中转] 拖动侦测不可用:', message);
@@ -2102,7 +2108,8 @@ async function setupAltPeekProbe() {
   altPeek.resetAll();
   const enabled = globalShortcutsEnabled() && store?.getSettings().altHoldPeek !== false && !shortcutCaptureActive;
   if (!enabled || process.platform !== 'win32') return { ok: true, watching: false };
-  const keyWatchHost = await nativeHost('key-watch-host');
+  const useNative = nativeInputBridgeAvailable();
+  const keyWatchHost = useNative ? '' : await nativeHost('key-watch-host');
   if (gen !== altPeekGen) return { ok: true, watching: false };
   if (!globalShortcutsEnabled() || store?.getSettings().altHoldPeek === false || shortcutCaptureActive) {
     return { ok: true, watching: false };
@@ -2114,6 +2121,7 @@ async function setupAltPeekProbe() {
     autoRestart: true,
     scriptPath: assetPath('key-watch.ps1'),
     nativeHost: keyWatchHost || '',
+    useNative,
     onDown: () => { if (altPeekProbe === probe) altPeek.onDown(); },
     onUp: (info) => { if (altPeekProbe === probe) altPeek.onUp(info); },
     onError: () => reportDiagnostic('warn', 'alt-peek-helper'),
@@ -2148,7 +2156,8 @@ async function setupMomentaryProbe() {
   }
   const validation=validateMomentaryAccelerator(accelerator);
   if(!validation.ok){momentaryError=validation.error;publishShortcutStatus();return {ok:false,error:momentaryError};}
-  const keyWatchHost = await nativeHost('key-watch-host');
+  const useNative = nativeInputBridgeAvailable();
+  const keyWatchHost = useNative ? '' : await nativeHost('key-watch-host');
   // 用户可能在准备助手期间离开录制框；不要迟到地重新接管组合键。
   if (shortcutCaptureActive || accelerator !== momentaryAccelerator()) return { ok: true, watching: false, localOnly: true };
   momentaryProbe = new KeyWatchProbe({
@@ -2156,6 +2165,7 @@ async function setupMomentaryProbe() {
     autoRestart: true,
     scriptPath: assetPath('key-watch.ps1'),
     nativeHost: keyWatchHost || '',
+    useNative,
     onDown: () => {
       if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) return;
       momentaryOpened = true;
@@ -3079,7 +3089,7 @@ function prepareCaptureHost() {
 async function readyCaptureHost(retry=false) {
   if(!captureHost)captureHost=prepareCaptureHost();
   let executable=await captureHost;
-  // 启动预热失败可能只是首次编译时被占用；不缓存一个永久失败的 Promise。
+  // 捕获组件首次准备失败时，长截图仍可请求重试。
   if(!executable&&retry){captureHost=prepareCaptureHost();executable=await captureHost;}
   return executable;
 }
@@ -6087,12 +6097,6 @@ async function initialize() {
   const alignedPanel = alignPanelShortcuts(currentPanel, shortcutBindings());
   if (!alignedPanel.ok) console.warn(`面板键位无法自动对齐：${alignedPanel.error}`);
   await store.setPanelConfiguration(alignedPanel.ok ? alignedPanel.bindings : currentPanel, {}, 2);
-  // 全局关掉拼写检查：各窗口已经传了 spellcheck:false，这里再兜一层底，
-  // 避免任何渲染进程加载/初始化系统拼写词典（一个常驻的词库 + 后台线程）。
-  session.defaultSession.setSpellCheckerEnabled(false);
-  const themePreload = { type: 'frame', filePath: path.join(__dirname, 'lib', 'theme-preload.js') };
-  session.defaultSession.registerPreloadScript(themePreload);
-  voice.registerPreload(themePreload);
   await migrateLegacyHistory();  // 按保留策略启动清理一次：过期内容不该等到下一次复制才消失
   store.prune();
   await store.save();
@@ -6185,33 +6189,16 @@ async function initialize() {
   };
   screen.on('display-removed', reclampQuickCustomPosition);
   screen.on('display-metrics-changed', reclampQuickCustomPosition);
-  // 后台错峰预热高频浮层与应用索引，首次按快捷键即可瞬时唤起而不拖慢冷启动。
+  // 应用索引延后加载，浮层等用户打开时再创建。
   if (!process.argv.includes('--diag')) {
-    const warmQuick = setTimeout(() => {
-      if (!isQuitting && (!quickWindow || quickWindow.isDestroyed())) {
-        createQuickWindow();
-        if (quickWindow && !quickWindow.isDestroyed() && !quickWindow.isVisible()) {
-          scheduleIdleTeardown(quickWindow, '动作面板', HOT_LAUNCHER_IDLE_MS);
-        }
-      }
-    }, 150);
-    if (warmQuick.unref) warmQuick.unref();
-    const warmClipboard = setTimeout(() => {
-      if (!isQuitting && (!clipboardBarWindow || clipboardBarWindow.isDestroyed())) {
-        createClipboardBarWindow();
-        if (clipboardBarWindow && !clipboardBarWindow.isDestroyed() && !clipboardBarWindow.isVisible()) {
-          scheduleIdleTeardown(clipboardBarWindow, '剪贴板', HOT_LAUNCHER_IDLE_MS);
-        }
-      }
-    }, 400);
-    if (warmClipboard.unref) warmClipboard.unref();
     const warmApps = setTimeout(() => {
       if (!isQuitting) appIndex.ensure().catch(() => {});
-    }, 700);
+    }, 1500);
     if (warmApps.unref) warmApps.unref();
   }
-  captureHost = prepareCaptureHost();
-  foregroundProbe.nativeHostReady = nativeHost('foreground-host');
+  if (!nativeInputBridgeAvailable()) {
+    foregroundProbe.nativeHostReady = nativeHost('foreground-host');
+  }
   foregroundProbe.start().catch(error => console.warn('前台助手预热失败:', error.message));
   islandWakeReady = setupIslandPointer().catch(error => { islandWakeError = error.message; });
   const repositionIsland = () => {
@@ -6254,6 +6241,13 @@ function waitWithTimeout(promise, timeout = 8000) {
     new Promise((resolve) => setTimeout(() => resolve(null), timeout))
   ]);
 }
+
+// Configure sessions when first used. Creating the default session during boot
+// makes Electron start a spare renderer even when all windows are closed.
+app.on('session-created', createdSession => {
+  createdSession.setSpellCheckerEnabled(false);
+  createdSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'lib', 'theme-preload.js') });
+});
 
 app.whenReady().then(initialize).then(async () => {
   queueMarkdownFiles([]); await markdownOpenChain;
