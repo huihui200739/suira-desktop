@@ -380,6 +380,38 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.equal(replay.ok, false);
     assert.equal(replay.stale, true);
 
+    // Long screenshot uses dedicated non-compact 256x204 portrait card instead of narrow toothpick
+    const longShown = await ctrl.show({
+      preview: { src: 'data:image/png;base64,long', width: 680, height: 3800, isLong: true, frames: 8 },
+      durationMs: 1200,
+      actions: [{ id: 'pin' }, { id: 'save' }, { id: 'edit' }],
+      context: { itemId: 'item-long' }
+    });
+    assert.equal(longShown.ok, true);
+    assert.deepEqual(sent.at(-1)[1].preview, {
+      src: 'data:image/png;base64,long',
+      width: 256,
+      height: 204,
+      compact: false,
+      inset: 14,
+      toolbarHeight: 0,
+      isLong: true,
+      origWidth: 680,
+      origHeight: 3800,
+      frames: 8
+    });
+    const tallShown = await ctrl.show({
+      preview: { src: 'data:image/png;base64,tall', width: 480, height: 1400 },
+      durationMs: 1200,
+      actions: [{ id: 'pin' }],
+      context: { itemId: 'item-tall' }
+    });
+    assert.equal(tallShown.ok, true);
+    assert.equal(sent.at(-1)[1].preview.isLong, true);
+    assert.equal(sent.at(-1)[1].preview.compact, false);
+    assert.equal(sent.at(-1)[1].preview.width, 256);
+    assert.equal(sent.at(-1)[1].preview.height, 204);
+
     // Expiry & hover-resume branches (with simulated clock)
     const realNow = Date.now;
     let fakeNow = realNow();

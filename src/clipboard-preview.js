@@ -19,6 +19,8 @@
   let moveFrame = 0;
   let movePoint = null;
   let suppressClickClose = false;
+  let prevPressMoved = false;
+  let lastPressMoved = false;
   let loadSeq = 0;
 
   const isPureImage = () => Boolean($('preview-shell')?.classList.contains('is-pure-image'));
@@ -265,6 +267,8 @@
     imgZoom = 0;
     resetPureResizeState();
     endDrag();
+    prevPressMoved = false;
+    lastPressMoved = false;
     if ($('preview-pure-toast')) $('preview-pure-toast').hidden = true;
     if ($('preview-toast')) $('preview-toast').hidden = true;
     $('act-copy').hidden = false;
@@ -471,6 +475,7 @@
     }
   });
   imgWrap.addEventListener('dblclick', event => {
+    if (prevPressMoved || lastPressMoved) return;
     if (isPureImage() && event.button === 0) {
       event.preventDefault();
       api?.close();
@@ -478,6 +483,9 @@
   });
   imgWrap.addEventListener('pointerdown', event => {
     if (!isPureImage() || event.button !== 0 || event.target?.closest?.('#preview-pure-close')) return;
+    if (drag) endDrag();
+    prevPressMoved = lastPressMoved;
+    lastPressMoved = false;
     suppressClickClose = false;
     const native = Boolean(api?.startDrag?.());
     drag = {
@@ -496,6 +504,7 @@
     if (!drag.moved && Math.hypot(event.screenX - drag.sx, event.screenY - drag.sy) < 3) return;
     if (!drag.moved) {
       drag.moved = true;
+      lastPressMoved = true;
       try {
         imgWrap.setPointerCapture(event.pointerId);
         drag.captured = true;
@@ -520,6 +529,7 @@
     drag = movePoint = null;
     if (wasNative && api?.endDrag?.()) moved = true;
     if (moved) {
+      lastPressMoved = true;
       suppressClickClose = true;
       setTimeout(() => { suppressClickClose = false; }, 0);
     }
@@ -531,6 +541,7 @@
   api?.onDragMoved?.(() => {
     if (!drag) return;
     drag.moved = true;
+    lastPressMoved = true;
     imgWrap.classList.add('is-dragging');
   });
   api?.onDragEnded?.((moved) => {
@@ -539,9 +550,9 @@
     endDrag();
   });
   window.addEventListener('pointerup', endDrag);
-  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('pointercancel', event => { if (!drag?.native) endDrag(event); });
   window.addEventListener('resize', syncPureImageBox);
-  imgWrap.addEventListener('lostpointercapture', endDrag);
+  imgWrap.addEventListener('lostpointercapture', event => { if (!drag?.native) endDrag(event); });
 
   async function runContextCommand(command) {
     if (!command) return;

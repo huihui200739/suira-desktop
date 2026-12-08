@@ -70,6 +70,60 @@ html, body {
   transition: transform 240ms var(--ease-out);
   will-change: transform;
 }
+#capture-preview.is-long #capture-preview-image {
+  object-fit: cover;
+  object-position: top center;
+}
+.capture-preview-long-fade {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--ink) 44%, transparent) 100%);
+}
+#capture-preview.is-long .capture-preview-long-fade {
+  display: block;
+}
+.capture-preview-long-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--capture-preview-btn-edge);
+  background: var(--capture-preview-pill-bg);
+  color: var(--capture-preview-btn-ink);
+  backdrop-filter: blur(12px) saturate(1.4);
+  font: 500 11px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-out);
+}
+.capture-preview-long-badge[hidden] {
+  display: none;
+}
+.preview-long-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-9);
+  flex: none;
+}
+#capture-preview.is-long.is-hovered .capture-preview-long-badge,
+#capture-preview.is-long:focus-within .capture-preview-long-badge {
+  opacity: 0;
+}
 #capture-preview.is-hovered #capture-preview-image,
 #capture-preview:focus-within #capture-preview-image {
   transform: scale(1.018);

@@ -1076,16 +1076,26 @@ button { color: inherit; }
 .ocr-dock-lang-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: var(--radius-inner);
-  border: 0.5px solid var(--line);
-  background: var(--control-field);
-  color: var(--ink-soft);
-  font-size: 12px;
+  flex: 0 0 auto;
+  margin: 0 2px;
 }
 .ocr-dock-lang-wrap[hidden] { display: none; }
+.ocr-dock-lang-wrap .glass-select {
+  min-width: 82px;
+  width: auto;
+  flex: 0 0 auto;
+}
+.ocr-dock-lang-wrap .glass-select-trigger {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 9px;
+  gap: 5px;
+  border-radius: var(--radius-inner);
+  border-color: var(--line);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
 .ocr-dock-lang {
   border: 0;
   background: transparent;

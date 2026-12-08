@@ -8,7 +8,7 @@
   let rulerPixels = null, rulerDims = null, altHeld = false, rulerDrag = null;
   let diffActive = false, diffMode = 'diff', diffSplit = 0.5, diffOnion = 0.5, diffSeq = 0;
   let diffOtherImg = null, diffOtherPixels = null, diffOtherDims = null, diffResult = null, splitDragging = false;
-  let drag = null, lastMoveX = NaN, lastMoveY = NaN, noticeTimer, suppressRestore = false;
+  let drag = null, lastMoveX = NaN, lastMoveY = NaN, noticeTimer, suppressRestore = false, prevPressMoved = false, lastPressMoved = false;
   const notify = (message, error = false, copied = false) => {
     clearTimeout(noticeTimer);
     $('pin-notice').textContent = message;
@@ -119,6 +119,8 @@
     if (passthrough) togglePassthrough(false);
     hideMenu();
     ocrSeq += 1;
+    prevPressMoved = false;
+    lastPressMoved = false;
     $('pin-ocr-result').hidden = true;
     ocrMode = true;
     ocrDrag = null;
@@ -222,6 +224,7 @@
   api.onDragMoved?.(() => {
     if (!drag) return;
     drag.moved = true;
+    lastPressMoved = true;
     document.body.classList.add('is-dragging');
   });
   api.onDragEnded?.((moved) => {
@@ -789,6 +792,7 @@
     if (!drag.moved && Math.hypot(event.screenX - drag.sx, event.screenY - drag.sy) < 4) return;
     if (!drag.moved) {
       drag.moved = true;
+      lastPressMoved = true;
       document.body.classList.add('is-dragging');
     }
     const nx = Math.round(drag.x + event.screenX - drag.sx);
@@ -805,6 +809,8 @@
     if (!menu.hidden && !menu.contains(event.target) && !event.target?.closest?.('#more')) hideMenu();
     if (ocrMode) {
       if (event.button !== 0 || event.target?.closest?.('button,.pin-menu,.pin-bar,.pin-ocr-result')) return;
+      prevPressMoved = lastPressMoved;
+      lastPressMoved = false;
       ocrDrag = { sx: event.clientX, sy: event.clientY, box: null };
       $('pin-ocr-box').hidden = true;
       return;
@@ -824,11 +830,19 @@
       }
     }
     if (event.button !== 0 || (!restoring && event.target?.closest?.('button,input,.pin-menu,.pin-bar,.pin-diff-bar,.pin-split-handle,.pin-ocr-result'))) return;
+    if (drag) endDrag(true);
+    prevPressMoved = lastPressMoved;
+    lastPressMoved = false;
     suppressRestore = false;
     lastMoveX = lastMoveY = NaN;
     const native = Boolean(api.startDrag?.());
-    drag = { sx: event.screenX, sy: event.screenY, x: window.screenX, y: window.screenY, pointer: event.pointerId, moved: false, native, capture: restoring ? $('restore') : $('pin-surface') };
-    if (!native) drag.capture.setPointerCapture(event.pointerId);
+    const origin = native ? null : api.bounds?.();
+    const ox = Number.isFinite(origin?.x) ? origin.x : window.screenX;
+    const oy = Number.isFinite(origin?.y) ? origin.y : window.screenY;
+    drag = { sx: event.screenX, sy: event.screenY, x: ox, y: oy, pointer: event.pointerId, moved: false, native, captured: false, capture: restoring ? $('restore') : $('pin-surface') };
+    if (!native) {
+      try { drag.capture.setPointerCapture(event.pointerId); drag.captured = true; } catch {}
+    }
   });
 
   const endDrag = (commit = true, event = null) => {
@@ -856,19 +870,25 @@
     if (pid !== undefined && pid !== drag.pointer) return;
     const wasNative = drag.native;
     let moved = drag.moved;
-    const pointer = drag.pointer, capture = drag.capture;
+    const pointer = drag.pointer, capture = drag.capture, captured = drag.captured;
     drag = null;
     lastMoveX = lastMoveY = NaN;
     document.body.classList.remove('is-dragging');
     if (wasNative) {
       if (api.endDrag?.()) moved = true;
     }
-    if (collapsed && moved) suppressRestore = true;
-    if (!wasNative && pointer !== undefined && capture.hasPointerCapture(pointer)) capture.releasePointerCapture(pointer);
+    if (moved) lastPressMoved = true;
+    if (collapsed && moved) {
+      suppressRestore = true;
+      setTimeout(() => { suppressRestore = false; }, 60);
+    }
+    if (captured && pointer !== undefined && capture?.hasPointerCapture?.(pointer)) {
+      try { capture.releasePointerCapture(pointer); } catch {}
+    }
   };
   document.addEventListener('pointerup', event => endDrag(true, event));
-  document.addEventListener('pointercancel', event => endDrag(false, event));
-  document.addEventListener('lostpointercapture', event => endDrag(false, event));
+  document.addEventListener('pointercancel', event => { if (!drag?.native) endDrag(false, event); });
+  document.addEventListener('lostpointercapture', event => { if (!drag?.native && drag?.captured) endDrag(false, event); });
   const restorePassthroughOnLeave = () => {
     if (passthrough && hoverUnlock) {
       hoverUnlock = false;
@@ -882,6 +902,7 @@
     if (diffActive) return;
     if (event.target?.closest?.('button,.pin-menu,.pin-bar,.pin-ocr-result,.live-text-box,.live-text-bar,.pin-diff-bar,.pin-split-handle')) return;
     if (ocrMode) { runPinOcr(null); return; }
+    if (prevPressMoved || lastPressMoved) return;
     collapse();
   });
 
@@ -936,7 +957,7 @@
       buttons[index].focus();
     } else if (event.key === 'Tab') { event.preventDefault(); hideMenu(true); }
   });
-  window.addEventListener('blur', () => { altHeld = false; rulerDrag = null; hideRuler(); hideMenu(); endDrag(false); restorePassthroughOnLeave(); });
+  window.addEventListener('blur', () => { altHeld = false; rulerDrag = null; hideRuler(); hideMenu(); if (!drag?.native) endDrag(false); restorePassthroughOnLeave(); });
   api.getData().then(result => {
     if (!result.ok) throw Error(result.error);
     textMode = result.data.kind === 'text';

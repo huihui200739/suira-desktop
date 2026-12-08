@@ -22,6 +22,14 @@ const { EventEmitter } = require('events');
 const { Writable } = require('stream');
 const { OcrService, ENGINE_VERSION } = require('../lib/ocr');
 const { WinOcrWorker, postProcessOcrText, resolveHelperScript } = require('../lib/win-ocr');
+const {
+  PaddleOcrEngine,
+  PADDLE_OCR_ENGINE,
+  canHandleLangs: canPaddleHandleLangs,
+  prepareRgbaInput: preparePaddleInput,
+  buildNormalizedBoxes: buildPaddleBoxes,
+  resolveBundledModelPaths: resolvePaddleModels
+} = require('../lib/paddle-ocr');
 
 let pass = 0, fail = 0;
 const t = (name, fn) => {
@@ -330,8 +338,113 @@ async function idleTests() {
     process.removeListener('uncaughtException', onUncaught);
   }
 
+  console.log('\n== PP-OCRv4 ONNX 主引擎路由、坐标逆映射与降级 ==');
+  t('PP-OCRv4 语言路由支持中英/简体/繁体/英文，拒绝非中英组合（如 jpn+kor）', () => {
+    assert.strictEqual(canPaddleHandleLangs('chi_sim+eng'), true);
+    assert.strictEqual(canPaddleHandleLangs('chi_sim'), true);
+    assert.strictEqual(canPaddleHandleLangs('eng'), true);
+    assert.strictEqual(canPaddleHandleLangs('jpn+kor'), false);
+    assert.strictEqual(canPaddleHandleLangs('jpn'), false);
+  });
+  t('resolveBundledModelPaths 命中内置离线 PP-OCRv4 模型且路径不含 app.asar 虚拟段', () => {
+    const models = resolvePaddleModels();
+    assert.ok(models && models.detectionPath && models.recognitionPath && models.dictionaryPath, '缺少内置 PP-OCRv4 模型');
+    assert.strictEqual(fs.existsSync(models.detectionPath), true);
+    assert.strictEqual(fs.existsSync(models.recognitionPath), true);
+    assert.strictEqual(fs.existsSync(models.dictionaryPath), true);
+    assert.ok(!/app\.asar[\\/]/i.test(models.detectionPath));
+  });
+  t('buildNormalizedBoxes 精确抵消 fit:contain 留白与 pad/scale 预处理并按阅读顺序排序', () => {
+    // 原始 200x50 图像 -> scale=2, pad=16 -> prep 432x132
+    // 假设 Detection fit:'contain' 进 432x200 -> containScale=1, containPadX=0, containPadY=34
+    // 原始区域 (20, 10) -> (120, 35) 在 prep 中为 (56, 36) -> (256, 86)，在 resized 中为 (56, 70) -> (256, 120)
+    const prep = { width: 432, height: 132, origW: 200, origH: 50, scale: 2, pad: 16 };
+    const mapped = buildPaddleBoxes({
+      resizedImageWidth: 432,
+      resizedImageHeight: 200,
+      texts: [
+        { text: '右半段', mean: 0.98, box: [[276, 70], [376, 70], [376, 120], [276, 120]] },
+        { text: '左半段', mean: 0.96, box: [[56, 70], [256, 70], [256, 120], [56, 120]] }
+      ]
+    }, prep);
+    assert.strictEqual(mapped.text, '左半段 右半段');
+    assert.strictEqual(mapped.boxes.length, 2);
+    assert.strictEqual(mapped.boxes[0].text, '左半段');
+    assert.ok(Math.abs(mapped.boxes[0].x - 0.1) < 0.002, 'x 应为 0.1，实际 ' + mapped.boxes[0].x);
+    assert.ok(Math.abs(mapped.boxes[0].y - 0.2) < 0.002, 'y 应为 0.2，实际 ' + mapped.boxes[0].y);
+    assert.ok(Math.abs(mapped.boxes[0].w - 0.5) < 0.002, 'w 应为 0.5，实际 ' + mapped.boxes[0].w);
+    assert.ok(Math.abs(mapped.boxes[0].h - 0.5) < 0.002, 'h 应为 0.5，实际 ' + mapped.boxes[0].h);
+  });
+  t('prepareRgbaInput 对 4K 大图自动按面积均值下采样控内存并精确逆映射坐标', () => {
+    const big = { width: 3840, height: 2160, data: Buffer.alloc(3840 * 2160 * 4, 240) };
+    const prep = preparePaddleInput(big);
+    assert.ok(prep.scale < 0.5, '4K 图应下采样，实际 scale=' + prep.scale);
+    assert.ok(prep.width <= 1472 && prep.height <= 900, `下采样后尺寸应受控，实际 ${prep.width}x${prep.height}`);
+    assert.ok(prep.width * prep.height <= 1_250_000, '下采样像素数应受控');
+    const x0 = prep.pad + 384 * prep.scaleX;
+    const y0 = prep.pad + 432 * prep.scaleY;
+    const x1 = prep.pad + 1920 * prep.scaleX;
+    const y1 = prep.pad + 1080 * prep.scaleY;
+    const mapped = buildPaddleBoxes({
+      resizedImageWidth: prep.width,
+      resizedImageHeight: prep.height,
+      texts: [{ text: '4K 文字', mean: 0.99, box: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] }]
+    }, prep);
+    assert.strictEqual(mapped.boxes.length, 1);
+    assert.ok(Math.abs(mapped.boxes[0].x - 0.1) < 0.003);
+    assert.ok(Math.abs(mapped.boxes[0].y - 0.2) < 0.003);
+    assert.ok(Math.abs(mapped.boxes[0].w - 0.4) < 0.003);
+    assert.ok(Math.abs(mapped.boxes[0].h - 0.3) < 0.003);
+  });
+
+  const paddleFirstService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  let paddleCalls = 0, paddleWinCalls = 0, paddleDisposed = false;
+  paddleFirstService.paddleOcr = {
+    canHandle: (langs) => canPaddleHandleLangs(langs),
+    async recognizeBuffer(_buf, langs) {
+      paddleCalls++;
+      return { text: 'PP-OCRv4 精确识别 4e5c9f9', confidence: 99, boxes: [{ text: 'PP-OCRv4 精确识别 4e5c9f9', x: 0.1, y: 0.2, w: 0.8, h: 0.3 }], blocks: [], engine: PADDLE_OCR_ENGINE, langs, cached: false };
+    },
+    dispose() { paddleDisposed = true; }
+  };
+  paddleFirstService.winOcr = {
+    unavailable: false,
+    async recognizeBuffer() { paddleWinCalls++; return { text: 'winrt', boxes: [] }; },
+    kill() {}
+  };
+  const validPngEarly = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
+  const paddleRes = await paddleFirstService.recognizeBuffer(validPngEarly, 'chi_sim+eng');
+  await paddleFirstService.terminate();
+  t('OcrService 优先调用 PP-OCRv4 离线引擎并在 terminate 时释放', () => {
+    assert.strictEqual(paddleCalls, 1);
+    assert.strictEqual(paddleWinCalls, 0);
+    assert.strictEqual(paddleRes.engine, PADDLE_OCR_ENGINE);
+    assert.strictEqual(paddleRes.text, 'PP-OCRv4 精确识别 4e5c9f9');
+    assert.strictEqual(paddleDisposed, true);
+  });
+
+  const paddleFailService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  let pfPaddle = 0, pfWin = 0;
+  paddleFailService.paddleOcr = {
+    canHandle: () => true,
+    async recognizeBuffer() { pfPaddle++; throw new Error('onnx init failed'); },
+    dispose() {}
+  };
+  paddleFailService.winOcr = {
+    unavailable: false,
+    async recognizeBuffer(_b, langs) { pfWin++; return { text: 'WinRT 降级成功', langs, boxes: [] }; },
+    kill() {}
+  };
+  const pfRes = await paddleFailService.recognizeBuffer(validPngEarly, 'chi_sim+eng');
+  await paddleFailService.terminate();
+  t('PP-OCRv4 异常时自动无缝降级到 WinRT OCR', () => {
+    assert.strictEqual(pfPaddle, 1);
+    assert.strictEqual(pfWin, 1);
+    assert.strictEqual(pfRes.text, 'WinRT 降级成功');
+  });
+
   console.log('\n== WinRT 语言包缺失与双语降级 ==');
-  const fallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  const fallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false });
   let winOcrLangReceived = '';
   let tesseractLangReceived = '';
   fallbackService.winOcr = {
@@ -360,7 +473,7 @@ async function idleTests() {
 
   // 双语 chi_sim+eng：Windows WinRT 中文引擎原生识别中英混排（小字如 Eddy 显著优于 Tesseract 4），
   // 若 WinRT 缺少中文语言包或失败再自动降级离线双语 Tesseract；非中/日/韩+英的多语组合（如 jpn+kor）仍直接走 Tesseract。
-  const bilingualService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  const bilingualService = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false });
   let winCalledForBilingual = 0;
   let tessCallsForBilingual = 0;
   bilingualService.winOcr = {
@@ -388,7 +501,7 @@ async function idleTests() {
   });
 
   // WinRT 不可用或缺少对应语言包时，chi_sim+eng 自动降级离线双语 Tesseract；非 CJK+eng 多语组合直接走 Tesseract
-  const biFallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  const biFallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false });
   let biFallbackWinCalls = 0;
   let biFallbackTessCalls = 0;
   biFallbackService.winOcr = {
@@ -446,7 +559,7 @@ async function idleTests() {
   const filePngPath = path.join(tmp, 'redact-file-distinct.png');
   fs.writeFileSync(filePngPath, filePng);
   let redactRecognizeCalls = 0;
-  const redactService = new OcrService({ langPath: langDir, cachePath: cacheDir, useWinOcr: false });
+  const redactService = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false, useWinOcr: false });
   redactService.worker = {
     async recognize(input) {
       redactRecognizeCalls += 1;
@@ -550,7 +663,7 @@ async function idleTests() {
 
   // 回归：词坐标分支必须保留全角句点归一化并同步映射坐标（如 192．168．10．10）
   const ipv4Png = makeTestPng(600, 100);
-  const ipv4Service = new OcrService({ langPath: langDir, cachePath: cacheDir, useWinOcr: false });
+  const ipv4Service = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false, useWinOcr: false });
   ipv4Service.worker = {
     async recognize() {
       return {

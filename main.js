@@ -2377,7 +2377,6 @@ function showWorkspaceWindow(type) {
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
   prepareFloatingSurface(win, 12, false);
   prepareDesktopWindow(win);
-  if (process.platform === 'win32') { try { win.setIcon(appWindowIcon()); } catch {} }
   workspaceWindows.set(type,win);win.__tool=type;
 
 
@@ -2424,7 +2423,6 @@ function createMainWindow() {
     }
   });
   prepareFloatingSurface(mainWindow, 12, false);
-  if (process.platform === 'win32') { try { mainWindow.setIcon(appWindowIcon()); } catch {} }
   if(saved?.physicalWidth&&saved?.physicalHeight)mainWindow.__restorePhysicalSize={width:saved.physicalWidth,height:saved.physicalHeight,scale:saved.scaleFactor};
   prepareDesktopWindow(mainWindow);
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
@@ -2896,16 +2894,29 @@ async function saveCaptureFile(filePath) {
   return { ok: true, savedFilePath: result.filePath };
 }
 
-function showCapturePreview(image, itemId) {
+function showCapturePreview(image, itemId, { isLong = false, frames = 0 } = {}) {
   const { width, height } = image.getSize();
-  const scale = Math.min(1, 560 / width, 380 / height);
-  const thumbnail = scale === 1 ? image : image.resize({
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
-    quality: 'good'
-  });
+  const longShot = Boolean(isLong || (width >= 180 && height >= 500 && height / width >= 1.85));
+  let thumbnail = image;
+  if (longShot && width > 0 && height > 0) {
+    // Crop the top readable slice of the tall long screenshot so the preview card stays crisp and legible.
+    const cropH = Math.min(height, Math.max(1, Math.round(width * 0.85)));
+    const cropped = cropH < height ? image.crop({ x: 0, y: 0, width, height: cropH }) : image;
+    const targetW = Math.min(width, 520);
+    const scale = targetW / width;
+    thumbnail = scale < 1
+      ? cropped.resize({ width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(cropH * scale)), quality: 'good' })
+      : cropped;
+  } else {
+    const scale = Math.min(1, 560 / Math.max(1, width), 380 / Math.max(1, height));
+    thumbnail = scale === 1 ? image : image.resize({
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)),
+      quality: 'good'
+    });
+  }
   desktopToast.show({
-    preview: { src: thumbnail.toDataURL(), width, height },
+    preview: { src: thumbnail.toDataURL(), width, height, isLong: longShot, frames: Number(frames) || 0 },
     actions: [{ id: 'pin' }, { id: 'save' }, { id: 'edit' }],
     durationMs: 5500,
     context: { itemId }
@@ -3348,7 +3359,7 @@ async function finishLongCapture() {
     longCapture=null;
     for(const target of [session.outline,session.preview,session.win])if(target&&!target.isDestroyed())target.destroy();
     releaseLongCaptureEscape();mainWasVisible=false;
-    showCapturePreview(image, item.id);
+    showCapturePreview(image, item.id, { isLong: true, frames: model.frames });
     return {ok:true,item,copied:true};
   }catch(error){
     session.finishing=false;session.controller.stage='paused';

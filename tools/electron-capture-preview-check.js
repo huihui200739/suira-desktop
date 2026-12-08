@@ -110,10 +110,10 @@ async function run() {
     const el = document.querySelector('#capture-preview-frame');
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
-    return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, radius: parseFloat(s.borderRadius), shadow: s.boxShadow };
+    return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, radius: parseFloat(s.borderRadius), shadow: s.boxShadow, borderWidth: parseFloat(s.borderTopWidth), borderStyle: s.borderTopStyle };
   })()`);
   assert.ok(frameBox.radius >= 12, 'preview frame must have rounded corners');
-  assert.ok(frameBox.shadow && frameBox.shadow !== 'none', 'preview frame must render soft elevation shadow');
+  assert.ok((frameBox.shadow && frameBox.shadow !== 'none') || (frameBox.borderWidth > 0 && frameBox.borderStyle !== 'none'), 'preview frame must render crisp border or elevation shadow');
   const idle = await screenshot('capture-preview-idle');
   const dpr = idle.width / await preview.evaluate('window.innerWidth');
   const pixel = (cssX, cssY) => {

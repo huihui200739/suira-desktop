@@ -67,7 +67,8 @@ async function run() {
         const windowIpc = createWindowBoundary({ ipcMain, BrowserWindow, srcDir: ${JSON.stringify(path.join(root, 'src'))} });
         const panelNative = createPanelNative();
         const pins = createPinWindows({ windowIpc, BrowserWindow, screen, nativeImage, app, panelNative,
-          findImage: () => null, onClosed: () => {}, prepareFloatingSurface: () => {} });
+          findImage: () => null, onClosed: () => {}, prepareFloatingSurface: () => {},
+          writeClipboardText: async () => {}, recognizePinImage: async () => ({ text: 'OCR-OK', boxes: [] }) });
         pins.registerIpc();
         windowIpc.handle('actions:list', () => []);
         const { x, y } = screen.getPrimaryDisplay().workArea;
@@ -154,8 +155,56 @@ async function run() {
     const steps = direction => dragSteps.map(([x, y]) => ({ x: direction * x, y: direction * y }));
     await checkDrag('图片钉图', steps(1));
     await checkDrag('图片钉图再次拖动', steps(-1));
-    await pin.evaluate('document.getElementById("collapse").click()');
-    await waitFor(async () => Math.abs((await bounds()).height - 60) <= 1, '钉图未收起');
+    {
+      // 回归：连续拖动后不应被误判为双击收起；且按住拖动期间滚轮缩放，松手后必须保留新尺寸而不回退
+      assert.equal(await pin.evaluate('document.body.classList.contains("is-collapsed")'), false, '连续拖动后钉图不应误收起');
+      const beforeZoomDrag = await bounds();
+      assert.ok(Math.abs(beforeZoomDrag.width - original.width) <= 1 && Math.abs(beforeZoomDrag.height - original.height) <= 1,
+        `缩放回归开始前钉图应保持展开尺寸：${JSON.stringify(beforeZoomDrag)}`);
+      await gesture(beforeZoomDrag, [{ x: 18, y: 12 }, { x: 70, y: 40 }], async last => {
+        await waitFor(async () => {
+          const current = await bounds();
+          return Math.abs((current.x - beforeZoomDrag.x) - last.x) <= 1 && Math.abs((current.y - beforeZoomDrag.y) - last.y) <= 1;
+        }, '缩放前拖动未到位');
+        if (last.x === 70) {
+          await pin.evaluate('document.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }))');
+          await waitFor(async () => {
+            const current = await bounds();
+            return Math.abs(current.width - 352) <= 2 && Math.abs(current.height - 220) <= 2;
+          }, '按住拖动时滚轮放大未生效');
+        }
+      });
+      await wait(120);
+      const afterRelease = await bounds();
+      assert.ok(Math.abs(afterRelease.width - 352) <= 2 && Math.abs(afterRelease.height - 220) <= 2,
+        `拖动期间滚轮缩放松手后不应回退：${JSON.stringify(afterRelease)}`);
+      await pin.evaluate('document.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }))');
+      await waitFor(async () => {
+        const current = await bounds();
+        return Math.abs(current.width - original.width) <= 1 && Math.abs(current.height - original.height) <= 1;
+      }, '测试后恢复原始尺寸失败');
+    }
+    // 回归：拖完立刻主动双击（两次静止按压、无等待保护窗口）应立即收起钉图
+    {
+      const beforeDbl = await bounds();
+      const dx = 28, dy = 16;
+      const cx = Math.round(beforeDbl.width / 2) + dx;
+      const cy = Math.round(beforeDbl.height / 2) + dy;
+      if (mouse) {
+        const absX = Math.round(physical.x + (beforeDbl.x - original.x + cx) * dpi);
+        const absY = Math.round(physical.y + (beforeDbl.y - original.y + cy) * dpi);
+        mouse.move(absX, absY); await wait(30);
+        mouse.down(); await wait(20); mouse.up(); await wait(40);
+        mouse.down(); await wait(20); mouse.up();
+      } else {
+        await sendMouse('mouseMoved', cx, cy, false);
+        await sendMouse('mousePressed', cx, cy, true);
+        await sendMouse('mouseReleased', cx, cy, false);
+        await pin.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: cx, y: cy, button: 'left', buttons: 1, clickCount: 2 });
+        await pin.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx, y: cy, button: 'left', buttons: 0, clickCount: 2 });
+      }
+      await waitFor(async () => Math.abs((await bounds()).height - 60) <= 1, '拖完立刻主动双击未收起钉图');
+    }
     await checkDrag('收起的钉图', [{ x: 18, y: 10 }, { x: 70, y: 25 }]);
     assert.ok(await pin.evaluate('document.body.classList.contains("is-collapsed")'), '拖动松手不能误展开');
     const collapsed = await bounds();
@@ -166,6 +215,28 @@ async function run() {
     }, '点击收起条未展开');
     const expected = { ...original, x: collapsed.x, y: collapsed.y };
     for (const key of Object.keys(expected)) assert.ok(Math.abs(restored[key] - expected[key]) <= 1, '展开应保留新位置并恢复原尺寸');
+    // 回归：拖动钉图后进入提字模式，原地双击应正常触发整图识别而不被旧拖动标记吞掉
+    await checkDrag('提字前拖动钉图', [{ x: 18, y: 12 }, { x: 40, y: 24 }]);
+    await pin.evaluate('document.getElementById("ocr-btn").click()');
+    await waitFor(() => pin.evaluate('!document.getElementById("pin-ocr-overlay").hidden'), '未进入提字模式');
+    {
+      const cur = await bounds();
+      const cx = Math.round(cur.width / 2), cy = Math.round(cur.height / 2);
+      if (mouse) {
+        const absX = Math.round(physical.x + (cur.x - original.x + cx) * dpi);
+        const absY = Math.round(physical.y + (cur.y - original.y + cy) * dpi);
+        mouse.move(absX, absY); await wait(30);
+        mouse.down(); await wait(20); mouse.up(); await wait(40);
+        mouse.down(); await wait(20); mouse.up();
+      } else {
+        await sendMouse('mouseMoved', cx, cy, false);
+        await sendMouse('mousePressed', cx, cy, true);
+        await sendMouse('mouseReleased', cx, cy, false);
+        await pin.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: cx, y: cy, button: 'left', buttons: 1, clickCount: 2 });
+        await pin.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx, y: cy, button: 'left', buttons: 0, clickCount: 2 });
+      }
+      await waitFor(() => pin.evaluate('!document.getElementById("pin-ocr-result").hidden && document.getElementById("pin-ocr-text").value === "OCR-OK"'), '拖动后进入提字模式原地双击未触发整图识别');
+    }
     console.log(`PASS 钉图连续拖动、尺寸不变、收起拖动不误展开、点击恢复（${mouse ? 'Windows 鼠标' : 'Electron 鼠标事件'}，DPI ${dpi}）`);
   } finally {
     try { mouse?.close(); } finally { pin?.ws.close(); }
@@ -174,10 +245,11 @@ async function run() {
       child.kill();
       await done;
     }
+    await wait(300);
     const resolved = fs.realpathSync(temp);
     assert.equal(path.dirname(resolved), tempRoot);
     assert.ok(path.basename(resolved).startsWith('suira-pin-drag-'));
-    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 12, retryDelay: 150 });
   }
 }
 

@@ -156,7 +156,11 @@
       "node_modules/@koromix/koffi-win32-x64/**/*",
       "assets/fonts/**/*",
       "lib/qr.js",
-      "node_modules/jsqr/**/*"
+      "node_modules/jsqr/**/*",
+      "node_modules/@gutenye/ocr-models/**/*",
+      "node_modules/onnxruntime-node/**/*",
+      "node_modules/sharp/**/*",
+      "node_modules/@img/**/*"
     ],
     "win": {
       "icon": "assets/icon.ico",
@@ -202,6 +206,7 @@
     ]
   },
   "dependencies": {
+    "@gutenye/ocr-node": "^1.4.9",
     "dompurify": "^3.4.17",
     "electron-updater": "6.8.11",
     "jsqr": "1.4.0",

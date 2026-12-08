@@ -84,15 +84,14 @@
       <button class="ocr-dock-btn" type="button" id="ocr-dock-translate" data-ocr-dock="switch-translate" data-dock-only="ocr" title="切换到截图翻译" aria-label="截图翻译"><svg viewBox="0 0 24 24"><path d="M3 5h11M8 3v2m-3 3c1 4 4 7 8 9M12 5c-1 6-4 10-9 13m11 2 4-11 4 11m-6-4h4"/></svg></button>
       <button class="ocr-dock-btn" type="button" data-ocr-dock="extract-table" data-dock-only="ocr" title="提取表格（直粘 Excel / Shift 复制 Markdown）" aria-label="提取表格"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15"/></svg></button>
       <button class="ocr-dock-btn" type="button" data-ocr-dock="copy-text" data-dock-only="ocr" title="复制选中文字或全文 (Ctrl+C)" aria-label="复制文字"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg></button>
-      <label class="ocr-dock-lang-wrap" id="ocr-dock-lang-wrap" data-dock-only="translate" hidden>
-        <span aria-hidden="true">→</span>
+      <div class="ocr-dock-lang-wrap" id="ocr-dock-lang-wrap" data-dock-only="translate" hidden>
         <select id="ocr-dock-lang" class="ocr-dock-lang" aria-label="目标语言">
-          <option value="zh">中文</option>
-          <option value="en">英文</option>
-          <option value="ja">日文</option>
-          <option value="ko">韩文</option>
+          <option value="zh">→ 中文</option>
+          <option value="en">→ 英文</option>
+          <option value="ja">→ 日文</option>
+          <option value="ko">→ 韩文</option>
         </select>
-      </label>
+      </div>
       <button class="ocr-dock-btn is-labeled" type="button" data-ocr-dock="copy-text" data-dock-only="translate" title="复制译文 (Ctrl+C)" aria-label="复制译文" hidden><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>复制译文</span></button>
       <button class="ocr-dock-btn is-labeled" type="button" data-ocr-dock="copy-image" data-dock-only="translate" title="复制带译文的图片" aria-label="复制译图" hidden><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.4"/><path d="m20.5 15.5-4.8-4.8-6.2 6.2"/></svg><span>复制译图</span></button>
       <button class="ocr-dock-btn is-labeled is-active" type="button" id="ocr-dock-configure" data-ocr-dock="configure-translate" title="前往设置配置翻译服务" hidden><span>去配置翻译</span></button>

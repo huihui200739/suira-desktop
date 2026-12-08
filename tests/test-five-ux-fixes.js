@@ -811,6 +811,15 @@ async function main() {
     assert.ok(movePoints.length >= 1 && movePoints[movePoints.length - 1].x === 140 && movePoints[movePoints.length - 1].y === 110, '拖动应平滑上报新窗口坐标');
     imgWrap.dispatch('click', { target: imgWrap });
     assert.equal(closeCalls, 2, '拖动结束触发的点击不得关闭预览');
+    // 5) 拖动后的首次按压误配对 dblclick 不得关闭预览；紧接着两次静止按压主动双击必须立即关闭
+    imgWrap.dispatch('pointerdown', { button: 0, pointerId: 4, screenX: 240, screenY: 230, target: imgEl });
+    fakeWindow.dispatch('pointerup', { button: 0, pointerId: 4, screenX: 240, screenY: 230 });
+    imgWrap.dispatch('dblclick', { button: 0, target: imgEl });
+    assert.equal(closeCalls, 2, '拖动后的首次按压误配对 dblclick 不得关闭预览');
+    imgWrap.dispatch('pointerdown', { button: 0, pointerId: 5, screenX: 260, screenY: 230, target: imgEl });
+    fakeWindow.dispatch('pointerup', { button: 0, pointerId: 5, screenX: 260, screenY: 230 });
+    imgWrap.dispatch('dblclick', { button: 0, target: imgEl });
+    assert.equal(closeCalls, 3, '拖完后立刻主动双击（两次静止按压）应立即关闭预览');
     await tick();
   });
 
@@ -1076,6 +1085,75 @@ async function main() {
       await Promise.race([exited, new Promise((r) => setTimeout(r, 1500))]);
       try { fs.rmSync(userDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
     }
+  });
+
+  await test('10. 原生高刷拖拽在拖拽中缩放后松手保留最新尺寸并释放高精度定时器', async () => {
+    const { createPanelNative } = require('../lib/panel-native');
+    let cursor = { x: 200, y: 200 };
+    let buttonDown = true;
+    let beginCalls = 0;
+    let endCalls = 0;
+    let setPosFlags = 0;
+    const mockKoffi = {
+      struct: (spec) => spec,
+      sizeof: () => 48,
+      pointer: (t) => t,
+      inout: (t) => t,
+      out: (t) => t,
+      load: (dll) => ({
+        func: (...args) => {
+          const name = args[1];
+          if (dll === 'winmm.dll') {
+            if (name === 'timeBeginPeriod') return () => { beginCalls++; return 0; };
+            if (name === 'timeEndPeriod') return () => { endCalls++; return 0; };
+          }
+          if (name === 'GetSystemMetrics') return () => 0;
+          if (name === 'GetAsyncKeyState') return () => (buttonDown ? -32768 : 0);
+          if (name === 'GetCursorPos') return (pt) => { pt.x = cursor.x; pt.y = cursor.y; return 1; };
+          if (name === 'GetWindowRect') return (_hwnd, rect) => { rect.left = 100; rect.top = 100; rect.right = 420; rect.bottom = 300; return 1; };
+          if (name === 'SetWindowPos') return (_h, _a, _x, _y, _w, _hh, flags) => { setPosFlags = flags; return 1; };
+          return () => 0;
+        }
+      })
+    };
+    const panelNative = createPanelNative({ platform: 'win32', load: () => mockKoffi });
+    let liveExpected = { width: 320, height: 200 };
+    let currentBounds = { x: 100, y: 100, width: 320, height: 200 };
+    const setBoundsCalls = [];
+    const fakeWin = {
+      isDestroyed: () => false,
+      isVisible: () => true,
+      getNativeWindowHandle: () => { const b = Buffer.alloc(8); b.writeBigUInt64LE(12345n); return b; },
+      getBounds: () => ({ ...currentBounds }),
+      setBounds: (b) => { setBoundsCalls.push(b); currentBounds = { ...b }; }
+    };
+    let endedMoved = null;
+    const handle = panelNative.startNativeDrag(fakeWin, {
+      expectedSize: () => liveExpected,
+      thresholdPx: 4,
+      onEnd: (moved) => { endedMoved = moved; }
+    });
+    assert.ok(handle, 'startNativeDrag 应成功启动');
+    assert.equal(beginCalls, 1, '启动拖拽应调用 timeBeginPeriod(1)');
+    // 移动越过 4px 死区
+    cursor = { x: 240, y: 230 };
+    await new Promise(r => setTimeout(r, 35));
+    assert.equal(handle.hasMoved(), true, '越过死区后应进入移动态');
+    assert.equal(setPosFlags, 0x0615, 'SetWindowPos 应使用 0x0615 跳过同步 WM_WINDOWPOSCHANGING');
+    // 拖拽途中滚轮缩放至 352x220，且模拟系统轻微漂移 1px
+    liveExpected = { width: 352, height: 220 };
+    currentBounds = { x: 140, y: 130, width: 353, height: 220 };
+    buttonDown = false;
+    await new Promise(r => setTimeout(r, 35));
+    assert.equal(endedMoved, true, '松手应触发 onEnd(true)');
+    assert.equal(endCalls, 1, '结束拖拽必须调用 timeEndPeriod(1) 避免泄漏');
+    assert.deepEqual(currentBounds, { x: 140, y: 130, width: 352, height: 220 }, '松手后必须保留并校准到拖拽期间的新尺寸 352x220，绝不回退到 320x200');
+    assert.equal(setBoundsCalls.length, 1);
+
+    const pinWinSrc = fs.readFileSync(path.join(ROOT, 'lib', 'pin-windows.js'), 'utf8');
+    const previewIpcSrc = fs.readFileSync(path.join(ROOT, 'lib', 'clipboard-preview-ipc.js'), 'utf8');
+    assert.ok(pinWinSrc.includes('expectedSize: () => pinExpectedSize.get(win)'), '钉图原生拖拽必须传实时尺寸 getter');
+    assert.ok(previewIpcSrc.includes('expectedSize: () => getExpectedSize()'), '剪贴板预览原生拖拽必须传实时尺寸 getter');
   });
 
   console.log(`\n共通过 ${passed} 项验证。`);

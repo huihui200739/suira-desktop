@@ -6,6 +6,8 @@
   const stage = document.getElementById('capture-preview-stage');
   const frame = document.getElementById('capture-preview-frame');
   const image = document.getElementById('capture-preview-image');
+  const longBadge = document.getElementById('capture-preview-long-badge');
+  const longLabel = document.getElementById('capture-preview-long-label');
   if (!api || !host || !preview || !stage || !frame || !image || !window.SuiraActionToast) return;
   let activeId = '';
 
@@ -50,14 +52,22 @@
     activeId = String(payload.id || '');
     if (payload.preview) {
       controller.hide(false);
-      const { src, width, height, compact, inset = 14 } = payload.preview;
+      const { src, width, height, compact, isLong, origWidth, origHeight, inset = 14 } = payload.preview;
       preview.style.setProperty('--preview-inset', `${inset}px`);
       frame.style.width = `${width}px`;
       frame.style.height = `${height}px`;
       image.width = width;
       image.height = height;
       image.src = src;
-      preview.classList.toggle('is-compact', compact);
+      preview.classList.toggle('is-compact', Boolean(compact));
+      preview.classList.toggle('is-long', Boolean(isLong));
+      if (longBadge && longLabel) {
+        longBadge.hidden = !isLong;
+        if (isLong) {
+          const dims = origWidth && origHeight ? `${origWidth}×${origHeight}` : '已复制';
+          longLabel.textContent = `长截图 · ${dims}`;
+        }
+      }
       preview.hidden = false;
       if (frame.matches(':hover')) setPreviewHover(true);
       return;

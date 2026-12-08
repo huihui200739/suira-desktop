@@ -35,7 +35,7 @@
     const fallback = {
       bg: [250, 250, 252],
       ink: [24, 28, 34],
-      bgCss: formatRgb(250, 250, 252, 0.96),
+      bgCss: formatRgb(250, 250, 252, 1),
       borderCss: formatRgb(24, 28, 34, 0.14),
       inkCss: formatRgb(24, 28, 34),
       isDark: false
@@ -102,7 +102,7 @@
     return {
       bg: [r, g, b],
       ink,
-      bgCss: formatRgb(r, g, b, 0.96),
+      bgCss: formatRgb(r, g, b, 1),
       borderCss: formatRgb(ink[0], ink[1], ink[2], borderAlpha),
       inkCss: formatRgb(ink[0], ink[1], ink[2]),
       isDark
