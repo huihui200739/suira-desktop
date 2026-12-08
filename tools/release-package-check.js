@@ -1,10 +1,34 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process'),asar=require('@electron/asar');
+const { windowsLocales } = require('../build/after-pack');
 const root=path.resolve(__dirname,'..'),version=require('../package.json').version;
-const payload=path.join(root,'dist','win-unpacked','resources','app.asar'),installer=path.join(root,'dist',`Suira-${version}-x64.exe`);
-for(const name of ['udata','debug.log'])assert.equal(fs.existsSync(path.join(root,'dist/win-unpacked',name)),false,'Runtime-owner cache must not ship: '+name);
+const stage=path.join(root,'dist','win-unpacked');
+const payload=path.join(stage,'resources','app.asar'),installer=path.join(root,'dist',`Suira-${version}-x64.exe`);
+const unpacked=path.join(path.dirname(payload),'app.asar.unpacked');
+for(const name of ['udata','debug.log'])assert.equal(fs.existsSync(path.join(stage,name)),false,'Runtime-owner cache must not ship: '+name);
+assert.deepEqual(fs.readdirSync(path.join(stage, 'locales')).sort(), windowsLocales, 'Unexpected packaged Electron locales');
 const files=asar.listPackage(payload).map(file=>file.replace(/\\/g,'/').replace(/^\//,''));
 assert.ok(!files.some(file=>/(^|\/)(?:__fx_[^/]*|suira-data\.(?:json|key)|\.workbuddy|\.git|shortcut-fallback[^/]*)(?:\/|$)/.test(file)),'Development files or obsolete fallback leaked into payload');
+const onnxRoot = 'node_modules/onnxruntime-node/bin/napi-v6';
+for (const file of [...files, ...fs.readdirSync(unpacked, { recursive: true }).map(file => file.replace(/\\/g, '/'))]) {
+  assert.ok(!/(?:^|\/)(?:tessdata|tesseract\.js(?:-core)?|win32\/arm64)(?:\/|$)/.test(file) &&
+    !/(?:^|\/)(?:linux\/.*\.so(?:\.[^/]*)?|darwin\/.*\.dylib)$/.test(file), `Unexpected packaged file: ${file}`);
+  if (file.startsWith(`${onnxRoot}/`)) {
+    const binaryPath = file.slice(onnxRoot.length + 1);
+    assert.match(binaryPath, /^win32(?:\/x64(?:\/|$)|$)/, `Unexpected packaged ONNX platform: ${file}`);
+  }
+}
+for (const file of [
+  `${onnxRoot}/win32/x64/onnxruntime.dll`,
+  `${onnxRoot}/win32/x64/onnxruntime_binding.node`,
+  'node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node',
+  'node_modules/@img/sharp-win32-x64/lib/sharp-win32-x64.node',
+  ...['ch_PP-OCRv4_det_infer.onnx', 'ch_PP-OCRv4_rec_infer.onnx', 'ch_ppocr_mobile_v2.0_cls_infer.onnx', 'ppocr_keys_v1.txt']
+    .map(name => `node_modules/@gutenye/ocr-models/assets/${name}`)
+]) {
+  assert.ok(fs.statSync(path.join(unpacked, file), { throwIfNoEntry: false })?.isFile(), `Missing packaged runtime file: ${file}`);
+}
+console.log('PASS Windows locales and offline OCR payload');
 const packagedPaths = new Set(files);
 const checkedPackages = new Set();
 function checkProductionDependencies(manifestPath) {
@@ -47,7 +71,7 @@ for(const [name,expected] of [['MiSansVF.ttf',fontSource.sha256],['MiSans-LICENS
   assert.equal(crypto.createHash('sha256').update(font).digest('hex'),expected,'Packaged original font asset differs: '+name);
   assert.deepEqual(font,fs.readFileSync(path.join(root,'assets','fonts',name)));
 }
-assert.ok(!fs.existsSync(path.join(root,'dist','win-unpacked','resources','app.asar.unpacked','assets','shortcut-fallback-host.cs')));
+assert.ok(!fs.existsSync(path.join(unpacked,'assets','shortcut-fallback-host.cs')));
 const sevenZip=path.join(root,'node_modules','electron-winstaller','vendor','7z-x64.exe');
 execFileSync(sevenZip,['t',installer],{stdio:'ignore',windowsHide:true,timeout:90000});
 // Read the font bytes out of the actual NSIS payload, not only the staging tree.
@@ -112,7 +136,7 @@ const manifest = {
   platform: 'win32', arch: 'x64', electron: '45.0.0', checkedSourceFiles: checked,
   checks: ['source-payload-byte-match', 'no-test-profile-or-obsolete-key-hook', 'installer-archive-crc',
     'updater-feed-and-sha512-match', 'original-font-and-license-sha256-in-nsis-payload',
-    'required-production-dependency-closure', 'isolated-packaged-startup', 'authenticode-verified-status'],
+    'required-production-dependency-closure', 'windows-locales-and-offline-ocr-payload', 'isolated-packaged-startup', 'authenticode-verified-status'],
   fontSha256: fontSource.sha256, signature: installerStatus === 'Valid' ? 'valid' : 'unsigned', published: false,
   payloadSha256: fileHash(payload), executableSha256: fileHash(executable)
 };

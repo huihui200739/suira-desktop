@@ -650,8 +650,7 @@ async function ensureDirs() {
   try {
     await Promise.all([
       fsp.mkdir(capturesDir(), { recursive: true }),
-      fsp.mkdir(clipboardImageDir(), { recursive: true }),
-      fsp.mkdir(tessdataCacheDir(), { recursive: true })
+      fsp.mkdir(clipboardImageDir(), { recursive: true })
     ]);
     return { ok: true };
   } catch (error) {
@@ -890,7 +889,6 @@ const clipboardHistory = createClipboardHistory({
   sequenceNumber: () => inputInjector.clipboardSequence(),
   copyFileList: (...args) => require('./lib/clipboard-file-list').copyFileList(...args),
   createListenerWindow: () => windowIpc.create('clipboardListener', { show: false, skipTaskbar: true, focusable: false }),
-  watchNative: (...args) => require('./lib/windows-clipboard-events').watchWindowsClipboard(...args),
   clipboardSourceSnapshot, rememberClipboardText, rememberClipboardFiles, addImageToStore,
   onDiagnostic: (area, error) => reportDiagnostic('warn', area, error)
 });
@@ -6064,7 +6062,6 @@ async function initialize() {
   store.prune();
   await store.save();
   ocr = new OcrService({
-    langPath: assetPath('tessdata'),
     cachePath: tessdataCacheDir(),
     onDiagnostic: (area, error) => reportDiagnostic('warn', area, error),
     logger: (message) => {

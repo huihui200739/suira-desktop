@@ -1,26 +1,14 @@
 'use strict';
-const PROJECT_ROOT = require('node:path').resolve(__dirname, '..');
-
-/*
- * OCR 语言缓存预热测试（不启动 Electron、不跑真正识别）。
- *
- * 背景：tesseract.js 用 is-electron 判断环境，在 Electron 主进程里会把本地
- * langPath 当成 URL 去 fetch，报 "Only absolute URLs are supported" 并让
- * createWorker 永远等不到就绪（截图提字一直转圈）。OcrService 现在先把
- * 随应用附带的 .traineddata.gz 解压进 cachePath，缓存命中就不会再走 fetch。
- *
- * 用法：node test-ocr.js
- */
-
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const zlib = require('zlib');
+const { Worker } = require('node:worker_threads');
+const { EventEmitter, once } = require('node:events');
+const { PNG } = require('pngjs');
 
-const { EventEmitter } = require('events');
 const { Writable } = require('stream');
-const { OcrService, ENGINE_VERSION } = require('../lib/ocr');
+const { OcrService, ENGINE_VERSION, validatePngBuffer, cleanupLegacyTessdataCache } = require('../lib/ocr');
 const { WinOcrWorker, postProcessOcrText, resolveHelperScript } = require('../lib/win-ocr');
 const {
   PaddleOcrEngine,
@@ -37,67 +25,15 @@ const t = (name, fn) => {
   catch (e) { console.log('  FAIL  ' + name + ' -> ' + e.message); fail++; }
 };
 
-const tmp = path.join(os.tmpdir(), 'suira-ocr-' + process.pid + '-' + Date.now());
-const langDir = path.join(tmp, 'assets');
-const cacheDir = path.join(tmp, 'cache');
-fs.mkdirSync(langDir, { recursive: true });
-fs.mkdirSync(cacheDir, { recursive: true });
-fs.writeFileSync(path.join(langDir, 'eng.traineddata.gz'), zlib.gzipSync(Buffer.from('fake-dict-eng')));
-fs.writeFileSync(path.join(langDir, 'chi_sim.traineddata.gz'), zlib.gzipSync(Buffer.from('fake-dict-chi')));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-ocr-'));
+const makeTestPng = (width, height) => {
+  const png = new PNG({ width, height });
+  png.data.fill(255);
+  return PNG.sync.write(png);
+};
 
-const service = new OcrService({ langPath: langDir, cachePath: cacheDir });
-
-console.log('\n== 语言缓存预热 ==');
-t('首次预热把 .gz 解压成 tesseract 认的缓存文件', () => {
-  const prepared = service.prepareLanguageCache('eng');
-  assert.deepStrictEqual(prepared, ['eng']);
-  assert.strictEqual(fs.readFileSync(path.join(cacheDir, 'eng.traineddata'), 'utf8'), 'fake-dict-eng');
-});
-t('多语言（chi_sim+eng）都预热', () => {
-  const prepared = service.prepareLanguageCache('chi_sim+eng');
-  assert.deepStrictEqual(prepared.sort(), ['chi_sim', 'eng']);
-  assert.strictEqual(fs.readFileSync(path.join(cacheDir, 'chi_sim.traineddata'), 'utf8'), 'fake-dict-chi');
-});
-t('缓存命中后不重复解压（源文件变了也不覆盖）', () => {
-  fs.writeFileSync(path.join(langDir, 'eng.traineddata.gz'), zlib.gzipSync(Buffer.from('changed-dict')));
-  service.prepareLanguageCache('eng');
-  assert.strictEqual(fs.readFileSync(path.join(cacheDir, 'eng.traineddata'), 'utf8'), 'fake-dict-eng');
-});
-t('缓存文件为空时按未命中重建', () => {
-  fs.writeFileSync(path.join(cacheDir, 'eng.traineddata'), '');
-  fs.writeFileSync(path.join(langDir, 'eng.traineddata.gz'), zlib.gzipSync(Buffer.from('rebuilt-dict')));
-  service.prepareLanguageCache('eng');
-  assert.strictEqual(fs.readFileSync(path.join(cacheDir, 'eng.traineddata'), 'utf8'), 'rebuilt-dict');
-});
-t('缺少语言包时给出可读错误', () => {
-  assert.throws(() => service.prepareLanguageCache('jpn'), /缺少离线语言包 jpn/);
-});
-t('空语言参数报错', () => {
-  assert.throws(() => service.prepareLanguageCache(''), /没有指定 OCR 语言/);
-});
-t('未配置语言包目录时报错', () => {
-  assert.throws(() => new OcrService({}).prepareLanguageCache('eng'), /未配置/);
-});
-t('损坏的 gz 不会被静默吞掉', () => {
-  fs.writeFileSync(path.join(langDir, 'bad.traineddata.gz'), Buffer.from('not-gzip'));
-  assert.throws(() => service.prepareLanguageCache('bad'));
-});
-
-console.log('\n== 随应用附带的真实语言包 ==');
-for (const lang of ['chi_sim', 'eng']) {
-  t(`assets/tessdata/${lang}.traineddata.gz 存在且是 gzip`, () => {
-    const file = path.join(PROJECT_ROOT, 'assets', 'tessdata', `${lang}.traineddata.gz`);
-    assert.ok(fs.existsSync(file), '缺少 ' + file);
-    const size = fs.statSync(file).size;
-    assert.ok(size > 1024 * 1024, `${lang} 语言包过小：${size}`);
-    const head = fs.readFileSync(file).subarray(0, 2);
-    assert.strictEqual(head[0], 0x1f);
-    assert.strictEqual(head[1], 0x8b);
-  });
-}
-t('ENGINE_VERSION 标明引擎与语言包版本', () => {
-  assert.match(ENGINE_VERSION, /tesseract\.js@\d/);
-  assert.match(ENGINE_VERSION, /tessdata/);
+t('缓存版本反映 PP-OCRv4 与 Windows OCR', () => {
+  assert.strictEqual(ENGINE_VERSION, 'ppocr-v4+winrt');
 });
 t('postProcessOcrText 清洗全角小数点、序号、引号空格与中英间距', () => {
   assert.strictEqual(postProcessOcrText('2 ． 用 Astra 6 ． 2 的 MAX 模 式 （ 没 错 ）'), '2. 用 Astra 6.2 的 MAX 模式（没错）');
@@ -132,47 +68,45 @@ t('resolveHelperScript 打包环境优先解析 app.asar.unpacked，绝不返回
 async function idleTests() {
   console.log('\n== 识别引擎闲置回收 ==');
 
-  const fakeWorker = { terminated: false, async terminate() { this.terminated = true; } };
-  const idle = new OcrService({ langPath: langDir, cachePath: cacheDir, idleMs: 60 });
-  idle.worker = fakeWorker;
-  idle.workerLangs = 'eng';
+  const createIdleService = (idleMs) => {
+    const paddleOcr = {
+      worker: {},
+      disposed: 0,
+      dispose() {
+        this.worker = null;
+        this.disposed += 1;
+      }
+    };
+    return new OcrService({ paddleOcr, useWinOcr: false, idleMs });
+  };
+  const idle = createIdleService(60);
   idle.scheduleIdle();
   await new Promise((resolve) => setTimeout(resolve, 150));
-  t('闲置到点后 worker 被 terminate（把 ~230MB 还回去）', () => {
-    assert.strictEqual(fakeWorker.terminated, true);
-  });
-  t('terminate 后 worker 引用清空，下次识别会重建', () => {
-    assert.strictEqual(idle.worker, null);
-    assert.strictEqual(idle.workerLangs, '');
+  t('闲置到点后释放 Paddle worker', () => {
+    assert.strictEqual(idle.paddleOcr.disposed, 1);
+    assert.strictEqual(idle.paddleOcr.worker, null);
   });
 
-  const busyWorker = { terminated: false, async terminate() { this.terminated = true; } };
-  const busy = new OcrService({ langPath: langDir, cachePath: cacheDir, idleMs: 60 });
-  busy.worker = busyWorker;
-  busy.workerLangs = 'eng';
-  busy.pending = 1; // 队列里还有识别任务
+  const busy = createIdleService(60);
+  busy.pending = 1;
   busy.scheduleIdle();
   await new Promise((resolve) => setTimeout(resolve, 150));
-  t('仍有识别在排队（pending>0）时不回收', () => {
-    assert.strictEqual(busyWorker.terminated, false);
+  t('仍有识别在排队时不回收', () => {
+    assert.strictEqual(busy.paddleOcr.disposed, 0);
   });
 
   t('cancelIdle 能取消尚未触发的计时', () => {
-    const service2 = new OcrService({ langPath: langDir, cachePath: cacheDir, idleMs: 60 });
-    service2.worker = { terminate: async () => {} };
-    service2.workerLangs = 'eng';
-    service2.scheduleIdle();
-    assert.ok(service2.idleTimer, '应当已有计时器');
-    service2.cancelIdle();
-    assert.strictEqual(service2.idleTimer, null);
+    const service = createIdleService(60);
+    service.scheduleIdle();
+    assert.ok(service.idleTimer);
+    service.cancelIdle();
+    assert.strictEqual(service.idleTimer, null);
   });
 
-  t('idleMs=0 表示不自动回收（显式关闭）', () => {
-    const service3 = new OcrService({ langPath: langDir, cachePath: cacheDir, idleMs: 0 });
-    service3.worker = { terminate: async () => {} };
-    service3.workerLangs = 'eng';
-    service3.scheduleIdle();
-    assert.strictEqual(service3.idleTimer, null);
+  t('idleMs=0 表示不自动回收', () => {
+    const service = createIdleService(0);
+    service.scheduleIdle();
+    assert.strictEqual(service.idleTimer, null);
   });
 
   console.log('\n== WinRT Worker 超时重启、断管隔离与临时目录清理 ==');
@@ -397,7 +331,7 @@ async function idleTests() {
     assert.ok(Math.abs(mapped.boxes[0].h - 0.3) < 0.003);
   });
 
-  const paddleFirstService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  const paddleFirstService = new OcrService();
   let paddleCalls = 0, paddleWinCalls = 0, paddleDisposed = false;
   paddleFirstService.paddleOcr = {
     canHandle: (langs) => canPaddleHandleLangs(langs),
@@ -423,7 +357,7 @@ async function idleTests() {
     assert.strictEqual(paddleDisposed, true);
   });
 
-  const paddleFailService = new OcrService({ langPath: langDir, cachePath: cacheDir });
+  const paddleFailService = new OcrService();
   let pfPaddle = 0, pfWin = 0;
   paddleFailService.paddleOcr = {
     canHandle: () => true,
@@ -443,188 +377,128 @@ async function idleTests() {
     assert.strictEqual(pfRes.text, 'WinRT 降级成功');
   });
 
-  console.log('\n== WinRT 语言包缺失与双语降级 ==');
-  const fallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false });
-  let winOcrLangReceived = '';
-  let tesseractLangReceived = '';
-  fallbackService.winOcr = {
-    unavailable: false,
-    async recognizeFile(_p, langs) {
-      winOcrLangReceived = langs;
-      throw new Error('language-unavailable:' + langs);
+  const validPng = makeTestPng(100, 80);
+  const bothFail = new OcrService({
+    paddleOcr: { canHandle: canPaddleHandleLangs, async recognizeBuffer() { throw new Error('onnx init failed'); } },
+    winOcr: { async recognizeBuffer() { throw new Error('language-unavailable'); } }
+  });
+  await assert.rejects(bothFail.recognizeBuffer(validPng), (error) => {
+    assert.match(error.message, /图片文字识别失败/);
+    assert.deepStrictEqual(error.cause.errors.map((err) => err.message), ['onnx init failed', 'language-unavailable']);
+    return true;
+  });
+  await assert.rejects(bothFail.recognizeBuffer(validPng, 'jpn+kor'), /没有可用的文字识别引擎/);
+  t('两项引擎失败或不支持所选语言时返回中文错误', () => {});
+
+  let fileCalls = 0;
+  let fileFallbackCalls = 0;
+  const filePath = path.join(tmp, 'image.png');
+  fs.writeFileSync(filePath, validPng);
+  const fileService = new OcrService({
+    paddleOcr: {
+      canHandle: () => true,
+      async recognizeFile(input, langs) {
+        assert.strictEqual(input, filePath);
+        assert.strictEqual(langs, 'eng');
+        fileCalls++;
+        return { text: '', boxes: [] };
+      }
     },
-    kill() {}
-  };
-  // 通过覆盖 worker（保持原型 ensureWorker）验证 WinRT 报错后自动走 Tesseract
-  fallbackService.worker = {
-    async recognize() {
-      tesseractLangReceived = fallbackService.workerLangs;
-      return { data: { text: 'fallback ok', confidence: 90, blocks: [] } };
+    winOcr: {
+      async recognizeFile(input, langs) {
+        assert.strictEqual(input, filePath);
+        assert.strictEqual(langs, 'eng');
+        fileFallbackCalls++;
+        return { text: 'WinRT 文件结果', boxes: [], cached: false };
+      }
+    }
+  });
+  const fileResult = await fileService.recognizeFile(filePath, 'eng');
+  const cachedFileResult = await fileService.recognizeBuffer(validPng, 'eng');
+  t('Paddle 文件识别为空后试 WinRT，文件和缓冲区共享同一内容缓存', () => {
+    assert.strictEqual(fileResult.text, 'WinRT 文件结果');
+    assert.deepStrictEqual(cachedFileResult, { ...fileResult, cached: true });
+    assert.strictEqual(fileCalls, 1);
+    assert.strictEqual(fileFallbackCalls, 1);
+  });
+  const emptyService = new OcrService({
+    paddleOcr: {
+      canHandle: () => true,
+      async recognizeBuffer() { return { engine: PADDLE_OCR_ENGINE, text: '', boxes: [] }; }
     },
-    async terminate() {}
-  };
-  fallbackService.workerLangs = 'eng';
-  const fallbackRes = await fallbackService.recognizeFile(fakeScript, 'eng');
-  t('单语言 WinRT 返回 language-unavailable 时自动降级到已配置语言的 Tesseract', () => {
-    assert.strictEqual(winOcrLangReceived, 'eng');
-    assert.strictEqual(tesseractLangReceived, 'eng');
-    assert.strictEqual(fallbackRes.text, 'fallback ok');
+    useWinOcr: false
+  });
+  const emptyResult = await emptyService.recognizeBuffer(validPng);
+  t('成功识别的空白图片返回空结果', () => {
+    assert.deepStrictEqual(emptyResult.boxes, []);
+    assert.strictEqual(emptyResult.text, '');
   });
 
-  // 双语 chi_sim+eng：Windows WinRT 中文引擎原生识别中英混排（小字如 Eddy 显著优于 Tesseract 4），
-  // 若 WinRT 缺少中文语言包或失败再自动降级离线双语 Tesseract；非中/日/韩+英的多语组合（如 jpn+kor）仍直接走 Tesseract。
-  const bilingualService = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false });
-  let winCalledForBilingual = 0;
-  let tessCallsForBilingual = 0;
-  bilingualService.winOcr = {
-    unavailable: false,
-    async recognizeFile(_p, langs) { winCalledForBilingual++; return { text: `WinRT中英结果 Eddy (${langs})`, langs: 'zh-Hans-CN', boxes: [] }; },
-    async recognizeBuffer(_b, langs) { winCalledForBilingual++; return { text: `WinRT中英结果 Eddy (${langs})`, langs: 'zh-Hans-CN', boxes: [] }; },
-    kill() {}
-  };
-  bilingualService.worker = {
-    async recognize() {
-      tessCallsForBilingual++;
-      return { data: { text: '双语 Tesseract 结果 Hello', confidence: 91, blocks: [] } };
+  let notifyStarted;
+  let finishPaddle;
+  let cancelledWinCalls = 0;
+  const paddleStarted = new Promise((resolve) => { notifyStarted = resolve; });
+  const cancelledService = new OcrService({
+    paddleOcr: {
+      canHandle: () => true,
+      recognizeBuffer: () => new Promise((_, reject) => {
+        finishPaddle = reject;
+        notifyStarted();
+      }),
+      dispose() { finishPaddle(new Error('Paddle stopped')); }
     },
-    async terminate() {}
-  };
-  bilingualService.workerLangs = 'chi_sim+eng';
-  const validPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
-  const biFileRes = await bilingualService.recognizeFile(fakeScript, 'chi_sim+eng');
-  const biBufRes = await bilingualService.recognizeBuffer(validPng, 'chi_sim+eng');
-  t('中英混排请求（chi_sim+eng）优先走 Windows WinRT 识别小字与中英混排', () => {
-    assert.strictEqual(winCalledForBilingual, 2);
-    assert.strictEqual(tessCallsForBilingual, 0);
-    assert.strictEqual(biFileRes.text, 'WinRT中英结果 Eddy (chi_sim+eng)');
-    assert.strictEqual(biBufRes.text, 'WinRT中英结果 Eddy (chi_sim+eng)');
+    winOcr: { async recognizeBuffer() { cancelledWinCalls++; } }
+  });
+  const running = assert.rejects(cancelledService.recognizeBuffer(validPng), /文字识别已停止/);
+  const queued = assert.rejects(cancelledService.recognizeBuffer(validPng), /文字识别已停止/);
+  await paddleStarted;
+  await cancelledService.terminate();
+  await Promise.all([running, queued]);
+  t('终止服务取消进行中及排队的识别，避免重启 WinRT', () => {
+    assert.strictEqual(cancelledWinCalls, 0);
   });
 
-  // WinRT 不可用或缺少对应语言包时，chi_sim+eng 自动降级离线双语 Tesseract；非 CJK+eng 多语组合直接走 Tesseract
-  const biFallbackService = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false });
-  let biFallbackWinCalls = 0;
-  let biFallbackTessCalls = 0;
-  biFallbackService.winOcr = {
-    unavailable: false,
-    async recognizeBuffer(_b, langs) {
-      biFallbackWinCalls++;
-      throw new Error('language-unavailable:' + langs);
-    },
-    kill() {}
-  };
-  biFallbackService.worker = {
-    async recognize() {
-      biFallbackTessCalls++;
-      return { data: { text: '降级 Tesseract 双语 Hello', confidence: 90, blocks: [] } };
-    },
-    async terminate() {}
-  };
-  biFallbackService.workerLangs = 'chi_sim+eng';
-  const biFallbackRes = await biFallbackService.recognizeBuffer(validPng, 'chi_sim+eng');
-  assert.strictEqual(biFallbackService.canUseWinOcr('jpn+kor'), false);
-  t('chi_sim+eng 在 WinRT 缺失语言包时无缝降级双语 Tesseract，非 CJK+eng 多语组合不走 WinRT', () => {
-    assert.strictEqual(biFallbackWinCalls, 1);
-    assert.strictEqual(biFallbackTessCalls, 1);
-    assert.strictEqual(biFallbackRes.text, '降级 Tesseract 双语 Hello');
+  const damaged = Buffer.from(validPng);
+  damaged[damaged.length - 1] ^= 1;
+  t('validatePngBuffer 接受有效图片并拒绝截断、错误签名和 CRC 损坏', () => {
+    assert.doesNotThrow(() => validatePngBuffer(validPng));
+    assert.throws(() => validatePngBuffer(Buffer.from('not PNG')), /PNG 格式/);
+    assert.throws(() => validatePngBuffer(validPng.subarray(0, -2)), /PNG/);
+    assert.throws(() => validatePngBuffer(damaged), /校验失败/);
   });
-  await biFallbackService.terminate();
+  await assert.rejects(fileService.recognizeBuffer(damaged, 'eng'), /校验失败/);
+
+  const cacheDir = path.join(tmp, 'tessdata-cache');
+  const otherDir = path.join(tmp, 'other-cache');
+  const fileParent = path.join(tmp, 'ordinary-file');
+  const otherFile = path.join(fileParent, 'tessdata-cache');
+  const linkParent = path.join(tmp, 'linked-dir');
+  const cacheLink = path.join(linkParent, 'tessdata-cache');
+  for (const dir of [cacheDir, otherDir, fileParent, linkParent]) fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(cacheDir, 'chi_sim.traineddata'), 'legacy');
+  fs.writeFileSync(path.join(otherDir, 'keep.txt'), 'keep');
+  fs.writeFileSync(otherFile, 'keep');
+  fs.symlinkSync(otherDir, cacheLink, 'junction');
+  await Promise.all([cacheDir, otherDir, otherFile, cacheLink].map(cleanupLegacyTessdataCache));
+  await cleanupLegacyTessdataCache(cacheDir);
+  t('旧语言缓存清理只删除同名目录，保留普通文件、其他目录和目录链接', () => {
+    assert.strictEqual(fs.existsSync(cacheDir), false);
+    assert.strictEqual(fs.readFileSync(path.join(otherDir, 'keep.txt'), 'utf8'), 'keep');
+    assert.strictEqual(fs.readFileSync(otherFile, 'utf8'), 'keep');
+    assert.ok(fs.lstatSync(cacheLink).isSymbolicLink());
+  });
+
+  fs.mkdirSync(cacheDir);
+  fs.writeFileSync(path.join(cacheDir, 'eng.traineddata'), 'legacy');
+  new OcrService({ cachePath: cacheDir });
+  for (let attempts = 0; attempts < 20 && fs.existsSync(cacheDir); attempts++) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  t('构造 OCR 服务时异步清理已配置的旧语言缓存', () => {
+    assert.strictEqual(fs.existsSync(cacheDir), false);
+  });
 
   const { findSensitiveBoxes } = require('../lib/privacy-redact');
-  const makeTestPng = (w, h) => {
-    const raw = Buffer.alloc(h * (1 + w * 4));
-    const ihdr = Buffer.alloc(13);
-    ihdr.writeUInt32BE(w, 0);
-    ihdr.writeUInt32BE(h, 4);
-    ihdr[8] = 8; ihdr[9] = 6;
-    const crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); crcTable[n] = c >>> 0; }
-    const chunk = (type, data) => {
-      const tBuf = Buffer.from(type, 'ascii');
-      const body = Buffer.concat([tBuf, data]);
-      let c = 0xffffffff;
-      for (let i = 0; i < body.length; i++) c = crcTable[(c ^ body[i]) & 0xff] ^ (c >>> 8);
-      const len = Buffer.alloc(4); len.writeUInt32BE(data.length, 0);
-      const crc = Buffer.alloc(4); crc.writeUInt32BE((c ^ 0xffffffff) >>> 0, 0);
-      return Buffer.concat([len, body, crc]);
-    };
-    return Buffer.concat([
-      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-      chunk('IHDR', ihdr),
-      chunk('IDAT', zlib.deflateSync(raw)),
-      chunk('IEND', Buffer.alloc(0))
-    ]);
-  };
-  const bufPng = makeTestPng(1000, 100);
-  const filePng = makeTestPng(800, 120); // 不同内容和尺寸，确保 recognizeFile 不命中 buffer 缓存
-  const filePngPath = path.join(tmp, 'redact-file-distinct.png');
-  fs.writeFileSync(filePngPath, filePng);
-  let redactRecognizeCalls = 0;
-  const redactService = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false, useWinOcr: false });
-  redactService.worker = {
-    async recognize(input) {
-      redactRecognizeCalls += 1;
-      if (Buffer.isBuffer(input)) {
-        // 模拟真实排布：中文前缀很宽占左侧 20..500，而邮箱实际在 520..900（若按字符数比例推算，左侧会漏掉大段像素）
-        const emailWord = 'alice@example.com';
-        const syms = [...emailWord].map((ch, idx) => ({
-          text: ch,
-          bbox: { x0: 520 + idx * 20, y0: 20, x1: 540 + idx * 20, y1: 50 }
-        }));
-        return {
-          data: {
-            text: '联系邮箱 alice@example.com',
-            confidence: 92,
-            lines: [{
-              text: '联系邮箱 alice@example.com',
-              bbox: { x0: 20, y0: 20, x1: 860, y1: 50 },
-              words: [
-                { text: '联系邮箱', bbox: { x0: 20, y0: 20, x1: 500, y1: 50 } },
-                { text: emailWord, bbox: { x0: 520, y0: 20, x1: 860, y1: 50 }, symbols: syms }
-              ]
-            }],
-            blocks: [{ text: '联系邮箱 alice@example.com', confidence: 92, bbox: { x0: 20, y0: 20, x1: 860, y1: 50 } }]
-          }
-        };
-      }
-      return {
-        data: {
-          text: 'Tel 13812345678',
-          confidence: 94,
-          lines: [{
-            text: 'Tel 13812345678',
-            bbox: { x0: 40, y0: 24, x1: 640, y1: 60 },
-            words: [
-              { text: 'Tel', bbox: { x0: 40, y0: 24, x1: 120, y1: 60 } },
-              { text: '13812345678', bbox: { x0: 240, y0: 24, x1: 640, y1: 60 } }
-            ]
-          }],
-          blocks: [{ text: 'Tel 13812345678', confidence: 94, bbox: { x0: 40, y0: 24, x1: 640, y1: 60 } }]
-        }
-      };
-    },
-    async terminate() {}
-  };
-  redactService.workerLangs = 'chi_sim+eng';
-  const redactBufRes = await redactService.recognizeBuffer(bufPng, 'chi_sim+eng');
-  const redactFileRes = await redactService.recognizeFile(filePngPath, 'chi_sim+eng');
-  const redactBufMatches = findSensitiveBoxes(redactBufRes.boxes);
-  const redactFileMatches = findSensitiveBoxes(redactFileRes.boxes);
-  t('默认双语 Tesseract（缓冲与独立文件，无缓存复用）使用词/字符真实坐标精准遮罩敏感内容', () => {
-    assert.strictEqual(redactRecognizeCalls, 2, '文件入口必须真正走文件识别，不得复用缓冲区缓存');
-    assert.strictEqual(redactBufMatches.length, 1);
-    assert.strictEqual(redactBufMatches[0].kind, 'email');
-    // 邮箱实际横坐标 0.52..0.86，遮罩必须完整覆盖 0.52..0.86（左边缘不得晚于 0.52，右边缘不得早于 0.86）
-    assert.ok(redactBufMatches[0].x <= 0.52, '遮罩左缘应覆盖邮箱起点 0.52，实际: ' + redactBufMatches[0].x);
-    assert.ok(redactBufMatches[0].x >= 0.49, '遮罩不应错位到左侧中文区域，实际: ' + redactBufMatches[0].x);
-    assert.ok(redactBufMatches[0].x + redactBufMatches[0].w >= 0.86, '遮罩右缘应覆盖邮箱终点 0.86');
-
-    assert.strictEqual(redactFileMatches.length, 1);
-    assert.strictEqual(redactFileMatches[0].kind, 'phone');
-    // 手机号在 800px 图中实际为 240..640（0.30..0.80）
-    assert.ok(redactFileMatches[0].x <= 0.30 && redactFileMatches[0].x >= 0.28);
-    assert.ok(redactFileMatches[0].x + redactFileMatches[0].w >= 0.80);
-  });
-
   // 回归：字符框不完整（缺少首尾字符框）时，必须退回到相交的完整词框，绝不漏遮两端
   const partialSymMatches = findSensitiveBoxes([{
     text: '联系邮箱 alice@example.com',
@@ -660,42 +534,6 @@ async function idleTests() {
     assert.ok(incompleteBothMatches[0].x <= 0.04, '左缘应覆盖整行起点 0.04，实际: ' + incompleteBothMatches[0].x);
     assert.ok(incompleteBothMatches[0].x + incompleteBothMatches[0].w >= 0.88, '右缘应覆盖整行终点 0.88');
   });
-
-  // 回归：词坐标分支必须保留全角句点归一化并同步映射坐标（如 192．168．10．10）
-  const ipv4Png = makeTestPng(600, 100);
-  const ipv4Service = new OcrService({ langPath: langDir, cachePath: cacheDir, usePaddleOcr: false, useWinOcr: false });
-  ipv4Service.worker = {
-    async recognize() {
-      return {
-        data: {
-          text: '节点 192．168．10．10',
-          confidence: 93,
-          lines: [{
-            text: '节点 192．168．10．10',
-            bbox: { x0: 20, y0: 20, x1: 560, y1: 60 },
-            words: [
-              { text: '节点', bbox: { x0: 20, y0: 20, x1: 120, y1: 60 } },
-              { text: '192．168．10．10', bbox: { x0: 180, y0: 20, x1: 540, y1: 60 } }
-            ]
-          }],
-          blocks: []
-        }
-      };
-    },
-    async terminate() {}
-  };
-  ipv4Service.workerLangs = 'chi_sim+eng';
-  const ipv4Res = await ipv4Service.recognizeBuffer(ipv4Png, 'chi_sim+eng');
-  const ipv4Matches = findSensitiveBoxes(ipv4Res.boxes);
-  t('词坐标分支保留全角句点归一化并检出 IPv4 且精确映射词坐标', () => {
-    assert.strictEqual(ipv4Res.boxes[0].text, '节点 192.168.10.10');
-    assert.strictEqual(ipv4Matches.length, 1);
-    assert.strictEqual(ipv4Matches[0].kind, 'ipv4');
-    // IPv4 在 600px 图中位于 180..540（0.30..0.90）
-    assert.ok(ipv4Matches[0].x <= 0.30 && ipv4Matches[0].x >= 0.28);
-    assert.ok(ipv4Matches[0].x + ipv4Matches[0].w >= 0.90);
-  });
-  await ipv4Service.terminate();
 
   // 临时目录清理：EBUSY 重试、同路径去重（并发 kill 不重复删）、持续失败上报，以及 recognizeBuffer 输入 PNG 纳入清理重试与诊断
   const cleanupGuard = setInterval(() => {}, 100);
@@ -822,16 +660,151 @@ async function idleTests() {
     clearInterval(cleanupGuard);
   }
 
-  await redactService.terminate();
-  await fallbackService.terminate();
-  await bilingualService.terminate();
 }
 
-idleTests().then(() => {
+async function paddleWorkerTests() {
+  const released = [];
+  const threads = [];
+  const disposeReplies = [];
+  // Instrument the real native session inside each dedicated worker and run the production entry point.
+  function createObservedWorker(filename, options) {
+    const thread = new Worker(`
+      const { workerData, parentPort } = require('node:worker_threads');
+      const { createRequire } = require('node:module');
+      const requireFromWorker = createRequire(workerData.filename);
+      const requireFromOcr = createRequire(requireFromWorker.resolve('@gutenye/ocr-node'));
+      const { InferenceSession } = requireFromOcr('onnxruntime-node');
+      const create = InferenceSession.create;
+      InferenceSession.create = async function (modelPath, ...args) {
+        const session = await create.call(this, modelPath, ...args);
+        const release = session.release.bind(session);
+        session.release = async () => {
+          await release();
+          parentPort.postMessage({ released: modelPath });
+        };
+        return session;
+      };
+      require(workerData.filename);
+    `, { eval: true, workerData: { ...options.workerData, filename } });
+    thread.on('message', (message) => {
+      if (message.released) released.push(message.released);
+      else if (message.id && message.result === undefined && !message.error) disposeReplies.push(message.id);
+    });
+    threads.push(thread);
+    return thread;
+  }
+
+  const actual = new PaddleOcrEngine();
+  const png = makeTestPng(180, 96);
+  const first = await actual.recognizeBuffer(png, 'eng');
+  const actualThread = actual.worker.thread;
+  const actualExit = once(actualThread, 'exit');
+  await actual.dispose();
+  await actualExit;
+  t('默认入口实际在线程中完成 PNG 解码和离线 ONNX 推理并退出', () => {
+    assert.strictEqual(first.engine, PADDLE_OCR_ENGINE);
+    assert.strictEqual(first.langs, 'eng');
+    assert.deepStrictEqual(first.boxes, []);
+    assert.strictEqual(actualThread.threadId, -1);
+    assert.strictEqual(actual.worker, null);
+  });
+
+  const engine = new PaddleOcrEngine({ createWorker: createObservedWorker });
+  const expectedPng = Buffer.from(png);
+  const source = Buffer.concat([Buffer.from([1, 2]), png, Buffer.from([3])]);
+  const view = source.subarray(2, -1);
+  try {
+    const [english, chinese] = await Promise.all([
+      engine.recognizeBuffer(view, 'eng'),
+      engine.recognizeBuffer(view, 'chi_sim')
+    ]);
+    assert.strictEqual(english.langs, 'eng');
+    assert.strictEqual(chinese.langs, 'chi_sim');
+    assert.deepStrictEqual(view, expectedPng);
+    assert.strictEqual(threads.length, 1);
+    await assert.rejects(engine.recognizeBuffer(Buffer.from('invalid PNG')), /PNG|file/i);
+    assert.strictEqual((await engine.recognizeBuffer(view)).engine, PADDLE_OCR_ENGINE);
+    const exit = once(threads[0], 'exit');
+    const disposing = engine.dispose();
+    assert.strictEqual(engine.dispose(), disposing);
+    await disposing;
+    await exit;
+    t('并发调用复用线程、原始 Buffer 不被转移，销毁前释放两个原生会话', () => {
+      assert.strictEqual(threads[0].threadId, -1);
+      assert.strictEqual(disposeReplies.length, 1);
+      assert.deepStrictEqual(released.splice(0).sort(), [
+        resolvePaddleModels().detectionPath,
+        resolvePaddleModels().recognitionPath
+      ].sort());
+    });
+    await engine.recognizeBuffer(view);
+    assert.strictEqual(threads.length, 2, '销毁后下一次识别重新建线程');
+  } finally {
+    await engine.dispose();
+  }
+
+  released.length = 0;
+  const models = { ...resolvePaddleModels(), recognitionPath: path.join(tmp, 'missing-rec.onnx') };
+  const partial = new PaddleOcrEngine({ models, createWorker: createObservedWorker });
+  try {
+    await assert.rejects(partial.recognizeBuffer(png), /missing-rec\.onnx/);
+    t('识别模型初始化失败时释放先前建好的检测会话', () => {
+      assert.deepStrictEqual(released, [models.detectionPath]);
+    });
+  } finally {
+    await partial.dispose();
+  }
+
+  const stalledThreads = [];
+  const stalled = new PaddleOcrEngine({
+    timeoutMs: 75,
+    createWorker() {
+      const thread = new Worker("require('node:worker_threads').parentPort.on('message', () => {})", { eval: true });
+      stalledThreads.push(thread);
+      return thread;
+    }
+  });
+  await assert.rejects(stalled.recognizeBuffer(png), /超时/);
+  const exit = once(stalledThreads[0], 'exit');
+  await stalled.dispose();
+  await exit;
+  t('识别及销毁无响应时按限时退出 worker', () => {
+    assert.strictEqual(stalledThreads[0].threadId, -1);
+    assert.strictEqual(stalled.worker, null);
+  });
+
+  let markStarted;
+  const started = new Promise((resolve) => { markStarted = resolve; });
+  const cancelled = new PaddleOcrEngine({
+    createWorker() {
+      const thread = new Worker(`
+        const { parentPort } = require('node:worker_threads');
+        parentPort.on('message', ({ id, type }) => {
+          parentPort.postMessage(type === 'recognize' ? { started: true } : { id });
+        });
+      `, { eval: true });
+      thread.on('message', (message) => { if (message.started) markStarted(); });
+      return thread;
+    }
+  });
+  const pending = [cancelled.recognizeBuffer(png), cancelled.recognizeBuffer(png)];
+  const rejected = Promise.all(pending.map((result) => assert.rejects(result, /识别已停止/)));
+  await started;
+  const cancelledThread = cancelled.worker.thread;
+  await cancelled.dispose();
+  await rejected;
+  t('主动销毁取消进行中与排队的识别并退出线程', () => {
+    assert.strictEqual(cancelledThread.threadId, -1);
+    assert.strictEqual(cancelled.worker, null);
+  });
+}
+
+idleTests().then(paddleWorkerTests).finally(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
+}).then(() => {
   console.log('\n========== ' + pass + ' 通过 / ' + fail + ' 失败 ==========');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }).catch((error) => {
   console.error('FAIL ' + (error && error.stack ? error.stack : error));
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -28,6 +28,7 @@ const PKG_PATH = path.join(ROOT, 'package.json');
 const CHROME_TESTS = new Set([
   'tests/test-design-spec-rules.js',
   'tests/test-eight-ui-fixes.js',
+  'tests/test-perf-hygiene.js',
   'tests/test-render.js',
   'tools/panel-shot.js',
   'tools/island-check.js',
@@ -42,6 +43,7 @@ const CHROME_TESTS = new Set([
 // where a dedicated child process is safer than worker_threads.
 const CHILD_PROCESS_TESTS = new Set([
   'tests/test-ui-visual-system.js',
+  'tests/test-native-clipboard-listener.js',
   'tests/test-panel-native.js',
   'tests/test-native-capture.js',
   'tests/test-inject.js',

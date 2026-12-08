@@ -59,28 +59,22 @@ async function t(name, fn) {
     assert.ok(lineOnly[0].x + lineOnly[0].w >= 0.6, '缺少词框时应覆盖整行终点 0.6');
   });
 
-  await t('默认 Tesseract 5.x 路径从 blocks[].paragraphs[].lines[] 提取真实行坐标并匹配敏感区域', async () => {
+  await t('PP-OCRv4 的归一化识别框能匹配敏感区域', async () => {
     const png = new PNG({ width: 400, height: 200 });
     const buf = PNG.sync.write(png);
-    const service = new OcrService({ langPath: __dirname, cachePath: __dirname, idleMs: 0 });
-    service.ensureWorker = async () => ({
-      recognize: async () => ({
-        data: {
+    const service = new OcrService({
+      useWinOcr: false,
+      paddleOcr: {
+        canHandle: () => true,
+        recognizeBuffer: async () => ({
           text: 'Title line\nPhone 13812345678',
           confidence: 95,
-          blocks: [{
-            text: 'Title line\nPhone 13812345678',
-            confidence: 95,
-            bbox: { x0: 0, y0: 0, x1: 400, y1: 100 },
-            paragraphs: [{
-              lines: [
-                { text: 'Title line', bbox: { x0: 40, y0: 10, x1: 160, y1: 30 } },
-                { text: 'Phone 13812345678', bbox: { x0: 40, y0: 40, x1: 240, y1: 60 } }
-              ]
-            }]
-          }]
-        }
-      })
+          boxes: [
+            { text: 'Title line', x: 0.1, y: 0.05, w: 0.3, h: 0.1 },
+            { text: 'Phone 13812345678', x: 0.1, y: 0.2, w: 0.5, h: 0.1 }
+          ]
+        })
+      }
     });
     const out = await service.recognizeBuffer(buf, 'chi_sim+eng');
     assert.ok(Array.isArray(out.boxes) && out.boxes.length === 2);
@@ -92,4 +86,4 @@ async function t(name, fn) {
   });
 
   console.log(`\n========== ${passed} 通过 / 0 失败 ==========`);
-})().catch((err) => { console.error(err); process.exit(1); });
+})().catch((err) => { console.error(err); process.exitCode = 1; });

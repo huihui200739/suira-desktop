@@ -349,7 +349,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   background: var(--paper-raised);
   padding: 12px 13px;
   content-visibility: auto;
-  contain-intrinsic-size: auto 168px;
+  contain-intrinsic-size: auto none auto 168px;
+  contain: layout style;
   transition: border-color var(--dur-base) var(--ease-out);
 }
 .shelf-card:hover,
@@ -522,6 +523,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   border: 0.5px solid var(--line);
   border-radius: var(--radius-inner);
   background: var(--paper-raised);
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 46px;
+  contain: layout style;
 }
 .trail-row.is-failed { border-color:var(--styles-trail-row-is-failed-edge); background: var(--danger-soft); }
 .trail-status {
@@ -1047,7 +1051,7 @@ label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: no
 .tool-window .brand { gap:9px; }.tool-window .brand img { width:26px;height:26px; }
 .tool-window .page h1 { font-size:25px; }.tool-window .page-head { margin-bottom:18px; }.tool-window .page-description { margin-top:6px; }
 .tool-window .page-eyebrow { display:none; }
-.tool-window :is(.calendar-card,.agenda-card,.document-sidebar,.document-main,.calendar-stats>div) { background:color-mix(in srgb,var(--paper-raised) 62%,transparent); border-color:color-mix(in srgb,var(--line) 65%,transparent); box-shadow:var(--workspace-tools-document-sidebar-document-main-calendar-stats-shadow); backdrop-filter:blur(22px); }
+.tool-window :is(.calendar-card,.agenda-card,.document-sidebar,.document-main,.calendar-stats>div) { background:color-mix(in srgb,var(--paper-raised) 62%,transparent); border-color:color-mix(in srgb,var(--line) 65%,transparent); box-shadow:var(--workspace-tools-document-sidebar-document-main-calendar-stats-shadow); }
 .tool-window :is(.quiet-btn,.primary-btn,.view-switch,.text-input,select) { border-radius:10px; }
 .tool-window .quiet-btn { background:color-mix(in srgb,var(--paper-raised) 62%,transparent); border:1px solid var(--line); }
 .tool-window .primary-btn { background:var(--accent-9); color:var(--workspace-tools-tool-window-primary-btn-ink); box-shadow:0 3px 10px color-mix(in srgb,var(--accent) 18%,transparent); }
@@ -1101,7 +1105,6 @@ body { background:transparent; }
 .tool-window .window-actions { flex-shrink:0; margin-left:6px; }
 .tool-window .page { padding:20px 30px 26px; }
 .tool-window .page-head { display:none; }
-.tool-window :is(.calendar-card,.agenda-card,.document-sidebar,.document-main,.calendar-stats>div) { backdrop-filter:none; }
 .tool-window .document-sidebar h3 { margin:10px 8px 20px; color:var(--ink-muted); font-size:13px; font-weight:500; }
 .tool-window .document-heading { padding:12px 18px; }
 .tool-window .markdown-toolbar { min-height:44px; }

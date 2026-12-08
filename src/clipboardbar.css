@@ -107,6 +107,7 @@ kbd {
   display: grid; grid-template-columns: minmax(280px, 36%) minmax(0, 1fr); gap: 10px; padding: 4px var(--bar-gutter) 12px;
 }
 .bar:is([data-view="split"], .is-split-view) .bar-track {
+  --bar-card-size: 56px; --bar-card-gap: 6px;
   flex-direction: column; overflow-x: hidden; overflow-y: auto; gap: 6px; padding: 0 4px 0 0; mask-image: none;
 }
 .bar:is([data-view="split"], .is-split-view) .bar-card {
@@ -183,9 +184,10 @@ kbd {
 #bar-share-images:hover:not(:disabled) { background: var(--accent-4); }
 .bar-body { min-height: 0; min-width: 0; position: relative; }
 .bar-track {
+  --bar-card-size: 220px; --bar-card-gap: 12px;
   display: flex; align-items: stretch; gap: 12px; height: 100%; padding: 4px var(--bar-gutter) 16px;
   overflow-x: auto; overflow-y: hidden; scroll-padding-inline: var(--bar-gutter);
-  scrollbar-width: none; overscroll-behavior-x: contain;
+  scrollbar-width: none; overscroll-behavior-x: contain; overflow-anchor: none;
 }
 .bar-track[data-fade-right="true"] {
   mask-image: linear-gradient(to right, currentColor 0, currentColor calc(100% - 28px), transparent 100%);
@@ -202,7 +204,15 @@ kbd {
   display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 10px;
   border: 1px solid var(--slate-5); border-radius: 14px; background: var(--slate-1);
   cursor: pointer; overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 0px;
+  contain: layout style;
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-quick) var(--ease-out);
+}
+/* Match the fixed card size and include the gaps inside each skipped range. */
+.bar-card-spacer {
+  flex: 0 0 calc((var(--bar-card-size) + var(--bar-card-gap)) * var(--bar-skipped) - var(--bar-card-gap));
+  pointer-events: none;
 }
 .bar-card:hover { border-color: var(--accent-7); }
 .bar-card:active { transform: scale(0.992); transition-duration: 50ms; }

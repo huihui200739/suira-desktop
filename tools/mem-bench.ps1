@@ -2,7 +2,8 @@
 .SYNOPSIS
   Suira background-memory benchmark: launch a real app instance, sample the
   process tree working set / private bytes, optionally close the main window
-  to tray and sample the background steady state.
+  to tray and sample the background steady state. Record process handles
+  and threads and optionally enforce memory budgets on the final idle sample.
 
 .DESCRIPTION
   Observation only; does not modify app data. Writes JSON + human-readable
@@ -33,7 +34,11 @@ param(
   [string]$ExePath = '',
   [string]$AppDir = '',
   [switch]$Sandbox,
-  [string]$OutDir = ''
+  [string]$OutDir = '',
+  [ValidateRange(0, [double]::MaxValue)]
+  [double]$MaxIdlePrivateMB = 0,
+  [ValidateRange(0, [double]::MaxValue)]
+  [double]$MaxIdleWorkingSetMB = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -149,9 +154,13 @@ function Sample-Once([int]$RootPid, [string]$Stage) {
     $proc = Get-Process -Id ([int]$p.ProcessId) -ErrorAction SilentlyContinue
     if (-not $proc) { continue }
     $ws = 0L; $pm = 0L; $cpu = 0.0
+    $handles = 0
+    $threads = 0
     try { $ws = [int64]$proc.WorkingSet64 } catch {}
     try { $pm = [int64]$proc.PrivateMemorySize64 } catch {}
     try { $cpu = [double]$proc.CPU } catch {}
+    try { $handles = $proc.HandleCount } catch {}
+    try { $threads = $proc.Threads.Count } catch {}
     $kind = Get-ProcKind $p.Name $p.CommandLine
     $cmdText = ''
     if ($p.CommandLine) { $cmdText = $p.CommandLine.Substring(0, [Math]::Min(200, $p.CommandLine.Length)) }
@@ -162,6 +171,8 @@ function Sample-Once([int]$RootPid, [string]$Stage) {
       workingSetMB = [math]::Round($ws / 1MB, 1)
       privateMB = [math]::Round($pm / 1MB, 1)
       cpuSec = [math]::Round($cpu, 1)
+      handles = $handles
+      threads = $threads
       cmd = $cmdText
     }
   }
@@ -171,6 +182,8 @@ function Sample-Once([int]$RootPid, [string]$Stage) {
     processCount = $rows.Count
     totalWorkingSetMB = [math]::Round((($rows | Measure-Object workingSetMB -Sum).Sum), 1)
     totalPrivateMB = [math]::Round((($rows | Measure-Object privateMB -Sum).Sum), 1)
+    totalHandles = [int64](($rows | Measure-Object handles -Sum).Sum)
+    totalThreads = [int64](($rows | Measure-Object threads -Sum).Sum)
     processes = $rows | Sort-Object workingSetMB -Descending
   }
 }
@@ -178,8 +191,8 @@ function Sample-Once([int]$RootPid, [string]$Stage) {
 function Show-Sample($s) {
   Write-Host ""
   Write-Host ("==== {0} @ {1} ====" -f $s.stage, $s.at) -ForegroundColor Cyan
-  Write-Host ("processes {0} | total working set {1} MB | total private {2} MB" -f $s.processCount, $s.totalWorkingSetMB, $s.totalPrivateMB) -ForegroundColor Yellow
-  $s.processes | Format-Table kind, pid, workingSetMB, privateMB, cpuSec, cmd -AutoSize | Out-String -Width 400 | Write-Host
+  Write-Host ("processes {0} | total working set {1} MB | total private {2} MB | Handles {3} | Threads {4}" -f $s.processCount, $s.totalWorkingSetMB, $s.totalPrivateMB, $s.totalHandles, $s.totalThreads) -ForegroundColor Yellow
+  $s.processes | Format-Table kind, pid, workingSetMB, privateMB, cpuSec, handles, threads, cmd -AutoSize | Out-String -Width 400 | Write-Host
 }
 
 $startedAt = Get-Date
@@ -289,7 +302,7 @@ $jsonPath = Join-Path $OutDir ("{0}-{1}.json" -f $Label, (Get-Date).ToString('yy
 $report | ConvertTo-Json -Depth 6 | Set-Content -Path $jsonPath -Encoding utf8
 Write-Host ""
 Write-Host ("report: {0}" -f $jsonPath) -ForegroundColor Green
-Write-Host ("final sample: {0} processes / {1} MB working set / {2} MB private" -f $final.processCount, $final.totalWorkingSetMB, $final.totalPrivateMB) -ForegroundColor Yellow
+Write-Host ("final sample: {0} processes / {1} MB working set / {2} MB private / {3} Handles / {4} Threads" -f $final.processCount, $final.totalWorkingSetMB, $final.totalPrivateMB, $final.totalHandles, $final.totalThreads) -ForegroundColor Yellow
 
 if ($KillAtEnd) {
   Write-Host "killing process tree..."
@@ -301,4 +314,18 @@ if ($KillAtEnd) {
   Write-Host "done."
 } else {
   Write-Host ("instance still running (browser pid={0}). Stop it with: Stop-Process -Id {0} -Force" -f $rootPid)
+}
+
+if ($MaxIdlePrivateMB -gt 0 -or $MaxIdleWorkingSetMB -gt 0) {
+  if (-not ($final.processes | Where-Object { $_.pid -eq $rootPid })) {
+    throw "Cannot check idle budgets: the browser process was missing from the final sample."
+  }
+  $exceeded = @()
+  if ($MaxIdlePrivateMB -gt 0 -and $final.totalPrivateMB -gt $MaxIdlePrivateMB) {
+    $exceeded += "private memory $($final.totalPrivateMB) MB exceeds $MaxIdlePrivateMB MB"
+  }
+  if ($MaxIdleWorkingSetMB -gt 0 -and $final.totalWorkingSetMB -gt $MaxIdleWorkingSetMB) {
+    $exceeded += "working set $($final.totalWorkingSetMB) MB exceeds $MaxIdleWorkingSetMB MB"
+  }
+  if ($exceeded.Count) { throw ("Idle memory budget exceeded: " + ($exceeded -join '; ')) }
 }

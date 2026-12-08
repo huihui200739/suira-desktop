@@ -24,6 +24,8 @@
   const KIND_LABELS = { text: '文字', link: '链接', image: '图片', files: '文件' };
   const NOTICE_DURATION = 2000;
   const SUMMARY_LIMIT = 180;
+  const CARD_WINDOW_SIZE = 72;
+  const CARD_OVERSCAN = 12;
   const EMPTY_COPY = '还没有剪贴板记录，复制一段文字或一张图再试';
 
   const GLYPHS = {
@@ -70,6 +72,7 @@
     pasteStack: window.SuiraSmartPaste ? new window.SuiraSmartPaste.PasteStack(20) : null,
     interactionRevision: 0,
     selected: -1,
+    windowStart: 0,
     loading: true,
     refreshing: false,
     refreshError: '',
@@ -392,10 +395,9 @@
   }
 
   function hydrateCodeCards() {
-    const itemById = new Map(state.items.map(entry => [entry.id, entry]));
     $$('.bar-card .card-code-host').forEach((host) => {
       const card = host.closest('.bar-card');
-      const item = card ? itemById.get(card.dataset.id) : null;
+      const item = state.items[card?.dataset.index];
       if (!item || item.smart?.type !== 'code') return;
       if (host._renderedText === item.text && host.firstElementChild) return;
       host._renderedText = item.text;
@@ -481,40 +483,49 @@
 
   function exitBatchMode(restoreFocus=false) {
     state.batchMode=false;state.checkedImages.clear();syncSelection();
-    if(restoreFocus)$$('.bar-card')[state.selected]?.focus({preventScroll:true});
+    if (restoreFocus) cardAt(state.selected)?.focus({ preventScroll: true });
   }
 
-  function syncSelection() {
-    const cards = $$('.bar-card');
-    const selected = cards[state.selected];
-    const focusedCard = document.activeElement?.closest('.bar-card');
-    for (const card of cards) {
-      const active = card === selected;
-      const checked = state.checkedImages.has(card.dataset.id);
-      card.classList.toggle('is-selected', active);
-      card.classList.toggle('is-checked', checked);
-      card.tabIndex = active ? 0 : -1;
-      if (active) card.setAttribute('aria-current', 'true');
-      else card.removeAttribute('aria-current');
-      for (const button of card.querySelectorAll('[data-card-action]')) {
-        const action = button.dataset.cardAction;
-        button.tabIndex = active ? 0 : -1;
-        const busy = state.loading || ((action === 'copy' || action === 'plain') && state.committing) ||
-          (action === 'favorite' && state.pinning) ||
-          (action === 'tag' && state.tagging) ||
-          (card.dataset.kind === 'image' && IMAGE_ACTIONS.includes(action) && state.imageActionBusy);
-        if (busy) button.setAttribute('aria-disabled', 'true');
-        else button.removeAttribute('aria-disabled');
-        if (action === 'select') {
-          const batchSelectable = card.dataset.kind === 'image' && state.barApi?.copyImages;
-          button.setAttribute('aria-pressed', String(batchSelectable ? checked : active && !state.checkedImages.size));
-        }
-        if (action === 'share') button.setAttribute('aria-expanded', String(button === shareAnchor));
-        if (action === 'tag') button.setAttribute('aria-expanded', String(button === tagAnchor));
+  function cardAt(index) {
+    return document.getElementById(`bar-card-${index}`);
+  }
+
+  function syncCard(card) {
+    const active = Number(card.dataset.index) === state.selected;
+    const checked = state.checkedImages.has(card.dataset.id);
+    card.classList.toggle('is-selected', active);
+    card.classList.toggle('is-checked', checked);
+    card.tabIndex = active ? 0 : -1;
+    if (active) card.setAttribute('aria-current', 'true');
+    else card.removeAttribute('aria-current');
+    for (const button of card.querySelectorAll('[data-card-action]')) {
+      const action = button.dataset.cardAction;
+      button.tabIndex = active ? 0 : -1;
+      const busy = state.loading || ((action === 'copy' || action === 'plain') && state.committing) ||
+        (action === 'favorite' && state.pinning) ||
+        (action === 'tag' && state.tagging) ||
+        (card.dataset.kind === 'image' && IMAGE_ACTIONS.includes(action) && state.imageActionBusy);
+      if (busy) button.setAttribute('aria-disabled', 'true');
+      else button.removeAttribute('aria-disabled');
+      if (action === 'select') {
+        const batchSelectable = card.dataset.kind === 'image' && state.barApi?.copyImages;
+        button.setAttribute('aria-pressed', String(batchSelectable ? checked : active && !state.checkedImages.size));
       }
-      for (const fmtBtn of card.querySelectorAll('.card-color-fmt')) {
-        fmtBtn.tabIndex = active ? 0 : -1;
-      }
+      if (action === 'share') button.setAttribute('aria-expanded', String(button === shareAnchor));
+      if (action === 'tag') button.setAttribute('aria-expanded', String(button === tagAnchor));
+    }
+    for (const fmtBtn of card.querySelectorAll('.card-color-fmt')) {
+      fmtBtn.tabIndex = active ? 0 : -1;
+    }
+  }
+
+  function syncSelection(previous, focusedCard = document.activeElement?.closest('.bar-card')) {
+    const selected = cardAt(state.selected);
+    if (previous === undefined) {
+      $$('.bar-card').forEach(syncCard);
+    } else {
+      if (previous && previous !== selected && previous.isConnected) syncCard(previous);
+      if (selected) syncCard(selected);
     }
     updateShareButton();
     renderSplitPreview();
@@ -603,68 +614,10 @@
     track.hidden = !showItems;
     if (empty) empty.hidden = showItems;
     if (showItems) {
-      // 用条目 ID 复用同一个卡片，后台刷新不销毁正在浏览或聚焦的内容。
-      const existing = new Map(Array.from(track.children).map(card => [card.dataset.id, card]));
-      state.items.forEach((item,index) => {
-        let card = existing.get(item.id);
-        const markup = cardMarkup(item,index);
-        if (!card) {
-          const template = document.createElement('template');
-          template.innerHTML = markup;
-          card = template.content.firstElementChild;
-        } else if (card._contentMarkup !== markup) {
-          const template = document.createElement('template');
-          template.innerHTML = markup;
-          const next = template.content.firstElementChild;
-          // 外层不变，索引变化也不替换缩略图。
-          const unchanged = sameItemRecord(card._recordSnapshot, item);
-          if (!unchanged) {
-            const active = document.activeElement;
-            const action = card.contains(active) ? active.dataset.cardAction : '';
-            const hadTagAnchor = tagAnchor && card.contains(tagAnchor);
-            if (card.contains(shareAnchor)) closeShare();
-            card.innerHTML = next.innerHTML;
-            if (hadTagAnchor) {
-              tagAnchor = card.querySelector('[data-card-action="tag"]');
-              tagAnchor?.setAttribute('aria-expanded', 'true');
-            }
-            if (action) card.querySelector(`[data-card-action="${action}"]`)?.focus({ preventScroll: true });
-          } else {
-            const footer = card.querySelector('.card-metadata');
-            const nextFooter = next.querySelector('.card-metadata');
-            footer.textContent = nextFooter.textContent;
-            footer.title = nextFooter.title;
-            const prevKey = card.querySelector('.card-hotkey');
-            const nextKey = next.querySelector('.card-hotkey');
-            if (prevKey && nextKey) prevKey.replaceWith(nextKey);
-            else if (prevKey && !nextKey) prevKey.remove();
-            else if (!prevKey && nextKey) card.querySelector('.card-foot')?.append(nextKey);
-            const prevStack = card.querySelector('.card-stack-order');
-            const nextStack = next.querySelector('.card-stack-order');
-            if (prevStack && nextStack) prevStack.replaceWith(nextStack);
-            else if (prevStack && !nextStack) prevStack.remove();
-            else if (!prevStack && nextStack) card.prepend(nextStack);
-          }
-          card.id = next.id;
-          card.dataset.index = String(index);
-          card.setAttribute('aria-label', next.getAttribute('aria-label'));
-        }
-        card._contentMarkup = markup;
-        card._recordSnapshot = snapshotItemRecord(item);
-        existing.delete(item.id);
-        if (track.children[index] !== card) track.insertBefore(card,track.children[index] || null);
-      });
-      existing.forEach(card => {
-        if (card.contains(shareAnchor)) closeShare();
-        if (tagAnchor && card.contains(tagAnchor)) closeTagPopover();
-        card.remove();
-      });
-      bindImageFallbacks();
-      hydrateCodeCards();
-      loadSourceIcons();
+      renderCardWindow(track);
     } else {
       closeShare();
-      track.innerHTML = '';
+      track.replaceChildren();
     }
     track.setAttribute('aria-busy', String(state.refreshing || state.loading));
     const refresh = $('#bar-refresh-retry');
@@ -678,6 +631,101 @@
     configureEmpty();
     syncSelection();
     syncTrackFades();
+  }
+
+  function renderCardWindow(track, refresh = true) {
+    const end = Math.min(state.windowStart + CARD_WINDOW_SIZE, state.items.length);
+    const indices = Array.from({ length: end - state.windowStart }, (_, offset) => state.windowStart + offset);
+    // 手动滚过选中项时仍保留焦点、操作条和键盘选中状态。
+    if (state.selected >= 0 && state.selected < state.windowStart) indices.unshift(state.selected);
+    else if (state.selected >= end) indices.push(state.selected);
+    // 用条目 ID 复用同一个卡片，后台刷新不销毁正在浏览或聚焦的内容。
+    const existing = new Map($$('.bar-card', track).map(card => [card.dataset.id, card]));
+    const nodes = [];
+    let nextIndex = 0;
+    function fillGap(index) {
+      const skipped = index - nextIndex;
+      if (skipped <= 0) return;
+      const spacer = document.createElement('div');
+      spacer.className = 'bar-card-spacer';
+      spacer.setAttribute('aria-hidden', 'true');
+      spacer.style.setProperty('--bar-skipped', skipped);
+      nodes.push(spacer);
+    }
+    for (const index of indices) {
+      const item = state.items[index];
+      fillGap(index);
+      nextIndex = index + 1;
+      let card = existing.get(item.id);
+      if (card && !refresh) {
+        existing.delete(item.id);
+        nodes.push(card);
+        continue;
+      }
+      const markup = cardMarkup(item,index);
+      if (!card) {
+        const template = document.createElement('template');
+        template.innerHTML = markup;
+        card = template.content.firstElementChild;
+      } else if (card._contentMarkup !== markup) {
+        const template = document.createElement('template');
+        template.innerHTML = markup;
+        const next = template.content.firstElementChild;
+        // 外层不变，索引变化也不替换缩略图。
+        const unchanged = sameItemRecord(card._recordSnapshot, item);
+        if (!unchanged) {
+          const active = document.activeElement;
+          const action = card.contains(active) ? active.dataset.cardAction : '';
+          const hadTagAnchor = tagAnchor && card.contains(tagAnchor);
+          if (card.contains(shareAnchor)) closeShare();
+          card.innerHTML = next.innerHTML;
+          if (hadTagAnchor) {
+            tagAnchor = card.querySelector('[data-card-action="tag"]');
+            tagAnchor?.setAttribute('aria-expanded', 'true');
+          }
+          if (action) card.querySelector(`[data-card-action="${action}"]`)?.focus({ preventScroll: true });
+        } else {
+          const footer = card.querySelector('.card-metadata');
+          const nextFooter = next.querySelector('.card-metadata');
+          footer.textContent = nextFooter.textContent;
+          footer.title = nextFooter.title;
+          const prevKey = card.querySelector('.card-hotkey');
+          const nextKey = next.querySelector('.card-hotkey');
+          if (prevKey && nextKey) prevKey.replaceWith(nextKey);
+          else if (prevKey && !nextKey) prevKey.remove();
+          else if (!prevKey && nextKey) card.querySelector('.card-foot')?.append(nextKey);
+          const prevStack = card.querySelector('.card-stack-order');
+          const nextStack = next.querySelector('.card-stack-order');
+          if (prevStack && nextStack) prevStack.replaceWith(nextStack);
+          else if (prevStack && !nextStack) prevStack.remove();
+          else if (!prevStack && nextStack) card.prepend(nextStack);
+        }
+        card.id = next.id;
+        card.dataset.index = String(index);
+        card.setAttribute('aria-label', next.getAttribute('aria-label'));
+      }
+      card._contentMarkup = markup;
+      card._recordSnapshot = snapshotItemRecord(item);
+      card.setAttribute('aria-posinset', String(index + 1));
+      card.setAttribute('aria-setsize', String(state.items.length));
+      existing.delete(item.id);
+      if (!refresh) syncCard(card);
+      nodes.push(card);
+    }
+    fillGap(state.items.length);
+    // 清掉旧占位和离开窗口的卡片后，只移动位置变化的节点。
+    $$('.bar-card-spacer', track).forEach(spacer => spacer.remove());
+    existing.forEach(card => {
+      if (card.contains(shareAnchor)) closeShare();
+      if (tagAnchor && card.contains(tagAnchor)) closeTagPopover();
+      card.remove();
+    });
+    nodes.forEach((node, index) => {
+      if (track.children[index] !== node) track.insertBefore(node, track.children[index] || null);
+    });
+    bindImageFallbacks();
+    hydrateCodeCards();
+    loadSourceIcons();
   }
 
   const PRESET_TAGS = ['工作', '代码', '常用', '待办'];
@@ -721,7 +769,7 @@
   }
 
   function scrollCardIntoView(index, behavior = 'smooth') {
-    const card = document.getElementById(`bar-card-${index}`);
+    const card = cardAt(index);
     if (!card || typeof card.scrollIntoView !== 'function') return;
     try {
       card.scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : behavior });
@@ -735,9 +783,10 @@
     const track = $('#bar-track');
     if (!track) return;
     try {
-      track.scrollTo({ left: 0, behavior: 'instant' });
+      track.scrollTo({ left: 0, top: 0, behavior: 'instant' });
     } catch {
       track.scrollLeft = 0;
+      track.scrollTop = 0;
     }
   }
 
@@ -746,10 +795,41 @@
     if (!total) return;
     state.interactionRevision++;
     const next = Math.max(0, Math.min(total - 1, Number(index) || 0));
+    const previous = cardAt(state.selected);
+    const focusedCard = document.activeElement?.closest('.bar-card');
+    const jump = next < state.windowStart || next >= state.windowStart + CARD_WINDOW_SIZE;
     if (next !== state.selected) closePreview(false);
     state.selected = next;
-    syncSelection();
-    scrollCardIntoView(next, options.behavior || 'smooth');
+    if (jump) {
+      state.windowStart = clampWindowStart(next - CARD_OVERSCAN);
+      renderCardWindow($('#bar-track'), false);
+    }
+    syncSelection(previous, focusedCard);
+    scrollCardIntoView(next, options.behavior || (jump ? 'instant' : 'smooth'));
+  }
+
+  function clampWindowStart(index) {
+    return Math.max(0, Math.min(index, state.items.length - CARD_WINDOW_SIZE));
+  }
+
+  function renderScrolledCards(track) {
+    if (track.hidden || state.items.length <= CARD_WINDOW_SIZE) return;
+    const split = state.viewMode === 'split';
+    const card = $('.bar-card', track);
+    if (!card) return;
+    const gap = parseFloat(getComputedStyle(track).gap) || 0;
+    const step = (split ? card.offsetHeight : card.offsetWidth) + gap;
+    if (!step) return;
+    const first = Math.floor((split ? track.scrollTop : track.scrollLeft) / step);
+    const visible = Math.ceil((split ? track.clientHeight : track.clientWidth) / step) + 1;
+    const end = state.windowStart + CARD_WINDOW_SIZE;
+    if (first >= state.windowStart + (state.windowStart ? CARD_OVERSCAN / 2 : 0)
+      && (end >= state.items.length || first + visible <= end - CARD_OVERSCAN / 2)) return;
+    const start = clampWindowStart(first - CARD_OVERSCAN);
+    if (start !== state.windowStart) {
+      state.windowStart = start;
+      renderCardWindow(track, false);
+    }
   }
 
   function currentSelectedId() {
@@ -792,7 +872,7 @@
 
   let loadToken = 0;
 
-  function applyFilters(keepId = '', { reset = true, animate = false, afterRender = null } = {}) {
+  function applyFilters(keepId = '', { reset = true, animate = false, anchorId = '', afterRender = null } = {}) {
     const query = state.query.trim().toLocaleLowerCase();
     const activeTag = state.filter.startsWith('tag:') ? state.filter.slice(4) : '';
     if (activeTag && !state.allItems.some(item => (item.tags || []).includes(activeTag))) {
@@ -811,6 +891,12 @@
       const selected = index >= 0 ? index : state.items.length ? 0 : -1;
       if (state.previewItem && state.previewItem.id !== state.items[selected]?.id) closePreview(false);
       state.selected = selected;
+      const anchorIndex = anchorId ? state.items.findIndex(item => item.id === anchorId) : -1;
+      const anchorOutsideWindow = anchorIndex >= 0
+        && (anchorIndex < state.windowStart || anchorIndex >= state.windowStart + CARD_WINDOW_SIZE);
+      const start = reset ? selected - CARD_OVERSCAN
+        : anchorOutsideWindow ? anchorIndex - CARD_OVERSCAN : state.windowStart;
+      state.windowStart = clampWindowStart(start);
       render();
       if (reset) {
         resetScroll();
@@ -858,12 +944,15 @@
       const interacted = state.interactionRevision !== interactionAtStart;
       const keepId = interacted ? currentSelectedId() : options.keepItemId || '';
       const track = $('#bar-track');
+      const split = state.viewMode === 'split';
+      const leading = split ? 'top' : 'left';
+      const trailing = split ? 'bottom' : 'right';
       const bounds = track.getBoundingClientRect();
       const anchor = $$('.bar-card',track).find(card => {
         const rect = card.getBoundingClientRect();
-        return rect.right > bounds.left + 1 && rect.left < bounds.right - 1;
+        return rect[trailing] > bounds[leading] + 1 && rect[leading] < bounds[trailing] - 1;
       });
-      const anchorLeft = anchor?.getBoundingClientRect().left;
+      const anchorOffset = anchor?.getBoundingClientRect()[leading];
       const anchorId = anchor?.dataset.id;
       const prevAllCount = state.allItems.length;
       const items = (Array.isArray(payload) ? payload : []).map(normalizeItem).filter(Boolean);
@@ -888,10 +977,16 @@
       const restoreAnchor = () => {
         if (cached && !reset && anchorId) {
           const preserved = $$('.bar-card',track).find(card => card.dataset.id === anchorId);
-          if (preserved) track.scrollTo({ left: track.scrollLeft + preserved.getBoundingClientRect().left-anchorLeft, behavior:'instant' });
+          if (preserved) {
+            const delta = preserved.getBoundingClientRect()[leading] - anchorOffset;
+            const position = split ? track.scrollTop : track.scrollLeft;
+            track.scrollTo({ [leading]: position + delta, behavior: 'instant' });
+            renderScrolledCards(track);
+            syncTrackFades();
+          }
         }
       };
-      applyFilters(keepId, { reset, animate: animateRemoval, afterRender: restoreAnchor });
+      applyFilters(keepId, { reset, animate: animateRemoval, anchorId, afterRender: restoreAnchor });
     } catch (error) {
       if (token !== loadToken) return;
       state.loading = false;
@@ -1207,7 +1302,7 @@
     $('#bar-edit-save').hidden = true;
     $('#bar-preview-content').replaceChildren();
     syncSelection();
-    if (focus) $$('.bar-card')[state.selected]?.focus({ preventScroll: true });
+    if (focus) cardAt(state.selected)?.focus({ preventScroll: true });
   }
   async function previewSelected(edit = false){
     const selected=state.items[state.selected];if(!selected)return;
@@ -1560,9 +1655,10 @@
     if (button?.getAttribute('aria-disabled') === 'true') return;
     if (state.selected !== index) {
       state.interactionRevision++;
+      const previous = cardAt(state.selected);
       closePreview(false);
       state.selected = index;
-      syncSelection();
+      syncSelection(previous);
     }
     const colorBtn = closestFrom(event.target, '[data-color-copy]');
     if (colorBtn) {
@@ -1704,6 +1800,8 @@
       state.viewMode = state.viewMode === 'split' ? 'gallery' : 'split';
       try { localStorage.setItem('suira.clipboardView', state.viewMode); } catch {}
       renderSplitPreview();
+      scrollCardIntoView(state.selected, 'instant');
+      renderScrolledCards(track);
       syncTrackFades();
     });
     $('#bar-stack-toggle')?.addEventListener('click', () => {
@@ -1740,10 +1838,14 @@
       track.addEventListener('scroll', () => {
         if (shareAnchor?.closest('.bar-card')) closeShare();
         if (tagAnchor?.closest('.bar-card')) closeTagPopover();
+        renderScrolledCards(track);
         syncTrackFades();
       }, { passive: true });
       if (typeof ResizeObserver === 'function') {
-        new ResizeObserver(() => syncTrackFades()).observe(track);
+        new ResizeObserver(() => {
+          renderScrolledCards(track);
+          syncTrackFades();
+        }).observe(track);
       }
       track.addEventListener('click', onTrackClick);
       track.addEventListener('wheel', onWheel, { passive: false });
@@ -1764,7 +1866,7 @@
         ['取消全部勾选', () => {
           state.checkedImages.clear();
           syncSelection();
-          $$('.bar-card')[state.selected]?.focus({ preventScroll: true });
+          cardAt(state.selected)?.focus({ preventScroll: true });
         }]
       ]);
     });

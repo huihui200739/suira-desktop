@@ -254,7 +254,6 @@ button { color: inherit; }
   border: 0;
   background: transparent;
   box-shadow: none;
-  backdrop-filter: none;
 }
 .tool-dock[hidden] { display: none; }
 .tool-capsule {
@@ -686,7 +685,6 @@ button { color: inherit; }
   border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow-lift);
-  backdrop-filter: blur(12px);
 }
 .text-editor button {
   height: 24px;
@@ -1003,7 +1001,7 @@ button { color: inherit; }
   display: inline-flex; align-items: center; gap: 5px; max-width: calc(100vw - 24px);
   padding: 5px 8px; border-radius: var(--radius-pill);
   border: 1px solid var(--floating-edge); background: var(--surface);
-  box-shadow: var(--shadow-lift); backdrop-filter: blur(14px); pointer-events: auto;
+  box-shadow: var(--shadow-lift); pointer-events: auto;
 }
 .overlay-live-layer .live-text-badge { padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
 .overlay-live-layer .live-text-bar button {
