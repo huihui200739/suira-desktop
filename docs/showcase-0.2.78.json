@@ -1,0 +1,104 @@
+{
+  "version": "0.2.78",
+  "identicalIntroduction": true,
+  "publicAssetsLocal": true,
+  "allowlistedFiles": [
+    {
+      "file": "README.md",
+      "sha256": "f138b11efeb3017721f349bbcb2e569debf8e12779af259151a32fe6ddf7d60b"
+    },
+    {
+      "file": "CHANGELOG.md",
+      "sha256": "3b97ee9d3fe57f3f4fc4c65383f6a73477ed3caf11c6703943558c84de5e0fb1"
+    },
+    {
+      "file": "LICENSE",
+      "sha256": "426dd3be5e9197afdcceabba53aed8554277e51092baa4a43a2b45038f8cfac1"
+    },
+    {
+      "file": "assets/suira-icon.png",
+      "sha256": "f73efee615c1f1f1a3601dba52060f2fe070ff21ad03f66995555722122f192a"
+    },
+    {
+      "file": "docs/product/README.md",
+      "sha256": "266092f105e113b140f1208d3179b670827728279ee8b721d72e1d169a06b962"
+    },
+    {
+      "file": "docs/new-tools.md",
+      "sha256": "2ab5ac1586f9eee299379cacf5cac27f35d7c8356414c02f9036a7e4165df1a2"
+    },
+    {
+      "file": "docs/product/panel.png",
+      "sha256": "1f702c2bebd9767da0b853d78057fac5a02684aefb0542f10e94017ed634aec7"
+    },
+    {
+      "file": "docs/product/keyboard-menu.png",
+      "sha256": "ebe81555cb878b51b1f4794d23d7053dc921dca3966762496ce7ed3a2342b4ef"
+    },
+    {
+      "file": "docs/product/apps.png",
+      "sha256": "0b4ddc1aab5301705897faa9e7a85b56e07bfb1e60a6e24eb693d903aa663871"
+    },
+    {
+      "file": "docs/product/workbench.png",
+      "sha256": "fb09dd7e1051160f500c7584313e8efdfd3c181cfad3c793def2b7e313b1b561"
+    },
+    {
+      "file": "docs/product/markdown.png",
+      "sha256": "af6d6f8eb54bfb530790615f90dc07d5d60d0940d13a3f8a76fa312f1ddc7e8d"
+    },
+    {
+      "file": "docs/product/calendar.png",
+      "sha256": "62587449a6aab364fe4efa018d28b53a48a7c5683a1ab6552931493f293f5e82"
+    },
+    {
+      "file": "docs/product/notes.png",
+      "sha256": "84f019beca90bedd5abfc937259855e3b94c3ca1373502f48cb0dc78a18d7336"
+    },
+    {
+      "file": "docs/product/toolbox.png",
+      "sha256": "40f6d10ffbb709a87dca5caa2aebe0ef706ef90d307c920b3b12f27c72d35589"
+    },
+    {
+      "file": "docs/product/clipboard.png",
+      "sha256": "99311920b65023d2ddd3f9727ef0f56c82a6de054ac22acd350b5a0d2e36d050"
+    },
+    {
+      "file": "docs/product/clipboard-dark.png",
+      "sha256": "c353b71f65d994d6af0b8e46e9251e24410c85aea23d37f913d33473a2c1b574"
+    },
+    {
+      "file": "docs/product/sidebar-expanded.png",
+      "sha256": "9cc815f77e4e17a7b0f4885876b39ca7642e28713fe092fc2f9124245e376be1"
+    },
+    {
+      "file": "docs/product/sidebar-collapsed.png",
+      "sha256": "fe51fb41dbc83e6527c9734ea42a26e086687366ba481f9ea6b7ba65ed4e5275"
+    },
+    {
+      "file": "docs/product/trace.png",
+      "sha256": "ea22deb70c8a30574feb06e0f3f7cb9c9d03dea744917d832b2188d51b72b79d"
+    },
+    {
+      "file": "docs/product/text-tools.png",
+      "sha256": "f245444c4482b7d02517342c2e591d7c4cb23d33c1c3cd069d78be011f895939"
+    },
+    {
+      "file": "docs/product/selection-panel.png",
+      "sha256": "f5d2415e1ecb28c6497c8268a20a1f620d4d25f74fd4f534c18597dcbb1c91e3"
+    },
+    {
+      "file": "docs/product/selection-fullscreen.png",
+      "sha256": "0ce3988fd5454ec3b2f99f0123a6b7e7638768230ff4147c7b85de636c9931d5"
+    },
+    {
+      "file": "docs/product/recipes.png",
+      "sha256": "1bf1302edd9807bf2db3b40fa77195fad19f9f8b80566a2dd552a7a89953380a"
+    },
+    {
+      "file": "docs/product/color-picker.png",
+      "sha256": "05bc79bd58e682b0e39f535621754b18d55edb22006658bca6f4a5f65dfe35c0"
+    }
+  ],
+  "description": "随序 SUIRA · Windows 随手工作台｜截图、剪贴板、日历与 Markdown，让零散内容接着走"
+}
