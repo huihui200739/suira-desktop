@@ -1,9 +1,15 @@
 #include "suira_host.h"
+#include "suira_clipboardbar.h"
+#include "suira_d2d.h"
+#include "suira_mini_surfaces.h"
+#include "suira_overlay.h"
+#include "suira_quickpanel.h"
 #include "suira_services.h"
 #include "suira_store.h"
 #include "suira_webview2.h"
 
 #include <objbase.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <array>
@@ -302,7 +308,8 @@ private:
 
 class FullWebViewBackend final : public ISuiraWebViewBackend {
 public:
-    explicit FullWebViewBackend(HostConfig config) : config_(std::move(config)) {}
+    FullWebViewBackend(HostConfig config, ISuiraStoreBackend* store)
+        : config_(std::move(config)), store_(store) {}
 
     ~FullWebViewBackend() override { Stop(); }
 
@@ -315,6 +322,21 @@ public:
     }
 
     void Stop() noexcept override {
+        overlayWindow_.reset();
+        overlayEngine_.reset();
+        if (clipboardWindow_) {
+            clipboardWindow_->destroy();
+            clipboardWindow_.reset();
+        }
+        clipboardEngine_.reset();
+        if (quickPanel_) {
+            quickPanel_->destroy();
+            quickPanel_.reset();
+        }
+        toast_.reset();
+        island_.reset();
+        pin_.reset();
+        miniGraphics_.reset();
         if (webView_) {
             webView_->destroyAll();
             webView_.reset();
@@ -330,13 +352,22 @@ public:
         switch (action) {
         case HostAction::Show:
             return OpenOrFocusWindow("main", L"随序 SUIRA", L"/src/index.html", false, false, WindowBackdrop::Mica, 1180, 760);
-        case HostAction::Clipboard:
-            return OpenOrFocusWindow("clipboard", L"随序 剪贴板", L"/src/clipboardbar.html", true, true, WindowBackdrop::Acrylic, 820, 260);
         case HostAction::Panel:
-            return OpenOrFocusWindow("panel", L"随序 动作面板", L"/src/quickpanel.html", true, true, WindowBackdrop::Acrylic, 760, 420);
+            return ToggleNativeQuickPanel();
+        case HostAction::Clipboard:
+            return ToggleNativeClipboardBar();
+        case HostAction::Capture:
+            return OpenNativeCaptureOverlay();
         case HostAction::Hide:
+            if (caller == IpcRole::Panel && quickPanel_) { quickPanel_->hide(); return RpcResult::Success("{\"ok\":true,\"native\":true}"); }
+            if (caller == IpcRole::Clipboard && clipboardWindow_ && clipboardWindow_->hwnd()) {
+                ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
+                return RpcResult::Success("{\"ok\":true,\"native\":true}");
+            }
             return ControlWindow(WindowIdForRole(caller), HostAction::Hide);
         case HostAction::Close:
+            if (caller == IpcRole::Panel && quickPanel_) { quickPanel_->hide(); return RpcResult::Success("{\"ok\":true,\"native\":true}"); }
+            if (caller == IpcRole::Clipboard && clipboardWindow_) { clipboardWindow_->destroy(); return RpcResult::Success("{\"ok\":true,\"native\":true}"); }
             return ControlWindow(WindowIdForRole(caller), HostAction::Close);
         case HostAction::Minimize:
             return ControlWindow(WindowIdForRole(caller), HostAction::Minimize);
@@ -348,6 +379,214 @@ public:
     }
 
 private:
+    static bool IsSystemDarkTheme() {
+        DWORD light = 1;
+        DWORD bytes = sizeof(light);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &bytes) != ERROR_SUCCESS) {
+            return false;
+        }
+        return light == 0;
+    }
+
+    static void CopyTextToClipboard(const std::wstring& text) {
+        if (text.empty() || !OpenClipboard(nullptr)) return;
+        EmptyClipboard();
+        const std::size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+        if (const HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes)) {
+            if (auto* dst = static_cast<wchar_t*>(GlobalLock(mem))) {
+                std::copy(text.begin(), text.end(), dst);
+                dst[text.size()] = L'\0';
+                GlobalUnlock(mem);
+                if (!SetClipboardData(CF_UNICODETEXT, mem)) GlobalFree(mem);
+            } else {
+                GlobalFree(mem);
+            }
+        }
+        CloseClipboard();
+    }
+
+    void EnsureMiniGraphics() {
+        if (!miniGraphics_) miniGraphics_ = std::make_unique<suira::surfaces::MiniSurfaceGraphics>();
+    }
+
+    void ShowNativeToast(std::wstring title, std::wstring subtitle, suira::surfaces::ToastType type = suira::surfaces::ToastType::success) {
+        try {
+            EnsureMiniGraphics();
+            if (!toast_) toast_ = std::make_unique<suira::surfaces::NativeToastSurface>(*miniGraphics_);
+            suira::surfaces::ToastSpec spec;
+            spec.id = L"host-toast";
+            spec.title = std::move(title);
+            spec.subtitle = std::move(subtitle);
+            spec.type = type;
+            spec.durationMs = 2600;
+            toast_->showToast(std::move(spec));
+        } catch (...) {
+            OutputDebugStringW(L"Suira host: native toast display skipped\n");
+        }
+    }
+
+    void ToggleNativeIsland() {
+        try {
+            EnsureMiniGraphics();
+            if (!island_) island_ = std::make_unique<suira::surfaces::NativeIslandSurface>(*miniGraphics_);
+            if (island_->hwnd() && IsWindowVisible(island_->hwnd())) island_->hide();
+            else island_->show();
+        } catch (...) {
+            OutputDebugStringW(L"Suira host: native island toggle failed\n");
+        }
+    }
+
+    RpcResult ToggleNativeQuickPanel() {
+        const bool dark = IsSystemDarkTheme();
+        if (!quickPanel_) {
+            quickPanel_ = std::make_unique<suira::quickpanel::NativeQuickPanelWindow>();
+            auto& engine = quickPanel_->engine();
+            engine.onDismiss = [this] {
+                if (quickPanel_) quickPanel_->hide();
+            };
+            engine.onAction = [this](const std::string& actionId, const std::string&) {
+                if (quickPanel_) quickPanel_->hide();
+                if (actionId == "capture") Perform(HostAction::Capture, IpcRole::Host);
+                else if (actionId == "clipboard") Perform(HostAction::Clipboard, IpcRole::Host);
+                else if (actionId == "island") ToggleNativeIsland();
+                else if (actionId == "markdown" || actionId == "calendar" || actionId == "shelf") {
+                    Perform(HostAction::Show, IpcRole::Host);
+                } else {
+                    ShowNativeToast(L"动作已触发", WidenUtf8(actionId), suira::surfaces::ToastType::info);
+                }
+            };
+            engine.onLaunchApp = [this](const suira::quickpanel::AppItem& app) {
+                if (quickPanel_) quickPanel_->hide();
+                const auto& target = app.path.empty() ? app.targetPath : app.path;
+                if (!target.empty()) ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            };
+        }
+        quickPanel_->setTheme(dark ? suira::quickpanel::PanelTheme::Dark : suira::quickpanel::PanelTheme::Light);
+        if (quickPanel_->hwnd() && IsWindowVisible(quickPanel_->hwnd())) {
+            quickPanel_->hide();
+            return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":false}");
+        }
+        if (!quickPanel_->hwnd()) {
+            constexpr UINT width = 940;
+            constexpr UINT height = 380;
+            const int screenW = GetSystemMetrics(SM_CXSCREEN);
+            const int screenH = GetSystemMetrics(SM_CYSCREEN);
+            const int x = std::max(0, (screenW - static_cast<int>(width)) / 2);
+            const int y = std::max(0, (screenH - static_cast<int>(height)) / 2);
+            if (FAILED(quickPanel_->create(x, y, width, height))) {
+                return RpcResult::Error("NATIVE_PANEL_FAILED", "无法创建原生动作面板");
+            }
+        }
+        if (FAILED(quickPanel_->show())) {
+            return RpcResult::Error("NATIVE_PANEL_FAILED", "无法显示原生动作面板");
+        }
+        return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":true}");
+    }
+
+    RpcResult ToggleNativeClipboardBar() {
+        const bool dark = IsSystemDarkTheme();
+        if (!clipboardEngine_) {
+            clipboardEngine_ = std::make_unique<suira::clipboardbar::ClipboardBarEngine>();
+            clipboardEngine_->onDismiss = [this] {
+                if (clipboardWindow_ && clipboardWindow_->hwnd()) ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
+            };
+            clipboardEngine_->onPaste = [this](const suira::clipboardbar::ClipboardItem& item) {
+                if (!item.text.empty()) CopyTextToClipboard(item.text);
+                if (clipboardWindow_ && clipboardWindow_->hwnd()) ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
+                ShowNativeToast(L"已复制到剪贴板", item.title.empty() ? L"文本内容" : item.title);
+            };
+            clipboardEngine_->onPinToggle = [this](const suira::clipboardbar::ClipboardItem& item) {
+                if (!store_) return;
+                store_->Request("content:toggle-pin", "[" + QuoteJson(item.id) + "]");
+                const auto refreshed = store_->Request("content:list", "[]");
+                if (refreshed.errorCode.empty() && clipboardEngine_) {
+                    clipboardEngine_->setItemsFromJson(refreshed.json);
+                    if (clipboardWindow_) clipboardWindow_->render();
+                }
+            };
+            clipboardEngine_->onDelete = [this](const suira::clipboardbar::ClipboardItem& item) {
+                if (!store_) return;
+                store_->Request("content:remove", "[" + QuoteJson(item.id) + "]");
+                const auto refreshed = store_->Request("content:list", "[]");
+                if (refreshed.errorCode.empty() && clipboardEngine_) {
+                    clipboardEngine_->setItemsFromJson(refreshed.json);
+                    if (clipboardWindow_) clipboardWindow_->render();
+                }
+            };
+            clipboardWindow_ = std::make_unique<suira::clipboardbar::NativeClipboardBarWindow>(*clipboardEngine_);
+        }
+        if (clipboardWindow_->hwnd() && IsWindowVisible(clipboardWindow_->hwnd())) {
+            ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
+            return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":false}");
+        }
+        if (store_) {
+            const auto listed = store_->Request("content:list", "[]");
+            if (listed.errorCode.empty()) clipboardEngine_->setItemsFromJson(listed.json);
+        }
+        if (!clipboardWindow_->hwnd()) {
+            const int screenW = GetSystemMetrics(SM_CXSCREEN);
+            const int screenH = GetSystemMetrics(SM_CYSCREEN);
+            const int width = std::min(1120, std::max(640, screenW - 80));
+            const int height = 280;
+            const int left = std::max(0, (screenW - width) / 2);
+            const int top = std::max(0, screenH - height - 56);
+            const RECT bounds{left, top, left + width, top + height};
+            const auto theme = dark ? suira::clipboardbar::Theme::Dark : suira::clipboardbar::Theme::Light;
+            if (FAILED(clipboardWindow_->create(bounds, theme, true))) {
+                return RpcResult::Error("NATIVE_CLIPBOARD_FAILED", "无法创建原生剪贴板栏");
+            }
+        } else {
+            ShowWindow(clipboardWindow_->hwnd(), SW_SHOW);
+            SetForegroundWindow(clipboardWindow_->hwnd());
+            clipboardWindow_->render();
+        }
+        return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":true}");
+    }
+
+    RpcResult OpenNativeCaptureOverlay() {
+        const int screenW = GetSystemMetrics(SM_CXSCREEN);
+        const int screenH = GetSystemMetrics(SM_CYSCREEN);
+        if (screenW <= 0 || screenH <= 0) return RpcResult::Error("CAPTURE_FAILED", "无法获取屏幕尺寸");
+        std::vector<std::uint8_t> bgra(static_cast<std::size_t>(screenW) * static_cast<std::size_t>(screenH) * 4, 0xFF);
+        if (const HDC screenDc = GetDC(nullptr)) {
+            if (const HDC memDc = CreateCompatibleDC(screenDc)) {
+                BITMAPINFO bmi{};
+                bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+                bmi.bmiHeader.biWidth = screenW;
+                bmi.bmiHeader.biHeight = -screenH;
+                bmi.bmiHeader.biPlanes = 1;
+                bmi.bmiHeader.biBitCount = 32;
+                bmi.bmiHeader.biCompression = BI_RGB;
+                void* bits = nullptr;
+                if (const HBITMAP dib = CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0)) {
+                    const HGDIOBJ prev = SelectObject(memDc, dib);
+                    BitBlt(memDc, 0, 0, screenW, screenH, screenDc, 0, 0, SRCCOPY | CAPTUREBLT);
+                    std::copy_n(static_cast<const std::uint8_t*>(bits), bgra.size(), bgra.data());
+                    SelectObject(memDc, prev);
+                    DeleteObject(dib);
+                }
+                DeleteDC(memDc);
+            }
+            ReleaseDC(nullptr, screenDc);
+        }
+        overlayWindow_.reset();
+        overlayEngine_ = std::make_unique<suira::overlay::OverlayEngine>(screenW, screenH, std::move(bgra));
+        overlayWindow_ = std::make_unique<suira::overlay::NativeOverlayWindow>(
+            *overlayEngine_,
+            [this](std::vector<std::uint8_t> pngBytes, suira::overlay::RectF rect) {
+                if (overlayWindow_) overlayWindow_->close();
+                const std::wstring dims = std::to_wstring(static_cast<int>(rect.w)) + L"×" +
+                    std::to_wstring(static_cast<int>(rect.h)) + L" (" + std::to_wstring(pngBytes.size() / 1024) + L" KB)";
+                ShowNativeToast(L"原生截图完成", dims);
+            },
+            [this] {
+                if (overlayWindow_) overlayWindow_->close();
+            });
+        overlayWindow_->create(0, 0, true);
+        return RpcResult::Success("{\"ok\":true,\"native\":true}");
+    }
+
     static IpcRole RoleForWindow(std::string_view windowId) {
         if (windowId == "main") return IpcRole::Main;
         if (windowId == "panel") return IpcRole::Panel;
@@ -428,8 +667,18 @@ private:
     }
 
     HostConfig config_;
+    ISuiraStoreBackend* store_ = nullptr;
     HostRuntime* host_ = nullptr;
     std::unique_ptr<WebView2Host> webView_;
+    std::unique_ptr<suira::surfaces::MiniSurfaceGraphics> miniGraphics_;
+    std::unique_ptr<suira::surfaces::NativePinWindow> pin_;
+    std::unique_ptr<suira::surfaces::NativeIslandSurface> island_;
+    std::unique_ptr<suira::surfaces::NativeToastSurface> toast_;
+    std::unique_ptr<suira::quickpanel::NativeQuickPanelWindow> quickPanel_;
+    std::unique_ptr<suira::clipboardbar::ClipboardBarEngine> clipboardEngine_;
+    std::unique_ptr<suira::clipboardbar::NativeClipboardBarWindow> clipboardWindow_;
+    std::unique_ptr<suira::overlay::OverlayEngine> overlayEngine_;
+    std::unique_ptr<suira::overlay::NativeOverlayWindow> overlayWindow_;
     bool comOwned_ = false;
 };
 
@@ -477,8 +726,10 @@ private:
 
 HostBackends CreateFullHostBackends(const HostConfig& config) {
     HostBackends backends;
-    backends.store = std::make_unique<FullStoreBackend>(config.userDataDir);
-    backends.webView = std::make_unique<FullWebViewBackend>(config);
+    auto store = std::make_unique<FullStoreBackend>(config.userDataDir);
+    auto* storePtr = store.get();
+    backends.store = std::move(store);
+    backends.webView = std::make_unique<FullWebViewBackend>(config, storePtr);
     backends.services = std::make_unique<FullServicesBackend>();
     return backends;
 }

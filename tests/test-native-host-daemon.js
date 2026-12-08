@@ -105,7 +105,7 @@ function main() {
     for (const dll of dllNames) assert.ok(fs.existsSync(path.join(path.dirname(output), dll)), `${dll} is required`);
     compile();
     const size = fs.statSync(output).size;
-    assert.ok(size < 1_000_000, `Expected < 1 MB for full unified host, got ${size} bytes`);
+    assert.ok(size < 1_500_000, `Expected < 1.5 MB for full unified host with Direct2D surfaces, got ${size} bytes`);
     const reportPath = path.join(temporary, 'diagnostic.json');
     const duplicatePath = path.join(temporary, 'duplicate.json');
     const idlePath = path.join(temporary, 'idle.json');
