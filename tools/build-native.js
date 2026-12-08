@@ -1,17 +1,39 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const native = path.join(root, 'native');
 const output = path.join(native, 'bin', 'win32-x64');
+const pkgVersion = require('../package.json').version || '0.0.0';
 const targets = {
-  input: ['input_events.cpp', 'user32.lib', 'kernel32.lib', 'dwmapi.lib'],
-  capture: ['dxgi_capture.cpp', 'd3d11.lib', 'dxgi.lib', 'dwmapi.lib', 'user32.lib', 'gdi32.lib'],
-  stitch: ['simd_stitch.cpp', 'kernel32.lib'],
-  winocr: ['winrt_ocr.cpp', 'windowsapp.lib', 'ole32.lib', 'runtimeobject.lib']
+  input: { kind: 'dll', out: 'suira_input.dll', sources: ['input_events.cpp'], libs: ['user32.lib', 'kernel32.lib', 'dwmapi.lib'] },
+  capture: { kind: 'dll', out: 'suira_capture.dll', sources: ['dxgi_capture.cpp'], libs: ['d3d11.lib', 'dxgi.lib', 'dwmapi.lib', 'user32.lib', 'gdi32.lib'] },
+  stitch: { kind: 'dll', out: 'suira_stitch.dll', sources: ['simd_stitch.cpp'], libs: ['kernel32.lib'] },
+  winocr: { kind: 'dll', out: 'suira_winocr.dll', sources: ['winrt_ocr.cpp'], libs: ['windowsapp.lib', 'ole32.lib', 'runtimeobject.lib'] },
+  host: {
+    kind: 'exe',
+    out: 'suira-host.exe',
+    sources: [
+      'host_tray.cpp',
+      'host_ipc.cpp',
+      'host_backends.cpp',
+      'suira_host_main.cpp',
+      'native_store.cpp',
+      'webview2_host.cpp',
+      'app_index_native.cpp',
+      'http_bridge.cpp'
+    ],
+    defines: ['UNICODE', '_UNICODE', 'SUIRA_HOST_FULL', `SUIRA_HOST_VERSION=\\"${pkgVersion}\\"`],
+    libs: [
+      'user32.lib', 'shell32.lib', 'gdi32.lib', 'dwmapi.lib', 'advapi32.lib',
+      'ole32.lib', 'kernel32.lib', 'uuid.lib', 'winsqlite3.lib', 'bcrypt.lib',
+      'crypt32.lib', 'windowscodecs.lib', 'ws2_32.lib'
+    ]
+  }
 };
 
 function findOnPath(file, env) {
@@ -134,7 +156,8 @@ function buildTools() {
 }
 
 function latestHeader(dir) {
-  const entries = fs.readdirSync(dir, { withFileTypes: true, throwIfNoEntry: false }) || [];
+  if (!fs.existsSync(dir)) return 0;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
   return entries.reduce((latest, entry) => {
     const file = path.join(dir, entry.name);
     if (entry.isDirectory()) return Math.max(latest, latestHeader(file));
@@ -142,15 +165,18 @@ function latestHeader(dir) {
   }, 0);
 }
 
-function compile(toolchain, target, source, dll, libs) {
-  const buildParent = fs.realpathSync(path.dirname(output));
-  const temporary = fs.mkdtempSync(path.join(buildParent, '.suira-native-build-'));
+function compile(toolchain, target, spec, sources, artifact) {
+  const buildParent = fs.realpathSync(os.tmpdir());
+  const temporary = fs.mkdtempSync(path.join(buildParent, 'suira-native-build-'));
   try {
-    const built = path.join(temporary, path.basename(dll));
-    const args = ['/nologo', '/LD', '/O2', '/std:c++20', '/EHsc', '/MT', '/DNDEBUG',
-      '/W4', '/utf-8', `/I${path.join(native, 'include')}`, `/Fo${path.join(temporary, `${target}.obj`)}`,
-      source, '/link', '/MACHINE:X64', '/INCREMENTAL:NO', `/OUT:${built}`,
-      `/IMPLIB:${path.join(temporary, `${target}.lib`)}`, ...libs];
+    const built = path.join(temporary, path.basename(artifact));
+    const isExe = spec.kind === 'exe';
+    const defines = (spec.defines || []).map(def => `/D${def}`);
+    const args = ['/nologo', ...(isExe ? [] : ['/LD']), '/O2', '/std:c++20', '/EHsc', '/MT', '/DNDEBUG',
+      '/W4', '/utf-8', ...defines, `/I${path.join(native, 'include')}`,
+      ...(isExe ? [`/Fo${temporary}\\`] : [`/Fo${path.join(temporary, `${target}.obj`)}`]),
+      ...sources, '/link', ...(isExe ? ['/SUBSYSTEM:WINDOWS'] : []), '/MACHINE:X64', '/INCREMENTAL:NO', `/OUT:${built}`,
+      ...(isExe ? [] : [`/IMPLIB:${path.join(temporary, `${target}.lib`)}`]), ...spec.libs];
     const quote = arg => /\s/.test(arg) ? `"${arg}"` : arg;
     const response = path.join(temporary, 'compile.rsp');
     // UTF-16 keeps source, include and output paths intact in non-ASCII checkouts.
@@ -161,8 +187,16 @@ function compile(toolchain, target, source, dll, libs) {
     });
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error(`${target} compilation failed (${result.status ?? result.signal})`);
-    fs.renameSync(built, dll);
-    console.log(`${target}: built ${path.relative(root, dll)} (${fs.statSync(dll).size} bytes)`);
+    try {
+      fs.renameSync(built, artifact);
+    } catch (err) {
+      if (err && err.code === 'EXDEV') {
+        fs.copyFileSync(built, artifact);
+      } else {
+        throw err;
+      }
+    }
+    console.log(`${target}: built ${path.relative(root, artifact)} (${fs.statSync(artifact).size} bytes)`);
   } finally {
     if (path.dirname(temporary) === buildParent) fs.rmSync(temporary, { recursive: true, force: true });
   }
@@ -172,24 +206,26 @@ function main(args) {
   const selection = args.find(arg => arg.startsWith('--target='))?.slice(9) ?? 'all';
   if ((selection !== 'all' && !Object.hasOwn(targets, selection)) ||
       args.some(arg => arg !== '--force' && arg !== `--target=${selection}`)) {
-    throw new Error('Usage: node tools/build-native.js [--target=input|capture|stitch|winocr|all] [--force]');
+    throw new Error('Usage: node tools/build-native.js [--target=input|capture|stitch|winocr|host|all] [--force]');
   }
   if (process.platform !== 'win32') throw new Error('The native build requires Windows x64 MSVC.');
   const changed = Math.max(fs.statSync(__filename).mtimeMs, latestHeader(path.join(native, 'include')),
     latestHeader(path.join(native, 'src')));
   let toolchain;
   for (const target of selection === 'all' ? Object.keys(targets) : [selection]) {
-    const [file, ...libs] = targets[target];
-    const source = path.join(native, 'src', file);
-    const dll = path.join(output, `suira_${target}.dll`);
-    const inputStat = fs.statSync(source, { throwIfNoEntry: false });
-    if (!inputStat) {
-      console.log(`${target}: skipped (${file} not present)`);
+    const spec = targets[target];
+    const sources = spec.sources.map(file => path.join(native, 'src', file));
+    const artifact = path.join(output, spec.out);
+    const inputStats = sources.map(src => fs.statSync(src, { throwIfNoEntry: false }));
+    if (inputStats.some(st => !st)) {
+      const missing = spec.sources.filter((_, idx) => !inputStats[idx]).join(', ');
+      console.log(`${target}: skipped (${missing} not present)`);
       continue;
     }
-    const dllStat = fs.statSync(dll, { throwIfNoEntry: false });
-    if (!args.includes('--force') && dllStat && dllStat.mtimeMs >= Math.max(changed, inputStat.mtimeMs)) {
-      console.log(`${target}: up to date (${dllStat.size} bytes)`);
+    const newestInput = Math.max(changed, ...inputStats.map(st => st.mtimeMs));
+    const outStat = fs.statSync(artifact, { throwIfNoEntry: false });
+    if (!args.includes('--force') && outStat && outStat.mtimeMs >= newestInput) {
+      console.log(`${target}: up to date (${outStat.size} bytes)`);
       continue;
     }
     if (!toolchain) {
@@ -197,7 +233,7 @@ function main(args) {
       console.log(`Windows SDK ${toolchain.env.WINDOWSSDKVERSION.replace(/[\\/]+$/, '')}`);
     }
     fs.mkdirSync(output, { recursive: true });
-    compile(toolchain, target, source, dll, libs);
+    compile(toolchain, target, spec, sources, artifact);
   }
 }
 

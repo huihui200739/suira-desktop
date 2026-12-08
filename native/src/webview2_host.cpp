@@ -1,0 +1,571 @@
+#include "suira_webview2.h"
+#include "suira_webview2_abi.h"
+
+#include <dwmapi.h>
+#include <wrl/client.h>
+
+#include <algorithm>
+#include <atomic>
+#include <climits>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <new>
+#include <utility>
+
+namespace suira {
+namespace {
+
+using namespace webview2_abi;
+using Microsoft::WRL::ComPtr;
+namespace fs = std::filesystem;
+
+constexpr wchar_t kHost[] = L"suira.app";
+constexpr std::wstring_view kOrigin = L"https://suira.app/";
+constexpr wchar_t kWindowClass[] = L"Suira.WebView2";
+constexpr wchar_t kRuntimeKey[] =
+    L"Software\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+
+struct Runtime {
+    std::wstring version;
+    fs::path dll;
+};
+
+std::wstring registryString(HKEY hive, REGSAM view, const wchar_t* name) {
+    DWORD bytes = 0;
+    const DWORD flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | view;
+    if (RegGetValueW(hive, kRuntimeKey, name, flags, nullptr, nullptr, &bytes) != ERROR_SUCCESS) return {};
+    std::wstring value(bytes / sizeof(wchar_t), L'\0');
+    if (RegGetValueW(hive, kRuntimeKey, name, flags, nullptr, value.data(), &bytes) != ERROR_SUCCESS) return {};
+    if (bytes < sizeof(wchar_t)) return {};
+    value.resize(bytes / sizeof(wchar_t) - 1);
+    return value;
+}
+
+fs::path environmentPath(const wchar_t* name) {
+    const DWORD size = GetEnvironmentVariableW(name, nullptr, 0);
+    if (!size) return {};
+    std::wstring value(size, L'\0');
+    const DWORD length = GetEnvironmentVariableW(name, value.data(), size);
+    if (!length || length >= size) return {};
+    value.resize(length);
+    return value;
+}
+
+Runtime findRuntime() {
+    for (const auto& [hive, view] : {std::pair{HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6432KEY},
+                                    std::pair{HKEY_CURRENT_USER, 0},
+                                    std::pair{HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6464KEY}}) {
+        const auto version = registryString(hive, view, L"pv");
+        if (version.empty() || version == L"0.0.0.0" || version.front() == L'.' ||
+            version.back() == L'.' || version.find_first_not_of(L"0123456789.") != std::wstring::npos) continue;
+        fs::path location = registryString(hive, view, L"location");
+        if (!location.is_absolute()) {
+            const auto root = hive == HKEY_CURRENT_USER ? environmentPath(L"LOCALAPPDATA")
+                                                        : environmentPath(L"ProgramFiles(x86)");
+            if (!root.is_absolute()) continue;
+            location = root / L"Microsoft/EdgeWebView/Application";
+        }
+        std::error_code error;
+        const auto runtime = location / version / L"EBWebView/x64/EmbeddedBrowserWebView.dll";
+        if (fs::is_regular_file(runtime, error)) return {version, runtime};
+    }
+    return {};
+}
+
+fs::path adjacentLoader() {
+    std::wstring filename(32768, L'\0');
+    const DWORD length = GetModuleFileNameW(nullptr, filename.data(), static_cast<DWORD>(filename.size()));
+    if (!length || length >= filename.size()) return {};
+    filename.resize(length);
+    return fs::path(filename).parent_path() / L"WebView2Loader.dll";
+}
+
+using EnvironmentHandler = ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler;
+using CreateEnvironment = HRESULT(STDAPICALLTYPE*)(PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*, EnvironmentHandler*);
+// The private export takes an installed-runtime selector. Its value differs from the public
+// COREWEBVIEW2_RELEASE_CHANNELS flags. Keep this ABI isolated from the public Loader call.
+enum class RuntimeType : int { Installed = 0 };
+using CreateEnvironmentInternal = HRESULT(STDAPICALLTYPE*)(bool, RuntimeType, PCWSTR, IUnknown*, EnvironmentHandler*);
+
+HRESULT bootstrap(WebView2Bootstrap method, const fs::path& dll, const fs::path& profile, EnvironmentHandler* handler) {
+    if (!dll.is_absolute()) return HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND);
+    HMODULE module = LoadLibraryExW(dll.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    if (!module) return HRESULT_FROM_WIN32(GetLastError());
+    const auto symbol = GetProcAddress(module, method == WebView2Bootstrap::Runtime
+        ? "CreateWebViewEnvironmentWithOptionsInternal" : "CreateCoreWebView2EnvironmentWithOptions");
+    if (!symbol) {
+        const auto error = HRESULT_FROM_WIN32(GetLastError());
+        FreeLibrary(module);
+        return error;
+    }
+
+    // Runtime callbacks and COM objects can outlive a window, even after cancellation.
+    HMODULE pinned = nullptr;
+    const BOOL pinnedOk = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+        reinterpret_cast<LPCWSTR>(symbol), &pinned);
+    const auto result = pinnedOk ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+    FreeLibrary(module);
+    if (FAILED(result)) return result;
+
+    // GetProcAddress returns FARPROC regardless of the export signature.
+    if (method == WebView2Bootstrap::Runtime) {
+#pragma warning(suppress : 4191)
+        return reinterpret_cast<CreateEnvironmentInternal>(symbol)(true, RuntimeType::Installed, profile.c_str(), nullptr, handler);
+    }
+#pragma warning(suppress : 4191)
+    return reinterpret_cast<CreateEnvironment>(symbol)(nullptr, profile.c_str(), nullptr, handler);
+}
+
+template<class Interface, class Fn, class... Args>
+class Handler final : public Interface {
+public:
+    explicit Handler(Fn fn) : fn_(std::move(fn)) {}
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (iid != __uuidof(Interface) && iid != __uuidof(IUnknown)) return E_NOINTERFACE;
+        *out = static_cast<Interface*>(this);
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs_; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const auto remaining = --refs_;
+        if (!remaining) delete this;
+        return remaining;
+    }
+    HRESULT STDMETHODCALLTYPE Invoke(Args... args) noexcept override {
+        AddRef();
+        HRESULT result;
+        try { result = fn_(args...); }
+        catch (const std::bad_alloc&) { result = E_OUTOFMEMORY; }
+        catch (...) { result = E_FAIL; }
+        Release();
+        return result;
+    }
+
+private:
+    std::atomic<ULONG> refs_{1};
+    Fn fn_;
+};
+
+template<class Interface, class Fn, class... Args>
+ComPtr<Interface> makeHandler(Fn fn, HRESULT (STDMETHODCALLTYPE Interface::*)(Args...) = &Interface::Invoke) {
+    ComPtr<Interface> handler;
+    handler.Attach(new Handler<Interface, Fn, Args...>(std::move(fn)));
+    return handler;
+}
+
+std::wstring widen(std::string_view text) {
+    if (text.empty() || text.size() > INT_MAX || text.find('\0') != std::string_view::npos) return {};
+    const auto size = static_cast<int>(text.size());
+    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), size, nullptr, 0);
+    std::wstring wide(length, L'\0');
+    if (length) MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), size, wide.data(), length);
+    return wide;
+}
+
+std::string narrow(const wchar_t* text) {
+    const int length = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, -1, nullptr, 0, nullptr, nullptr);
+    if (length <= 1) return {};
+    std::string bytes(length, '\0');
+    WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, -1, bytes.data(), length, nullptr, nullptr);
+    bytes.pop_back();
+    return bytes;
+}
+
+struct TaskString {
+    wchar_t* value = nullptr;
+    ~TaskString() { CoTaskMemFree(value); }
+    bool isLocal() const { return value && std::wstring_view(value).starts_with(kOrigin); }
+};
+
+HRESULT readBridge(const fs::path& root, std::wstring& bridge) {
+    std::ifstream input(root / L"src/webview2-bridge.js", std::ios::binary);
+    if (!input) return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+    std::string bytes{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+    if (input.bad()) return HRESULT_FROM_WIN32(ERROR_READ_FAULT);
+    if (bytes.starts_with("\xef\xbb\xbf")) bytes.erase(0, 3);
+    bridge = widen(bytes);
+    return bridge.empty() ? HRESULT_FROM_WIN32(ERROR_INVALID_DATA) : S_OK;
+}
+
+void applyMaterial(HWND hwnd, const WindowSpec& spec) {
+    const auto corners = spec.roundedCorners ? DWMWCP_ROUND : DWMWCP_DONOTROUND;
+    DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
+    if (spec.backdrop != WindowBackdrop::None) {
+        const auto backdrop = spec.backdrop == WindowBackdrop::Mica ? DWMSBT_MAINWINDOW : DWMSBT_TRANSIENTWINDOW;
+        DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
+    }
+    if (spec.transparent || spec.backdrop != WindowBackdrop::None) {
+        const MARGINS margins{-1, -1, -1, -1};
+        DwmExtendFrameIntoClientArea(hwnd, &margins);
+    }
+}
+
+} // namespace
+
+struct WebView2Host::State : std::enable_shared_from_this<State> {
+    explicit State(WebView2Options config) : options(std::move(config)) {}
+
+    struct Window {
+        std::weak_ptr<State> owner;
+        WindowSpec spec;
+        std::wstring bridge;
+        HWND hwnd = nullptr;
+        bool attaching = false;
+        bool ready = false;
+        UINT32 browserProcessId = 0;
+        ComPtr<ICoreWebView2Controller> controller;
+        ComPtr<ICoreWebView2> web;
+
+        HRESULT resize() const {
+            RECT client{};
+            if (!GetClientRect(hwnd, &client)) return HRESULT_FROM_WIN32(GetLastError());
+            return controller->put_Bounds(client);
+        }
+    };
+
+    WebView2Options options;
+    std::map<std::string, std::shared_ptr<Window>, std::less<>> windows;
+    ComPtr<ICoreWebView2Environment> environment;
+    unsigned int pendingControllers = 0;
+    bool creatingEnvironment = false;
+    unsigned int attempt = 0;
+    WebView2Bootstrap method = WebView2Bootstrap::None;
+
+    static LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+        if (msg == WM_NCCREATE) {
+            const auto create = reinterpret_cast<const CREATESTRUCTW*>(lp);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+        }
+        const auto window = reinterpret_cast<Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        if (!window) return DefWindowProcW(hwnd, msg, wp, lp);
+        switch (msg) {
+        case WM_CLOSE:
+            if (auto state = window->owner.lock()) state->close(window->spec.id);
+            return 0;
+        case WM_NCDESTROY:
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            if (window->hwnd == hwnd) {
+                window->hwnd = nullptr;
+                if (auto state = window->owner.lock()) state->close(window->spec.id);
+            }
+            break;
+        case WM_SIZE:
+            if (window->controller) {
+                window->controller->put_IsVisible(wp != SIZE_MINIMIZED && IsWindowVisible(hwnd));
+                if (wp != SIZE_MINIMIZED) window->resize();
+            }
+            break;
+        case WM_SHOWWINDOW:
+            if (window->controller) window->controller->put_IsVisible(wp && !IsIconic(hwnd));
+            break;
+        case WM_MOVE:
+            if (window->controller) window->controller->NotifyParentWindowPositionChanged();
+            break;
+        case WM_DPICHANGED: {
+            const auto bounds = reinterpret_cast<const RECT*>(lp);
+            SetWindowPos(hwnd, nullptr, bounds->left, bounds->top, bounds->right - bounds->left,
+                bounds->bottom - bounds->top, SWP_NOACTIVATE | SWP_NOZORDER);
+            if (window->controller) window->resize();
+            return 0;
+        }
+        }
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+
+    HRESULT createWindow(const std::shared_ptr<Window>& window) {
+        const auto module = GetModuleHandleW(nullptr);
+        WNDCLASSW windowClass{};
+        windowClass.lpfnWndProc = windowProc;
+        windowClass.hInstance = module;
+        windowClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+        windowClass.lpszClassName = kWindowClass;
+        if (!RegisterClassW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+            return HRESULT_FROM_WIN32(GetLastError());
+        }
+
+        const auto& spec = window->spec;
+        const DWORD style = spec.frameless ? WS_POPUP : WS_OVERLAPPEDWINDOW;
+        DWORD exStyle = spec.skipTaskbar ? WS_EX_TOOLWINDOW : WS_EX_APPWINDOW;
+        if (spec.alwaysOnTop) exStyle |= WS_EX_TOPMOST;
+        const auto bounds = spec.bounds.value_or(RECT{spec.frameless ? 100 : CW_USEDEFAULT,
+            spec.frameless ? 100 : CW_USEDEFAULT, 0, 0});
+        window->hwnd = CreateWindowExW(exStyle, kWindowClass, spec.title.c_str(), style | WS_CLIPCHILDREN,
+            bounds.left, bounds.top, spec.bounds ? bounds.right - bounds.left : 960,
+            spec.bounds ? bounds.bottom - bounds.top : 640, nullptr, nullptr, module, window.get());
+        if (!window->hwnd) return HRESULT_FROM_WIN32(GetLastError());
+        applyMaterial(window->hwnd, spec);
+        return S_OK;
+    }
+
+    void releaseIfIdle() {
+        if (options.releaseEnvironmentWhenIdle && windows.empty() && !pendingControllers) environment.Reset();
+    }
+
+    bool close(std::string_view id) {
+        const auto found = windows.find(id);
+        if (found == windows.end()) return false;
+        auto window = found->second;
+        windows.erase(found);
+        if (window->controller) window->controller->Close();
+        window->web.Reset();
+        window->controller.Reset();
+        if (const auto hwnd = std::exchange(window->hwnd, nullptr)) {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            DestroyWindow(hwnd);
+        }
+        releaseIfIdle();
+        return true;
+    }
+
+    void fail(const std::shared_ptr<Window>& window, HRESULT error) {
+        if (window->hwnd && close(window->spec.id) && options.onError) options.onError(window->spec.id, error);
+    }
+
+    void environmentComplete(unsigned int token, unsigned int step, HRESULT error, ICoreWebView2Environment* result) {
+        if (!creatingEnvironment || token != attempt) return;
+        if (FAILED(error) || !result) {
+            if (windows.empty()) creatingEnvironment = false;
+            else startEnvironment(step + 1, FAILED(error) ? error : E_POINTER);
+            return;
+        }
+        method = step == 1 ? WebView2Bootstrap::Runtime : WebView2Bootstrap::Loader;
+        environment = result;
+        creatingEnvironment = false;
+        // Reacquire the next window after each attach because a failure callback can mutate the map.
+        while (true) {
+            auto next = std::find_if(windows.begin(), windows.end(), [](const auto& entry) { return !entry.second->attaching; });
+            if (next == windows.end()) break;
+            attach(next->second);
+        }
+        releaseIfIdle();
+    }
+
+    void startEnvironment(unsigned int step = 0, HRESULT error = HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND)) {
+        creatingEnvironment = true;
+        for (; step < 3; ++step) {
+            const auto dll = step == 0 ? adjacentLoader() : step == 1 ? findRuntime().dll : options.devLoaderPath;
+            std::error_code fileError;
+            if (!dll.is_absolute() || !fs::is_regular_file(dll, fileError)) continue;
+
+            const auto token = ++attempt;
+            const auto handler = makeHandler<EnvironmentHandler>([weak = weak_from_this(), token, step]
+                (HRESULT status, ICoreWebView2Environment* result) {
+                if (auto state = weak.lock()) state->environmentComplete(token, step, status, result);
+                return S_OK;
+            }, &EnvironmentHandler::Invoke);
+            error = bootstrap(step == 1 ? WebView2Bootstrap::Runtime : WebView2Bootstrap::Loader,
+                dll, options.userDataDir / L"WebView2", handler.Get());
+            if (SUCCEEDED(error) || token != attempt || !creatingEnvironment) return;
+        }
+
+        creatingEnvironment = false;
+        // Snapshot the failed requests before calling user code, which can open windows again.
+        const auto failed = windows;
+        for (const auto& [id, window] : failed) fail(window, error);
+    }
+
+    void attach(std::shared_ptr<Window> window) {
+        const auto handler = makeHandler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+            [owner = weak_from_this(), target = std::weak_ptr<Window>(window)](HRESULT error, ICoreWebView2Controller* result) {
+                if (auto state = owner.lock()) {
+                    --state->pendingControllers;
+                    if (auto targetWindow = target.lock(); targetWindow && targetWindow->hwnd) {
+                        if (SUCCEEDED(error)) error = result ? state->configure(targetWindow, result) : E_POINTER;
+                        if (FAILED(error)) state->fail(targetWindow, error);
+                    } else if (result) {
+                        result->Close();
+                    }
+                    state->releaseIfIdle();
+                } else if (result) {
+                    result->Close();
+                }
+                return S_OK;
+            }, &ICoreWebView2CreateCoreWebView2ControllerCompletedHandler::Invoke);
+        window->attaching = true;
+        ++pendingControllers;
+        auto activeEnvironment = environment;
+        const auto status = activeEnvironment->CreateCoreWebView2Controller(window->hwnd, handler.Get());
+        if (FAILED(status)) {
+            --pendingControllers;
+            fail(window, status);
+            releaseIfIdle();
+        }
+    }
+
+    HRESULT configure(const std::shared_ptr<Window>& window, ICoreWebView2Controller* controller) {
+        window->controller = controller;
+        HRESULT hr = controller->put_IsVisible(FALSE);
+        if (FAILED(hr)) return hr;
+        hr = window->resize();
+        if (FAILED(hr)) return hr;
+        if (window->spec.transparent || window->spec.backdrop != WindowBackdrop::None) {
+            ComPtr<ICoreWebView2Controller2> controller2;
+            hr = window->controller.As(&controller2);
+            if (FAILED(hr)) return hr;
+            hr = controller2->put_DefaultBackgroundColor({0, 0, 0, 0});
+            if (FAILED(hr)) return hr;
+        }
+        hr = controller->get_CoreWebView2(&window->web);
+        if (FAILED(hr)) return hr;
+        auto web = window->web;
+        web->get_BrowserProcessId(&window->browserProcessId);
+        ComPtr<ICoreWebView2Settings> settings;
+        hr = web->get_Settings(&settings);
+        if (FAILED(hr)) return hr;
+        const auto& spec = window->spec;
+        for (const auto& [setter, enabled] : {
+                 std::pair{&ICoreWebView2Settings::put_IsWebMessageEnabled, true},
+                 std::pair{&ICoreWebView2Settings::put_AreHostObjectsAllowed, false},
+                 std::pair{&ICoreWebView2Settings::put_AreDefaultContextMenusEnabled, spec.contextMenu},
+                 std::pair{&ICoreWebView2Settings::put_AreDevToolsEnabled, spec.devTools},
+                 std::pair{&ICoreWebView2Settings::put_IsStatusBarEnabled, spec.statusBar},
+                 std::pair{&ICoreWebView2Settings::put_IsZoomControlEnabled, spec.zoomControl}}) {
+            hr = ((*settings.Get()).*setter)(enabled);
+            if (FAILED(hr)) return hr;
+        }
+        ComPtr<ICoreWebView2_3> web3;
+        hr = web.As(&web3);
+        if (FAILED(hr)) return hr;
+        hr = web3->SetVirtualHostNameToFolderMapping(kHost, options.appRoot.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY);
+        if (FAILED(hr)) return hr;
+
+        hr = installEvents(window, web.Get());
+        if (FAILED(hr)) return hr;
+        const auto preload = makeHandler<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
+            [target = std::weak_ptr<Window>(window)](HRESULT error, LPCWSTR) {
+                const auto active = target.lock();
+                if (!active || !active->hwnd) return S_OK;
+                if (const auto state = active->owner.lock()) {
+                    if (SUCCEEDED(error)) {
+                        const auto url = std::wstring(kOrigin) + active->spec.entryPath.substr(1);
+                        error = active->web->Navigate(url.c_str());
+                    }
+                    if (FAILED(error)) state->fail(active, error);
+                }
+                return S_OK;
+            }, &ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler::Invoke);
+        return web->AddScriptToExecuteOnDocumentCreated(window->bridge.c_str(), preload.Get());
+    }
+
+    HRESULT installEvents(const std::shared_ptr<Window>& window, ICoreWebView2* web) {
+        EventRegistrationToken token{};
+        const auto navigation = makeHandler<ICoreWebView2NavigationStartingEventHandler>(
+            [](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) {
+                TaskString uri;
+                if (FAILED(args->get_Uri(&uri.value)) || !uri.isLocal()) return args->put_Cancel(TRUE);
+                return S_OK;
+            }, &ICoreWebView2NavigationStartingEventHandler::Invoke);
+        HRESULT hr = web->add_NavigationStarting(navigation.Get(), &token);
+        if (FAILED(hr)) return hr;
+        hr = web->add_FrameNavigationStarting(navigation.Get(), &token);
+        if (FAILED(hr)) return hr;
+        const auto popup = makeHandler<ICoreWebView2NewWindowRequestedEventHandler>(
+            [](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) { return args->put_Handled(TRUE); },
+            &ICoreWebView2NewWindowRequestedEventHandler::Invoke);
+        hr = web->add_NewWindowRequested(popup.Get(), &token);
+        if (FAILED(hr)) return hr;
+
+        const std::weak_ptr<Window> target(window);
+        const auto loaded = makeHandler<ICoreWebView2NavigationCompletedEventHandler>(
+            [target](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) {
+                const auto active = target.lock();
+                if (!active || !active->hwnd || active->ready) return S_OK;
+                BOOL success = FALSE;
+                auto error = args->get_IsSuccess(&success);
+                if (SUCCEEDED(error) && !success) error = HRESULT_FROM_WIN32(ERROR_BAD_NET_RESP);
+                if (SUCCEEDED(error) && active->spec.visible) {
+                    ShowWindow(active->hwnd, SW_SHOWNORMAL);
+                    error = active->controller->put_IsVisible(TRUE);
+                }
+                if (SUCCEEDED(error)) active->ready = true;
+                else if (const auto state = active->owner.lock()) state->fail(active, error);
+                return S_OK;
+            }, &ICoreWebView2NavigationCompletedEventHandler::Invoke);
+        hr = web->add_NavigationCompleted(loaded.Get(), &token);
+        if (FAILED(hr)) return hr;
+        const auto message = makeHandler<ICoreWebView2WebMessageReceivedEventHandler>(
+            [target](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) {
+                const auto active = target.lock();
+                if (!active || !active->hwnd) return S_OK;
+                const auto state = active->owner.lock();
+                if (!state || !state->options.onMessage) return S_OK;
+                TaskString source;
+                if (FAILED(args->get_Source(&source.value)) || !source.isLocal()) return S_OK;
+                TaskString json;
+                const auto error = args->get_WebMessageAsJson(&json.value);
+                if (FAILED(error) || !json.value) return FAILED(error) ? error : E_POINTER;
+                state->options.onMessage(active->spec.id, narrow(json.value));
+                return S_OK;
+            }, &ICoreWebView2WebMessageReceivedEventHandler::Invoke);
+        return web->add_WebMessageReceived(message.Get(), &token);
+    }
+};
+
+WebView2Host::WebView2Host(WebView2Options options) : state_(std::make_shared<State>(std::move(options))) {}
+WebView2Host::~WebView2Host() { destroyAll(); }
+
+std::wstring WebView2Host::detectRuntimeVersion() { return findRuntime().version; }
+
+WebView2Bootstrap WebView2Host::bootstrapMethod() const noexcept { return state_->method; }
+
+HRESULT WebView2Host::openWindow(const WindowSpec& spec) {
+    auto state = state_;
+    if (spec.id.empty() || !state->options.appRoot.is_absolute() || !state->options.userDataDir.is_absolute() ||
+        spec.entryPath.size() < 2 || spec.entryPath.front() != L'/' || spec.entryPath[1] == L'/' ||
+        spec.entryPath.find(L'\\') != std::wstring::npos || spec.entryPath.find(L'\0') != std::wstring::npos) return E_INVALIDARG;
+    if (spec.bounds && (spec.bounds->left >= spec.bounds->right || spec.bounds->top >= spec.bounds->bottom ||
+        static_cast<long long>(spec.bounds->right) - spec.bounds->left > INT_MAX ||
+        static_cast<long long>(spec.bounds->bottom) - spec.bounds->top > INT_MAX)) return E_INVALIDARG;
+    if (state->windows.contains(spec.id)) return HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
+
+    auto window = std::make_shared<State::Window>();
+    window->owner = state;
+    window->spec = spec;
+    auto hr = readBridge(state->options.appRoot, window->bridge);
+    if (FAILED(hr)) return hr;
+    state->windows.emplace(spec.id, window);
+    hr = state->createWindow(window);
+    if (FAILED(hr)) {
+        state->windows.erase(spec.id);
+        return hr;
+    }
+    if (state->environment) state->attach(window);
+    else if (!state->creatingEnvironment) state->startEnvironment();
+    return S_OK;
+}
+
+std::optional<WebView2Window> WebView2Host::window(std::string_view id) const {
+    const auto found = state_->windows.find(id);
+    if (found == state_->windows.end()) return std::nullopt;
+    const auto& window = *found->second;
+    return WebView2Window{window.hwnd, window.ready, window.browserProcessId};
+}
+
+HRESULT WebView2Host::postMessageJson(std::string_view id, std::string_view jsonUtf8) {
+    const auto found = state_->windows.find(id);
+    if (found == state_->windows.end()) return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+    const auto web = found->second->web;
+    if (!web) return E_PENDING;
+    TaskString source;
+    const auto hr = web->get_Source(&source.value);
+    if (FAILED(hr)) return hr;
+    if (!source.isLocal()) return E_ACCESSDENIED;
+    const auto json = widen(jsonUtf8);
+    if (json.empty()) return E_INVALIDARG;
+    return web->PostWebMessageAsJson(json.c_str());
+}
+
+bool WebView2Host::closeWindow(std::string_view id) { return state_->close(id); }
+
+void WebView2Host::destroyAll() {
+    auto state = state_;
+    while (!state->windows.empty()) state->close(state->windows.begin()->first);
+    state->releaseIfIdle();
+}
+
+} // namespace suira

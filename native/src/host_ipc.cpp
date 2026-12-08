@@ -1,0 +1,528 @@
+#include "suira_host.h"
+
+#include <algorithm>
+#include <fstream>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <utility>
+
+namespace suira {
+namespace {
+
+constexpr std::size_t maxRequestBytes = 1024 * 1024;
+
+enum class JsonKind { Null, Boolean, Number, String, Array, Object };
+
+struct Json {
+    JsonKind kind = JsonKind::Null;
+    std::string key;
+    std::string text;
+    std::string_view raw;
+    std::vector<Json> children;
+
+    const Json& Find(std::string_view name) const {
+        static const Json missing;
+        if (kind == JsonKind::Object) {
+            for (const auto& child : children) if (child.key == name) return child;
+        }
+        return missing;
+    }
+
+    bool Is(std::string_view value) const { return kind == JsonKind::String && text == value; }
+};
+
+struct InvalidJson {};
+
+class JsonParser {
+public:
+    explicit JsonParser(std::string_view input) : input_(input) {}
+
+    Json Parse() {
+        if (input_.empty() || input_.size() > INT_MAX || !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+            input_.data(), static_cast<int>(input_.size()), nullptr, 0)) throw InvalidJson{};
+        auto value = Value(0);
+        Space();
+        if (pos_ != input_.size()) throw InvalidJson{};
+        return value;
+    }
+
+private:
+    char Peek() const { return pos_ < input_.size() ? input_[pos_] : '\0'; }
+
+    bool Take(char ch) {
+        if (Peek() != ch) return false;
+        ++pos_;
+        return true;
+    }
+
+    void Require(char ch) { if (!Take(ch)) throw InvalidJson{}; }
+
+    void Space() {
+        while (Peek() == ' ' || Peek() == '\n' || Peek() == '\r' || Peek() == '\t') ++pos_;
+    }
+
+    void Literal(std::string_view word) {
+        if (input_.substr(pos_, word.size()) != word) throw InvalidJson{};
+        pos_ += word.size();
+    }
+
+    unsigned HexCodeUnit() {
+        unsigned value = 0;
+        for (int i = 0; i < 4; ++i) {
+            const char digit = Peek();
+            ++pos_;
+            value *= 16;
+            if (digit >= '0' && digit <= '9') value += digit - '0';
+            else if (digit >= 'a' && digit <= 'f') value += digit - 'a' + 10;
+            else if (digit >= 'A' && digit <= 'F') value += digit - 'A' + 10;
+            else throw InvalidJson{};
+        }
+        return value;
+    }
+
+    void Unicode(std::string& result) {
+        const unsigned high = HexCodeUnit();
+        wchar_t units[] = {static_cast<wchar_t>(high), 0};
+        std::size_t length = 1;
+        if (high >= 0xD800 && high <= 0xDBFF) {
+            Require('\\');
+            Require('u');
+            const unsigned low = HexCodeUnit();
+            if (low < 0xDC00 || low > 0xDFFF) throw InvalidJson{};
+            units[length++] = static_cast<wchar_t>(low);
+        } else if (high >= 0xDC00 && high <= 0xDFFF) {
+            throw InvalidJson{};
+        }
+        result += Utf8({units, length});
+    }
+
+    std::string String() {
+        Require('"');
+        std::string result;
+        while (!Take('"')) {
+            const auto ch = static_cast<unsigned char>(Peek());
+            if (ch < 0x20) throw InvalidJson{};
+            ++pos_;
+            if (ch != '\\') {
+                result += static_cast<char>(ch);
+                continue;
+            }
+            const char escaped = Peek();
+            ++pos_;
+            switch (escaped) {
+            case '"': case '\\': case '/': result += escaped; break;
+            case 'b': result += '\b'; break;
+            case 'f': result += '\f'; break;
+            case 'n': result += '\n'; break;
+            case 'r': result += '\r'; break;
+            case 't': result += '\t'; break;
+            case 'u': Unicode(result); break;
+            default: throw InvalidJson{};
+            }
+        }
+        return result;
+    }
+
+    void Digits() {
+        const auto start = pos_;
+        while (Peek() >= '0' && Peek() <= '9') ++pos_;
+        if (pos_ == start) throw InvalidJson{};
+    }
+
+    void Number() {
+        Take('-');
+        if (!Take('0')) Digits();
+        if (Take('.')) Digits();
+        if (Take('e') || Take('E')) {
+            if (!Take('+')) Take('-');
+            Digits();
+        }
+    }
+
+    void Children(Json& value, unsigned depth, bool object) {
+        const char end = object ? '}' : ']';
+        Space();
+        if (Take(end)) return;
+        std::set<std::string> keys;
+        do {
+            Space();
+            std::string key;
+            if (object) {
+                key = String();
+                if (!keys.insert(key).second) throw InvalidJson{};
+                Space();
+                Require(':');
+            }
+            auto child = Value(depth + 1);
+            child.key = std::move(key);
+            value.children.push_back(std::move(child));
+            Space();
+        } while (Take(','));
+        Require(end);
+    }
+
+    Json Value(unsigned depth) {
+        if (depth > 32) throw InvalidJson{};
+        Space();
+        const auto start = pos_;
+        Json value;
+        switch (Peek()) {
+        case 'n': Literal("null"); break;
+        case 't': Literal("true"); value.kind = JsonKind::Boolean; break;
+        case 'f': Literal("false"); value.kind = JsonKind::Boolean; break;
+        case '"': value.kind = JsonKind::String; value.text = String(); break;
+        case '[': ++pos_; value.kind = JsonKind::Array; Children(value, depth, false); break;
+        case '{': ++pos_; value.kind = JsonKind::Object; Children(value, depth, true); break;
+        default: value.kind = JsonKind::Number; Number(); break;
+        }
+        value.raw = input_.substr(start, pos_ - start);
+        return value;
+    }
+
+    std::string_view input_;
+    std::size_t pos_ = 0;
+};
+
+std::string Quote(std::string_view value) {
+    static constexpr char hex[] = "0123456789abcdef";
+    std::string out = "\"";
+    for (const auto ch : value) {
+        const auto byte = static_cast<unsigned char>(ch);
+        if (ch == '"' || ch == '\\') out += '\\';
+        if (byte < 0x20) {
+            out += "\\u00";
+            out += hex[byte >> 4];
+            out += hex[byte & 15];
+        } else {
+            out += ch;
+        }
+    }
+    out += '"';
+    return out;
+}
+
+const char* Bool(bool value) { return value ? "true" : "false"; }
+
+constexpr std::uint32_t Role(IpcRole role) { return 1u << static_cast<unsigned>(role); }
+constexpr auto mainRole = Role(IpcRole::Main);
+constexpr auto panelRole = Role(IpcRole::Panel);
+constexpr auto clipboardRole = Role(IpcRole::Clipboard);
+constexpr auto workspaces = Role(IpcRole::Calendar) | Role(IpcRole::Markdown);
+constexpr auto windowControls = mainRole | workspaces | Role(IpcRole::Text) |
+    Role(IpcRole::Recorder) | Role(IpcRole::OcrWindow);
+constexpr auto pageRoles = (Role(IpcRole::Export) << 1) - mainRole;
+
+enum class Route { Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState };
+
+struct Policy {
+    std::string_view channel;
+    std::uint32_t roles;
+    Route route;
+    HostAction action = HostAction::Show;
+};
+
+// Implemented subset of lib/window-ipc.js. Routes with no renderer grant are host-only.
+constexpr Policy policies[] = {
+    {"app:info", mainRole, Route::Info},
+    {"app:quit", panelRole, Route::Action, HostAction::Quit},
+    {"window:show", 0, Route::Action, HostAction::Show},
+    {"window:hide", panelRole | clipboardRole, Route::Action, HostAction::Hide},
+    {"window:close", windowControls | Role(IpcRole::LanShare), Route::Action, HostAction::Close},
+    {"window:minimize", windowControls, Route::Action, HostAction::Minimize},
+    {"window:maximize", windowControls, Route::Action, HostAction::Maximize},
+    {"window:state", windowControls, Route::WindowState},
+    {"theme:initial", pageRoles, Route::Store},
+    {"theme:state", pageRoles, Route::Store},
+    {"settings:get", mainRole | panelRole | workspaces, Route::Store},
+    {"settings:update", mainRole | panelRole | workspaces, Route::Store},
+    {"content:list", mainRole | panelRole | clipboardRole | Role(IpcRole::Text), Route::Store},
+    {"content:get", mainRole | panelRole | clipboardRole, Route::Store},
+    {"content:add-text", mainRole | panelRole | clipboardRole | Role(IpcRole::Text) |
+        Role(IpcRole::Overlay) | Role(IpcRole::Editor), Route::Store},
+    {"content:remove", mainRole, Route::Store},
+    {"content:toggle-pin", mainRole | clipboardRole, Route::Store},
+    {"capture:windows", 0, Route::CaptureWindows},
+    {"ocr:languages", 0, Route::OcrLanguages},
+    {"apps:list", mainRole | panelRole, Route::Services},
+    {"apps:search", mainRole | panelRole, Route::Services}
+};
+
+bool AllowedSettings(IpcRole caller, const Json& args) {
+    if (args.children.empty() || args.children[0].kind != JsonKind::Object) return false;
+    if (caller == IpcRole::Main || caller == IpcRole::Host) return true;
+    for (const auto& setting : args.children[0].children) {
+        const auto key = std::string_view(setting.key);
+        if (key == "theme" || key == "themeChosen") continue;
+        if (caller == IpcRole::Panel && (key == "panelCompact" || key == "panelMaterial" || key == "panelGuideSeen")) continue;
+        return false;
+    }
+    return true;
+}
+
+std::string Reply(std::string_view id, const RpcResult& result) {
+    std::string out = "{\"type\":\"reply\",\"id\":";
+    out += id;
+    if (result.errorCode.empty()) return out + ",\"ok\":true,\"result\":" + result.json + '}';
+    return out + ",\"ok\":false,\"error\":{\"code\":" + Quote(result.errorCode) +
+        ",\"message\":" + Quote(result.errorMessage) + "}}";
+}
+
+class StandaloneStore final : public ISuiraStoreBackend {
+public:
+    RpcResult Request(std::string_view channel, std::string_view argsJson) override {
+        if (channel == "theme:initial" || channel == "theme:state") return RpcResult::Success(Theme());
+        if (channel == "content:list") return RpcResult::Success("[]");
+        if (channel == "content:get") return RpcResult::Success("null");
+        if (channel == "settings:update") {
+            const auto args = JsonParser(argsJson).Parse();
+            for (const auto& setting : args.children.front().children) {
+                const auto known = settings_.find(setting.key);
+                if (known == settings_.end()) continue;
+                if (setting.key == "theme") {
+                    if (!setting.Is("light") && !setting.Is("dark") && !setting.Is("system")) continue;
+                } else if (setting.key == "panelMaterial") {
+                    if (setting.kind != JsonKind::String) continue;
+                } else if (setting.kind != JsonKind::Boolean) {
+                    continue;
+                }
+                known->second = setting.raw;
+            }
+        } else if (channel != "settings:get") {
+            return RpcResult::Error("BACKEND_UNAVAILABLE", "剪贴板历史尚未接入");
+        }
+        std::string result = "{";
+        for (const auto& [key, value] : settings_) {
+            if (result.size() > 1) result += ',';
+            result += Quote(key) + ':' + value;
+        }
+        return RpcResult::Success(result + '}');
+    }
+
+    void ClipboardChanged(const ClipboardEntry&) override {}
+
+private:
+    std::string Theme() const {
+        DWORD light = 1;
+        DWORD bytes = sizeof(light);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &bytes) != ERROR_SUCCESS) light = 1;
+        const auto mode = JsonParser(settings_.at("theme")).Parse();
+        const bool dark = mode.Is("dark") || (mode.Is("system") && !light);
+        HIGHCONTRASTW contrast{};
+        contrast.cbSize = sizeof(contrast);
+        const bool forcedSolid = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+            (contrast.dwFlags & HCF_HIGHCONTRASTON);
+        return std::string("{\"dark\":") + Bool(dark) + ",\"forcedSolid\":" + Bool(forcedSolid) +
+            ",\"material\":" + settings_.at("panelMaterial") + '}';
+    }
+
+    std::map<std::string, std::string> settings_ = {
+        {"theme", "\"system\""}, {"themeChosen", "false"}, {"panelCompact", "false"},
+        {"panelMaterial", "\"liquid\""}, {"panelGuideSeen", "false"}
+    };
+};
+
+class StandaloneWebView final : public ISuiraWebViewBackend {
+public:
+    bool Start(HostRuntime&) override { return true; }
+    void Stop() noexcept override {}
+    RpcResult Perform(HostAction, IpcRole) override {
+        return RpcResult::Error("BACKEND_UNAVAILABLE", "窗口界面尚未接入");
+    }
+};
+
+class StandaloneServices final : public ISuiraServicesBackend {
+public:
+    RpcResult Request(std::string_view, std::string_view) override { return RpcResult::Success("[]"); }
+};
+
+} // namespace
+
+std::string Utf8(std::wstring_view value) {
+    if (value.empty()) return {};
+    if (value.size() > INT_MAX) throw std::length_error("UTF-16 string too large");
+    const auto length = static_cast<int>(value.size());
+    const int bytes = WideCharToMultiByte(CP_UTF8, 0, value.data(), length, nullptr, 0, nullptr, nullptr);
+    if (!bytes) throw std::runtime_error("UTF-8 conversion failed");
+    std::string result(bytes, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, value.data(), length, result.data(), bytes, nullptr, nullptr);
+    return result;
+}
+
+std::string ReadPackageVersion(const std::wstring& appRoot) {
+    std::ifstream input((appRoot + L"\\package.json").c_str(), std::ios::binary | std::ios::ate);
+    if (!input) return {};
+    const std::streamoff length = input.tellg();
+    if (length <= 0 || length > static_cast<std::streamoff>(maxRequestBytes)) return {};
+    std::string data(static_cast<std::size_t>(length), '\0');
+    input.seekg(0);
+    if (!input.read(data.data(), static_cast<std::streamsize>(length))) return {};
+    std::string_view json(data);
+    if (json.starts_with("\xEF\xBB\xBF")) json.remove_prefix(3);
+    try {
+        const auto package = JsonParser(json).Parse();
+        return package.Find("version").text;
+    } catch (const InvalidJson&) {
+        return {};
+    }
+}
+
+RpcResult RpcResult::Success(std::string value) { return {std::move(value), {}, {}}; }
+
+RpcResult RpcResult::Error(std::string_view code, std::string_view message) {
+    return {"null", std::string(code), std::string(message)};
+}
+
+std::string HostDiagnostics::ToJson() const {
+    std::string json = "{\"pid\":" + std::to_string(pid) + ",\"privateBytes\":" + std::to_string(privateBytes) +
+        ",\"workingSetBytes\":" + std::to_string(workingSetBytes) + ",\"handleCount\":" + std::to_string(handleCount) +
+        ",\"threadCount\":" + std::to_string(threadCount) + ",\"clipboardActive\":" + Bool(clipboardActive) +
+        ",\"trayActive\":" + Bool(trayActive) + ",\"shellTrayPresent\":" + Bool(shellTrayPresent) +
+        ",\"registeredHotkeys\":" + std::to_string(registeredHotkeys) +
+        ",\"hotkeyErrors\":[";
+    for (std::size_t i = 0; i < hotkeyErrors.size(); ++i) {
+        if (i) json += ',';
+        json += std::to_string(hotkeyErrors[i]);
+    }
+    json += "],\"loadedDlls\":[";
+    for (std::size_t i = 0; i < loadedDlls.size(); ++i) {
+        if (i) json += ',';
+        json += Quote(loadedDlls[i]);
+    }
+    return json + "]}";
+}
+
+HostRuntime::HostRuntime(HostConfig config, HostBackends backends)
+    : config_(std::move(config)), backends_(std::move(backends)) {
+    if (!backends_.store) backends_.store = std::make_unique<StandaloneStore>();
+    if (!backends_.webView) backends_.webView = std::make_unique<StandaloneWebView>();
+    if (!backends_.services) backends_.services = std::make_unique<StandaloneServices>();
+}
+
+RpcResult HostRuntime::Perform(HostAction action, IpcRole caller) {
+    if (action != HostAction::Quit) return backends_.webView->Perform(action, caller);
+    RequestQuit();
+    return RpcResult::Success("{\"ok\":true}");
+}
+
+std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) {
+    constexpr auto invalid = "IPC_INVALID_REQUEST";
+    Json request;
+    try {
+        if (requestJson.size() > maxRequestBytes) throw InvalidJson{};
+        request = JsonParser(requestJson).Parse();
+    } catch (const InvalidJson&) {
+        return Reply("null", RpcResult::Error(invalid, "请求必须是有效的 JSON"));
+    }
+
+    const auto& id = request.Find("id");
+    const auto& channel = request.Find("channel");
+    const auto& args = request.Find("args");
+    if (request.Find("type").Is("send") && channel.kind == JsonKind::String && args.kind == JsonKind::Array) {
+        return {};
+    }
+    const bool validId = id.kind == JsonKind::String || id.kind == JsonKind::Number;
+    const auto replyId = validId ? id.raw : "null";
+    if (!validId || (!request.Find("type").Is("invoke") && !request.Find("type").Is("request")) ||
+        channel.kind != JsonKind::String || args.kind != JsonKind::Array) {
+        return Reply(replyId, RpcResult::Error(invalid, "请求缺少有效的类型、编号、频道或参数"));
+    }
+    const auto* policy = std::find_if(std::begin(policies), std::end(policies),
+        [&](const Policy& candidate) { return candidate.channel == channel.text; });
+    if (policy == std::end(policies) || (caller != IpcRole::Host &&
+        (static_cast<unsigned>(caller) > static_cast<unsigned>(IpcRole::Export) || !(policy->roles & Role(caller)))) ||
+        (channel.text == "settings:update" && !AllowedSettings(caller, args))) {
+        return Reply(replyId, RpcResult::Error("IPC_FORBIDDEN", "此窗口不能执行该操作"));
+    }
+
+    try {
+        RpcResult result;
+        switch (policy->route) {
+        case Route::Info: {
+            auto json = Diagnostics().ToJson();
+            json.pop_back();
+            json += ",\"name\":\"随序\",\"runtime\":\"suira-native-host\",\"version\":" + Quote(config_.version) +
+                ",\"userData\":" + Quote(Utf8(config_.userDataDir)) + '}';
+            result = RpcResult::Success(std::move(json));
+            break;
+        }
+        case Route::Action: result = Perform(policy->action, caller); break;
+        case Route::Store: result = backends_.store->Request(channel.text, args.raw); break;
+        case Route::Services: result = backends_.services->Request(channel.text, args.raw); break;
+        case Route::CaptureWindows: result = CaptureWindows(); break;
+        case Route::OcrLanguages: result = OcrLanguages(); break;
+        case Route::WindowState: result = RpcResult::Success("{\"focused\":true,\"maximized\":false}"); break;
+        }
+        if (result.errorCode.empty()) JsonParser(result.json).Parse();
+        return Reply(replyId, result);
+    } catch (...) {
+        return Reply(replyId, RpcResult::Error("IPC_FAILED", "操作未完成"));
+    }
+}
+
+std::string HostRuntime::RunIpcSelfTest(bool& passed) {
+    struct Test {
+        const char* name;
+        std::string_view request;
+        IpcRole role;
+        std::string_view error;
+        JsonKind expected;
+        bool timed = false;
+    };
+    using enum IpcRole;
+    using enum JsonKind;
+    constexpr Test tests[] = {
+        {"appInfo", R"({"type":"invoke","id":1,"channel":"app:info","args":[]})", Main, {}, Object},
+        {"unknown", R"({"type":"invoke","id":2,"channel":"unknown","args":[]})", Host, "IPC_FORBIDDEN", Null},
+        {"unauthorized", R"({"type":"invoke","id":3,"channel":"app:quit","args":[]})", Main, "IPC_FORBIDDEN", Null},
+        {"roleSpoofing", R"({"type":"invoke","id":4,"channel":"app:quit","args":[],"role":"panel"})", Untrusted, "IPC_FORBIDDEN", Null},
+        {"restrictedSettings", R"({"type":"invoke","id":5,"channel":"settings:update","args":[{"panelCompact":true}]})", Calendar, "IPC_FORBIDDEN", Null},
+        {"unicodeId", R"({"type":"invoke","id":"随序\uD83D\uDE80","channel":"theme:state","args":[]})", Panel, {}, Object},
+        {"malformed", R"({"type":"invoke","id":6,"id":7,"channel":"app:info","args":[]})", Main, "IPC_INVALID_REQUEST", Null},
+        {"hostOnly", R"({"type":"invoke","id":8,"channel":"capture:windows","args":[]})", Overlay, "IPC_FORBIDDEN", Null},
+        {"captureWindows", R"({"type":"invoke","id":9,"channel":"capture:windows","args":[]})", Host, {}, Array, true},
+        {"ocrLanguages", R"({"type":"invoke","id":10,"channel":"ocr:languages","args":[]})", Host, {}, Array, true}
+#ifdef SUIRA_HOST_FULL
+        ,{"settingsUpdate", R"({"type":"invoke","id":11,"channel":"settings:update","args":[{"theme":"dark"}]})", Main, {}, Object, true},
+        {"contentAddText", R"({"type":"invoke","id":12,"channel":"content:add-text","args":[{"title":"自检","text":"随序原生存储自检"}]})", Main, {}, Object, true},
+        {"contentList", R"({"type":"invoke","id":13,"channel":"content:list","args":[]})", Main, {}, Array, true}
+#endif
+    };
+    passed = true;
+    std::string details = "{";
+    LARGE_INTEGER frequency{};
+    QueryPerformanceFrequency(&frequency);
+    for (const auto& test : tests) {
+        if (details.size() > 1) details += ',';
+        details += Quote(test.name) + ':';
+        LARGE_INTEGER start{}, end{};
+        QueryPerformanceCounter(&start);
+        const auto response = Dispatch(test.request, test.role);
+        QueryPerformanceCounter(&end);
+        const auto reply = JsonParser(response).Parse();
+        const auto& result = reply.Find("result");
+        bool success = test.error.empty()
+            ? reply.Find("ok").raw == "true" && result.kind == test.expected
+            : reply.Find("ok").raw == "false" && reply.Find("error").Find("code").Is(test.error);
+        if (std::string_view(test.name) == "appInfo") {
+            success = success && result.Find("runtime").Is("suira-native-host");
+        }
+        if (std::string_view(test.name) == "unicodeId") success = success && reply.Find("id").Is("随序🚀");
+        passed = passed && success;
+        // The diagnostic exercises native window enumeration without recording desktop titles.
+        if (test.expected == Array && result.kind == Array && std::string_view(test.name) == "captureWindows") {
+            details += "{\"type\":\"reply\",\"id\":9,\"ok\":true,\"windowCount\":" +
+                std::to_string(result.children.size()) + '}';
+        } else {
+            details += response;
+        }
+        if (test.timed && frequency.QuadPart > 0) {
+            details += ',' + Quote(std::string(test.name) + "Us") + ':' +
+                std::to_string((end.QuadPart - start.QuadPart) * 1000000 / frequency.QuadPart);
+        }
+    }
+    return std::string("{\"passed\":") + Bool(passed) + ",\"replies\":" + details + "}}";
+}
+
+} // namespace suira

@@ -1,0 +1,77 @@
+#pragma once
+
+#include <Windows.h>
+
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace suira {
+
+enum class WindowBackdrop { None, Mica, Acrylic };
+enum class WebView2Bootstrap { None, Runtime, Loader };
+
+struct WindowSpec {
+    std::string id;
+    std::wstring title = L"Suira";
+    std::wstring entryPath = L"/src/index.html";
+    std::optional<RECT> bounds; // Outer window bounds in screen pixels.
+    WindowBackdrop backdrop = WindowBackdrop::None;
+    bool frameless = false;
+    bool roundedCorners = true;
+    bool transparent = false;
+    bool skipTaskbar = false;
+    bool alwaysOnTop = false;
+    bool visible = true;
+    bool contextMenu = false;
+    bool devTools = false;
+    bool statusBar = false;
+    bool zoomControl = false;
+};
+
+struct WebView2Window {
+    HWND hwnd;
+    bool ready; // The initial document finished loading.
+    DWORD browserProcessId; // Zero until the controller is available.
+};
+
+struct WebView2Options {
+    std::filesystem::path appRoot;
+    std::filesystem::path userDataDir;
+    std::filesystem::path devLoaderPath; // Optional absolute path to WebView2Loader.dll.
+    bool releaseEnvironmentWhenIdle = true;
+    std::function<void(std::string_view windowId, std::string_view jsonUtf8)> onMessage;
+    std::function<void(std::string_view windowId, HRESULT error)> onError;
+};
+
+// Create, use, and destroy the host on a single COM STA UI thread with a Win32 message pump.
+// Callback string views are valid for the duration of the call.
+class WebView2Host {
+public:
+    explicit WebView2Host(WebView2Options options);
+    ~WebView2Host();
+    WebView2Host(const WebView2Host&) = delete;
+    WebView2Host& operator=(const WebView2Host&) = delete;
+
+    static std::wstring detectRuntimeVersion();
+    // The most recent successful bootstrap, or None before the first one.
+    WebView2Bootstrap bootstrapMethod() const noexcept;
+
+    // Success accepts the request and creates the HWND. Later failures go to onError.
+    HRESULT openWindow(const WindowSpec& spec);
+    std::optional<WebView2Window> window(std::string_view id) const;
+    HRESULT postMessageJson(std::string_view id, std::string_view jsonUtf8);
+    bool closeWindow(std::string_view id);
+    void destroyAll();
+
+private:
+    struct State;
+    std::shared_ptr<State> state_;
+};
+
+using WebView2Manager = WebView2Host;
+
+} // namespace suira

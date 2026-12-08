@@ -1,0 +1,163 @@
+#pragma once
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace suira {
+
+struct HostConfig {
+    std::wstring userDataDir;
+    std::wstring appRootDir;
+    std::wstring executableDir;
+    std::wstring singleInstanceName;
+    std::string version;
+    bool backgroundMode = false;
+    bool diagMode = false;
+    bool smokeTest = false;
+    std::uint32_t quitAfterMs = 0;
+};
+
+struct HostDiagnostics {
+    std::uint32_t pid = 0;
+    std::uint64_t privateBytes = 0;
+    std::uint64_t workingSetBytes = 0;
+    std::uint32_t handleCount = 0;
+    std::uint32_t threadCount = 0;
+    std::vector<std::string_view> loadedDlls;
+    bool clipboardActive = false;
+    bool trayActive = false;
+    bool shellTrayPresent = false;
+    unsigned registeredHotkeys = 0;
+    std::array<DWORD, 3> hotkeyErrors{};
+
+    std::string ToJson() const;
+};
+
+enum class IpcRole {
+    Untrusted, Host, Main, Panel, Calendar, Markdown, Notes, Clipboard,
+    ClipboardPreview, Island, Stepshot, Recorder, Voice, Toast, Pin, Overlay,
+    Editor, Text, Picker, LongCapture, LanShare, OcrWindow, LongOutline,
+    LongPreview, Export
+};
+
+enum class HostAction {
+    Show, Hide, Close, Minimize, Maximize, Capture, Clipboard, Panel, Quit
+};
+
+struct ClipboardEntry {
+    DWORD sequence = 0;
+    std::wstring text;
+    std::vector<std::wstring> paths;
+};
+
+struct RpcResult {
+    std::string json = "null";
+    std::string errorCode;
+    std::string errorMessage;
+
+    static RpcResult Success(std::string value);
+    static RpcResult Error(std::string_view code, std::string_view message);
+};
+
+class HostRuntime;
+
+class ISuiraStoreBackend {
+public:
+    virtual ~ISuiraStoreBackend() = default;
+    // argsJson is a validated JSON array. Successful results contain a JSON value.
+    virtual RpcResult Request(std::string_view channel, std::string_view argsJson) = 0;
+    virtual void ClipboardChanged(const ClipboardEntry& entry) = 0;
+};
+
+class ISuiraWebViewBackend {
+public:
+    virtual ~ISuiraWebViewBackend() = default;
+    virtual bool Start(HostRuntime& host) = 0;
+    virtual void Stop() noexcept = 0;
+    virtual RpcResult Perform(HostAction action, IpcRole caller) = 0;
+};
+
+class ISuiraServicesBackend {
+public:
+    virtual ~ISuiraServicesBackend() = default;
+    virtual RpcResult Request(std::string_view channel, std::string_view argsJson) = 0;
+};
+
+struct HostBackends {
+    std::unique_ptr<ISuiraStoreBackend> store;
+    std::unique_ptr<ISuiraWebViewBackend> webView;
+    std::unique_ptr<ISuiraServicesBackend> services;
+};
+
+#ifdef SUIRA_HOST_FULL
+// The integration target supplies adapters through this factory.
+HostBackends CreateFullHostBackends(const HostConfig& config);
+#endif
+
+class HostRuntime {
+public:
+    enum class StartResult { Started, AlreadyRunning, Failed };
+
+    explicit HostRuntime(HostConfig config, HostBackends backends = {});
+    ~HostRuntime();
+    HostRuntime(const HostRuntime&) = delete;
+    HostRuntime& operator=(const HostRuntime&) = delete;
+
+    StartResult Start(HINSTANCE instance);
+    int Run();
+    void RequestQuit();
+    const HostConfig& Config() const { return config_; }
+    HostDiagnostics Diagnostics() const;
+
+    // Call on the host thread. The transport must bind the role to a verified top-level
+    // window and navigation. Only native host code may supply IpcRole::Host.
+    std::string Dispatch(std::string_view requestJson, IpcRole caller);
+    std::string RunIpcSelfTest(bool& passed);
+
+private:
+    static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+    LRESULT HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+    void InstallTrayIcon();
+    void ShowTrayMenu(POINT location);
+    void ReadClipboard();
+    void LoadNativeDlls();
+    RpcResult Perform(HostAction action, IpcRole caller);
+    RpcResult CaptureWindows() const;
+    RpcResult OcrLanguages();
+
+    HostConfig config_;
+    HostBackends backends_;
+    HINSTANCE instance_ = nullptr;
+    HANDLE mutex_ = nullptr;
+    HWND window_ = nullptr;
+    HICON trayIcon_ = nullptr;
+    UINT taskbarCreated_ = 0;
+    DWORD clipboardSequence_ = 0;
+    bool classRegistered_ = false;
+    bool ownsTrayIcon_ = false;
+    bool trayActive_ = false;
+    bool trayVersion4_ = false;
+    bool clipboardActive_ = false;
+    bool webViewStarted_ = false;
+    std::array<bool, 3> hotkeys_{};
+    std::array<DWORD, 3> hotkeyErrors_{};
+    std::array<HMODULE, 4> modules_{};
+    bool ocrPinned_ = false;
+};
+
+std::string Utf8(std::wstring_view value);
+std::string ReadPackageVersion(const std::wstring& appRoot);
+
+} // namespace suira
