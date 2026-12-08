@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('toastApi', {
   },
   trigger: (id, actionId) => ipcRenderer.invoke('toast:action', { id, actionId }),
   dismiss: (id) => ipcRenderer.send('toast:dismiss', { id }),
+  startDrag: (id) => ipcRenderer.send('toast:drag', { id }),
   setHover: (id, hovering) => ipcRenderer.send('toast:hover', { id, hovering: Boolean(hovering) })
 });

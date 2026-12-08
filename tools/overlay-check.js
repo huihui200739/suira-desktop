@@ -253,11 +253,11 @@ const check = (name, cond, detail) => {
       await sleep(80);
       const layout = await evaluate(send, `(() => {
         const dock=document.getElementById('tool-dock'), r=dock.getBoundingClientRect();
-        const buttons=[...dock.querySelectorAll('[data-shortcut]')];
+        const buttons=[...dock.querySelectorAll('.tool-capsule [data-shortcut]')];
         const centers=buttons.map(button=>{const b=button.getBoundingClientRect();return b.y+b.height/2;});
         return {x:r.x,y:r.y,width:r.width,height:r.height,
           singleRow:Math.max(...centers)-Math.min(...centers)<1,
-          hasKeyLabels:!!dock.querySelector('kbd,small'),
+          hasKeyLabels:!!dock.querySelector('.tool-capsule :is(kbd,small)'),
           inViewport:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight};
       })()`);
       check(scheme+' 工具栏单排、无字母行且在视口内',layout.singleRow&&!layout.hasKeyLabels&&layout.inViewport&&layout.height<=48,JSON.stringify(layout));
@@ -644,9 +644,8 @@ const check = (name, cond, detail) => {
       });
     })()`);
     const bd = JSON.parse(bindings);
-    // undo / redo / cancel / pin / save / ocr（.token-button）/ copy（.complete-button）
-    check('工具栏带 data-action 的按钮数量完整', bd.total === 10, bindings);
-    const buttonsWithAction = ['undo', 'redo', 'reselect', 'cancel', 'pin', 'save', 'ocr', 'translate', 'copy', 'long'];
+    const buttonsWithAction = ['undo', 'redo', 'reselect', 'cancel', 'pin', 'save', 'ocr', 'translate', 'copy', 'long', 'fold', 'expand', 'qr', 'watermark'];
+    check('工具栏带 data-action 的按钮数量完整', bd.total === buttonsWithAction.length, bindings);
     const wired = bd.classes.map((c) => String(c).split('|')[1]);
     for (const action of buttonsWithAction) {
       check('按钮 ' + action + ' 已绑定', wired.includes(action), JSON.stringify(wired));
@@ -663,7 +662,7 @@ const check = (name, cond, detail) => {
       const redoBtn = dock.querySelector('[data-action="redo"]');
       const undoBtn = dock.querySelector('[data-action="undo"]');
       return {
-        twoCapsules: capsules.length === 2,
+        singleCapsule: capsules.length === 1,
         colorInsideOptions: options.contains(colorPop),
         gridHiddenWhenIdle: !document.getElementById('capture-root').classList.contains('is-selection-adjusting') && parseFloat(getComputedStyle(grid).opacity) === 0,
         sizeTabular: getComputedStyle(sizeEl).fontVariantNumeric.includes('tabular-nums'),
@@ -692,7 +691,7 @@ const check = (name, cond, detail) => {
       press('r');press('p',{isComposing:true});const imeSafe=document.getElementById('capture-root').dataset.tool==='rect';
       const ta=document.getElementById('ocr-result-text');ta.focus();ta.dispatchEvent(new KeyboardEvent('keydown',{key:'p',bubbles:true,cancelable:true}));const typingSafe=document.getElementById('capture-root').dataset.tool==='rect';ta.blur();
       window.__canceled=false;press('Escape');const canceled=window.__canceled===true;
-      const labels=[...document.querySelectorAll('#tool-dock [data-shortcut]')].every(button=>button.hasAttribute('aria-keyshortcuts')&&button.dataset.hint.includes('(')&&!button.querySelector('kbd,small'));
+      const labels=[...document.querySelectorAll('#tool-dock [data-shortcut]')].every(button=>button.hasAttribute('aria-keyshortcuts')&&button.dataset.hint.includes('(')&&(!button.closest('.tool-capsule')||!button.querySelector('kbd,small')));
       return {tools,colorsOpened,colorPicked,actions,ctrlSave,ctrlCopy,repeatSafe,imeSafe,typingSafe,canceled,labels};
     })()`);
     for(const [key,passed] of Object.entries(keyboardTools.tools))check('按 '+key.toUpperCase()+' 切换对应工具',passed);
@@ -1012,6 +1011,59 @@ const check = (name, cond, detail) => {
       } finally { window.suira.capture.getData=origGetData; }
     })()`);
     for (const [k, ok] of Object.entries(stage1)) check('阶段 1 ' + k, ok, JSON.stringify(stage1));
+
+    console.log('\n== 精简工具栏与新增标注 ==');
+    const compactTools = await evaluate(send, `(async () => {
+      clearSelection();
+      setSelection({x:420,y:230,w:300,h:270},false); state.selectionReady=true; renderSelection();
+      state.beautify.enabled=false;
+      const sendPointer=(type,x,y,shiftKey=false)=>root.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:y,button:0,bubbles:true,shiftKey}));
+      const drag=(x1,y1,x2,y2)=>{sendPointer('pointerdown',x1,y1);sendPointer('pointermove',x2,y2,true);sendPointer('pointerup',x2,y2,true);};
+      const click=selector=>document.querySelector(selector).click();
+      const inViewport=el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;};
+      click('[data-tool="ellipse"]'); click('[data-style="filled"]'); drag(440,260,485,278);
+      const ellipse=state.annotations.at(-1);
+      const circle=ellipse.w===ellipse.h&&OverlayTools.hitTestSingle(ellipse,{x:460,y:280});
+      const propertyBar=Math.abs(toolDock.getBoundingClientRect().top-toolOptions.getBoundingClientRect().bottom-6)<1&&inViewport(toolOptions);
+      click('[data-tool="line"]'); click('[data-style="dashed"]'); drag(505,260,560,302);
+      const line=state.annotations.at(-1);
+      const dashedLine=line.dashed&&Math.abs((line.to.x-line.from.x)-(line.to.y-line.from.y))<0.01;
+      click('[data-tool="highlighter"]'); drag(590,320,686,359);
+      const highlight=state.annotations.at(-1);
+      const horizontalHighlight=highlight.points.length===2&&highlight.points.every(point=>point.y===320);
+      click('[data-tool="sticker"]');
+      const stickerPanel=stickerGrid.children.length===20&&inViewport(stickerGrid)
+        && stickerGrid.getBoundingClientRect().bottom <= toolOptions.getBoundingClientRect().top;
+      click('#sticker-grid button:nth-child(6)'); sendPointer('pointerdown',470,395);
+      const sticker=state.annotations.at(-1);
+      root.dispatchEvent(new WheelEvent('wheel',{clientX:470,clientY:395,deltaY:-120,bubbles:true,cancelable:true}));
+      const scaled=sticker.size>40;
+      undo(); const undoScale=state.annotations.at(-1).size===40;
+      redo(); const redoScale=state.annotations.at(-1).size>40;
+      click('#tool-more');
+      const menuFits=!toolMenu.hidden&&inViewport(toolMenu);
+      toolMenu.querySelector('button').focus();
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+      const menuKeys=document.activeElement.dataset.action==='watermark';
+      click('[data-action="watermark"]');
+      const field=document.querySelector('#watermark-text');
+      const before=dataUrlOfSelection();
+      field.value='内部评审';field.dispatchEvent(new Event('input',{bubbles:true}));
+      const withWatermark=dataUrlOfSelection();
+      const watermark=state.watermark.enabled&&before!==withWatermark&&inViewport(watermarkPanel);
+      const png=compositeSelection();
+      const raw=compositeSelection({withoutAnnotations:true});
+      const pix=(canvas,x,y)=>[...canvas.getContext('2d').getImageData(x,y,1,1).data].join(',');
+      const exportPixels=pix(png,40,50)!==pix(raw,40,50)&&pix(png,205,90)!==pix(raw,205,90);
+      click('#tool-more'); click('[data-action="fold"]');
+      const folded=state.folded&&toolOptions.hidden&&document.querySelector('[data-tool="pen"]').getClientRects().length===0;
+      click('[data-action="expand"]');
+      const expanded=!state.folded&&document.querySelector('[data-tool="pen"]').getClientRects().length>0;
+      click('#tool-more'); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+      const menuDismissed=toolMenu.hidden&&document.activeElement===moreButton;
+      return {circle,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
+    })()`);
+    for (const [name, ok] of Object.entries(compactTools)) check(name, ok);
 
     console.log('\n== 隐藏即释放：capture:release 归还画面与画布后备缓冲 ==');
     const releaseResult = await evaluate(send, `(function(){

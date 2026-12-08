@@ -10,6 +10,7 @@
   const longLabel = document.getElementById('capture-preview-long-label');
   if (!api || !host || !preview || !stage || !frame || !image || !window.SuiraActionToast) return;
   let activeId = '';
+  let pointer = null;
 
   const controller = window.SuiraActionToast.mount(host, {
     onHoverChange: (hovering) => {
@@ -31,6 +32,22 @@
   }
 
   frame.addEventListener('pointerenter', () => setPreviewHover(true));
+  frame.addEventListener('pointerdown', (event) => {
+    if (!activeId || event.button !== 0 || event.pointerType !== 'mouse') return;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    frame.setPointerCapture(event.pointerId);
+  });
+  frame.addEventListener('pointermove', (event) => {
+    if (!pointer || pointer.id !== event.pointerId || !(event.buttons & 1)) return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 6) return;
+    pointer = null;
+    frame.releasePointerCapture(event.pointerId);
+    if (activeId) api.startDrag(activeId);
+    setPreviewHover(false);
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    frame.addEventListener(name, () => { pointer = null; });
+  }
   stage.addEventListener('pointerleave', () => setPreviewHover(false));
   preview.addEventListener('pointerleave', () => setPreviewHover(false));
   preview.addEventListener('click', (event) => {
@@ -41,8 +58,16 @@
   });
 
   api.onShow((payload) => {
+    pointer = null;
+    if (payload?.exiting) {
+      if (activeId === payload.id) {
+        activeId = '';
+        preview.classList.add('is-exiting');
+      }
+      return;
+    }
     preview.hidden = true;
-    preview.classList.remove('is-hovered');
+    preview.classList.remove('is-hovered', 'is-exiting');
     image.removeAttribute('src');
     if (!payload) {
       activeId = '';
@@ -52,7 +77,7 @@
     activeId = String(payload.id || '');
     if (payload.preview) {
       controller.hide(false);
-      const { src, width, height, compact, isLong, origWidth, origHeight, inset = 14 } = payload.preview;
+      const { src, width, height, compact, isLong, origWidth, origHeight, inset } = payload.preview;
       preview.style.setProperty('--preview-inset', `${inset}px`);
       frame.style.width = `${width}px`;
       frame.style.height = `${height}px`;
@@ -69,6 +94,7 @@
         }
       }
       preview.hidden = false;
+      stage.getAnimations().forEach(animation => { animation.currentTime = 0; animation.play(); });
       if (frame.matches(':hover')) setPreviewHover(true);
       return;
     }

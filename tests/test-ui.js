@@ -885,7 +885,7 @@ t('覆盖层回归：画笔拖拽入队、浮层保护、指针取消与迟到�
   if (!js.includes('if (!annotating) colorPoint = p;') || !js.includes('queuePointer(p);')) {
     throw new Error('标注拖拽期间必须继续把 pointermove 入队，否则画笔一笔都画不出来');
   }
-  if (!js.includes('if (state.drawing) state.drawing.points.push(p);')) throw new Error('画笔松开点必须并入线条');
+  if (!js.includes('if (state.drawing) appendStrokePoints(state.drawing, [p]);')) throw new Error('画笔松开点必须并入线条');
   if (!js.includes('.ocr-result, .original-viewer, .loading-state')) throw new Error('查看原图/加载态浮层不能触发重新框选');
   if (!js.includes("root.addEventListener('pointercancel', cancelPointer)") || !js.includes("root.addEventListener('lostpointercapture'")) {
     throw new Error('指针取消与捕获丢失必须收掉进行中的绘制');

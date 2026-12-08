@@ -199,6 +199,9 @@ contextBridge.exposeInMainWorld('suira', {
     start: (options) => ipcRenderer.invoke('capture:start', options),
     getData: () => ipcRenderer.invoke('capture:get-data'),
     finish: (payload) => ipcRenderer.invoke('capture:finish', payload),
+    reselect: () => ipcRenderer.invoke('capture:reselect'),
+    scanQr: (dataUrl) => ipcRenderer.invoke('capture:scan-qr', dataUrl),
+    qrAction: (action, text) => ipcRenderer.invoke('capture:qr-action', { action, text }),
     cancel: () => ipcRenderer.invoke('capture:cancel'),
     // 覆盖层是预热常驻窗口：每次唤起主进程发这个事件，渲染层 reset 后重新拉画面
     onShown: (callback) => subscribe('capture:shown', callback),
@@ -207,6 +210,8 @@ contextBridge.exposeInMainWorld('suira', {
     onRelease: (callback) => subscribe('capture:release', callback)
   },
   imageEditor: {
+    scanQr: (dataUrl) => ipcRenderer.invoke('capture:scan-qr', dataUrl),
+    qrAction: (action, text) => ipcRenderer.invoke('capture:qr-action', { action, text }),
     open: options => ipcRenderer.invoke('image-editor:open', options),
     pathForFile,
     getData: () => ipcRenderer.invoke('image-editor:data'),

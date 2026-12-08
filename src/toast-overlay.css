@@ -11,7 +11,7 @@ html, body {
 }
 
 #capture-preview {
-  --preview-inset: 14px;
+  --preview-inset: 22px;
   position: absolute;
   inset: 0;
   padding: var(--preview-inset);
@@ -19,19 +19,21 @@ html, body {
   align-items: flex-end;
   justify-content: flex-end;
 }
+#capture-preview[hidden] { display: none; }
 
 .capture-preview-stage {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  animation: preview-enter 200ms var(--ease-out) both;
+  transform-origin: bottom right;
+  animation: preview-enter 240ms var(--ease-out) both;
 }
 
 @keyframes preview-enter {
   from {
     opacity: 0;
-    transform: translateY(7px) scale(0.972);
+    transform: translate(9px, 10px) scale(0.953);
   }
   to {
     opacity: 1;
@@ -39,18 +41,31 @@ html, body {
   }
 }
 
+#capture-preview.is-exiting { pointer-events: none; }
+#capture-preview.is-exiting .capture-preview-stage {
+  animation: preview-exit 170ms var(--ease-out) both;
+  pointer-events: none;
+}
+#capture-preview.is-exiting button { pointer-events: none; }
+@keyframes preview-exit {
+  to { opacity: 0; transform: translate(8px, 9px) scale(0.95); }
+}
+
 .capture-preview-frame {
   position: relative;
   overflow: hidden;
-  border-radius: 13px;
+  padding: 2px;
+  border-radius: 14px;
   border: 1px solid var(--line-strong);
   background: var(--capture-preview-surface);
-  box-shadow: none;
-  transition: border-color 200ms var(--ease-out), transform 220ms var(--ease-out);
+  box-shadow: var(--capture-preview-shadow);
+  cursor: grab;
+  transition: box-shadow 200ms var(--ease-out), transform 220ms var(--ease-out);
 }
 #capture-preview.is-hovered .capture-preview-frame,
 #capture-preview:focus-within .capture-preview-frame {
-  border-color: var(--accent-7);
+  box-shadow: var(--capture-preview-shadow-hover);
+  transform: translateY(-2px);
 }
 .capture-preview-frame::after {
   content: '';
@@ -67,6 +82,8 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  border-radius: 10px;
+  pointer-events: none;
   transition: transform 240ms var(--ease-out);
   will-change: transform;
 }
@@ -134,6 +151,7 @@ html, body {
   inset: 0;
   z-index: 1;
   background: var(--capture-preview-scrim);
+  backdrop-filter: blur(1.5px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 180ms var(--ease-out);
@@ -255,8 +273,8 @@ html, body {
 .capture-preview-actions .preview-edit-pill {
   position: absolute;
   left: 50%;
-  bottom: 10px;
-  transform: translateX(-50%);
+  top: 50%;
+  transform: translate(-50%, -50%);
   height: 31px;
   padding: 0 15px 0 12px;
   gap: 6px;
@@ -271,10 +289,10 @@ html, body {
 .capture-preview-actions .preview-edit-pill:hover {
   background: var(--capture-preview-pill-hover);
   border-color: var(--capture-preview-btn-edge-hover);
-  transform: translateX(-50%) translateY(-1px) scale(1.025);
+  transform: translate(-50%, -50%) scale(1.025);
 }
 .capture-preview-actions .preview-edit-pill:active {
-  transform: translateX(-50%) scale(0.96);
+  transform: translate(-50%, -50%) scale(0.96);
 }
 
 /* 极细长 / 极窄截图：操作条以统一悬浮磨砂药丸置于缩略图上方 */
@@ -283,6 +301,7 @@ html, body {
   min-width: 226px;
 }
 #capture-preview.is-compact .capture-preview-frame {
+  padding: 0;
   border-radius: 8px;
 }
 #capture-preview.is-compact.is-hovered .capture-preview-actions,
@@ -353,7 +372,7 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .capture-preview-stage { animation: none; }
+  .capture-preview-stage, #capture-preview.is-exiting .capture-preview-stage { animation: none; }
   .capture-preview-frame,
   #capture-preview-image,
   .capture-preview-scrim,

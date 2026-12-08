@@ -313,8 +313,8 @@
 
   /* 截图完成右下角浮窗预览卡与熏黑磨砂玻璃按钮 */
   --capture-preview-surface: rgba(246, 248, 252, .92);
-  --capture-preview-shadow: 0 0 0 1px rgba(15, 23, 42, .14), 0 12px 28px -6px rgba(15, 23, 42, .28), 0 4px 10px -2px rgba(15, 23, 42, .14);
-  --capture-preview-shadow-hover: 0 0 0 1px rgba(15, 23, 42, .18), 0 16px 34px -6px rgba(15, 23, 42, .34), 0 6px 14px -3px rgba(15, 23, 42, .18);
+  --capture-preview-shadow: 0 0 0 1px rgba(15, 23, 42, .14), 0 8px 17px -4px rgba(15, 23, 42, .28), 0 3px 7px -1px rgba(15, 23, 42, .16);
+  --capture-preview-shadow-hover: 0 0 0 1px rgba(15, 23, 42, .18), 0 10px 19px -4px rgba(15, 23, 42, .34), 0 5px 10px -2px rgba(15, 23, 42, .18);
   --capture-preview-rim: inset 0 0 0 1px rgba(255, 255, 255, .52), inset 0 1px 0 rgba(255, 255, 255, .78);
   --capture-preview-scrim: linear-gradient(180deg, rgba(12, 18, 28, .34) 0%, rgba(12, 18, 28, .05) 36%, rgba(12, 18, 28, .07) 60%, rgba(12, 18, 28, .44) 100%);
   --capture-preview-btn-bg: rgba(18, 24, 34, .64);
@@ -326,7 +326,7 @@
   --capture-preview-btn-shadow: 0 4px 14px rgba(8, 12, 20, .28), inset 0 1px 0 rgba(255, 255, 255, .24);
   --capture-preview-close-hover: rgba(220, 56, 66, .88);
   --capture-preview-pill-bg: rgba(18, 24, 34, .72);
-  --capture-preview-pill-hover: rgba(30, 124, 246, .92);
+  --capture-preview-pill-hover: rgba(24, 32, 45, .90);
   --capture-preview-pill-shadow: 0 6px 18px rgba(8, 12, 20, .32), inset 0 1px 0 rgba(255, 255, 255, .28);
 
   /* 原地文字聚光提取与独立对照窗令牌 */

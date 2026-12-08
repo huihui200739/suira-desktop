@@ -137,10 +137,10 @@
         if (pt.x > maxX) maxX = pt.x;
         if (pt.y > maxY) maxY = pt.y;
       }
-      const pad = Math.max(4, (item.width || 4) / 2);
+      const pad = item.type === 'highlighter' ? highlighterWidth(item) / 2 : Math.max(4, (item.width || 4) / 2);
       return { x: minX - pad, y: minY - pad, w: maxX - minX + pad * 2, h: maxY - minY + pad * 2 };
     }
-    if (item.type === 'arrow') {
+    if (item.type === 'arrow' || item.type === 'line') {
       const minX = Math.min(item.from.x, item.to.x);
       const minY = Math.min(item.from.y, item.to.y);
       const maxX = Math.max(item.from.x, item.to.x);
@@ -152,11 +152,15 @@
       const r = 14 * (item.unit || 1);
       return { x: item.x - r, y: item.y - r, w: r * 2, h: r * 2 };
     }
+    if (item.type === 'sticker') {
+      const size = item.size || 40;
+      return { x: item.x - size / 2, y: item.y - size / 2, w: size, h: size };
+    }
     if (item.type === 'text') {
       const unit = item.unit || 1;
       const fontSize = Math.max(14 * unit, (item.width || 4) * 4);
       const wrapLimit = Number(item.maxWidth) > 0 ? Number(item.maxWidth) * unit : 0;
-      const measure = typeof measureFn === 'function' ? (str) => measureFn(str, fontSize) : (str) => estimateTextWidth(str, fontSize);
+      const measure = typeof measureFn === 'function' ? (str) => measureFn(str, fontSize, item.bold) : (str) => estimateTextWidth(str, fontSize);
       const lines = wrapTextLines(item.text || '', wrapLimit, fontSize, measure);
       const measuredMax = Math.max(28 * unit, ...lines.map((line) => Math.ceil(measure(line))));
       const width = wrapLimit > 0 ? Math.min(Math.max(measuredMax, 28 * unit), Math.ceil(wrapLimit)) : measuredMax;
@@ -182,14 +186,14 @@
     if (item.type === 'pen' || item.type === 'highlighter') {
       const pts = item.points || [];
       if (!pts.length) return false;
-      const hit = Math.max(tolerance, (item.width || 4) / 2 + 4);
+      const hit = Math.max(tolerance, (item.type === 'highlighter' ? highlighterWidth(item) : (item.width || 4)) / 2 + 4);
       if (pts.length === 1) return Math.hypot(p.x - pts[0].x, p.y - pts[0].y) <= hit;
       for (let i = 1; i < pts.length; i += 1) {
         if (distToSegment(p, pts[i - 1], pts[i]) <= hit) return true;
       }
       return false;
     }
-    if (item.type === 'arrow') {
+    if (item.type === 'arrow' || item.type === 'line') {
       return distToSegment(p, item.from, item.to) <= Math.max(tolerance + 2, (item.width || 4) * 2);
     }
     if (item.type === 'steps') {
@@ -201,7 +205,7 @@
       const hit = Math.max(tolerance, (item.width || 4) / 2 + 4);
       const inOuter = p.x >= b.x - hit && p.x <= b.x + b.w + hit && p.y >= b.y - hit && p.y <= b.y + b.h + hit;
       if (!inOuter) return false;
-      if (b.w <= hit * 2 || b.h <= hit * 2) return true;
+      if (item.filled || b.w <= hit * 2 || b.h <= hit * 2) return true;
       const inInner = p.x >= b.x + hit && p.x <= b.x + b.w - hit && p.y >= b.y + hit && p.y <= b.y + b.h - hit;
       return !inInner;
     }
@@ -213,7 +217,7 @@
       const hit = Math.max(tolerance, (item.width || 4) / 2 + 4);
       const nxOuter = (p.x - cx) / (rx + hit), nyOuter = (p.y - cy) / (ry + hit);
       if (nxOuter * nxOuter + nyOuter * nyOuter > 1) return false;
-      if (rx <= hit || ry <= hit) return true;
+      if (item.filled || rx <= hit || ry <= hit) return true;
       const nxInner = (p.x - cx) / (rx - hit), nyInner = (p.y - cy) / (ry - hit);
       return nxInner * nxInner + nyInner * nyInner >= 1;
     }
@@ -250,7 +254,7 @@
       }
       return item;
     }
-    if (item.type === 'arrow') {
+    if (item.type === 'arrow' || item.type === 'line') {
       if (item.from) { item.from.x += dx; item.from.y += dy; }
       if (item.to) { item.to.x += dx; item.to.y += dy; }
       return item;
@@ -264,11 +268,15 @@
 
   function annotationHandles(item, measureFn = null) {
     if (!item) return [];
-    if (item.type === 'arrow' && item.from && item.to) {
+    if ((item.type === 'arrow' || item.type === 'line') && item.from && item.to) {
       return [
         { id: 'from', x: item.from.x, y: item.from.y, cursor: 'grab' },
         { id: 'to', x: item.to.x, y: item.to.y, cursor: 'grab' }
       ];
+    }
+    if (item.type === 'sticker') {
+      const b = annotationBounds(item);
+      return [{ id: 'se', x: b.x + b.w, y: b.y + b.h, cursor: 'nwse-resize' }];
     }
     if (!RESIZABLE_BOX_TYPES.includes(item.type)) return [];
     const b = annotationBounds(item, measureFn);
@@ -313,9 +321,13 @@
 
   function resizeAnnotation(item, handleId, p, originBounds) {
     if (!item || !handleId || !p) return item;
-    if (item.type === 'arrow') {
+    if (item.type === 'arrow' || item.type === 'line') {
       if (handleId === 'from') item.from = { x: p.x, y: p.y };
       else if (handleId === 'to') item.to = { x: p.x, y: p.y };
+      return item;
+    }
+    if (item.type === 'sticker') {
+      item.size = Math.max(16, Math.min(192, 2 * Math.max(p.x - item.x, p.y - item.y)));
       return item;
     }
     if (!RESIZABLE_BOX_TYPES.includes(item.type)) return item;
@@ -338,6 +350,27 @@
     item.w = Math.max(4, maxX - minX);
     item.h = Math.max(4, maxY - minY);
     return item;
+  }
+
+  function highlighterWidth(item) {
+    return Math.max(12 * (item.unit || 1), (item.width || 4) * 3.5);
+  }
+
+  function constrainPoint(type, start, end, bounds) {
+    const dx = end.x - start.x, dy = end.y - start.y;
+    if (type === 'highlighter') return { x: end.x, y: start.y };
+    if (type === 'ellipse') {
+      const maxX = dx < 0 ? start.x - bounds.x : bounds.x + bounds.w - start.x;
+      const maxY = dy < 0 ? start.y - bounds.y : bounds.y + bounds.h - start.y;
+      const size = Math.min(Math.max(Math.abs(dx), Math.abs(dy)), maxX, maxY);
+      return { x: start.x + (dx < 0 ? -size : size), y: start.y + (dy < 0 ? -size : size) };
+    }
+    const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
+    const x = Math.round(Math.cos(angle) * 1e6) / 1e6, y = Math.round(Math.sin(angle) * 1e6) / 1e6;
+    const maxX = x ? (x < 0 ? bounds.x - start.x : bounds.x + bounds.w - start.x) / x : Infinity;
+    const maxY = y ? (y < 0 ? bounds.y - start.y : bounds.y + bounds.h - start.y) / y : Infinity;
+    const length = Math.min(Math.hypot(dx, dy), maxX, maxY);
+    return { x: start.x + x * length, y: start.y + y * length };
   }
 
   const BEAUTIFY_PRESETS = [
@@ -411,6 +444,8 @@
     annotationHandles,
     hitTestAnnotationHandle,
     resizeAnnotation,
+    highlighterWidth,
+    constrainPoint,
     BEAUTIFY_PRESETS,
     computeBeautifyLayout
   };

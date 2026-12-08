@@ -324,11 +324,13 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     const sent = [];
     const shapes = [];
     const executed = [];
+    const dragged = [];
+    let hidden = 0;
     const fakeWin = {
       isDestroyed: () => false,
       isVisible: () => false,
       showInactive: () => {},
-      hide: () => {},
+      hide: () => { hidden += 1; },
       destroy: () => {},
       setAlwaysOnTop: () => {},
       setMenuBarVisibility: () => {},
@@ -348,7 +350,8 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
         getCursorScreenPoint: () => ({ x: 100, y: 100 }),
         getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1280, height: 720 } })
       },
-      onAction: async (actionId, ctx) => { executed.push([actionId, ctx]); return { ok: true }; }
+      onAction: async (actionId, ctx) => { executed.push([actionId, ctx]); return { ok: true }; },
+      startDrag: (sender, context) => dragged.push([sender, context])
     });
     ctrl.registerIpc();
     const shown = await ctrl.show({
@@ -359,9 +362,9 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     });
     assert.equal(shown.ok, true);
     assert.deepEqual(sent.at(-1)[1].preview, {
-      src: 'data:image/png;base64,example', width: 10, height: 190, compact: true, inset: 14, toolbarHeight: 46
+      src: 'data:image/png;base64,example', width: 8, height: 160, compact: true, inset: 22, toolbarHeight: 46
     });
-    const imageBounds = { x: 216, y: 46, width: 38, height: 218 };
+    const imageBounds = { x: 218, y: 46, width: 52, height: 204 };
     if (process.platform === 'win32') assert.deepEqual(shapes.at(-1), [imageBounds]);
     // Disallowed action must be rejected without consuming the toast token
     const bad = await handlers['toast:action']({}, { id: shown.id, actionId: 'ocr' });
@@ -370,8 +373,13 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     // Hover pause keeps token alive, valid action succeeds and consumes token
     listeners['toast:hover']({}, { id: shown.id, hovering: true });
     if (process.platform === 'win32') assert.deepEqual(shapes.at(-1), [
-      imageBounds, { x: 0, y: 0, width: 254, height: 60 }
+      imageBounds, { x: 0, y: 0, width: 270, height: 68 }
     ]);
+    listeners['toast:drag']({ sender: {} }, { id: shown.id });
+    listeners['toast:drag']({ sender: fakeWin.webContents }, { id: 'old-id' });
+    assert.equal(dragged.length, 0);
+    listeners['toast:drag']({ sender: fakeWin.webContents }, { id: shown.id });
+    assert.deepEqual(dragged, [[fakeWin.webContents, { itemId: 'item-1' }]]);
     const ok = await handlers['toast:action']({}, { id: shown.id, actionId: 'pin' });
     assert.equal(ok.ok, true);
     assert.deepEqual(executed, [['pin', { itemId: 'item-1' }]]);
@@ -379,8 +387,10 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     const replay = await handlers['toast:action']({}, { id: shown.id, actionId: 'pin' });
     assert.equal(replay.ok, false);
     assert.equal(replay.stale, true);
+    assert.deepEqual(sent.at(-1), ['toast:show', { id: shown.id, exiting: true }]);
+    assert.equal(hidden, 0);
 
-    // Long screenshot uses dedicated non-compact 256x204 portrait card instead of narrow toothpick
+    // A new card replaces the previous exit animation without being hidden by its timer.
     const longShown = await ctrl.show({
       preview: { src: 'data:image/png;base64,long', width: 680, height: 3800, isLong: true, frames: 8 },
       durationMs: 1200,
@@ -390,16 +400,18 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.equal(longShown.ok, true);
     assert.deepEqual(sent.at(-1)[1].preview, {
       src: 'data:image/png;base64,long',
-      width: 256,
-      height: 204,
+      width: 244,
+      height: 188,
       compact: false,
-      inset: 14,
+      inset: 22,
       toolbarHeight: 0,
       isLong: true,
       origWidth: 680,
       origHeight: 3800,
       frames: 8
     });
+    await new Promise(resolve => setTimeout(resolve, 200));
+    assert.equal(hidden, 0);
     const tallShown = await ctrl.show({
       preview: { src: 'data:image/png;base64,tall', width: 480, height: 1400 },
       durationMs: 1200,
@@ -409,8 +421,12 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.equal(tallShown.ok, true);
     assert.equal(sent.at(-1)[1].preview.isLong, true);
     assert.equal(sent.at(-1)[1].preview.compact, false);
-    assert.equal(sent.at(-1)[1].preview.width, 256);
-    assert.equal(sent.at(-1)[1].preview.height, 204);
+    assert.equal(sent.at(-1)[1].preview.width, 244);
+    assert.equal(sent.at(-1)[1].preview.height, 188);
+    ctrl.hide();
+    assert.deepEqual(sent.at(-1), ['toast:show', { id: tallShown.id, exiting: true }]);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    assert.equal(hidden, 1);
 
     // Expiry & hover-resume branches (with simulated clock)
     const realNow = Date.now;

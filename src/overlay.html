@@ -50,30 +50,40 @@
 
     <div class="tool-dock" id="tool-dock" hidden>
       <div class="tool-tooltip" id="tool-tooltip"></div>
-      <div class="tool-capsule tool-capsule-annotate" role="toolbar" aria-label="标注工具">
+      <div class="tool-capsule" role="toolbar" aria-label="截图标注与操作">
         <button class="tool-button capture-mode" type="button" data-tool="select" data-shortcut="a" title="选择区域"><i aria-hidden="true"></i><span>截图</span></button>
-        <button class="tool-button" type="button" data-shortcut="g" data-action="long" title="滚动长截图"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 7h8M8 10h8M12 13v6m-3-3 3 3 3-3"/></svg></button>
         <span class="tool-separator"></span>
         <button class="tool-button" type="button" data-tool="pen" data-shortcut="p" title="画笔"><svg viewBox="0 0 24 24"><path d="m4 20 3.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"/><path d="m12.8 7.2 3 3"/></svg></button>
         <button class="tool-button" type="button" data-tool="rect" data-shortcut="r" title="矩形"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg></button>
+        <button class="tool-button" type="button" data-tool="ellipse" data-shortcut="e" title="椭圆"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
         <button class="tool-button" type="button" data-tool="arrow" data-shortcut="l" title="箭头"><svg viewBox="0 0 24 24"><path d="M5 18 19 5M11 5h8v8"/></svg></button>
+        <button class="tool-button" type="button" data-tool="line" data-shortcut="i" title="直线"><svg viewBox="0 0 24 24"><path d="m5 19 14-14"/></svg></button>
+        <button class="tool-button" type="button" data-tool="highlighter" data-shortcut="h" title="荧光笔"><svg viewBox="0 0 24 24"><path d="m7 13 8-9 5 4-8 9-5-4Zm0 0-2 3 3 3 4-2M4 21h11"/></svg></button>
         <button class="tool-button" type="button" data-tool="text" data-shortcut="t" title="文字"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M8 19h8"/></svg></button>
         <button class="tool-button" type="button" data-tool="mosaic" data-shortcut="m" title="马赛克 / 智能脱敏"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4"/><rect x="12" y="4" width="4" height="4"/><rect x="8" y="8" width="4" height="4"/><rect x="16" y="8" width="4" height="4"/><rect x="4" y="12" width="4" height="4"/><rect x="12" y="12" width="4" height="4"/><rect x="8" y="16" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/></svg></button>
         <button class="tool-button" type="button" data-tool="steps" data-shortcut="n" title="序号"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m10 10 2-2v8M10 16h4"/></svg></button>
+        <button class="tool-button" type="button" data-tool="sticker" data-shortcut="j" title="贴纸"><svg viewBox="0 0 24 24"><path d="M20 13v-2a8 8 0 1 0-8 9h1l7-7Zm0 0h-4a3 3 0 0 0-3 3v4M9 10h.01M15 10h.01M9 14a4 4 0 0 0 3 1"/></svg></button>
         <span class="tool-separator"></span>
         <button class="tool-button" type="button" data-shortcut="z" data-action="undo" title="撤销" disabled><svg viewBox="0 0 24 24"><path d="M9 7H5v4M5.7 10.2A7 7 0 1 1 7 18"/></svg></button>
         <button class="tool-button" type="button" data-action="redo" data-hint="重做 (Ctrl+Y)" aria-label="重做 (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled><svg viewBox="0 0 24 24"><path d="M15 7h4v4m-.7-.8A7 7 0 1 0 17 18"/></svg></button>
-      </div>
-      <div class="tool-capsule tool-capsule-export" role="toolbar" aria-label="出口动作">
+        <span class="tool-separator"></span>
+        <button class="tool-button" id="tool-more" type="button" aria-expanded="false" aria-controls="tool-menu" title="更多"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+        <button class="tool-button" type="button" data-action="expand" title="展开工具栏" hidden><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
         <button class="tool-button" type="button" data-shortcut="q" data-action="pin" title="贴图"><svg viewBox="0 0 24 24"><path d="m14 3 7 7-4 1-4 5-5-5 5-4 1-4Z"/><path d="m8 16-5 5"/></svg></button>
         <button class="tool-button token-button" type="button" data-action="ocr" data-shortcut="o" title="识别文字"><svg viewBox="0 0 24 24"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M8 8h8m-4 0v8m-2 0h4"/></svg></button>
         <button class="tool-button token-button" type="button" data-action="translate" data-shortcut="y" title="翻译"><svg viewBox="0 0 24 24"><path d="M3 5h11M8 3v2m-3 3c1 4 4 7 8 9M12 5c-1 6-4 10-9 13m11 2 4-11 4 11m-6-4h4"/></svg></button>
-        <button class="tool-button" type="button" id="beautify-toggle" data-shortcut="f" aria-expanded="false" title="美化套壳"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7.5" y="7.5" width="9" height="9" rx="2"/></svg></button>
         <button class="tool-button" type="button" data-shortcut="s" data-action="save" title="保存"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 17v3h14v-3"/></svg></button>
         <span class="tool-separator"></span>
-        <button class="tool-button" type="button" data-shortcut="delete" data-action="reselect" title="清除选区，重新框选"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5m5-6 6 6m0-6-6 6"/></svg></button>
         <button class="tool-button" type="button" data-shortcut="escape" data-action="cancel" title="取消"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         <button class="tool-button complete-button" type="button" data-action="copy" data-shortcut="enter" title="完成并复制"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>完成复制</span></button>
+      </div>
+      <div class="capture-popover tool-menu" id="tool-menu" role="group" aria-label="更多截图工具" hidden>
+        <button type="button" id="beautify-toggle" data-shortcut="f" aria-expanded="false">美化套壳<kbd>F</kbd></button>
+        <button type="button" data-action="watermark">水印</button>
+        <button type="button" data-action="qr">识别二维码</button>
+        <button type="button" data-action="reselect" data-shortcut="delete">重新框选<kbd>Del</kbd></button>
+        <button type="button" data-action="long" data-shortcut="g">滚动长截图<kbd>G</kbd></button>
+        <button type="button" data-action="fold">折叠工具栏</button>
       </div>
     </div>
 
@@ -102,6 +112,8 @@
 
     <div class="tool-options" id="tool-options" hidden>
       <div class="tool-option-group" id="tool-variants"></div>
+      <div class="tool-option-group" id="tool-styles" role="group" aria-label="标注样式"></div>
+      <button type="button" class="option-pill" id="sticker-toggle" aria-expanded="false" hidden>选择贴纸</button>
       <span class="tool-option-sep" id="tool-color-sep" hidden></span>
       <div class="tool-option-group color-popover" id="color-popover" role="group" aria-label="标注颜色">
         <button type="button" data-color="drawing-red" style="--c:var(--drawing-red)" aria-label="红色"></button>
@@ -113,12 +125,22 @@
       </div>
       <span class="tool-option-sep" id="tool-options-sep"></span>
       <div class="tool-option-group" id="tool-widths" role="group" aria-label="粗细与强度">
-        <button type="button" class="option-pill" data-width="2" aria-label="细">细</button>
-        <button type="button" class="option-pill is-active" data-width="4" aria-label="中">中</button>
-        <button type="button" class="option-pill" data-width="8" aria-label="粗">粗</button>
+        <button type="button" class="option-pill option-width" data-width="2" aria-label="细"></button>
+        <button type="button" class="option-pill option-width is-active" data-width="4" aria-label="中"></button>
+        <button type="button" class="option-pill option-width" data-width="8" aria-label="粗"></button>
       </div>
       <button type="button" class="option-pill" id="privacy-blur-btn" hidden title="离线识别手机号/邮箱/身份证/密钥并自动打码">一键智能脱敏</button>
       <button type="button" class="option-pill option-danger" id="annotation-delete" hidden>删除标注</button>
+    </div>
+
+    <div class="capture-popover sticker-grid" id="sticker-grid" role="group" aria-label="贴纸" hidden></div>
+    <div class="capture-popover capture-fields" id="watermark-panel" role="group" aria-label="水印" hidden>
+      <label><input type="checkbox" id="watermark-enabled"> 添加文字水印</label>
+      <input type="text" id="watermark-text" aria-label="水印文字" maxlength="80" placeholder="输入水印文字">
+    </div>
+    <div class="capture-popover capture-fields" id="qr-panel" role="group" aria-label="二维码识别结果" hidden>
+      <textarea id="qr-text" aria-label="二维码内容" readonly></textarea>
+      <div><button type="button" class="option-pill" id="qr-copy">复制</button><button type="button" class="option-pill" id="qr-open" hidden>打开链接</button></div>
     </div>
 
     <div class="beautify-popover" id="beautify-popover" role="dialog" aria-label="一键美化套壳" hidden>

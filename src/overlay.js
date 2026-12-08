@@ -32,7 +32,7 @@ const magnifierCtx = magnifierCanvas.getContext('2d');
 const magnifierCoords = $('#magnifier-coords');
 const colorSampleCanvas=document.createElement('canvas');colorSampleCanvas.width=colorSampleCanvas.height=1;
 const colorSampleCtx=colorSampleCanvas.getContext('2d',{willReadFrequently:true});let colorPoint=null;
-function sampleColor(p){if(!state.image||!p)return null;const x=clamp(Math.round(p.x/metrics.width*state.image.width),0,state.image.width-1),y=clamp(Math.round(p.y/metrics.height*state.image.height),0,state.image.height-1);colorSampleCtx.clearRect(0,0,1,1);colorSampleCtx.drawImage(state.image,x,y,1,1,0,0,1,1);const rgb=[...colorSampleCtx.getImageData(0,0,1,1).data].slice(0,3),hex='#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();return {hex,rgb};}
+function sampleColor(p){if(!state.image||!p)return null;const {x,y}=sourcePoint(p);colorSampleCtx.clearRect(0,0,1,1);colorSampleCtx.drawImage(state.image,x,y,1,1,0,0,1,1);const rgb=[...colorSampleCtx.getImageData(0,0,1,1).data].slice(0,3),hex='#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();return {hex,rgb};}
 const actionToast = $('#action-toast');
 const textEditor = $('#text-editor');
 const textInput = $('#text-input');
@@ -46,7 +46,15 @@ const toolVariants = $('#tool-variants');
 const toolColorSep = $('#tool-color-sep');
 const toolOptionsSep = $('#tool-options-sep');
 const toolWidths = $('#tool-widths');
-const COLOR_TOOLS = ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'text', 'steps'];
+const COLOR_TOOLS = ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'line', 'text', 'steps'];
+const WIDTH_TOOLS = ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'line', 'text', 'blur', 'mosaic'];
+const toolStyles = $('#tool-styles');
+const moreButton = $('#tool-more');
+const toolMenu = $('#tool-menu');
+const stickerToggle = $('#sticker-toggle');
+const stickerGrid = $('#sticker-grid');
+const watermarkPanel = $('#watermark-panel');
+const qrPanel = $('#qr-panel');
 const annotationDeleteBtn = $('#annotation-delete');
 const beautifyToggle = $('#beautify-toggle');
 const beautifyPopover = $('#beautify-popover');
@@ -56,45 +64,27 @@ const beautifyPreviewCanvas = $('#beautify-preview');
 const beautifySwatches = $('#beautify-swatches');
 const OverlayTools = window.SuiraOverlayTools;
 
-const ANNOTATION_TYPES = ['pen', 'highlighter', 'rect', 'ellipse', 'spotlight', 'arrow', 'mosaic', 'blur'];
+const ANNOTATION_TYPES = ['pen', 'highlighter', 'rect', 'ellipse', 'spotlight', 'arrow', 'line', 'mosaic', 'blur'];
 const TOOL_GROUPS = {
-  pen: [
-    { id: 'pen', label: '画笔', key: 'P' },
-    { id: 'highlighter', label: '荧光笔', key: 'H' }
-  ],
-  highlighter: [
-    { id: 'pen', label: '画笔', key: 'P' },
-    { id: 'highlighter', label: '荧光笔', key: 'H' }
-  ],
-  rect: [
-    { id: 'rect', label: '矩形', key: 'R' },
-    { id: 'ellipse', label: '椭圆', key: 'E' },
-    { id: 'spotlight', label: '聚光灯', key: 'K' }
-  ],
-  ellipse: [
-    { id: 'rect', label: '矩形', key: 'R' },
-    { id: 'ellipse', label: '椭圆', key: 'E' },
-    { id: 'spotlight', label: '聚光灯', key: 'K' }
-  ],
-  spotlight: [
-    { id: 'rect', label: '矩形', key: 'R' },
-    { id: 'ellipse', label: '椭圆', key: 'E' },
-    { id: 'spotlight', label: '聚光灯', key: 'K' }
-  ],
-  mosaic: [
-    { id: 'mosaic', label: '马赛克', key: 'M' },
-    { id: 'blur', label: '高斯模糊', key: 'B' }
-  ],
-  blur: [
-    { id: 'mosaic', label: '马赛克', key: 'M' },
-    { id: 'blur', label: '高斯模糊', key: 'B' }
-  ]
+  rect: [['spotlight', '聚光灯', 'K']],
+  spotlight: [['rect', '矩形', 'R'], ['spotlight', '聚光灯', 'K']],
+  mosaic: [['mosaic', '马赛克', 'M'], ['blur', '模糊', 'B']],
+  blur: [['mosaic', '马赛克', 'M'], ['blur', '模糊', 'B']]
 };
-const DOCK_GROUP_FOR_TOOL = {
-  select: 'select', pen: 'pen', highlighter: 'pen',
-  rect: 'rect', ellipse: 'rect', spotlight: 'rect',
-  arrow: 'arrow', text: 'text', mosaic: 'mosaic', blur: 'mosaic', steps: 'steps'
+const TOOL_STYLES = {
+  rect: [['filled', '■', '实心'], ['rounded', '▢', '圆角']],
+  ellipse: [['filled', '●', '实心']],
+  line: [['dashed', '┄', '虚线']],
+  highlighter: [['straight', '―', '水平直线']],
+  text: [['bold', 'B', '加粗'], ['backdrop', '▣', '文字底色']]
 };
+const STICKERS = [
+  ['✅', '完成'], ['❌', '错误'], ['⚠️', '注意'], ['❗', '重要'], ['❓', '疑问'],
+  ['👍', '点赞'], ['⭐', '星星'], ['❤️', '喜欢'], ['🎯', '目标'], ['💡', '灵感'],
+  ['➡️', '向右'], ['⬅️', '向左'], ['⬆️', '向上'], ['⬇️', '向下'], ['📌', '图钉'],
+  ['😊', '微笑'], ['👀', '关注'], ['🎉', '庆祝'], ['🔥', '热门'], ['🚀', '出发']
+];
+const stickerFont = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
 let nextAnnotationId = 1;
 
 const state = {
@@ -107,6 +97,10 @@ const state = {
   tool: 'pen',
   color: themePaint('drawing-red'),
   lineWidth: 4,
+  styles: { bold: true },
+  sticker: STICKERS[0][0],
+  folded: false,
+  watermark: { enabled: false, text: '' },
   drawing: null,
   annotations: [],
   undoStack: [],
@@ -168,6 +162,18 @@ let imageSerial = 0;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+function sourceBox() {
+  return (state.payload?.reedit && state.payload.selection) || { x: 0, y: 0, w: metrics.width, h: metrics.height };
+}
+
+function sourcePoint(p) {
+  const box = sourceBox();
+  return {
+    x: clamp(Math.round((p.x - box.x) / box.w * state.image.width), 0, state.image.width - 1),
+    y: clamp(Math.round((p.y - box.y) / box.h * state.image.height), 0, state.image.height - 1)
+  };
 }
 
 function point(event) {
@@ -260,6 +266,8 @@ function renderSelection() {
   if (!hasSelection()) {
     setHidden(selectionEl, true);
     setHidden(toolDock, true);
+    setHidden(toolOptions, true);
+    closeCapturePopovers();
     setRootClass('is-selection-adjusting', false);
     if (!state.snapTarget || editorMode || state.drawing) {
       setRootClass('is-dimming', false);
@@ -302,6 +310,7 @@ function renderSelection() {
     setHidden(toolDock, true);
     if (ocrLiveDock) ocrLiveDock.hidden = true;
     setHidden(toolOptions, true);
+    closeCapturePopovers();
     setHidden(beautifyPopover, true);
     beautifyToggle?.setAttribute('aria-expanded', 'false');
     return;
@@ -421,13 +430,13 @@ function positionDock() {
   left = clamp(left, 12, Math.max(12, metrics.width - dockWidth - 12));
   let top;
   if (s.y + s.h + gap + dockHeight <= metrics.height - 10) {
-    top = s.y + s.h + gap;
+    top = Math.max(48, s.y + s.h + gap);
     state.dockSide = 'bottom';
-  } else if (s.y - gap - dockHeight >= 10) {
+  } else if (s.y - gap - dockHeight >= 52) {
     top = s.y - gap - dockHeight;
     state.dockSide = 'top';
   } else {
-    const innerTopMin = Math.max(12, Math.min(s.y + 16, metrics.height - dockHeight - 12));
+    const innerTopMin = Math.max(52, Math.min(s.y + 16, metrics.height - dockHeight - 12));
     top = clamp(s.y + s.h - dockHeight - 16, innerTopMin, metrics.height - dockHeight - 12);
     state.dockSide = 'inside';
   }
@@ -445,51 +454,31 @@ function positionSubBars() {
   const dockLeft = editorMode ? parseFloat(toolDock.style.left) || 0 : (Number.isFinite(lastDock.left) ? lastDock.left : 12);
   const dockTop = editorMode ? parseFloat(toolDock.style.top) || 0 : (Number.isFinite(lastDock.top) ? lastDock.top : 12);
   const dockH = dockMetrics.height || 42;
-  const dockW = dockMetrics.width || 740;
+  const dockW = dockMetrics.width || 600;
   const viewBottom = editorMode ? (innerHeight - metrics.top - 6) : (metrics.height - 8);
   const viewMinLeft = editorMode ? (12 - metrics.left) : 12;
   const viewMaxRight = editorMode ? (innerWidth - metrics.left - 12) : (metrics.width - 12);
   if (!toolOptions.hidden) {
-    const optH = 36;
+    const optH = toolOptions.offsetHeight;
     const optGap = 6;
-    const handleClearance = 14;
-    const estW = (!colorPopover.hidden ? 170 : 0)
-      + (toolVariants.children.length ? 165 : 0)
-      + (!toolWidths.hidden ? 105 : 0)
-      + (annotationDeleteBtn && !annotationDeleteBtn.hidden ? 76 : 0)
-      + ($('#privacy-blur-btn') && !$('#privacy-blur-btn').hidden ? 96 : 0)
-      + 32;
-    const optW = Math.min(Math.max(estW, 180), Math.max(180, viewMaxRight - viewMinLeft));
-    let optTop;
-    if (editorMode) {
-      optTop = dockTop + dockH + optGap <= viewBottom - optH
-        ? dockTop + dockH + optGap
-        : Math.max(8, viewBottom - optH);
-    } else {
-      const s = state.selection;
-      if (state.dockSide === 'top') {
-        if (dockTop - optH - optGap >= 8) {
-          optTop = dockTop - optH - optGap;
-        } else if (s && s.y + s.h + handleClearance + optH <= viewBottom) {
-          optTop = s.y + s.h + handleClearance;
-        } else {
-          optTop = clamp(dockTop + dockH + optGap, 8, Math.max(8, viewBottom - optH));
-        }
-      } else if (state.dockSide === 'inside') {
-        optTop = Math.max(12, dockTop - optH - optGap);
-      } else {
-        if (dockTop + dockH + optGap + optH <= viewBottom) {
-          optTop = dockTop + dockH + optGap;
-        } else if (s && s.y - handleClearance - optH >= 8) {
-          optTop = s.y - handleClearance - optH;
-        } else {
-          optTop = Math.max(8, dockTop - optH - optGap);
-        }
-      }
-    }
-    const optLeft = clamp(dockLeft, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - optW));
+    const optTop = dockTop - optH - optGap;
+    const optLeft = clamp(dockLeft, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - toolOptions.offsetWidth));
     toolOptions.style.left = `${optLeft}px`;
     toolOptions.style.top = `${optTop}px`;
+  }
+  for (const panel of [toolMenu, stickerGrid, watermarkPanel, qrPanel]) {
+    if (panel.hidden) continue;
+    const minTop = 8 - (editorMode ? metrics.top : 0);
+    const optionsTop = toolOptions.hidden ? dockTop : parseFloat(toolOptions.style.top);
+    const anchorTop = optionsTop;
+    const height = panel.offsetHeight;
+    const above = anchorTop - height - 7;
+    const top = above >= minTop ? above : clamp(dockTop + dockH + 7, minTop, Math.max(minTop, viewBottom - height));
+    const minLeft = viewMinLeft;
+    const maxLeft = Math.max(minLeft, viewMaxRight - panel.offsetWidth);
+    const left = clamp(panel === stickerGrid ? dockLeft : dockLeft + dockW - panel.offsetWidth, minLeft, maxLeft);
+    panel.style.left = `${left - (panel === toolMenu ? dockLeft : 0)}px`;
+    panel.style.top = `${top - (panel === toolMenu ? dockTop : 0)}px`;
   }
   if (!beautifyPopover.hidden) {
     const popW = 276, popH = 336;
@@ -506,50 +495,103 @@ function selectedAnnotation() {
   return state.annotations.find((item) => item.id === state.selectedAnnotationId) || null;
 }
 
+function setMoreMenu(open) {
+  toolMenu.hidden = !open;
+  moreButton.setAttribute('aria-expanded', String(open));
+  if (open) positionSubBars();
+}
+
+function setStickerGrid(open) {
+  stickerGrid.hidden = !open;
+  stickerToggle.setAttribute('aria-expanded', String(open));
+  if (open) positionSubBars();
+}
+
+function closeCapturePopovers() {
+  setMoreMenu(false);
+  setStickerGrid(false);
+  watermarkPanel.hidden = true;
+  qrPanel.hidden = true;
+}
+
+function setDockFolded(folded) {
+  state.folded = folded;
+  toolDock.classList.toggle('is-folded', folded);
+  toolDock.querySelector('[data-action="expand"]').hidden = !folded;
+  dockMetrics.width = dockMetrics.height = 0;
+  setMoreMenu(false);
+  setStickerGrid(false);
+  syncToolOptions();
+  positionDock();
+}
+
+function setAnnotationStyle(key) {
+  const selected = selectedAnnotation();
+  const target = selected || state.styles;
+  const current = key === 'bold' ? target.bold !== false : Boolean(target[key]);
+  if (selected) pushUndoSnapshot();
+  target[key] = !current;
+  syncToolOptions();
+  renderAnnotations();
+  updateBeautifyPreview();
+}
+
 function syncToolOptions() {
-  if (toolDock.hidden || !hasSelection() || state.selecting) {
+  if (toolDock.hidden || !hasSelection() || state.selecting || state.folded) {
     setHidden(toolOptions, true);
     return;
   }
   const selected = selectedAnnotation();
   const activeTool = state.mode === 'select' ? 'select' : state.tool;
-  const variants = TOOL_GROUPS[activeTool] || null;
-  const showSteps = activeTool === 'steps';
-  const showColors = state.colorPickActive || (selected
-    ? COLOR_TOOLS.includes(selected.type)
-    : COLOR_TOOLS.includes(activeTool));
-  const showWidths = selected
-    ? ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'text', 'blur', 'mosaic'].includes(selected.type)
-    : ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'text', 'blur', 'mosaic'].includes(activeTool);
-  if (!selected && !variants && !showSteps && !showWidths && !showColors) {
+  const type = selected?.type || activeTool;
+  const variants = TOOL_GROUPS[type];
+  const styles = TOOL_STYLES[type] || [];
+  const showSteps = activeTool === 'steps' && !selected;
+  const showColors = state.colorPickActive || COLOR_TOOLS.includes(type);
+  const showWidths = WIDTH_TOOLS.includes(type);
+  const showSticker = type === 'sticker' && !selected;
+  if (!selected && !variants && !showSteps && !showWidths && !showColors && !showSticker) {
     setHidden(toolOptions, true);
     return;
   }
   setHidden(toolOptions, false);
   toolOptions.classList.toggle('is-color-picking', Boolean(state.colorPickActive));
-  if (selected) {
-    toolVariants.innerHTML = `<span class="option-pill is-active">已选标注 · 拖动调整</span>`;
-  } else if (variants) {
-    toolVariants.innerHTML = variants.map((v) =>
-      `<button type="button" class="option-pill${v.id === activeTool ? ' is-active' : ''}" data-variant="${v.id}">${v.label} (${v.key})</button>`
+  if (variants) {
+    toolVariants.innerHTML = variants.map(([id, label, key]) =>
+      `<button type="button" class="option-pill${id === type ? ' is-active' : ''}" data-variant="${id}" title="${label} (${key})">${label}</button>`
     ).join('');
   } else if (showSteps) {
     toolVariants.innerHTML = `<span class="option-pill">下一序号 #${state.steps + 1}</span><button type="button" class="option-pill" data-reset-steps="1">重置为 1</button>`;
   } else {
     toolVariants.innerHTML = '';
   }
+  toolStyles.innerHTML = styles.map(([key, icon, label]) => {
+    const on = key === 'bold' && selected && selected.bold === undefined ? true : Boolean((selected || state.styles)[key]);
+    return `<button type="button" class="option-pill option-style${on ? ' is-active' : ''}" data-style="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}">${icon}</button>`;
+  }).join('');
+  stickerToggle.hidden = !showSticker;
+  if (!showSticker && state.tool !== 'sticker') setStickerGrid(false);
   setHidden(colorPopover, !showColors);
-  const hasVariants = toolVariants.children.length > 0;
+  if (showColors) $$('[data-color]', colorPopover).forEach(button => {
+    const on = themePaint(button.dataset.color) === (selected?.color || state.color);
+    button.classList.toggle('is-active', on);
+    button.setAttribute('aria-pressed', String(on));
+  });
+  const hasVariants = toolVariants.children.length > 0 || styles.length > 0;
   if (toolColorSep) toolColorSep.hidden = !(hasVariants && showColors);
   toolOptionsSep.hidden = !((hasVariants || showColors) && showWidths);
   toolWidths.hidden = !showWidths;
   const currentWidth = selected ? (selected.width || state.lineWidth) : state.lineWidth;
   $$('[data-width]', toolWidths).forEach((btn) => {
+    btn.classList.toggle('option-font-size', type === 'text');
+    const fontSize = Math.max(14, Number(btn.dataset.width) * 4);
+    btn.textContent = type === 'text' ? String(fontSize) : '';
+    btn.setAttribute('aria-label', type === 'text' ? `字号 ${fontSize}` : { 2: '细', 4: '中', 8: '粗' }[btn.dataset.width]);
     btn.classList.toggle('is-active', Number(btn.dataset.width) === currentWidth);
   });
   annotationDeleteBtn.hidden = !selected;
   const privacyBtn = $('#privacy-blur-btn');
-  if (privacyBtn) privacyBtn.hidden = selected || !['mosaic', 'blur'].includes(activeTool);
+  if (privacyBtn) privacyBtn.hidden = !['mosaic', 'blur'].includes(type);
   positionSubBars();
 }
 
@@ -562,6 +604,7 @@ function setSelection(selection, render = true) {
 
 function clearSelection() {
   if (editorMode || !hasSelection() || state.drawing) return;
+  if (state.payload?.reedit) { void captureApi.reselect(); return; }
   invalidatePrivacyBlur();
   dropPendingPointer();
   closeOcrResult();
@@ -591,6 +634,7 @@ function clearSelection() {
 
 /** Ctrl+A：把整个屏幕作为「已经完成的选区」，工具栏随之出现 */
 function selectWholeScreen() {
+  if (state.payload?.reedit) return;
   invalidatePrivacyBlur();
   hideSnapPreview();
   state.selecting = false;
@@ -623,10 +667,12 @@ function setTool(tool) {
     state.selectedAnnotationId = null;
   }
   root.dataset.tool = tool;
-  const dockGroup = DOCK_GROUP_FOR_TOOL[tool] || tool;
+  const dockGroup = { spotlight: 'rect', blur: 'mosaic' }[tool] || tool;
   $$('.tool-button[data-tool]').forEach((button) => button.classList.toggle('is-active', button.dataset.tool === dockGroup));
   toolDock.querySelector('[data-tool="select"]').classList.toggle('is-active', tool === 'select');
   state.colorPickActive = false;
+  if (tool !== 'sticker') setStickerGrid(false);
+  if (tool === 'highlighter' && state.color === themePaint('drawing-red')) state.color = themePaint('drawing-orange');
   if (tool === 'text') {
     showAction('在选区中点击以放置文字（双击已有文字可修改）');
   } else if (tool === 'spotlight') {
@@ -635,13 +681,13 @@ function setTool(tool) {
     showAction('拖拽涂抹区域以高斯模糊脱敏');
   }
   // 工具栏按钮的高亮 / 提示切换后重新贴合选区（尺寸用的是缓存值，不会触发布局）
-  if (!toolDock.hidden) { positionDock(); syncToolOptions(); }
+  if (!toolDock.hidden) { syncToolOptions(); positionDock(); }
   renderAnnotations();
 }
 
-function measureCanvasText(str, fontSize) {
+function measureCanvasText(str, fontSize, bold = true) {
   annotationCtx.save();
-  annotationCtx.font = `600 ${fontSize}px "Microsoft YaHei UI", sans-serif`;
+  annotationCtx.font = `${bold ? 600 : 400} ${fontSize}px "Microsoft YaHei UI", sans-serif`;
   const width = annotationCtx.measureText(String(str || '')).width;
   annotationCtx.restore();
   return width;
@@ -705,16 +751,9 @@ function openInlineTextEditor({ x, y, text = '', editingId = null, maxWidth = 0,
 }
 
 function setColor(color) {
-  const tokenKey = color.startsWith('drawing-') ? color : '';
   if (color.startsWith('drawing-')) color = themePaint(color);
   state.color = color;
-  $$('[data-color]', colorPopover).forEach((btn) => {
-    const active = tokenKey ? btn.dataset.color === tokenKey : themePaint(btn.dataset.color) === color;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
   state.colorPickActive = false;
-  syncToolOptions();
   syncTextEditorStyle();
   const selected = selectedAnnotation();
   if (selected && selected.color !== color) {
@@ -723,6 +762,7 @@ function setColor(color) {
     showAction('已更改选中标注颜色');
     updateBeautifyPreview();
   }
+  syncToolOptions();
   renderAnnotations();
 }
 
@@ -775,7 +815,8 @@ function drawScreen() {
   screenCtx.clearRect(0, 0, width, height);
   screenCtx.imageSmoothingEnabled = true;
   screenCtx.imageSmoothingQuality = 'high';
-  screenCtx.drawImage(state.image, 0, 0, width, height);
+  const box = sourceBox();
+  screenCtx.drawImage(state.image, box.x, box.y, box.w, box.h);
 }
 
 /* 放大镜显隐 / 位置 / 坐标文本都只在值变化时写 DOM */
@@ -818,8 +859,7 @@ function drawMagnifier(p) {
   const sampleSize = 21;
   const half = Math.floor(sampleSize / 2);
   // 量化到源图像素：源像素没变就不重绘放大镜，坐标文本也一起跳过
-  const srcX = clamp(Math.round((p.x / metrics.width) * state.image.width), 0, state.image.width - 1);
-  const srcY = clamp(Math.round((p.y / metrics.height) * state.image.height), 0, state.image.height - 1);
+  const { x: srcX, y: srcY } = sourcePoint(p);
   if (srcX !== lastMagnifierPx.x || srcY !== lastMagnifierPx.y) {
     lastMagnifierPx.x = srcX;
     lastMagnifierPx.y = srcY;
@@ -974,11 +1014,13 @@ function renderAnnotations() {
     if (hasSpotlight) drawSpotlightLayer(annotationCtx, allLive, state.selection);
     for (const item of state.annotations) if (item.type !== 'spotlight') drawAnnotation(item);
     if (state.drawing && state.drawing.type !== 'spotlight') drawAnnotation(state.drawing);
+    drawWatermark(annotationCtx);
     drawSelectionIndicator(annotationCtx);
     return;
   }
   drawHistoryLayer();
   drawAnnotation(state.drawing);
+  drawWatermark(annotationCtx);
 }
 
 const spotlightMaskCanvas = document.createElement('canvas');
@@ -1042,7 +1084,7 @@ function drawSelectionIndicator(ctx) {
   const shadowInk = themePaint('drawing-black');
   ctx.save();
   // 只给无边框元素（文字/箭头/马赛克/模糊/椭圆）画外圈虚线；矩形框本身已有清晰实体边线，避免双层重影
-  if (item.type === 'arrow' && item.from && item.to) {
+  if (['arrow', 'line'].includes(item.type) && item.from && item.to) {
     ctx.strokeStyle = handleRing;
     ctx.lineWidth = 1.25;
     ctx.setLineDash([4, 4]);
@@ -1105,7 +1147,8 @@ function ensureBlurCache(radius = 8) {
   blurCacheCtx.save();
   blurCacheCtx.clearRect(0, 0, w, h);
   blurCacheCtx.filter = `blur(${r}px)`;
-  blurCacheCtx.drawImage(state.image, 0, 0, w, h);
+  const box = sourceBox();
+  blurCacheCtx.drawImage(state.image, box.x, box.y, box.w, box.h);
   blurCacheCtx.restore();
   blurCacheKey = key;
   return true;
@@ -1155,10 +1198,11 @@ function drawNativeBlurToExport(ctx, item, sourceImage, tile, selection, outWidt
   const dh = rh * scaleY;
   if (dw < 1 || dh < 1) return;
 
-  const srcWidth = tile?.width || metrics.width;
-  const srcHeight = tile?.height || metrics.height;
-  const tileX = tile ? tile.x : 0;
-  const tileY = tile ? tile.y : 0;
+  const box = sourceBox();
+  const srcWidth = tile?.width || box.w;
+  const srcHeight = tile?.height || box.h;
+  const tileX = tile ? tile.x : box.x;
+  const tileY = tile ? tile.y : box.y;
   const pad = Math.min(radius * 2, 96);
   const imgX = ((rx - tileX) / srcWidth) * sourceImage.width;
   const imgY = ((ry - tileY) / srcHeight) * sourceImage.height;
@@ -1196,25 +1240,40 @@ function drawAnnotation(item, ctx = annotationCtx) {
   if (item.type === 'pen' || item.type === 'highlighter') {
     if (!item.points.length) { ctx.restore(); return; }
     if (item.type === 'highlighter') {
-      ctx.globalAlpha = 0.36;
-      ctx.lineWidth = Math.max(14 * (item.unit || 1), item.width * 3.5);
+      ctx.globalAlpha = 0.34;
+      ctx.lineWidth = OverlayTools.highlighterWidth(item);
+      if (ctx !== annotationCtx && ctx !== historyCtx) ctx.globalCompositeOperation = 'multiply';
     }
     ctx.beginPath();
     ctx.moveTo(item.points[0].x, item.points[0].y);
     for (let i = 1; i < item.points.length; i++) ctx.lineTo(item.points[i].x, item.points[i].y);
     ctx.stroke();
   } else if (item.type === 'rect') {
-    ctx.strokeRect(item.x, item.y, item.w, item.h);
+    const box = OverlayTools.annotationBounds(item);
+    ctx.beginPath();
+    ctx.roundRect(box.x, box.y, box.w, box.h, item.rounded ? Math.min(8, box.w / 2, box.h / 2) : 0);
+    if (item.filled) ctx.fill(); else ctx.stroke();
   } else if (item.type === 'ellipse') {
     const cx = item.x + item.w / 2, cy = item.y + item.h / 2;
     const rx = Math.abs(item.w) / 2, ry = Math.abs(item.h) / 2;
     if (rx > 0.5 && ry > 0.5) {
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      if (item.filled) ctx.fill(); else ctx.stroke();
     }
   } else if (item.type === 'arrow') {
     if (item.from && item.to) drawArrow(ctx, item.from, item.to, item.width, item.unit || 1);
+  } else if (item.type === 'line') {
+    if (item.dashed) ctx.setLineDash([item.width * 3, item.width * 2]);
+    ctx.beginPath();
+    ctx.moveTo(item.from.x, item.from.y);
+    ctx.lineTo(item.to.x, item.to.y);
+    ctx.stroke();
+  } else if (item.type === 'sticker') {
+    ctx.font = `${item.size || 40}px ${stickerFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(item.glyph, item.x, item.y);
   } else if (item.type === 'mosaic') {
     drawMosaic(item, ctx);
   } else if (item.type === 'blur') {
@@ -1236,16 +1295,31 @@ function drawAnnotation(item, ctx = annotationCtx) {
     }
     const unit = item.unit || 1;
     const size = Math.max(14 * unit, item.width * 4);
-    ctx.font = `600 ${size}px "Microsoft YaHei UI", sans-serif`;
+    ctx.font = `${item.bold === false ? 400 : 600} ${size}px "Microsoft YaHei UI", sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const wrapLimit = Number(item.maxWidth) > 0 ? Number(item.maxWidth) * unit : 0;
     const lines = OverlayTools?.wrapTextLines
       ? OverlayTools.wrapTextLines(item.text || '', wrapLimit, size, (s) => ctx.measureText(s).width)
       : String(item.text || '').split('\n');
+    if (item.backdrop) {
+      const box = OverlayTools.annotationBounds(item, measureCanvasText);
+      ctx.fillStyle = themePaint('drawing-black');
+      ctx.globalAlpha = 0.7;
+      drawRoundedRectPath(ctx, box.x - 3, box.y - 2, box.w + 6, box.h + 4, 4);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = item.color === themePaint('drawing-black') ? themePaint('drawing-white') : item.color;
+    }
     lines.forEach((line, idx) => ctx.fillText(line, item.x, item.y + idx * size * 1.35));
   }
   ctx.restore();
+}
+
+function translatedCaptureSnapshot() {
+  if (!overlayLive.active || overlayLive.mode !== 'translate' || !overlayLive.overlayVisible) return null;
+  const boxes = filterRedactedLiveBoxes(overlayLive.boxes);
+  return boxes.length ? { boxes, targetLang: overlayLive.targetLang } : null;
 }
 
 function drawArrow(ctx, from, to, width, unit = 1) {
@@ -1288,7 +1362,9 @@ function ensureMosaicPalette() {
   mosaicPalette.height = rows;
   mosaicPaletteCtx.imageSmoothingEnabled = true;
   mosaicPaletteCtx.clearRect(0, 0, cols, rows);
-  mosaicPaletteCtx.drawImage(state.image, 0, 0, cols, rows);
+  const box = sourceBox();
+  const scaleX = cols / metrics.width, scaleY = rows / metrics.height;
+  mosaicPaletteCtx.drawImage(state.image, box.x * scaleX, box.y * scaleY, box.w * scaleX, box.h * scaleY);
   mosaicPaletteData = mosaicPaletteCtx.getImageData(0, 0, cols, rows).data;
   mosaicPaletteColors = null; // 颜色字符串按首次需要时懒生成一次
   mosaicPaletteKey = key;
@@ -1315,14 +1391,14 @@ function mosaicColorAt(cssX, cssY) {
 
 function drawMosaicCells(target, item) {
   if (!ensureMosaicPalette()) return;
-  const cell = MOSAIC_CELL;
+  const cell = Math.max(4, (item.width || 4) * 2);
   const startX = Math.floor(Math.min(item.x, item.x + item.w) / cell) * cell;
   const startY = Math.floor(Math.min(item.y, item.y + item.h) / cell) * cell;
   const endX = Math.ceil(Math.max(item.x, item.x + item.w) / cell) * cell;
   const endY = Math.ceil(Math.max(item.y, item.y + item.h) / cell) * cell;
   for (let y = startY; y < endY; y += cell) {
     for (let x = startX; x < endX; x += cell) {
-      target.fillStyle = mosaicColorAt(x, y);
+      target.fillStyle = mosaicColorAt(x + cell / 2, y + cell / 2);
       target.fillRect(x, y, cell, cell);
     }
   }
@@ -1430,6 +1506,7 @@ function syncOcrLiveDock() {
     setMagnifierVisible(false);
     setHidden(toolDock, true);
     setHidden(toolOptions, true);
+    closeCapturePopovers();
     setHidden(beautifyPopover, true);
     positionOcrLiveDock();
   } else if (hasSelection() && state.selectionReady && !state.selecting) {
@@ -1882,7 +1959,6 @@ function applyBeautifyFrame(sourceCanvas, config) {
     ctx.fill();
     ctx.restore();
   }
-
   ctx.save();
   drawRoundedRectPath(ctx, layout.cardX, layout.cardY, layout.cardWidth, layout.cardHeight, layout.radius);
   ctx.clip();
@@ -1943,11 +2019,12 @@ function compositeSelection(options = {}) {
     vs.x >= t.x - 0.5 && vs.y >= t.y - 0.5 && vs.x + vs.w <= t.x + t.width + 0.5 && vs.y + vs.h <= t.y + t.height + 0.5
   );
   const image = tile?.image || state.image;
-  const x = tile ? Math.max(0, vs.x - tile.x) : s.x;
-  const y = tile ? Math.max(0, vs.y - tile.y) : s.y;
+  const box = sourceBox();
+  const x = tile ? Math.max(0, vs.x - tile.x) : s.x - box.x;
+  const y = tile ? Math.max(0, vs.y - tile.y) : s.y - box.y;
   const selW = tile ? vs.w : s.w;
   const selH = tile ? vs.h : s.h;
-  const width = tile?.width || metrics.width, height = tile?.height || metrics.height;
+  const width = tile?.width || box.w, height = tile?.height || box.h;
   // 对齐源图像素边界；drawImage 的源、目标尺寸相同，避免分数坐标插值模糊文字。
   const sx = Math.max(0, Math.round((x / width) * image.width));
   const sy = Math.max(0, Math.round((y / height) * image.height));
@@ -1990,6 +2067,13 @@ function compositeSelection(options = {}) {
     drawAnnotationToContext(ctx, item);
     ctx.restore();
   }
+  if (!redactionsOnly) {
+    ctx.save();
+    ctx.scale(output.width / s.w, output.height / s.h);
+    ctx.translate(-s.x, -s.y);
+    drawWatermark(ctx);
+    ctx.restore();
+  }
   if (!options.withoutBeautify && state.beautify.enabled) {
     return applyBeautifyFrame(output, state.beautify);
   }
@@ -2005,6 +2089,30 @@ function annotationIntersectsSelection(item) {
 
 function drawAnnotationToContext(ctx, item) {
   drawAnnotation(item, ctx);
+}
+
+function drawWatermark(ctx) {
+  const { enabled, text } = state.watermark;
+  if (!enabled || !text.trim() || !hasSelection()) return;
+  const { x, y, w, h } = state.selection;
+  const size = clamp(Math.min(w, h) * 0.042, 8, 28);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.font = `500 ${size}px ${themePaint('font-ui')}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(2, size / 6);
+  ctx.strokeStyle = themePaint('drawing-black');
+  ctx.fillStyle = themePaint('drawing-white');
+  ctx.globalAlpha = 0.62;
+  const pad = Math.min(12, size * 0.55);
+  const maxWidth = Math.max(1, w - pad * 2);
+  ctx.strokeText(text.trim(), x + w - pad, y + h - pad, maxWidth);
+  ctx.fillText(text.trim(), x + w - pad, y + h - pad, maxWidth);
+  ctx.restore();
 }
 
 /** 关闭「查看原图」时同时丢掉整张 PNG data URI 与解码位图（近全屏约 33MB）。 */
@@ -2038,7 +2146,13 @@ async function finish(action = 'copy') {
   }
   const seq = showSeq;
   try {
-    const result = await captureApi.finish({ dataUrl, action });
+    const draft = !editorMode && ['copy', 'save'].includes(action) ? {
+      dataUrl: state.payload?.reedit ? state.payload.dataUrl : dataUrlOfSelection({ withoutAnnotations: true }),
+      selection: state.selection, annotations: state.annotations, steps: state.steps,
+      undoStack: state.undoStack, redoStack: state.redoStack, nextAnnotationId,
+      beautify: state.beautify, watermark: state.watermark, translation: translatedCaptureSnapshot()
+    } : undefined;
+    const result = await captureApi.finish({ dataUrl, action, draft });
     dataUrl = null;
     // 等待期间窗口可能已被收起并释放：迟到的结果不能再往旧 DOM 上弹提示
     if (seq !== showSeq) return;
@@ -2055,6 +2169,24 @@ function cancel() {
 }
 
 let longStarting=false;
+
+async function scanSelectionQr() {
+  if (!hasSelection() || !assertPrivacyBlurReady('识别二维码')) return;
+  const seq = showSeq;
+  const revision = selectionRev;
+  try {
+    const result = await captureApi.scanQr(dataUrlOfSelection({ redactionsOnly: true, withoutBeautify: true, withoutLiveOverlay: true }));
+    if (seq !== showSeq || revision !== selectionRev) return;
+    if (!result?.text) { showAction('未识别到二维码'); return; }
+    $('#qr-text').value = result.text;
+    $('#qr-open').hidden = !result.url;
+    qrPanel.hidden = false;
+    positionSubBars();
+    $('#qr-copy').focus();
+  } catch (error) {
+    if (seq === showSeq && revision === selectionRev) showAction(error.message || '二维码识别失败', 'error');
+  }
+}
 async function startLongSelection() {
   if(editorMode||longStarting)return;
   if(!hasSelection()){showAction('请先框选滚动区域','error');return;}
@@ -2320,6 +2452,7 @@ function beginDrag(event) {
     startAnnotation(event, p);
     return;
   }
+  if (state.payload?.reedit) return;
   if (!editorMode && hasSelection() && event.target.closest('.selection')) {
     startMove(event);
     return;
@@ -2352,6 +2485,7 @@ function updateSelectionPreview(p) {
 }
 
 function startMove(event) {
+  if (state.payload?.reedit) return;
   if (editorMode) refreshMetrics();
   const p = point(event);
   const handleEl = event.target.closest?.('.handle');
@@ -2407,14 +2541,18 @@ function startAnnotation(event, p) {
     addAnnotation({ type: 'steps', x: p.x, y: p.y, number: state.steps, color: state.color, width: 2 });
     return;
   }
-  if (state.tool === 'mosaic' || state.tool === 'blur' || state.tool === 'rect' || state.tool === 'ellipse' || state.tool === 'spotlight') {
-    state.drawing = { type: state.tool, start: p, current: p, x: p.x, y: p.y, w: 0, h: 0, color: state.color, width: state.lineWidth };
+  const style = Object.fromEntries((TOOL_STYLES[state.tool] || []).map(([key]) => [key, Boolean(state.styles[key])]));
+  if (state.tool === 'sticker') {
+    setStickerGrid(false);
+    addAnnotation({ type: 'sticker', x: p.x, y: p.y, size: 40, glyph: state.sticker }, { select: true });
+  } else if (['mosaic', 'blur', 'rect', 'ellipse', 'spotlight'].includes(state.tool)) {
+    state.drawing = { ...style, type: state.tool, start: p, current: p, x: p.x, y: p.y, w: 0, h: 0, color: state.color, width: state.lineWidth };
   } else if (state.tool === 'pen' || state.tool === 'highlighter') {
-    state.drawing = { type: state.tool, points: [p], color: state.color, width: state.lineWidth };
-  } else if (state.tool === 'arrow') {
+    state.drawing = { ...style, type: state.tool, points: [p], color: state.color, width: state.lineWidth };
+  } else if (state.tool === 'arrow' || state.tool === 'line') {
     // from/to 与 start/current 并行维护：进行中的绘制随时可能被整屏重绘
     //（提交、撤销、改色都会触发），缺字段会在 drawArrow 里抛错并留下幽灵绘制
-    state.drawing = { type: 'arrow', start: p, current: p, from: p, to: p, color: state.color, width: state.lineWidth };
+    state.drawing = { ...style, type: state.tool, start: p, current: p, from: p, to: p, color: state.color, width: state.lineWidth };
   }
 }
 
@@ -2445,14 +2583,15 @@ function updateMove(p) {
 
 function updateAnnotation(p) {
   if (!state.drawing) return;
-  if (state.drawing.type === 'pen' || state.drawing.type === 'highlighter') {
-    state.drawing.points.push(p);
-    renderAnnotations();
-  } else if (['rect', 'ellipse', 'spotlight', 'arrow', 'mosaic', 'blur'].includes(state.drawing.type)) {
-    const d = state.drawing;
+  const d = state.drawing;
+  if (['rect', 'ellipse', 'spotlight', 'arrow', 'line', 'mosaic', 'blur'].includes(d.type)) {
+    p = boundedAnnotationPoint(p);
+    if (p.shiftKey && (d.type === 'ellipse' || d.type === 'line')) {
+      p = OverlayTools.constrainPoint(d.type, d.start, p, state.selection);
+    }
     d.current = p;
     // 绘制对象自身保持可绘制：整屏重绘画的是它，不是这里的临时预览
-    if (d.type === 'arrow') {
+    if (d.type === 'arrow' || d.type === 'line') {
       d.from = d.start;
       d.to = p;
     } else {
@@ -2463,6 +2602,21 @@ function updateAnnotation(p) {
     }
     if (d.type === 'spotlight') renderAnnotations();
     else renderAnnotationsWithPreview({ ...d });
+  }
+}
+
+function boundedAnnotationPoint(p) {
+  const s = state.selection;
+  return { x: clamp(p.x, s.x, s.x + s.w), y: clamp(p.y, s.y, s.y + s.h), shiftKey: p.shiftKey };
+}
+
+function appendStrokePoints(drawing, points) {
+  for (const point of points) {
+    const p = boundedAnnotationPoint(point);
+    if (drawing.type === 'highlighter' && (drawing.straight || p.shiftKey)) {
+      const first = drawing.points[0];
+      drawing.points = [first, OverlayTools.constrainPoint('highlighter', first, p, state.selection)];
+    } else drawing.points.push({ x: p.x, y: p.y });
   }
 }
 
@@ -2495,6 +2649,7 @@ function renderAnnotationsWithPreview(preview) {
   // 预览只用于标注拖拽：复用历史层，不再把已提交标注整批重画一遍
   drawHistoryLayer();
   drawAnnotation(preview);
+  drawWatermark(annotationCtx);
 }
 
 /* ---------- pointermove 合帧 ----------
@@ -2524,7 +2679,7 @@ function applyPendingPointer() {
   if (perf) perf.framesApplied += 1;
   if (type === 'pen' || type === 'highlighter') {
     // 画笔/荧光笔保留帧内所有点，线条不会因为合帧变粗
-    for (const p of points) state.drawing.points.push(p);
+    appendStrokePoints(state.drawing, points);
     renderAnnotations();
     return;
   }
@@ -2569,9 +2724,9 @@ function endAnnotation() {
   } else if (d.type === 'rect' || d.type === 'ellipse' || d.type === 'spotlight') {
     const rect = { ...d, x: Math.min(d.start.x, d.current.x), y: Math.min(d.start.y, d.current.y), w: Math.abs(d.current.x - d.start.x), h: Math.abs(d.current.y - d.start.y) };
     if (rect.w > 2 && rect.h > 2) addAnnotation(rect, { select: true });
-  } else if (d.type === 'arrow') {
+  } else if (d.type === 'arrow' || d.type === 'line') {
     if (Math.hypot(d.current.x - d.start.x, d.current.y - d.start.y) > 4) {
-      addAnnotation({ type: 'arrow', from: d.start, to: d.current, color: d.color, width: d.width }, { select: true });
+      addAnnotation({ type: d.type, from: d.start, to: d.current, color: d.color, width: d.width, dashed: d.dashed }, { select: true });
     }
   } else if (d.type === 'mosaic' || d.type === 'blur') {
     const rect = { type: d.type, x: Math.min(d.start.x, d.current.x), y: Math.min(d.start.y, d.current.y), w: Math.abs(d.current.x - d.start.x), h: Math.abs(d.current.y - d.start.y), color: d.color, width: d.width };
@@ -2604,7 +2759,8 @@ function confirmText() {
       }
     }
   } else if (text && state.textAnchor) {
-    addAnnotation({ type: 'text', x: state.textAnchor.x, y: state.textAnchor.y, text, maxWidth, color: state.color, width: state.lineWidth });
+    addAnnotation({ type: 'text', x: state.textAnchor.x, y: state.textAnchor.y, text, maxWidth, color: state.color,
+      width: state.lineWidth, bold: state.styles.bold, backdrop: state.styles.backdrop });
   }
   textEditor.hidden = true;
   state.textAnchor = null;
@@ -2642,11 +2798,12 @@ function setupEvents() {
       if (!state.drawing && root.style.cursor) root.style.cursor = '';
       return;
     }
-    const p = point(event);
+    const p = { ...point(event), shiftKey: event.shiftKey };
     if (!state.drawing) updateAnnotationHoverCursor(p);
     if (editorMode && !state.drawing) {
       dropPendingPointer(); setMagnifierVisible(false); return;
     }
+    if (state.payload?.reedit && !state.drawing) { setMagnifierVisible(false); return; }
     if (state.drawing?.type === 'select' && !state.drawing.dragged && Math.hypot(p.x - state.drawing.start.x, p.y - state.drawing.start.y) >= 4) {
       state.drawing.dragged = true;
     }
@@ -2657,6 +2814,17 @@ function setupEvents() {
   });
 
   root.addEventListener('wheel', (event) => {
+    const sticker = selectedAnnotation();
+    if (sticker?.type === 'sticker' && !state.drawing && OverlayTools.hitTestSingle(sticker, point(event))) {
+      event.preventDefault();
+      const size = Math.round(clamp(sticker.size * (event.deltaY < 0 ? 1.12 : 0.89), 16, 192));
+      if (size === sticker.size) return;
+      pushUndoSnapshot();
+      sticker.size = size;
+      renderAnnotations();
+      updateBeautifyPreview();
+      return;
+    }
     if (editorMode || hasSelection() || state.drawing) return;
     if (cycleSnapDepth(event.deltaY > 0 ? 1 : -1)) event.preventDefault();
   }, { passive: false });
@@ -2680,7 +2848,7 @@ function setupEvents() {
   });
 
   root.addEventListener('pointerup', (event) => {
-    const p = point(event);
+    const p = { ...point(event), shiftKey: event.shiftKey };
     const type = state.drawing?.type;
     setRootClass('is-annotating-drag', false);
     if (type === 'select') {
@@ -2737,7 +2905,7 @@ function setupEvents() {
       if (type === 'pen' || type === 'highlighter') {
         flushPointerNow();
         // 松开点可能比最后一个 pointermove 更远，补进去才不会少画最后一段
-        if (state.drawing) state.drawing.points.push(p);
+        if (state.drawing) appendStrokePoints(state.drawing, [p]);
       } else {
         dropPendingPointer();
         updateAnnotation(p);
@@ -2776,7 +2944,7 @@ function setupEvents() {
 
   $$('[data-shortcut]', toolDock).forEach(button => {
     const shortcut = { escape: 'Esc', enter: 'Enter', delete: 'Delete' }[button.dataset.shortcut] || button.dataset.shortcut.toUpperCase();
-    const label = button.getAttribute('title') || (button.dataset.action === 'copy' ? '完成' : button.textContent.trim());
+    const label = button.getAttribute('title') || [...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE)?.textContent.trim() || button.textContent.trim();
     button.dataset.hint = `${label} (${shortcut})`;
     button.setAttribute('aria-label', `${label} (${shortcut})`);
     button.setAttribute('aria-keyshortcuts', shortcut === 'Esc' ? 'Escape' : shortcut);
@@ -2795,7 +2963,11 @@ function setupEvents() {
   syncHistoryButtons();
 
   $$('.tool-button[data-tool]').forEach((button) => {
-    button.addEventListener('click', () => setTool(button.dataset.tool));
+    button.addEventListener('click', () => {
+      if (state.folded) setDockFolded(false);
+      setTool(button.dataset.tool);
+      if (button.dataset.tool === 'sticker') setStickerGrid(true);
+    });
   });
 
   // 工具栏里所有带 data-action 的按钮都要绑定。
@@ -2804,6 +2976,7 @@ function setupEvents() {
   $$('[data-action]', toolDock).forEach((button) => {
     button.addEventListener('click', () => {
       const action = button.dataset.action;
+      if (!toolMenu.hidden) setMoreMenu(false);
       if (action === 'undo') undo();
       else if (action === 'redo') redo();
       else if (action === 'reselect') clearSelection();
@@ -2815,8 +2988,70 @@ function setupEvents() {
       else if (action === 'privacy-blur') runPrivacyAutoBlur();
       else if (action === 'translate') startTranslate();
       else if (action === 'long') startLongSelection();
+      else if (action === 'fold') {
+        setDockFolded(true);
+        toolDock.querySelector('[data-action="expand"]').focus();
+      } else if (action === 'expand') {
+        setDockFolded(false);
+        moreButton.focus();
+      } else if (action === 'watermark') {
+        watermarkPanel.hidden = false;
+        $('#watermark-enabled').checked = state.watermark.enabled;
+        $('#watermark-text').value = state.watermark.text;
+        positionSubBars();
+        $('#watermark-text').focus();
+      } else if (action === 'qr') void scanSelectionQr();
     });
   });
+
+  moreButton.addEventListener('click', () => {
+    const opening = toolMenu.hidden;
+    closeCapturePopovers();
+    setMoreMenu(opening);
+  });
+  moreButton.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    setMoreMenu(true);
+    toolMenu.querySelector('button').focus();
+  });
+  toolMenu.addEventListener('keydown', event => {
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const buttons = $$('button', toolMenu).filter(button => button.getClientRects().length);
+    const index = buttons.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length;
+    buttons[next]?.focus();
+  });
+  stickerGrid.innerHTML = STICKERS.map(([glyph, label]) =>
+    `<button type="button" class="option-pill" data-sticker="${glyph}" aria-label="${label}" title="${label}">${glyph}</button>`
+  ).join('');
+  stickerToggle.addEventListener('click', () => setStickerGrid(stickerGrid.hidden));
+  stickerGrid.addEventListener('click', event => {
+    const glyph = event.target.closest('[data-sticker]')?.dataset.sticker;
+    if (!glyph) return;
+    state.sticker = glyph;
+    stickerToggle.textContent = `${glyph} 选择贴纸`;
+    setStickerGrid(false);
+    showAction('点击选区放置贴纸');
+  });
+  watermarkPanel.addEventListener('input', event => {
+    state.watermark.text = $('#watermark-text').value;
+    if (event.target.id === 'watermark-text' && state.watermark.text) $('#watermark-enabled').checked = true;
+    state.watermark.enabled = $('#watermark-enabled').checked;
+    renderAnnotations();
+    updateBeautifyPreview();
+  });
+  for (const mode of ['copy', 'open']) {
+    $(`#qr-${mode}`).addEventListener('click', async () => {
+      try {
+        const result = await captureApi.qrAction(mode, $('#qr-text').value);
+        if (!result?.ok) throw new Error(result?.error || '二维码操作失败');
+        if (mode === 'copy') showAction('已复制二维码内容', 'copied');
+      } catch (error) { showAction(error.message, 'error'); }
+    });
+  }
 
   $('#color-popover').addEventListener('click', (event) => {
     const button = event.target.closest('[data-color]');
@@ -2939,6 +3174,7 @@ function setupEvents() {
   };
   beautifyToggle?.addEventListener('click', (event) => {
     event.stopPropagation();
+    setMoreMenu(false);
     state.colorPickActive = false;
     syncToolOptions();
     const willOpen = beautifyPopover.hidden;
@@ -2970,7 +3206,20 @@ function setupEvents() {
 
   toolOptions?.addEventListener('click', (event) => {
     const variantBtn = event.target.closest('[data-variant]');
-    if (variantBtn) { setTool(variantBtn.dataset.variant); return; }
+    if (variantBtn) {
+      const selected = selectedAnnotation();
+      const variant = variantBtn.dataset.variant;
+      if (selected && ['mosaic', 'blur'].includes(variant) && variant !== selected.type) {
+        pushUndoSnapshot();
+        selected.type = variant;
+        renderAnnotations();
+        syncToolOptions();
+        updateBeautifyPreview();
+      } else if (!selected || selected.type !== variant) setTool(variant);
+      return;
+    }
+    const style = event.target.closest('[data-style]')?.dataset.style;
+    if (style) { setAnnotationStyle(style); return; }
     const widthBtn = event.target.closest('[data-width]');
     if (widthBtn) { setLineWidth(Number(widthBtn.dataset.width)); return; }
     if (event.target.closest('[data-reset-steps]')) {
@@ -2984,6 +3233,10 @@ function setupEvents() {
   });
 
   document.addEventListener('click', (event) => {
+    if (!event.target.closest('#tool-more, #tool-menu')) setMoreMenu(false);
+    if (!event.target.closest('#sticker-grid, #sticker-toggle, [data-tool="sticker"]')) setStickerGrid(false);
+    if (!event.target.closest('#watermark-panel, [data-action="watermark"]')) watermarkPanel.hidden = true;
+    if (!event.target.closest('#qr-panel, [data-action="qr"]')) qrPanel.hidden = true;
     if (state.colorPickActive && !event.target.closest('#tool-options')) {
       state.colorPickActive = false;
       syncToolOptions();
@@ -3028,6 +3281,13 @@ function setupEvents() {
       if (event.key === 'Escape') { event.preventDefault(); closeOcrResult(); }
       return;
     }
+    if (event.key === 'Escape' && [toolMenu, stickerGrid, watermarkPanel, qrPanel].some(panel => !panel.hidden)) {
+      event.preventDefault();
+      const trigger = !stickerGrid.hidden ? stickerToggle : moreButton;
+      closeCapturePopovers();
+      trigger.focus();
+      return;
+    }
     // 焦点在文本框里时，键盘属于文本输入：Ctrl+A 必须是「全选文字」，
     // 不能变成「选中整个屏幕区域」。之前这里没判断焦点，导致在文字
     // 编辑器里按 Ctrl+A 会把选区重置为全屏，输入内容也一起丢失。
@@ -3066,7 +3326,7 @@ function setupEvents() {
       if (state.colorPickActive) { state.colorPickActive = false; syncToolOptions(); }
       else if (!beautifyPopover.hidden) { beautifyPopover.hidden = true; beautifyToggle?.setAttribute('aria-expanded', 'false'); }
       else if (overlayLive.active) { clearOverlayLive(); updateBeautifyPreview(); }
-      else if (state.selectedAnnotationId) { state.selectedAnnotationId = null; renderAnnotations(); syncToolOptions(); }
+      else if (state.selectedAnnotationId && !state.payload?.reedit) { state.selectedAnnotationId = null; renderAnnotations(); syncToolOptions(); }
       else cancel();
       return;
     }
@@ -3163,9 +3423,10 @@ function setupEvents() {
       const color = $$('[data-color]', colorPopover).find(button => button.dataset.colorKey === key);
       if (color) { event.preventDefault(); color.click(); return; }
     }
-    const extraToolShortcuts = { h: 'highlighter', e: 'ellipse', k: 'spotlight', b: 'blur' };
+    const extraToolShortcuts = { k: 'spotlight', b: 'blur' };
     if (!toolDock.hidden && extraToolShortcuts[key]) {
       event.preventDefault();
+      if (state.folded) setDockFolded(false);
       setTool(extraToolShortcuts[key]);
       return;
     }
@@ -3191,7 +3452,9 @@ function setupEvents() {
           scalePoint(item.from); scalePoint(item.to);
           if (Number.isFinite(item.x)) item.x *= sx; if (Number.isFinite(item.y)) item.y *= sy;
           if (Number.isFinite(item.w)) item.w *= sx; if (Number.isFinite(item.h)) item.h *= sy;
-          item.width *= sx; item.unit = (item.unit || 1) * sx;
+          if (Number.isFinite(item.size)) item.size *= sx;
+          if (Number.isFinite(item.width)) item.width *= sx;
+          item.unit = (item.unit || 1) * sx;
         }
       };
       scaleList(state.annotations);
@@ -3267,6 +3530,7 @@ function releaseImage() {
 function resetOverlay() {
   invalidatePrivacyBlur();
   delete root.dataset.intent;
+  root.classList.remove('is-reedit');
   dockMetrics.width = dockMetrics.height = 0;
   showSeq += 1;
   releaseImage();
@@ -3280,6 +3544,10 @@ function resetOverlay() {
   state.selectedAnnotationId = null;
   state.editingTextId = null;
   state.steps = 0;
+  state.watermark = { enabled: false, text: '' };
+  state.styles = { bold: true };
+  setDockFolded(false);
+  closeCapturePopovers();
   state.drawing = null;
   state.selecting = false;
   state.selectionReady = false;
@@ -3477,7 +3745,31 @@ async function loadCapture(seq) {
     state.scaleX=image.width/metrics.width;state.scaleY=image.height/metrics.height;
     state.selection={x:0,y:0,w:metrics.width,h:metrics.height};state.selectionReady=true;
   }
+  if (payload.reedit) {
+    state.selection = payload.selection;
+    state.selectionReady = true;
+    state.annotations = payload.annotations || [];
+    state.undoStack = payload.undoStack || [];
+    state.redoStack = payload.redoStack || [];
+    state.steps = payload.steps || 0;
+    nextAnnotationId = payload.nextAnnotationId || 1;
+    state.beautify = { ...state.beautify, ...payload.beautify };
+    state.watermark = { ...state.watermark, ...payload.watermark };
+    state.scaleX = image.width / state.selection.w;
+    state.scaleY = image.height / state.selection.h;
+    root.classList.add('is-reedit');
+    root.style.setProperty('--reedit-origin', `${state.selection.x + state.selection.w / 2}px ${state.selection.y + state.selection.h / 2}px`);
+    setTool('select');
+    renderSelection();
+  }
   resizeCanvases(true); // 新画面已就位，即使视口尺寸没变也要重绘一次
+  if (payload.reedit && payload.translation?.boxes?.length) {
+    Object.assign(overlayLive, {
+      active: true, purpose: 'translate', mode: 'translate', overlayVisible: true,
+      boxes: payload.translation.boxes, targetLang: payload.translation.targetLang
+    });
+    renderOverlayLive();
+  }
   if (editorMode) { setTool(payload.tool === 'select' ? 'select' : 'pen'); renderSelection(); }
   setHidden(loadingState, true);
   applyIntent(payload.intent);
@@ -3488,8 +3780,12 @@ async function loadCapture(seq) {
  * 主进程每次唤起截图都会发 capture:shown；收到后先重置，再取新的屏幕画面。
  * 失败时保持可取消（Esc 在任何时候都走 cancel()）。
  */
-async function handleShown() {
+async function handleShown(options) {
   resetOverlay();
+  if (options?.reedit) {
+    root.classList.add('is-reedit');
+    setHintHidden(true);
+  }
   const seq = showSeq;
   try {
     await loadCapture(seq);
@@ -3550,7 +3846,7 @@ refreshMetrics();
 resizeCanvases();
 if (captureApi && typeof captureApi.onShown === 'function') {
   // 预热模式：页面加载完成后不主动取画面，等主进程每次唤起时通知
-  captureApi.onShown(() => { handleShown(); });
+  captureApi.onShown(options => { handleShown(options); });
   if(editorMode)handleShown();
 } else {
   // 兼容尚未接入 capture:shown 的旧主进程：页面就绪后直接加载

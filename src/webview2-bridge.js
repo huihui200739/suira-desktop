@@ -339,11 +339,16 @@
       start: (options) => invoke('capture:start', options),
       getData: () => invoke('capture:get-data'),
       finish: (payload) => invoke('capture:finish', payload),
+      reselect: () => invoke('capture:reselect'),
+      scanQr: (dataUrl) => invoke('capture:scan-qr', dataUrl),
+      qrAction: (action, text) => invoke('capture:qr-action', { action, text }),
       cancel: () => invoke('capture:cancel'),
       onShown: (callback) => subscribe('capture:shown', callback),
       onRelease: (callback) => subscribe('capture:release', callback)
     },
     imageEditor: {
+      scanQr: (dataUrl) => invoke('capture:scan-qr', dataUrl),
+      qrAction: (action, text) => invoke('capture:qr-action', { action, text }),
       open: options => invoke('image-editor:open', options),
       pathForFile,
       getData: () => invoke('image-editor:data'),
@@ -563,6 +568,7 @@
       onShow: callback => subscribe('toast:show', callback),
       trigger: (id, actionId) => invoke('toast:action', { id, actionId }),
       dismiss: (id) => send('toast:dismiss', { id }),
+      startDrag: (id) => send('toast:drag', { id }),
       setHover: (id, hovering) => send('toast:hover', { id, hovering: Boolean(hovering) })
     });
   } else if (page === 'voice-input.html') {

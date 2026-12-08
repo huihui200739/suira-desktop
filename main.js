@@ -262,6 +262,8 @@ let clipboardWatcherReady = Promise.resolve();
 let isQuitting = false;
 let quickReady = false;
 let captureBusy = false;
+let captureReedit = null;
+let finishingCapture = null;
 function isCaptureSurfaceActive() {
   return Boolean(
     captureBusy || longCapture || longCaptureStarting
@@ -2670,8 +2672,8 @@ function createOverlayWindow() {
     show: false,
     frame: false,
     thickFrame: false,
-    transparent: false,
-    backgroundColor: '#0b0e13',
+    transparent: true,
+    backgroundColor: '#00000000',
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
@@ -2706,6 +2708,7 @@ function createOverlayWindow() {
   overlayWindow.on('closed', () => {
     overlayWindow = null;
     overlayReady = false;
+    captureReedit = null;
   });
   return overlayWindow;
 }
@@ -2744,7 +2747,7 @@ async function showOverlayWindow(payload, revision = regionCaptureRevision) {
   if (!overlayWindow || overlayWindow.isDestroyed()) throw new Error('截图覆盖层创建失败');
   // 先通知渲染层 reset + 取新画面，再显示窗口：
   // 反过来做会有一帧左右先露出上一轮的旧截图（预热窗口的副作用）。
-  overlayWindow.webContents.send('capture:shown');
+  overlayWindow.webContents.send('capture:shown', { reedit: Boolean(payload.reedit) });
   // Windows 11 下复用的非全屏顶层窗在 hide/show 后可能落到任务栏下方：
   // 显示前后重申 screen-saver 置顶层级 + 完整物理桌面 bounds + moveTop，确保连同任务栏可完整框选。
   overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
@@ -2795,7 +2798,8 @@ function hideOverlayWindow(options = {}) {
 async function beginScreenCapture(source = 'panel', options = {}) {
   if (longCapture||longCaptureStarting) return {ok:false,error:'请先完成或取消当前长截图'};
   if (captureBusy) return { ok: true };
-  desktopToast.hide();
+  captureReedit = null;
+  desktopToast.hide({ immediate: true });
   // 入口意图：从 38 键面板按 O 进来，框完直接进识别；按 P 进来直接钉图。
   // 意图随 payload 交给覆盖层，覆盖层据此预选工具或自动完成。
   const intent = ['ocr', 'translate', 'ocr-return', 'document-image', 'document-text', 'pin', 'copy', 'save', 'shelf','long'].includes(options?.intent) ? options.intent : 'copy';
@@ -2936,16 +2940,23 @@ function restoreMainAfterCapture() {
   }
 }
 
-async function saveDataUrlImage(dataUrl, prefix = 'capture') {
+async function saveDataUrlImage(dataUrl) {
   const image = nativeImage.createFromDataURL(dataUrl);
   if (image.isEmpty()) throw new Error('截图数据无效');
   await ensureDirs();
-  const filePath = path.join(capturesDir(), `${prefix}-${new Date().toISOString().replace(/[:.]/g, '-')}.png`);
-  await fsp.writeFile(filePath, image.toPNG());
-  return { image, filePath };
+  const png = image.toPNG();
+  for (let stamp = Date.now(); ; stamp += 1) {
+    const filePath = path.join(capturesDir(), `capture-${new Date(stamp).toISOString().replace(/[:.]/g, '-')}.png`);
+    try {
+      await fsp.writeFile(filePath, png, { flag: 'wx' });
+      return { image, filePath };
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
 }
 
-async function saveCaptureFile(filePath) {
+async function saveCaptureFile(filePath, originalPath = filePath) {
   // 隐藏的主窗口不能作为模态对话框的父窗口。
   const parent = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null;
   const result = await dialog.showSaveDialog(parent, {
@@ -2955,12 +2966,12 @@ async function saveCaptureFile(filePath) {
   });
   if (result.canceled || !result.filePath) return { ok: false, canceled: true };
   if (path.extname(result.filePath).toLowerCase() !== '.png') return { ok: false, error: '请选择 PNG 格式保存截图' };
-  if (await imageEditor.isOriginalDestination(filePath, result.filePath)) return { ok: false, error: '请选择其他保存位置，原截图会保留' };
+  if (await imageEditor.isOriginalDestination(originalPath, result.filePath)) return { ok: false, error: '请选择其他保存位置，原截图会保留' };
   await fsp.copyFile(filePath, result.filePath);
   return { ok: true, savedFilePath: result.filePath };
 }
 
-function showCapturePreview(image, itemId, { isLong = false, frames = 0 } = {}) {
+function showCapturePreview(image, itemId, { isLong = false, frames = 0, reedit = null } = {}) {
   const { width, height } = image.getSize();
   const longShot = Boolean(isLong || (width >= 180 && height >= 500 && height / width >= 1.85));
   let thumbnail = image;
@@ -2981,26 +2992,60 @@ function showCapturePreview(image, itemId, { isLong = false, frames = 0 } = {}) 
       quality: 'good'
     });
   }
+  const context = { itemId, displayId: reedit?.displayId };
+  captureReedit = reedit ? { ...reedit, context } : null;
+  if (reedit && overlayWindow) cancelIdleTeardown(overlayWindow);
   desktopToast.show({
     preview: { src: thumbnail.toDataURL(), width, height, isLong: longShot, frames: Number(frames) || 0 },
     actions: [{ id: 'pin' }, { id: 'save' }, { id: 'edit' }],
     durationMs: 5500,
-    context: { itemId }
+    context
   }).catch(() => {});
 }
 
-async function completeCapture(dataUrl, action, session) {
+async function reopenCapture(context) {
+  const reedit = captureReedit;
+  captureReedit = null;
+  if (isCaptureSurfaceActive()) return { ok: false, error: '请先完成当前截图' };
+  const displays = screen.getAllDisplays();
+  if (!reedit || reedit.context !== context || !sameBounds(reedit.bounds, currentVirtualBounds()) ||
+      reedit.displays.length !== displays.length || !reedit.displays.every(saved => displays.some(display =>
+        display.id === saved.id && display.scaleFactor === saved.scaleFactor && sameBounds(display.bounds, saved.bounds)))) {
+    return openImageEditor({ itemId: context.itemId });
+  }
+  const revision = ++regionCaptureRevision;
+  captureBusy = true;
+  try {
+    return await showOverlayWindow({ ...reedit, intent: 'copy', reedit: true }, revision)
+      ? { ok: true } : { ok: false, canceled: true };
+  } catch (error) {
+    if (revision === regionCaptureRevision) hideOverlayWindow();
+    throw error;
+  }
+}
+
+async function completeCapture(dataUrl, action, session, draft) {
   const { image, filePath: writtenPath } = await saveDataUrlImage(dataUrl);
+  let savedFilePath = '';
+  if (action === 'save') {
+    try {
+      const result = await saveCaptureFile(writtenPath, session.filePath || writtenPath);
+      if (!result.ok) return result;
+      savedFilePath = result.savedFilePath;
+    } finally {
+      if (!savedFilePath) await fsp.unlink(writtenPath);
+    }
+  }
+  if (session !== capturePayload && !savedFilePath) {
+    await fsp.unlink(writtenPath);
+    return { ok: false, canceled: true };
+  }
   const item = await addImageToStore(image, { type: 'screenshot', acquisitionMethod: 'screen-capture', confidence: 'certain' }, '屏幕截图', writtenPath);
   const filePath = item.filePath;
-  let savedFilePath = '';
-  if (action === 'copy') {
-    await writeClipboardImage(image);
-  } else if (action === 'save') {
-    const result = await saveCaptureFile(filePath);
-    if (!result.ok) return result;
-    savedFilePath = result.savedFilePath;
-  } else if (action === 'pin') {
+  if ((action === 'copy' || (action === 'save' && session.reedit)) && session === capturePayload) {
+    await writeClipboardImage(image, { beforeWrite: () => session === capturePayload });
+  }
+  if (action === 'pin') {
     createPinWindow(pathToFileURL(filePath).href, image.getSize());
   } else if (action === 'shelf') {
     let task = store.data.tasks.find((entry) => !entry.archived && entry.title === '临时收集');
@@ -3024,10 +3069,21 @@ async function completeCapture(dataUrl, action, session) {
     broadcast('content:changed');
     return { ok: true, item };
   }
-  if (session === capturePayload) hideOverlayWindow();
+  const current = session === capturePayload;
+  if (current) hideOverlayWindow();
   broadcast('content:changed', { itemId: item?.id || '' });
-  if (!documentCapture && (action === 'copy' || action === 'save')) {
-    showCapturePreview(image, item.id);
+  if (current && (action === 'copy' || action === 'save')) {
+    const reedit = draft?.dataUrl && draft.selection ? {
+      dataUrl: draft.dataUrl, selection: draft.selection, annotations: draft.annotations,
+      undoStack: draft.undoStack, redoStack: draft.redoStack, steps: draft.steps, nextAnnotationId: draft.nextAnnotationId,
+      beautify: draft.beautify, watermark: draft.watermark, translation: draft.translation, itemId: item.id, filePath, lastAction: action,
+      bounds: session.bounds, size: session.size, displays: session.displays, displayId: session.displayId
+    } : null;
+    if (reedit) {
+      const { x, y, w, h } = reedit.selection;
+      reedit.displayId = screen.getDisplayNearestPoint({ x: Math.round(reedit.bounds.x + x + w / 2), y: Math.round(reedit.bounds.y + y + h / 2) }).id;
+    }
+    showCapturePreview(image, item.id, { reedit });
   } else if (mainWindow && !mainWindow.isDestroyed()) {
     const messages = {
       pin: '截图已钉在桌面',
@@ -3828,11 +3884,33 @@ const togglePinnedVisibility = pins.toggleVisibility;
 const desktopToast = createToastWindowController({
   windowIpc,
   screen,
+  onDismiss: (context, reason) => {
+    if (!captureReedit || captureReedit.context !== context || reason === 'edit') return;
+    captureReedit = null;
+    if (overlayWindow && !overlayWindow.isDestroyed() && !overlayWindow.isVisible()) {
+      scheduleIdleTeardown(overlayWindow, '截图', HOT_WINDOW_IDLE_MS);
+    }
+  },
+  startDrag: (sender, context) => {
+    const item = store?.getItem(context?.itemId);
+    if (item?.kind !== 'image' || !item.filePath) return;
+    try {
+      if (!fs.statSync(item.filePath).isFile()) return;
+      const image = nativeImage.createFromPath(item.filePath);
+      if (image.isEmpty()) return;
+      const { width, height } = image.getSize();
+      const scale = Math.min(1, 64 / Math.max(width, height));
+      const icon = scale === 1 ? image : image.resize({ width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });
+      if (!icon.isEmpty()) sender.startDrag({ file: item.filePath, icon });
+    } catch (error) {
+      reportDiagnostic('warn', 'capture-preview-drag', error);
+    }
+  },
   onAction: async (actionId, ctx) => {
     const itemId = String(ctx?.itemId || '');
     if (!itemId) return { ok: false, error: '内容已不存在' };
     if (actionId === 'pin') return actions.execute(itemId, 'image.pin');
-    if (actionId === 'edit') return openImageEditor({ itemId });
+    if (actionId === 'edit') return reopenCapture(ctx);
     if (actionId === 'save') {
       const item = store?.getItem(itemId);
       if (item?.kind !== 'image' || !item.filePath) return { ok: false, error: '原截图不存在或已被清理' };
@@ -4435,16 +4513,49 @@ function registerIpc() {
     return {ok:true};
   });
   windowIpc.handle('capture:get-data', () => capturePayload);
+  const scannedQr = new WeakMap();
+  windowIpc.handle('capture:scan-qr', async (event, dataUrl) => {
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 100_000_000) return null;
+    const scan = {};
+    scannedQr.set(event.sender, scan);
+    const result = await require('./lib/qr').scanImage(nativeImage.createFromDataURL(dataUrl));
+    if (scannedQr.get(event.sender) !== scan) return null;
+    scan.result = result;
+    return result;
+  });
+  windowIpc.handle('capture:qr-action', async (event, payload) => {
+    const result = scannedQr.get(event.sender)?.result;
+    if (!result || result.text !== payload?.text) return { ok: false, error: '请重新识别二维码' };
+    if (payload.action === 'copy') await writeClipboardText(result.text);
+    else if (payload.action === 'open' && isSafeHttpUrl(result.url)) await shell.openExternal(result.url);
+    else return { ok: false, error: '二维码没有可打开的链接' };
+    return { ok: true };
+  });
+  windowIpc.handle('capture:reselect', async () => {
+    if (!capturePayload?.reedit) return { ok: false };
+    hideOverlayWindow({ restoreMain: false });
+    const revision = regionCaptureRevision;
+    await new Promise(resolve => setTimeout(resolve, 40));
+    if (revision !== regionCaptureRevision) return { ok: false, canceled: true };
+    return beginScreenCapture('reedit');
+  });
   windowIpc.handle('capture:cancel', () => {
     if(longPickerPayload)return cancelLongPicker();
+    const session = capturePayload;
     hideOverlayWindow();
+    if (session?.reedit) {
+      const item = store.getItem(session.context.itemId);
+      const image = item?.filePath ? nativeImage.createFromPath(item.filePath) : null;
+      if (image && !image.isEmpty()) showCapturePreview(image, item.id, { reedit: session });
+    }
     return { ok: true };
   });
   windowIpc.handle('capture:finish', async (_event, payload) => {
+    const session = capturePayload;
+    if (!session || finishingCapture === session) return { ok: false, canceled: true };
+    finishingCapture = session;
     try {
-      const session = capturePayload;
-      if (!session) return { ok: false, canceled: true };
-      const result = await completeCapture(payload?.dataUrl, payload?.action || 'copy', session);
+      const result = await completeCapture(payload?.dataUrl, payload?.action || 'copy', session, payload?.draft);
       if(result.ok&&documentCapture&&session===capturePayload){
         const item=session.intent==='document-text'?result.output:result.item;
         if(item){hideOverlayWindow({documentResult:{ok:true,text:item.text||'',itemId:item.id,url:'suira-image://'+item.id}});return result;}
@@ -4455,6 +4566,8 @@ function registerIpc() {
       return result;
     } catch (error) {
       return { ok: false, error: error.message || '截图处理失败' };
+    } finally {
+      if (finishingCapture === session) finishingCapture = null;
     }
   });
 
