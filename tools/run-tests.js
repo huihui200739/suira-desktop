@@ -44,6 +44,11 @@ const CHROME_TESTS = new Set([
 const CHILD_PROCESS_TESTS = new Set([
   'tests/test-ui-visual-system.js',
   'tests/test-native-clipboard-listener.js',
+  'tests/test-native-input-core.js',
+  'tests/test-dxgi-capture.js',
+  'tests/test-simd-stitch.js',
+  'tests/test-native-winocr.js',
+  'tests/test-sqlite-store.js',
   'tests/test-panel-native.js',
   'tests/test-native-capture.js',
   'tests/test-inject.js',

@@ -111,6 +111,7 @@ const { createClipboardImageLoader } = require('./lib/clipboard-image-cache');
 const { createAltPeekController } = require('./lib/alt-peek-controller');
 const { createIconDiskCache } = require('./lib/icon-disk-cache');
 const { captureNative, captureWindowsNative, nativeDesktopTiles, normalizeSnapRects } = require('./lib/native-capture');
+const nativeCaptureV2 = require('./lib/native-capture-v2');
 const { ForegroundProbe } = require('./lib/foreground-probe');
 const { DEFAULT_BINDINGS, DEFAULT_MOMENTARY_BINDINGS, ShortcutManager, normalizeAccelerator, validateMomentaryAccelerator, momentaryConflict } = require('./lib/shortcuts');
 const { KeyVault, decryptItem, encryptText, decryptText } = require('./lib/crypto-store');
@@ -2772,7 +2773,11 @@ async function beginScreenCapture(source = 'panel', options = {}) {
         const executable=await readyCaptureHost();
         if(executable){
           // overlayWindow 此时尚未显示，传 0 让智能窗口吸附同样可命中随序自身窗口。
-          const [frames,rawWindows]=await Promise.all([captureNative(executable),captureWindowsNative(executable,0)]);
+          const fastWindows = () => {
+            if (!nativeCaptureV2.isAvailable()) return null;
+            try { return nativeCaptureV2.enumerateWindowsFast(0); } catch { return null; }
+          };
+          const [frames,rawWindows]=await Promise.all([captureNative(executable), Promise.resolve(fastWindows() || captureWindowsNative(executable,0))]);
           tiles=nativeDesktopTiles(displays,frames,virtualBounds,maxScale);
           snapRects=normalizeSnapRects(rawWindows,virtualBounds,pt=>screen.screenToDipPoint(pt));
         }
@@ -6006,7 +6011,9 @@ async function initialize() {
   }
   if (keyResult.migrationPending) console.warn('旧密钥仍可使用，暂未转换为 Windows 保护格式。');
 
-  store = new SuiraStore(dataPath(), {
+  const useSqliteStore = process.env.SUIRA_SQLITE_STORE === '1';
+  const StoreClass = useSqliteStore ? require('./lib/sqlite-store').SqliteSuiraStore : SuiraStore;
+  store = new StoreClass(dataPath(), {
     getEncryptionKey: () => keyVault.key,
     managedImages: createManagedImages({
       captures: capturesDir(), clipboard: clipboardImageDir(),
