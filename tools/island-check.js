@@ -395,8 +395,11 @@ const PROBE = `
       await sleep(160);
       output.afterRetry = metrics();
     } else if (scenario === 'four' || scenario === 'full') {
-      openSheet();
-      await sleep(200);
+      await openSheet();
+      var sheet = document.getElementById('sheet');
+      // Flush the first visible layout so the entry transition exists before waiting.
+      sheet.getBoundingClientRect();
+      await Promise.all(sheet.getAnimations().map(function(animation){ return animation.finished; }));
       output.expanded = metrics();
       if (scenario === 'full') {
         var shelf = document.getElementById('shelf');
@@ -495,9 +498,9 @@ const PROBE = `
 function buildFixtures() {
   fs.writeFileSync(path.join(TMP, '__island_mock.js'), MOCK, 'utf8');
   fs.writeFileSync(path.join(TMP, '__island_probe.js'), PROBE, 'utf8');
-  fs.copyFileSync(path.join(ROOT, 'src', 'theme.css'), path.join(TMP, 'theme.css'));
-  fs.copyFileSync(path.join(ROOT, 'src', 'island.css'), path.join(TMP, 'island.css'));
-  fs.copyFileSync(path.join(ROOT, 'src', 'island.js'), path.join(TMP, 'island.js'));
+  for (const file of ['theme.css', 'island.css', 'ui-motion.css', 'glass-select.css', 'island.js']) {
+    fs.copyFileSync(path.join(ROOT, 'src', file), path.join(TMP, file));
+  }
   const page = islandHtml
     .replace('<link rel="stylesheet" href="island.css">',
       '<link rel="stylesheet" href="island.css"><style>html,body{background:linear-gradient(135deg,#778aa3,#4c5b70)}</style>')
@@ -640,7 +643,8 @@ async function runChecks(send) {
   check('4 个文件时不需要内部滚动', fourView.shelfScrollH <= fourView.shelfClientH && fourView.scrollHint === false,
     fourView.shelfScrollH + ' / ' + fourView.shelfClientH);
   check('顶部平齐贴边、底部圆角收口', fourView.sheetRadius === '0px 0px 16px 16px', fourView.sheetRadius);
-  check('托盘紧贴窗口上沿，没有悬浮留白和厚阴影', fourView.sheetTop === 0 && fourView.sheetLeft === 0 && fourView.sheetShadow === 'none');
+  check('托盘紧贴窗口上沿，没有悬浮留白和厚阴影', fourView.sheetTop === 0 && fourView.sheetLeft === 0 && fourView.sheetShadow === 'none',
+    JSON.stringify({ top: fourView.sheetTop, left: fourView.sheetLeft, shadow: fourView.sheetShadow }));
   check('展开态无脚本错误', four.errors.length === 0, JSON.stringify(four.errors));
 
   console.log('\n== 展开态 520×148（24 个文件，满额）==');

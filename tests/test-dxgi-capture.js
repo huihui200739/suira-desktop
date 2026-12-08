@@ -290,7 +290,8 @@ function testResourceCleanup(capture, api, box, interactive) {
       second?.stop();
     }
   };
-  for (let cycle = 0; cycle < 3; cycle++) exercise();
+  // Let the per-process graphics runtime finish lazy initialization under parallel test load.
+  for (let cycle = 0; cycle < 20; cycle++) exercise();
   const before = snapshot();
   for (let cycle = 0; cycle < 20; cycle++) exercise();
   const after = snapshot();

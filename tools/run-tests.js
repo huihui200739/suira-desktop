@@ -543,16 +543,13 @@ async function main() {
     if (sharedBrowser) await sharedBrowser.close().catch(() => {});
   }
 
-  // Phase 3: Real Electron E2E checks (keep concurrency <= 2 to avoid desktop lag & window focus fights).
+  // Phase 3: Real Electron E2E checks use one window at a time to avoid desktop input and focus contention.
   if (electronEntries.length > 0) {
     const pinDrag = electronEntries.filter((e) => e.file === 'tools/electron-pin-drag-check.js');
     const otherElectron = electronEntries.filter((e) => e.file !== 'tools/electron-pin-drag-check.js');
-    if (otherElectron.length > 0) {
-      await runPool(otherElectron, Math.min(2, opts.jobs), async (entry) => {
-        const res = await runInChild(entry, {}, opts.gentle);
-        report(res);
-        return res;
-      });
+    for (const entry of otherElectron) {
+      const res = await runInChild(entry, {}, opts.gentle);
+      report(res);
     }
     // Pin drag tests window focus/bounds; run isolated after other Electron windows close.
     for (const entry of pinDrag) {

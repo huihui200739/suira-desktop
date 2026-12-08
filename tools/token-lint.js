@@ -23,7 +23,7 @@ function violations(source,file){
 function lint(root=path.resolve(__dirname,'../src')){
   const errors=[];
   function visit(dir){for(const item of fs.readdirSync(dir,{withFileTypes:true})){
-    if(item.name==='vendor')continue;
+    if(item.name==='vendor'||(dir===root&&item.name.startsWith('__fx_')))continue;
     const full=path.join(dir,item.name);
     if(item.isDirectory())visit(full);
     else if(/\.(css|html|js)$/.test(item.name)&&!allowed.has(item.name))errors.push(...violations(fs.readFileSync(full,'utf8'),path.relative(root,full)));

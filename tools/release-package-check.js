@@ -29,6 +29,14 @@ for (const file of [
   assert.ok(fs.statSync(path.join(unpacked, file), { throwIfNoEntry: false })?.isFile(), `Missing packaged runtime file: ${file}`);
 }
 console.log('PASS Windows locales and offline OCR payload');
+const nativeDlls = ['input', 'capture', 'stitch', 'winocr']
+  .map(name => `native/bin/win32-x64/suira_${name}.dll`);
+for (const file of nativeDlls) {
+  const artifact = fs.readFileSync(path.join(unpacked, file));
+  assert.equal(artifact.subarray(0, 2).toString('ascii'), 'MZ', `Invalid Windows DLL: ${file}`);
+  assert.deepEqual(artifact, fs.readFileSync(path.join(root, file)), `Packaged DLL differs: ${file}`);
+}
+
 const packagedPaths = new Set(files);
 const checkedPackages = new Set();
 function checkProductionDependencies(manifestPath) {
@@ -91,6 +99,12 @@ try{
     const bytes=execFileSync(sevenZip,['e','-so',archive,'resources/app.asar.unpacked/assets/fonts/'+name],{windowsHide:true,timeout:90000,maxBuffer:32*1024*1024});
     assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),expected,'Installer font bytes differ: '+name);
   }
+  for (const file of nativeDlls) {
+    const bytes = execFileSync(sevenZip, ['e', '-so', archive, 'resources/app.asar.unpacked/' + file],
+      { windowsHide: true, timeout: 90000 });
+    assert.deepEqual(bytes, fs.readFileSync(path.join(root, file)), `Installer DLL differs: ${file}`);
+  }
+  console.log('PASS all four native DLLs match the Windows installer');
 }finally{
   assert.equal(path.dirname(path.resolve(fontCheckDir)),path.resolve(scratch));
   fs.rmSync(fontCheckDir,{recursive:true,force:true,maxRetries:4,retryDelay:200});
@@ -136,7 +150,8 @@ const manifest = {
   platform: 'win32', arch: 'x64', electron: '45.0.0', checkedSourceFiles: checked,
   checks: ['source-payload-byte-match', 'no-test-profile-or-obsolete-key-hook', 'installer-archive-crc',
     'updater-feed-and-sha512-match', 'original-font-and-license-sha256-in-nsis-payload',
-    'required-production-dependency-closure', 'windows-locales-and-offline-ocr-payload', 'isolated-packaged-startup', 'authenticode-verified-status'],
+    'required-production-dependency-closure', 'windows-locales-and-offline-ocr-payload', 'native-dll-nsis-byte-match',
+    'isolated-packaged-startup', 'authenticode-verified-status'],
   fontSha256: fontSource.sha256, signature: installerStatus === 'Valid' ? 'valid' : 'unsigned', published: false,
   payloadSha256: fileHash(payload), executableSha256: fileHash(executable)
 };

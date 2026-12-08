@@ -487,12 +487,16 @@
     prevPressMoved = lastPressMoved;
     lastPressMoved = false;
     suppressClickClose = false;
-    const native = Boolean(api?.startDrag?.());
+    const dragStart = api?.startDrag?.();
+    const native = typeof dragStart === 'object' && dragStart !== null
+      ? Boolean(dragStart.started)
+      : Boolean(dragStart);
+    const bounds = dragStart?.bounds;
     drag = {
       sx: event.screenX,
       sy: event.screenY,
-      x: window.screenX,
-      y: window.screenY,
+      x: Number.isFinite(bounds?.x) ? bounds.x : window.screenX,
+      y: Number.isFinite(bounds?.y) ? bounds.y : window.screenY,
       pointer: event.pointerId,
       moved: false,
       native,

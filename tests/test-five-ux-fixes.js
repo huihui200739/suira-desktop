@@ -513,6 +513,7 @@ async function main() {
     const winListeners = new Map();
     const pendingResizes = [];
     const movePoints = [];
+    const syncIpcHandlers = new Map();
     let closeCalls = 0;
     let currentBounds = { x: 0, y: 0, width: 1024, height: 524 };
     let workArea = { x: 0, y: 0, width: 1040, height: 540 };
@@ -536,6 +537,7 @@ async function main() {
     registerClipboardPreviewIpc({
       windowIpc: {
         handle: (ch, fn) => ipcHandlers.set(ch, fn),
+        handleSync: (ch, fn) => syncIpcHandlers.set(ch, fn),
         on: () => {}
       },
       screen: {
@@ -555,6 +557,9 @@ async function main() {
     });
     const prodResizeHandler = ipcHandlers.get('clipboard-preview:resize');
     const prodEvent = { sender: fakePreviewWin.webContents, senderFrame: fakePreviewWin.webContents.mainFrame };
+    const dragStartHandler = syncIpcHandlers.get('clipboard-preview:drag-start');
+    assert.deepEqual(dragStartHandler(prodEvent), { started: false, bounds: fakePreviewWin.getBounds() }, '拖动启动回包应携带主进程真实窗口坐标');
+    assert.equal(dragStartHandler({ sender: {} }), null, '其他窗口不得读取剪贴板预览的拖动状态');
 
     const fakeWindow = {
       innerWidth: 1024,
@@ -576,7 +581,9 @@ async function main() {
           getData: async () => ({ ok: false }),
           navigate: async () => ({ ok: false }),
           close: () => { closeCalls += 1; },
-          move: (pt) => { movePoints.push(pt); },
+          move: (pt) => { movePoints.push(pt); currentBounds.x = pt.x; currentBounds.y = pt.y; },
+          startDrag: () => ({ started: false, bounds: { x: currentBounds.x, y: currentBounds.y } }),
+          endDrag: () => false,
           showContextMenu: async () => ({ ok: true, canceled: true }),
           resize: (payload) => new Promise((resolve) => {
             pendingResizes.push({
@@ -804,11 +811,12 @@ async function main() {
     imgWrap.dispatch('click', { target: imgWrap });
     assert.equal(closeCalls, 2, '点击透明留白应关闭预览');
     // 4) 拖动图片超过阈值：触发捕获与移动，松手后的 retargeted click 不得误关
+    const firstDragOrigin = { x: currentBounds.x, y: currentBounds.y };
     imgWrap.dispatch('pointerdown', { button: 0, pointerId: 3, screenX: 200, screenY: 200, target: imgEl });
     fakeWindow.dispatch('pointermove', { pointerId: 3, screenX: 240, screenY: 230 });
     assert.equal(imgWrap.captureCount, 1, '超过 3px 拖动阈值后才捕获指针');
     fakeWindow.dispatch('pointerup', { pointerId: 3, screenX: 240, screenY: 230 });
-    assert.ok(movePoints.length >= 1 && movePoints[movePoints.length - 1].x === 140 && movePoints[movePoints.length - 1].y === 110, '拖动应平滑上报新窗口坐标');
+    assert.ok(movePoints.length >= 1 && movePoints[movePoints.length - 1].x === firstDragOrigin.x + 40 && movePoints[movePoints.length - 1].y === firstDragOrigin.y + 30, '拖动应平滑上报新窗口坐标');
     imgWrap.dispatch('click', { target: imgWrap });
     assert.equal(closeCalls, 2, '拖动结束触发的点击不得关闭预览');
     // 5) 拖动后的首次按压误配对 dblclick 不得关闭预览；紧接着两次静止按压主动双击必须立即关闭
@@ -820,6 +828,13 @@ async function main() {
     fakeWindow.dispatch('pointerup', { button: 0, pointerId: 5, screenX: 260, screenY: 230 });
     imgWrap.dispatch('dblclick', { button: 0, target: imgEl });
     assert.equal(closeCalls, 3, '拖完后立刻主动双击（两次静止按压）应立即关闭预览');
+    const secondDragOrigin = { x: currentBounds.x, y: currentBounds.y };
+    imgWrap.dispatch('pointerdown', { button: 0, pointerId: 6, screenX: 240, screenY: 230, target: imgEl });
+    fakeWindow.dispatch('pointermove', { pointerId: 6, screenX: 222, screenY: 218 });
+    fakeWindow.dispatch('pointerup', { pointerId: 6, screenX: 222, screenY: 218 });
+    const secondDragMove = movePoints.at(-1);
+    assert.ok(secondDragMove.x === secondDragOrigin.x - 18 && secondDragMove.y === secondDragOrigin.y - 12,
+      '再次拖动必须从主进程最新位置起算，不能复用过期 screenX');
     await tick();
   });
 
