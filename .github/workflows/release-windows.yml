@@ -7,7 +7,8 @@ permissions:
   contents: write
 jobs:
   release:
-    runs-on: windows-latest
+    # The native build and C++ probes require the VS 2022 toolchain.
+    runs-on: windows-2022
     timeout-minutes: 35
     env:
       UPDATE_RELEASE_TOKEN: ${{ secrets.UPDATE_RELEASE_TOKEN }}
@@ -28,6 +29,8 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and package version differ' }
           "number=$version" >> $env:GITHUB_OUTPUT
+      - name: Build Windows native components
+        run: npm run build:native
       - run: npm test
       - run: npm run verify:launcher
       - name: Build update bundle
