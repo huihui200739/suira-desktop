@@ -21,6 +21,7 @@ struct WindowSpec {
     std::optional<RECT> bounds; // Outer window bounds in screen pixels.
     WindowBackdrop backdrop = WindowBackdrop::None;
     bool frameless = false;
+    bool customTitlebar = false;
     bool roundedCorners = true;
     bool transparent = false;
     bool skipTaskbar = false;
@@ -30,6 +31,7 @@ struct WindowSpec {
     bool devTools = false;
     bool statusBar = false;
     bool zoomControl = false;
+    std::filesystem::path iconPath;
 };
 
 struct WebView2Window {
@@ -64,6 +66,10 @@ public:
     HRESULT openWindow(const WindowSpec& spec);
     std::optional<WebView2Window> window(std::string_view id) const;
     HRESULT postMessageJson(std::string_view id, std::string_view jsonUtf8);
+    void startWindowDrag(std::string_view id);
+    void startWindowResize(std::string_view id, std::string_view edge);
+    bool isWindowMaximized(std::string_view id) const;
+    bool resetWindowBounds(std::string_view id, int width, int height);
     bool closeWindow(std::string_view id);
     void destroyAll();
 

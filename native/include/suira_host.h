@@ -53,7 +53,8 @@ enum class IpcRole {
 };
 
 enum class HostAction {
-    Show, Hide, Close, Minimize, Maximize, Capture, Clipboard, Panel, Quit
+    Show, Hide, Close, Minimize, Maximize, Capture, Clipboard, Panel, Quit,
+    StartDrag, ResetBounds, IsMaximized, OpenCalendar, OpenMarkdown
 };
 
 struct ClipboardEntry {
@@ -87,6 +88,7 @@ public:
     virtual bool Start(HostRuntime& host) = 0;
     virtual void Stop() noexcept = 0;
     virtual RpcResult Perform(HostAction action, IpcRole caller) = 0;
+    virtual void StartResize(IpcRole, std::string_view) {}
 };
 
 class ISuiraServicesBackend {

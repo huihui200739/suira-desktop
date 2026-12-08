@@ -1,5 +1,7 @@
 #include "suira_host.h"
 
+#include <shellapi.h>
+
 #include <algorithm>
 #include <fstream>
 #include <map>
@@ -213,7 +215,11 @@ constexpr auto windowControls = mainRole | workspaces | Role(IpcRole::Text) |
     Role(IpcRole::Recorder) | Role(IpcRole::OcrWindow);
 constexpr auto pageRoles = (Role(IpcRole::Export) << 1) - mainRole;
 
-enum class Route { Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState };
+enum class Route {
+    Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState,
+    WorkspaceOpen, ExecutionsList, ExecutionsRetry, Shortcuts, UpdatesState,
+    LanStatus, OpenDataDir, OpenFontLicense
+};
 
 struct Policy {
     std::string_view channel;
@@ -225,13 +231,26 @@ struct Policy {
 // Implemented subset of lib/window-ipc.js. Routes with no renderer grant are host-only.
 constexpr Policy policies[] = {
     {"app:info", mainRole, Route::Info},
+    {"app:open-data-dir", mainRole, Route::OpenDataDir},
+    {"app:open-font-license", mainRole, Route::OpenFontLicense},
     {"app:quit", panelRole, Route::Action, HostAction::Quit},
     {"window:show", 0, Route::Action, HostAction::Show},
     {"window:hide", panelRole | clipboardRole, Route::Action, HostAction::Hide},
     {"window:close", windowControls | Role(IpcRole::LanShare), Route::Action, HostAction::Close},
     {"window:minimize", windowControls, Route::Action, HostAction::Minimize},
     {"window:maximize", windowControls, Route::Action, HostAction::Maximize},
+    {"window:is-maximized", windowControls, Route::Action, HostAction::IsMaximized},
+    {"window:reset", windowControls, Route::Action, HostAction::ResetBounds},
     {"window:state", windowControls, Route::WindowState},
+    {"workspace:open", mainRole, Route::WorkspaceOpen},
+    {"executions:list", mainRole, Route::ExecutionsList},
+    {"executions:retry", mainRole, Route::ExecutionsRetry},
+    {"shortcuts:get", mainRole, Route::Shortcuts},
+    {"shortcuts:check", mainRole, Route::Shortcuts},
+    {"shortcuts:retry", mainRole, Route::Shortcuts},
+    {"updates:state", mainRole, Route::UpdatesState},
+    {"lan:status", mainRole | panelRole, Route::LanStatus},
+    {"capture:start", mainRole | panelRole, Route::Action, HostAction::Capture},
     {"theme:initial", pageRoles, Route::Store},
     {"theme:state", pageRoles, Route::Store},
     {"settings:get", mainRole | panelRole | workspaces, Route::Store},
@@ -242,6 +261,7 @@ constexpr Policy policies[] = {
         Role(IpcRole::Overlay) | Role(IpcRole::Editor), Route::Store},
     {"content:remove", mainRole, Route::Store},
     {"content:toggle-pin", mainRole | clipboardRole, Route::Store},
+    {"search:query", mainRole | panelRole, Route::Store},
     {"capture:windows", 0, Route::CaptureWindows},
     {"ocr:languages", 0, Route::OcrLanguages},
     {"apps:list", mainRole | panelRole, Route::Services},
@@ -420,6 +440,14 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
     const auto& channel = request.Find("channel");
     const auto& args = request.Find("args");
     if (request.Find("type").Is("send") && channel.kind == JsonKind::String && args.kind == JsonKind::Array) {
+        const bool canControlWindow = caller == IpcRole::Host ||
+            (static_cast<unsigned>(caller) <= static_cast<unsigned>(IpcRole::Export) && (windowControls & Role(caller)));
+        if (canControlWindow && channel.text == "window:start-drag") {
+            Perform(HostAction::StartDrag, caller);
+        } else if (canControlWindow && channel.text == "window:resize-start" &&
+            !args.children.empty() && args.children[0].kind == JsonKind::String) {
+            backends_.webView->StartResize(caller, args.children[0].text);
+        }
         return {};
     }
     const bool validId = id.kind == JsonKind::String || id.kind == JsonKind::Number;
@@ -464,7 +492,54 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
         case Route::Services: result = backends_.services->Request(channel.text, args.raw); break;
         case Route::CaptureWindows: result = CaptureWindows(); break;
         case Route::OcrLanguages: result = OcrLanguages(); break;
-        case Route::WindowState: result = RpcResult::Success("{\"focused\":true,\"maximized\":false}"); break;
+        case Route::WindowState: {
+            const auto maxed = Perform(HostAction::IsMaximized, caller);
+            const bool isMax = maxed.errorCode.empty() && maxed.json == "true";
+            result = RpcResult::Success(std::string("{\"focused\":true,\"maximized\":") + Bool(isMax) + '}');
+            break;
+        }
+        case Route::WorkspaceOpen: {
+            const std::string target = (!args.children.empty() && args.children[0].kind == JsonKind::String)
+                ? args.children[0].text : std::string{};
+            if (target == "calendar") result = Perform(HostAction::OpenCalendar, caller);
+            else if (target == "markdown") result = Perform(HostAction::OpenMarkdown, caller);
+            else result = RpcResult::Success("{\"ok\":false,\"error\":\"不支持的工作区窗口\"}");
+            break;
+        }
+        case Route::ExecutionsList:
+            result = RpcResult::Success("[]");
+            break;
+        case Route::ExecutionsRetry:
+            result = RpcResult::Success("{\"ok\":false,\"error\":\"纯原生版暂未启用任务轨迹重试\"}");
+            break;
+        case Route::Shortcuts: {
+            auto entry = [](bool ok, DWORD err) {
+                if (ok) return std::string("{\"ok\":true}");
+                return std::string("{\"ok\":false,\"error\":\"快捷键已被其他软件占用 (") + std::to_string(err) + ")\"}";
+            };
+            const std::string json = std::string("{\"globalEnabled\":true,\"bindings\":{\"capture\":\"Alt+C\",\"clipboard\":\"Alt+V\",\"quickPanel\":\"Alt+F1\"},\"status\":{\"capture\":") +
+                entry(hotkeys_[0], hotkeyErrors_[0]) + ",\"clipboard\":" + entry(hotkeys_[1], hotkeyErrors_[1]) +
+                ",\"quickPanel\":" + entry(hotkeys_[2], hotkeyErrors_[2]) +
+                "},\"startupCheck\":{\"ok\":" + Bool(hotkeys_[0] && hotkeys_[1] && hotkeys_[2]) + ",\"conflicts\":[]}}";
+            result = RpcResult::Success(json);
+            break;
+        }
+        case Route::UpdatesState:
+            result = RpcResult::Success("{\"status\":\"idle\",\"supported\":false,\"message\":\"纯原生预览版暂未接入自动更新\"}");
+            break;
+        case Route::LanStatus:
+            result = RpcResult::Success("{\"running\":false,\"supported\":false}");
+            break;
+        case Route::OpenDataDir:
+            ShellExecuteW(nullptr, L"open", config_.userDataDir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            result = RpcResult::Success("{\"ok\":true}");
+            break;
+        case Route::OpenFontLicense: {
+            const auto licensePath = config_.appRootDir + L"\\assets\\MiSans-LICENSE.pdf";
+            ShellExecuteW(nullptr, L"open", licensePath.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            result = RpcResult::Success("{\"ok\":true}");
+            break;
+        }
         }
         if (result.errorCode.empty()) JsonParser(result.json).Parse();
         return Reply(replyId, result);

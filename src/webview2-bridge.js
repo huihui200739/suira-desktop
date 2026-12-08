@@ -655,6 +655,23 @@
       subscribe('window:state', updateWindowState);
       invoke('window:state').then(updateWindowState).catch(() => {});
     }
+    const nonDragSelector = 'button, a, input, select, textarea, [role="button"], .window-actions, .sidebar-toggle, .titlebar-center, .tool-top-actions, .suira-resize';
+    const isTitlebarDragTarget = (target) => {
+      if (!target || typeof target.closest !== 'function') return false;
+      const bar = target.closest('.titlebar');
+      if (!bar) return false;
+      return !target.closest(nonDragSelector);
+    };
+    document.addEventListener('mousedown', (event) => {
+      if (event.button !== 0 || event.detail !== 1) return;
+      if (!isTitlebarDragTarget(event.target)) return;
+      send('window:start-drag');
+    }, true);
+    document.addEventListener('dblclick', (event) => {
+      if (event.button !== 0) return;
+      if (!isTitlebarDragTarget(event.target)) return;
+      invoke('window:maximize').catch(() => {});
+    }, true);
     const searchParams = new URLSearchParams(window.location?.search);
     const isFullEditor = page === 'overlay.html' && searchParams.get('mode') === 'image-editor' && searchParams.get('compact') !== '1';
     if (!isFullEditor && !['index.html', 'notes.html', 'ocr-window.html'].includes(page)) return;

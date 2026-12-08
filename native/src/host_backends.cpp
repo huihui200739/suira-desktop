@@ -243,6 +243,13 @@ public:
             if (!pinned) return RpcResult::Success("null");
             return RpcResult::Success(*pinned ? "{\"pinned\":true}" : "{\"pinned\":false}");
         }
+        if (channel == "search:query") {
+            std::string query;
+            if (!args.empty()) {
+                if (auto q = UnquoteJsonString(args[0])) query = std::move(*q);
+            }
+            return RpcResult::Success(store_.listItemsJson("", query, 120));
+        }
         return RpcResult::Error("IPC_FORBIDDEN", "不支持的存储操作");
     }
 
@@ -352,7 +359,11 @@ public:
     RpcResult Perform(HostAction action, IpcRole caller) override {
         switch (action) {
         case HostAction::Show:
-            return OpenOrFocusWindow("main", L"随序 SUIRA", L"/src/index.html", false, false, WindowBackdrop::Mica, 1180, 760);
+            return OpenOrFocusWindow("main", L"随序 SUIRA", L"/src/index.html", false, true, false, WindowBackdrop::Mica, 1180, 760);
+        case HostAction::OpenCalendar:
+            return OpenOrFocusWindow("calendar", L"随序 日历", L"/src/index.html?tool=calendar", false, true, false, WindowBackdrop::Mica, 1120, 740);
+        case HostAction::OpenMarkdown:
+            return OpenOrFocusWindow("markdown", L"随序 Markdown", L"/src/index.html?tool=markdown", false, true, false, WindowBackdrop::Mica, 1180, 760);
         case HostAction::Panel:
             return ToggleNativeQuickPanel();
         case HostAction::Clipboard:
@@ -374,9 +385,24 @@ public:
             return ControlWindow(WindowIdForRole(caller), HostAction::Minimize);
         case HostAction::Maximize:
             return ControlWindow(WindowIdForRole(caller), HostAction::Maximize);
+        case HostAction::StartDrag:
+            if (webView_) webView_->startWindowDrag(WindowIdForRole(caller));
+            return RpcResult::Success("{\"ok\":true}");
+        case HostAction::ResetBounds: {
+            const bool ok = webView_ && webView_->resetWindowBounds(WindowIdForRole(caller), 1180, 760);
+            return RpcResult::Success(ok ? "{\"ok\":true}" : "{\"ok\":false}");
+        }
+        case HostAction::IsMaximized: {
+            const bool maxed = webView_ && webView_->isWindowMaximized(WindowIdForRole(caller));
+            return RpcResult::Success(maxed ? "true" : "false");
+        }
         default:
             return RpcResult::Success("{\"ok\":true}");
         }
+    }
+
+    void StartResize(IpcRole caller, std::string_view edge) override {
+        if (webView_) webView_->startWindowResize(WindowIdForRole(caller), edge);
     }
 
 private:
@@ -625,7 +651,7 @@ private:
     }
 
     RpcResult OpenOrFocusWindow(std::string id, std::wstring title, std::wstring entryPath,
-        bool frameless, bool alwaysOnTop, WindowBackdrop backdrop, int width, int height) {
+        bool frameless, bool customTitlebar, bool alwaysOnTop, WindowBackdrop backdrop, int width, int height) {
         EnsureHost();
         if (const auto existing = webView_->window(id)) {
             ShowWindow(existing->hwnd, IsIconic(existing->hwnd) ? SW_RESTORE : SW_SHOW);
@@ -637,10 +663,12 @@ private:
         spec.title = std::move(title);
         spec.entryPath = std::move(entryPath);
         spec.frameless = frameless;
-        spec.skipTaskbar = frameless;
+        spec.customTitlebar = customTitlebar;
+        spec.skipTaskbar = frameless && !customTitlebar;
         spec.alwaysOnTop = alwaysOnTop;
         spec.backdrop = backdrop;
         spec.transparent = frameless;
+        spec.iconPath = std::filesystem::path(config_.appRootDir) / L"assets/icon.ico";
         const int screenW = GetSystemMetrics(SM_CXSCREEN);
         const int screenH = GetSystemMetrics(SM_CYSCREEN);
         const int left = std::max(0, (screenW - width) / 2);

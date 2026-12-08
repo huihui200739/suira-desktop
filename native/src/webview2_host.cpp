@@ -2,6 +2,7 @@
 #include "suira_webview2_abi.h"
 
 #include <dwmapi.h>
+#include <windowsx.h>
 #include <wrl/client.h>
 
 #include <algorithm>
@@ -192,15 +193,35 @@ HRESULT readBridge(const fs::path& root, std::wstring& bridge) {
     return bridge.empty() ? HRESULT_FROM_WIN32(ERROR_INVALID_DATA) : S_OK;
 }
 
+bool isSystemDarkMode() {
+    DWORD light = 1;
+    DWORD bytes = sizeof(light);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &bytes) != ERROR_SUCCESS) return false;
+    return light == 0;
+}
+
+int dpiMetric(HWND hwnd, int index) {
+    const UINT dpi = GetDpiForWindow(hwnd);
+    if (dpi) return GetSystemMetricsForDpi(index, dpi);
+    return GetSystemMetrics(index);
+}
+
 void applyMaterial(HWND hwnd, const WindowSpec& spec) {
     const auto corners = spec.roundedCorners ? DWMWCP_ROUND : DWMWCP_DONOTROUND;
     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
+    const BOOL darkMode = isSystemDarkMode() ? TRUE : FALSE;
+    constexpr DWORD kImmersiveDarkMode = 20;
+    DwmSetWindowAttribute(hwnd, kImmersiveDarkMode, &darkMode, sizeof(darkMode));
     if (spec.backdrop != WindowBackdrop::None) {
         const auto backdrop = spec.backdrop == WindowBackdrop::Mica ? DWMSBT_MAINWINDOW : DWMSBT_TRANSIENTWINDOW;
         DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
     }
     if (spec.transparent || spec.backdrop != WindowBackdrop::None) {
         const MARGINS margins{-1, -1, -1, -1};
+        DwmExtendFrameIntoClientArea(hwnd, &margins);
+    } else if (spec.customTitlebar) {
+        const MARGINS margins{0, 0, 1, 0};
         DwmExtendFrameIntoClientArea(hwnd, &margins);
     }
 }
@@ -215,11 +236,24 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         WindowSpec spec;
         std::wstring bridge;
         HWND hwnd = nullptr;
+        HICON iconBig = nullptr;
+        HICON iconSmall = nullptr;
         bool attaching = false;
         bool ready = false;
         UINT32 browserProcessId = 0;
         ComPtr<ICoreWebView2Controller> controller;
         ComPtr<ICoreWebView2> web;
+
+        void releaseIcons() noexcept {
+            if (iconBig) {
+                DestroyIcon(iconBig);
+                iconBig = nullptr;
+            }
+            if (iconSmall) {
+                DestroyIcon(iconSmall);
+                iconSmall = nullptr;
+            }
+        }
 
         HRESULT resize() const {
             RECT client{};
@@ -244,11 +278,59 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         const auto window = reinterpret_cast<Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         if (!window) return DefWindowProcW(hwnd, msg, wp, lp);
         switch (msg) {
+        case WM_NCCALCSIZE:
+            if (window->spec.customTitlebar && wp == TRUE && lp) {
+                auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lp);
+                const LONG originalTop = params->rgrc[0].top;
+                const LRESULT result = DefWindowProcW(hwnd, msg, wp, lp);
+                if (IsZoomed(hwnd)) {
+                    const int frameY = dpiMetric(hwnd, SM_CYSIZEFRAME) + dpiMetric(hwnd, SM_CXPADDEDBORDER);
+                    params->rgrc[0].top = originalTop + frameY;
+                } else {
+                    params->rgrc[0].top = originalTop;
+                }
+                return result;
+            }
+            break;
+        case WM_NCACTIVATE:
+            if (window->spec.customTitlebar) {
+                return DefWindowProcW(hwnd, msg, wp, static_cast<LPARAM>(-1));
+            }
+            break;
+        case WM_NCHITTEST:
+            if (window->spec.customTitlebar && !IsZoomed(hwnd)) {
+                const LRESULT hit = DefWindowProcW(hwnd, msg, wp, lp);
+                if (hit != HTCLIENT) return hit;
+                RECT rect{};
+                if (GetWindowRect(hwnd, &rect)) {
+                    const int x = GET_X_LPARAM(lp);
+                    const int y = GET_Y_LPARAM(lp);
+                    const int border = (std::max)(6, dpiMetric(hwnd, SM_CYSIZEFRAME) + dpiMetric(hwnd, SM_CXPADDEDBORDER));
+                    if (y >= rect.top && y < rect.top + border) {
+                        if (x < rect.left + border * 2) return HTTOPLEFT;
+                        if (x >= rect.right - border * 2) return HTTOPRIGHT;
+                        return HTTOP;
+                    }
+                }
+                return HTCLIENT;
+            }
+            break;
+        case WM_GETMINMAXINFO:
+            if (window->spec.customTitlebar && lp) {
+                auto* info = reinterpret_cast<MINMAXINFO*>(lp);
+                const UINT dpi = GetDpiForWindow(hwnd);
+                const int scale = dpi ? static_cast<int>(dpi) : 96;
+                info->ptMinTrackSize.x = MulDiv(720, scale, 96);
+                info->ptMinTrackSize.y = MulDiv(500, scale, 96);
+                return 0;
+            }
+            break;
         case WM_CLOSE:
             if (auto state = window->owner.lock()) state->close(window->spec.id);
             return 0;
         case WM_NCDESTROY:
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            window->releaseIcons();
             if (window->hwnd == hwnd) {
                 window->hwnd = nullptr;
                 if (auto state = window->owner.lock()) state->close(window->spec.id);
@@ -298,7 +380,21 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
             bounds.left, bounds.top, spec.bounds ? bounds.right - bounds.left : 960,
             spec.bounds ? bounds.bottom - bounds.top : 640, nullptr, nullptr, module, window.get());
         if (!window->hwnd) return HRESULT_FROM_WIN32(GetLastError());
+        const fs::path iconFile = !spec.iconPath.empty() ? spec.iconPath : (options.appRoot / L"assets/icon.ico");
+        std::error_code iconErr;
+        if (fs::is_regular_file(iconFile, iconErr)) {
+            window->iconBig = static_cast<HICON>(LoadImageW(nullptr, iconFile.c_str(), IMAGE_ICON,
+                dpiMetric(window->hwnd, SM_CXICON), dpiMetric(window->hwnd, SM_CYICON), LR_LOADFROMFILE));
+            window->iconSmall = static_cast<HICON>(LoadImageW(nullptr, iconFile.c_str(), IMAGE_ICON,
+                dpiMetric(window->hwnd, SM_CXSMICON), dpiMetric(window->hwnd, SM_CYSMICON), LR_LOADFROMFILE));
+            if (window->iconBig) SendMessageW(window->hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(window->iconBig));
+            if (window->iconSmall) SendMessageW(window->hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(window->iconSmall));
+        }
         applyMaterial(window->hwnd, spec);
+        if (spec.customTitlebar) {
+            SetWindowPos(window->hwnd, nullptr, 0, 0, 0, 0,
+                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
         return S_OK;
     }
 
@@ -318,6 +414,7 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             DestroyWindow(hwnd);
         }
+        window->releaseIcons();
         releaseIfIdle();
         return true;
     }
@@ -561,6 +658,56 @@ HRESULT WebView2Host::postMessageJson(std::string_view id, std::string_view json
 }
 
 bool WebView2Host::closeWindow(std::string_view id) { return state_->close(id); }
+
+void WebView2Host::startWindowDrag(std::string_view id) {
+    const auto found = state_->windows.find(id);
+    if (found == state_->windows.end() || !found->second->hwnd) return;
+    ReleaseCapture();
+    SendMessageW(found->second->hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+}
+
+void WebView2Host::startWindowResize(std::string_view id, std::string_view edge) {
+    const auto found = state_->windows.find(id);
+    if (found == state_->windows.end() || !found->second->hwnd || IsZoomed(found->second->hwnd)) return;
+    WPARAM hit = 0;
+    if (edge == "n") hit = HTTOP;
+    else if (edge == "s") hit = HTBOTTOM;
+    else if (edge == "e") hit = HTRIGHT;
+    else if (edge == "w") hit = HTLEFT;
+    else if (edge == "ne") hit = HTTOPRIGHT;
+    else if (edge == "nw") hit = HTTOPLEFT;
+    else if (edge == "se") hit = HTBOTTOMRIGHT;
+    else if (edge == "sw") hit = HTBOTTOMLEFT;
+    if (!hit) return;
+    ReleaseCapture();
+    SendMessageW(found->second->hwnd, WM_NCLBUTTONDOWN, hit, 0);
+}
+
+bool WebView2Host::isWindowMaximized(std::string_view id) const {
+    const auto found = state_->windows.find(id);
+    if (found == state_->windows.end() || !found->second->hwnd) return false;
+    return IsZoomed(found->second->hwnd) != FALSE;
+}
+
+bool WebView2Host::resetWindowBounds(std::string_view id, int width, int height) {
+    const auto found = state_->windows.find(id);
+    if (found == state_->windows.end() || !found->second->hwnd) return false;
+    const HWND hwnd = found->second->hwnd;
+    if (IsZoomed(hwnd) || IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    RECT work{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (const HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST); mon && GetMonitorInfoW(mon, &monitor)) {
+        work = monitor.rcWork;
+    }
+    const int availW = (std::max)(720, static_cast<int>(work.right - work.left));
+    const int availH = (std::max)(500, static_cast<int>(work.bottom - work.top));
+    const int clampedW = (std::min)(width, availW);
+    const int clampedH = (std::min)(height, availH);
+    const int left = work.left + (std::max)(0, (availW - clampedW) / 2);
+    const int top = work.top + (std::max)(0, (availH - clampedH) / 2);
+    return SetWindowPos(hwnd, nullptr, left, top, clampedW, clampedH, SWP_NOZORDER | SWP_NOACTIVATE) != FALSE;
+}
 
 void WebView2Host::destroyAll() {
     auto state = state_;
