@@ -139,6 +139,12 @@
               <label class="setting-row"><span><b>复制后返回粘贴</b><small>仅在明确操作时尝试粘贴</small></span><span class="suira-switch"><input type="checkbox" id="setting-paste"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
               <label class="setting-row"><span><b>加密本地内容</b><small>正文用当前用户密钥保护，换用户无法读取</small></span><span class="suira-switch"><input type="checkbox" id="setting-encrypt"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
             </section>
+            <section class="setting-card" id="startup-settings" data-category="general">
+              <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7.05 6.05a7 7 0 1 0 9.9 0"/></svg></span><b>启动与驻留</b></span></div>
+              <label class="setting-row"><span><b>开机自动启动</b><small>登录系统后自动启动随序，随时响应截图与快捷键</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>开机静默驻留托盘</b><small>开机自启时不弹出主工作台窗口，静默驻留系统托盘</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch-silent" checked><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <p id="auto-launch-status" role="status" class="selection-settings-copy" hidden></p>
+            </section>
             <section class="setting-card">
               <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 5v14M5 12h14"/></svg></span><b>外观与面板材质</b></span><details class="setting-help-inline"><summary title="查看外观同步说明" aria-label="查看外观同步说明">?</summary><p class="selection-settings-copy">所有主题预设、明暗模式与材质调整实时同步到随手面板、浮引岛、剪贴板条与主工作台。</p></details></div>
               <div class="appearance-studio">

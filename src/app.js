@@ -1071,6 +1071,28 @@ function renderTrail() {
 
 /* ---------- settings ---------- */
 
+function syncAutoLaunchUi(settings) {
+  const autoInput = $('#setting-auto-launch');
+  const silentInput = $('#setting-auto-launch-silent');
+  const statusEl = $('#auto-launch-status');
+  if (!autoInput || !silentInput) return;
+  const info = settings?.autoLaunchStatus || {};
+  const supported = info.supported !== false;
+  const enabled = Boolean(settings?.launchAtLogin);
+  const silent = settings?.launchAtLoginSilent !== false;
+  autoInput.checked = enabled;
+  autoInput.disabled = !supported;
+  silentInput.checked = silent;
+  silentInput.disabled = !supported || !enabled;
+  if (statusEl) {
+    let notice = '';
+    if (!supported) notice = '当前系统暂不支持应用内配置开机自启。';
+    else if (enabled && info.disabledBySystem) notice = '已在 Windows 任务管理器「启动应用」中被禁用，请到任务管理器重新启用随序。';
+    statusEl.textContent = notice;
+    statusEl.hidden = !notice;
+  }
+}
+
 async function refreshSettings() {
   const info = await window.suira.app.info();
   $('#app-version').textContent = `版本 ${info?.version || '—'}`;
@@ -1100,6 +1122,7 @@ async function refreshSettings() {
   syncLivePreview(settings.panelCompact===true);
   $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;$('#setting-selection-exclusions').value=(settings.selectionExcludedApps||[]).join('\n');
   $('#setting-global-shortcuts').checked=settings.globalShortcutsEnabled===true;
+  syncAutoLaunchUi(settings);
   if($('#setting-alt-hold-peek'))$('#setting-alt-hold-peek').checked=settings.altHoldPeek!==false;
   if($('#setting-snippet-expander'))$('#setting-snippet-expander').checked=settings.snippetExpanderEnabled===true;
   applyTranslateSettings(settings);
@@ -1121,6 +1144,10 @@ function bindSettings() {
   });
   window.suira.settings.onChanged?.((updated) => {
     if (!updated) return;
+    if (typeof updated.launchAtLogin === 'boolean' || typeof updated.launchAtLoginSilent === 'boolean' || updated.autoLaunchStatus) {
+      state.settings = { ...(state.settings || {}), ...updated };
+      syncAutoLaunchUi(state.settings);
+    }
     if (typeof updated.panelCompact === 'boolean') {
       if ($('#setting-panel-compact')) $('#setting-panel-compact').checked = updated.panelCompact;
       const tag = $('#preview-mode-tag');
@@ -1138,6 +1165,46 @@ function bindSettings() {
   $('#setting-langs').addEventListener('change', (event) => window.suira.settings.update({ ocrLangs: event.target.value }));
   // 换肤走 nativeTheme：主进程改一次，所有窗口的 prefers-color-scheme 同时生效
   $('#setting-theme').addEventListener('change', (event) => window.suira.settings.update({ theme: event.target.value, themeChosen: true }));
+  $('#setting-auto-launch')?.addEventListener('change', async (event) => {
+    const input = event.target;
+    const enabled = input.checked;
+    input.disabled = true;
+    try {
+      const result = await window.suira.settings.update({ launchAtLogin: enabled });
+      if (!result?.ok) throw new Error(result?.error || '配置开机自启失败');
+      state.settings = result.settings;
+      syncAutoLaunchUi(result.settings);
+      if (enabled && result.settings?.autoLaunchStatus?.disabledBySystem) {
+        showGlobalToast('已写入开机自启，但系统任务管理器当前已禁用该启动项', 'warn');
+      } else {
+        showGlobalToast(enabled ? '已开启开机自动启动' : '已关闭开机自动启动', 'success');
+      }
+    } catch (error) {
+      input.checked = !enabled;
+      syncAutoLaunchUi({ ...(state.settings || {}), launchAtLogin: !enabled });
+      showGlobalToast(error.message || '配置开机自启失败', 'error');
+    } finally {
+      if (state.settings?.autoLaunchStatus?.supported !== false) input.disabled = false;
+    }
+  });
+  $('#setting-auto-launch-silent')?.addEventListener('change', async (event) => {
+    const input = event.target;
+    const silent = input.checked;
+    input.disabled = true;
+    try {
+      const result = await window.suira.settings.update({ launchAtLoginSilent: silent });
+      if (!result?.ok) throw new Error(result?.error || '保存静默启动设置失败');
+      state.settings = result.settings;
+      syncAutoLaunchUi(result.settings);
+      showGlobalToast(silent ? '开机自启将静默驻留系统托盘' : '开机自启时将显示主工作台窗口', 'success');
+    } catch (error) {
+      input.checked = !silent;
+      syncAutoLaunchUi({ ...(state.settings || {}), launchAtLoginSilent: !silent });
+      showGlobalToast(error.message || '保存静默启动设置失败', 'error');
+    } finally {
+      syncAutoLaunchUi(state.settings || {});
+    }
+  });
   $('#setting-alt-hold-peek')?.addEventListener('change', async event => {
     const result = await window.suira.settings.update({ altHoldPeek: event.target.checked });
     if (!result?.ok) { event.target.checked = !event.target.checked; showGlobalToast(result?.error || '设置失败', 'error'); }

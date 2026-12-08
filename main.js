@@ -144,7 +144,9 @@ const { contains, receiverBounds, receiverDisplay, edgeWindowShape, IslandPointe
 // 核心框架：剪贴板捕获（文件引用/去重比较）的纯模型，便于单元测试
 const clipboardCapture = require('./lib/clipboard-capture');
 const { createClipboardHistory } = require('./lib/clipboard-history');
+const { createAutoLaunchController } = require('./lib/auto-launch');
 const { execFile } = require('node:child_process');
+const autoLaunch = createAutoLaunchController({ app, appRoot: __dirname });
 
 const APP_NAME = '随序 SUIRA';
 const APP_ID = 'com.suira.desktop';
@@ -351,7 +353,12 @@ function decryptSecret(envelope, aad = TRANSLATE_KEY_AAD) {
 function publicSettings() {
   const settings = store ? store.getSettings() : {};
   const { translateApiKeyEnc, voiceApiKeyEnc, ...rest } = settings;
-  return { ...rest, translateApiKeySet: Boolean(translateApiKeyEnc), ...voiceSettingsSummary(settings) };
+  return {
+    ...rest,
+    translateApiKeySet: Boolean(translateApiKeyEnc),
+    ...voiceSettingsSummary(settings),
+    autoLaunchStatus: autoLaunch.status({ silent: settings.launchAtLoginSilent !== false })
+  };
 }
 
 /** 当前生效的翻译配置（含解密后的密钥）。 */
@@ -5730,8 +5737,29 @@ function registerIpc() {
         voiceKeyTouched = true;
       }
     }
-    const recordedClipboard = store.getSettings().recordClipboard;
+    const currentSettings = store.getSettings();
+    const autoLaunchTouched = Object.hasOwn(incoming, 'launchAtLogin') || Object.hasOwn(incoming, 'launchAtLoginSilent');
+    if (autoLaunchTouched) {
+      if (Object.hasOwn(incoming, 'launchAtLogin') && typeof incoming.launchAtLogin !== 'boolean') {
+        return { ok: false, error: '开机自启参数无效' };
+      }
+      if (Object.hasOwn(incoming, 'launchAtLoginSilent') && typeof incoming.launchAtLoginSilent !== 'boolean') {
+        return { ok: false, error: '静默启动参数无效' };
+      }
+      const nextEnabled = Object.hasOwn(incoming, 'launchAtLogin')
+        ? incoming.launchAtLogin
+        : Boolean(currentSettings.launchAtLogin);
+      const nextSilent = Object.hasOwn(incoming, 'launchAtLoginSilent')
+        ? incoming.launchAtLoginSilent
+        : currentSettings.launchAtLoginSilent !== false;
+      if (Object.hasOwn(incoming, 'launchAtLogin') || nextEnabled) {
+        const applied = autoLaunch.apply({ enabled: nextEnabled, silent: nextSilent });
+        if (!applied.ok) return { ok: false, error: applied.error };
+      }
+    }
+    const recordedClipboard = currentSettings.recordClipboard;
     const settings = await store.updateSettings(incoming);
+    if (autoLaunchTouched) refreshTrayMenu();
     if (settings.recordClipboard !== recordedClipboard) {
       try { await clipboardHistory.start(); }
       catch (error) {
@@ -5823,6 +5851,32 @@ function buildTrayMenu() {
     { label: '内容库', click: () => showMain('library') },
     { label: '处理轨迹', click: () => showMain('trail') },
     { label: '设置', click: () => showMain('settings') },
+    {
+      label: '开机自动启动',
+      type: 'checkbox',
+      checked: Boolean(store?.getSettings()?.launchAtLogin),
+      enabled: autoLaunch.supported,
+      click: async (menuItem) => {
+        if (!store) return;
+        const want = Boolean(menuItem.checked);
+        const silent = store.getSettings().launchAtLoginSilent !== false;
+        const applied = autoLaunch.apply({ enabled: want, silent });
+        if (!applied.ok) {
+          refreshTrayMenu();
+          toastToUser(applied.error || '配置开机自启失败', 'error');
+          return;
+        }
+        await store.updateSettings({ launchAtLogin: want });
+        const safe = publicSettings();
+        broadcast('settings:changed', safe);
+        refreshTrayMenu();
+        if (want && applied.disabledBySystem) {
+          toastToUser('已写入开机自启，但系统任务管理器当前已禁用该启动项', 'warn');
+        } else {
+          toastToUser(want ? '已开启开机自动启动' : '已关闭开机自动启动', 'success');
+        }
+      }
+    },
     { type: 'separator' },
     { label: '退出随序', click: () => { isQuitting = true; app.quit(); } }
   ]);
@@ -6046,8 +6100,12 @@ async function initialize() {
   });
   registerIpc();
   windowIpc.assertCoverage();
-  if (!process.argv.includes('--background')) createMainWindow();
+  const startHidden = process.argv.includes('--background') || autoLaunch.openedHiddenAtLogin();
+  if (!startHidden) createMainWindow();
   createTray();
+  if (!process.argv.includes('--diag') && store.getSettings().launchAtLogin === true) {
+    autoLaunch.sync({ enabled: true, silent: store.getSettings().launchAtLoginSilent !== false });
+  }
   let calendarReminderTimer = null;
   const notifiedCalendarIds = new Set();
   const checkCalendarReminders = () => {
