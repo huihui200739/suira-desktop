@@ -116,6 +116,15 @@
     .status-box.err { border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.1); color: #fecaca; }
 
     .checkout-actions { display: grid; gap: 10px; }
+    .qr-panel {
+      display: none; margin: 14px 0; padding: 16px; border-radius: 14px;
+      background: #ffffff; color: #0f172a; text-align: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+    }
+    .qr-panel.show { display: block; }
+    .qr-panel img { width: 196px; height: 196px; display: block; margin: 0 auto 8px; }
+    .qr-panel .qr-tip { font-size: 13px; font-weight: 600; color: #1677ff; }
+    .qr-panel .qr-sub { font-size: 12px; color: #475569; margin-top: 2px; }
     .meta-mini { font-size: 12px; color: var(--muted); margin-top: 12px; word-break: break-all; }
 
     .section-title { margin: 28px 0 14px; font-size: 20px; }
@@ -210,6 +219,12 @@
           正在连接服务端查询你的 Pro 买断权益…
         </div>
 
+        <div class="qr-panel" id="qr-panel">
+          <img id="qr-img" alt="支付宝即刻收付款二维码">
+          <div class="qr-tip">打开手机支付宝扫一扫 · 立即完成 ¥1.00 买断</div>
+          <div class="qr-sub">付完后点击下方「我已完成支付，重新校验权益」即时生效</div>
+        </div>
+
         <div class="checkout-actions">
           <button type="button" class="btn btn-alipay" id="btn-buy">立即通过支付宝 AI 付购买（¥1.00）</button>
           <button type="button" class="btn btn-ghost" id="btn-refresh">我已完成支付，重新校验权益</button>
@@ -258,20 +273,39 @@
     </footer>
   </div>
 
+  <script src="/qrcode.min.js"></script>
   <script>
     (function () {
       const STORAGE_KEY = 'suira_vibe_buyer_id';
       const buyerInput = document.getElementById('buyer-id');
       const copyBtn = document.getElementById('copy-buyer-id');
       const statusBox = document.getElementById('status-box');
+      const qrPanel = document.getElementById('qr-panel');
+      const qrImg = document.getElementById('qr-img');
       const buyBtn = document.getElementById('btn-buy');
       const refreshBtn = document.getElementById('btn-refresh');
       const productDot = document.getElementById('product-dot');
       const productPillText = document.getElementById('product-pill-text');
+      const priceDisplay = document.getElementById('price-display');
       const metaMini = document.getElementById('meta-mini');
 
+      let latestQrCode = '';
       let latestPurchaseUrl = '';
       let productEnabled = true;
+
+      async function renderQr(text) {
+        if (!text || !window.SuiraQR || typeof window.SuiraQR.toDataURL !== 'function') {
+          qrPanel.classList.remove('show');
+          return;
+        }
+        try {
+          const dataUrl = await window.SuiraQR.toDataURL(text, { width: 220, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } });
+          qrImg.src = dataUrl;
+          qrPanel.classList.add('show');
+        } catch {
+          qrPanel.classList.remove('show');
+        }
+      }
 
       function generateBuyerId() {
         const rand = (window.crypto && crypto.randomUUID)
@@ -313,6 +347,10 @@
             productEnabled = true;
             productDot.className = 'dot ok';
             productPillText.textContent = '支付宝即刻收 · 销售中 (ENABLED)';
+            const opt = data.product && Array.isArray(data.product.charging_options) ? data.product.charging_options[0] : null;
+            if (opt && opt.price) {
+              priceDisplay.innerHTML = '¥' + opt.price + '<small>' + (opt.display_name || '一次性') + '</small>';
+            }
           } else {
             productEnabled = false;
             productDot.className = 'dot warn';
@@ -358,7 +396,9 @@
           }
 
           if (data.allowed) {
+            latestQrCode = '';
             latestPurchaseUrl = '';
+            qrPanel.classList.remove('show');
             buyBtn.textContent = '已拥有随序 Pro 永久授权';
             buyBtn.disabled = true;
             setStatus('ok', '<strong>✓ 随序 Pro 永久买断已生效！</strong><br>当前用户 ID <code>' + buyerId + '</code> 已通过支付宝服务端实时验真（<code>ALLOW</code>）。复制此 ID 填回随序桌面端即可同步 Pro 状态。');
@@ -366,22 +406,36 @@
           }
 
           if (data.denied) {
+            latestQrCode = '';
             latestPurchaseUrl = '';
+            qrPanel.classList.remove('show');
             setStatus('err', '当前账号暂不允许购买或访问该商品（decision = DENY）。');
             return;
           }
 
           if (data.purchaseRequired) {
+            latestQrCode = data.purchaseQrCode || '';
             latestPurchaseUrl = data.purchaseUrl || '';
-            buyBtn.textContent = '立即通过支付宝 AI 付购买（¥1.00）';
-            buyBtn.disabled = !productEnabled && !latestPurchaseUrl;
-            if (latestPurchaseUrl) {
+            const primaryTarget = latestQrCode || latestPurchaseUrl;
+            buyBtn.textContent = /Android|iPhone|iPad/i.test(navigator.userAgent) && latestPurchaseUrl
+              ? '唤起支付宝 App 购买（¥1.00）'
+              : '在新窗口打开支付宝收银台（¥1.00）';
+            buyBtn.disabled = !productEnabled && !primaryTarget;
+            if (latestQrCode) {
+              await renderQr(latestQrCode);
+              setStatus('warn', '当前用户 ID 尚未购买随序 Pro（<code>PURCHASE_REQUIRED</code>）。请直接用手机支付宝扫描下方二维码，或点击蓝色按钮前往收银台付款。');
+              if (openAfterConsult) {
+                window.open(/Android|iPhone|iPad/i.test(navigator.userAgent) && latestPurchaseUrl ? latestPurchaseUrl : latestQrCode, '_blank', 'noopener');
+              }
+            } else if (latestPurchaseUrl) {
+              qrPanel.classList.remove('show');
               setStatus('warn', '当前用户 ID 尚未购买随序 Pro（<code>PURCHASE_REQUIRED</code>）。点击下方蓝色按钮前往支付宝托管收银台完成支付，付完后点「我已完成支付，重新校验权益」。');
               if (openAfterConsult) {
                 window.open(latestPurchaseUrl, '_blank', 'noopener');
               }
             } else {
-              setStatus('warn', '当前未购买随序 Pro，但接口未返回托管购买链接。请检查即刻收小程序商品是否已上架并完成审核。');
+              qrPanel.classList.remove('show');
+              setStatus('warn', '当前未购买随序 Pro，但接口未返回托管购买链接。请检查即刻收小程序商品状态。');
             }
             return;
           }
@@ -404,8 +458,10 @@
       });
 
       buyBtn.addEventListener('click', () => {
-        if (latestPurchaseUrl) {
-          window.open(latestPurchaseUrl, '_blank', 'noopener');
+        const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        const target = (isMobile && latestPurchaseUrl) ? latestPurchaseUrl : (latestQrCode || latestPurchaseUrl);
+        if (target) {
+          window.open(target, '_blank', 'noopener');
         } else {
           checkEntitlement(true);
         }
@@ -413,6 +469,7 @@
 
       refreshBtn.addEventListener('click', () => checkEntitlement(false));
       buyerInput.addEventListener('change', () => {
+        latestQrCode = '';
         latestPurchaseUrl = '';
         checkEntitlement(false);
       });

@@ -27,13 +27,15 @@ module.exports = async function handler(req, res) {
       : '';
 
     const consult = await consultPurchase({ externalBuyerId, callbackUrl });
+    let purchaseQrCode = consult.purchaseQrCode;
     let purchaseUrl = consult.purchaseUrl;
     let outRequestNo = '';
 
     // 如果 purchase.consult 返回 PURCHASE_REQUIRED 但未直接附带购买链接，自动调用 purchase.create 兜底
-    if (consult.purchaseRequired && !purchaseUrl && wantLink) {
+    if (consult.purchaseRequired && !purchaseQrCode && !purchaseUrl && wantLink) {
       const created = await createPurchaseLink({ externalBuyerId, callbackUrl });
-      if (created.ok && created.purchaseUrl) {
+      if (created.ok && (created.purchaseQrCode || created.purchaseUrl)) {
+        purchaseQrCode = created.purchaseQrCode;
         purchaseUrl = created.purchaseUrl;
         outRequestNo = created.outRequestNo;
       }
@@ -48,6 +50,7 @@ module.exports = async function handler(req, res) {
       allowed: consult.allowed,
       purchaseRequired: consult.purchaseRequired,
       denied: consult.denied,
+      purchaseQrCode,
       purchaseUrl,
       outRequestNo,
       verified: consult.verified,

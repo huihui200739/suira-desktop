@@ -171,25 +171,35 @@ function sanitizeBuyerId(raw) {
   return cleaned;
 }
 
-function pickFirstUrl(obj, keys) {
+function pickFirstLink(obj, keys, allowAlipays = true) {
   if (!obj || typeof obj !== 'object') return '';
+  const pattern = allowAlipays ? /^(https?|alipays):\/\//i : /^https?:\/\//i;
   for (const key of keys) {
     const val = obj[key];
-    if (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) {
+    if (typeof val === 'string' && pattern.test(val.trim())) {
       return val.trim();
     }
   }
   for (const val of Object.values(obj)) {
     if (val && typeof val === 'object') {
-      const nested = pickFirstUrl(val, keys);
+      const nested = pickFirstLink(val, keys, allowAlipays);
       if (nested) return nested;
     }
   }
   return '';
 }
 
+function extractPurchaseQrCode(payload) {
+  return pickFirstLink(payload, [
+    'purchase_qr_code',
+    'purchaseQrCode',
+    'qr_code',
+    'qrCode'
+  ], false);
+}
+
 function extractPurchaseUrl(payload) {
-  return pickFirstUrl(payload, [
+  return pickFirstLink(payload, [
     'purchase_url',
     'purchaseUrl',
     'checkout_url',
@@ -203,7 +213,7 @@ function extractPurchaseUrl(payload) {
     'entry_url',
     'entryUrl',
     'url'
-  ]);
+  ], true);
 }
 
 async function execAlipayMethod(method, bizContent, overrides = {}) {
@@ -331,6 +341,7 @@ async function consultPurchase({ externalBuyerId, callbackUrl = '', outProductId
   }
   const res = await execAlipayMethod('alipay.aipay.nowpaydirect.purchase.consult', biz, overrides);
   const decision = String(res.data.decision || res.data.access_decision || '').toUpperCase();
+  const purchaseQrCode = extractPurchaseQrCode(res.data);
   const purchaseUrl = extractPurchaseUrl(res.data);
   return {
     ...res,
@@ -340,6 +351,7 @@ async function consultPurchase({ externalBuyerId, callbackUrl = '', outProductId
     allowed: res.ok && decision === 'ALLOW',
     purchaseRequired: res.ok && decision === 'PURCHASE_REQUIRED',
     denied: res.ok && decision === 'DENY',
+    purchaseQrCode,
     purchaseUrl
   };
 }
@@ -364,12 +376,14 @@ async function createPurchaseLink({ externalBuyerId, callbackUrl = '', outReques
     biz.callback_url = callbackUrl;
   }
   const res = await execAlipayMethod('alipay.aipay.nowpaydirect.purchase.create', biz, overrides);
+  const purchaseQrCode = extractPurchaseQrCode(res.data);
   const purchaseUrl = extractPurchaseUrl(res.data);
   return {
     ...res,
     outProductId: productId,
     externalBuyerId: buyerId,
     outRequestNo: requestNo,
+    purchaseQrCode,
     purchaseUrl
   };
 }
@@ -388,6 +402,7 @@ module.exports = {
   extractResponseSource,
   verifyAlipayResponse,
   sanitizeBuyerId,
+  extractPurchaseQrCode,
   extractPurchaseUrl,
   execAlipayMethod,
   queryChargeProduct,

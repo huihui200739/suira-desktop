@@ -1,0 +1,11 @@
+name = "suira-pay"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+ALIPAY_OUT_PRODUCT_ID = "DIRECT_afb4dc262986303788566930c717598c"
+ALIPAY_GATEWAY = "https://openapi.alipay.com/gateway.do"

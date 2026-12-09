@@ -33,6 +33,7 @@ module.exports = async function handler(req, res) {
       outProductId: created.outProductId,
       externalBuyerId: created.externalBuyerId,
       outRequestNo: created.outRequestNo,
+      purchaseQrCode: created.purchaseQrCode,
       purchaseUrl: created.purchaseUrl,
       verified: created.verified,
       code: created.code,
