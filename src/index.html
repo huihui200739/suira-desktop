@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="document-editor.css">
   <link rel="stylesheet" href="ui-motion.css"><link rel="stylesheet" href="glass-select.css"><link rel="stylesheet" href="ui-primitives.css"><link rel="stylesheet" href="action-toast.css">
   <link rel="stylesheet" href="workspace-mist.css">
+  <link rel="stylesheet" href="license-modal.css">
 </head>
 <body>
   <div class="app-shell">
@@ -50,7 +51,7 @@
           </button>
         </nav>
 
-        <div class="sidebar-foot"><div class="side-status" aria-label="数据保存在本地" data-hint="数据保存在本地"><span class="live-dot" aria-hidden="true"></span><span>本地数据</span><b id="side-version">—</b></div></div>
+        <div class="sidebar-foot"><button id="side-license-btn" class="license-nav-btn" type="button" hidden><span>许可证</span><span id="side-license-pill" class="license-pill">免费版</span></button><div class="side-status" aria-label="数据保存在本地" data-hint="数据保存在本地"><span class="live-dot" aria-hidden="true"></span><span>本地数据</span><b id="side-version">—</b></div></div>
       </aside>
 
       <main class="main-scroll" id="main-scroll" tabindex="-1">
@@ -389,6 +390,17 @@
               <div class="setting-title"><b>Markdown 文件打开方式</b><span>安装版支持 .md 与 .markdown。右键文件 → 打开方式 → 选择随序，并按需设为默认应用。便携版可通过“选择电脑上的应用”选择随序.exe。</span></div>
               <div class="setting-title"><b>面板全局直达</b><span>按面板上的键位同步。未生效时可右键键帽更换键位。</span></div><div id="all-shortcut-status" class="shortcut-matrix"></div>
             </section>
+            <section class="setting-card" id="setting-license-card" hidden aria-labelledby="license-settings-title">
+              <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg></span><b id="license-settings-title">许可证与随序 Pro</b></span><span>一次买断，可用于 2 台电脑</span></div>
+              <div class="license-setting-summary">
+                <span id="setting-license-meta" class="license-setting-meta">当前为免费版</span>
+                <code id="setting-license-key" class="license-setting-key" hidden></code>
+              </div>
+              <div class="setting-actions">
+                <button class="primary-btn" id="setting-license-open" type="button">输入许可证密钥</button>
+                <button class="quiet-btn" id="setting-license-buy" type="button">购买随序 Pro（¥1.00）</button>
+              </div>
+            </section>
             <section class="setting-card about-card">
               <div class="about-mark"><img src="../assets/suira-icon-runtime.png" alt=""></div>
               <div><b>随序 SUIRA</b><span>Windows 随手工作台</span><small id="app-version">—</small></div>
@@ -447,10 +459,34 @@
       </div>
     </form>
   </dialog>
+  <div id="license-backdrop" class="license-backdrop" hidden>
+    <div class="license-sheet" role="dialog" aria-modal="true" aria-labelledby="license-dialog-title">
+      <div class="license-head">
+        <h2 id="license-dialog-title">许可证</h2>
+        <button id="license-close" class="license-close" type="button" aria-label="关闭许可证窗口">×</button>
+      </div>
+      <p id="license-reason" class="license-reason" hidden></p>
+      <div id="license-form-box" style="display:flex;flex-direction:column;gap:12px;">
+        <input id="license-key-input" class="license-input" type="text" autocomplete="off" spellcheck="false" placeholder="粘贴购买后的许可证密钥（SUIRA-XXXX-...）" aria-label="许可证密钥">
+        <button id="license-submit-btn" class="license-submit" type="button">激活</button>
+      </div>
+      <div id="license-active-box" class="license-active-box" hidden>
+        <strong>✓ 随序 Pro 已激活</strong>
+        <code id="license-active-key"></code>
+        <small id="license-active-seats"></small>
+      </div>
+      <p id="license-status-msg" class="license-status" role="status" hidden></p>
+      <div class="license-foot">
+        <span id="license-foot-seats">一份授权可用于 2 台电脑</span>
+        <button id="license-buy-btn" class="license-buy-link" type="button">购买随序 Pro</button>
+        <button id="license-deactivate-btn" class="license-danger-link" type="button" hidden>解绑本机</button>
+      </div>
+    </div>
+  </div>
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
   <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="app.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>
-<script src="glass-select.js"></script></body>
+<script src="glass-select.js"></script><script src="license-modal.js"></script></body>
 </html>

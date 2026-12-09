@@ -1,4 +1,5 @@
 #include "suira_host.h"
+#include "suira_license.h"
 
 #include <shellapi.h>
 
@@ -218,7 +219,8 @@ constexpr auto pageRoles = (Role(IpcRole::Export) << 1) - mainRole;
 enum class Route {
     Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState,
     WorkspaceOpen, ExecutionsList, ExecutionsRetry, Shortcuts, UpdatesState,
-    LanStatus, OpenDataDir, OpenFontLicense
+    LanStatus, OpenDataDir, OpenFontLicense,
+    LicenseStatus, LicenseActivate, LicenseDeactivate, LicenseOpenBuy
 };
 
 struct Policy {
@@ -265,7 +267,11 @@ constexpr Policy policies[] = {
     {"capture:windows", 0, Route::CaptureWindows},
     {"ocr:languages", 0, Route::OcrLanguages},
     {"apps:list", mainRole | panelRole, Route::Services},
-    {"apps:search", mainRole | panelRole, Route::Services}
+    {"apps:search", mainRole | panelRole, Route::Services},
+    {"license:status", mainRole | panelRole, Route::LicenseStatus},
+    {"license:activate", mainRole, Route::LicenseActivate},
+    {"license:deactivate", mainRole, Route::LicenseDeactivate},
+    {"license:open-buy", mainRole | panelRole, Route::LicenseOpenBuy}
 };
 
 bool AllowedSettings(IpcRole caller, const Json& args) {
@@ -538,6 +544,27 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             const auto licensePath = config_.appRootDir + L"\\assets\\MiSans-LICENSE.pdf";
             ShellExecuteW(nullptr, L"open", licensePath.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             result = RpcResult::Success("{\"ok\":true}");
+            break;
+        }
+        case Route::LicenseStatus:
+            result = HandleLicenseStatus(*backends_.store);
+            break;
+        case Route::LicenseActivate: {
+            std::string key;
+            if (!args.children.empty()) {
+                if (args.children[0].kind == JsonKind::String) key = args.children[0].text;
+                else if (args.children[0].kind == JsonKind::Object) key = args.children[0].Find("licenseKey").text;
+            }
+            result = HandleLicenseActivate(*backends_.store, key);
+            break;
+        }
+        case Route::LicenseDeactivate:
+            result = HandleLicenseDeactivate(*backends_.store);
+            break;
+        case Route::LicenseOpenBuy: {
+            std::string hint;
+            if (!args.children.empty() && args.children[0].kind == JsonKind::String) hint = args.children[0].text;
+            result = HandleLicenseOpenBuy(*backends_.store, hint);
             break;
         }
         }

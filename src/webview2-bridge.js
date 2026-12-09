@@ -579,6 +579,13 @@
       close: () => invoke('voice:close'),
       openSettings: () => invoke('voice:open-settings')
     });
+  } else if (page === 'index.html') {
+    expose('suiraLicense', {
+      status: () => invoke('license:status'),
+      activate: (licenseKey) => invoke('license:activate', licenseKey),
+      deactivate: () => invoke('license:deactivate'),
+      openBuy: (hintKey) => invoke('license:open-buy', hintKey || '')
+    });
   }
 
   expose('__suiraBridge', { runtime: 'webview2', version: 1, pendingCount: () => pending.size });

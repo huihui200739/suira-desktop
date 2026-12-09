@@ -5,11 +5,15 @@ const http = require('node:http');
 const path = require('node:path');
 const { loadLocalEnv } = require('./lib/alipay-nowpay');
 
+const { activateHandler, deactivateHandler } = require('./api/activate');
+
 const routes = {
   '/api/health': require('./api/health'),
   '/api/product': require('./api/product'),
   '/api/consult': require('./api/consult'),
-  '/api/purchase': require('./api/purchase')
+  '/api/purchase': require('./api/purchase'),
+  '/api/activate': activateHandler,
+  '/api/deactivate': deactivateHandler
 };
 
 const MIME = {

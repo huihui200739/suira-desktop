@@ -1,5 +1,6 @@
 const DEFAULT_OUT_PRODUCT_ID = 'DIRECT_afb4dc262986303788566930c717598c';
 const DEFAULT_GATEWAY = 'https://openapi.alipay.com/gateway.do';
+const MAX_DEVICES = 2;
 
 function corsHeaders() {
   return {
@@ -101,13 +102,59 @@ function pickFirstLink(obj, keys, allowAlipays = true) {
 }
 
 function sanitizeBuyerId(raw) {
-  const cleaned = String(raw || '').trim();
+  let cleaned = String(raw || '').trim();
+  if (/^suira-/i.test(cleaned)) cleaned = cleaned.toUpperCase();
   if (!cleaned || !/^[a-zA-Z0-9._:@-]{3,128}$/.test(cleaned)) {
-    const err = new Error('externalBuyerId 仅支持 3~128 位字母、数字及 . _ : @ - 字符');
+    const err = new Error('许可证密钥格式无效（应为 SUIRA-XXXX-XXXX-XXXX 或有效用户 ID）');
     err.code = 'INVALID_BUYER_ID';
     throw err;
   }
   return cleaned;
+}
+
+function sanitizeDeviceHash(raw) {
+  const cleaned = String(raw || '').trim().toLowerCase();
+  if (!cleaned) return '';
+  if (!/^[a-z0-9_-]{8,128}$/.test(cleaned)) {
+    const err = new Error('设备标识格式无效');
+    err.code = 'INVALID_DEVICE_HASH';
+    throw err;
+  }
+  return cleaned;
+}
+
+function sanitizeEmail(raw) {
+  const cleaned = String(raw || '').trim().toLowerCase();
+  if (!cleaned) return '';
+  if (cleaned.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+    const err = new Error('邮箱格式无效');
+    err.code = 'INVALID_EMAIL';
+    throw err;
+  }
+  return cleaned;
+}
+
+function toBase64Url(bytes) {
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function signLicenseToken(payload, secretMaterial) {
+  const enc = new TextEncoder();
+  const keyHash = await crypto.subtle.digest('SHA-256', enc.encode(`suira-license-v1:${secretMaterial}`));
+  const hmacKey = await crypto.subtle.importKey('raw', keyHash, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const body = toBase64Url(enc.encode(JSON.stringify(payload)));
+  const sig = await crypto.subtle.sign('HMAC', hmacKey, enc.encode(body));
+  return `SL1.${body}.${toBase64Url(new Uint8Array(sig))}`;
+}
+
+function maskLicenseKey(key) {
+  if (!key || key.length < 10) return key || '';
+  return `${key.slice(0, 10)}••••${key.slice(-4)}`;
 }
 
 async function signRsa2Web(content, rawPrivateKey) {
@@ -231,6 +278,8 @@ export default {
         hasAppId: Boolean(cfg.appId),
         hasPrivateKey: Boolean(cfg.privateKey),
         hasAlipayPublicKey: Boolean(cfg.publicKey),
+        hasLicenseKv: Boolean(env.SUIRA_LICENSES),
+        maxDevices: MAX_DEVICES,
         outProductId: cfg.outProductId,
         gateway: cfg.gateway
       });
@@ -357,6 +406,193 @@ export default {
         });
       } catch (err) {
         return jsonResponse({ ok: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, err.code === 'INVALID_BUYER_ID' ? 400 : 500);
+      }
+    }
+
+    if (pathname === '/api/activate') {
+      if (!cfg.configured) {
+        return jsonResponse({ ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '服务端尚未配置支付宝密钥' }, 503);
+      }
+      try {
+        const input = await readInput(request, url);
+        const licenseKey = sanitizeBuyerId(input.licenseKey || input.externalBuyerId || input.buyerId || '');
+        const deviceHash = sanitizeDeviceHash(input.deviceHash || '');
+        const deviceName = String(input.deviceName || 'Windows PC').trim().slice(0, 64) || 'Windows PC';
+        const email = sanitizeEmail(input.email || '');
+        const res = await execAlipay('alipay.aipay.nowpaydirect.purchase.consult', {
+          out_product_id: cfg.outProductId,
+          external_buyer_id: licenseKey
+        }, env);
+        const decision = String(res.data.decision || res.data.access_decision || '').toUpperCase();
+        if (!res.ok || decision !== 'ALLOW') {
+          return jsonResponse({
+            ok: true,
+            activated: false,
+            decision: decision || 'PURCHASE_REQUIRED',
+            licenseKey,
+            maskedKey: maskLicenseKey(licenseKey),
+            maxDevices: MAX_DEVICES,
+            message: decision === 'DENY'
+              ? '该许可证当前不可用，请核对订单状态。'
+              : '该许可证密钥尚未完成买断，请先扫码支付后再激活。'
+          });
+        }
+
+        const kv = env.SUIRA_LICENSES;
+        const nowIso = new Date().toISOString();
+        let activeDevices = deviceHash ? 1 : 0;
+        let seatEnforced = false;
+        let boundDevices = [];
+
+        if (kv && deviceHash) {
+          seatEnforced = true;
+          const recordKey = `lic:${licenseKey}`;
+          const existing = (await kv.get(recordKey, 'json')) || { devices: [], email: '' };
+          const devices = Array.isArray(existing.devices) ? existing.devices : [];
+          const found = devices.find((d) => d && d.hash === deviceHash);
+          if (found) {
+            found.lastSeenAt = nowIso;
+            if (deviceName) found.name = deviceName;
+          } else if (devices.length >= MAX_DEVICES) {
+            return jsonResponse({
+              ok: true,
+              activated: false,
+              code: 'DEVICE_LIMIT_REACHED',
+              decision: 'ALLOW',
+              licenseKey,
+              maskedKey: maskLicenseKey(licenseKey),
+              maxDevices: MAX_DEVICES,
+              activeDevices: devices.length,
+              seatEnforced: true,
+              devices: devices.map((d) => ({ name: d.name || 'Windows PC', activatedAt: d.activatedAt || '' })),
+              message: `一份授权最多可用于 ${MAX_DEVICES} 台电脑，当前已达上限。请先在旧设备解绑后再激活。`
+            });
+          } else {
+            devices.push({ hash: deviceHash, name: deviceName, activatedAt: nowIso, lastSeenAt: nowIso });
+          }
+          const nextEmail = email || existing.email || '';
+          await kv.put(recordKey, JSON.stringify({ devices, email: nextEmail, updatedAt: nowIso }));
+          if (nextEmail) {
+            const emailHash = await sha256Hex(nextEmail);
+            await kv.put(`email:${emailHash}`, JSON.stringify({ licenseKey, updatedAt: nowIso }));
+          }
+          activeDevices = devices.length;
+          boundDevices = devices.map((d) => ({ name: d.name || 'Windows PC', activatedAt: d.activatedAt || '' }));
+        }
+
+        const tokenPayload = {
+          v: 1,
+          plan: 'pro',
+          key: licenseKey,
+          deviceHash: deviceHash || 'web',
+          maxDevices: MAX_DEVICES,
+          issuedAt: nowIso
+        };
+        const licenseToken = await signLicenseToken(tokenPayload, env.LICENSE_SIGNING_SECRET || cfg.privateKey);
+        return jsonResponse({
+          ok: true,
+          activated: true,
+          decision: 'ALLOW',
+          plan: 'pro',
+          licenseKey,
+          maskedKey: maskLicenseKey(licenseKey),
+          licenseToken,
+          maxDevices: MAX_DEVICES,
+          activeDevices,
+          seatEnforced,
+          devices: boundDevices,
+          verified: res.verified,
+          issuedAt: nowIso
+        });
+      } catch (err) {
+        const status = err.code && err.code.startsWith('INVALID_') ? 400 : 500;
+        return jsonResponse({ ok: false, activated: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, status);
+      }
+    }
+
+    if (pathname === '/api/deactivate') {
+      try {
+        const input = await readInput(request, url);
+        const licenseKey = sanitizeBuyerId(input.licenseKey || input.externalBuyerId || '');
+        const deviceHash = sanitizeDeviceHash(input.deviceHash || '');
+        const kv = env.SUIRA_LICENSES;
+        let activeDevices = 0;
+        if (kv && deviceHash) {
+          const recordKey = `lic:${licenseKey}`;
+          const existing = await kv.get(recordKey, 'json');
+          if (existing && Array.isArray(existing.devices)) {
+            const nextDevices = existing.devices.filter((d) => d && d.hash !== deviceHash);
+            activeDevices = nextDevices.length;
+            await kv.put(recordKey, JSON.stringify({
+              devices: nextDevices,
+              email: existing.email || '',
+              updatedAt: new Date().toISOString()
+            }));
+          }
+        }
+        return jsonResponse({ ok: true, deactivated: true, licenseKey, activeDevices, maxDevices: MAX_DEVICES });
+      } catch (err) {
+        const status = err.code && err.code.startsWith('INVALID_') ? 400 : 500;
+        return jsonResponse({ ok: false, deactivated: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, status);
+      }
+    }
+
+    if (pathname === '/api/bind-email') {
+      try {
+        const input = await readInput(request, url);
+        const licenseKey = sanitizeBuyerId(input.licenseKey || input.externalBuyerId || '');
+        const email = sanitizeEmail(input.email || '');
+        if (!email) return jsonResponse({ ok: false, code: 'INVALID_EMAIL', message: '请输入有效邮箱' }, 400);
+        const kv = env.SUIRA_LICENSES;
+        if (!kv) {
+          return jsonResponse({ ok: true, stored: false, message: '当前已为你保留本地凭证，建议下载许可证文件备份。' });
+        }
+        const nowIso = new Date().toISOString();
+        const emailHash = await sha256Hex(email);
+        await kv.put(`email:${emailHash}`, JSON.stringify({ licenseKey, updatedAt: nowIso }));
+        const existing = (await kv.get(`lic:${licenseKey}`, 'json')) || { devices: [] };
+        await kv.put(`lic:${licenseKey}`, JSON.stringify({ ...existing, email, updatedAt: nowIso }));
+        return jsonResponse({ ok: true, stored: true, licenseKey, maskedKey: maskLicenseKey(licenseKey) });
+      } catch (err) {
+        const status = err.code && err.code.startsWith('INVALID_') ? 400 : 500;
+        return jsonResponse({ ok: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, status);
+      }
+    }
+
+    if (pathname === '/api/recover') {
+      if (!cfg.configured) {
+        return jsonResponse({ ok: false, code: 'ALIPAY_NOT_CONFIGURED', message: '服务端尚未配置支付宝密钥' }, 503);
+      }
+      try {
+        const input = await readInput(request, url);
+        const email = sanitizeEmail(input.email || '');
+        if (!email) return jsonResponse({ ok: false, code: 'INVALID_EMAIL', message: '请输入购买时预留的邮箱' }, 400);
+        const kv = env.SUIRA_LICENSES;
+        if (!kv) {
+          return jsonResponse({ ok: true, found: false, message: '云端邮箱找回暂未启用，请直接使用购买后保存的许可证密钥。' });
+        }
+        const emailHash = await sha256Hex(email);
+        const mapped = await kv.get(`email:${emailHash}`, 'json');
+        if (!mapped || !mapped.licenseKey) {
+          return jsonResponse({ ok: true, found: false, message: '未找到与该邮箱关联的买断记录。' });
+        }
+        const res = await execAlipay('alipay.aipay.nowpaydirect.purchase.consult', {
+          out_product_id: cfg.outProductId,
+          external_buyer_id: mapped.licenseKey
+        }, env);
+        const decision = String(res.data.decision || res.data.access_decision || '').toUpperCase();
+        if (!res.ok || decision !== 'ALLOW') {
+          return jsonResponse({ ok: true, found: false, message: '该邮箱关联的订单尚未完成支付。' });
+        }
+        return jsonResponse({
+          ok: true,
+          found: true,
+          licenseKey: mapped.licenseKey,
+          maskedKey: maskLicenseKey(mapped.licenseKey)
+        });
+      } catch (err) {
+        const status = err.code && err.code.startsWith('INVALID_') ? 400 : 500;
+        return jsonResponse({ ok: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, status);
       }
     }
 

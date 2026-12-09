@@ -1,0 +1,241 @@
+/* Mole-inspired License Dialog & Pro Status (100% theme.css tokens, zero hardcoded literals) */
+
+.license-nav-btn {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--tier-paper-border);
+  background: var(--tier-paper-sheet);
+  color: var(--slate-12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.license-nav-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--tier-paper-border-strong);
+}
+.license-nav-btn .license-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--slate-3);
+  color: var(--slate-11);
+}
+.license-nav-btn.is-pro .license-pill {
+  background: var(--jade-3);
+  color: var(--jade-11);
+}
+
+.license-setting-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.license-setting-meta {
+  font-size: 12px;
+  color: var(--slate-11);
+}
+.license-setting-key {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  color: var(--slate-12);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--slate-3);
+}
+
+.license-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: color-mix(in srgb, var(--slate-12) 42%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+.license-backdrop[hidden] {
+  display: none;
+}
+
+.license-sheet {
+  width: min(420px, 100%);
+  padding: 26px 26px 22px;
+  border-radius: 20px;
+  background: var(--tier-float-card);
+  border: 1px solid var(--tier-float-edge);
+  box-shadow: var(--tier-float-shadow);
+  color: var(--slate-12);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.license-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.license-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--slate-12);
+}
+.license-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--tier-paper-border);
+  background: var(--slate-3);
+  color: var(--slate-11);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.license-close:hover {
+  background: var(--slate-4);
+  color: var(--slate-12);
+}
+
+.license-reason {
+  margin: -4px 0 2px;
+  font-size: 12.5px;
+  color: var(--slate-11);
+}
+
+.license-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--tier-paper-border-strong);
+  background: var(--surface-inset);
+  color: var(--slate-12);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  outline: none;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.license-input:focus {
+  border-color: var(--accent-9);
+  background: var(--tier-paper-sheet);
+}
+.license-input::placeholder {
+  font-family: inherit;
+  color: var(--slate-9);
+  letter-spacing: 0;
+}
+
+.license-submit {
+  width: 100%;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--tier-paper-border);
+  background: var(--slate-12);
+  color: var(--slate-1);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 120ms ease, transform 90ms ease;
+}
+.license-submit:hover:not(:disabled) {
+  opacity: 0.9;
+}
+.license-submit:active:not(:disabled) {
+  transform: scale(0.99);
+}
+.license-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.license-status {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: var(--slate-3);
+  color: var(--slate-11);
+}
+.license-status[data-tone="ok"] {
+  background: var(--jade-3);
+  color: var(--jade-11);
+}
+.license-status[data-tone="err"] {
+  background: var(--red-3);
+  color: var(--red-11);
+}
+
+.license-active-box {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--jade-3);
+  color: var(--jade-11);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.license-active-box strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.license-active-box code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  color: var(--slate-12);
+}
+.license-active-box small {
+  font-size: 12px;
+  color: var(--slate-11);
+}
+
+.license-foot {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--slate-10);
+}
+.license-buy-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--jade-11);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.license-buy-link:hover {
+  text-decoration: underline;
+}
+.license-danger-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--red-11);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.license-danger-link:hover {
+  text-decoration: underline;
+}

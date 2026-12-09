@@ -206,6 +206,59 @@ async function run() {
       // Invalid buyerId rejected cleanly with HTTP 400
       const badReq = await fetch(`${appBase}/api/consult?buyerId=bad%20id!!`);
       assert.equal(badReq.status, 400);
+
+      // License activation: unpaid rejected, paid activates up to 2 devices, deactivate frees seat
+      const unpaidAct = await (await fetch(`${appBase}/api/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: 'SUIRA-AAAA-BBBB-CCCC', deviceHash: 'device_hash_0001', deviceName: 'Office-PC' })
+      })).json();
+      assert.equal(unpaidAct.ok, true);
+      assert.equal(unpaidAct.activated, false);
+
+      paidBuyers.add('SUIRA-AAAA-BBBB-CCCC');
+      const pc1 = await (await fetch(`${appBase}/api/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: 'suira-aaaa-bbbb-cccc', deviceHash: 'device_hash_0001', deviceName: 'Office-PC' })
+      })).json();
+      assert.equal(pc1.ok, true);
+      assert.equal(pc1.activated, true);
+      assert.equal(pc1.licenseKey, 'SUIRA-AAAA-BBBB-CCCC');
+      assert.ok(pc1.licenseToken.startsWith('SL1.'));
+      assert.equal(pc1.activeDevices, 1);
+
+      const pc2 = await (await fetch(`${appBase}/api/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: 'SUIRA-AAAA-BBBB-CCCC', deviceHash: 'device_hash_0002', deviceName: 'Home-PC' })
+      })).json();
+      assert.equal(pc2.activated, true);
+      assert.equal(pc2.activeDevices, 2);
+
+      const pc3Blocked = await (await fetch(`${appBase}/api/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: 'SUIRA-AAAA-BBBB-CCCC', deviceHash: 'device_hash_0003', deviceName: 'Laptop' })
+      })).json();
+      assert.equal(pc3Blocked.activated, false);
+      assert.equal(pc3Blocked.code, 'DEVICE_LIMIT_REACHED');
+
+      const deact = await (await fetch(`${appBase}/api/deactivate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: 'SUIRA-AAAA-BBBB-CCCC', deviceHash: 'device_hash_0001' })
+      })).json();
+      assert.equal(deact.deactivated, true);
+      assert.equal(deact.activeDevices, 1);
+
+      const pc3Allowed = await (await fetch(`${appBase}/api/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: 'SUIRA-AAAA-BBBB-CCCC', deviceHash: 'device_hash_0003', deviceName: 'Laptop' })
+      })).json();
+      assert.equal(pc3Allowed.activated, true);
+      assert.equal(pc3Allowed.activeDevices, 2);
     } finally {
       await new Promise((resolve) => appServer.close(resolve));
     }
