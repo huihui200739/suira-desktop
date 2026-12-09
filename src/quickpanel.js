@@ -1179,6 +1179,7 @@ async function runAction(actionId, options) {
 
 async function handleActionResult(result) {
     if (!result) return;
+    if (window.suiraShowProBlock?.(result)) return;
     if (result.quicklinkQuery) { showQuicklinkQuery(result.quicklinkQuery); return; }
     if(result.output)window.SuiraRelay?.showResult(result.output);
     if (result.ocr) { showOcr(result.ocr.text || '', result.ocr.itemId || ''); return; }
@@ -2425,6 +2426,7 @@ function installEvents() {
       toast('键位名片组件未就绪', 'error');
       return;
     }
+    if (window.suiraGatePro && !await window.suiraGatePro('keymap-pro', '键位海报名片')) return;
     const recipes = await window.suira.recipes.list().catch(() => []);
     const customRecipes = (Array.isArray(recipes) ? recipes : []).filter((r) => String(r?.id || '').startsWith('user.'));
     const themeName = document.documentElement.dataset.theme || 'mist';

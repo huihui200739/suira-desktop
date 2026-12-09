@@ -18,6 +18,7 @@ bool SavePendingLicenseKey(const std::wstring& userDataDir, std::string_view lic
 std::string ConsumePendingLicenseKey(const std::wstring& userDataDir);
 
 RpcResult HandleLicenseStatus(ISuiraStoreBackend& store, const std::wstring& userDataDir = {});
+RpcResult HandleLicenseConsumeTrial(ISuiraStoreBackend& store, std::string_view featureId);
 RpcResult HandleLicenseActivate(ISuiraStoreBackend& store, std::string_view licenseKey);
 RpcResult HandleLicenseDeactivate(ISuiraStoreBackend& store);
 RpcResult HandleLicenseOpenBuy(ISuiraStoreBackend& store, std::string_view hintKey = {});

@@ -97,7 +97,7 @@ const { parseIcs, findNextUpcomingEvent } = require('./lib/ics-parser');
 const { LanTransferServer } = require('./lib/lan-transfer');
 const { detectLocalLlm } = require('./lib/local-llm-detect');
 const { detectContextScene } = require('./lib/context-row');
-const { expandSnippet, cleanSnippet, runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode } = require('./lib/snippets-scripts');
+const { expandSnippet, cleanSnippet, runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode, isFocusModeActive } = require('./lib/snippets-scripts');
 const { SnippetExpanderService } = require('./lib/snippet-expander');
 const { registerRecorderIpc } = require('./lib/recorder-ipc');
 const { registerStepShotIpc } = require('./lib/stepshot-ipc');
@@ -401,7 +401,7 @@ function decryptSecret(envelope, aad = TRANSLATE_KEY_AAD) {
 /** 渲染层能看到的设置：密钥换成布尔标记，密文不出主进程。 */
 function publicSettings() {
   const settings = store ? store.getSettings() : {};
-  const { translateApiKeyEnc, voiceApiKeyEnc, launchAtLoginTx, license, ...rest } = settings;
+  const { translateApiKeyEnc, voiceApiKeyEnc, launchAtLoginTx, license, proTrials, ...rest } = settings;
   const baseAutoLaunch = getAutoLaunch().status({ silent: settings.launchAtLoginSilent !== false });
   const syncError = autoLaunchCoordinator.getLastSyncError();
   const autoLaunchStatus = syncError && (settings.launchAtLogin === true || Boolean(launchAtLoginTx))
@@ -710,13 +710,42 @@ function getLicenseStore() {
   return licenseStore;
 }
 
-function broadcastLicenseUpdate(pendingKey = '') {
+function broadcastLicenseUpdate(pendingKey = '', notice = {}, recipient = null) {
   const status = licenseService.getStatus(getLicenseStore());
   for (const win of [mainWindow, quickWindow]) {
     if (win && !win.isDestroyed()) {
-      win.webContents.send('license:updated', win === mainWindow && pendingKey ? { ...status, pendingKey } : status);
+      const update = win === mainWindow && pendingKey ? { ...status, pendingKey } : status;
+      win.webContents.send('license:updated', win === recipient ? { ...update, ...notice } : update);
     }
   }
+}
+
+async function consumeProTrial(featureId, sender) {
+  const result = await licenseService.consumeTrial(getLicenseStore(), featureId);
+  const recipient = [quickWindow, mainWindow].find(win => win && !win.isDestroyed() && win.webContents === sender);
+  if (result.trial) {
+    const trialMessage = `「${result.label}」免费试用剩余 ${result.remaining} 次`;
+    broadcastLicenseUpdate('', { trialMessage }, recipient);
+    if (!recipient) toastToUser(trialMessage);
+  } else if (result.exhausted) {
+    let destination = recipient;
+    if (!destination) {
+      if (quickWindow?.isVisible()) hideQuickPanel();
+      if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) showMain();
+      destination = mainWindow;
+    }
+    const reveal = () => {
+      if (!destination.isDestroyed()) broadcastLicenseUpdate('', { blockedReason: result.message }, destination);
+    };
+    if (destination.webContents.isLoadingMainFrame()) destination.webContents.once('did-finish-load', reveal);
+    else reveal();
+  }
+  return result;
+}
+
+async function proTrialBlock(featureId, sender) {
+  const result = await consumeProTrial(featureId, sender);
+  return result.allowed ? null : { ok: false, proRequired: true, error: result.message, ...result };
 }
 
 function revealPendingLicense() {
@@ -2642,8 +2671,12 @@ const textToolWindows=new Map();
 let textToolRequest=0;
 let textCaptureWindow = null;
 let documentCapture = null;
-async function openTextTools(mode='convert',input,operation='compact',target=''){
+async function openTextTools(mode='convert',input,operation='compact',target='',sender){
   if(!['translate','convert'].includes(mode))return {ok:false,error:'未知文字工具'};
+  if (mode === 'translate') {
+    const blocked = await proTrialBlock('translate-voice', sender);
+    if (blocked) return blocked;
+  }
   const safeTarget=['zh','en','ja','ko','fr','de','es','ru'].includes(String(target||'').trim())?String(target).trim():'';
   const request=++textToolRequest;
   const selection=store?.getSettings().selectionEnabled&&typeof input!=='string'&&quickWindow?.isVisible()&&panelSelection&&Date.now()-panelSelection.createdAt<60000?panelSelection:null;
@@ -2655,9 +2688,10 @@ async function openTextTools(mode='convert',input,operation='compact',target='')
     win=windowIpc.create('text',{width:960,height:680,minWidth:640,minHeight:440,show:false,frame:false,thickFrame:SYSTEM_GLASS,transparent:true,backgroundColor:'#00000000',title:mode==='translate'?'随序 · 翻译':'随序 · 文本转换',icon:appWindowIcon(),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
     textToolWindows.set('text',win);win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};
     prepareFloatingSurface(win,12,false);prepareDesktopWindow(win);panelNative.disableTransitions(win);
+    win.__translationTrial = mode === 'translate';
     win.__loaded=win.loadFile(path.join(__dirname,'src','text-tools.html'),{query:{mode}});win.on('closed',()=>{if(textToolWindows.get('text')===win)textToolWindows.delete('text');});win.setMenuBarVisibility(false);
     await win.__loaded;
-  }else{await win.__loaded;if(win.isDestroyed()||request!==textToolRequest)return {ok:true};win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};win.webContents.send('text-tools:input',{...win.__textTool,switchOnly:typeof input!=='string'&&!selection});}
+  }else{await win.__loaded;if(win.isDestroyed()||request!==textToolRequest)return {ok:true};win.__translationTrial=mode==='translate';win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};win.webContents.send('text-tools:input',{...win.__textTool,switchOnly:typeof input!=='string'&&!selection});}
   if(!win.isDestroyed()&&request===textToolRequest){win.show();win.focus();}return {ok:true};
 }
 
@@ -2846,6 +2880,13 @@ async function beginScreenCapture(source = 'panel', options = {}) {
   // 入口意图：从 38 键面板按 O 进来，框完直接进识别；按 P 进来直接钉图。
   // 意图随 payload 交给覆盖层，覆盖层据此预选工具或自动完成。
   const intent = ['ocr', 'translate', 'ocr-return', 'document-image', 'document-text', 'pin', 'copy', 'save', 'shelf','long'].includes(options?.intent) ? options.intent : 'copy';
+  if (intent === 'long' || intent === 'translate') {
+    captureBusy = true;
+    try {
+      const blocked = await proTrialBlock(intent === 'long' ? 'long-capture' : 'translate-voice', options.sender);
+      if (blocked) return blocked;
+    } finally { captureBusy = false; }
+  }
   if(intent==='long')return beginLongPicker(source);
   const revision = ++regionCaptureRevision;
   const cancelled = { ok: false, canceled: true };
@@ -2923,6 +2964,7 @@ async function beginScreenCapture(source = 'panel', options = {}) {
       snapRects,
       // 入口意图：覆盖层据此处决定框选完成后直接做哪一步
       intent,
+      translationTrial: intent === 'translate',
       source
     };
     // 复用预热窗口：不再新建 BrowserWindow / loadFile
@@ -3365,6 +3407,12 @@ async function startLongCapture(selection,fromPicker=false) {
   let worker=null,win=null,session=null,stage='准备采集组件';
   longCaptureStarting=true;
   try {
+    const blocked = fromPicker ? null : await proTrialBlock('long-capture');
+    if (blocked) {
+      if (fromPicker) cancelLongPicker();
+      else hideOverlayWindow();
+      return blocked;
+    }
     if(process.platform!=='win32')throw Error('长截图目前支持 Windows');
     const executable=await readyCaptureHost(true);if(!executable)throw Error('原生采集组件未就绪'+(captureHostError?'：'+captureHostError:'，请重启后重试'));
     const physical=screen.dipToScreenRect(null,rect);
@@ -3663,7 +3711,7 @@ function getPanelActions() {
     panelActions = createPanelActions({
       store,
       actions,
-      capture: (intent, source = 'panel') => beginScreenCapture(source, { intent }),
+      capture: (intent, source = 'panel', sender) => beginScreenCapture(source, { intent, sender }),
       pin: (filePath, size) => createPinWindow(pathToFileURL(filePath).href, size),
       switchToDesktop,
       lockWorkstation,
@@ -3671,9 +3719,9 @@ function getPanelActions() {
       // 速记：接着最近一条写，没有才新建
       openNote: noteDomain.openLatest,
       openVoiceInput,
-      openRecorder: () => recorderControllerRef ? recorderControllerRef.open() : { ok: false, error: '录屏模块尚未就绪' },
-      openLanShare: (options) => openLanShareRef ? openLanShareRef(options) : { ok: false, error: '扫码互传尚未就绪' },
-      openStepShot: () => stepShotControllerRef ? stepShotControllerRef.open() : { ok: false, error: '步骤捕手模块尚未就绪' },
+      openRecorder: sender => recorderControllerRef ? recorderControllerRef.open(sender) : { ok: false, error: '录屏模块尚未就绪' },
+      openLanShare: (options) => openLanShareRef ? openLanShareRef(options, options?.sender) : { ok: false, error: '扫码互传尚未就绪' },
+      openStepShot: sender => stepShotControllerRef ? stepShotControllerRef.open(sender) : { ok: false, error: '步骤捕手模块尚未就绪' },
       openTextTools,
       openImageEditor: () => openImageEditor()
     });
@@ -3850,6 +3898,7 @@ const voice = createVoiceWindow({
   getSettings: () => store?.getSettings(),
   decryptSecret,
   getMainWindow: () => mainWindow,
+  requireTrial: sender => proTrialBlock('translate-voice', sender),
   getPanelWindow: () => quickWindow,
   getForeground: () => quickWindow?.isFocused() ? quickInvocationTarget : panelNative.foreground({ withFocus: true }),
   captureTarget, hideQuickPanel,
@@ -3981,6 +4030,11 @@ function registerIpc() {
   });
   windowIpc.handle('license:activate', (_event, key) => changeLicense(store => licenseService.activate(store, key)));
   windowIpc.handle('license:deactivate', () => changeLicense(licenseService.deactivate));
+  windowIpc.handle('license:consume-trial', async (_event, featureId) => {
+    const result = await licenseService.consumeTrial(getLicenseStore(), featureId);
+    if (result.trial) broadcastLicenseUpdate();
+    return result;
+  });
   windowIpc.handle('license:open-buy', async (_event, hintKey) => {
     const url = licenseService.buildBuyUrl(hintKey);
     await shell.openExternal(url);
@@ -3996,6 +4050,18 @@ function registerIpc() {
     translateConfig,
     translateStatus,
     runTranslation,
+    requireTrial: event => {
+      if (event.sender === overlayWindow?.webContents && capturePayload?.translationTrial) {
+        capturePayload.translationTrial = false;
+        return null;
+      }
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (win?.__translationTrial) {
+        win.__translationTrial = false;
+        return null;
+      }
+      return proTrialBlock('translate-voice', event.sender);
+    },
     fetchImpl: (...args) => electron.net.fetch(...args)
   });
   const removalUndo = createRemovalUndo({
@@ -4233,6 +4299,7 @@ function registerIpc() {
   });
   const recorderController = registerRecorderIpc({
     windowIpc,
+    requireTrial: sender => proTrialBlock('stepshot-recorder', sender),
     desktopCapturer,
     dialog,
     shell,
@@ -4247,6 +4314,7 @@ function registerIpc() {
   app.once('before-quit', () => recorderController.cleanup());
   const stepShotController = registerStepShotIpc({
     windowIpc,
+    requireTrial: sender => proTrialBlock('stepshot-recorder', sender),
     desktopCapturer,
     dialog,
     shell,
@@ -4506,7 +4574,7 @@ function registerIpc() {
   windowIpc.handle('app:quit',event=>{if(event.sender!==quickWindow?.webContents)return {ok:false};isQuitting=true;app.quit();return {ok:true};});
   windowIpc.handle('app:releases',async()=>{await shell.openExternal('https://github.com/huihui200739/suira-updates/releases');return {ok:true};});
 
-  windowIpc.handle('capture:start', (_event, options) => beginScreenCapture('main', options || {}));
+  windowIpc.handle('capture:start', (event, options) => beginScreenCapture('main', { ...options, sender: event.sender }));
   windowIpc.handle('capture:start-long',(event,selection)=>event.sender===longPickerWindow?.webContents?startLongCapture(selection,true):event.sender===overlayWindow?.webContents&&!longPickerPayload?startLongCapture(selection):{ok:false,error:'请从截图选区开始长截图'});
   windowIpc.handle('long-picker:ready',(event,revision)=>{const ack=longPickerWindow?.__pickerAck;if(event.sender===longPickerWindow?.webContents&&ack?.revision===revision){longPickerWindow.__pickerAck=null;ack.done();}return {ok:true};});
   windowIpc.handle('long-picker:cancel',event=>event.sender===longPickerWindow?.webContents?cancelLongPicker():{ok:false});
@@ -4896,8 +4964,10 @@ function registerIpc() {
     }
     return lanTransfer;
   };
-  const openLanShare = async (options = {}) => {
+  const openLanShare = async (options = {}, sender) => {
     try {
+      const blocked = await proTrialBlock('lan-transfer', sender);
+      if (blocked) return blocked;
       const server = ensureLanServer();
       if (!server.server) await server.start();
       syncLanSharedPool(server);
@@ -4941,8 +5011,11 @@ function registerIpc() {
     if (lanTransfer?.server) syncLanSharedPool(lanTransfer);
     return { ok: true, ...(lanTransfer ? lanTransfer.status() : { running: false, url: '', qrDataUrl: '', receivedCount: 0, sharedCount: 0, sharedItems: [] }) };
   });
-  windowIpc.handle('lan:start', async () => {
+  const requireLanStartTrial = sender => lanTransfer?.server ? null : proTrialBlock('lan-transfer', sender);
+  windowIpc.handle('lan:start', async (event) => {
     try {
+      const blocked = await requireLanStartTrial(event.sender);
+      if (blocked) return blocked;
       const server = ensureLanServer();
       await server.start();
       syncLanSharedPool(server);
@@ -4953,13 +5026,15 @@ function registerIpc() {
     if (lanTransfer) await lanTransfer.stop();
     return broadcastLanStatus();
   });
-  windowIpc.handle('lan:open', (_event, options) => openLanShare(options || {}));
-  windowIpc.handle('lan:share-clipboard-image', async () => {
+  windowIpc.handle('lan:open', (event, options) => openLanShare(options || {}, event.sender));
+  windowIpc.handle('lan:share-clipboard-image', async (event) => {
     try {
       const img = clipboard.readImage();
       if (!img || img.isEmpty()) return { ok: false, error: '当前剪贴板里没有图片' };
       const png = img.toPNG();
       if (!png.length) return { ok: false, error: '无法读取剪贴板图片' };
+      const blocked = await requireLanStartTrial(event.sender);
+      if (blocked) return blocked;
       const server = ensureLanServer();
       if (!server.server) await server.start();
       server.shareImage({ id: `clip-${Date.now().toString(36)}`, name: `剪贴板原图-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.png`, buffer: png, mime: 'image/png' });
@@ -4976,6 +5051,8 @@ function registerIpc() {
     });
     if (picked.canceled || !picked.filePaths?.length) return { ok: false, canceled: true };
     try {
+      const blocked = await requireLanStartTrial(event.sender);
+      if (blocked) return blocked;
       const server = ensureLanServer();
       if (!server.server) await server.start();
       let added = 0;
@@ -5013,6 +5090,7 @@ function registerIpc() {
       return Boolean(res?.excluded);
     },
     readClipboard: () => readClipboardText().catch(() => ''),
+    allowExpansion: async () => !(await proTrialBlock('snippets-snap')),
     writeClipboard: (text) => writeClipboardText(text),
     userDataDir: app.getPath('userData'),
     resolveHost: () => nativeHost('input-hud-host'),
@@ -5025,6 +5103,8 @@ function registerIpc() {
   windowIpc.handle('snippets:save', async (_event, payload) => {
     const cleaned = cleanSnippet(payload);
     if (!cleaned) return { ok: false, error: '请填写触发词与正文内容' };
+    const blocked = await proTrialBlock('snippets-snap', _event.sender);
+    if (blocked) return blocked;
     const list = store.data.snippets || [];
     store.data.snippets = [cleaned, ...list.filter(s => s.id !== cleaned.id)].slice(0, 100);
     await store.save();
@@ -5040,6 +5120,8 @@ function registerIpc() {
   windowIpc.handle('snippets:expand', async (_event, id) => {
     const item = (store.data.snippets || []).find(s => s.id === id);
     if (!item) return { ok: false, error: '短语不存在' };
+    const blocked = await proTrialBlock('snippets-snap', _event.sender);
+    if (blocked) return blocked;
     const clip = await readClipboardText().catch(() => '');
     const text = expandSnippet(item.body, { clipboard: clip });
     await writeClipboardText(text);
@@ -5092,6 +5174,8 @@ function registerIpc() {
   });
   windowIpc.handle('window:snap', async (_event, payload) => {
     const mode = String(payload?.mode || '');
+    const blocked = await proTrialBlock('snippets-snap', _event.sender);
+    if (blocked) return blocked;
     hideQuickPanel();
     await new Promise(r => setTimeout(r, 90));
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -5099,12 +5183,18 @@ function registerIpc() {
   });
   windowIpc.handle('window:layout', async (_event, payload) => {
     const layoutId = String(payload?.layoutId || 'ide-browser-60-40');
+    const blocked = await proTrialBlock('snippets-snap', _event.sender);
+    if (blocked) return blocked;
     hideQuickPanel();
     await new Promise(r => setTimeout(r, 90));
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     return applyWorkspaceLayout(layoutId, display.workArea, { excludePid: process.pid });
   });
-  windowIpc.handle('window:focus-mode', async () => {
+  windowIpc.handle('window:focus-mode', async (event) => {
+    if (!isFocusModeActive()) {
+      const blocked = await proTrialBlock('snippets-snap', event.sender);
+      if (blocked) return blocked;
+    }
     const keepHwnd = returnTarget?.hwnd || quickInvocationTarget?.hwnd || '';
     hideQuickPanel();
     await new Promise(r => setTimeout(r, 90));
@@ -5140,11 +5230,12 @@ function registerIpc() {
   }));
   windowIpc.handle('panel:run', async (_event, actionId, options) => {
     const id = String(actionId || '');
-    const safeOptions = options && typeof options === 'object' ? {
-      target: typeof options.target === 'string' ? options.target.trim().slice(0, 12) : undefined,
-      query: typeof options.query === 'string' ? options.query.trim().slice(0, 2000) : undefined,
-      quicklinkTarget: typeof options.quicklinkTarget === 'string' ? options.quicklinkTarget.slice(0, 4096) : undefined
-    } : undefined;
+    const safeOptions = {
+      target: typeof options?.target === 'string' ? options.target.trim().slice(0, 12) : undefined,
+      query: typeof options?.query === 'string' ? options.query.trim().slice(0, 2000) : undefined,
+      quicklinkTarget: typeof options?.quicklinkTarget === 'string' ? options.quicklinkTarget.slice(0, 4096) : undefined,
+      sender: _event.sender
+    };
     // 自定义绑定（应用/文件夹/网页/文件）走 binding:<键位> 通道
     if (id.startsWith('binding:')) {
       let result;
@@ -5208,6 +5299,8 @@ function registerIpc() {
       });
       if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
       const outPath = picked.filePath.endsWith('.json') ? picked.filePath : `${picked.filePath}.suira-keymap.json`;
+      const blocked = await proTrialBlock('keymap-pro', event.sender);
+      if (blocked) return blocked;
       await fsp.writeFile(outPath, JSON.stringify(pkg, null, 2), 'utf8');
       shell.showItemInFolder(outPath);
       return { ok: true, filePath: outPath, stats: pkg.stats };
@@ -5251,6 +5344,8 @@ function registerIpc() {
       ].filter(Boolean).join('\n')
     });
     if (confirm.response !== 1) return { ok: false, canceled: true };
+    const blocked = await proTrialBlock('keymap-pro', event.sender);
+    if (blocked) return blocked;
     const saved = await commitPanelConfiguration(merged.bindings, {}, { recipes: merged.recipes });
     if (!saved.ok) return saved;
     broadcast('panel:changed');
@@ -5794,7 +5889,7 @@ function registerIpc() {
     }
     await store.save();return {ok:true,openedAt:now};
   });
-  windowIpc.handle('text-tools:open',(_event,payload)=>openTextTools(payload?.mode,payload?.text,require('./lib/text-tools').OPERATIONS.has(payload?.operation)?payload.operation:'compact',payload?.target));
+  windowIpc.handle('text-tools:open',(event,payload)=>openTextTools(payload?.mode,payload?.text,require('./lib/text-tools').OPERATIONS.has(payload?.operation)?payload.operation:'compact',payload?.target,event.sender));
   windowIpc.handle('text-tools:capture', async (event, payload) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || ![...textToolWindows.values()].includes(win)) return { ok: false, error: '请从文字工具窗口截图' };
@@ -5887,6 +5982,7 @@ function registerIpc() {
     handle: windowIpc.handle,
     store,
     taskSnapshot: taskSnapshotService,
+    requireContextTrial: sender => proTrialBlock('context-capsule', sender),
     isMainSender: (sender) => windowIpc.roleOf(sender) === 'main',
     onChange: () => { broadcast('tasks:changed'); refreshTrayMenu(); },
     copyText: writeClipboardText,
@@ -5920,7 +6016,7 @@ function registerIpc() {
   windowIpc.handle('settings:get', () => publicSettings());
   windowIpc.handle('settings:update', async (_event, patch) => {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
-    if (Object.hasOwn(incoming, 'license')) return { ok: false, error: '请通过许可证窗口修改授权' };
+    if (Object.hasOwn(incoming, 'license') || Object.hasOwn(incoming, 'proTrials')) return { ok: false, error: '请通过许可证窗口修改授权' };
     if (typeof incoming.translateBaseUrl === 'string' && incoming.translateBaseUrl.trim()) {
       try { incoming.translateBaseUrl = serviceEndpoint(incoming.translateBaseUrl).href; }
       catch (error) { return { ok: false, error: error.message }; }
@@ -6047,6 +6143,7 @@ function buildTrayMenu() {
         {
           label: `挂起清屏 · ${scenes[0].title}`,
           click: async () => {
+            if (await proTrialBlock('context-capsule')) return;
             const res = await taskSnapshotServiceRef?.suspendContext?.(scenes[0].id);
             if (res?.ok) toastToUser(`已挂起「${scenes[0].title}」并清屏`, 'success');
             else toastToUser(res?.error || '挂起现场失败', 'error');

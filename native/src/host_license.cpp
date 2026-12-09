@@ -463,6 +463,72 @@ RpcResult HandleLicenseStatus(ISuiraStoreBackend& store, const std::wstring& use
     return RpcResult::Success(std::move(json));
 }
 
+RpcResult HandleLicenseConsumeTrial(ISuiraStoreBackend& store, std::string_view featureId) {
+    struct FeatureDef {
+        std::string_view id;
+        std::string_view label;
+    };
+    static constexpr FeatureDef kProFeatures[] = {
+        {"long-capture", "长截图"},
+        {"stepshot-recorder", "步骤图与轻量录屏"},
+        {"lan-transfer", "局域网快传"},
+        {"context-capsule", "工作现场胶囊"},
+        {"keymap-pro", "键位海报名片与键位包"},
+        {"translate-voice", "截图翻译与语音输入"},
+        {"snippets-snap", "快捷短语与窗口排布"}
+    };
+    constexpr int kTrialLimit = 3;
+
+    std::string_view label;
+    for (const auto& def : kProFeatures) {
+        if (def.id == featureId) { label = def.label; break; }
+    }
+    if (label.empty()) {
+        return RpcResult::Success("{\"allowed\":true,\"pro\":false,\"featureId\":" + QuoteJson(featureId) + '}');
+    }
+
+    const std::string deviceHash = ComputeAnonymousDeviceHash();
+    std::string settingsJson;
+    const auto settingsRes = store.Request("settings:get", "[]");
+    if (settingsRes.errorCode.empty()) settingsJson = settingsRes.json;
+
+    const std::string licObj = ExtractJsonObject(settingsJson, "license");
+    const std::string savedKey = ExtractJsonString(licObj, "licenseKey");
+    const std::string savedToken = ExtractJsonString(licObj, "licenseToken");
+    const std::string savedDevice = ExtractJsonString(licObj, "deviceHash");
+    const bool pro = !savedKey.empty() && savedToken.starts_with("SL1.") && (savedDevice.empty() || savedDevice == deviceHash);
+    if (pro) {
+        return RpcResult::Success("{\"allowed\":true,\"pro\":true,\"featureId\":" + QuoteJson(featureId) +
+            ",\"label\":" + QuoteJson(label) + ",\"used\":0,\"limit\":3,\"remaining\":null}");
+    }
+
+    const std::string trialsObj = ExtractJsonObject(settingsJson, "proTrials");
+    const int used = std::clamp(ExtractJsonInt(trialsObj, featureId, 0), 0, kTrialLimit);
+    if (used >= kTrialLimit) {
+        const std::string msg = "「" + std::string(label) + "」3 次免费试用已用完，¥9.90 一次性买断随序 Pro 即可永久无限使用。";
+        return RpcResult::Success("{\"allowed\":false,\"pro\":false,\"exhausted\":true,\"code\":\"PRO_TRIAL_EXHAUSTED\",\"featureId\":" +
+            QuoteJson(featureId) + ",\"label\":" + QuoteJson(label) + ",\"used\":" + std::to_string(used) +
+            ",\"limit\":3,\"remaining\":0,\"message\":" + QuoteJson(msg) + '}');
+    }
+
+    const int nextUsed = used + 1;
+    const int remaining = kTrialLimit - nextUsed;
+    std::string nextTrials = "{";
+    for (const auto& def : kProFeatures) {
+        const int val = (def.id == featureId) ? nextUsed : std::clamp(ExtractJsonInt(trialsObj, def.id, 0), 0, kTrialLimit);
+        if (val <= 0) continue;
+        if (nextTrials.size() > 1) nextTrials += ',';
+        nextTrials += QuoteJson(def.id) + ':' + std::to_string(val);
+    }
+    nextTrials += '}';
+    store.Request("settings:update", "[{\"proTrials\":" + nextTrials + "}]");
+
+    const std::string msg = std::string(label) + " · 免费试用剩余 " + std::to_string(remaining) + " 次（激活 Pro 永久无限使用）";
+    return RpcResult::Success("{\"allowed\":true,\"pro\":false,\"trial\":true,\"featureId\":" + QuoteJson(featureId) +
+        ",\"label\":" + QuoteJson(label) + ",\"used\":" + std::to_string(nextUsed) +
+        ",\"limit\":3,\"remaining\":" + std::to_string(remaining) + ",\"message\":" + QuoteJson(msg) + '}');
+}
+
 RpcResult HandleLicenseActivate(ISuiraStoreBackend& store, std::string_view rawKey) {
     const std::string licenseKey = NormalizeLicenseKey(rawKey);
     if (!IsValidLicenseKey(licenseKey)) {

@@ -220,7 +220,7 @@ enum class Route {
     Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState,
     WorkspaceOpen, ExecutionsList, ExecutionsRetry, Shortcuts, UpdatesState,
     LanStatus, OpenDataDir, OpenFontLicense,
-    LicenseStatus, LicenseActivate, LicenseDeactivate, LicenseOpenBuy
+    LicenseStatus, LicenseConsumeTrial, LicenseActivate, LicenseDeactivate, LicenseOpenBuy
 };
 
 struct Policy {
@@ -269,6 +269,7 @@ constexpr Policy policies[] = {
     {"apps:list", mainRole | panelRole, Route::Services},
     {"apps:search", mainRole | panelRole, Route::Services},
     {"license:status", mainRole | panelRole, Route::LicenseStatus},
+    {"license:consume-trial", mainRole | panelRole, Route::LicenseConsumeTrial},
     {"license:activate", mainRole | panelRole, Route::LicenseActivate},
     {"license:deactivate", mainRole | panelRole, Route::LicenseDeactivate},
     {"license:open-buy", mainRole | panelRole, Route::LicenseOpenBuy}
@@ -562,6 +563,15 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
         case Route::LicenseStatus:
             result = HandleLicenseStatus(*backends_.store, caller == IpcRole::Main ? config_.userDataDir : std::wstring{});
             break;
+        case Route::LicenseConsumeTrial: {
+            std::string featureId;
+            if (!args.children.empty() && args.children[0].kind == JsonKind::String) featureId = args.children[0].text;
+            result = HandleLicenseConsumeTrial(*backends_.store, featureId);
+            if (result.errorCode.empty() && JsonParser(result.json).Parse().Find("trial").raw == "true") {
+                backends_.webView->LicenseUpdated(HandleLicenseStatus(*backends_.store).json);
+            }
+            break;
+        }
         case Route::LicenseActivate: {
             std::string key;
             if (!args.children.empty()) {

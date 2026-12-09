@@ -73,8 +73,12 @@ test('activates, reports the seat limit, and unbinds using the native SQLite set
   assert.equal(license.buildBuyUrl('Buyer:42@ABC'), base + '/?key=Buyer%3A42%40ABC#checkout');
   assert.equal(license.buildBuyUrl('invalid key'), base + '/#checkout');
   const free = license.getStatus(store, key);
+  const expectedTrials = Object.fromEntries(
+    Object.entries(license.PRO_FEATURES).map(([id, label]) => [id, { featureId: id, label, used: 0, limit: 3, remaining: 3 }])
+  );
   assert.deepEqual(free, { activated: false, plan: 'free', licenseKey: '', maskedKey: '', deviceHash: free.deviceHash,
-    deviceName: os.hostname(), maxDevices: 2, activeDevices: 0, issuedAt: '', buyUrl: base + '/#checkout', pendingKey: key });
+    deviceName: os.hostname(), maxDevices: 2, activeDevices: 0, issuedAt: '', buyUrl: base + '/#checkout', pendingKey: key,
+    trials: expectedTrials });
   assert.match(free.deviceHash, /^[0-9a-f]{32}$/);
   assert.equal((await license.activate(store, 'invalid key')).code, 'INVALID_KEY');
   assert.equal(calls.length, 0);
@@ -125,12 +129,12 @@ test('both surfaces use the same modal and only their IPC roles can manage licen
   const host = source('main.js');
   const native = source('native/src/host_ipc.cpp');
   const roles = source('lib/window-ipc.js');
-  for (const channel of ['status', 'activate', 'deactivate', 'open-buy']) {
+  for (const channel of ['status', 'consume-trial', 'activate', 'deactivate', 'open-buy']) {
     assert.ok(preload.includes(`ipcRenderer.invoke('license:${channel}'`));
     assert.ok(host.includes(`windowIpc.handle('license:${channel}'`));
     assert.ok(native.includes(`{"license:${channel}", mainRole | panelRole,`));
   }
-  assert.ok(roles.includes("grant(['main', 'panel'], 'license:status license:activate license:deactivate license:open-buy')"));
+  assert.ok(roles.includes("grant(['main', 'panel'], 'license:status license:activate license:deactivate license:open-buy license:consume-trial')"));
   assert.ok(host.includes('licenseService.extractProtocolKey(process.argv)') && host.includes('licenseService.extractProtocolKey(args)'));
   assert.ok(host.includes("app.setAsDefaultProtocolClient('suira')"));
   assert.ok(host.includes("webContents.send('license:updated'") && preload.includes("subscribe('license:updated'"));
@@ -154,5 +158,60 @@ test('migrates a legacy library when SQLite already contains the license', async
     assert.deepEqual(migrated.getSettings().license, saved);
   } finally {
     await migrated.dispose();
+  }
+});
+
+test('gates all 7 Pro feature groups to 3 free trials, persists across reopen, and unlocks when activated', async t => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-pro-trials-'));
+  t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
+  const store = new SqliteSuiraStore(profile);
+  const featureIds = Object.keys(license.PRO_FEATURES);
+  assert.equal(featureIds.length, 7);
+
+  try {
+    // Unknown / free features are never blocked.
+    assert.deepEqual(await license.consumeTrial(store, 'capture'), { allowed: true, pro: false, featureId: 'capture' });
+
+    // Every Pro group allows exactly 3 trials and blocks on the 4th.
+    for (const id of featureIds) {
+      for (let i = 1; i <= 3; i++) {
+        const res = await license.consumeTrial(store, id);
+        assert.equal(res.allowed, true, `${id} trial ${i}`);
+        assert.equal(res.trial, true);
+        assert.equal(res.used, i);
+        assert.equal(res.remaining, 3 - i);
+      }
+      const blocked = await license.consumeTrial(store, id);
+      assert.equal(blocked.allowed, false, `${id} 4th call blocked`);
+      assert.equal(blocked.exhausted, true);
+      assert.equal(blocked.code, 'PRO_TRIAL_EXHAUSTED');
+      assert.equal(blocked.used, 3);
+      assert.equal(blocked.remaining, 0);
+    }
+  } finally {
+    await store.dispose();
+  }
+
+  // Reopen SQLite from disk: exhausted counts persist, Pro unlocks immediately, deactivation restores counts.
+  const reopened = new SqliteSuiraStore(profile);
+  try {
+    const stillBlocked = await license.consumeTrial(reopened, 'long-capture');
+    assert.equal(stillBlocked.allowed, false);
+    assert.equal(stillBlocked.code, 'PRO_TRIAL_EXHAUSTED');
+
+    await reopened.updateSettings({
+      license: { plan: 'pro', licenseKey: 'SUIRA-TEST-PRO1-9999', licenseToken: 'SL1.valid-token', deviceHash: '' }
+    });
+    const unlocked = await license.consumeTrial(reopened, 'long-capture');
+    assert.equal(unlocked.allowed, true);
+    assert.equal(unlocked.pro, true);
+    assert.equal(unlocked.remaining, null);
+
+    await reopened.updateSettings({ license: null });
+    const reblocked = await license.consumeTrial(reopened, 'long-capture');
+    assert.equal(reblocked.allowed, false);
+    assert.equal(reblocked.code, 'PRO_TRIAL_EXHAUSTED');
+  } finally {
+    await reopened.dispose();
   }
 });

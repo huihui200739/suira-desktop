@@ -125,9 +125,11 @@
 
   function applyStatus(next) {
     if (typeof next?.activated !== 'boolean') return;
-    const { pendingKey, ...status } = next;
+    const { pendingKey, blockedReason, trialMessage, ...status } = next;
     state = { ...state, ...status };
     render();
+    if (trialMessage) notify(trialMessage);
+    if (blockedReason && !state.activated) openModal(blockedReason);
     if (pendingKey) pendingActivation = pendingKey;
     activatePendingKey();
   }
@@ -235,17 +237,28 @@
     }
   }, true);
 
-  // Pro gate on native host for Pro-tier features (e.g., Task Context Capsule).
-  for (const id of ['task-ctx-capture', 'task-ctx-suspend']) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    el.addEventListener('click', (event) => {
-      if (state.activated) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      openModal('「工作现场胶囊」属于随序 Pro 买断功能，激活许可证后即可永久使用。');
-    }, true);
-  }
+  const notify = (message, type) => (window.showGlobalToast || window.toast)?.(message, type);
+
+  window.suiraShowProBlock = result => {
+    if (!result?.proRequired && !result?.exhausted) return false;
+    const reason = result.message || result.error || '';
+    if (backdrop.hidden || reasonEl?.textContent !== reason) openModal(reason);
+    return true;
+  };
+
+  window.suiraGatePro = async (featureId, fallbackLabel) => {
+    try {
+      const result = await api.consumeTrial(featureId);
+      if (result.allowed) {
+        if (result.trial) notify(`「${result.label || fallbackLabel}」免费试用剩余 ${result.remaining} 次`);
+        return true;
+      }
+      window.suiraShowProBlock(result);
+    } catch {
+      notify('无法读取试用次数，请重试。', 'error');
+    }
+    return false;
+  };
 
   window.suiraRequirePro = (featureName) => {
     if (state.activated) return true;
