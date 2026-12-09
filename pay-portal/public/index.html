@@ -5,27 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>随序 SUIRA — Windows 11 轻量效率工作台</title>
   <meta name="description" content="随序 SUIRA 专为 Windows 11 打造：区域截图与标注、桌面贴图、38 键随手面板、本地加密剪贴板与离线工作台。核心功能永久免费，¥1.00 一次性买断随序 Pro，一份授权可用于 2 台电脑。">
-  <link rel="icon" type="image/png" href="/suira-icon.png">
+  <link rel="icon" type="image/png" href="/icon.png">
   <style>
     :root {
-      --bg: #08090b;
-      --bg-elev: #0e1014;
-      --bg-panel: #12141a;
-      --surface: rgba(255, 255, 255, 0.032);
-      --surface-2: rgba(255, 255, 255, 0.055);
-      --border: rgba(255, 255, 255, 0.085);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --ink: #f5f5f7;
-      --ink-2: #a1a1aa;
-      --ink-3: #6e6e78;
-      --ivory: #f5f5f7;
-      --ivory-ink: #08090b;
-      --emerald: #34d399;
-      --emerald-soft: rgba(52, 211, 153, 0.12);
-      --emerald-line: rgba(52, 211, 153, 0.28);
-      --amber: #f59e0b;
-      --amber-soft: rgba(245, 158, 11, 0.10);
-      --rose: #fb7185;
+      --bg: #f8f7f4;
+      --bg-warm: #f2f0eb;
+      --surface: #ffffff;
+      --surface-tint: #f4f3ef;
+      --stage-light: #efede8;
+      --stage-dark: #1c1d22;
+      --border: rgba(24, 24, 27, 0.09);
+      --border-strong: rgba(24, 24, 27, 0.16);
+      --ink: #18181b;
+      --ink-2: #52525b;
+      --ink-3: #7e7e88;
+      --cta: #18181b;
+      --cta-hover: #2c2c32;
+      --cta-ink: #faf9f6;
+      --jade: #0f8a65;
+      --jade-bg: #eefaf5;
+      --jade-border: rgba(15, 138, 101, 0.24);
+      --amber: #b45309;
+      --amber-bg: #fef8ec;
+      --amber-border: rgba(180, 83, 9, 0.20);
+      --rose: #be123c;
+      --rose-bg: #fff1f3;
+      --rose-border: rgba(190, 18, 60, 0.22);
+      --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.04), 0 4px 12px rgba(24, 24, 27, 0.04);
+      --shadow-md: 0 2px 6px rgba(24, 24, 27, 0.04), 0 16px 40px rgba(24, 24, 27, 0.07);
+      --shadow-stage: 0 4px 14px rgba(24, 24, 27, 0.05), 0 24px 60px rgba(24, 24, 27, 0.09);
       --font-sans: "MiSans", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
       --container: 1080px;
@@ -41,53 +49,42 @@
       scroll-behavior: smooth;
       background: var(--bg);
       color: var(--ink);
-      color-scheme: dark;
-      scrollbar-color: rgba(255, 255, 255, 0.18) var(--bg);
+      color-scheme: light;
     }
     body {
       margin: 0;
       font-family: var(--font-sans);
-      background: var(--bg);
+      background:
+        radial-gradient(ellipse 75% 42% at 50% -8%, rgba(226, 222, 212, 0.65), transparent 68%),
+        var(--bg);
       color: var(--ink);
       font-size: 15px;
-      line-height: 1.65;
+      line-height: 1.68;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
       overflow-x: clip;
     }
-    ::selection { background: rgba(245, 245, 247, 0.22); color: var(--ink); }
+    ::selection { background: rgba(24, 24, 27, 0.12); color: var(--ink); }
     a { color: inherit; text-decoration: none; }
     button, input { font: inherit; color: inherit; }
     img { display: block; max-width: 100%; }
 
-    .ambient {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      background:
-        radial-gradient(ellipse 75% 46% at 50% -12%, rgba(168, 190, 232, 0.13), transparent 68%),
-        radial-gradient(ellipse 45% 32% at 82% 24%, rgba(120, 150, 210, 0.06), transparent 70%);
-    }
-
     .wrap {
-      position: relative;
-      z-index: 1;
       width: 100%;
       max-width: var(--container);
       margin: 0 auto;
       padding: 0 28px;
     }
 
-    /* Sticky frosted obsidian navbar (opaque enough to never bleed text) */
+    /* Sticky warm-alabaster navbar (opaque frosted, zero bleed) */
     .nav {
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(8, 9, 11, 0.88);
-      backdrop-filter: saturate(180%) blur(24px);
-      -webkit-backdrop-filter: saturate(180%) blur(24px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+      background: rgba(248, 247, 244, 0.92);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
     }
     .nav-inner {
       height: 60px;
@@ -101,27 +98,26 @@
       align-items: center;
       gap: 10px;
       font-weight: 600;
-      font-size: 15px;
-      letter-spacing: -0.01em;
+      font-size: 15.5px;
+      letter-spacing: -0.015em;
     }
     .brand img {
-      width: 26px;
-      height: 26px;
+      width: 28px;
+      height: 28px;
       border-radius: 7px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
     }
     .brand span {
       color: var(--ink-3);
       font-weight: 500;
       font-size: 12px;
       letter-spacing: 0.08em;
-      margin-left: 2px;
     }
     .nav-links {
       display: flex;
       align-items: center;
       gap: 28px;
-      font-size: 13.5px;
+      font-size: 14px;
       color: var(--ink-2);
     }
     .nav-links a { transition: color 0.18s var(--ease); }
@@ -132,15 +128,14 @@
       gap: 12px;
     }
     .nav-dl {
-      font-size: 13.5px;
+      font-size: 14px;
       color: var(--ink-2);
       padding: 6px 10px;
-      border-radius: var(--radius-pill);
       transition: color 0.18s var(--ease);
     }
     .nav-dl:hover { color: var(--ink); }
 
-    /* Refined luxury buttons */
+    /* Tactile minimalist buttons */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -154,30 +149,31 @@
       letter-spacing: -0.01em;
       cursor: pointer;
       border: 1px solid transparent;
-      transition: transform 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), opacity 0.2s var(--ease);
+      transition: transform 0.18s var(--ease), background 0.18s var(--ease), border-color 0.18s var(--ease), box-shadow 0.18s var(--ease), opacity 0.18s var(--ease);
       white-space: nowrap;
     }
-    .btn:disabled { opacity: 0.52; cursor: not-allowed; transform: none; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
     .btn--sm { height: 34px; padding: 0 15px; font-size: 13px; }
-    .btn--ivory {
-      background: var(--ivory);
-      color: var(--ivory-ink);
-      font-weight: 600;
-      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 8px 24px rgba(255, 255, 255, 0.08);
+    .btn--primary {
+      background: var(--cta);
+      color: var(--cta-ink);
+      font-weight: 550;
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.14), 0 8px 20px rgba(24, 24, 27, 0.12);
     }
-    .btn--ivory:hover:not(:disabled) {
-      background: #ffffff;
+    .btn--primary:hover:not(:disabled) {
+      background: var(--cta-hover);
       transform: translateY(-1px);
-      box-shadow: 0 10px 30px rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 26px rgba(24, 24, 27, 0.16);
     }
-    .btn--glass {
-      background: rgba(255, 255, 255, 0.055);
+    .btn--secondary {
+      background: var(--surface);
       color: var(--ink);
-      border-color: var(--border);
-    }
-    .btn--glass:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.095);
       border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn--secondary:hover:not(:disabled) {
+      background: #ffffff;
+      border-color: rgba(24, 24, 27, 0.28);
       transform: translateY(-1px);
     }
     .btn--ghost {
@@ -190,9 +186,9 @@
     }
     .btn--ghost:hover:not(:disabled) { color: var(--ink); border-color: var(--border-strong); background: var(--surface); }
 
-    /* Hero section */
+    /* Hero */
     .hero {
-      padding: 88px 0 64px;
+      padding: 76px 0 56px;
       text-align: center;
     }
     .hero-pill {
@@ -201,94 +197,90 @@
       gap: 8px;
       padding: 6px 14px;
       border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--surface);
       border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
       font-size: 12.5px;
       color: var(--ink-2);
-      margin-bottom: 26px;
+      margin-bottom: 24px;
     }
     .dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+      background: var(--jade);
       flex: none;
     }
-    .dot--amber { background: var(--amber); box-shadow: 0 0 10px rgba(245, 158, 11, 0.6); }
+    .dot--amber { background: var(--amber); }
     .hero h1 {
-      margin: 0 auto 22px;
-      max-width: 760px;
-      font-size: clamp(38px, 5.6vw, 64px);
+      margin: 0 auto 20px;
+      max-width: 740px;
+      font-size: clamp(36px, 5.2vw, 58px);
       font-weight: 650;
-      line-height: 1.13;
-      letter-spacing: -0.04em;
-      background: linear-gradient(180deg, #ffffff 30%, rgba(245, 245, 247, 0.74) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      line-height: 1.15;
+      letter-spacing: -0.035em;
+      color: var(--ink);
     }
     .hero-sub {
-      margin: 0 auto 36px;
+      margin: 0 auto 32px;
       max-width: 560px;
       font-size: 16.5px;
-      line-height: 1.72;
+      line-height: 1.75;
       color: var(--ink-2);
-      font-weight: 400;
     }
     .hero-cta {
       display: flex;
       align-items: center;
       justify-content: center;
       flex-wrap: wrap;
-      gap: 14px;
-      margin-bottom: 18px;
+      gap: 12px;
+      margin-bottom: 16px;
     }
     .hero-meta {
       font-size: 12.5px;
       color: var(--ink-3);
-      letter-spacing: 0.01em;
     }
 
-    /* Floating Showcase Stage */
+    /* Full-intact Showcase Stage (zero cropping on any screenshot aspect ratio) */
     .stage-wrap {
-      margin-top: 56px;
-      position: relative;
-    }
-    .stage-glow {
-      position: absolute;
-      inset: -32px 8% auto 8%;
-      height: 220px;
-      background: radial-gradient(ellipse at center, rgba(164, 188, 232, 0.16), transparent 72%);
-      filter: blur(28px);
-      pointer-events: none;
-      z-index: 0;
+      margin-top: 48px;
     }
     .stage-frame {
-      position: relative;
-      z-index: 1;
       border-radius: var(--radius-lg);
-      padding: 10px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.025) 42%, rgba(255, 255, 255, 0.04));
-      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+      padding: 24px;
+      background: var(--stage-light);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-stage);
+      transition: background 0.3s var(--ease), border-color 0.3s var(--ease);
+    }
+    .stage-frame.is-dark-shot {
+      background: var(--stage-dark);
+      border-color: rgba(24, 24, 27, 0.28);
     }
     .stage-inner {
-      position: relative;
+      min-height: 420px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       overflow: hidden;
       border-radius: 14px;
-      background: #0c0d11;
-      aspect-ratio: 16 / 9.8;
     }
     .stage-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center top;
-      transition: opacity 0.28s var(--ease), transform 0.35s var(--ease);
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 520px;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
+      transition: opacity 0.24s var(--ease), transform 0.28s var(--ease);
     }
-    .stage-img.is-fading { opacity: 0.2; transform: scale(0.992); }
+    .stage-frame.is-dark-shot .stage-img {
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+    }
+    .stage-img.is-fading { opacity: 0.15; transform: scale(0.992); }
     .stage-tabs {
-      margin: 22px auto 0;
+      margin: 20px auto 0;
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
@@ -296,7 +288,7 @@
       gap: 4px;
       padding: 5px;
       border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.035);
+      background: var(--bg-warm);
       border: 1px solid var(--border);
     }
     .stage-tab {
@@ -307,76 +299,78 @@
       border-radius: var(--radius-pill);
       font-size: 13px;
       cursor: pointer;
-      transition: color 0.18s var(--ease), background 0.18s var(--ease);
+      transition: color 0.18s var(--ease), background 0.18s var(--ease), box-shadow 0.18s var(--ease);
     }
     .stage-tab:hover { color: var(--ink); }
     .stage-tab.is-active {
-      background: rgba(255, 255, 255, 0.12);
+      background: var(--surface);
       color: var(--ink);
-      font-weight: 500;
+      font-weight: 550;
+      box-shadow: 0 1px 3px rgba(24, 24, 27, 0.08);
     }
     .stage-caption {
       margin: 14px auto 0;
       font-size: 13.5px;
       color: var(--ink-3);
-      max-width: 560px;
+      max-width: 580px;
     }
 
-    /* Section typography */
+    /* Sections */
     .section {
-      padding: 112px 0;
-      border-top: 1px solid rgba(255, 255, 255, 0.055);
+      padding: 96px 0;
+      border-top: 1px solid var(--border);
     }
     .section-head {
       max-width: 620px;
-      margin-bottom: 52px;
+      margin-bottom: 44px;
     }
     .section-head--center {
-      margin: 0 auto 56px;
+      margin: 0 auto 48px;
       text-align: center;
     }
     .section h2 {
-      margin: 0 0 14px;
-      font-size: clamp(28px, 3.6vw, 40px);
-      font-weight: 620;
+      margin: 0 0 12px;
+      font-size: clamp(26px, 3.4vw, 38px);
+      font-weight: 630;
       letter-spacing: -0.03em;
-      line-height: 1.18;
+      line-height: 1.2;
       color: var(--ink);
     }
     .section-lead {
       margin: 0;
       font-size: 15.5px;
       color: var(--ink-2);
-      line-height: 1.7;
+      line-height: 1.72;
     }
 
-    /* Refined 2x2 Capability Grid */
+    /* 2x2 Capability Grid */
     .cap-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
     }
     .cap-card {
-      position: relative;
-      padding: 34px 34px 32px;
+      padding: 32px;
       border-radius: var(--radius-lg);
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.018));
+      background: var(--surface);
       border: 1px solid var(--border);
-      transition: border-color 0.25s var(--ease), transform 0.25s var(--ease);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.22s var(--ease), transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
     }
     .cap-card:hover {
       border-color: var(--border-strong);
       transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
     }
     .cap-icon {
       width: 40px;
       height: 40px;
-      border-radius: 12px;
+      border-radius: 11px;
       display: grid;
       place-items: center;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      margin-bottom: 22px;
+      background: var(--bg-warm);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
       color: var(--ink);
     }
     .cap-icon svg {
@@ -389,10 +383,10 @@
       stroke-linejoin: round;
     }
     .cap-card h3 {
-      margin: 0 0 10px;
-      font-size: 19px;
+      margin: 0 0 8px;
+      font-size: 18px;
       font-weight: 600;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.015em;
     }
     .cap-card p {
       margin: 0;
@@ -401,54 +395,52 @@
       color: var(--ink-2);
     }
 
-    /* Free vs Pro Tiers + Ruled Matrix */
+    /* Free vs Pro Tiers + Comparison Matrix */
     .tier-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
-      margin-bottom: 32px;
+      margin-bottom: 28px;
     }
     .tier {
-      position: relative;
-      padding: 34px;
+      padding: 32px;
       border-radius: var(--radius-lg);
       background: var(--surface);
       border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 24px;
+      gap: 22px;
     }
     .tier--pro {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.072), rgba(255, 255, 255, 0.025));
-      border-color: rgba(255, 255, 255, 0.18);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-    }
-    .tier--pro::before {
-      content: "";
-      position: absolute;
-      inset: 0 24px auto 24px;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+      border-color: rgba(24, 24, 27, 0.22);
+      box-shadow: var(--shadow-md);
     }
     .tier-top {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
     }
     .tier-name {
       font-size: 18px;
       font-weight: 600;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.015em;
     }
     .tier-tag {
       font-size: 12px;
       color: var(--ink-2);
       padding: 4px 10px;
       border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.06);
+      background: var(--bg-warm);
       border: 1px solid var(--border);
+    }
+    .tier--pro .tier-tag {
+      background: var(--jade-bg);
+      color: var(--jade);
+      border-color: var(--jade-border);
+      font-weight: 550;
     }
     .tier-price {
       margin: 14px 0 8px;
@@ -457,26 +449,20 @@
       gap: 10px;
     }
     .tier-price strong {
-      font-size: 40px;
+      font-size: 38px;
       font-weight: 650;
       letter-spacing: -0.04em;
       font-variant-numeric: tabular-nums;
       line-height: 1;
     }
-    .tier-price span {
-      font-size: 13.5px;
-      color: var(--ink-2);
-    }
-    .tier-desc {
-      margin: 0;
-      font-size: 14.5px;
-      color: var(--ink-2);
-    }
+    .tier-price span { font-size: 13.5px; color: var(--ink-2); }
+    .tier-desc { margin: 0; font-size: 14.5px; color: var(--ink-2); }
 
     .matrix-wrap {
       border-radius: var(--radius-lg);
       border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.018);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
       overflow: hidden;
     }
     .matrix {
@@ -486,39 +472,37 @@
       font-size: 14px;
     }
     .matrix th, .matrix td {
-      padding: 17px 24px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border);
       vertical-align: top;
     }
     .matrix thead th {
       font-size: 12.5px;
-      font-weight: 500;
+      font-weight: 550;
       color: var(--ink-3);
-      letter-spacing: 0.02em;
-      background: rgba(255, 255, 255, 0.02);
+      background: var(--surface-tint);
     }
     .matrix tbody tr:last-child td { border-bottom: 0; }
-    .matrix td:first-child { font-weight: 500; color: var(--ink); width: 24%; }
+    .matrix td:first-child { font-weight: 550; color: var(--ink); width: 24%; }
     .matrix td:nth-child(2) { color: var(--ink-2); width: 38%; }
     .matrix td:nth-child(3) { color: var(--ink); width: 38%; }
-    .chk { color: var(--emerald); margin-right: 6px; font-weight: 600; }
-    .muted-dash { color: var(--ink-3); }
+    .chk { color: var(--jade); margin-right: 6px; font-weight: 600; }
 
-    /* Checkout & License Atelier */
+    /* Checkout Atelier */
     .atelier {
       display: grid;
       grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-      gap: 48px;
+      gap: 44px;
       align-items: start;
     }
     .atelier-price {
       display: flex;
       align-items: baseline;
       gap: 12px;
-      margin: 18px 0 12px;
+      margin: 16px 0 10px;
     }
     .atelier-price strong {
-      font-size: 52px;
+      font-size: 48px;
       font-weight: 650;
       letter-spacing: -0.045em;
       font-variant-numeric: tabular-nums;
@@ -527,44 +511,44 @@
     .atelier-price span { font-size: 14px; color: var(--ink-2); }
     .promise-list {
       list-style: none;
-      margin: 26px 0 32px;
+      margin: 24px 0 28px;
       padding: 0;
       display: grid;
-      gap: 12px;
+      gap: 11px;
       font-size: 14.5px;
       color: var(--ink-2);
     }
     .promise-list li { display: flex; align-items: flex-start; gap: 10px; }
     .promise-list li::before {
       content: "✓";
-      color: var(--emerald);
+      color: var(--jade);
       font-weight: 600;
       line-height: 1.5;
     }
 
-    /* Mole-inspired mini license preview inside left column */
+    /* Mole-inspired mini license preview card */
     .license-preview {
-      padding: 22px;
+      padding: 20px 22px;
       border-radius: 18px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.022));
+      background: var(--surface);
       border: 1px solid var(--border);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+      box-shadow: var(--shadow-sm);
     }
     .lp-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       font-size: 14px;
       font-weight: 600;
       color: var(--ink);
     }
-    .lp-head span { font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
+    .lp-head span { font-size: 12px; font-weight: 400; color: var(--ink-3); }
     .lp-input {
       height: 38px;
       border-radius: 10px;
-      background: rgba(0, 0, 0, 0.36);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
       display: flex;
       align-items: center;
       padding: 0 12px;
@@ -577,11 +561,12 @@
     .lp-btn {
       height: 36px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.09);
+      background: var(--ink);
+      color: var(--cta-ink);
       display: grid;
       place-items: center;
       font-size: 13px;
-      color: var(--ink);
+      font-weight: 500;
       margin-bottom: 12px;
     }
     .lp-foot {
@@ -591,23 +576,15 @@
       font-size: 12px;
       color: var(--ink-3);
     }
-    .lp-foot em { font-style: normal; color: var(--emerald); }
+    .lp-foot em { font-style: normal; color: var(--jade); font-weight: 550; }
 
-    /* Right Checkout Card */
+    /* Right Checkout Desk */
     .desk {
-      position: relative;
       padding: 32px;
       border-radius: var(--radius-lg);
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
+      background: var(--surface);
       border: 1px solid var(--border-strong);
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.56);
-    }
-    .desk::before {
-      content: "";
-      position: absolute;
-      inset: 0 28px auto 28px;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+      box-shadow: var(--shadow-md);
     }
     .desk-head {
       display: flex;
@@ -616,16 +593,16 @@
       gap: 12px;
       padding-bottom: 18px;
       margin-bottom: 22px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      border-bottom: 1px solid var(--border);
     }
-    .desk-head strong { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+    .desk-head strong { font-size: 16px; font-weight: 600; }
     .status-chip {
       display: inline-flex;
       align-items: center;
       gap: 7px;
       padding: 4px 11px;
       border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--surface-tint);
       border: 1px solid var(--border);
       font-size: 12px;
       color: var(--ink-2);
@@ -636,77 +613,102 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12.5px;
-      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 550;
+      color: var(--ink);
       margin-bottom: 8px;
     }
-    .field-row {
-      display: flex;
-      gap: 8px;
+    .req-badge {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--rose);
+      background: var(--rose-bg);
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
     }
+    .field-help {
+      margin: 7px 0 0;
+      font-size: 12.5px;
+      color: var(--ink-3);
+      line-height: 1.55;
+    }
+    .field-row { display: flex; gap: 8px; }
     .input {
       width: 100%;
-      height: 42px;
+      height: 44px;
       padding: 0 14px;
       border-radius: var(--radius-sm);
-      background: rgba(0, 0, 0, 0.38);
-      border: 1px solid var(--border);
+      background: var(--surface-tint);
+      border: 1px solid var(--border-strong);
       color: var(--ink);
-      font-size: 13.5px;
+      font-size: 14px;
       outline: none;
-      transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+      transition: border-color 0.18s var(--ease), background 0.18s var(--ease), box-shadow 0.18s var(--ease);
     }
-    .input:focus { border-color: rgba(255, 255, 255, 0.36); background: rgba(0, 0, 0, 0.52); }
-    .input--mono { font-family: var(--font-mono); letter-spacing: 0.04em; font-size: 13px; }
+    .input:focus {
+      border-color: var(--ink);
+      background: var(--surface);
+      box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08);
+    }
+    .input.is-invalid {
+      border-color: var(--rose);
+      box-shadow: 0 0 0 3px rgba(190, 18, 60, 0.10);
+    }
     .input::placeholder { color: var(--ink-3); }
 
     .notice {
       padding: 12px 14px;
       border-radius: 12px;
       font-size: 13px;
-      line-height: 1.55;
+      line-height: 1.6;
       color: var(--ink-2);
-      background: rgba(255, 255, 255, 0.035);
+      background: var(--surface-tint);
       border: 1px solid var(--border);
       margin-bottom: 18px;
       display: flex;
       align-items: flex-start;
       gap: 10px;
     }
+    .notice--amber {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
     .notice--ok {
-      background: var(--emerald-soft);
-      border-color: var(--emerald-line);
-      color: #d1fae5;
+      background: var(--jade-bg);
+      border-color: var(--jade-border);
+      color: var(--jade);
     }
     .notice--err {
-      background: rgba(251, 113, 133, 0.10);
-      border-color: rgba(251, 113, 133, 0.28);
-      color: #fecdd3;
+      background: var(--rose-bg);
+      border-color: var(--rose-border);
+      color: var(--rose);
     }
 
-    /* Clean QR Presentation */
+    /* Crisp QR Payment Stage */
     .qr-stage {
       display: grid;
-      grid-template-columns: 168px minmax(0, 1fr);
+      grid-template-columns: 184px minmax(0, 1fr);
       gap: 22px;
       align-items: center;
       padding: 20px;
       border-radius: var(--radius-md);
-      background: rgba(0, 0, 0, 0.28);
+      background: var(--surface-tint);
       border: 1px solid var(--border);
       margin-bottom: 18px;
     }
     .qr-pad {
-      width: 168px;
-      height: 168px;
+      width: 184px;
+      height: 184px;
       padding: 10px;
       border-radius: 14px;
       background: #ffffff;
+      border: 1px solid var(--border);
       display: grid;
       place-items: center;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      box-shadow: var(--shadow-sm);
     }
-    .qr-pad img { width: 148px; height: 148px; image-rendering: pixelated; }
+    .qr-pad img { width: 162px; height: 162px; image-rendering: pixelated; }
     .qr-copy h4 {
       margin: 0 0 8px;
       font-size: 15.5px;
@@ -719,18 +721,22 @@
       line-height: 1.65;
       color: var(--ink-2);
     }
-    .qr-copy small {
-      display: block;
+    .qr-bind-meta {
       font-size: 12px;
       color: var(--ink-3);
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      word-break: break-all;
     }
 
-    /* Paid Certificate Panel */
+    /* Paid License Certificate */
     .cert-panel {
       padding: 22px;
       border-radius: var(--radius-md);
-      background: linear-gradient(180deg, rgba(52, 211, 153, 0.10), rgba(52, 211, 153, 0.03));
-      border: 1px solid var(--emerald-line);
+      background: var(--jade-bg);
+      border: 1px solid var(--jade-border);
       margin-bottom: 18px;
     }
     .cert-title {
@@ -739,18 +745,24 @@
       gap: 8px;
       font-size: 15px;
       font-weight: 600;
-      color: #d1fae5;
+      color: var(--jade);
+      margin-bottom: 10px;
+    }
+    .cert-email {
+      font-size: 12.5px;
+      color: var(--ink-2);
       margin-bottom: 12px;
     }
     .cert-key-box {
-      padding: 13px 16px;
+      padding: 14px 16px;
       border-radius: 11px;
-      background: rgba(0, 0, 0, 0.46);
-      border: 1px solid rgba(52, 211, 153, 0.24);
+      background: var(--surface);
+      border: 1px solid var(--jade-border);
       font-family: var(--font-mono);
-      font-size: 15px;
+      font-size: 16px;
+      font-weight: 600;
       letter-spacing: 0.06em;
-      color: #ffffff;
+      color: var(--ink);
       text-align: center;
       user-select: all;
       margin-bottom: 14px;
@@ -764,28 +776,29 @@
 
     .desk-actions {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr auto;
       gap: 10px;
     }
+    .desk-actions--single { grid-template-columns: 1fr; }
     .desk-actions .btn { width: 100%; }
 
     .recover-box {
       margin-top: 18px;
       padding-top: 16px;
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      border-top: 1px solid var(--border);
     }
     .recover-box summary {
       cursor: pointer;
       list-style: none;
-      font-size: 12.5px;
-      color: var(--ink-3);
+      font-size: 13px;
+      color: var(--ink-2);
       display: inline-flex;
       align-items: center;
       gap: 6px;
       transition: color 0.18s var(--ease);
     }
     .recover-box summary::-webkit-details-marker { display: none; }
-    .recover-box summary:hover { color: var(--ink-2); }
+    .recover-box summary:hover { color: var(--ink); }
     .recover-inner {
       margin-top: 12px;
       display: grid;
@@ -801,25 +814,23 @@
       gap: 8px;
     }
 
-    /* Quiet Accordion FAQ */
+    /* FAQ */
     .faq-list {
       max-width: 780px;
       margin: 0 auto;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: 1px solid var(--border);
     }
-    .faq-item {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
+    .faq-item { border-bottom: 1px solid var(--border); }
     .faq-item summary {
       list-style: none;
       cursor: pointer;
-      padding: 22px 4px;
+      padding: 20px 4px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 18px;
-      font-size: 16px;
-      font-weight: 500;
+      font-size: 15.5px;
+      font-weight: 550;
       color: var(--ink);
     }
     .faq-item summary::-webkit-details-marker { display: none; }
@@ -828,15 +839,12 @@
       font-size: 20px;
       font-weight: 300;
       color: var(--ink-3);
-      transition: transform 0.22s var(--ease), color 0.22s var(--ease);
+      transition: transform 0.2s var(--ease), color 0.2s var(--ease);
     }
-    .faq-item[open] summary::after {
-      transform: rotate(45deg);
-      color: var(--ink);
-    }
+    .faq-item[open] summary::after { transform: rotate(45deg); color: var(--ink); }
     .faq-item p {
-      margin: 0 0 22px;
-      padding: 0 28px 0 4px;
+      margin: 0 0 20px;
+      padding: 0 24px 0 4px;
       font-size: 14.5px;
       line-height: 1.78;
       color: var(--ink-2);
@@ -844,8 +852,8 @@
 
     /* Footer */
     .footer {
-      padding: 40px 0 56px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 36px 0 52px;
+      border-top: 1px solid var(--border);
       font-size: 13px;
       color: var(--ink-3);
     }
@@ -856,37 +864,33 @@
       flex-wrap: wrap;
       gap: 16px;
     }
-    .footer-links {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
-    .footer-links a:hover { color: var(--ink-2); }
+    .footer-links { display: flex; align-items: center; gap: 20px; }
+    .footer-links a:hover { color: var(--ink); }
 
     [hidden] { display: none !important; }
 
     @media (max-width: 900px) {
       .nav-links { display: none; }
       .cap-grid, .tier-grid, .atelier { grid-template-columns: 1fr; }
-      .section { padding: 76px 0; }
-      .hero { padding: 64px 0 44px; }
+      .section { padding: 72px 0; }
+      .hero { padding: 56px 0 40px; }
+      .stage-inner { min-height: 260px; }
     }
     @media (max-width: 600px) {
       .wrap { padding: 0 18px; }
+      .stage-frame { padding: 14px; }
       .qr-stage { grid-template-columns: 1fr; justify-items: center; text-align: center; }
       .desk { padding: 22px; }
       .desk-actions { grid-template-columns: 1fr; }
-      .matrix th, .matrix td { padding: 14px 14px; font-size: 13px; }
+      .matrix th, .matrix td { padding: 13px 14px; font-size: 13px; }
     }
   </style>
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"></div>
-
   <header class="nav">
     <div class="wrap nav-inner">
       <a class="brand" href="#">
-        <img src="/suira-icon.png" alt="随序 SUIRA">
+        <img src="/icon.png" alt="随序 SUIRA">
         随序 <span>SUIRA</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
@@ -897,7 +901,7 @@
       </nav>
       <div class="nav-actions">
         <a class="nav-dl" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">下载</a>
-        <a class="btn btn--ivory btn--sm" href="#checkout">获取 Pro</a>
+        <a class="btn btn--primary btn--sm" href="#checkout">获取 Pro</a>
       </div>
     </div>
   </header>
@@ -914,36 +918,35 @@
           截屏标注、桌面贴图、加密剪贴板、离线识字与 38 键随手面板。不强迫注册，不按年续费，核心功能永久免费。
         </p>
         <div class="hero-cta">
-          <a class="btn btn--ivory" href="#checkout">¥1.00 一次性买断 Pro</a>
-          <a class="btn btn--glass" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">免费下载 Windows 版</a>
+          <a class="btn btn--primary" href="#checkout">¥1.00 一次性买断 Pro</a>
+          <a class="btn btn--secondary" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">免费下载 Windows 版</a>
         </div>
         <div class="hero-meta">Windows 11 (x64) · 一次买断永久有效 · 一份授权可用于 2 台电脑</div>
 
         <div class="stage-wrap">
-          <div class="stage-glow" aria-hidden="true"></div>
-          <div class="stage-frame">
+          <div id="stage-frame" class="stage-frame">
             <div class="stage-inner">
-              <img id="stage-img" class="stage-img" src="/shots/panel-dark.png" alt="随序 38 键深色随手面板实机画面">
+              <img id="stage-img" class="stage-img" src="/shots/panel-light.png" alt="随序 38 键浅色随手面板完整画面">
             </div>
           </div>
           <div class="stage-tabs" role="tablist" aria-label="实机界面切换">
             <button class="stage-tab is-active" type="button" role="tab" aria-selected="true"
-              data-shot="/shots/panel-dark.png"
-              data-caption="深色液态玻璃 38 键面板：按一下 Alt 呼出，单手完成截图、贴图、识字与常用应用直达。">38 键暗色面板</button>
+              data-shot="/shots/panel-light.png" data-dark="0"
+              data-caption="浅色晨雾 38 键面板：按下 Alt 呼出，截图、贴图、识字与常用应用按你习惯的键位一手直达。">38 键浅色面板</button>
             <button class="stage-tab" type="button" role="tab" aria-selected="false"
-              data-shot="/shots/panel-light.png"
-              data-caption="浅色晨雾主题：与 Windows 11 桌面自然融合，支持长按 Alt 速览键位、松手即隐。">38 键浅色面板</button>
+              data-shot="/shots/panel-dark.png" data-dark="1"
+              data-caption="深色液态玻璃主题：自动跟随 Windows 深色模式，长按 Alt 速览键位、松手即隐。">38 键深色面板</button>
             <button class="stage-tab" type="button" role="tab" aria-selected="false"
-              data-shot="/shots/clipboard-light.png"
+              data-shot="/shots/clipboard-light.png" data-dark="0"
               data-caption="本地加密剪贴板：图片、代码、链接与文字自动归档，关键字秒搜并一键贴回原窗口。">加密剪贴板</button>
             <button class="stage-tab" type="button" role="tab" aria-selected="false"
-              data-shot="/shots/toolbar-light.png"
-              data-caption="截图、标注与桌面贴图：框选即画箭头、马赛克与序号，随时钉在屏幕最前对照参考。">截图与标注</button>
+              data-shot="/shots/toolbar-light.png" data-dark="0"
+              data-caption="截图、标注与桌面贴图：框选即画箭头、马赛克与序号，随时钉在屏幕最前对照参考。">截图工具条</button>
             <button class="stage-tab" type="button" role="tab" aria-selected="false"
-              data-shot="/shots/markdown.png"
+              data-shot="/shots/markdown.png" data-dark="0"
               data-caption="离线个人工作台：任务匣、日历与 Markdown 文档同处一室，所有内容只存在本地硬盘。">Markdown 工作台</button>
           </div>
-          <p id="stage-caption" class="stage-caption">深色液态玻璃 38 键面板：按一下 Alt 呼出，单手完成截图、贴图、识字与常用应用直达。</p>
+          <p id="stage-caption" class="stage-caption">浅色晨雾 38 键面板：按下 Alt 呼出，截图、贴图、识字与常用应用按你习惯的键位一手直达。</p>
         </div>
       </div>
     </section>
@@ -1008,7 +1011,7 @@
               <p class="tier-desc">覆盖日常截图、标注、桌面贴图、基础 38 键面板、本地加密剪贴板与离线识字，无广告、无使用天数限制。</p>
             </div>
             <div>
-              <a class="btn btn--glass" style="width:100%" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">免费下载使用</a>
+              <a class="btn btn--secondary" style="width:100%" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">免费下载使用</a>
             </div>
           </div>
 
@@ -1025,7 +1028,7 @@
               <p class="tier-desc">一次买断包含全部进阶工具、工作现场胶囊、高阶外观与键位方案，以及后续所有正式版本更新，不再按年续费。</p>
             </div>
             <div>
-              <a class="btn btn--ivory" style="width:100%" href="#checkout">前往支付宝买断</a>
+              <a class="btn btn--primary" style="width:100%" href="#checkout">前往支付宝买断</a>
             </div>
           </div>
         </div>
@@ -1096,11 +1099,11 @@
               <span>一次买断 · 永久有效</span>
             </div>
             <p class="section-lead">
-              无需注册账号。通过支付宝「即刻收」完成付款后，立即生成专属于你的许可证密钥，粘贴进随序客户端即可永久激活。
+              填写你的常用邮箱，扫码完成支付宝付款后，系统会立即为你发放专属的随机加密许可证密钥，粘贴进随序客户端即可永久激活。
             </p>
             <ul class="promise-list">
               <li>由支付宝官方「即刻收」托管交易与权益，资金安全有保障</li>
-              <li>付款即得正式许可证密钥，支持客户端一键激活与断网离线使用</li>
+              <li>每笔购买生成全球唯一的随机密钥，并与你的邮箱绑定，防撞码、防丢失</li>
               <li>一份授权可用于 2 台电脑，换机或重装系统随时解绑迁移</li>
             </ul>
 
@@ -1109,7 +1112,7 @@
                 许可证
                 <span>客户端内激活示例</span>
               </div>
-              <div class="lp-input" id="preview-key-text">SUIRA-XXXX-XXXX-XXXX</div>
+              <div class="lp-input">SUIRA-XXXX-XXXX-XXXX</div>
               <div class="lp-btn">激活</div>
               <div class="lp-foot">
                 <span>一份授权可用于 2 台电脑</span>
@@ -1120,73 +1123,76 @@
 
           <div class="desk">
             <div class="desk-head">
-              <strong>支付宝即刻收 · 实时核验</strong>
-              <span class="status-chip" id="product-status-chip">
+              <strong>支付宝即刻收 · 获取许可证</strong>
+              <span class="status-chip">
                 <span class="dot" id="product-dot" aria-hidden="true"></span>
                 <span id="product-status-text">正在连接支付宝…</span>
               </span>
             </div>
 
-            <div class="field">
+            <!-- Step 1: Required email -->
+            <div class="field" id="email-step">
               <div class="field-label">
-                <label for="license-input">你的随序许可证密钥</label>
-                <div style="display:flex;gap:8px;">
-                  <button class="btn btn--ghost" id="btn-copy-key" type="button">复制密钥</button>
-                  <button class="btn btn--ghost" id="btn-new-key" type="button">换新密钥</button>
-                </div>
+                <label for="email-input">接收与找回邮箱</label>
+                <span class="req-badge">必填</span>
               </div>
-              <input id="license-input" class="input input--mono" type="text" autocomplete="off" spellcheck="false" placeholder="SUIRA-XXXX-XXXX-XXXX">
+              <input id="email-input" class="input" type="email" required autocomplete="email" placeholder="请输入你的常用邮箱，例如 name@example.com">
+              <p class="field-help">邮箱仅用于绑定你的专属许可证密钥及换机找回，不会发送营销垃圾邮件。</p>
             </div>
 
-            <div class="field">
-              <div class="field-label">
-                <label for="email-input">预留邮箱（可选，方便换机时找回密钥）</label>
-              </div>
-              <input id="email-input" class="input" type="email" autocomplete="email" placeholder="name@example.com（不填也可直接购买）">
+            <div id="status-notice" class="notice" role="status" hidden>
+              <span class="dot" aria-hidden="true" style="margin-top:6px;"></span>
+              <span></span>
             </div>
 
-            <div id="status-notice" class="notice" role="status">
-              <span class="dot dot--amber" aria-hidden="true" style="margin-top:6px;"></span>
-              <span id="status-text">正在向支付宝确认该密钥状态…</span>
+            <!-- Initial button before QR is generated -->
+            <div class="desk-actions desk-actions--single" id="start-actions">
+              <button class="btn btn--primary" id="btn-generate-qr" type="button">生成支付宝买断二维码（¥1.00）</button>
             </div>
 
-            <!-- Unpaid QR view -->
+            <!-- Step 2: Crisp Alipay QR Code (shown after email is entered) -->
             <div id="qr-panel" class="qr-stage" hidden>
               <div class="qr-pad">
-                <img id="qr-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='148' height='148'/%3E" alt="支付宝即刻收买断二维码">
+                <img id="qr-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='162' height='162'/%3E" alt="支付宝即刻收买断二维码">
               </div>
               <div class="qr-copy">
                 <h4>打开手机支付宝扫一扫</h4>
-                <p>实付 ¥1.00 一次性买断，无需登录或注册账号。支付完成后点击下方「我已完成支付，领取密钥」立即生效。</p>
-                <small>二维码与上方许可证密钥一对一绑定</small>
+                <p>实付 ¥1.00 一次性买断。付款完成后点击下方按钮，系统立即向支付宝核验并交付你的正式许可证密钥。</p>
+                <div class="qr-bind-meta" id="qr-bind-meta">绑定邮箱：—</div>
               </div>
             </div>
 
-            <!-- Paid Official License Certificate -->
+            <div class="desk-actions" id="unpaid-actions" hidden>
+              <button class="btn btn--primary" id="btn-verify" type="button">我已完成支付，领取许可证密钥</button>
+              <button class="btn btn--secondary" id="btn-refresh-qr" type="button">刷新二维码</button>
+            </div>
+
+            <!-- Mobile-only Alipay deep link (hidden on Windows/macOS desktop browsers so it never opens a blank tab) -->
+            <div id="mobile-pay-wrap" style="margin-top:10px;" hidden>
+              <a class="btn btn--secondary" id="btn-mobile-alipay" style="width:100%" href="#">在手机支付宝 App 中打开</a>
+            </div>
+
+            <!-- Step 3: Paid Official License Certificate -->
             <div id="cert-panel" class="cert-panel" hidden>
               <div class="cert-title">
                 <span class="dot" aria-hidden="true"></span>
                 <span>随序 Pro 许可证已生效</span>
               </div>
+              <div id="cert-email-display" class="cert-email"></div>
               <div id="cert-key-display" class="cert-key-box">SUIRA-XXXX-XXXX-XXXX</div>
               <div class="cert-actions">
-                <button class="btn btn--ivory" id="btn-cert-copy" type="button">复制许可证密钥</button>
-                <button class="btn btn--glass" id="btn-cert-download" type="button">下载凭证 (.txt)</button>
-                <a class="btn btn--glass" id="btn-cert-launch" href="#">打开随序激活</a>
+                <button class="btn btn--primary" id="btn-cert-copy" type="button">复制许可证密钥</button>
+                <button class="btn btn--secondary" id="btn-cert-download" type="button">下载凭证 (.txt)</button>
+                <a class="btn btn--secondary" id="btn-cert-launch" href="#">打开随序激活</a>
               </div>
             </div>
 
-            <div class="desk-actions" id="unpaid-actions">
-              <button class="btn btn--ivory" id="btn-verify" type="button">我已完成支付，领取密钥</button>
-              <a class="btn btn--glass" id="btn-alipay-link" href="#checkout" target="_blank" rel="noopener">在支付宝中打开</a>
-            </div>
-
             <details class="recover-box">
-              <summary>已有许可证密钥，或换电脑需要找回？</summary>
+              <summary>已经买过？凭邮箱或已有许可证密钥查询恢复 ›</summary>
               <div class="recover-inner">
                 <div class="field-row">
-                  <input id="recover-input" class="input" type="text" placeholder="输入已购许可证密钥（SUIRA-...）或预留邮箱">
-                  <button class="btn btn--glass btn--sm" id="btn-recover" type="button" style="height:42px;padding:0 18px;">查询恢复</button>
+                  <input id="recover-input" class="input" type="text" placeholder="输入购买时填写的邮箱，或已有密钥（SUIRA-...）">
+                  <button class="btn btn--secondary btn--sm" id="btn-recover" type="button" style="height:44px;padding:0 18px;">查询恢复</button>
                 </div>
                 <div id="recover-msg" style="font-size:12.5px;color:var(--ink-2);" hidden></div>
               </div>
@@ -1205,12 +1211,12 @@
       <div class="wrap">
         <div class="section-head section-head--center">
           <h2>常见问题</h2>
-          <p class="section-lead">关于授权方式、设备数量、隐私与更新，一次性说清楚。</p>
+          <p class="section-lead">关于许可证生成、设备数量、隐私与更新，一次性说清楚。</p>
         </div>
         <div class="faq-list">
           <details class="faq-item" open>
-            <summary>没有账号密码，付完钱怎么在客户端里激活？</summary>
-            <p>付款完成后页面会立即生成一把专属于你的许可证密钥（例如 SUIRA-XXXX-XXXX-XXXX），你可以一键复制或下载成 .txt 凭证文件。打开随序客户端的「许可证」弹窗，粘贴密钥点「激活」即可永久解锁 Pro，不需要注册账号或记密码。</p>
+            <summary>许可证密钥是怎么生成的？付完钱怎么在客户端激活？</summary>
+            <p>填写邮箱后，系统会用高强度密码学随机数为你生成一把全球唯一的许可证密钥（格式 SUIRA-XXXX-XXXX-XXXX）并与你的邮箱绑定；支付宝即刻收核验付款成功后页面立即展示密钥，支持一键复制或下载 .txt 凭证。打开随序客户端的「许可证」弹窗，粘贴密钥点「激活」即可永久解锁 Pro。</p>
           </details>
           <details class="faq-item">
             <summary>一份授权可以在几台电脑上用？换电脑或重装系统怎么办？</summary>
@@ -1247,27 +1253,30 @@
   <script src="/qrcode.min.js"></script>
   <script>
     (function () {
-      const STORAGE_KEY = 'suira_license_key_v2';
-      const LEGACY_KEY = 'suira_pay_buyer_id';
+      const STORAGE_KEY = 'suira_license_key_v3';
+      const STORAGE_EMAIL = 'suira_license_email_v3';
       const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
       const $ = (id) => document.getElementById(id);
+      const stageFrame = $('stage-frame');
       const stageImg = $('stage-img');
       const stageCaption = $('stage-caption');
-      const licenseInput = $('license-input');
       const emailInput = $('email-input');
-      const previewKeyText = $('preview-key-text');
       const statusNotice = $('status-notice');
-      const statusText = $('status-text');
+      const startActions = $('start-actions');
+      const btnGenerateQr = $('btn-generate-qr');
       const qrPanel = $('qr-panel');
       const qrImg = $('qr-img');
-      const certPanel = $('cert-panel');
-      const certKeyDisplay = $('cert-key-display');
+      const qrBindMeta = $('qr-bind-meta');
       const unpaidActions = $('unpaid-actions');
       const btnVerify = $('btn-verify');
-      const btnAlipayLink = $('btn-alipay-link');
-      const btnCopyKey = $('btn-copy-key');
-      const btnNewKey = $('btn-new-key');
+      const btnRefreshQr = $('btn-refresh-qr');
+      const mobilePayWrap = $('mobile-pay-wrap');
+      const btnMobileAlipay = $('btn-mobile-alipay');
+      const certPanel = $('cert-panel');
+      const certEmailDisplay = $('cert-email-display');
+      const certKeyDisplay = $('cert-key-display');
       const btnCertCopy = $('btn-cert-copy');
       const btnCertDownload = $('btn-cert-download');
       const btnCertLaunch = $('btn-cert-launch');
@@ -1280,7 +1289,11 @@
       const tierPrice = $('tier-price');
       const checkoutPrice = $('checkout-price');
 
-      // Stage screenshot switcher
+      let activeKey = '';
+      let activeEmail = '';
+      let consultSeq = 0;
+
+      // Full-intact screenshot switcher
       document.querySelectorAll('.stage-tab').forEach((tab) => {
         tab.addEventListener('click', () => {
           document.querySelectorAll('.stage-tab').forEach((t) => {
@@ -1291,7 +1304,9 @@
           tab.setAttribute('aria-selected', 'true');
           const nextSrc = tab.getAttribute('data-shot');
           const nextCap = tab.getAttribute('data-caption') || '';
+          const isDark = tab.getAttribute('data-dark') === '1';
           stageImg.classList.add('is-fading');
+          stageFrame.classList.toggle('is-dark-shot', isDark);
           setTimeout(() => {
             stageImg.src = nextSrc;
             stageImg.alt = tab.textContent.trim();
@@ -1319,37 +1334,35 @@
         return s;
       }
 
-      function loadInitialKey() {
-        const params = new URLSearchParams(location.search);
-        const fromUrl = normalizeKey(params.get('key') || params.get('buyerId') || '');
-        if (fromUrl) {
-          localStorage.setItem(STORAGE_KEY, fromUrl);
-          return fromUrl;
-        }
-        const saved = normalizeKey(localStorage.getItem(STORAGE_KEY) || '');
-        if (saved) return saved;
-        const legacy = normalizeKey(localStorage.getItem(LEGACY_KEY) || '');
-        if (legacy) return legacy;
-        const fresh = generateLicenseKey();
-        localStorage.setItem(STORAGE_KEY, fresh);
-        return fresh;
+      function isValidEmail(val) {
+        const s = String(val || '').trim();
+        return s.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
       }
 
       function setNotice(kind, message) {
-        statusNotice.className = 'notice' + (kind === 'ok' ? ' notice--ok' : kind === 'err' ? ' notice--err' : '');
-        const dotClass = kind === 'ok' ? 'dot' : kind === 'err' ? 'dot dot--amber' : 'dot dot--amber';
+        if (!message) {
+          statusNotice.hidden = true;
+          return;
+        }
+        statusNotice.hidden = false;
+        statusNotice.className = 'notice' +
+          (kind === 'ok' ? ' notice--ok' : kind === 'err' ? ' notice--err' : kind === 'amber' ? ' notice--amber' : '');
+        const dotClass = kind === 'ok' ? 'dot' : 'dot dot--amber';
         statusNotice.innerHTML = `<span class="${dotClass}" aria-hidden="true" style="margin-top:6px;"></span><span></span>`;
         statusNotice.lastElementChild.textContent = message;
       }
 
       function renderQr(content) {
-        if (!content || typeof window.QRCode === 'undefined' || !window.QRCode.toDataURL) {
+        const qrApi = window.SuiraQR || window.QRCode;
+        if (!content || !qrApi || typeof qrApi.toDataURL !== 'function') {
           qrPanel.hidden = true;
+          setNotice('err', '二维码组件加载异常，请刷新页面后重试。');
           return;
         }
-        window.QRCode.toDataURL(content, { width: 296, margin: 1, errorCorrectionLevel: 'M' }, (err, dataUrl) => {
+        qrApi.toDataURL(content, { width: 324, margin: 1, errorCorrectionLevel: 'M' }, (err, dataUrl) => {
           if (err || !dataUrl) {
             qrPanel.hidden = true;
+            setNotice('err', '二维码生成失败，请点击「刷新二维码」重试。');
             return;
           }
           qrImg.src = dataUrl;
@@ -1357,16 +1370,8 @@
         });
       }
 
-      function syncKeyUi(key) {
-        licenseInput.value = key;
-        previewKeyText.textContent = key || 'SUIRA-XXXX-XXXX-XXXX';
-        certKeyDisplay.textContent = key;
-        btnCertLaunch.href = `suira://activate?key=${encodeURIComponent(key)}`;
-      }
-
-      async function saveOptionalEmail(key) {
-        const email = emailInput.value.trim();
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+      async function bindEmailToKey(key, email) {
+        if (!key || !isValidEmail(email)) return;
         try {
           await fetch('/api/bind-email', {
             method: 'POST',
@@ -1374,6 +1379,95 @@
             body: JSON.stringify({ licenseKey: key, email })
           });
         } catch {}
+      }
+
+      function showPaidState(key, email) {
+        activeKey = key;
+        if (email) activeEmail = email;
+        localStorage.setItem(STORAGE_KEY, key);
+        if (activeEmail) localStorage.setItem(STORAGE_EMAIL, activeEmail);
+
+        startActions.hidden = true;
+        qrPanel.hidden = true;
+        unpaidActions.hidden = true;
+        mobilePayWrap.hidden = true;
+        certPanel.hidden = false;
+        certKeyDisplay.textContent = key;
+        certEmailDisplay.textContent = activeEmail ? `绑定邮箱：${activeEmail}` : '已通过支付宝官方核验';
+        btnCertLaunch.href = `suira://activate?key=${encodeURIComponent(key)}`;
+        setNotice('ok', '支付宝官方核验通过！下方就是你的正式随序 Pro 许可证密钥，粘贴进客户端「许可证」弹窗即可激活。');
+      }
+
+      async function consultKey(key, email) {
+        const cleanKey = normalizeKey(key);
+        if (!cleanKey) return;
+        activeKey = cleanKey;
+        if (email) activeEmail = email.trim().toLowerCase();
+        localStorage.setItem(STORAGE_KEY, cleanKey);
+        if (activeEmail) localStorage.setItem(STORAGE_EMAIL, activeEmail);
+
+        const seq = ++consultSeq;
+        btnGenerateQr.disabled = true;
+        btnVerify.disabled = true;
+        btnRefreshQr.disabled = true;
+        setNotice('amber', '正在向支付宝即刻收请求实时核验与付款二维码…');
+
+        try {
+          if (activeEmail) bindEmailToKey(cleanKey, activeEmail);
+          const res = await fetch('/api/consult', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ externalBuyerId: cleanKey, createLinkIfNeeded: true })
+          });
+          const data = await res.json();
+          if (seq !== consultSeq) return;
+
+          if (!res.ok || !data.ok) {
+            qrPanel.hidden = true;
+            certPanel.hidden = true;
+            setNotice('err', data.message || data.subMsg || '核验失败，请稍后重试。');
+            return;
+          }
+
+          if (data.allowed) {
+            showPaidState(cleanKey, activeEmail);
+            return;
+          }
+
+          // Unpaid: show crisp QR code bound to this email + key
+          certPanel.hidden = true;
+          startActions.hidden = true;
+          unpaidActions.hidden = false;
+          qrBindMeta.textContent = activeEmail
+            ? `绑定邮箱：${activeEmail}`
+            : `订单凭证：${cleanKey.slice(0, 10)}••••`;
+
+          const qrTarget = data.purchaseQrCode || data.purchaseUrl || '';
+          if (qrTarget) {
+            renderQr(qrTarget);
+            setNotice('amber', '请使用手机支付宝扫描下方二维码完成 ¥1.00 付款；支付完成后点击「我已完成支付，领取许可证密钥」。');
+          } else {
+            qrPanel.hidden = true;
+            setNotice('err', '暂未获取到支付宝付款二维码，请点击「刷新二维码」重试。');
+          }
+
+          // Only show deep-link button on mobile browsers where alipays:// actually works
+          if (IS_MOBILE && data.purchaseUrl) {
+            btnMobileAlipay.href = data.purchaseUrl;
+            mobilePayWrap.hidden = false;
+          } else {
+            mobilePayWrap.hidden = true;
+          }
+        } catch {
+          if (seq !== consultSeq) return;
+          setNotice('err', '网络连接失败，请稍后重试。');
+        } finally {
+          if (seq === consultSeq) {
+            btnGenerateQr.disabled = false;
+            btnVerify.disabled = false;
+            btnRefreshQr.disabled = false;
+          }
+        }
       }
 
       async function loadProduct() {
@@ -1388,6 +1482,7 @@
               const formatted = `¥${opt.price}`;
               tierPrice.textContent = formatted;
               checkoutPrice.textContent = formatted;
+              btnGenerateQr.textContent = `生成支付宝买断二维码（${formatted}）`;
             }
             verifyBadge.textContent = data.verified ? '支付宝 RSA2 验签通过' : '支付宝官方网关直连';
           } else {
@@ -1400,85 +1495,62 @@
         }
       }
 
-      let currentConsultSeq = 0;
-
-      async function consultKey(rawKey) {
-        const key = normalizeKey(rawKey);
-        if (!key) {
-          setNotice('err', '请输入有效的许可证密钥。');
+      function validateAndStart() {
+        const email = emailInput.value.trim().toLowerCase();
+        if (!isValidEmail(email)) {
+          emailInput.classList.add('is-invalid');
+          emailInput.focus();
+          setNotice('err', '请先填写有效的常用邮箱（必填），用于绑定许可证密钥和换机找回。');
           return;
         }
-        syncKeyUi(key);
-        localStorage.setItem(STORAGE_KEY, key);
-        const seq = ++currentConsultSeq;
-        setNotice('pending', '正在向支付宝核验当前许可证状态…');
-        btnVerify.disabled = true;
-
-        try {
-          const res = await fetch('/api/consult', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ externalBuyerId: key, createLinkIfNeeded: true })
-          });
-          const data = await res.json();
-          if (seq !== currentConsultSeq) return;
-
-          if (!res.ok || !data.ok) {
-            qrPanel.hidden = true;
-            certPanel.hidden = true;
-            unpaidActions.hidden = false;
-            setNotice('err', data.message || data.subMsg || '核验失败，请稍后重试。');
-            return;
-          }
-
-          if (data.allowed) {
-            qrPanel.hidden = true;
-            unpaidActions.hidden = true;
-            certPanel.hidden = false;
-            setNotice('ok', '支付宝官方核验通过！下方即是你的正式随序 Pro 许可证密钥，粘贴到客户端「许可证」弹窗即可激活。');
-            saveOptionalEmail(key);
-            return;
-          }
-
-          certPanel.hidden = true;
-          unpaidActions.hidden = false;
-          const qrTarget = data.purchaseQrCode || data.purchaseUrl || '';
-          const openTarget = data.purchaseUrl || data.purchaseQrCode || '#checkout';
-          btnAlipayLink.href = openTarget;
-          if (qrTarget) {
-            renderQr(qrTarget);
-            setNotice('pending', '该密钥尚未买断。请用手机支付宝扫描下方二维码完成 ¥1.00 支付，付款后点击「我已完成支付，领取密钥」。');
-          } else {
-            qrPanel.hidden = true;
-            setNotice('err', '暂未获取到支付宝付款二维码，请稍后刷新重试。');
-          }
-        } catch {
-          if (seq !== currentConsultSeq) return;
-          setNotice('err', '网络请求失败，请检查网络连接后重试。');
-        } finally {
-          if (seq === currentConsultSeq) btnVerify.disabled = false;
-        }
+        emailInput.classList.remove('is-invalid');
+        // Reuse existing key for same email in this browser, or mint a fresh unique key for a new email
+        const savedEmail = (localStorage.getItem(STORAGE_EMAIL) || '').trim().toLowerCase();
+        const savedKey = normalizeKey(localStorage.getItem(STORAGE_KEY) || '');
+        const keyToUse = (savedKey && savedEmail === email) ? savedKey : generateLicenseKey();
+        consultKey(keyToUse, email);
       }
 
-      async function copyText(text, btn, doneLabel) {
-        try {
-          await navigator.clipboard.writeText(text);
-          const orig = btn.textContent;
-          btn.textContent = doneLabel || '已复制';
-          setTimeout(() => { btn.textContent = orig; }, 1600);
-        } catch {
-          licenseInput.select();
-          document.execCommand('copy');
+      emailInput.addEventListener('input', () => {
+        if (emailInput.classList.contains('is-invalid') && isValidEmail(emailInput.value)) {
+          emailInput.classList.remove('is-invalid');
         }
-      }
+      });
+      emailInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          validateAndStart();
+        }
+      });
 
-      function downloadLicenseFile(key) {
+      btnGenerateQr.addEventListener('click', validateAndStart);
+      btnVerify.addEventListener('click', () => {
+        if (!activeKey) return validateAndStart();
+        consultKey(activeKey, emailInput.value.trim().toLowerCase() || activeEmail);
+      });
+      btnRefreshQr.addEventListener('click', () => {
+        if (!activeKey) return validateAndStart();
+        consultKey(activeKey, emailInput.value.trim().toLowerCase() || activeEmail);
+      });
+
+      btnCertCopy.addEventListener('click', async () => {
+        if (!activeKey) return;
+        try {
+          await navigator.clipboard.writeText(activeKey);
+          btnCertCopy.textContent = '✓ 已复制密钥';
+          setTimeout(() => { btnCertCopy.textContent = '复制许可证密钥'; }, 1600);
+        } catch {}
+      });
+
+      btnCertDownload.addEventListener('click', () => {
+        if (!activeKey) return;
         const lines = [
           '========================================',
           '随序 SUIRA Pro · 正式许可证凭证',
           '========================================',
           '',
-          `许可证密钥：${key}`,
+          `许可证密钥：${activeKey}`,
+          `绑定邮箱：${activeEmail || '未填写'}`,
           '授权类型：一次性买断（永久有效，最多可用于 2 台电脑）',
           '收款托管：支付宝即刻收（DIRECT_afb4dc262986303788566930c717598c）',
           `保存时间：${new Date().toLocaleString('zh-CN')}`,
@@ -1493,36 +1565,11 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `suira-pro-license-${key.slice(-4).toLowerCase()}.txt`;
+        a.download = `suira-pro-license-${activeKey.slice(-4).toLowerCase()}.txt`;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-
-      btnCopyKey.addEventListener('click', () => copyText(licenseInput.value.trim(), btnCopyKey, '已复制'));
-      btnCertCopy.addEventListener('click', () => copyText(licenseInput.value.trim(), btnCertCopy, '✓ 已复制'));
-      btnCertDownload.addEventListener('click', () => downloadLicenseFile(licenseInput.value.trim()));
-
-      btnNewKey.addEventListener('click', () => {
-        const fresh = generateLicenseKey();
-        consultKey(fresh);
-      });
-
-      btnVerify.addEventListener('click', () => {
-        const key = licenseInput.value.trim();
-        saveOptionalEmail(key);
-        consultKey(key);
-      });
-
-      licenseInput.addEventListener('change', () => {
-        const val = normalizeKey(licenseInput.value);
-        if (val) consultKey(val);
-      });
-
-      emailInput.addEventListener('blur', () => {
-        const key = licenseInput.value.trim();
-        if (key) saveOptionalEmail(key);
       });
 
       btnRecover.addEventListener('click', async () => {
@@ -1539,8 +1586,9 @@
             });
             const data = await res.json();
             if (data.ok && data.found && data.licenseKey) {
-              recoverMsg.textContent = `已找到许可证密钥：${data.licenseKey}，正在为你加载…`;
-              consultKey(data.licenseKey);
+              recoverMsg.textContent = `已找到关联的许可证密钥，正在核验加载…`;
+              emailInput.value = q;
+              consultKey(data.licenseKey, q);
             } else {
               recoverMsg.textContent = data.message || '未找到该邮箱对应的买断记录。';
             }
@@ -1549,14 +1597,23 @@
           }
         } else {
           recoverMsg.textContent = '正在核验你输入的许可证密钥…';
-          consultKey(q);
+          consultKey(q, emailInput.value.trim());
         }
       });
 
-      const initialKey = loadInitialKey();
-      syncKeyUi(initialKey);
+      // Restore returning session smoothly (or callback URL ?paid=1&buyerId=...)
+      const params = new URLSearchParams(location.search);
+      const urlKey = normalizeKey(params.get('key') || params.get('buyerId') || '');
+      const savedEmail = localStorage.getItem(STORAGE_EMAIL) || '';
+      const savedKey = normalizeKey(localStorage.getItem(STORAGE_KEY) || '');
+      if (savedEmail) emailInput.value = savedEmail;
+
       loadProduct();
-      consultKey(initialKey);
+      if (urlKey) {
+        consultKey(urlKey, savedEmail);
+      } else if (savedKey && isValidEmail(savedEmail)) {
+        consultKey(savedKey, savedEmail);
+      }
     })();
   </script>
 </body>
