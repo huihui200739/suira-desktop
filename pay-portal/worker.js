@@ -1,0 +1,368 @@
+const DEFAULT_OUT_PRODUCT_ID = 'DIRECT_afb4dc262986303788566930c717598c';
+const DEFAULT_GATEWAY = 'https://openapi.alipay.com/gateway.do';
+
+function corsHeaders() {
+  return {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Cache-Control': 'no-store'
+  };
+}
+
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...corsHeaders()
+    }
+  });
+}
+
+function stripPemToBytes(raw) {
+  const cleaned = String(raw || '')
+    .replace(/\\n/g, '\n')
+    .replace(/-----BEGIN [^-]+-----/g, '')
+    .replace(/-----END [^-]+-----/g, '')
+    .replace(/\s+/g, '');
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) binary += String.fromCharCode(arr[i]);
+  return btoa(binary);
+}
+
+function formatChinaTimestamp(date = new Date()) {
+  const cn = new Date(date.getTime() + 8 * 3_600_000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${cn.getUTCFullYear()}-${pad(cn.getUTCMonth() + 1)}-${pad(cn.getUTCDate())} ${pad(cn.getUTCHours())}:${pad(cn.getUTCMinutes())}:${pad(cn.getUTCSeconds())}`;
+}
+
+function buildSignContent(params) {
+  return Object.keys(params)
+    .filter((k) => k !== 'sign' && params[k] !== undefined && params[k] !== null && params[k] !== '')
+    .sort()
+    .map((k) => `${k}=${params[k]}`)
+    .join('&');
+}
+
+function extractResponseSource(rawText, responseKey) {
+  const needle = `"${responseKey}"`;
+  const keyIndex = rawText.indexOf(needle);
+  if (keyIndex < 0) return '';
+  const colonIndex = rawText.indexOf(':', keyIndex + needle.length);
+  if (colonIndex < 0) return '';
+  let start = colonIndex + 1;
+  while (start < rawText.length && /\s/.test(rawText[start])) start++;
+  if (rawText[start] !== '{') return '';
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < rawText.length; i++) {
+    const ch = rawText[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return rawText.slice(start, i + 1);
+    }
+  }
+  return '';
+}
+
+function pickFirstLink(obj, keys, allowAlipays = true) {
+  if (!obj || typeof obj !== 'object') return '';
+  const pattern = allowAlipays ? /^(https?|alipays):\/\//i : /^https?:\/\//i;
+  for (const key of keys) {
+    const val = obj[key];
+    if (typeof val === 'string' && pattern.test(val.trim())) return val.trim();
+  }
+  for (const val of Object.values(obj)) {
+    if (val && typeof val === 'object') {
+      const nested = pickFirstLink(val, keys, allowAlipays);
+      if (nested) return nested;
+    }
+  }
+  return '';
+}
+
+function sanitizeBuyerId(raw) {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned || !/^[a-zA-Z0-9._:@-]{3,128}$/.test(cleaned)) {
+    const err = new Error('externalBuyerId 仅支持 3~128 位字母、数字及 . _ : @ - 字符');
+    err.code = 'INVALID_BUYER_ID';
+    throw err;
+  }
+  return cleaned;
+}
+
+async function signRsa2Web(content, rawPrivateKey) {
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    stripPemToBytes(rawPrivateKey),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(content));
+  return bytesToBase64(new Uint8Array(sig));
+}
+
+async function verifyAlipayWeb(rawText, responseKey, signature, rawPublicKey) {
+  if (!rawPublicKey) return { verified: false, skipped: true };
+  if (!signature) return { verified: false, skipped: false, reason: '响应缺少 sign 字段' };
+  const source = extractResponseSource(rawText, responseKey);
+  if (!source) return { verified: false, skipped: false, reason: `未找到 ${responseKey} 响应体` };
+  const key = await crypto.subtle.importKey(
+    'spki',
+    stripPemToBytes(rawPublicKey),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['verify']
+  );
+  const sigBytes = stripPemToBytes(signature);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sigBytes, new TextEncoder().encode(source));
+  return { verified: ok, skipped: false, reason: ok ? '' : '支付宝响应验签失败，请核对 ALIPAY_PUBLIC_KEY' };
+}
+
+function getEnvConfig(env) {
+  const appId = String(env.ALIPAY_APP_ID || '').trim();
+  const privateKey = String(env.ALIPAY_PRIVATE_KEY || '').trim();
+  const publicKey = String(env.ALIPAY_PUBLIC_KEY || '').trim();
+  const outProductId = String(env.ALIPAY_OUT_PRODUCT_ID || DEFAULT_OUT_PRODUCT_ID).trim() || DEFAULT_OUT_PRODUCT_ID;
+  const gateway = String(env.ALIPAY_GATEWAY || DEFAULT_GATEWAY).trim() || DEFAULT_GATEWAY;
+  return { appId, privateKey, publicKey, outProductId, gateway, configured: Boolean(appId && privateKey) };
+}
+
+async function execAlipay(method, bizContent, env) {
+  const cfg = getEnvConfig(env);
+  if (!cfg.configured) {
+    const err = new Error('支付宝服务端尚未配置 ALIPAY_APP_ID 或 ALIPAY_PRIVATE_KEY');
+    err.code = 'ALIPAY_NOT_CONFIGURED';
+    throw err;
+  }
+  const cleanBiz = {};
+  for (const [k, v] of Object.entries(bizContent || {})) {
+    if (v !== undefined && v !== null && v !== '') cleanBiz[k] = v;
+  }
+  const params = {
+    app_id: cfg.appId,
+    method,
+    format: 'JSON',
+    charset: 'utf-8',
+    sign_type: 'RSA2',
+    timestamp: formatChinaTimestamp(),
+    version: '1.0',
+    biz_content: JSON.stringify(cleanBiz)
+  };
+  params.sign = await signRsa2Web(buildSignContent(params), cfg.privateKey);
+
+  const form = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) form.set(k, v);
+
+  const res = await fetch(cfg.gateway, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8', Accept: 'application/json' },
+    body: form.toString()
+  });
+  const rawText = await res.text();
+  if (!res.ok) throw new Error(`支付宝网关 HTTP ${res.status}`);
+
+  const parsed = JSON.parse(rawText);
+  const responseKey = `${method.replace(/\./g, '_')}_response`;
+  const data = parsed[responseKey] || parsed.error_response;
+  if (!data) throw new Error(`支付宝响应缺少 ${responseKey}`);
+
+  const verify = await verifyAlipayWeb(rawText, responseKey, parsed.sign, cfg.publicKey);
+  if (cfg.publicKey && !verify.verified && parsed[responseKey]) {
+    throw new Error(verify.reason || '支付宝响应验签失败');
+  }
+
+  return {
+    ok: data.code === '10000',
+    code: data.code || '',
+    msg: data.msg || '',
+    subCode: data.sub_code || '',
+    subMsg: data.sub_msg || '',
+    verified: verify.verified,
+    data
+  };
+}
+
+async function readInput(request, url) {
+  const query = Object.fromEntries(url.searchParams.entries());
+  let body = {};
+  if (request.method === 'POST') {
+    try { body = await request.json(); } catch { body = {}; }
+  }
+  return { ...query, ...body };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const { pathname } = url;
+
+    if (request.method === 'OPTIONS' && pathname.startsWith('/api/')) {
+      return new Response(null, { status: 204, headers: corsHeaders() });
+    }
+
+    const cfg = getEnvConfig(env);
+
+    if (pathname === '/api/health') {
+      return jsonResponse({
+        ok: true,
+        service: 'suira-pay-portal-cf',
+        configured: cfg.configured,
+        hasAppId: Boolean(cfg.appId),
+        hasPrivateKey: Boolean(cfg.privateKey),
+        hasAlipayPublicKey: Boolean(cfg.publicKey),
+        outProductId: cfg.outProductId,
+        gateway: cfg.gateway
+      });
+    }
+
+    if (pathname === '/api/product') {
+      if (!cfg.configured) {
+        return jsonResponse({
+          ok: true,
+          configured: false,
+          outProductId: cfg.outProductId,
+          capabilityStatus: 'UNCONFIGURED',
+          enabled: false,
+          billingMode: 'ONE_TIME',
+          message: '尚未在 Cloudflare Workers 变量中配置 ALIPAY_APP_ID / ALIPAY_PRIVATE_KEY'
+        });
+      }
+      try {
+        const res = await execAlipay('alipay.aipay.nowpaydirect.charge.query', { out_product_id: cfg.outProductId }, env);
+        const capabilityStatus = res.data.capability_status || res.data.capabilityStatus || '';
+        return jsonResponse({
+          ok: res.ok,
+          configured: true,
+          outProductId: cfg.outProductId,
+          capabilityStatus,
+          enabled: capabilityStatus === 'ENABLED',
+          billingMode: res.data.billing_mode || res.data.billingMode || 'ONE_TIME',
+          verified: res.verified,
+          code: res.code,
+          msg: res.msg,
+          subCode: res.subCode,
+          subMsg: res.subMsg,
+          product: res.data
+        });
+      } catch (err) {
+        return jsonResponse({ ok: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, 500);
+      }
+    }
+
+    if (pathname === '/api/consult') {
+      if (!cfg.configured) {
+        return jsonResponse({ ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '请先配置 ALIPAY_APP_ID 与 ALIPAY_PRIVATE_KEY' }, 503);
+      }
+      try {
+        const input = await readInput(request, url);
+        const buyerId = sanitizeBuyerId(input.externalBuyerId || input.buyerId || '');
+        const callbackUrl = url.protocol === 'https:' ? `${url.origin}/?paid=1&buyerId=${encodeURIComponent(buyerId)}` : '';
+        const res = await execAlipay('alipay.aipay.nowpaydirect.purchase.consult', {
+          out_product_id: cfg.outProductId,
+          external_buyer_id: buyerId,
+          callback_url: callbackUrl
+        }, env);
+        const decision = String(res.data.decision || res.data.access_decision || '').toUpperCase();
+        let purchaseQrCode = pickFirstLink(res.data, ['purchase_qr_code', 'purchaseQrCode', 'qr_code', 'qrCode'], false);
+        let purchaseUrl = pickFirstLink(res.data, ['purchase_url', 'purchaseUrl', 'checkout_url', 'pay_url', 'url'], true);
+        let outRequestNo = '';
+        if (res.ok && decision === 'PURCHASE_REQUIRED' && !purchaseQrCode && !purchaseUrl && input.createLinkIfNeeded !== false) {
+          outRequestNo = `suira_${Date.now()}_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+          const created = await execAlipay('alipay.aipay.nowpaydirect.purchase.create', {
+            out_request_no: outRequestNo,
+            out_product_id: cfg.outProductId,
+            external_buyer_id: buyerId,
+            callback_url: callbackUrl
+          }, env);
+          if (created.ok) {
+            purchaseQrCode = pickFirstLink(created.data, ['purchase_qr_code', 'purchaseQrCode', 'qr_code', 'qrCode'], false);
+            purchaseUrl = pickFirstLink(created.data, ['purchase_url', 'purchaseUrl', 'checkout_url', 'pay_url', 'url'], true);
+          }
+        }
+        return jsonResponse({
+          ok: res.ok,
+          configured: true,
+          outProductId: cfg.outProductId,
+          externalBuyerId: buyerId,
+          decision,
+          allowed: res.ok && decision === 'ALLOW',
+          purchaseRequired: res.ok && decision === 'PURCHASE_REQUIRED',
+          denied: res.ok && decision === 'DENY',
+          purchaseQrCode,
+          purchaseUrl,
+          outRequestNo,
+          verified: res.verified,
+          code: res.code,
+          msg: res.msg,
+          subCode: res.subCode,
+          subMsg: res.subMsg,
+          raw: res.data
+        });
+      } catch (err) {
+        return jsonResponse({ ok: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, err.code === 'INVALID_BUYER_ID' ? 400 : 500);
+      }
+    }
+
+    if (pathname === '/api/purchase') {
+      if (!cfg.configured) {
+        return jsonResponse({ ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '请先配置 ALIPAY_APP_ID 与 ALIPAY_PRIVATE_KEY' }, 503);
+      }
+      try {
+        const input = await readInput(request, url);
+        const buyerId = sanitizeBuyerId(input.externalBuyerId || input.buyerId || '');
+        const outRequestNo = String(input.outRequestNo || '').trim() || `suira_${Date.now()}_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+        const callbackUrl = url.protocol === 'https:' ? `${url.origin}/?paid=1&buyerId=${encodeURIComponent(buyerId)}` : '';
+        const res = await execAlipay('alipay.aipay.nowpaydirect.purchase.create', {
+          out_request_no: outRequestNo,
+          out_product_id: cfg.outProductId,
+          external_buyer_id: buyerId,
+          sku_id: input.skuId || '',
+          callback_url: callbackUrl
+        }, env);
+        return jsonResponse({
+          ok: res.ok,
+          configured: true,
+          outProductId: cfg.outProductId,
+          externalBuyerId: buyerId,
+          outRequestNo,
+          purchaseQrCode: pickFirstLink(res.data, ['purchase_qr_code', 'purchaseQrCode', 'qr_code', 'qrCode'], false),
+          purchaseUrl: pickFirstLink(res.data, ['purchase_url', 'purchaseUrl', 'checkout_url', 'pay_url', 'url'], true),
+          verified: res.verified,
+          code: res.code,
+          msg: res.msg,
+          subCode: res.subCode,
+          subMsg: res.subMsg,
+          raw: res.data
+        });
+      } catch (err) {
+        return jsonResponse({ ok: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, err.code === 'INVALID_BUYER_ID' ? 400 : 500);
+      }
+    }
+
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+    return new Response('Not Found', { status: 404 });
+  }
+};

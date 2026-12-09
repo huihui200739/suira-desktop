@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>随序 SUIRA · Windows 11 桌面效率工作台 &amp; Pro 买断授权</title>
+  <link rel="icon" href="/icon.png">
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182033;
+      --line: rgba(255, 255, 255, 0.09);
+      --line-strong: rgba(255, 255, 255, 0.18);
+      --ink: #f3f6fc;
+      --muted: #9aa7bd;
+      --brand: #3b82f6;
+      --brand-2: #60a5fa;
+      --alipay: #1677ff;
+      --alipay-hover: #0958d9;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      background: radial-gradient(1100px 600px at 15% -10%, rgba(59, 130, 246, 0.18), transparent 60%),
+                  radial-gradient(900px 500px at 85% 0%, rgba(22, 119, 255, 0.14), transparent 55%),
+                  var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    a { color: var(--brand-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 64px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding-bottom: 24px; border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; box-shadow: 0 6px 20px rgba(59,130,246,0.3); }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.02em; }
+    .brand span { display: block; font-size: 12px; color: var(--muted); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; font-size: 12px; border: 1px solid var(--line);
+      background: rgba(255,255,255,0.04); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 10px rgba(34,197,94,0.7); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+
+    .hero {
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 28px;
+      padding: 40px 0 32px; align-items: start;
+    }
+    @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(22, 119, 255, 0.14); color: #93c5fd; border: 1px solid rgba(59,130,246,0.3);
+      margin-bottom: 16px;
+    }
+    .hero h2 { margin: 0 0 14px; font-size: clamp(28px, 4vw, 40px); line-height: 1.18; letter-spacing: -0.02em; }
+    .hero p.lead { margin: 0 0 22px; color: var(--muted); font-size: 15.5px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 44px; padding: 0 20px; border-radius: 12px; border: 1px solid transparent;
+      font-size: 14.5px; font-weight: 600; cursor: pointer; transition: 0.16s ease;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-alipay { background: var(--alipay); color: #fff; box-shadow: 0 8px 24px rgba(22, 119, 255, 0.35); }
+    .btn-alipay:hover:not(:disabled) { background: var(--alipay-hover); text-decoration: none; transform: translateY(-1px); }
+    .btn-ghost { background: var(--surface-2); color: var(--ink); border-color: var(--line-strong); }
+    .btn-ghost:hover:not(:disabled) { background: #222c44; text-decoration: none; }
+    .btn-sm { height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 9px; }
+
+    .card {
+      background: linear-gradient(180deg, rgba(24,32,51,0.92), rgba(18,24,38,0.96));
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    .price-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .price-head h3 { margin: 0; font-size: 17px; white-space: nowrap; }
+    .price-tag { font-size: 28px; font-weight: 800; color: #fff; white-space: nowrap; }
+    .price-tag small { font-size: 12.5px; font-weight: 500; color: var(--muted); margin-left: 5px; }
+    .perk-list { list-style: none; padding: 0; margin: 14px 0 18px; display: grid; gap: 8px; font-size: 13.5px; color: #d6e0f0; }
+    .perk-list li { display: flex; gap: 8px; align-items: flex-start; }
+    .perk-list li::before { content: "✓"; color: var(--ok); font-weight: 700; }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .input-row { display: flex; gap: 8px; }
+    input[type="text"] {
+      width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
+      border: 1px solid var(--line-strong); background: #0c1220; color: var(--ink);
+      font-size: 13.5px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--brand); }
+
+    .status-box {
+      border-radius: 12px; padding: 12px 14px; font-size: 13px; margin: 14px 0;
+      border: 1px solid var(--line); background: rgba(255,255,255,0.03);
+    }
+    .status-box.ok { border-color: rgba(34,197,94,0.45); background: rgba(34,197,94,0.1); color: #bbf7d0; }
+    .status-box.warn { border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.1); color: #fde68a; }
+    .status-box.err { border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.1); color: #fecaca; }
+
+    .checkout-actions { display: grid; gap: 10px; }
+    .qr-panel {
+      display: none; margin: 14px 0; padding: 16px; border-radius: 14px;
+      background: #ffffff; color: #0f172a; text-align: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+    }
+    .qr-panel.show { display: block; }
+    .qr-panel img { width: 196px; height: 196px; display: block; margin: 0 auto 8px; }
+    .qr-panel .qr-tip { font-size: 13px; font-weight: 600; color: #1677ff; }
+    .qr-panel .qr-sub { font-size: 12px; color: #475569; margin-top: 2px; }
+    .meta-mini { font-size: 12px; color: var(--muted); margin-top: 12px; word-break: break-all; }
+
+    .section-title { margin: 28px 0 14px; font-size: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 820px) { .grid-3 { grid-template-columns: 1fr; } }
+    .feat {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+    }
+    .feat h4 { margin: 0 0 6px; font-size: 15px; }
+    .feat p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+    .native-banner {
+      margin-top: 24px; background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(16,185,129,0.08));
+      border: 1px solid rgba(96,165,250,0.28); border-radius: var(--radius); padding: 20px 22px;
+      display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 18px; align-items: center;
+    }
+    @media (max-width: 780px) { .native-banner { grid-template-columns: 1fr; } }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .metric { background: rgba(11,15,23,0.6); border: 1px solid var(--line); border-radius: 12px; padding: 12px; text-align: center; }
+    .metric b { display: block; font-size: 20px; color: #93c5fd; }
+    .metric span { font-size: 12px; color: var(--muted); }
+
+    footer {
+      margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line);
+      font-size: 12.5px; color: var(--muted); display: grid; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <img src="/icon.png" alt="随序 SUIRA">
+        <div>
+          <h1>随序 SUIRA</h1>
+          <span>Windows 11 桌面截图、OCR、剪贴板与个人工作台</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span class="pill" id="product-pill"><span class="dot" id="product-dot"></span><span id="product-pill-text">正在检测支付宝商品状态…</span></span>
+        <a class="btn btn-ghost btn-sm" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">下载 Windows 安装包</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="badge">支付宝 AI 付 · Vibe Pay 即刻收直连买断</div>
+        <h2>截屏、识字、贴图、38 键面板与工作台，一处顺手搞定。</h2>
+        <p class="lead">
+          随序（SUIRA）专为 Windows 11 打造的轻量效率工具：原生级截图与原位二次标注、桌面贴图、浮引岛、本地 AES-256 加密 SQLite 剪贴板历史、离线 OCR、AI 翻译与 Markdown/日历工作台。
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-alipay" href="#checkout">¥1.00 一次性买断随序 Pro</a>
+          <a class="btn btn-ghost" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">免费下载正式版 (.exe)</a>
+        </div>
+        <div class="grid-3" style="grid-template-columns: repeat(2, 1fr);">
+          <div class="feat">
+            <h4>原生级截图与原位标注</h4>
+            <p>DXGI 桌面捕获、智能窗口吸附、10 种标注工具、钉图置顶与随时原位恢复标注。</p>
+          </div>
+          <div class="feat">
+            <h4>本地加密剪贴板 &amp; 38 键面板</h4>
+            <p>SQLite WAL 加密存储，2000+ 条记录流畅检索，Alt 键秒弹 38 键快捷动作面板。</p>
+          </div>
+        </div>
+      </div>
+
+      <aside class="card" id="checkout">
+        <div class="price-head">
+          <h3>随序 SUIRA Pro · 永久买断</h3>
+          <div class="price-tag" id="price-display">¥1.00<small>一次性</small></div>
+        </div>
+        <p style="margin:0; font-size:13px; color:var(--muted);">
+          一次付费永久有效，由支付宝「即刻收」托管交易与权益状态，服务端实时验真。
+        </p>
+
+        <ul class="perk-list">
+          <li>解锁随序 Pro 永久买断身份标识与全部高级工作台能力</li>
+          <li>支持在任意已安装随序的 Windows 11 设备凭同一用户 ID 恢复权益</li>
+          <li>免费获取后续正式版与下一代 C++ 纯原生超轻版优先体验</li>
+        </ul>
+
+        <div class="field">
+          <label for="buyer-id">随序用户 ID（externalBuyerId，客户端与网页共用同一 ID 恢复权益）</label>
+          <div class="input-row">
+            <input id="buyer-id" type="text" placeholder="例如 suira_u_xxxx 或你的邮箱前缀" autocomplete="off">
+            <button type="button" class="btn btn-ghost btn-sm" id="copy-buyer-id">复制</button>
+          </div>
+        </div>
+
+        <div class="status-box" id="status-box">
+          正在连接服务端查询你的 Pro 买断权益…
+        </div>
+
+        <div class="qr-panel" id="qr-panel">
+          <img id="qr-img" alt="支付宝即刻收付款二维码">
+          <div class="qr-tip">打开手机支付宝扫一扫 · 立即完成 ¥1.00 买断</div>
+          <div class="qr-sub">付完后点击下方「我已完成支付，重新校验权益」即时生效</div>
+        </div>
+
+        <div class="checkout-actions">
+          <button type="button" class="btn btn-alipay" id="btn-buy">立即通过支付宝 AI 付购买（¥1.00）</button>
+          <button type="button" class="btn btn-ghost" id="btn-refresh">我已完成支付，重新校验权益</button>
+        </div>
+
+        <div class="meta-mini" id="meta-mini">
+          商品 ID：<code>DIRECT_afb4dc262986303788566930c717598c</code> · 模式：<code>ONE_TIME</code>
+        </div>
+      </aside>
+    </section>
+
+    <h3 class="section-title">核心能力一览</h3>
+    <div class="grid-3">
+      <div class="feat">
+        <h4>离线文字识别 &amp; 实况翻译</h4>
+        <p>结合系统级 WinRT OCR（~20 ms 响应）与离线 PP-OCRv4，支持截图识字、翻译与一键复制。</p>
+      </div>
+      <div class="feat">
+        <h4>任务匣 · 日历 · Markdown</h4>
+        <p>把截图、文本、文件与链接按任务归档；内置本地 Markdown 文档库与日程提醒，数据 100% 留在本机。</p>
+      </div>
+      <div class="feat">
+        <h4>录屏 · 步骤捕手 · 局域网互传</h4>
+        <p>轻量美化录屏、自动记录操作步骤、手机与电脑局域网扫码互传图片与文字。</p>
+      </div>
+    </div>
+
+    <section class="native-banner">
+      <div>
+        <div class="badge" style="margin-bottom:10px;">技术演进 · 下一代纯原生引擎已跑通</div>
+        <h3 style="margin:0 0 8px; font-size:19px;">C++20 + Direct2D + 按需 Edge WebView2 架构</h3>
+        <p style="margin:0; font-size:13.5px; color:var(--muted);">
+          除当前功能齐全的正式版外，仓库内已完成下一代零 Electron 原生宿主 <code>suira-host.exe</code>：高频浮层全部 Direct2D 硬件直绘，主界面按需调用系统 WebView2 且关窗即释放，共享同一份加密 SQLite 数据库。
+        </p>
+      </div>
+      <div class="metrics">
+        <div class="metric"><b>1 进程</b><span>后台待机</span></div>
+        <div class="metric"><b>~11 MB</b><span>待机内存</span></div>
+        <div class="metric"><b>24.8 MB</b><span>完整整包</span></div>
+      </div>
+    </section>
+
+    <footer>
+      <div><strong>商品与服务说明</strong>：本商品「随序 SUIRA Pro」为 Windows 11 桌面软件数字授权（一次性买断，售价 1.00 元）。支付完成后权益由支付宝即刻收平台实时记录，点击「我已完成支付，重新校验权益」或在随序桌面端「设置 → 随序 Pro」输入相同用户 ID 即可立即生效。</div>
+      <div><strong>开源仓库与技术支持</strong>：<a href="https://github.com/huihui200739/suira-desktop" target="_blank" rel="noopener">github.com/huihui200739/suira-desktop</a> · 如遇授权激活或售后问题，请在 GitHub Issues 留言或通过随序客户端反馈。</div>
+    </footer>
+  </div>
+
+  <script src="/qrcode.min.js"></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'suira_vibe_buyer_id';
+      const buyerInput = document.getElementById('buyer-id');
+      const copyBtn = document.getElementById('copy-buyer-id');
+      const statusBox = document.getElementById('status-box');
+      const qrPanel = document.getElementById('qr-panel');
+      const qrImg = document.getElementById('qr-img');
+      const buyBtn = document.getElementById('btn-buy');
+      const refreshBtn = document.getElementById('btn-refresh');
+      const productDot = document.getElementById('product-dot');
+      const productPillText = document.getElementById('product-pill-text');
+      const priceDisplay = document.getElementById('price-display');
+      const metaMini = document.getElementById('meta-mini');
+
+      let latestQrCode = '';
+      let latestPurchaseUrl = '';
+      let productEnabled = true;
+
+      async function renderQr(text) {
+        if (!text || !window.SuiraQR || typeof window.SuiraQR.toDataURL !== 'function') {
+          qrPanel.classList.remove('show');
+          return;
+        }
+        try {
+          const dataUrl = await window.SuiraQR.toDataURL(text, { width: 220, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } });
+          qrImg.src = dataUrl;
+          qrPanel.classList.add('show');
+        } catch {
+          qrPanel.classList.remove('show');
+        }
+      }
+
+      function generateBuyerId() {
+        const rand = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+          : Math.random().toString(36).slice(2, 14);
+        return 'suira_' + rand;
+      }
+
+      function initBuyerId() {
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = (params.get('buyerId') || params.get('externalBuyerId') || '').trim();
+        let id = fromUrl || localStorage.getItem(STORAGE_KEY) || generateBuyerId();
+        if (!/^[a-zA-Z0-9._:@-]{3,128}$/.test(id)) id = generateBuyerId();
+        localStorage.setItem(STORAGE_KEY, id);
+        buyerInput.value = id;
+        return id;
+      }
+
+      function setStatus(type, html) {
+        statusBox.className = 'status-box' + (type ? ' ' + type : '');
+        statusBox.innerHTML = html;
+      }
+
+      async function fetchJson(url, options) {
+        const res = await fetch(url, options);
+        const data = await res.json().catch(() => ({}));
+        return { status: res.status, data };
+      }
+
+      async function loadProduct() {
+        try {
+          const { data } = await fetchJson('/api/product');
+          if (!data.configured) {
+            productDot.className = 'dot warn';
+            productPillText.textContent = '待配置支付宝密钥（环境变量）';
+            return;
+          }
+          if (data.ok && data.enabled) {
+            productEnabled = true;
+            productDot.className = 'dot ok';
+            productPillText.textContent = '支付宝即刻收 · 销售中 (ENABLED)';
+            const opt = data.product && Array.isArray(data.product.charging_options) ? data.product.charging_options[0] : null;
+            if (opt && opt.price) {
+              priceDisplay.innerHTML = '¥' + opt.price + '<small>' + (opt.display_name || '一次性') + '</small>';
+            }
+          } else {
+            productEnabled = false;
+            productDot.className = 'dot warn';
+            const st = data.capabilityStatus || data.subMsg || data.msg || '暂不可售';
+            productPillText.textContent = '商品状态：' + st;
+          }
+          if (data.outProductId) {
+            metaMini.innerHTML = '商品 ID：<code>' + data.outProductId + '</code> · 模式：<code>' + (data.billingMode || 'ONE_TIME') + '</code>';
+          }
+        } catch (err) {
+          productDot.className = 'dot err';
+          productPillText.textContent = '无法连接商品状态接口';
+        }
+      }
+
+      async function checkEntitlement(openAfterConsult) {
+        const buyerId = buyerInput.value.trim();
+        if (!/^[a-zA-Z0-9._:@-]{3,128}$/.test(buyerId)) {
+          setStatus('err', '用户 ID 格式不正确（需 3~128 位字母、数字或 . _ : @ -）。');
+          return;
+        }
+        localStorage.setItem(STORAGE_KEY, buyerId);
+        buyBtn.disabled = true;
+        refreshBtn.disabled = true;
+        setStatus('', '正在向支付宝即刻收服务端校验权益…');
+
+        try {
+          const { status, data } = await fetchJson('/api/consult', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ externalBuyerId: buyerId, createLinkIfNeeded: true })
+          });
+
+          if (!data.configured && status === 503) {
+            setStatus('warn', '<strong>服务端尚未配置支付宝应用密钥</strong><br>请先在部署环境（Vercel 或本地 .env.local）填入 <code>ALIPAY_APP_ID</code>、<code>ALIPAY_PRIVATE_KEY</code> 和 <code>ALIPAY_PUBLIC_KEY</code>，即可实时调起支付宝托管收银台。');
+            return;
+          }
+
+          if (!data.ok) {
+            const detail = data.subMsg || data.msg || data.message || '调用失败';
+            setStatus('err', '支付宝接口返回异常：' + detail + (data.subCode ? '（' + data.subCode + '）' : ''));
+            return;
+          }
+
+          if (data.allowed) {
+            latestQrCode = '';
+            latestPurchaseUrl = '';
+            qrPanel.classList.remove('show');
+            buyBtn.textContent = '已拥有随序 Pro 永久授权';
+            buyBtn.disabled = true;
+            setStatus('ok', '<strong>✓ 随序 Pro 永久买断已生效！</strong><br>当前用户 ID <code>' + buyerId + '</code> 已通过支付宝服务端实时验真（<code>ALLOW</code>）。复制此 ID 填回随序桌面端即可同步 Pro 状态。');
+            return;
+          }
+
+          if (data.denied) {
+            latestQrCode = '';
+            latestPurchaseUrl = '';
+            qrPanel.classList.remove('show');
+            setStatus('err', '当前账号暂不允许购买或访问该商品（decision = DENY）。');
+            return;
+          }
+
+          if (data.purchaseRequired) {
+            latestQrCode = data.purchaseQrCode || '';
+            latestPurchaseUrl = data.purchaseUrl || '';
+            const primaryTarget = latestQrCode || latestPurchaseUrl;
+            buyBtn.textContent = /Android|iPhone|iPad/i.test(navigator.userAgent) && latestPurchaseUrl
+              ? '唤起支付宝 App 购买（¥1.00）'
+              : '在新窗口打开支付宝收银台（¥1.00）';
+            buyBtn.disabled = !productEnabled && !primaryTarget;
+            if (latestQrCode) {
+              await renderQr(latestQrCode);
+              setStatus('warn', '当前用户 ID 尚未购买随序 Pro（<code>PURCHASE_REQUIRED</code>）。请直接用手机支付宝扫描下方二维码，或点击蓝色按钮前往收银台付款。');
+              if (openAfterConsult) {
+                window.open(/Android|iPhone|iPad/i.test(navigator.userAgent) && latestPurchaseUrl ? latestPurchaseUrl : latestQrCode, '_blank', 'noopener');
+              }
+            } else if (latestPurchaseUrl) {
+              qrPanel.classList.remove('show');
+              setStatus('warn', '当前用户 ID 尚未购买随序 Pro（<code>PURCHASE_REQUIRED</code>）。点击下方蓝色按钮前往支付宝托管收银台完成支付，付完后点「我已完成支付，重新校验权益」。');
+              if (openAfterConsult) {
+                window.open(latestPurchaseUrl, '_blank', 'noopener');
+              }
+            } else {
+              qrPanel.classList.remove('show');
+              setStatus('warn', '当前未购买随序 Pro，但接口未返回托管购买链接。请检查即刻收小程序商品状态。');
+            }
+            return;
+          }
+
+          setStatus('warn', '已收到服务端返回（decision=' + (data.decision || 'UNKNOWN') + '），请确认商品配置。');
+        } catch (err) {
+          setStatus('err', '网络请求失败：' + (err.message || err));
+        } finally {
+          refreshBtn.disabled = false;
+          if (buyBtn.textContent.indexOf('已拥有') === -1) buyBtn.disabled = false;
+        }
+      }
+
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(buyerInput.value.trim());
+          copyBtn.textContent = '已复制';
+          setTimeout(() => { copyBtn.textContent = '复制'; }, 1500);
+        } catch {}
+      });
+
+      buyBtn.addEventListener('click', () => {
+        const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        const target = (isMobile && latestPurchaseUrl) ? latestPurchaseUrl : (latestQrCode || latestPurchaseUrl);
+        if (target) {
+          window.open(target, '_blank', 'noopener');
+        } else {
+          checkEntitlement(true);
+        }
+      });
+
+      refreshBtn.addEventListener('click', () => checkEntitlement(false));
+      buyerInput.addEventListener('change', () => {
+        latestQrCode = '';
+        latestPurchaseUrl = '';
+        checkEntitlement(false);
+      });
+
+      initBuyerId();
+      loadProduct().finally(() => checkEntitlement(false));
+    })();
+  </script>
+</body>
+</html>
