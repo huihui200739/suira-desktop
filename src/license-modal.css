@@ -33,6 +33,18 @@
   color: var(--jade-11);
 }
 
+.sidebar-collapsed .license-nav-btn {
+  justify-content: center;
+  padding-inline: 0;
+}
+.sidebar-collapsed #side-license-label {
+  display: none;
+}
+.sidebar-collapsed .license-nav-btn .license-pill {
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+}
+
 .license-setting-summary {
   display: flex;
   align-items: center;

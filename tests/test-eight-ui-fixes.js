@@ -281,6 +281,10 @@ const INDEX_MOCK = `
     window: win,
     app: { version: async () => '0.2.68', info: async () => ({ version: '0.2.68', platform: 'win32' }), openDataDir: noop, exportDiag: noop, onToast: on, onNavigate: on },
     ocr: { onProgress: on },
+    license: {
+      status: async () => ({ activated: false }),
+      onUpdated: callback => { window.__updateIndexLicense = callback; }
+    },
     settings: {
       get: async () => ({ ...settings }),
       update: async (patch) => { Object.assign(settings, patch); return { ok: true, settings: { ...settings } }; },
@@ -728,6 +732,67 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.equal(await client.evaluate('document.getElementById("license-active-box").hidden'), false);
       await client.evaluate('window.__handlers["license:updated"][0]({ activated: false, plan: "free" }); true');
       assert.equal(await client.evaluate('document.getElementById("quick-license-btn").textContent'), '未激活');
+    });
+
+    await test('工作台侧栏展开与收起时，许可证入口完整显示且可以打开', async () => {
+      await loadPage('index.html', 760, 640);
+      await until(() => client.evaluate('!document.getElementById("side-license-btn").hidden'), 4000, 'sidebar license');
+      const getLayout = () => {
+        const sidebar = document.getElementById('workbench-sidebar');
+        const button = document.getElementById('side-license-btn');
+        const label = document.getElementById('side-license-label');
+        const pill = document.getElementById('side-license-pill');
+        const rail = sidebar.getBoundingClientRect();
+        const bounds = button.getBoundingClientRect();
+        const status = pill.getBoundingClientRect();
+        return {
+          labelVisible: label.getBoundingClientRect().width > 0,
+          status: pill.textContent,
+          statusFits: status.width > 0 && status.left >= bounds.left && status.right <= bounds.right,
+          insideRail: bounds.left >= rail.left && bounds.right <= rail.right,
+          overflow: button.scrollWidth > button.clientWidth,
+          pillCentered: Math.abs((status.left + status.right) - (bounds.left + bounds.right)) < 2
+        };
+      };
+      const setCollapsed = (collapsed) => {
+        if (document.documentElement.classList.contains('sidebar-collapsed') !== collapsed) {
+          document.getElementById('sidebar-toggle').click();
+        }
+        return true;
+      };
+      try {
+        for (const theme of ['mist', 'ink']) {
+          await client.evaluate(`document.documentElement.dataset.theme = '${theme}'`);
+          for (const collapsed of [false, true]) {
+            await client.evaluate('(' + setCollapsed + ')(' + collapsed + ')');
+            for (const activated of [false, true]) {
+              await client.evaluate('window.__updateIndexLicense({ activated: ' + activated + ' }); true');
+              const layout = await client.evaluate('(' + getLayout + ')()');
+              const context = JSON.stringify({ theme, collapsed, activated, ...layout });
+              assert.equal(layout.labelVisible, !collapsed, context);
+              assert.equal(layout.status, activated ? 'Pro' : '免费版', context);
+              assert.ok(layout.statusFits && layout.insideRail && !layout.overflow, context);
+              if (collapsed) assert.ok(layout.pillCentered, context);
+            }
+          }
+        }
+        const point = await client.evaluate(`(() => {
+          const { x, y, width, height } = document.getElementById('side-license-btn').getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        })()`);
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await client.send('Input.dispatchMouseEvent', { ...point, type, button: 'left', clickCount: 1 });
+        }
+        assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), false);
+        await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), true);
+        assert.equal(await client.evaluate('document.activeElement.id'), 'side-license-btn');
+        await client.evaluate(`document.querySelector('[data-page="settings"]').click();
+          document.getElementById('setting-license-open').click(); true`);
+        assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), false);
+      } finally {
+        await client.evaluate('(' + setCollapsed + ')(false)');
+      }
     });
 
     // Real DOM check for Defect 5: Settings theme button single-line + split cards
