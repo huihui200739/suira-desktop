@@ -53,9 +53,10 @@ function createAppServer() {
 if (require.main === module) {
   loadLocalEnv();
   const port = Number(process.env.PORT || 3456);
+  const host = process.env.HOST || '0.0.0.0';
   const server = createAppServer();
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`Suira Pay Portal running at http://127.0.0.1:${port}`);
+  server.listen(port, host, () => {
+    console.log(`Suira Pay Portal running at http://${host}:${port}`);
   });
 }
 
