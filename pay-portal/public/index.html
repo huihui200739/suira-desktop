@@ -1145,15 +1145,15 @@
               <span></span>
             </div>
 
-            <!-- Initial button before QR is generated -->
+            <!-- Initial button: navigates directly to dedicated Alipay cashier page -->
             <div class="desk-actions desk-actions--single" id="start-actions">
-              <button class="btn btn--primary" id="btn-generate-qr" type="button">生成支付宝买断二维码（¥1.00）</button>
+              <button class="btn btn--primary" id="btn-generate-qr" type="button">前往支付宝收银台付款（¥1.00）</button>
             </div>
 
             <!-- Step 2: Crisp Alipay QR Code (shown after email is entered) -->
             <div id="qr-panel" class="qr-stage" hidden>
               <div class="qr-pad">
-                <img id="qr-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='162' height='162'/%3E" alt="支付宝即刻收买断二维码">
+                <img id="qr-img" referrerpolicy="no-referrer" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='162' height='162'/%3E" alt="支付宝即刻收买断二维码">
               </div>
               <div class="qr-copy">
                 <h4>打开手机支付宝扫一扫</h4>
@@ -1352,17 +1352,29 @@
         statusNotice.lastElementChild.textContent = message;
       }
 
-      function renderQr(content) {
-        const qrApi = window.SuiraQR || window.QRCode;
-        if (!content || !qrApi || typeof qrApi.toDataURL !== 'function') {
-          qrPanel.hidden = true;
-          setNotice('err', '二维码组件加载异常，请刷新页面后重试。');
+      function renderQr(qrImageUrl, qrPayText) {
+        if (qrImageUrl && /^https?:\/\/[^/]*mobilecodec\.alipay\.com/i.test(qrImageUrl)) {
+          qrImg.onerror = () => {
+            const qrApi = window.SuiraQR || window.QRCode;
+            if (qrPayText && qrApi && typeof qrApi.toDataURL === 'function') {
+              qrApi.toDataURL(qrPayText, { width: 324, margin: 1, errorCorrectionLevel: 'M' }, (err, dataUrl) => {
+                if (!err && dataUrl) { qrImg.onerror = null; qrImg.src = dataUrl; qrPanel.hidden = false; }
+              });
+            }
+          };
+          qrImg.src = qrImageUrl;
+          qrPanel.hidden = false;
           return;
         }
-        qrApi.toDataURL(content, { width: 324, margin: 1, errorCorrectionLevel: 'M' }, (err, dataUrl) => {
+        const qrApi = window.SuiraQR || window.QRCode;
+        const target = qrPayText || qrImageUrl;
+        if (!target || !qrApi || typeof qrApi.toDataURL !== 'function') {
+          qrPanel.hidden = true;
+          return;
+        }
+        qrApi.toDataURL(target, { width: 324, margin: 1, errorCorrectionLevel: 'M' }, (err, dataUrl) => {
           if (err || !dataUrl) {
             qrPanel.hidden = true;
-            setNotice('err', '二维码生成失败，请点击「刷新二维码」重试。');
             return;
           }
           qrImg.src = dataUrl;
@@ -1442,9 +1454,10 @@
             ? `绑定邮箱：${activeEmail}`
             : `订单凭证：${cleanKey.slice(0, 10)}••••`;
 
-          const qrTarget = data.purchaseQrCode || data.purchaseUrl || '';
-          if (qrTarget) {
-            renderQr(qrTarget);
+          const qrTarget = data.purchaseQrCode || '';
+          const qrPayText = data.purchaseQrText || data.purchaseUrl || '';
+          if (qrTarget || qrPayText) {
+            renderQr(qrTarget, qrPayText);
             setNotice('amber', '请使用手机支付宝扫描下方二维码完成 ¥1.00 付款；支付完成后点击「我已完成支付，领取许可证密钥」。');
           } else {
             qrPanel.hidden = true;
@@ -1482,7 +1495,7 @@
               const formatted = `¥${opt.price}`;
               tierPrice.textContent = formatted;
               checkoutPrice.textContent = formatted;
-              btnGenerateQr.textContent = `生成支付宝买断二维码（${formatted}）`;
+              btnGenerateQr.textContent = `前往支付宝收银台付款（${formatted}）`;
             }
             verifyBadge.textContent = data.verified ? '支付宝 RSA2 验签通过' : '支付宝官方网关直连';
           } else {
@@ -1504,11 +1517,13 @@
           return;
         }
         emailInput.classList.remove('is-invalid');
-        // Reuse existing key for same email in this browser, or mint a fresh unique key for a new email
         const savedEmail = (localStorage.getItem(STORAGE_EMAIL) || '').trim().toLowerCase();
         const savedKey = normalizeKey(localStorage.getItem(STORAGE_KEY) || '');
         const keyToUse = (savedKey && savedEmail === email) ? savedKey : generateLicenseKey();
-        consultKey(keyToUse, email);
+        localStorage.setItem(STORAGE_KEY, keyToUse);
+        localStorage.setItem(STORAGE_EMAIL, email);
+        bindEmailToKey(keyToUse, email);
+        location.href = `/cashier.html?key=${encodeURIComponent(keyToUse)}&email=${encodeURIComponent(email)}`;
       }
 
       emailInput.addEventListener('input', () => {
@@ -1611,8 +1626,6 @@
       loadProduct();
       if (urlKey) {
         consultKey(urlKey, savedEmail);
-      } else if (savedKey && isValidEmail(savedEmail)) {
-        consultKey(savedKey, savedEmail);
       }
     })();
   </script>

@@ -101,6 +101,21 @@ function pickFirstLink(obj, keys, allowAlipays = true) {
   return '';
 }
 
+function extractQrPayLink(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  try {
+    const parsed = new URL(s);
+    if (parsed.hostname.endsWith('mobilecodec.alipay.com')) {
+      const code = parsed.searchParams.get('code');
+      if (code && /^[a-zA-Z0-9_-]{6,64}$/.test(code)) {
+        return `https://qr.alipay.com/${code}`;
+      }
+    }
+  } catch {}
+  return s;
+}
+
 function sanitizeBuyerId(raw) {
   let cleaned = String(raw || '').trim();
   if (/^suira-/i.test(cleaned)) cleaned = cleaned.toUpperCase();
@@ -359,6 +374,7 @@ export default {
           purchaseRequired: res.ok && decision === 'PURCHASE_REQUIRED',
           denied: res.ok && decision === 'DENY',
           purchaseQrCode,
+          purchaseQrText: extractQrPayLink(purchaseQrCode),
           purchaseUrl,
           outRequestNo,
           verified: res.verified,
@@ -389,13 +405,15 @@ export default {
           sku_id: input.skuId || '',
           callback_url: callbackUrl
         }, env);
+        const purchaseQrCode = pickFirstLink(res.data, ['purchase_qr_code', 'purchaseQrCode', 'qr_code', 'qrCode'], false);
         return jsonResponse({
           ok: res.ok,
           configured: true,
           outProductId: cfg.outProductId,
           externalBuyerId: buyerId,
           outRequestNo,
-          purchaseQrCode: pickFirstLink(res.data, ['purchase_qr_code', 'purchaseQrCode', 'qr_code', 'qrCode'], false),
+          purchaseQrCode,
+          purchaseQrText: extractQrPayLink(purchaseQrCode),
           purchaseUrl: pickFirstLink(res.data, ['purchase_url', 'purchaseUrl', 'checkout_url', 'pay_url', 'url'], true),
           verified: res.verified,
           code: res.code,

@@ -3,6 +3,19 @@
 const { getConfig, consultPurchase, createPurchaseLink } = require('../lib/alipay-nowpay');
 const { handleOptions, sendJson, readBody, getQuery, inferPublicBaseUrl, formatError } = require('../lib/http');
 
+function extractQrPayLink(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  try {
+    const parsed = new URL(s);
+    if (parsed.hostname.endsWith('mobilecodec.alipay.com')) {
+      const code = parsed.searchParams.get('code');
+      if (code && /^[a-zA-Z0-9_-]{6,64}$/.test(code)) return `https://qr.alipay.com/${code}`;
+    }
+  } catch {}
+  return s;
+}
+
 module.exports = async function handler(req, res) {
   if (handleOptions(req, res)) return;
   const cfg = getConfig();
@@ -51,6 +64,7 @@ module.exports = async function handler(req, res) {
       purchaseRequired: consult.purchaseRequired,
       denied: consult.denied,
       purchaseQrCode,
+      purchaseQrText: extractQrPayLink(purchaseQrCode),
       purchaseUrl,
       outRequestNo,
       verified: consult.verified,

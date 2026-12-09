@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>支付宝即刻收 · 随序 SUIRA Pro 收银台</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --surface-soft: #f8f9fb;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --ink: #1f2329;
+      --ink-2: #5c6370;
+      --ink-3: #8c93a0;
+      --alipay: #1677ff;
+      --alipay-hover: #0958d9;
+      --price: #ff6a00;
+      --jade: #0f8a65;
+      --jade-bg: #eefaf5;
+      --jade-border: rgba(15, 138, 101, 0.28);
+      --rose: #cf1322;
+      --rose-bg: #fff1f0;
+      --font-sans: "MiSans", "PingFang SC", "Microsoft YaHei UI", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; }
+
+    /* Top utility strip (classic trustworthy Alipay cashier rhythm) */
+    .top-strip {
+      background: #6c727f;
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 12px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    .top-strip-inner {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 18px;
+    }
+    .top-strip a:hover { text-decoration: underline; }
+
+    /* Brand Header */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .cashier-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .alipay-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--alipay);
+      letter-spacing: -0.02em;
+    }
+    .alipay-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: var(--alipay);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .brand-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border-strong);
+    }
+    .brand-sub {
+      font-size: 16px;
+      color: var(--ink-2);
+      font-weight: 500;
+    }
+    .back-link {
+      font-size: 13px;
+      color: var(--ink-2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .back-link:hover { background: var(--surface-soft); color: var(--ink); }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      padding: 26px 0 48px;
+    }
+
+    /* Order Summary Bar */
+    .order-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 0 4px 18px;
+    }
+    .order-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .order-tip {
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .order-tip strong { color: var(--ink); font-weight: 600; }
+    .order-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 15px;
+    }
+    .order-title-row b { font-size: 16px; color: var(--ink); }
+    .order-payee { font-size: 13px; color: var(--ink-2); }
+    .order-price-box {
+      text-align: right;
+    }
+    .order-amount {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--price);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .order-amount small {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-2);
+      margin-left: 3px;
+    }
+    .order-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 10px;
+      border-radius: 4px;
+      background: #e5e7eb;
+      color: var(--ink-2);
+      font-size: 12px;
+    }
+
+    /* Cashier Card */
+    .cashier-card {
+      background: var(--surface);
+      border-top: 3px solid #b4b9c4;
+      border-bottom: 3px solid #b4b9c4;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 260px;
+      min-height: 460px;
+    }
+    .cashier-left {
+      padding: 40px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .cashier-right {
+      background: #f5f6f8;
+      border-left: 1px solid var(--border);
+      padding: 36px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .scan-label {
+      font-size: 14px;
+      color: var(--ink-2);
+      margin-bottom: 4px;
+    }
+    .scan-price {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--price);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 18px;
+    }
+
+    .qr-box {
+      width: 224px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .qr-img-wrap {
+      width: 222px;
+      height: 222px;
+      padding: 12px;
+      display: grid;
+      place-items: center;
+      background: #ffffff;
+      position: relative;
+    }
+    .qr-img-wrap img {
+      width: 198px;
+      height: 198px;
+      display: block;
+    }
+    .qr-loading {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.92);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .qr-foot {
+      border-top: 1px solid var(--border);
+      background: #fafbfc;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .qr-foot svg {
+      width: 18px;
+      height: 18px;
+      stroke: var(--alipay);
+      fill: none;
+      stroke-width: 1.8;
+      flex: none;
+    }
+
+    .live-poll {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      color: var(--ink-3);
+      margin-bottom: 18px;
+    }
+    .pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--alipay);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 40px;
+      padding: 0 20px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn--alipay { background: var(--alipay); color: #ffffff; }
+    .btn--alipay:hover:not(:disabled) { background: var(--alipay-hover); }
+    .btn--secondary { background: #ffffff; color: var(--ink); border-color: var(--border-strong); }
+    .btn--secondary:hover:not(:disabled) { background: #f9fafb; }
+
+    .err-banner {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      background: var(--rose-bg);
+      color: var(--rose);
+      font-size: 13px;
+      max-width: 420px;
+    }
+
+    /* Right guide column */
+    .guide-card {
+      text-align: center;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .guide-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 10px;
+      border-radius: 14px;
+      background: #e6f4ff;
+      color: var(--alipay);
+      display: grid;
+      place-items: center;
+    }
+    .guide-icon svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .guide-card h3 { margin: 0 0 4px; font-size: 14.5px; color: var(--ink); }
+    .guide-card p { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+
+    .steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .steps li { display: flex; gap: 8px; align-items: flex-start; }
+    .step-num {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #e6f4ff;
+      color: var(--alipay);
+      font-size: 11px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      flex: none;
+      margin-top: 2px;
+    }
+    .self-pay-tip {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--ink-3);
+    }
+
+    /* Paid Certificate State */
+    .paid-stage {
+      width: 100%;
+      max-width: 480px;
+      padding: 28px;
+      border-radius: 14px;
+      background: var(--jade-bg);
+      border: 1px solid var(--jade-border);
+      text-align: center;
+    }
+    .paid-badge {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: var(--jade);
+      color: #ffffff;
+      font-size: 24px;
+      display: grid;
+      place-items: center;
+    }
+    .paid-stage h2 { margin: 0 0 6px; font-size: 20px; color: var(--jade); }
+    .paid-stage p { margin: 0 0 16px; font-size: 13.5px; color: var(--ink-2); }
+    .paid-key {
+      padding: 14px 16px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid var(--jade-border);
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--ink);
+      user-select: all;
+      margin-bottom: 18px;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 780px) {
+      .cashier-card { grid-template-columns: 1fr; }
+      .cashier-right { border-left: 0; border-top: 1px solid var(--border); }
+      .order-price-box { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-strip">
+    <div class="wrap top-strip-inner">
+      <span>你好，欢迎使用支付宝即刻收付款！</span>
+      <a href="/#faq">常见问题</a>
+    </div>
+  </div>
+
+  <header class="header">
+    <div class="wrap header-inner">
+      <div class="cashier-brand">
+        <span class="alipay-badge">
+          <span class="alipay-mark" aria-hidden="true">支</span>
+          支付宝
+        </span>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <span class="brand-sub">即刻收收银台</span>
+      </div>
+      <a class="back-link" href="/#checkout">‹ 返回随序主页</a>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="wrap">
+      <div class="order-bar">
+        <div class="order-meta">
+          <div class="order-tip">
+            正在使用支付宝即刻收官方直连 · 付款码将在 <strong id="countdown">29 分 59 秒</strong> 后刷新，请及时扫码付款！
+          </div>
+          <div class="order-title-row">
+            <b>随序 SUIRA Pro · 一次性买断（一份授权可用于 2 台电脑）</b>
+            <span class="order-payee">收款方：随序 SUIRA</span>
+          </div>
+        </div>
+        <div class="order-price-box">
+          <div class="order-amount"><span id="order-price">1.00</span><small>元</small></div>
+          <div class="order-pill" id="order-email-pill">绑定邮箱：—</div>
+        </div>
+      </div>
+
+      <section class="cashier-card" aria-label="支付宝扫码收银台">
+        <div class="cashier-left">
+          <!-- Unpaid Scanning View -->
+          <div id="scan-view">
+            <div class="scan-label">扫一扫付款（元）</div>
+            <div class="scan-price" id="scan-price">1.00</div>
+
+            <div class="qr-box">
+              <div class="qr-img-wrap">
+                <img id="qr-img" referrerpolicy="no-referrer" alt="支付宝官方付款二维码" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='198' height='198'/%3E">
+                <div id="qr-loading" class="qr-loading">正在向支付宝获取付款码…</div>
+              </div>
+              <div class="qr-foot">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg>
+                <span>打开手机支付宝<br>扫一扫继续付款</span>
+              </div>
+            </div>
+
+            <div class="live-poll" id="live-poll">
+              <span class="pulse" aria-hidden="true"></span>
+              <span>已开启实时监测，手机付完后自动发放许可证密钥</span>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn btn--alipay" id="btn-check-now" type="button">我已完成支付，立即核验</button>
+              <button class="btn btn--secondary" id="btn-refresh" type="button">刷新付款码</button>
+            </div>
+
+            <div id="mobile-open-wrap" style="margin-top:12px;" hidden>
+              <a class="btn btn--secondary" id="btn-mobile-open" href="#">拉起手机支付宝 App 付款</a>
+            </div>
+
+            <div id="err-banner" class="err-banner" hidden></div>
+          </div>
+
+          <!-- Paid Success Certificate View -->
+          <div id="paid-view" class="paid-stage" hidden>
+            <div class="paid-badge" aria-hidden="true">✓</div>
+            <h2>支付成功，随序 Pro 已生效</h2>
+            <p id="paid-email-line">下方是为你生成的专属许可证密钥，请复制到随序客户端「许可证」弹窗中激活。</p>
+            <div id="paid-key-box" class="paid-key">SUIRA-XXXX-XXXX-XXXX</div>
+            <div class="btn-row">
+              <button class="btn btn--alipay" id="btn-copy" type="button">复制许可证密钥</button>
+              <button class="btn btn--secondary" id="btn-download" type="button">下载凭证 (.txt)</button>
+              <a class="btn btn--secondary" id="btn-launch" href="#">打开随序激活</a>
+            </div>
+          </div>
+        </div>
+
+        <aside class="cashier-right">
+          <div class="guide-card">
+            <div class="guide-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18h4M9 8h6M9 12h6"/></svg>
+            </div>
+            <h3>手机支付宝扫码支付</h3>
+            <p>官方即刻收直连，资金与权益由支付宝托管</p>
+          </div>
+          <ol class="steps">
+            <li><span class="step-num">1</span><span>打开手机「支付宝」App，点击右上角「扫一扫」</span></li>
+            <li><span class="step-num">2</span><span>扫描左侧二维码，核对商品名称「随序」与金额 ¥1.00 后确认支付</span></li>
+            <li><span class="step-num">3</span><span>付款完成后本页面将自动解锁并展示你的正式许可证密钥</span></li>
+          </ol>
+          <div class="self-pay-tip">
+            <strong>温馨提示：</strong>支付宝安全规则不支持收款方本人账号给自己付款。如果您是商户本人测试支付，请换用另一位亲友的支付宝扫码体验。
+          </div>
+        </aside>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    随序 SUIRA · 支付宝 AI 付即刻收直连（商品编号 DIRECT_afb4dc262986303788566930c717598c）
+  </footer>
+
+  <script src="/qrcode.min.js"></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'suira_license_key_v3';
+      const STORAGE_EMAIL = 'suira_license_email_v3';
+      const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+      const $ = (id) => document.getElementById(id);
+      const qrImg = $('qr-img');
+      const qrLoading = $('qr-loading');
+      const errBanner = $('err-banner');
+      const scanView = $('scan-view');
+      const paidView = $('paid-view');
+      const paidKeyBox = $('paid-key-box');
+      const paidEmailLine = $('paid-email-line');
+      const orderPrice = $('order-price');
+      const scanPrice = $('scan-price');
+      const orderEmailPill = $('order-email-pill');
+      const countdownEl = $('countdown');
+      const btnCheckNow = $('btn-check-now');
+      const btnRefresh = $('btn-refresh');
+      const btnCopy = $('btn-copy');
+      const btnDownload = $('btn-download');
+      const btnLaunch = $('btn-launch');
+      const mobileOpenWrap = $('mobile-open-wrap');
+      const btnMobileOpen = $('btn-mobile-open');
+
+      const params = new URLSearchParams(location.search);
+      const licenseKey = (params.get('key') || params.get('buyerId') || localStorage.getItem(STORAGE_KEY) || '').trim().toUpperCase();
+      const email = (params.get('email') || localStorage.getItem(STORAGE_EMAIL) || '').trim().toLowerCase();
+
+      if (!licenseKey) {
+        location.replace('/#checkout');
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY, licenseKey);
+      if (email) localStorage.setItem(STORAGE_EMAIL, email);
+      orderEmailPill.textContent = email ? `绑定邮箱：${email}` : '随序 Pro 买断订单';
+
+      let pollTimer = null;
+      let isPaid = false;
+      let remainingSec = 29 * 60 + 59;
+
+      const tick = setInterval(() => {
+        if (isPaid) { clearInterval(tick); return; }
+        if (remainingSec > 0) remainingSec--;
+        const m = Math.floor(remainingSec / 60);
+        const s = String(remainingSec % 60).padStart(2, '0');
+        countdownEl.textContent = `${m} 分 ${s} 秒`;
+      }, 1000);
+
+      function showError(msg) {
+        if (!msg) { errBanner.hidden = true; return; }
+        errBanner.hidden = false;
+        errBanner.textContent = msg;
+      }
+
+      function renderLocalQrFallback(qrText) {
+        const api = window.SuiraQR || window.QRCode;
+        if (!qrText || !api || typeof api.toDataURL !== 'function') {
+          qrLoading.textContent = '付款码加载失败，请点击刷新';
+          return;
+        }
+        api.toDataURL(qrText, { width: 396, margin: 1, errorCorrectionLevel: 'M' }, (err, dataUrl) => {
+          if (err || !dataUrl) {
+            qrLoading.textContent = '付款码生成失败，请刷新重试';
+            return;
+          }
+          qrImg.onerror = null;
+          qrImg.src = dataUrl;
+          qrLoading.hidden = true;
+        });
+      }
+
+      function showOfficialQr(qrImageUrl, qrPayText) {
+        // Use Alipay's official 256x256 QR PNG directly (never double-encode mobilecodec URL!).
+        // If image hotlink fails, fall back cleanly to encoding the real https://qr.alipay.com/<code> payload.
+        if (qrImageUrl && /^https?:\/\/[^/]*mobilecodec\.alipay\.com/i.test(qrImageUrl)) {
+          qrImg.onload = () => { qrLoading.hidden = true; };
+          qrImg.onerror = () => { renderLocalQrFallback(qrPayText); };
+          qrImg.src = qrImageUrl;
+        } else if (qrPayText) {
+          renderLocalQrFallback(qrPayText);
+        } else {
+          qrLoading.textContent = '未获取到付款码，请点击刷新';
+        }
+      }
+
+      function showPaid() {
+        isPaid = true;
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        scanView.hidden = true;
+        paidView.hidden = false;
+        paidKeyBox.textContent = licenseKey;
+        if (email) {
+          paidEmailLine.textContent = `已绑定邮箱 ${email}。请复制下方许可证密钥，粘贴进随序客户端「许可证」弹窗中激活。`;
+        }
+        btnLaunch.href = `suira://activate?key=${encodeURIComponent(licenseKey)}`;
+      }
+
+      async function checkStatus(forceRefreshQr) {
+        if (isPaid) return;
+        if (forceRefreshQr) {
+          qrLoading.hidden = false;
+          qrLoading.textContent = '正在向支付宝获取付款码…';
+          showError('');
+        }
+        try {
+          const endpoint = forceRefreshQr ? '/api/purchase' : '/api/consult';
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ externalBuyerId: licenseKey, createLinkIfNeeded: true })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            showError(data.message || data.subMsg || '向支付宝查询状态失败，请稍后重试。');
+            qrLoading.hidden = true;
+            return;
+          }
+
+          const opt = data.raw && Array.isArray(data.raw.charging_options) && data.raw.charging_options[0];
+          if (opt && opt.price) {
+            orderPrice.textContent = opt.price;
+            scanPrice.textContent = opt.price;
+          }
+
+          if (data.allowed) {
+            showPaid();
+            return;
+          }
+
+          showError('');
+          if (forceRefreshQr || qrLoading.hidden === false) {
+            showOfficialQr(data.purchaseQrCode || '', data.purchaseQrText || '');
+            remainingSec = 29 * 60 + 59;
+          }
+
+          if (IS_MOBILE && data.purchaseUrl) {
+            btnMobileOpen.href = data.purchaseUrl;
+            mobileOpenWrap.hidden = false;
+          }
+        } catch {
+          if (forceRefreshQr) {
+            showError('网络连接异常，请检查网络后重试。');
+            qrLoading.hidden = true;
+          }
+        }
+      }
+
+      btnCheckNow.addEventListener('click', async () => {
+        btnCheckNow.disabled = true;
+        btnCheckNow.textContent = '正在向支付宝核验…';
+        await checkStatus(false);
+        if (!isPaid) {
+          showError('尚未查询到支付成功记录：如果您刚刚完成付款，请等待 2~3 秒后再次点击核验。');
+        }
+        btnCheckNow.disabled = false;
+        btnCheckNow.textContent = '我已完成支付，立即核验';
+      });
+
+      btnRefresh.addEventListener('click', () => checkStatus(true));
+
+      btnCopy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(licenseKey);
+          btnCopy.textContent = '✓ 已复制密钥';
+          setTimeout(() => { btnCopy.textContent = '复制许可证密钥'; }, 1600);
+        } catch {}
+      });
+
+      btnDownload.addEventListener('click', () => {
+        const lines = [
+          '========================================',
+          '随序 SUIRA Pro · 正式许可证凭证',
+          '========================================',
+          '',
+          `许可证密钥：${licenseKey}`,
+          `绑定邮箱：${email || '未填写'}`,
+          '授权类型：一次性买断（永久有效，最多可用于 2 台电脑）',
+          '收款托管：支付宝即刻收（DIRECT_afb4dc262986303788566930c717598c）',
+          `保存时间：${new Date().toLocaleString('zh-CN')}`,
+          ''
+        ].join('\r\n');
+        const blob = new Blob([lines], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `suira-pro-license-${licenseKey.slice(-4).toLowerCase()}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      if (email) {
+        fetch('/api/bind-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ licenseKey, email })
+        }).catch(() => {});
+      }
+
+      // First load: consult immediately (shows official QR or unlocks instantly if already paid), then poll every 3s
+      checkStatus(false).then(() => {
+        if (!isPaid) {
+          pollTimer = setInterval(() => checkStatus(false), 3000);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
