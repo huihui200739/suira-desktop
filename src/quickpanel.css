@@ -919,7 +919,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 }
 .panel[data-peek="true"] .panel-head { opacity: .72; transition: opacity var(--dur-fast) var(--ease-out); }
 /* 面板底栏热键状态仪表胶囊 */
-.hotkey-status-chip {
+.hotkey-status-chip, .quick-license-chip {
   display: inline-flex;
   align-items: center;
   gap: calc(var(--space-1) * 1.5);
@@ -933,12 +933,12 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .hotkey-status-chip[hidden] { display: none; }
-.hotkey-status-chip:hover {
+.hotkey-status-chip:hover, .quick-license-chip:hover {
   border-color: var(--accent);
   color: var(--ink);
   background: var(--surface-raised);
 }
-.hotkey-status-chip::before {
+.hotkey-status-chip::before, .quick-license-chip::before {
   content: '';
   width: 6px;
   height: 6px;
@@ -954,6 +954,10 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 }
 .hotkey-status-chip.is-conflict::before { background: var(--action-amber); }
 .hotkey-status-chip.is-off::before { background: var(--ink-faint); }
+.quick-license-chip { margin-inline-start: auto; flex: none; white-space: nowrap; }
+.quick-license-chip::before { background: var(--action-amber); }
+.quick-license-chip.is-pro::before { background: var(--jade-9); }
+.quick-license-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .next-event-chip {
   display: inline-flex;
   align-items: center;

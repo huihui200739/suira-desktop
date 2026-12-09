@@ -89,6 +89,8 @@ public:
     virtual void Stop() noexcept = 0;
     virtual RpcResult Perform(HostAction action, IpcRole caller) = 0;
     virtual void StartResize(IpcRole, std::string_view) {}
+    virtual void LicenseUpdated(std::string_view) {}
+    virtual void RefreshLicense(const std::wstring&, ISuiraStoreBackend&) {}
 };
 
 class ISuiraServicesBackend {

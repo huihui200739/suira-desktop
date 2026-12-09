@@ -35,6 +35,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { createWindowBoundary, blockNavigation } = require('./lib/window-ipc');
+const licenseService = require('./lib/license-service');
 const { registerTaskIpc } = require('./lib/task-ipc');
 const { registerClipboardPreviewIpc } = require('./lib/clipboard-preview-ipc');
 const { registerWorkspaceFileIpc } = require('./lib/workspace-file-ipc');
@@ -222,6 +223,10 @@ let longPickerRevision = 0;
 let longPickerWorker = null;
 
 let store = null;
+let licenseStore = null;
+let pendingLicenseKey = licenseService.extractProtocolKey(process.argv);
+let licenseIpcReady = false;
+let licenseMutation = Promise.resolve();
 let themeController = null;
 windowIpc.handleSync('theme:initial', () => themeController?.snapshot());
 windowIpc.handle('theme:state', () => themeController?.snapshot() || null);
@@ -396,7 +401,7 @@ function decryptSecret(envelope, aad = TRANSLATE_KEY_AAD) {
 /** 渲染层能看到的设置：密钥换成布尔标记，密文不出主进程。 */
 function publicSettings() {
   const settings = store ? store.getSettings() : {};
-  const { translateApiKeyEnc, voiceApiKeyEnc, launchAtLoginTx, ...rest } = settings;
+  const { translateApiKeyEnc, voiceApiKeyEnc, launchAtLoginTx, license, ...rest } = settings;
   const baseAutoLaunch = getAutoLaunch().status({ silent: settings.launchAtLoginSilent !== false });
   const syncError = autoLaunchCoordinator.getLastSyncError();
   const autoLaunchStatus = syncError && (settings.launchAtLogin === true || Boolean(launchAtLoginTx))
@@ -693,6 +698,44 @@ function broadcast(channel, payload) {
   }
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send(channel, payload);
+  }
+}
+
+function getLicenseStore() {
+  const profile = app.commandLine.getSwitchValue('user-data-dir') || path.join(app.getPath('appData'), 'suira-desktop');
+  if (store?.dbPath === path.resolve(profile, 'suira.db')) return store;
+  if (!licenseStore) {
+    licenseStore = require('./lib/sqlite-store').openLicenseSettingsStore(profile);
+  }
+  return licenseStore;
+}
+
+function broadcastLicenseUpdate(pendingKey = '') {
+  const status = licenseService.getStatus(getLicenseStore());
+  for (const win of [mainWindow, quickWindow]) {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('license:updated', win === mainWindow && pendingKey ? { ...status, pendingKey } : status);
+    }
+  }
+}
+
+function revealPendingLicense() {
+  if (!pendingLicenseKey || !licenseIpcReady) return;
+  if (quickWindow?.isVisible()) hideQuickPanel();
+  showMain();
+  if (mainWindow.webContents.isLoadingMainFrame()) return;
+  broadcastLicenseUpdate(pendingLicenseKey);
+  pendingLicenseKey = '';
+}
+
+function registerLicenseProtocol() {
+  try {
+    if (app.isPackaged) app.setAsDefaultProtocolClient('suira');
+    else if (process.defaultApp && process.argv[1] && !app.commandLine.hasSwitch('user-data-dir')) {
+      app.setAsDefaultProtocolClient('suira', process.execPath, [path.resolve(process.argv[1])]);
+    }
+  } catch (error) {
+    reportDiagnostic('warn', 'license-protocol', error);
   }
 }
 
@@ -3921,6 +3964,29 @@ const desktopToast = createToastWindowController({
 });
 
 function registerIpc() {
+  const changeLicense = operation => {
+    const update = licenseMutation.catch(() => {}).then(async () => {
+      const result = await operation(getLicenseStore());
+      broadcastLicenseUpdate();
+      return result;
+    });
+    licenseMutation = update;
+    return update;
+  };
+  windowIpc.handle('license:status', event => {
+    const pending = windowIpc.roleOf(event.sender) === 'main' ? pendingLicenseKey : '';
+    const status = licenseService.getStatus(getLicenseStore(), pending);
+    if (pending) pendingLicenseKey = '';
+    return status;
+  });
+  windowIpc.handle('license:activate', (_event, key) => changeLicense(store => licenseService.activate(store, key)));
+  windowIpc.handle('license:deactivate', () => changeLicense(licenseService.deactivate));
+  windowIpc.handle('license:open-buy', async (_event, hintKey) => {
+    const url = licenseService.buildBuyUrl(hintKey);
+    await shell.openExternal(url);
+    return { ok: true, url };
+  });
+  licenseIpcReady = true;
   voice.registerIpc();
   pins.registerIpc();
   desktopToast.registerIpc();
@@ -5854,6 +5920,7 @@ function registerIpc() {
   windowIpc.handle('settings:get', () => publicSettings());
   windowIpc.handle('settings:update', async (_event, patch) => {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
+    if (Object.hasOwn(incoming, 'license')) return { ok: false, error: '请通过许可证窗口修改授权' };
     if (typeof incoming.translateBaseUrl === 'string' && incoming.translateBaseUrl.trim()) {
       try { incoming.translateBaseUrl = serviceEndpoint(incoming.translateBaseUrl).href; }
       catch (error) { return { ok: false, error: error.message }; }
@@ -6250,7 +6317,8 @@ async function initialize() {
   registerIpc();
   windowIpc.assertCoverage();
   const startHidden = getAutoLaunch().shouldStartHidden(process.argv);
-  if (!startHidden) createMainWindow();
+  if (pendingLicenseKey) revealPendingLicense();
+  else if (!startHidden) createMainWindow();
   createTray();
   if (!process.argv.includes('--diag') && (store.getSettings().launchAtLogin === true || Boolean(store.getSettings().launchAtLoginTx))) {
     void autoLaunchCoordinator.sync();
@@ -6518,7 +6586,7 @@ async function collectDiagnostics() {
 
   section('设置');
   try {
-    const { launchAtLoginTx, ...settings } = store ? store.getSettings() : {};
+    const { launchAtLoginTx, license, ...settings } = store ? store.getSettings() : {};
     for (const key of Object.keys(settings).sort()) {
       add(key, JSON.stringify(settings[key]));
     }
@@ -6548,6 +6616,7 @@ app.on('before-quit', createQuitCoordinator({
   },
   needsFlush: () => Boolean(store && !updateInstallPrepared && !storeShutdownComplete),
   async flush() {
+    await licenseMutation.catch(() => {});
     const windows = [mainWindow, ...noteDomain.activeWindows()].filter(win => win && !win.isDestroyed() && !win.webContents.isLoading());
     const results = await Promise.allSettled(windows.map(win => flushRendererDrafts(win)));
     for (const result of results) {
@@ -6595,6 +6664,8 @@ app.on('will-quit', event => {
     const args = process.argv.slice(1).filter(arg => !/^--(?:remote-debugging-|inspect)/.test(arg));
     app.relaunch({ args });
   }
+  licenseStore?.close();
+  licenseStore = null;
   longPickerWorker?.stop();
   try { stopSnippetExpander?.(); } catch {}
   try { stopCalendarSubTimer?.(); } catch {}
@@ -6622,7 +6693,21 @@ if (gotLock) process.on('uncaughtExceptionMonitor', (error, origin) => {
 app.on('web-contents-created', (_event, contents) => blockNavigation(contents));
 if (!gotLock) app.quit();
 else {
+  app.whenReady().then(registerLicenseProtocol);
+  app.on('open-url', (event, url) => {
+    const key = licenseService.extractProtocolKey(url);
+    if (!key) return;
+    event.preventDefault();
+    pendingLicenseKey = key;
+    revealPendingLicense();
+  });
   app.on('second-instance', (_event,args,cwd) => {
+    const key = licenseService.extractProtocolKey(args);
+    if (key) {
+      pendingLicenseKey = key;
+      revealPendingLicense();
+      return;
+    }
     const files=markdownPaths(args.slice(app.isPackaged?1:2),cwd);
     if(files.length){queueMarkdownFiles(files);return;}
     if (!app.isReady()) return;

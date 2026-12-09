@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const api = window.suiraLicense;
+  const api = window.suira?.license || window.suiraLicense;
   if (!api) return;
 
   let state = {
@@ -15,6 +15,7 @@
   };
 
   const navBtn = document.getElementById('side-license-btn');
+  const quickBtn = document.getElementById('quick-license-btn');
   const navPill = document.getElementById('side-license-pill');
   const settingCard = document.getElementById('setting-license-card');
   const settingMeta = document.getElementById('setting-license-meta');
@@ -39,7 +40,11 @@
   if (!backdrop || !inputEl || !submitBtn) return;
 
   if (navBtn) navBtn.hidden = false;
+  if (quickBtn) quickBtn.hidden = false;
   if (settingCard) settingCard.hidden = false;
+  let returnFocus;
+  let pendingActivation = '';
+  let version = 0;
 
   function setStatus(message, tone) {
     if (!statusEl) return;
@@ -59,6 +64,10 @@
     const isPro = Boolean(state.activated);
     if (navBtn) navBtn.classList.toggle('is-pro', isPro);
     if (navPill) navPill.textContent = isPro ? 'Pro' : '免费版';
+    if (quickBtn) {
+      quickBtn.classList.toggle('is-pro', isPro);
+      quickBtn.textContent = isPro ? 'Pro 已激活' : '未激活';
+    }
 
     if (settingMeta) {
       settingMeta.textContent = isPro
@@ -89,6 +98,7 @@
   }
 
   function openModal(reason) {
+    if (backdrop.hidden) returnFocus = document.activeElement;
     setStatus('', '');
     if (reasonEl) {
       reasonEl.hidden = !reason;
@@ -96,36 +106,46 @@
     }
     backdrop.hidden = false;
     render();
-    if (!state.activated) {
-      setTimeout(() => inputEl.focus(), 30);
-    }
+    (state.activated ? closeBtn : inputEl)?.focus();
   }
 
   function closeModal() {
     backdrop.hidden = true;
+    returnFocus?.focus();
+  }
+
+  function activatePendingKey() {
+    if (!pendingActivation || submitBtn.disabled || deactivateBtn?.disabled) return;
+    const key = pendingActivation;
+    pendingActivation = '';
+    openModal('已收到来自收银台的许可证密钥，正在核验。');
+    inputEl.value = key;
+    void submitActivate();
+  }
+
+  function applyStatus(next) {
+    if (typeof next?.activated !== 'boolean') return;
+    const { pendingKey, ...status } = next;
+    state = { ...state, ...status };
+    render();
+    if (pendingKey) pendingActivation = pendingKey;
+    activatePendingKey();
   }
 
   async function refresh() {
-    let pendingKey = '';
+    const revision = version;
     try {
       const next = await api.status();
-      if (next && typeof next === 'object') {
-        pendingKey = typeof next.pendingKey === 'string' ? next.pendingKey.trim() : '';
-        state = { ...state, ...next };
+      if (revision === version) applyStatus(next);
+      else if (next?.pendingKey) {
+        pendingActivation = next.pendingKey;
+        activatePendingKey();
       }
-    } catch {
-      // Keep free fallback when host cannot answer.
-    }
-    render();
-    if (pendingKey) {
-      openModal('已收到来自收银台的随序 Pro 许可证密钥，正在自动核验激活…');
-      inputEl.value = pendingKey;
-      await submitActivate();
-    }
-    return state;
+    } catch { /* Keep the last available license status. */ }
   }
 
   async function submitActivate() {
+    if (submitBtn.disabled || deactivateBtn?.disabled) return;
     const key = inputEl.value.trim();
     if (!key) {
       setStatus('请先粘贴你的许可证密钥（例如 SUIRA-XXXX-XXXX-XXXX）。', 'err');
@@ -150,15 +170,17 @@
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = '激活';
+      activatePendingKey();
     }
   }
 
   async function handleDeactivate() {
-    if (!deactivateBtn) return;
+    if (!deactivateBtn || deactivateBtn.disabled || submitBtn.disabled) return;
     deactivateBtn.disabled = true;
     setStatus('正在解绑当前设备…', '');
     try {
-      await api.deactivate();
+      const result = await api.deactivate();
+      if (!result?.deactivated) throw new Error(result?.message || '解绑失败，请稍后重试。');
       state = { ...state, activated: false, plan: 'free', maskedKey: '', licenseKey: '', activeDevices: 0 };
       setStatus('已解绑本机，你可以在其他电脑重新激活该许可证密钥。', '');
       render();
@@ -166,18 +188,27 @@
       setStatus(err?.message || '解绑失败，请稍后重试。', 'err');
     } finally {
       deactivateBtn.disabled = false;
+      activatePendingKey();
     }
   }
 
+  const openBuy = async key => {
+    try { await api.openBuy(key); }
+    catch {
+      if (backdrop.hidden) openModal('');
+      setStatus('无法打开购买页面，请稍后重试。', 'err');
+    }
+  };
   navBtn?.addEventListener('click', () => openModal(''));
+  quickBtn?.addEventListener('click', () => openModal(''));
   settingOpenBtn?.addEventListener('click', () => openModal(''));
-  settingBuyBtn?.addEventListener('click', () => api.openBuy(state.licenseKey || ''));
-  buyBtn?.addEventListener('click', () => api.openBuy(inputEl.value.trim()));
+  settingBuyBtn?.addEventListener('click', () => openBuy(state.licenseKey));
+  buyBtn?.addEventListener('click', () => openBuy(inputEl.value.trim()));
   closeBtn?.addEventListener('click', closeModal);
   submitBtn.addEventListener('click', submitActivate);
   deactivateBtn?.addEventListener('click', handleDeactivate);
   inputEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
       e.preventDefault();
       submitActivate();
     }
@@ -186,8 +217,23 @@
     if (e.target === backdrop) closeModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !backdrop.hidden) closeModal();
-  });
+    if (backdrop.hidden || e.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeModal();
+    }
+    if (e.key === 'Tab') {
+      const controls = [...backdrop.querySelectorAll('button:not([disabled]), input:not([disabled])')]
+        .filter(el => el.getClientRects().length);
+      const edge = e.shiftKey ? controls.at(-1) : controls[0];
+      const opposite = e.shiftKey ? controls[0] : controls.at(-1);
+      if (edge && (document.activeElement === opposite || !controls.includes(document.activeElement))) {
+        e.preventDefault();
+        edge.focus();
+      }
+    }
+  }, true);
 
   // Pro gate on native host for Pro-tier features (e.g., Task Context Capsule).
   for (const id of ['task-ctx-capture', 'task-ctx-suspend']) {
@@ -207,7 +253,8 @@
     return false;
   };
 
-  window.addEventListener('focus', () => { refresh(); });
+  api.onUpdated?.(next => { version++; applyStatus(next); });
+  window.addEventListener('focus', refresh);
 
   refresh();
 })();

@@ -7,6 +7,7 @@
   <title>随序 动作面板</title>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="quickpanel.css">
+  <link rel="stylesheet" href="license-modal.css">
   <link rel="stylesheet" href="tool-art.css">
   <link rel="stylesheet" href="keycap-material.css">
   <link rel="stylesheet" href="liquid-glass.css">
@@ -149,6 +150,7 @@
       <button id="hotkey-status-chip" class="hotkey-status-chip" type="button" hidden></button>
       <button id="next-event-chip" class="next-event-chip" type="button" hidden></button>
       <div id="key-drag-status" class="key-drag-status" hidden role="status"></div>
+      <button id="quick-license-btn" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden>未激活</button>
     </footer>
 
     <!-- 贴合键位的分类菜单：右键任意键或点击空键进入 -->
@@ -266,11 +268,35 @@
     </aside>
     <div class="toast" id="toast" role="status"></div>
   </main>
+  <div id="license-backdrop" class="license-backdrop" hidden>
+    <div class="license-sheet" role="dialog" aria-modal="true" aria-labelledby="license-dialog-title">
+      <div class="license-head">
+        <h2 id="license-dialog-title">许可证</h2>
+        <button id="license-close" class="license-close" type="button" aria-label="关闭许可证窗口">×</button>
+      </div>
+      <p id="license-reason" class="license-reason" hidden></p>
+      <div id="license-form-box" class="license-form-box">
+        <input id="license-key-input" class="license-input" type="text" autocomplete="off" spellcheck="false" placeholder="粘贴购买后的许可证密钥（SUIRA-XXXX-...）" aria-label="许可证密钥">
+        <button id="license-submit-btn" class="license-submit" type="button">激活</button>
+      </div>
+      <div id="license-active-box" class="license-active-box" hidden>
+        <strong>✓ 随序 Pro 已激活</strong>
+        <code id="license-active-key"></code>
+        <small id="license-active-seats"></small>
+      </div>
+      <p id="license-status-msg" class="license-status" role="status" hidden></p>
+      <div class="license-foot">
+        <span id="license-foot-seats">一份授权可用于 2 台电脑</span>
+        <button id="license-buy-btn" class="license-buy-link" type="button">购买随序 Pro</button>
+        <button id="license-deactivate-btn" class="license-danger-link" type="button" hidden>解绑本机</button>
+      </div>
+    </div>
+  </div>
   <script src="ui-motion.js"></script>
   <script src="vendor/suira-components.js"></script>
   <script src="tool-art.js"></script>
   <script src="keycap-motion.js"></script>
   <script src="action-strip.js"></script><script src="panel-context.js"></script><script src="quickpanel.js"></script>
   <script src="relay-surfaces.js"></script><script src="liquid-glass.js"></script>
-<script src="icons.js"></script><script src="glass-select.js"></script></body>
+<script src="icons.js"></script><script src="glass-select.js"></script><script src="license-modal.js"></script></body>
 </html>

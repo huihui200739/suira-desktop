@@ -1879,6 +1879,7 @@ function installEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || state.composing) return;
+    if ($('#license-backdrop')?.hidden === false) return;
     if (quicklinkDialog.open) return;
     if (document.querySelector('.cmd-overlay-backdrop')) return;
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'p') {

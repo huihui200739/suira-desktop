@@ -164,6 +164,13 @@
   const page = window.location?.pathname?.split('/').pop();
 
   expose('suira', {
+    license: {
+      status: () => invoke('license:status'),
+      activate: licenseKey => invoke('license:activate', licenseKey),
+      deactivate: () => invoke('license:deactivate'),
+      openBuy: hintKey => invoke('license:open-buy', hintKey),
+      onUpdated: callback => subscribe('license:updated', callback)
+    },
     dates: { parse: text => invoke('dates:parse', text) },
     relay: {
       onRequest: callback => subscribe('relay:request', callback),
@@ -578,13 +585,6 @@
       transcribe: pcm => invoke('voice:transcribe', { pcm: pcmForMessage(pcm) }),
       close: () => invoke('voice:close'),
       openSettings: () => invoke('voice:open-settings')
-    });
-  } else if (page === 'index.html') {
-    expose('suiraLicense', {
-      status: () => invoke('license:status'),
-      activate: (licenseKey) => invoke('license:activate', licenseKey),
-      deactivate: () => invoke('license:deactivate'),
-      openBuy: (hintKey) => invoke('license:open-buy', hintKey || '')
     });
   }
 

@@ -25,6 +25,13 @@ function pathForFile(file) {
 }
 
 contextBridge.exposeInMainWorld('suira', {
+  license: {
+    status: () => ipcRenderer.invoke('license:status'),
+    activate: licenseKey => ipcRenderer.invoke('license:activate', licenseKey),
+    deactivate: () => ipcRenderer.invoke('license:deactivate'),
+    openBuy: hintKey => ipcRenderer.invoke('license:open-buy', hintKey),
+    onUpdated: callback => subscribe('license:updated', callback)
+  },
   dates:{parse:text=>ipcRenderer.invoke('dates:parse',text)},
   relay:{onRequest:callback=>subscribe('relay:request',callback),reply:payload=>ipcRenderer.invoke('relay:reply',payload)},
   theme: { state: () => ipcRenderer.invoke('theme:state'), onChanged: callback => subscribe('theme:changed', callback) },

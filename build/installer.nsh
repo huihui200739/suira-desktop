@@ -38,3 +38,16 @@
 !macro customHeader
   !include "${BUILD_RESOURCES_DIR}\markdown-associations.nsh"
 !macroend
+
+!macro customInstall
+  WriteRegStr HKCU "Software\Classes\suira" "" "URL:Suira"
+  WriteRegStr HKCU "Software\Classes\suira" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\suira\shell\open\command" "" '$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" $\"%1$\"'
+!macroend
+
+!macro customUnInstall
+  ReadRegStr $0 HKCU "Software\Classes\suira\shell\open\command" ""
+  ${If} $0 == '$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" $\"%1$\"'
+    DeleteRegKey HKCU "Software\Classes\suira"
+  ${EndIf}
+!macroend

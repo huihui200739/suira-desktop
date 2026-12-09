@@ -182,6 +182,7 @@ LRESULT HostRuntime::HandleMessage(HWND window, UINT message, WPARAM wParam, LPA
         return 0;
     case wakeMessage:
         Perform(HostAction::Show, IpcRole::Host);
+        backends_.webView->RefreshLicense(config_.userDataDir, *backends_.store);
         return 0;
     case trayMessage: {
         const auto event = LOWORD(lParam);

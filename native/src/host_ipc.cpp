@@ -269,13 +269,14 @@ constexpr Policy policies[] = {
     {"apps:list", mainRole | panelRole, Route::Services},
     {"apps:search", mainRole | panelRole, Route::Services},
     {"license:status", mainRole | panelRole, Route::LicenseStatus},
-    {"license:activate", mainRole, Route::LicenseActivate},
-    {"license:deactivate", mainRole, Route::LicenseDeactivate},
+    {"license:activate", mainRole | panelRole, Route::LicenseActivate},
+    {"license:deactivate", mainRole | panelRole, Route::LicenseDeactivate},
     {"license:open-buy", mainRole | panelRole, Route::LicenseOpenBuy}
 };
 
 bool AllowedSettings(IpcRole caller, const Json& args) {
     if (args.children.empty() || args.children[0].kind != JsonKind::Object) return false;
+    if (caller != IpcRole::Host && !args.children[0].Find("license").raw.empty()) return false;
     if (caller == IpcRole::Main || caller == IpcRole::Host) return true;
     for (const auto& setting : args.children[0].children) {
         const auto key = std::string_view(setting.key);
@@ -494,7 +495,19 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             break;
         }
         case Route::Action: result = Perform(policy->action, caller); break;
-        case Route::Store: result = backends_.store->Request(channel.text, args.raw); break;
+        case Route::Store:
+            result = backends_.store->Request(channel.text, args.raw);
+            if (caller != IpcRole::Host && result.errorCode.empty() &&
+                (channel.text == "settings:get" || channel.text == "settings:update")) {
+                std::string settings = "{";
+                for (const auto& field : JsonParser(result.json).Parse().children) {
+                    if (field.key == "license") continue;
+                    if (settings.size() > 1) settings += ',';
+                    settings += Quote(field.key) + ':' + std::string(field.raw);
+                }
+                result.json = settings + '}';
+            }
+            break;
         case Route::Services: result = backends_.services->Request(channel.text, args.raw); break;
         case Route::CaptureWindows: result = CaptureWindows(); break;
         case Route::OcrLanguages: result = OcrLanguages(); break;
@@ -547,7 +560,7 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             break;
         }
         case Route::LicenseStatus:
-            result = HandleLicenseStatus(*backends_.store, config_.userDataDir);
+            result = HandleLicenseStatus(*backends_.store, caller == IpcRole::Main ? config_.userDataDir : std::wstring{});
             break;
         case Route::LicenseActivate: {
             std::string key;
@@ -556,10 +569,14 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
                 else if (args.children[0].kind == JsonKind::Object) key = args.children[0].Find("licenseKey").text;
             }
             result = HandleLicenseActivate(*backends_.store, key);
+            if (result.errorCode.empty() && JsonParser(result.json).Parse().Find("activated").raw == "true") {
+                backends_.webView->LicenseUpdated(HandleLicenseStatus(*backends_.store).json);
+            }
             break;
         }
         case Route::LicenseDeactivate:
             result = HandleLicenseDeactivate(*backends_.store);
+            if (result.errorCode.empty()) backends_.webView->LicenseUpdated(HandleLicenseStatus(*backends_.store).json);
             break;
         case Route::LicenseOpenBuy: {
             std::string hint;

@@ -70,6 +70,9 @@
 
 .license-sheet {
   width: min(420px, 100%);
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow: auto;
   padding: 26px 26px 22px;
   border-radius: 20px;
   background: var(--tier-float-card);
@@ -117,6 +120,16 @@
   margin: -4px 0 2px;
   font-size: 12.5px;
   color: var(--slate-11);
+}
+
+.license-form-box:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.license-active-box[hidden] {
+  display: none;
 }
 
 .license-input {
@@ -210,6 +223,7 @@
 .license-foot {
   margin-top: 4px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;

@@ -1,6 +1,7 @@
 #include "suira_host.h"
 #include "suira_clipboardbar.h"
 #include "suira_d2d.h"
+#include "suira_license.h"
 #include "suira_mini_surfaces.h"
 #include "suira_overlay.h"
 #include "suira_quickpanel.h"
@@ -405,7 +406,23 @@ public:
         if (webView_) webView_->startWindowResize(WindowIdForRole(caller), edge);
     }
 
+    void LicenseUpdated(std::string_view status) override {
+        if (!webView_) return;
+        for (const auto id : {"main", "panel"}) {
+            if (webView_->window(id)) PostLicenseUpdate(id, status);
+        }
+    }
+
+    void RefreshLicense(const std::wstring& userDataDir, ISuiraStoreBackend& store) override {
+        const auto main = webView_ ? webView_->window("main") : std::nullopt;
+        if (main && main->ready) PostLicenseUpdate("main", HandleLicenseStatus(store, userDataDir).json);
+    }
+
 private:
+    void PostLicenseUpdate(std::string_view id, std::string_view status) {
+        webView_->postMessageJson(id, "{\"type\":\"event\",\"channel\":\"license:updated\",\"args\":[" + std::string(status) + "]}");
+    }
+
     static bool IsSystemDarkTheme() {
         DWORD light = 1;
         DWORD bytes = sizeof(light);

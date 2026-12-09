@@ -188,6 +188,7 @@ const QUICKPANEL_MOCK = `
   const on = (k) => (cb) => { (handlers[k] = handlers[k] || []).push(cb); return () => {}; };
   window.__handlers = handlers;
   window.__openedApps = [];
+  window.__licenseCalls = [];
   const apps = [
     { name: 'LiveCaptions', filePath: 'C:\\\\Start\\\\Accessibility\\\\LiveCaptions.lnk', launchCount: 0, lastUsed: 0 },
     { name: 'VoiceAccess', filePath: 'C:\\\\Start\\\\Accessibility\\\\VoiceAccess.lnk', launchCount: 0, lastUsed: 0 },
@@ -208,6 +209,14 @@ const QUICKPANEL_MOCK = `
   const iconSvg = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" rx="10" fill="#2d6cdf"/></svg>');
   const settingsState = { theme: 'light', themePreset: 'mist', accentSource: 'preset', panelMaterial: 'soft', panelCompact: false, panelGuideSeen: false, globalShortcutsEnabled: false, altHoldPeek: true };
   window.suira = {
+    license: {
+      status: async () => ({ activated: false }),
+      onUpdated: on('license:updated'),
+      activate: async key => {
+        window.__licenseCalls.push(key);
+        return { activated: true, plan: 'pro', maskedKey: 'SUIRA-TEST••••FLOW', activeDevices: 1, maxDevices: 2 };
+      }
+    },
     quick: {
       hide: async () => ({ ok: true }),
       show: async () => ({ ok: true }),
@@ -687,6 +696,38 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.deepEqual(launchedBlurred.prevented, [true, true, true], 'blurred panel direct 0/-/= must preventDefault');
       assert.deepEqual(launchedBlurred.opened, launchedBlurred.expectedSlots,
         `blurred direct 0/-/= must launch current slots 10-12 (${JSON.stringify(launchedBlurred.expectedSlots)}), got ${JSON.stringify(launchedBlurred.opened)}`);
+    });
+
+    await test('随手面板许可证胶囊、键盘隔离与回链自动激活', async () => {
+      await loadPage('quickpanel.html', QUICK_PANEL_SIZE.width, QUICK_PANEL_SIZE.height);
+      await until(() => client.evaluate('document.querySelectorAll(".key").length === 38'), 4000, 'license panel keys');
+      await client.evaluate('document.getElementById("guide-close").click(); true');
+      const layout = await client.evaluate(`(() => {
+        const badge = document.getElementById('quick-license-btn');
+        const left = document.getElementById('hotkey-status-chip').getBoundingClientRect();
+        const right = badge.getBoundingClientRect();
+        return { text: badge.textContent, aligned: Math.abs(left.top - right.top) < 1,
+          symmetrical: Math.abs(left.left - (innerWidth - right.right)) < 2, bottom: innerHeight - right.bottom };
+      })()`);
+      assert.equal(layout.text, '未激活');
+      assert.ok(layout.aligned && layout.symmetrical && layout.bottom < 30, JSON.stringify(layout));
+      for (const scheme of ['dark', 'light']) {
+        await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+        await client.evaluate('document.getElementById("quick-license-btn").click(); true');
+        assert.equal(await client.evaluate('document.activeElement.id'), 'license-key-input');
+        await client.send('Input.insertText', { text: 'sui ra' });
+        assert.equal(await client.evaluate('document.getElementById("license-key-input").value'), 'sui ra');
+        await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), true);
+        await client.evaluate('document.getElementById("license-key-input").value = ""; true');
+      }
+      await client.send('Emulation.setEmulatedMedia', { features: [] });
+      await client.evaluate('window.__handlers["license:updated"][0]({ activated: false, pendingKey: "SUIRA-TEST-FLOW" }); true');
+      await until(() => client.evaluate('document.getElementById("quick-license-btn").textContent === "Pro 已激活"'), 2000, 'license activated');
+      assert.deepEqual(await client.evaluate('window.__licenseCalls'), ['SUIRA-TEST-FLOW']);
+      assert.equal(await client.evaluate('document.getElementById("license-active-box").hidden'), false);
+      await client.evaluate('window.__handlers["license:updated"][0]({ activated: false, plan: "free" }); true');
+      assert.equal(await client.evaluate('document.getElementById("quick-license-btn").textContent'), '未激活');
     });
 
     // Real DOM check for Defect 5: Settings theme button single-line + split cards

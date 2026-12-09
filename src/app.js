@@ -2456,6 +2456,7 @@ function installEvents() {
   }
 
   document.addEventListener('keydown', (event) => {
+    if ($('#license-backdrop')?.hidden === false) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       if (!document.querySelector('.cmd-overlay-backdrop') && $('#modal').hidden && $('#preview').hidden) {
         event.preventDefault();
