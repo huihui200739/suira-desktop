@@ -99,13 +99,13 @@ int wmain(int argc, wchar_t** argv) {
     }
 }
 `);
-  const sources = ['host_workspace_ipc.cpp', 'native_store.cpp', 'app_index_native.cpp', 'host_ipc.cpp', 'host_tray.cpp']
+  const sources = ['host_workspace_ipc.cpp', 'native_store.cpp', 'app_index_native.cpp', 'host_ipc.cpp', 'host_tray.cpp', 'host_license.cpp']
     .map(name => path.join(root, 'native', 'src', name));
   const args = ['/nologo', '/std:c++20', '/O2', '/MT', '/EHsc', '/W4', '/WX', '/utf-8',
     '/DUNICODE', '/D_UNICODE', '/DNDEBUG', '/FC', '/Fe:probe.exe', '/Foprobe-obj/',
     '/I' + path.join(root, 'native', 'include'), 'probe.cpp', ...sources, '/link', '/MACHINE:X64', '/INCREMENTAL:NO',
     'winsqlite3.lib', 'shell32.lib', 'ole32.lib', 'user32.lib', 'shlwapi.lib', 'crypt32.lib', 'bcrypt.lib',
-    'windowscodecs.lib', 'advapi32.lib', 'gdi32.lib', 'dwmapi.lib', 'uuid.lib'];
+    'windowscodecs.lib', 'advapi32.lib', 'gdi32.lib', 'dwmapi.lib', 'uuid.lib', 'winhttp.lib'];
   fs.mkdirSync(path.join(directory, 'probe-obj'));
   const response = path.join(directory, 'compile.rsp');
   fs.writeFileSync(response, '\uFEFF' + args.map(value => /\s/.test(value) ? '"' + value + '"' : value).join('\r\n'), 'utf16le');

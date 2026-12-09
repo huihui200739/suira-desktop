@@ -75,6 +75,8 @@
 
 支持 **Windows 11 x64**，当前正式版 **{{version}}**。从 [最新版本](https://github.com/huihui200739/suira-updates/releases/latest) 下载 `Suira-{{version}}-x64.exe` 并安装。已有更新入口的安装版可在悬浮板三点菜单选择 **检查更新 → 下载更新 → 保存草稿并重启更新**，无需登录 GitHub。覆盖更新保留本机内容、键位和设置。
 
+长截图、轻量录屏等 Pro 功能各组可免费试用 3 次。已有许可证可从随手面板右下角的「未激活」入口激活。
+
 从托盘双击打开面板。全局快捷键默认关闭，可在设置中主动开启并调整冲突键位。
 
 界面字体：MiSans（小米），原版字体用于主工作台；[MiSans 字体许可协议](https://hyperos.mi.com/font-download/MiSans%E5%AD%97%E4%BD%93%E7%9F%A5%E8%AF%86%E4%BA%A7%E6%9D%83%E8%AE%B8%E5%8F%AF%E5%8D%8F%E8%AE%AE.pdf)。

@@ -1027,7 +1027,6 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   padding: 14px 18px;
   border-radius: 20px;
   background: color-mix(in oklab, var(--paper-raised) 92%, transparent);
-  backdrop-filter: blur(26px) saturate(1.35);
   color: var(--ink);
   border: 1px solid color-mix(in oklab, var(--line-strong) 76%, var(--paper-raised));
   box-shadow: inset 0 1px 0 color-mix(in oklab, var(--paper-raised) 88%, transparent), var(--shadow-float);

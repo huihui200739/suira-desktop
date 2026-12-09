@@ -3,7 +3,7 @@
 零外部依赖 Node.js 服务端 + 静态落地页，可直接部署到 **Vercel**（免费 HTTPS）或在本地运行测试。
 
 ## 对应商品信息
-- 商品名称：随序 SUIRA Pro（一次性买断 ¥1.00）
+- 商品名称：随序 SUIRA Pro（一次性买断 ¥9.90）
 - 商品 ID（`out_product_id`）：`DIRECT_afb4dc262986303788566930c717598c`
 - 接口前缀：`alipay.aipay.nowpaydirect.`
   - `GET /api/product` → `alipay.aipay.nowpaydirect.charge.query`
