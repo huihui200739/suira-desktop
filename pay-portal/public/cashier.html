@@ -473,7 +473,7 @@
           </div>
         </div>
         <div class="order-price-box">
-          <div class="order-amount"><span id="order-price">1.00</span><small>元</small></div>
+          <div class="order-amount"><span id="order-price">9.90</span><small>元</small></div>
           <div class="order-pill" id="order-email-pill">绑定邮箱：—</div>
         </div>
       </div>
@@ -483,7 +483,7 @@
           <!-- Unpaid Scanning View -->
           <div id="scan-view">
             <div class="scan-label">扫一扫付款（元）</div>
-            <div class="scan-price" id="scan-price">1.00</div>
+            <div class="scan-price" id="scan-price">9.90</div>
 
             <div class="qr-box">
               <div class="qr-img-wrap">
@@ -538,7 +538,7 @@
           </div>
           <ol class="steps">
             <li><span class="step-num">1</span><span>打开手机「支付宝」App，点击右上角「扫一扫」</span></li>
-            <li><span class="step-num">2</span><span>扫描左侧二维码，核对商品名称「随序」与金额 ¥1.00 后确认支付</span></li>
+            <li><span class="step-num">2</span><span>扫描左侧二维码，核对商品名称「随序」与金额 <span id="step-price">¥9.90</span> 后确认支付</span></li>
             <li><span class="step-num">3</span><span>付款完成后本页面将自动解锁并展示你的正式许可证密钥</span></li>
           </ol>
           <div class="self-pay-tip">
@@ -678,6 +678,8 @@
           if (opt && opt.price) {
             orderPrice.textContent = opt.price;
             scanPrice.textContent = opt.price;
+            const stepPrice = $('step-price');
+            if (stepPrice) stepPrice.textContent = `¥${opt.price}`;
           }
 
           if (data.allowed) {

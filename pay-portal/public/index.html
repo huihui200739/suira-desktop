@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>随序 SUIRA — Windows 11 轻量效率工作台</title>
-  <meta name="description" content="随序 SUIRA 专为 Windows 11 打造：区域截图与标注、桌面贴图、38 键随手面板、本地加密剪贴板与离线工作台。核心功能永久免费，¥1.00 一次性买断随序 Pro，一份授权可用于 2 台电脑。">
+  <meta name="description" content="随序 SUIRA 专为 Windows 11 打造：区域截图与标注、桌面贴图、38 键随手面板、本地加密剪贴板与离线工作台。核心功能永久免费，¥9.90 一次性买断随序 Pro，一份授权可用于 2 台电脑。">
   <link rel="icon" type="image/png" href="/icon.png">
   <style>
     :root {
@@ -918,7 +918,7 @@
           截屏标注、桌面贴图、加密剪贴板、离线识字与 38 键随手面板。不强迫注册，不按年续费，核心功能永久免费。
         </p>
         <div class="hero-cta">
-          <a class="btn btn--primary" href="#checkout">¥1.00 一次性买断 Pro</a>
+          <a class="btn btn--primary" href="#checkout"><span data-price>¥9.90</span> 一次性买断 Pro</a>
           <a class="btn btn--secondary" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">免费下载 Windows 版</a>
         </div>
         <div class="hero-meta">Windows 11 (x64) · 一次买断永久有效 · 一份授权可用于 2 台电脑</div>
@@ -1022,7 +1022,7 @@
                 <span class="tier-tag">一次性买断</span>
               </div>
               <div class="tier-price">
-                <strong id="tier-price">¥1.00</strong>
+                <strong id="tier-price" data-price>¥9.90</strong>
                 <span>永久有效 · 可用于 2 台电脑</span>
               </div>
               <p class="tier-desc">一次买断包含全部进阶工具、工作现场胶囊、高阶外观与键位方案，以及后续所有正式版本更新，不再按年续费。</p>
@@ -1039,7 +1039,7 @@
               <tr>
                 <th>功能模块</th>
                 <th>免费版（¥0）</th>
-                <th>随序 Pro（¥1.00 买断）</th>
+                <th>随序 Pro（<span data-price>¥9.90</span> 买断）</th>
               </tr>
             </thead>
             <tbody>
@@ -1095,7 +1095,7 @@
           <div>
             <h2>买断随序 Pro</h2>
             <div class="atelier-price">
-              <strong id="checkout-price">¥1.00</strong>
+              <strong id="checkout-price" data-price>¥9.90</strong>
               <span>一次买断 · 永久有效</span>
             </div>
             <p class="section-lead">
@@ -1147,7 +1147,7 @@
 
             <!-- Initial button: navigates directly to dedicated Alipay cashier page -->
             <div class="desk-actions desk-actions--single" id="start-actions">
-              <button class="btn btn--primary" id="btn-generate-qr" type="button">前往支付宝收银台付款（¥1.00）</button>
+              <button class="btn btn--primary" id="btn-generate-qr" type="button">前往支付宝收银台付款（¥9.90）</button>
             </div>
 
             <!-- Step 2: Crisp Alipay QR Code (shown after email is entered) -->
@@ -1157,7 +1157,7 @@
               </div>
               <div class="qr-copy">
                 <h4>打开手机支付宝扫一扫</h4>
-                <p>实付 ¥1.00 一次性买断。付款完成后点击下方按钮，系统立即向支付宝核验并交付你的正式许可证密钥。</p>
+                <p>实付 <span data-price>¥9.90</span> 一次性买断。付款完成后点击下方按钮，系统立即向支付宝核验并交付你的正式许可证密钥。</p>
                 <div class="qr-bind-meta" id="qr-bind-meta">绑定邮箱：—</div>
               </div>
             </div>
@@ -1225,7 +1225,7 @@
           </details>
           <details class="faq-item">
             <summary>一次性买断包含后续版本更新吗？</summary>
-            <p>包含。¥1.00 为一次性永久买断，没有自动续费，后续正式版本更新与性能升级全部免费获取。</p>
+            <p>包含。<span data-price>¥9.90</span> 为一次性永久买断，没有自动续费，后续正式版本更新与性能升级全部免费获取。</p>
           </details>
           <details class="faq-item">
             <summary>不买 Pro，免费版会突然停用或弹广告吗？</summary>
@@ -1292,6 +1292,7 @@
 
       let activeKey = '';
       let activeEmail = '';
+      let currentPriceLabel = '¥9.90';
       let consultSeq = 0;
 
       // Full-intact screenshot switcher
@@ -1458,7 +1459,7 @@
           const qrPayText = data.purchaseQrText || data.purchaseUrl || '';
           if (qrTarget || qrPayText) {
             renderQr(qrTarget, qrPayText);
-            setNotice('amber', '请使用手机支付宝扫描下方二维码完成 ¥1.00 付款；支付完成后点击「我已完成支付，领取许可证密钥」。');
+            setNotice('amber', `请使用手机支付宝扫描下方二维码完成 ${currentPriceLabel} 付款；支付完成后点击「我已完成支付，领取许可证密钥」。`);
           } else {
             qrPanel.hidden = true;
             setNotice('err', '暂未获取到支付宝付款二维码，请点击「刷新二维码」重试。');
@@ -1493,8 +1494,8 @@
             const opt = data.product && Array.isArray(data.product.charging_options) && data.product.charging_options[0];
             if (opt && opt.price) {
               const formatted = `¥${opt.price}`;
-              tierPrice.textContent = formatted;
-              checkoutPrice.textContent = formatted;
+              currentPriceLabel = formatted;
+              document.querySelectorAll('[data-price]').forEach((el) => { el.textContent = formatted; });
               btnGenerateQr.textContent = `前往支付宝收银台付款（${formatted}）`;
             }
             verifyBadge.textContent = data.verified ? '支付宝 RSA2 验签通过' : '支付宝官方网关直连';
