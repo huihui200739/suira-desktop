@@ -926,27 +926,27 @@
         <div class="stage-wrap">
           <div id="stage-frame" class="stage-frame">
             <div class="stage-inner">
-              <img id="stage-img" class="stage-img" src="/shots/panel-light.png" alt="随序 38 键浅色随手面板完整画面">
+              <img id="stage-img" class="stage-img" src="/shots/panel-light.png?v=2" alt="随序最新版 38 键浅色随手面板">
             </div>
           </div>
           <div class="stage-tabs" role="tablist" aria-label="实机界面切换">
             <button class="stage-tab is-active" type="button" role="tab" aria-selected="true"
-              data-shot="/shots/panel-light.png" data-dark="0"
-              data-caption="浅色晨雾 38 键面板：按下 Alt 呼出，截图、贴图、识字与常用应用按你习惯的键位一手直达。">38 键浅色面板</button>
+              data-shot="/shots/panel-light.png?v=2" data-dark="0"
+              data-caption="最新版 38 键液态玻璃面板：按下 Alt 呼出，截图、贴图、识字、翻译与常用应用按你习惯的键位一手直达。">38 键浅色面板</button>
             <button class="stage-tab" type="button" role="tab" aria-selected="false"
-              data-shot="/shots/panel-dark.png" data-dark="1"
-              data-caption="深色液态玻璃主题：自动跟随 Windows 深色模式，长按 Alt 速览键位、松手即隐。">38 键深色面板</button>
+              data-shot="/shots/panel-dark.png?v=2" data-dark="1"
+              data-caption="最新版深色主题：自动跟随 Windows 深色模式，长按 Alt 速览键位、松手即隐。">38 键深色面板</button>
             <button class="stage-tab" type="button" role="tab" aria-selected="false"
-              data-shot="/shots/clipboard-light.png" data-dark="0"
+              data-shot="/shots/clipboard-light.png?v=2" data-dark="0"
               data-caption="本地加密剪贴板：图片、代码、链接与文字自动归档，关键字秒搜并一键贴回原窗口。">加密剪贴板</button>
             <button class="stage-tab" type="button" role="tab" aria-selected="false"
-              data-shot="/shots/toolbar-light.png" data-dark="0"
-              data-caption="截图、标注与桌面贴图：框选即画箭头、马赛克与序号，随时钉在屏幕最前对照参考。">截图工具条</button>
+              data-shot="/shots/workbench.png?v=2" data-dark="0"
+              data-caption="任务匣与内容库工作台：收集的截图、链接、文字按任务整理，搭配工作现场胶囊随时恢复。">任务匣工作台</button>
             <button class="stage-tab" type="button" role="tab" aria-selected="false"
-              data-shot="/shots/markdown.png" data-dark="0"
-              data-caption="离线个人工作台：任务匣、日历与 Markdown 文档同处一室，所有内容只存在本地硬盘。">Markdown 工作台</button>
+              data-shot="/shots/markdown.png?v=2" data-dark="0"
+              data-caption="离线 Markdown 文档工作台：实时预览、大纲导航与本地保存，所有内容只留在你的硬盘。">Markdown 工作台</button>
           </div>
-          <p id="stage-caption" class="stage-caption">浅色晨雾 38 键面板：按下 Alt 呼出，截图、贴图、识字与常用应用按你习惯的键位一手直达。</p>
+          <p id="stage-caption" class="stage-caption">最新版 38 键液态玻璃面板：按下 Alt 呼出，截图、贴图、识字、翻译与常用应用按你习惯的键位一手直达。</p>
         </div>
       </div>
     </section>
@@ -1183,8 +1183,9 @@
               <div class="cert-actions">
                 <button class="btn btn--primary" id="btn-cert-copy" type="button">复制许可证密钥</button>
                 <button class="btn btn--secondary" id="btn-cert-download" type="button">下载凭证 (.txt)</button>
-                <a class="btn btn--secondary" id="btn-cert-launch" href="#">打开随序激活</a>
+                <button class="btn btn--secondary" id="btn-cert-launch" type="button">打开随序激活</button>
               </div>
+              <p id="cert-launch-tip" style="margin:12px 0 0;font-size:12.5px;color:var(--ink-2);" hidden></p>
             </div>
 
             <details class="recover-box">
@@ -1406,8 +1407,7 @@
         certPanel.hidden = false;
         certKeyDisplay.textContent = key;
         certEmailDisplay.textContent = activeEmail ? `绑定邮箱：${activeEmail}` : '已通过支付宝官方核验';
-        btnCertLaunch.href = `suira://activate?key=${encodeURIComponent(key)}`;
-        setNotice('ok', '支付宝官方核验通过！下方就是你的正式随序 Pro 许可证密钥，粘贴进客户端「许可证」弹窗即可激活。');
+        setNotice('ok', '支付宝官方核验通过！下方就是你的正式随序 Pro 许可证密钥，点「打开随序激活」或粘贴进客户端「许可证」弹窗即可激活。');
       }
 
       async function consultKey(key, email) {
@@ -1555,6 +1555,17 @@
           btnCertCopy.textContent = '✓ 已复制密钥';
           setTimeout(() => { btnCertCopy.textContent = '复制许可证密钥'; }, 1600);
         } catch {}
+      });
+
+      btnCertLaunch.addEventListener('click', async () => {
+        if (!activeKey) return;
+        try { await navigator.clipboard.writeText(activeKey); } catch {}
+        const tip = $('cert-launch-tip');
+        if (tip) {
+          tip.hidden = false;
+          tip.textContent = '已尝试唤起随序客户端并自动复制密钥；若浏览器弹窗询问，请点击「打开」即可自动完成 Pro 激活。如尚未安装客户端，请先下载安装后再粘贴密钥。';
+        }
+        window.location.href = `suira://activate?key=${encodeURIComponent(activeKey)}`;
       });
 
       btnCertDownload.addEventListener('click', () => {

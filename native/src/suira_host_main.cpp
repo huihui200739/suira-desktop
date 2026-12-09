@@ -1,4 +1,5 @@
 #include "suira_host.h"
+#include "suira_license.h"
 
 #include <shellapi.h>
 #include <shlobj.h>
@@ -13,7 +14,9 @@ struct Options {
     HostConfig config;
     std::wstring instanceId;
     std::wstring diagOut;
+    std::wstring protocolUri;
     bool ipcSelfTest = false;
+    bool registerProtocolOnly = false;
 };
 
 bool ParseOptions(Options& options) {
@@ -23,12 +26,17 @@ bool ParseOptions(Options& options) {
     struct FreeArgs { LPWSTR* args; ~FreeArgs() { LocalFree(args); } } freeArgs{args};
     for (int i = 1; i < count; ++i) {
         const std::wstring_view arg(args[i]);
+        if (arg.size() >= 8 && CompareStringOrdinal(arg.data(), 8, L"suira://", 8, TRUE) == CSTR_EQUAL) {
+            options.protocolUri = std::wstring(arg);
+            continue;
+        }
         const auto equals = arg.find(L'=');
         const auto key = arg.substr(0, equals);
         if (key == L"--background" && equals == arg.npos) options.config.backgroundMode = true;
         else if (key == L"--diag" && equals == arg.npos) options.config.diagMode = true;
         else if (key == L"--smoke-test" && equals == arg.npos) options.config.smokeTest = true;
         else if (key == L"--ipc-selftest" && equals == arg.npos) options.ipcSelfTest = true;
+        else if (key == L"--register-protocol" && equals == arg.npos) options.registerProtocolOnly = true;
         else {
             if (equals == arg.npos || equals + 1 == arg.size()) return false;
             const auto value = arg.substr(equals + 1);
@@ -141,6 +149,24 @@ int Main(HINSTANCE instance) {
     if (!ParseOptions(options) || !CompleteConfig(options)) return 2;
     if (options.ipcSelfTest) options.config.diagMode = true;
 
+    const std::wstring exePath = options.config.executableDir + L"\\suira-host.exe";
+    if (options.registerProtocolOnly) {
+        return RegisterSuiraUriProtocol(exePath) ? 0 : 1;
+    }
+
+    const bool diagnosticRun = options.config.diagMode || options.config.smokeTest || !options.diagOut.empty();
+    if (!diagnosticRun) {
+        RegisterSuiraUriProtocol(exePath);
+    }
+
+    if (!options.protocolUri.empty()) {
+        const std::string pending = ExtractKeyFromProtocolUri(options.protocolUri);
+        if (!pending.empty()) {
+            SavePendingLicenseKey(options.config.userDataDir, pending);
+        }
+        options.config.backgroundMode = false;
+    }
+
     HostBackends backends;
 #ifdef SUIRA_HOST_FULL
     backends = CreateFullHostBackends(options.config);
@@ -148,6 +174,11 @@ int Main(HINSTANCE instance) {
     HostRuntime host(std::move(options.config), std::move(backends));
     const auto started = host.Start(instance);
     if (started == HostRuntime::StartResult::AlreadyRunning) {
+        if (!options.protocolUri.empty()) {
+            if (HWND existing = FindWindowW(L"SuiraNativeTrayWindow", L"随序")) {
+                PostMessageW(existing, WM_APP + 2, 0, 0);
+            }
+        }
         if (!options.diagOut.empty() && !WriteReport(options.diagOut, "{\"alreadyRunning\":true}")) return 1;
         return 0;
     }

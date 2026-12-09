@@ -520,10 +520,11 @@
             <p id="paid-email-line">下方是为你生成的专属许可证密钥，请复制到随序客户端「许可证」弹窗中激活。</p>
             <div id="paid-key-box" class="paid-key">SUIRA-XXXX-XXXX-XXXX</div>
             <div class="btn-row">
-              <button class="btn btn--alipay" id="btn-copy" type="button">复制许可证密钥</button>
+              <button class="btn btn--alipay" id="btn-launch" type="button">打开随序并自动激活</button>
+              <button class="btn btn--secondary" id="btn-copy" type="button">复制许可证密钥</button>
               <button class="btn btn--secondary" id="btn-download" type="button">下载凭证 (.txt)</button>
-              <a class="btn btn--secondary" id="btn-launch" href="#">打开随序激活</a>
             </div>
+            <p id="launch-tip" style="margin:14px 0 0;font-size:12.5px;color:var(--ink-2);" hidden></p>
           </div>
         </div>
 
@@ -648,9 +649,8 @@
         paidView.hidden = false;
         paidKeyBox.textContent = licenseKey;
         if (email) {
-          paidEmailLine.textContent = `已绑定邮箱 ${email}。请复制下方许可证密钥，粘贴进随序客户端「许可证」弹窗中激活。`;
+          paidEmailLine.textContent = `已绑定邮箱 ${email}。点击「打开随序并自动激活」将直接唤起客户端并完成 Pro 解锁。`;
         }
-        btnLaunch.href = `suira://activate?key=${encodeURIComponent(licenseKey)}`;
       }
 
       async function checkStatus(forceRefreshQr) {
@@ -715,6 +715,16 @@
       });
 
       btnRefresh.addEventListener('click', () => checkStatus(true));
+
+      btnLaunch.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(licenseKey); } catch {}
+        const tip = $('launch-tip');
+        if (tip) {
+          tip.hidden = false;
+          tip.textContent = '已唤起随序客户端并自动复制密钥；请在浏览器上方确认框点击「打开」即可自动完成随序 Pro 激活。';
+        }
+        window.location.href = `suira://activate?key=${encodeURIComponent(licenseKey)}`;
+      });
 
       btnCopy.addEventListener('click', async () => {
         try {

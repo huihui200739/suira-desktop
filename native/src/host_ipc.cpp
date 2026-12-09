@@ -547,7 +547,7 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             break;
         }
         case Route::LicenseStatus:
-            result = HandleLicenseStatus(*backends_.store);
+            result = HandleLicenseStatus(*backends_.store, config_.userDataDir);
             break;
         case Route::LicenseActivate: {
             std::string key;

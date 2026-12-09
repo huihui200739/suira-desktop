@@ -106,15 +106,22 @@
   }
 
   async function refresh() {
+    let pendingKey = '';
     try {
       const next = await api.status();
       if (next && typeof next === 'object') {
+        pendingKey = typeof next.pendingKey === 'string' ? next.pendingKey.trim() : '';
         state = { ...state, ...next };
       }
     } catch {
       // Keep free fallback when host cannot answer.
     }
     render();
+    if (pendingKey) {
+      openModal('已收到来自收银台的随序 Pro 许可证密钥，正在自动核验激活…');
+      inputEl.value = pendingKey;
+      await submitActivate();
+    }
     return state;
   }
 
@@ -199,6 +206,8 @@
     openModal(featureName ? `「${featureName}」属于随序 Pro 买断功能，输入许可证密钥即可解锁。` : '');
     return false;
   };
+
+  window.addEventListener('focus', () => { refresh(); });
 
   refresh();
 })();

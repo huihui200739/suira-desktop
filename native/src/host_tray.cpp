@@ -14,6 +14,7 @@ namespace {
 
 constexpr wchar_t windowClass[] = L"SuiraNativeTrayWindow";
 constexpr UINT trayMessage = WM_APP + 1;
+constexpr UINT wakeMessage = WM_APP + 2;
 constexpr UINT_PTR quitTimer = 1;
 constexpr std::array dllNames = {"suira_input.dll", "suira_capture.dll", "suira_stitch.dll", "suira_winocr.dll"};
 constexpr std::array wideDllNames = {L"suira_input.dll", L"suira_capture.dll", L"suira_stitch.dll", L"suira_winocr.dll"};
@@ -178,6 +179,9 @@ LRESULT HostRuntime::HandleMessage(HWND window, UINT message, WPARAM wParam, LPA
         return 0;
     case WM_CLOSE:
         RequestQuit();
+        return 0;
+    case wakeMessage:
+        Perform(HostAction::Show, IpcRole::Host);
         return 0;
     case trayMessage: {
         const auto event = LOWORD(lParam);

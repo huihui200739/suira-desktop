@@ -11,6 +11,8 @@
 #include <array>
 #include <cctype>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -318,10 +320,105 @@ std::string GetLicensePortalBaseUrl() {
     return kDefaultPortalBase;
 }
 
-RpcResult HandleLicenseStatus(ISuiraStoreBackend& store) {
+bool RegisterSuiraUriProtocol(const std::wstring& exePath) {
+    if (exePath.empty()) return false;
+    auto writeStr = [](const wchar_t* subKey, const wchar_t* valueName, const std::wstring& data) {
+        HKEY key = nullptr;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, subKey, 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) != ERROR_SUCCESS) {
+            return false;
+        }
+        const DWORD bytes = static_cast<DWORD>((data.size() + 1) * sizeof(wchar_t));
+        const LONG rc = RegSetValueExW(key, valueName, 0, REG_SZ, reinterpret_cast<const BYTE*>(data.c_str()), bytes);
+        RegCloseKey(key);
+        return rc == ERROR_SUCCESS;
+    };
+    const std::wstring cmd = L"\"" + exePath + L"\" \"%1\"";
+    const std::wstring icon = L"\"" + exePath + L"\",0";
+    bool ok = writeStr(L"Software\\Classes\\suira", nullptr, L"URL:Suira Protocol");
+    ok = writeStr(L"Software\\Classes\\suira", L"URL Protocol", L"") && ok;
+    ok = writeStr(L"Software\\Classes\\suira\\DefaultIcon", nullptr, icon) && ok;
+    ok = writeStr(L"Software\\Classes\\suira\\shell\\open\\command", nullptr, cmd) && ok;
+    return ok;
+}
+
+std::string ExtractKeyFromProtocolUri(std::wstring_view uri) {
+    const std::string raw = Utf8(uri);
+    const auto qPos = raw.find('?');
+    if (qPos == std::string::npos) return {};
+    const std::string_view query = std::string_view(raw).substr(qPos + 1);
+    std::size_t pos = 0;
+    while (pos < query.size()) {
+        const auto amp = query.find('&', pos);
+        const auto pair = query.substr(pos, amp == std::string_view::npos ? query.size() - pos : amp - pos);
+        const auto eq = pair.find('=');
+        if (eq != std::string_view::npos) {
+            const auto name = pair.substr(0, eq);
+            if (name == "key" || name == "licenseKey" || name == "buyerId") {
+                std::string decoded;
+                const auto val = pair.substr(eq + 1);
+                for (std::size_t i = 0; i < val.size(); ++i) {
+                    if (val[i] == '%' && i + 2 < val.size()) {
+                        const auto hexVal = [](char c) -> int {
+                            if (c >= '0' && c <= '9') return c - '0';
+                            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                            return -1;
+                        };
+                        const int hi = hexVal(val[i + 1]);
+                        const int lo = hexVal(val[i + 2]);
+                        if (hi >= 0 && lo >= 0) {
+                            decoded.push_back(static_cast<char>((hi << 4) | lo));
+                            i += 2;
+                            continue;
+                        }
+                    } else if (val[i] == '+') {
+                        decoded.push_back(' ');
+                        continue;
+                    }
+                    decoded.push_back(val[i]);
+                }
+                const std::string normalized = NormalizeLicenseKey(decoded);
+                return IsValidLicenseKey(normalized) ? normalized : std::string{};
+            }
+        }
+        if (amp == std::string_view::npos) break;
+        pos = amp + 1;
+    }
+    return {};
+}
+
+bool SavePendingLicenseKey(const std::wstring& userDataDir, std::string_view licenseKey) {
+    const std::string normalized = NormalizeLicenseKey(licenseKey);
+    if (userDataDir.empty() || !IsValidLicenseKey(normalized)) return false;
+    std::error_code ec;
+    std::filesystem::create_directories(userDataDir, ec);
+    const std::filesystem::path file = std::filesystem::path(userDataDir) / L"pending-license-key.txt";
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (!out) return false;
+    out.write(normalized.data(), static_cast<std::streamsize>(normalized.size()));
+    return !out.fail();
+}
+
+std::string ConsumePendingLicenseKey(const std::wstring& userDataDir) {
+    if (userDataDir.empty()) return {};
+    const std::filesystem::path file = std::filesystem::path(userDataDir) / L"pending-license-key.txt";
+    std::error_code ec;
+    if (!std::filesystem::exists(file, ec)) return {};
+    std::string raw;
+    {
+        std::ifstream in(file, std::ios::binary);
+        if (in) raw.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    std::filesystem::remove(file, ec);
+    const std::string normalized = NormalizeLicenseKey(raw);
+    return IsValidLicenseKey(normalized) ? normalized : std::string{};
+}
+
+RpcResult HandleLicenseStatus(ISuiraStoreBackend& store, const std::wstring& userDataDir) {
     const std::string deviceHash = ComputeAnonymousDeviceHash();
     const std::string deviceName = GetLocalDeviceName();
     const std::string buyUrl = GetLicensePortalBaseUrl() + "/#checkout";
+    const std::string pendingKey = ConsumePendingLicenseKey(userDataDir);
 
     std::string licObj;
     const auto settingsRes = store.Request("settings:get", "[]");
@@ -360,6 +457,8 @@ RpcResult HandleLicenseStatus(ISuiraStoreBackend& store) {
     json += QuoteJson(activated ? issuedAt : "");
     json += ",\"buyUrl\":";
     json += QuoteJson(buyUrl);
+    json += ",\"pendingKey\":";
+    json += QuoteJson(pendingKey);
     json += '}';
     return RpcResult::Success(std::move(json));
 }
