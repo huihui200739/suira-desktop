@@ -1,0 +1,13 @@
+{
+  "name": "suira-pay-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "随序 SUIRA 官网与支付宝 AI 付（Vibe Pay 即刻收直连）买断授权服务",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
