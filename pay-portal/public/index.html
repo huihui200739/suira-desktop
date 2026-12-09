@@ -4,1063 +4,1033 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
-  <title>随序 SUIRA — Windows 11 桌面截图、OCR 与 38 键随手工作台</title>
+  <meta name="description" content="随序 SUIRA 是专为 Windows 11 打造的桌面截图、离线识字、加密剪贴板与 38 键随手工作台。基础截图贴图永久免费，一次买断解锁全部高级工具与持续更新。">
+  <title>随序 SUIRA: Windows 11 桌面截图、识字与效率工作台</title>
   <link rel="icon" href="/icon.png">
   <style>
-    :root {
-      color-scheme: light;
-      --bg: #f6f6f3;
-      --surface: #ffffff;
-      --surface-subtle: #efefe9;
-      --surface-tint: #f3f5f8;
-      --ink: #12151c;
-      --ink-secondary: #495162;
-      --ink-muted: #687185;
-      --line: rgba(18, 21, 28, 0.085);
-      --line-strong: rgba(18, 21, 28, 0.16);
-      --accent: #1677ff;
-      --accent-hover: #0d5fd6;
-      --accent-soft: color-mix(in oklab, #1677ff 10%, #ffffff);
-      --ok: #15803d;
-      --ok-soft: color-mix(in oklab, #16a34a 11%, #ffffff);
-      --warn: #a16207;
-      --warn-soft: color-mix(in oklab, #d97706 11%, #ffffff);
-      --err: #b91c1c;
-      --err-soft: color-mix(in oklab, #dc2626 10%, #ffffff);
-      --radius-sm: 8px;
-      --radius-md: 14px;
-      --radius-lg: 20px;
-      --shadow-card: 0 1px 2px rgba(18, 21, 28, 0.04), 0 10px 28px rgba(18, 21, 28, 0.05);
-      --shadow-stage: 0 2px 6px rgba(18, 21, 28, 0.05), 0 24px 64px rgba(18, 21, 28, 0.11);
-      --ease: cubic-bezier(0.22, 1, 0.36, 1);
-      --font-sans: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
-      --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-      --in-oklab: ;
-    }
+/* Hallmark · v2.0.0 · theme: cobalt · genre: modern-minimal · shape: workbench · hero: stage · signature: physical-keycap-stage-and-buyout-table */
+/* critique: rebuilt around Hallmark Cobalt keycaps, real product switcher, explicit Free vs Pro buyout table, and live Alipay Vibe Pay checkout. */
+:root {
+  color-scheme: light;
+  --color-paper: oklch(98.6% 0.005 250);
+  --color-paper-2: oklch(96.2% 0.008 252);
+  --color-paper-3: oklch(93% 0.011 252);
+  --color-ink: oklch(21% 0.028 262);
+  --color-ink-2: oklch(36% 0.022 260);
+  --color-muted: oklch(48% 0.018 258);
+  --color-rule: oklch(90% 0.009 252);
+  --color-rule-2: oklch(82% 0.012 252);
+  --color-graphite: oklch(21% 0.024 262);
+  --color-graphite-2: oklch(26.5% 0.026 262);
+  --color-graphite-ink: oklch(94% 0.01 250);
+  --color-graphite-muted: oklch(72% 0.02 256);
+  --color-accent: oklch(52% 0.19 258);
+  --color-accent-2: oklch(76% 0.13 254);
+  --color-accent-wash: oklch(95% 0.028 256);
+  --color-accent-ink: oklch(98.6% 0.005 250);
+  --color-accent-deep: oklch(43% 0.2 262);
+  --color-accent-edge: oklch(39% 0.16 260);
+  --color-focus: oklch(52% 0.19 258);
+  --color-ok: oklch(46% 0.14 152);
+  --color-ok-wash: oklch(95% 0.025 152);
+  --color-warn: oklch(50% 0.13 72);
+  --color-warn-wash: oklch(96% 0.028 78);
+  --color-err: oklch(48% 0.17 25);
+  --color-err-wash: oklch(95% 0.025 25);
+  --color-key-face: oklch(99.4% 0.003 250);
+  --color-key-edge: oklch(80% 0.016 254);
+  --font-display: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  --font-body: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --radius-card: 8px;
+  --radius-input: 6px;
+  --cut: 8px;
+  --cut-l: 14px;
+  --rule-hair: 1px;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4.25rem;
+  --measure: 1160px;
+  --gap: 2rem;
+  --dur-micro: 120ms;
+  --dur-short: 180ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06);
+  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(21% 0.028 262 / 0.24), inset 0 1px 0 oklch(100% 0 0 / 0.9);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(30% 0.12 260 / 0.42), inset 0 1px 0 oklch(100% 0 0 / 0.22);
+  --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.16);
+  --tracking-display: -0.026em;
+  --grid-dot: color-mix(in oklab, var(--color-ink) 12%, transparent);
+}
 
-    @supports (background: linear-gradient(in oklab, white, black)) {
-      :root { --in-oklab: in oklab; }
-    }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; margin: 0; padding: 0; }
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: var(--color-rule-2) var(--color-paper);
+}
+body {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  caret-color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: var(--color-accent-wash);
+  color: var(--color-ink);
+}
+img { max-width: 100%; height: auto; display: block; }
+a {
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: 0.22em;
+}
+a:hover { text-decoration: underline; text-decoration-color: var(--color-accent); }
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
 
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      font-size: 1rem;
-      line-height: 1.55;
-      color: var(--ink);
-      background: var(--bg);
-      -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
-      overflow-wrap: break-word;
-    }
+.wrap {
+  width: min(var(--measure), calc(100% - var(--space-xl)));
+  margin-inline: auto;
+}
 
-    a { color: inherit; text-decoration: none; }
-    img { max-width: 100%; height: auto; display: block; }
-    code, kbd { font-family: var(--font-mono); }
+/* Cut-corner Cobalt surface */
+.cut {
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+@supports (corner-shape: bevel) {
+  .cut {
+    border-radius: var(--cut-l) 4px var(--cut-l) 4px;
+    corner-shape: bevel round bevel round;
+  }
+}
 
-    :focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
+/* Physical Cobalt keycap buttons */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-block-size: 2.85rem;
+  padding: 0.55rem 1.35rem;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  background: var(--color-key-face);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--shadow-key);
+  transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+.key:hover:not(:disabled) {
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+.key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: var(--shadow-key-press);
+}
+.key:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.key--primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent-edge);
+  color: var(--color-accent-ink);
+  box-shadow: var(--shadow-key-accent);
+}
+.key--primary:hover:not(:disabled) {
+  background: var(--color-accent-deep);
+}
+.key--outline {
+  background: transparent;
+  box-shadow: none;
+  border-color: var(--color-rule-2);
+}
+.key--outline:hover:not(:disabled) {
+  background: var(--color-paper-2);
+  transform: none;
+}
+.key--sm {
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.95rem;
+  font-size: 0.84rem;
+}
 
-    .container {
-      width: min(1160px, calc(100% - 2.5rem));
-      margin-inline: auto;
-    }
+/* Edge-aligned quiet nav */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in oklab, var(--color-paper) 92%, transparent);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  min-block-size: 4.25rem;
+  padding-block: var(--space-xs);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: var(--color-ink);
+}
+.brand:hover { text-decoration: none; }
+.brand img {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-input);
+}
+.nav-menu {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  font-size: 0.9rem;
+  color: var(--color-ink-2);
+}
+.nav-menu a { padding-block: 0.25rem; }
+.nav-menu a:hover { color: var(--color-ink); }
+.nav-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+.live-status svg { width: 15px; height: 15px; flex: none; }
+.live-status[data-state="ok"] { color: var(--color-ok); }
+.live-status[data-state="warn"] { color: var(--color-warn); }
+.live-status[data-state="err"] { color: var(--color-err); }
 
-    /* Quiet architectural top bar */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: color-mix(in oklab, var(--bg) 82%, transparent);
-      backdrop-filter: blur(16px) saturate(1.25);
-      border-bottom: 1px solid var(--line);
-    }
-    .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      min-block-size: 4rem;
-      padding-block: 0.5rem;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.625rem;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
-    .brand img {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
-      box-shadow: 0 2px 8px rgba(18, 21, 28, 0.14);
-    }
-    .brand-name { font-size: 1rem; color: var(--ink); }
-    .brand-sub { font-size: 0.75rem; color: var(--ink-muted); font-family: var(--font-mono); letter-spacing: 0.08em; }
+/* Stage Hero: visible above the fold at 1280x800 */
+.hero {
+  position: relative;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  background-image: radial-gradient(circle at 1px 1px, var(--grid-dot) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+  padding-block: var(--space-xl) 3.25rem;
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--gap);
+  align-items: center;
+}
+.hero-copy { min-width: 0; }
+.hero-title {
+  margin: 0 0 var(--space-md);
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 1.65rem + 1.9vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: var(--tracking-display);
+  color: var(--color-ink);
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+.hero-lead {
+  margin: 0 0 1.75rem;
+  max-width: 42ch;
+  font-size: 1.03rem;
+  line-height: 1.62;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: 1.25rem;
+}
+.hero-note {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-muted);
+}
 
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 1.5rem;
-      font-size: 0.875rem;
-      color: var(--ink-secondary);
-    }
-    .nav-links a {
-      padding-block: 0.25rem;
-      transition: color 160ms var(--ease);
-    }
-    .nav-links a:hover { color: var(--ink); }
+/* Right stage: real product screen + sunken keycap tray */
+.stage {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+.stage-screen {
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+  padding: 0.65rem;
+  box-shadow: var(--shadow-card);
+}
+.stage-media {
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--color-paper-3);
+  aspect-ratio: 16 / 9.2;
+  display: grid;
+  place-items: center;
+}
+.stage-media.is-padded { padding: var(--space-lg); }
+.stage-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.stage-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.35rem;
+  border-radius: var(--radius-card);
+  background: var(--color-paper-3);
+  border: var(--rule-hair) solid var(--color-rule);
+}
+.tray-tab {
+  flex: 1 1 auto;
+  min-block-size: 2.1rem;
+  padding: 0.3rem 0.72rem;
+  border: var(--rule-hair) solid transparent;
+  border-radius: var(--radius-input);
+  background: transparent;
+  color: var(--color-ink-2);
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.tray-tab:hover { color: var(--color-ink); background: var(--color-paper-2); }
+.tray-tab[aria-selected="true"] {
+  background: var(--color-key-face);
+  border-color: var(--color-rule-2);
+  color: var(--color-accent-deep);
+  box-shadow: var(--shadow-key-press);
+}
+.stage-caption {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-muted);
+}
 
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .status-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.3rem 0.7rem;
-      border-radius: 999px;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      font-size: 0.75rem;
-      color: var(--ink-secondary);
-      white-space: nowrap;
-    }
-    .status-icon {
-      width: 14px;
-      height: 14px;
-      flex: none;
-    }
-    .status-chip[data-state="ok"] { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 25%, var(--line)); background: var(--ok-soft); }
-    .status-chip[data-state="warn"] { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 28%, var(--line)); background: var(--warn-soft); }
-    .status-chip[data-state="err"] { color: var(--err); border-color: color-mix(in oklab, var(--err) 28%, var(--line)); background: var(--err-soft); }
+/* Section bands */
+.band {
+  padding-block: var(--space-2xl);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.band--tinted { background: var(--color-paper-2); }
+.band--graphite {
+  background: var(--color-graphite);
+  color: var(--color-graphite-ink);
+  border-bottom-color: var(--color-graphite-2);
+}
+.band-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--gap);
+  flex-wrap: wrap;
+  margin-bottom: 2.25rem;
+}
+.band-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 1.3rem + 1.1vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: var(--tracking-display);
+  color: var(--color-ink);
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+.band--graphite .band-title { color: var(--color-graphite-ink); }
+.band-sub {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 0.95rem;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
+.band--graphite .band-sub { color: var(--color-graphite-muted); }
 
-    /* Tactile buttons & physical keycaps */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      min-block-size: 2.75rem;
-      padding: 0.625rem 1.25rem;
-      border-radius: 10px;
-      border: 1px solid transparent;
-      font-family: inherit;
-      font-size: 0.9rem;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease), transform 120ms var(--ease);
-    }
-    .btn:active:not(:disabled) { transform: scale(0.985); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-ink {
-      background: var(--ink);
-      color: #ffffff;
-    }
-    .btn-ink:hover:not(:disabled) { background: #232836; }
-    .btn-accent {
-      background: var(--accent);
-      color: #ffffff;
-    }
-    .btn-accent:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-outline {
-      background: var(--surface);
-      color: var(--ink);
-      border-color: var(--line-strong);
-    }
-    .btn-outline:hover:not(:disabled) { background: var(--surface-subtle); }
-    .btn-sm {
-      min-block-size: 2.125rem;
-      padding: 0.35rem 0.85rem;
-      font-size: 0.8125rem;
-      border-radius: 8px;
-    }
+/* Feature ledger */
+.ledger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--gap);
+  border-top: var(--rule-hair) solid var(--color-ink);
+}
+.ledger-item {
+  padding: var(--space-lg) 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr);
+  gap: var(--space-sm);
+  align-items: start;
+}
+.ledger-icon {
+  width: 20px;
+  height: 20px;
+  margin-top: 0.2rem;
+  color: var(--color-accent-deep);
+}
+.ledger-item h3 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.ledger-item p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
 
-    .keycap {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-inline-size: 1.5rem;
-      padding: 0.1rem 0.42rem;
-      border-radius: 6px;
-      border: 1px solid var(--line-strong);
-      border-bottom-width: 2px;
-      background: var(--surface);
-      color: var(--ink);
-      font-size: 0.75rem;
-      font-weight: 500;
-      line-height: 1.35;
-      box-shadow: 0 1px 0 rgba(18, 21, 28, 0.05);
-    }
+/* Free vs Pro comparison */
+.plan-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+}
+.plan-box {
+  padding: var(--space-lg);
+  border: var(--rule-hair) solid var(--color-graphite-2);
+  border-radius: var(--radius-card);
+  background: color-mix(in oklab, var(--color-graphite-2) 55%, var(--color-graphite));
+}
+.plan-box--pro {
+  border-color: var(--color-accent-2);
+  background: color-mix(in oklab, var(--color-accent) 16%, var(--color-graphite));
+}
+.plan-name {
+  margin: 0 0 var(--space-xs);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--color-graphite-ink);
+}
+.plan-price {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.6rem + 1.2vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: var(--tracking-display);
+  color: var(--color-graphite-ink);
+}
+.plan-price span {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-graphite-muted);
+  margin-left: var(--space-xs);
+}
+.plan-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-graphite-muted);
+}
 
-    /* Full-bleed editorial scene hero */
-    .hero-scene {
-      position: relative;
-      isolation: isolate;
-      overflow: hidden;
-      border-bottom: 1px solid var(--line);
-      background-color: #eeefe9;
-      background-image:
-        linear-gradient(to right var(--in-oklab), rgba(246, 246, 243, 0.94) 0%, rgba(246, 246, 243, 0.84) 44%, rgba(246, 246, 243, 0.28) 72%, rgba(246, 246, 243, 0.06) 100%),
-        linear-gradient(to bottom var(--in-oklab), rgba(246, 246, 243, 0.1) 60%, var(--bg) 100%),
-        url('/shots/hero-backdrop.jpg');
-      background-size: cover;
-      background-position: right center;
-      padding-block: clamp(3.5rem, 2.5rem + 4vw, 6.25rem) clamp(3rem, 2rem + 3vw, 4.75rem);
-    }
-    .hero-copy {
-      max-width: 39rem;
-    }
-    .hero-keys {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.45rem;
-      margin-bottom: 1.25rem;
-      font-size: 0.8125rem;
-      color: var(--ink-secondary);
-    }
-    .hero-keys .sep { color: var(--line-strong); margin-inline: 0.15rem; }
-    .hero-title {
-      margin: 0 0 1rem;
-      font-size: clamp(2rem, 1.45rem + 2.2vw, 3.25rem);
-      font-weight: 600;
-      line-height: 1.16;
-      letter-spacing: -0.03em;
-      text-wrap: balance;
-      color: var(--ink);
-    }
-    .hero-lead {
-      margin: 0 0 1.75rem;
-      max-width: 48ch;
-      font-size: clamp(0.975rem, 0.92rem + 0.25vw, 1.08rem);
-      line-height: 1.65;
-      color: var(--ink-secondary);
-      text-wrap: pretty;
-    }
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 1.5rem;
-    }
-    .hero-footnote {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1.25rem;
-      font-size: 0.8125rem;
-      color: var(--ink-muted);
-      font-variant-numeric: tabular-nums;
-    }
+.compare-wrap {
+  overflow-x: auto;
+  border: var(--rule-hair) solid var(--color-graphite-2);
+  border-radius: var(--radius-card);
+  background: var(--color-graphite);
+}
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.9rem;
+}
+.compare-table th,
+.compare-table td {
+  padding: 0.95rem 1.15rem;
+  border-bottom: var(--rule-hair) solid var(--color-graphite-2);
+  vertical-align: top;
+}
+.compare-table tr:last-child td,
+.compare-table tr:last-child th { border-bottom: 0; }
+.compare-table thead th {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 0.875rem;
+  color: var(--color-graphite-muted);
+  background: var(--color-graphite-2);
+}
+.compare-table thead th.col-pro { color: var(--color-accent-2); }
+.compare-table tbody th {
+  font-weight: 500;
+  color: var(--color-graphite-ink);
+  width: 28%;
+}
+.compare-table td {
+  color: var(--color-graphite-muted);
+  width: 36%;
+}
+.compare-table td.is-pro {
+  color: var(--color-graphite-ink);
+  background: color-mix(in oklab, var(--color-accent) 8%, transparent);
+}
+.cell-mark {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+.cell-mark svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 0.18rem;
+  flex: none;
+}
+.cell-mark--ok svg { color: var(--color-accent-2); }
+.cell-mark--free svg { color: var(--color-graphite-muted); }
 
-    /* Section spacing & editorial headers */
-    section.block {
-      padding-block: clamp(3.25rem, 2.4rem + 3vw, 5.25rem);
-      border-bottom: 1px solid var(--line);
-    }
-    .section-head {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 1.5rem;
-      flex-wrap: wrap;
-      margin-bottom: 2rem;
-    }
-    .section-kicker {
-      display: block;
-      margin-bottom: 0.45rem;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: var(--accent);
-      font-family: var(--font-mono);
-    }
-    .section-title {
-      margin: 0;
-      font-size: clamp(1.5rem, 1.25rem + 1.1vw, 2.125rem);
-      font-weight: 600;
-      line-height: 1.22;
-      letter-spacing: -0.02em;
-      text-wrap: balance;
-    }
-    .section-desc {
-      margin: 0;
-      max-width: 44ch;
-      font-size: 0.9375rem;
-      color: var(--ink-secondary);
-      text-wrap: pretty;
-    }
+/* Checkout desk */
+.checkout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.buyout-heading { margin-bottom: 1.25rem; }
+.buyout-figure {
+  margin: 0 0 var(--space-sm);
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 2.1rem + 2vw, 4rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: var(--tracking-display);
+  color: var(--color-ink);
+}
+.buyout-figure span {
+  display: block;
+  margin-top: var(--space-xs);
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-ink-2);
+}
+.buyout-points {
+  list-style: none;
+  margin: var(--space-lg) 0 0;
+  padding: 1.25rem 0 0;
+  border-top: var(--rule-hair) solid var(--color-rule);
+  display: grid;
+  gap: var(--space-sm);
+  font-size: 0.9rem;
+  color: var(--color-ink-2);
+}
+.buyout-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+.buyout-points svg {
+  width: 17px;
+  height: 17px;
+  margin-top: 0.18rem;
+  color: var(--color-accent);
+  flex: none;
+}
 
-    /* Interactive real product showcase */
-    .stage-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 1.25rem;
-    }
-    .stage-tab {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      min-block-size: 2.25rem;
-      padding: 0.4rem 0.9rem;
-      border-radius: 9px;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      color: var(--ink-secondary);
-      font-family: inherit;
-      font-size: 0.84rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
-    }
-    .stage-tab:hover { color: var(--ink); border-color: var(--line-strong); }
-    .stage-tab[aria-selected="true"] {
-      background: var(--ink);
-      color: #ffffff;
-      border-color: var(--ink);
-    }
-    .stage-frame {
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--radius-lg);
-      padding: 0.75rem;
-      box-shadow: var(--shadow-stage);
-    }
-    .stage-viewport {
-      position: relative;
-      border-radius: 13px;
-      overflow: hidden;
-      background: #eceef2;
-      border: 1px solid var(--line);
-      aspect-ratio: 16 / 9.2;
-      display: grid;
-      place-items: center;
-    }
-    .stage-viewport.is-compact {
-      background: #e9ecf1;
-      padding: clamp(1rem, 2.5vw, 2.25rem);
-    }
-    .stage-viewport img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      transition: opacity 200ms var(--ease);
-    }
-    .stage-caption {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-      padding: 0.9rem 0.5rem 0.25rem;
-      font-size: 0.875rem;
-      color: var(--ink-secondary);
-    }
-    .stage-caption strong { color: var(--ink); font-weight: 600; margin-right: 0.5rem; }
+.checkout-desk { padding: 1.75rem; }
+.desk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  padding-bottom: var(--space-md);
+  margin-bottom: 1.15rem;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.desk-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+.desk-head span { font-size: 0.84rem; color: var(--color-muted); }
 
-    /* Asymmetric feature architecture (not 3 identical cards) */
-    .feature-layout {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 1rem;
-    }
-    .feature-stack {
-      display: grid;
-      gap: 1rem;
-    }
-    .feature-card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      padding: 1.5rem;
-      box-shadow: var(--shadow-card);
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-    }
-    .feature-card.is-featured {
-      padding: 1.75rem;
-      justify-content: space-between;
-      background: linear-gradient(180deg var(--in-oklab), #ffffff 0%, #f8f9fb 100%);
-    }
-    .feature-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      color: var(--ink-muted);
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-    }
-    .feature-icon {
-      width: 18px;
-      height: 18px;
-      color: var(--ink-secondary);
-      flex: none;
-    }
-    .feature-card h3 {
-      margin: 0;
-      font-size: 1.0625rem;
-      font-weight: 600;
-      line-height: 1.35;
-      color: var(--ink);
-    }
-    .feature-card p {
-      margin: 0;
-      font-size: 0.875rem;
-      color: var(--ink-secondary);
-      text-wrap: pretty;
-    }
-    .feature-mini-strip {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1rem;
-      margin-top: 1rem;
-    }
+.field-label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  margin-bottom: 0.45rem;
+}
+.buyer-row {
+  display: flex;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+.buyer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-block-size: 2.5rem;
+  padding: 0.45rem var(--space-sm);
+  border-radius: var(--radius-input);
+  border: var(--rule-hair) solid var(--color-muted);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-outlier);
+  font-size: 0.85rem;
+}
+.buyer-input:focus { border-color: var(--color-accent); }
 
-    /* Engineering benchmark comparison */
-    .bench-grid {
-      display: grid;
-      grid-template-columns: 1.25fr 0.75fr;
-      gap: 1.25rem;
-      align-items: stretch;
-    }
-    .bench-card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      padding: 1.5rem;
-      box-shadow: var(--shadow-card);
-    }
-    .bench-rows {
-      display: grid;
-      gap: 1.25rem;
-      margin-top: 1rem;
-    }
-    .bench-item-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 0.75rem;
-      margin-bottom: 0.45rem;
-      font-size: 0.875rem;
-    }
-    .bench-item-head b { font-weight: 600; color: var(--ink); }
-    .bench-item-head span { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
-    .bar-track {
-      display: grid;
-      gap: 0.35rem;
-    }
-    .bar-row {
-      display: grid;
-      grid-template-columns: 7.25rem minmax(0, 1fr) 4.5rem;
-      align-items: center;
-      gap: 0.65rem;
-      font-size: 0.78rem;
-      color: var(--ink-muted);
-      font-variant-numeric: tabular-nums;
-    }
-    .bar-rail {
-      height: 8px;
-      border-radius: 999px;
-      background: var(--surface-subtle);
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      background: #c7ceda;
-    }
-    .bar-fill.is-current { background: #64748b; }
-    .bar-fill.is-native { background: var(--accent); }
-    .bar-val { text-align: right; font-family: var(--font-mono); color: var(--ink); font-weight: 500; }
+.status-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: 0.85rem var(--space-md);
+  margin-bottom: var(--space-md);
+  border-radius: var(--radius-input);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper-2);
+  font-size: 0.875rem;
+  color: var(--color-ink-2);
+}
+.status-line svg { width: 18px; height: 18px; margin-top: 0.12rem; flex: none; }
+.status-line[data-tone="ok"] {
+  background: var(--color-ok-wash);
+  border-color: color-mix(in oklab, var(--color-ok) 30%, var(--color-rule));
+  color: var(--color-ok);
+}
+.status-line[data-tone="warn"] {
+  background: var(--color-warn-wash);
+  border-color: color-mix(in oklab, var(--color-warn) 30%, var(--color-rule));
+  color: var(--color-warn);
+}
+.status-line[data-tone="err"] {
+  background: var(--color-err-wash);
+  border-color: color-mix(in oklab, var(--color-err) 30%, var(--color-rule));
+  color: var(--color-err);
+}
 
-    .arch-notes {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-    .arch-stat-list {
-      display: grid;
-      gap: 0.85rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .arch-stat-list li {
-      padding-bottom: 0.85rem;
-      border-bottom: 1px solid var(--line);
-    }
-    .arch-stat-list li:last-child { padding-bottom: 0; border-bottom: 0; }
-    .arch-stat-list strong {
-      display: block;
-      font-size: 1.35rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink);
-      line-height: 1.25;
-    }
-    .arch-stat-list span {
-      font-size: 0.8125rem;
-      color: var(--ink-secondary);
-    }
+.qr-panel {
+  display: none;
+  align-items: center;
+  gap: 1.25rem;
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+  border-radius: var(--radius-input);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-accent-wash);
+}
+.qr-panel.is-visible { display: flex; }
+.qr-panel img {
+  width: 156px;
+  height: 156px;
+  flex: none;
+  padding: 0.45rem;
+  background: var(--color-key-face);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-input);
+}
+.qr-text {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.875rem;
+  color: var(--color-ink-2);
+}
+.qr-text strong {
+  color: var(--color-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
 
-    /* Tactile Alipay Vibe Pay Checkout Desk */
-    .checkout-grid {
-      display: grid;
-      grid-template-columns: 0.92fr 1.08fr;
-      gap: 2rem;
-      align-items: start;
-    }
-    .offer-price {
-      display: flex;
-      align-items: baseline;
-      gap: 0.6rem;
-      margin: 1rem 0 0.75rem;
-      font-variant-numeric: tabular-nums;
-    }
-    .offer-price strong {
-      font-size: clamp(2.1rem, 1.8rem + 1.2vw, 2.85rem);
-      font-weight: 600;
-      letter-spacing: -0.03em;
-      line-height: 1;
-    }
-    .offer-price span {
-      font-size: 0.875rem;
-      color: var(--ink-secondary);
-    }
-    .offer-list {
-      list-style: none;
-      padding: 0;
-      margin: 1.25rem 0 1.5rem;
-      display: grid;
-      gap: 0.7rem;
-      font-size: 0.9rem;
-      color: var(--ink-secondary);
-    }
-    .offer-list li {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.6rem;
-    }
-    .offer-list svg {
-      width: 17px;
-      height: 17px;
-      margin-top: 0.18rem;
-      color: var(--accent);
-      flex: none;
-    }
-    .offer-trust {
-      padding-top: 1rem;
-      border-top: 1px solid var(--line);
-      font-size: 0.8125rem;
-      color: var(--ink-muted);
-      display: grid;
-      gap: 0.35rem;
-    }
+.desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.desk-actions .key { flex: 1 1 12.5rem; }
+.desk-meta {
+  margin: var(--space-md) 0 0;
+  padding-top: 0.85rem;
+  border-top: var(--rule-hair) solid var(--color-rule);
+  font-family: var(--font-outlier);
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  word-break: break-all;
+}
 
-    .license-card {
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--radius-lg);
-      padding: 1.75rem;
-      box-shadow: var(--shadow-stage);
-    }
-    .license-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-      padding-bottom: 1rem;
-      margin-bottom: 1.15rem;
-      border-bottom: 1px solid var(--line);
-    }
-    .license-head h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
-    .license-mode {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: var(--ink-muted);
-    }
+/* FAQ */
+.faq-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-lg) var(--gap);
+  border-top: var(--rule-hair) solid var(--color-ink);
+  padding-top: 1.75rem;
+}
+.faq-item h3 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.faq-item p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-ink-2);
+  text-wrap: pretty;
+}
 
-    .field-label {
-      display: block;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: var(--ink-secondary);
-      margin-bottom: 0.45rem;
-    }
-    .buyer-row {
-      display: flex;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
-    }
-    .buyer-input {
-      flex: 1 1 auto;
-      min-width: 0;
-      min-block-size: 2.5rem;
-      padding: 0.45rem 0.75rem;
-      border-radius: 9px;
-      border: 1px solid var(--line-strong);
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--font-mono);
-      font-size: 0.84rem;
-    }
-    .buyer-input:focus { border-color: var(--accent); background: var(--surface); }
+/* Footer */
+.foot {
+  padding-block: var(--space-xl) 3.25rem;
+  font-size: 0.84rem;
+  color: var(--color-muted);
+}
+.foot-inner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+}
+.foot-note { max-width: 56ch; margin: 0; }
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  color: var(--color-ink-2);
+}
 
-    .entitlement-banner {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.65rem;
-      padding: 0.85rem 1rem;
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      background: var(--bg);
-      font-size: 0.85rem;
-      color: var(--ink-secondary);
-      margin-bottom: 1rem;
-    }
-    .entitlement-banner svg { width: 18px; height: 18px; flex: none; margin-top: 0.1rem; }
-    .entitlement-banner[data-tone="ok"] {
-      background: var(--ok-soft);
-      border-color: color-mix(in oklab, var(--ok) 28%, transparent);
-      color: var(--ok);
-    }
-    .entitlement-banner[data-tone="warn"] {
-      background: var(--warn-soft);
-      border-color: color-mix(in oklab, var(--warn) 28%, transparent);
-      color: var(--warn);
-    }
-    .entitlement-banner[data-tone="err"] {
-      background: var(--err-soft);
-      border-color: color-mix(in oklab, var(--err) 28%, transparent);
-      color: var(--err);
-    }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .key, .tray-tab { transition: none; }
+}
 
-    .qr-desk {
-      display: none;
-      align-items: center;
-      gap: 1.25rem;
-      padding: 1.1rem;
-      margin-bottom: 1rem;
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      background: var(--surface-tint);
-    }
-    .qr-desk.is-visible { display: flex; }
-    .qr-box {
-      flex: none;
-      padding: 0.55rem;
-      border-radius: 12px;
-      background: #ffffff;
-      border: 1px solid var(--line);
-      box-shadow: 0 4px 16px rgba(18, 21, 28, 0.06);
-    }
-    .qr-box img { width: 156px; height: 156px; }
-    .qr-copy { display: grid; gap: 0.35rem; font-size: 0.84rem; color: var(--ink-secondary); }
-    .qr-copy strong { color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
+@media (forced-colors: active) {
+  .cut, .key, .tray-tab, .stage-screen, .plan-box, .compare-wrap, .status-line {
+    border: 1px solid CanvasText;
+  }
+}
 
-    .checkout-btns {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-    }
-    .checkout-btns .btn { flex: 1 1 12rem; }
-    .product-meta {
-      margin-top: 1rem;
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--line);
-      font-size: 0.75rem;
-      color: var(--ink-muted);
-      font-family: var(--font-mono);
-      word-break: break-all;
-    }
-
-    /* Footer */
-    footer {
-      padding-block: 2.5rem 3.5rem;
-      font-size: 0.8125rem;
-      color: var(--ink-muted);
-    }
-    .footer-grid {
-      display: grid;
-      grid-template-columns: 1.4fr 0.6fr;
-      gap: 1.5rem;
-      align-items: start;
-    }
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 1rem;
-    }
-    .footer-links a { color: var(--ink-secondary); }
-    .footer-links a:hover { color: var(--ink); text-decoration: underline; }
-
-    /* Modern Web Guidance: scroll-driven reveal (compositor only, reduced-motion safe) */
-    @media (prefers-reduced-motion: no-preference) {
-      @supports ((animation-timeline: view()) and (animation-range: entry)) {
-        @keyframes mwg-reveal {
-          from { opacity: 0.01; transform: translateY(18px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .reveal {
-          animation: mwg-reveal linear both;
-          animation-timeline: view();
-          animation-range: entry 0% entry 28%;
-        }
-      }
-    }
-
-    @media (forced-colors: active) {
-      .btn, .stage-frame, .feature-card, .bench-card, .license-card, .status-chip, .keycap {
-        border: 1px solid CanvasText;
-      }
-    }
-
-    @media (max-width: 920px) {
-      .nav-links { display: none; }
-      .feature-layout, .bench-grid, .checkout-grid, .footer-grid { grid-template-columns: 1fr; }
-      .feature-mini-strip { grid-template-columns: 1fr; }
-      .footer-links { justify-content: flex-start; }
-    }
-    @media (max-width: 600px) {
-      .hero-scene {
-        background-image:
-          linear-gradient(to bottom var(--in-oklab), rgba(246, 246, 243, 0.94) 0%, rgba(246, 246, 243, 0.88) 70%, var(--bg) 100%),
-          url('/shots/hero-backdrop.jpg');
-      }
-      .qr-desk.is-visible { flex-direction: column; text-align: center; }
-      .bar-row { grid-template-columns: 5.5rem minmax(0, 1fr) 4rem; }
-      .status-chip { display: none; }
-    }
+@media (max-width: 960px) {
+  .nav-menu, .live-status { display: none; }
+  .hero-grid, .checkout-grid, .plan-summary, .ledger, .faq-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .qr-panel.is-visible { flex-direction: column; text-align: center; }
+}
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
+  <header class="nav">
+    <div class="wrap nav-inner">
       <a class="brand" href="#">
-        <img src="/icon.png" alt="随序 SUIRA 图标">
-        <span class="brand-name">随序</span>
-        <span class="brand-sub">SUIRA</span>
+        <img src="/icon.png" alt="随序 SUIRA">
+        <span>随序</span>
       </a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="#showcase">界面实览</a>
-        <a href="#features">核心能力</a>
-        <a href="#architecture">原生演进</a>
-        <a href="#checkout">买断授权</a>
+      <nav class="nav-menu" aria-label="主导航">
+        <a href="#features">核心功能</a>
+        <a href="#pricing">免费与买断</a>
+        <a href="#checkout">立即购买</a>
+        <a href="#faq">常见问题</a>
       </nav>
-      <div class="topbar-right">
-        <span class="status-chip" id="product-chip" data-state="idle">
-          <svg class="status-icon" id="product-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>
-          <span id="product-chip-text">正在检测支付宝商品状态</span>
+      <div class="nav-end">
+        <span class="live-status" id="product-status" data-state="idle">
+          <svg id="product-status-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>
+          <span id="product-status-text">正在确认商品状态</span>
         </span>
-        <a class="btn btn-ink btn-sm" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">下载正式版</a>
+        <a class="key key--outline key--sm" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">下载安装</a>
       </div>
     </div>
   </header>
 
   <main>
-    <section class="hero-scene">
-      <div class="container">
+    <section class="hero">
+      <div class="wrap hero-grid">
         <div class="hero-copy">
-          <div class="hero-keys" aria-label="核心快捷键">
-            <kbd class="keycap">Alt</kbd>+<kbd class="keycap">C</kbd><span>截图</span>
-            <span class="sep" aria-hidden="true">/</span>
-            <kbd class="keycap">Alt</kbd>+<kbd class="keycap">V</kbd><span>剪贴板</span>
-            <span class="sep" aria-hidden="true">/</span>
-            <kbd class="keycap">Alt</kbd>+<kbd class="keycap">F1</kbd><span>38 键面板</span>
-          </div>
-          <h1 class="hero-title">把 Windows 桌面高频动作，收进一手可及的秩序</h1>
-          <p class="hero-lead">
-            随序（SUIRA）将区域截图与原位标注、离线识字翻译、本地加密剪贴板、38 键随手面板与 Markdown / 日历工作台整合为一。全部数据留在本机，接入支付宝 AI 付即刻收一次性买断。
-          </p>
+          <h1 class="hero-title">截图、识字与工作台，一手直达</h1>
+          <p class="hero-lead">专为 Windows 11 打造的桌面效率工具，日常截图贴图永久免费，一次买断解锁全套高级工具与持续更新。</p>
           <div class="hero-actions">
-            <a class="btn btn-accent" href="#checkout">¥1.00 一次性买断随序 Pro</a>
-            <a class="btn btn-outline" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">免费下载 v0.2.79 (.exe)</a>
+            <a class="key key--primary" href="#checkout">了解 Pro 买断</a>
+            <a class="key key--outline" href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">免费下载 Windows 版</a>
           </div>
-          <div class="hero-footnote">
-            <span>Windows 11 x64</span>
-            <span>本地 AES-256 加密 SQLite</span>
-            <span>支付宝即刻收直连验真</span>
+          <p class="hero-note">支持 Windows 11 64 位，截图与文档全部保存在本地电脑，不强制注册云端账号。</p>
+        </div>
+
+        <div class="stage">
+          <div class="stage-screen">
+            <div class="stage-media" id="stage-media">
+              <img id="stage-img" src="/shots/panel-light.png" alt="随序 38 键随手面板浅色主题实机截图" width="1280" height="720">
+            </div>
           </div>
+          <div class="stage-tray" role="tablist" aria-label="切换随序实机界面">
+            <button class="tray-tab" role="tab" type="button" aria-selected="true" data-shot="panel-light">38 键面板</button>
+            <button class="tray-tab" role="tab" type="button" aria-selected="false" data-shot="panel-dark">深色主题</button>
+            <button class="tray-tab" role="tab" type="button" aria-selected="false" data-shot="clipboard">加密剪贴板</button>
+            <button class="tray-tab" role="tab" type="button" aria-selected="false" data-shot="toolbar">截图与标注</button>
+            <button class="tray-tab" role="tab" type="button" aria-selected="false" data-shot="markdown">Markdown</button>
+          </div>
+          <p class="stage-caption" id="stage-caption">38 键随手面板：按字母直达动作，按空格搜应用，长按 Alt 随时查看键位备忘。</p>
         </div>
       </div>
     </section>
 
-    <section class="block" id="showcase">
-      <div class="container reveal">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">01 / REAL SURFACES</span>
-            <h2 class="section-title">真实产品界面，统一材质与克制交互</h2>
-          </div>
-          <p class="section-desc">以下均为随序客户端实机截图。从 38 键随手面板到剪贴板历史，深浅双色自适应系统主题。</p>
+    <section class="band" id="features">
+      <div class="wrap">
+        <div class="band-head">
+          <h2 class="band-title">日常高频动作，一个工具顺手做完</h2>
+          <p class="band-sub">不把屏幕堆满悬浮窗，只在按下快捷键的那一秒出现，做完即走。</p>
         </div>
 
-        <div class="stage-tabs" role="tablist" aria-label="切换产品截图">
-          <button class="stage-tab" role="tab" type="button" aria-selected="true" data-shot="panel-light">38 键随手面板 · 浅色</button>
-          <button class="stage-tab" role="tab" type="button" aria-selected="false" data-shot="panel-dark">38 键随手面板 · 深色</button>
-          <button class="stage-tab" role="tab" type="button" aria-selected="false" data-shot="clipboard">加密剪贴板栏</button>
-          <button class="stage-tab" role="tab" type="button" aria-selected="false" data-shot="toolbar">截图与标注工具栏</button>
-          <button class="stage-tab" role="tab" type="button" aria-selected="false" data-shot="markdown">本地 Markdown 工作台</button>
-        </div>
-
-        <div class="stage-frame">
-          <div class="stage-viewport" id="stage-viewport">
-            <img id="stage-img" src="/shots/panel-light.png" alt="随序 38 键随手面板浅色主题实机截图" loading="eager">
-          </div>
-          <div class="stage-caption">
-            <div id="stage-caption-text"><strong>38 键随手面板</strong>按字母直达高频动作，按空格切换已安装应用搜索，长按 Alt 随时浮现键位备忘。</div>
-            <div id="stage-shortcut"><kbd class="keycap">Alt</kbd> + <kbd class="keycap">F1</kbd></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="block" id="features">
-      <div class="container reveal">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">02 / WORKFLOW</span>
-            <h2 class="section-title">围绕日常真实动作设计，不堆无用噱头</h2>
-          </div>
-          <p class="section-desc">截屏后的标注、识字、贴图、归档与跨设备传图在同一条路径里完成，减少窗口来回切换。</p>
-        </div>
-
-        <div class="feature-layout">
-          <article class="feature-card is-featured">
+        <div class="ledger">
+          <article class="ledger-item">
+            <svg class="ledger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3v12a3 3 0 0 0 3 3h12"/><path d="M18 21V9a3 3 0 0 0-3-3H3"/></svg>
             <div>
-              <div class="feature-meta">
-                <span>CAPTURE &amp; ANNOTATE</span>
-                <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3v12a3 3 0 0 0 3 3h12"/><path d="M18 21V9a3 3 0 0 0-3-3H3"/></svg>
-              </div>
-              <h3 style="margin-top:0.65rem; font-size:1.25rem;">DXGI 截图、原位二次标注与桌面贴图</h3>
-              <p style="margin-top:0.45rem;">支持智能窗口吸附、11×11 像素放大镜、箭头/马赛克/序号等 10 种标注工具，关闭后仍可原位恢复标注继续修改；支持长截图 AVX2 自动拼接与一键钉在屏幕顶层对照。</p>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1.25rem; font-size:0.8rem; color:var(--ink-muted);">
-              <span><kbd class="keycap">Alt</kbd>+<kbd class="keycap">C</kbd> 区域截图</span>
-              <span>·</span>
-              <span><kbd class="keycap">Alt</kbd>+<kbd class="keycap">P</kbd> 桌面钉图</span>
-              <span>·</span>
-              <span><kbd class="keycap">Alt</kbd>+<kbd class="keycap">G</kbd> 长截图</span>
+              <h3>区域截图与原位标注</h3>
+              <p>智能吸附窗口边缘，提供箭头、马赛克、序号与高亮等标注工具，关闭后仍可原位恢复继续改图。</p>
             </div>
           </article>
-
-          <div class="feature-stack">
-            <article class="feature-card">
-              <div class="feature-meta">
-                <span>CLIPBOARD &amp; SQLITE</span>
-                <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-              </div>
-              <h3>本地加密 SQLite 剪贴板历史</h3>
-              <p>所有文本、图片与文件路径经 AES-256-GCM 加密写入本地 SQLite WAL 数据库，2000+ 条记录流畅检索与固定。</p>
-            </article>
-            <article class="feature-card">
-              <div class="feature-meta">
-                <span>OFFLINE OCR &amp; TRANSLATE</span>
-                <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><path d="M8 12h8M8 9h5M8 15h6"/></svg>
-              </div>
-              <h3>系统级 WinRT OCR + 离线 PP-OCRv4</h3>
-              <p>原生 C++ WinRT OCR 约 20 ms 即出结果，复杂排版自动走独立离线 PP-OCRv4 子进程，用完即退出释放内存。</p>
-            </article>
-          </div>
-        </div>
-
-        <div class="feature-mini-strip">
-          <article class="feature-card">
-            <div class="feature-meta"><span>04 / WORKBENCH</span></div>
-            <h3>任务匣 · 日历 · Markdown</h3>
-            <p>围绕具体任务归拢截图、链接与片段；直接读写本地 Markdown 文件夹，不绑云端账号。</p>
+          <article class="ledger-item">
+            <svg class="ledger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4H7v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1Z"/></svg>
+            <div>
+              <h3>桌面贴图与长截图拼接</h3>
+              <p>把参考图、文档片段或取色结果一键钉在屏幕顶层对照，长网页与长聊天记录滚动自动拼接成图。</p>
+            </div>
           </article>
-          <article class="feature-card">
-            <div class="feature-meta"><span>05 / RECORD &amp; STEPS</span></div>
-            <h3>轻量美化录屏与步骤捕手</h3>
-            <p>支持区域录屏导出与点击步骤自动留痕，快速生成操作说明与演示素材。</p>
+          <article class="ledger-item">
+            <svg class="ledger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/></svg>
+            <div>
+              <h3>38 键盲打面板</h3>
+              <p>随时按 Alt 加字母直达截图、剪贴板或常用软件，记不清键位时按住 Alt 即可浮现键位地图。</p>
+            </div>
           </article>
-          <article class="feature-card">
-            <div class="feature-meta"><span>06 / LAN SHARE</span></div>
-            <h3>局域网扫码互传与浮引岛</h3>
-            <p>手机浏览器扫码即与电脑互传原图、文件与文本；拖拽素材到桌面浮引岛跨窗口中转。</p>
+          <article class="ledger-item">
+            <svg class="ledger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+            <div>
+              <h3>本地加密剪贴板</h3>
+              <p>自动留存复制过的文字、图片、链接与文件路径，本地加密存储，按关键词即时搜索并粘贴回原窗口。</p>
+            </div>
+          </article>
+          <article class="ledger-item">
+            <svg class="ledger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><path d="M8 12h8M8 9h5M8 15h6"/></svg>
+            <div>
+              <h3>离线识字与截图翻译</h3>
+              <p>断网也能快速提取屏幕文字，复杂版面支持高精度离线识别，选中截图文字直接对照翻译。</p>
+            </div>
+          </article>
+          <article class="ledger-item">
+            <svg class="ledger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+            <div>
+              <h3>高级工具箱与个人工作台</h3>
+              <p>内置轻量美化录屏、步骤捕手、手机扫码局域网互传，以及按任务归档的任务匣、日历与本地 Markdown。</p>
+            </div>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="block" id="architecture">
-      <div class="container reveal">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">03 / ENGINEERING</span>
-            <h2 class="section-title">实测原生架构演进，把内存还给真正的工作</h2>
-          </div>
-          <p class="section-desc">现役正式版 v0.2.79 已接入 4 个 C++20 原生模块；仓库内下一代零 Electron 宿主 <code>suira-host.exe</code> 已跑通并共享同一份加密数据库。</p>
+    <section class="band band--graphite" id="pricing">
+      <div class="wrap">
+        <div class="band-head">
+          <h2 class="band-title">免费版与买断版，边界清清楚楚</h2>
+          <p class="band-sub">高频基础工具永久免费使用；一次买断 Pro 解锁全部进阶效率工具与持续更新，没有按年订阅。</p>
         </div>
 
-        <div class="bench-grid">
-          <div class="bench-card">
-            <div class="feature-meta" style="margin-bottom:0.5rem;">
-              <span>WINDOWS 11 X64 实测对比</span>
-              <span>越短越轻</span>
-            </div>
-            <div class="bench-rows">
-              <div>
-                <div class="bench-item-head">
-                  <b>后台待机进程数</b>
-                  <span>9 → 3 → 1 进程</span>
-                </div>
-                <div class="bar-track">
-                  <div class="bar-row"><span>v0.2.77 旧版</span><div class="bar-rail"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">9 个</span></div>
-                  <div class="bar-row"><span>v0.2.79 现役版</span><div class="bar-rail"><div class="bar-fill is-current" style="width:33%"></div></div><span class="bar-val">3 个</span></div>
-                  <div class="bar-row"><span>C++20 原生引擎</span><div class="bar-rail"><div class="bar-fill is-native" style="width:11%"></div></div><span class="bar-val">1 个</span></div>
-                </div>
-              </div>
-
-              <div>
-                <div class="bench-item-head">
-                  <b>后台待机内存（工作集）</b>
-                  <span>184 MB → 11.3 MB</span>
-                </div>
-                <div class="bar-track">
-                  <div class="bar-row"><span>v0.2.77 旧版</span><div class="bar-rail"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">184 MB</span></div>
-                  <div class="bar-row"><span>C++20 原生引擎</span><div class="bar-rail"><div class="bar-fill is-native" style="width:6.2%"></div></div><span class="bar-val">11.3 MB</span></div>
-                </div>
-              </div>
-
-              <div>
-                <div class="bench-item-head">
-                  <b>解包程序体积</b>
-                  <span>471 MB → 24.8 MB（含 19.2 MB 小米字体）</span>
-                </div>
-                <div class="bar-track">
-                  <div class="bar-row"><span>未精简旧包</span><div class="bar-rail"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">471 MB</span></div>
-                  <div class="bar-row"><span>C++20 原生包</span><div class="bar-rail"><div class="bar-fill is-native" style="width:5.3%"></div></div><span class="bar-val">24.8 MB</span></div>
-                </div>
-              </div>
-            </div>
+        <div class="plan-summary">
+          <div class="plan-box">
+            <h3 class="plan-name">免费版</h3>
+            <p class="plan-price">¥0<span>永久免费下载使用</span></p>
+            <p class="plan-desc">覆盖日常区域截图、基础标注、桌面贴图、剪贴板历史、快速识字与基础 38 键面板，无广告无水印。</p>
           </div>
-
-          <div class="bench-card arch-notes">
-            <ul class="arch-stat-list">
-              <li>
-                <strong>2.1 MB</strong>
-                <span>原生守护进程 <code>suira-host.exe</code> 后台核心私有提交内存</span>
-              </li>
-              <li>
-                <strong>1.6 ms</strong>
-                <span>Direct2D 硬件直绘 38 键面板与 2000 条虚拟化剪贴板单帧渲染</span>
-              </li>
-              <li>
-                <strong>~20 ms</strong>
-                <span>进程内 C++/WinRT 离线文字识别，零临时图片文件</span>
-              </li>
-            </ul>
-            <a class="btn btn-outline btn-sm" href="https://github.com/huihui200739/suira-desktop/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">查看完整架构定版章程</a>
+          <div class="plan-box plan-box--pro">
+            <h3 class="plan-name">随序 Pro 买断版</h3>
+            <p class="plan-price" id="plan-price-pro">¥1.00<span>一次买断，永久有效</span></p>
+            <p class="plan-desc">解锁全套高级工具箱、原位二次标注、高精度离线识字与翻译、工作现场胶囊与全部主题，含后续更新。</p>
           </div>
+        </div>
+
+        <div class="compare-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">功能项</th>
+                <th scope="col">免费版</th>
+                <th scope="col" class="col-pro">随序 Pro 买断版</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">区域截图与标注</th>
+                <td><span class="cell-mark cell-mark--free"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>基础截图与 10 种标注工具</span></td>
+                <td class="is-pro"><span class="cell-mark cell-mark--ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>全部标注，并支持原位恢复二次编辑</span></td>
+              </tr>
+              <tr>
+                <th scope="row">桌面贴图与长截图</th>
+                <td><span class="cell-mark cell-mark--free"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>桌面钉图与取色免费，长截图基础体验</span></td>
+                <td class="is-pro"><span class="cell-mark cell-mark--ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>无限制长截图自动拼接与高清导出</span></td>
+              </tr>
+              <tr>
+                <th scope="row">38 键随手面板</th>
+                <td><span class="cell-mark cell-mark--free"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>默认键位映射与基础应用搜索</span></td>
+                <td class="is-pro"><span class="cell-mark cell-mark--ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>场景预设方案与无限自定义组合动作</span></td>
+              </tr>
+              <tr>
+                <th scope="row">本地加密剪贴板</th>
+                <td><span class="cell-mark cell-mark--free"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>日常记录留存、搜索与一键回贴</span></td>
+                <td class="is-pro"><span class="cell-mark cell-mark--ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>无限置顶固定、智能格式提取与归档</span></td>
+              </tr>
+              <tr>
+                <th scope="row">文字识别与翻译</th>
+                <td><span class="cell-mark cell-mark--free"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>系统自带离线快速识字</span></td>
+                <td class="is-pro"><span class="cell-mark cell-mark--ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>高精度离线识字引擎与截图实况翻译</span></td>
+              </tr>
+              <tr>
+                <th scope="row">高级工具箱</th>
+                <td>不包含（仅 Pro 解锁）</td>
+                <td class="is-pro"><span class="cell-mark cell-mark--ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>美化录屏、步骤捕手、局域网扫码互传与语音输入</span></td>
+              </tr>
+              <tr>
+                <th scope="row">工作台与个性化</th>
+                <td><span class="cell-mark cell-mark--free"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>任务匣、日历与本地 Markdown 基础使用</span></td>
+                <td class="is-pro"><span class="cell-mark cell-mark--ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>工作现场胶囊一键挂起恢复、全部东方色主题与材质</span></td>
+              </tr>
+              <tr>
+                <th scope="row">更新与换机恢复</th>
+                <td>支持免费版常规更新</td>
+                <td class="is-pro"><span class="cell-mark cell-mark--ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>包含后续持续更新，同一用户 ID 多台设备随时恢复</span></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <section class="block" id="checkout" style="border-bottom:0;">
-      <div class="container reveal">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">04 / ALIPAY VIBE PAY</span>
-            <h2 class="section-title">一次买断，永久有效，支付宝实时托管验真</h2>
-          </div>
-          <p class="section-desc">不搞自动续费，不存银行卡。由支付宝「即刻收」直连 OpenAPI 托管收银台与权益状态。</p>
+    <section class="band band--tinted" id="checkout">
+      <div class="wrap checkout-grid">
+        <div>
+          <h2 class="band-title buyout-heading">买断随序 Pro</h2>
+          <p class="buyout-figure" id="price-display">¥1.00<span>一次性买断，永久有效，无自动续费</span></p>
+          <p class="band-sub">支付与权益记录由支付宝「即刻收」官方托管，付款完成后即可凭右侧用户 ID 实时核验生效。</p>
+          <ul class="buyout-points">
+            <li>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 10.5 8 14l7.5-8"/></svg>
+              <span>手机支付宝扫码即可付款，资金与订单受支付宝官方保障</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 10.5 8 14l7.5-8"/></svg>
+              <span>一次购买包含后续版本持续更新，不再按年续费</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 10.5 8 14l7.5-8"/></svg>
+              <span>换机或重装系统只需输入同一用户 ID，即可一键恢复 Pro 权益</span>
+            </li>
+          </ul>
         </div>
 
-        <div class="checkout-grid">
-          <div>
-            <div class="offer-price" id="price-display">
-              <strong>¥1.00</strong>
-              <span>一次性买断 · 永久有效</span>
-            </div>
-            <p style="margin:0; font-size:0.9375rem; color:var(--ink-secondary); text-wrap:pretty;">
-              支持直接通过手机支付宝扫描右侧二维码付款。付款后服务端调用 <code>alipay.aipay.nowpaydirect.purchase.consult</code> 完成 RSA2 验签，确认 <code>decision = ALLOW</code> 即刻激活授权。
-            </p>
-            <ul class="offer-list">
-              <li>
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 10.5 8 14l7.5-8"/></svg>
-                <span>解锁随序 SUIRA Pro 永久买断身份与全部高级效率工具</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 10.5 8 14l7.5-8"/></svg>
-                <span>多台 Windows 11 电脑凭同一用户 ID 随时同步恢复买断权益</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 10.5 8 14l7.5-8"/></svg>
-                <span>包含后续正式版更新与下一代 C++20 纯原生超轻版优先体验</span>
-              </li>
-            </ul>
-            <div class="offer-trust">
-              <div><strong>交易安全</strong>：所有 OpenAPI 请求与响应均经 2048 位 RSA2 双向签名校验，客户端不接触商户私钥。</div>
-              <div><strong>交付方式</strong>：虚拟数字软件授权，支付完成后点击「重新校验权益」即时生效。</div>
+        <div class="cut checkout-desk">
+          <div class="desk-head">
+            <h3>支付宝即刻收实时核验与付款</h3>
+            <span id="desk-mode">一次性买断</span>
+          </div>
+
+          <label class="field-label" for="buyer-id">你的随序用户 ID（用于绑定与恢复买断权益，建议保存）</label>
+          <div class="buyer-row">
+            <input class="buyer-input" id="buyer-id" type="text" autocomplete="off" placeholder="例如 suira_xxxx">
+            <button class="key key--outline key--sm" id="copy-buyer-id" type="button">复制 ID</button>
+          </div>
+
+          <div class="status-line" id="status-box" data-tone="idle" role="status" aria-live="polite">
+            <svg id="status-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 6.5v4M10 13.5h.01"/></svg>
+            <div id="status-text">正在向支付宝核验当前用户 ID 的买断状态…</div>
+          </div>
+
+          <div class="qr-panel" id="qr-panel">
+            <img id="qr-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 156'%3E%3Crect width='156' height='156' fill='%23f6f7fb'/%3E%3C/svg%3E" alt="支付宝即刻收付款二维码" width="156" height="156">
+            <div class="qr-text">
+              <strong>手机支付宝扫一扫完成买断</strong>
+              <span>付款完成后点击下方「我已完成支付，校验权益」，服务端立即向支付宝确认授权结果。</span>
             </div>
           </div>
 
-          <div class="license-card">
-            <div class="license-head">
-              <h3>随序 SUIRA Pro 买断通行证</h3>
-              <span class="license-mode">Vibe Pay · ONE_TIME</span>
-            </div>
-
-            <label class="field-label" for="buyer-id">应用内用户 ID（externalBuyerId，跨设备恢复权益凭证）</label>
-            <div class="buyer-row">
-              <input class="buyer-input" id="buyer-id" type="text" autocomplete="off" placeholder="例如 suira_xxxx">
-              <button class="btn btn-outline btn-sm" id="copy-buyer-id" type="button">复制 ID</button>
-            </div>
-
-            <div class="entitlement-banner" id="status-box" data-tone="idle" role="status" aria-live="polite">
-              <svg id="status-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 6.5v4M10 13.5h.01"/></svg>
-              <div id="status-text">正在向支付宝服务端查询商品与你的买断权益…</div>
-            </div>
-
-            <div class="qr-desk" id="qr-panel">
-              <div class="qr-box">
-                <img id="qr-img" alt="支付宝即刻收付款二维码">
-              </div>
-              <div class="qr-copy">
-                <strong>手机支付宝扫一扫付款</strong>
-                <span>扫码进入支付宝官方即刻收收银台完成 ¥1.00 一次性买断，付完后点击下方「重新校验权益」即可生效。</span>
-              </div>
-            </div>
-
-            <div class="checkout-btns">
-              <button class="btn btn-accent" id="btn-buy" type="button">打开支付宝收银台（¥1.00）</button>
-              <button class="btn btn-outline" id="btn-refresh" type="button">我已完成支付，重新校验权益</button>
-            </div>
-
-            <div class="product-meta" id="meta-mini">
-              out_product_id: DIRECT_afb4dc262986303788566930c717598c · method: alipay.aipay.nowpaydirect.*
-            </div>
+          <div class="desk-actions">
+            <button class="key key--primary" id="btn-buy" type="button">打开支付宝收银台</button>
+            <button class="key key--outline" id="btn-refresh" type="button">我已完成支付，校验权益</button>
           </div>
+
+          <p class="desk-meta" id="meta-mini">商品编号 DIRECT_afb4dc262986303788566930c717598c</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="faq">
+      <div class="wrap">
+        <div class="band-head">
+          <h2 class="band-title">常见问题</h2>
+          <p class="band-sub">关于买断、更新、换机与隐私的直接回答。</p>
+        </div>
+
+        <div class="faq-list">
+          <article class="faq-item">
+            <h3>买断后升级新版本还要二次收费吗？</h3>
+            <p>不需要。随序 Pro 为一次性买断制，包含后续 Windows 常规版本的功能迭代与维护更新，没有订阅或年费。</p>
+          </article>
+          <article class="faq-item">
+            <h3>重装系统或换了新电脑怎么恢复权益？</h3>
+            <p>买断记录由支付宝即刻收平台与你的用户 ID 关联保存。换机后只需填写同一用户 ID 并重新校验，即可恢复全部 Pro 权益。</p>
+          </article>
+          <article class="faq-item">
+            <h3>不买断的话，免费版能一直正常用吗？</h3>
+            <p>完全可以。区域截图、基础标注、桌面贴图、剪贴板历史、基础 38 键面板与离线快速识字均为永久免费，没有任何使用次数限制或广告。</p>
+          </article>
+          <article class="faq-item">
+            <h3>我的截图、剪贴板和文档会上传云端吗？</h3>
+            <p>不会。所有截图、剪贴板记录、任务匣和 Markdown 文档只留在你的本机硬盘并支持本地加密，联网仅用于向支付宝校验授权与检查软件更新。</p>
+          </article>
         </div>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="container footer-grid">
-      <div>
-        <strong style="color:var(--ink);">随序 SUIRA</strong> — Windows 11 桌面效率工具。本商品为一次性买断数字软件授权（¥1.00），支付与权益由支付宝即刻收平台托管。如遇激活、同步或售后疑问，欢迎通过 GitHub Issues 联系开发者处理。
-      </div>
-      <div class="footer-links">
-        <a href="https://github.com/huihui200739/suira-desktop" target="_blank" rel="noopener">GitHub 源码</a>
-        <a href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">最新正式版</a>
-        <a href="https://github.com/huihui200739/suira-desktop/issues" target="_blank" rel="noopener">反馈与售后</a>
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <p class="foot-note">随序 SUIRA: Windows 11 桌面效率工具。本页提供数字软件一次性买断授权，支付与权益由支付宝即刻收官方托管。如需激活帮助或售后支持，请通过 GitHub Issues 联系开发者。</p>
+      <div class="foot-links">
+        <a href="https://github.com/huihui200739/suira-desktop" target="_blank" rel="noopener">GitHub 开源仓库</a>
+        <a href="https://github.com/huihui200739/suira-desktop/releases/latest" target="_blank" rel="noopener">下载最新安装包</a>
+        <a href="https://github.com/huihui200739/suira-desktop/issues" target="_blank" rel="noopener">售后与反馈</a>
       </div>
     </div>
   </footer>
@@ -1068,55 +1038,43 @@
   <script src="/qrcode.min.js"></script>
   <script>
     (function () {
-      /* Real product screenshot switcher */
       const SHOTS = {
         'panel-light': {
           src: '/shots/panel-light.png',
           alt: '随序 38 键随手面板浅色主题实机截图',
-          title: '38 键随手面板 · 浅色',
-          desc: '按字母直达高频动作，按空格切换已安装应用搜索，长按 Alt 随时浮现键位备忘。',
-          keys: '<kbd class="keycap">Alt</kbd> + <kbd class="keycap">F1</kbd>',
-          compact: false
+          caption: '38 键随手面板：按字母直达动作，按空格搜应用，长按 Alt 随时查看键位备忘。',
+          padded: false
         },
         'panel-dark': {
           src: '/shots/panel-dark.png',
           alt: '随序 38 键随手面板深色主题实机截图',
-          title: '38 键随手面板 · 深色',
-          desc: '跟随系统深色模式自动切换墨夜磨砂材质，夜间专注工作不刺眼。',
-          keys: '<kbd class="keycap">Alt</kbd> + <kbd class="keycap">F1</kbd>',
-          compact: false
+          caption: '深色主题：跟随 Windows 深色模式自动切换，夜间工作温和不刺眼。',
+          padded: false
         },
         clipboard: {
           src: '/shots/clipboard-light.png',
           alt: '随序本地加密剪贴板历史栏实机截图',
-          title: '加密剪贴板栏',
-          desc: '按文字、图片、链接、文件即时筛选，支持置顶固定与一键粘贴回原窗口。',
-          keys: '<kbd class="keycap">Alt</kbd> + <kbd class="keycap">V</kbd>',
-          compact: true
+          caption: '加密剪贴板栏：按文字、图片、链接、文件快速筛选，一键回贴到原窗口。',
+          padded: true
         },
         toolbar: {
           src: '/shots/toolbar-light.png',
-          alt: '随序截图与标注工具栏实机截图',
-          title: '截图与原位标注工具栏',
-          desc: '框选即刻标注、马赛克、识字、贴图与保存，关闭后支持原位恢复继续编辑。',
-          keys: '<kbd class="keycap">Alt</kbd> + <kbd class="keycap">C</kbd>',
-          compact: true
+          alt: '随序截图与原位标注工具栏实机截图',
+          caption: '截图与标注工具栏：画笔、马赛克、序号、识字、贴图一站完成，支持原位恢复标注。',
+          padded: true
         },
         markdown: {
           src: '/shots/markdown.png',
           alt: '随序本地 Markdown 工作台实机截图',
-          title: '本地 Markdown 工作台',
-          desc: '直接打开并编辑本地文档文件夹，零云端锁定，随手将截图粘贴进文档。',
-          keys: '<kbd class="keycap">Alt</kbd> + <kbd class="keycap">M</kbd>',
-          compact: false
+          caption: '本地 Markdown 工作台：直接读写本地文件夹，截图与文字随手整理成文档。',
+          padded: false
         }
       };
 
       const stageImg = document.getElementById('stage-img');
-      const stageViewport = document.getElementById('stage-viewport');
-      const stageCaptionText = document.getElementById('stage-caption-text');
-      const stageShortcut = document.getElementById('stage-shortcut');
-      const tabs = Array.from(document.querySelectorAll('.stage-tab'));
+      const stageMedia = document.getElementById('stage-media');
+      const stageCaption = document.getElementById('stage-caption');
+      const tabs = Array.from(document.querySelectorAll('.stage-tray [role="tab"]'));
 
       tabs.forEach((tab) => {
         tab.addEventListener('click', () => {
@@ -1125,33 +1083,11 @@
           tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
           stageImg.src = item.src;
           stageImg.alt = item.alt;
-          stageViewport.classList.toggle('is-compact', Boolean(item.compact));
-          stageCaptionText.innerHTML = '<strong>' + item.title + '</strong>' + item.desc;
-          stageShortcut.innerHTML = item.keys;
+          stageMedia.classList.toggle('is-padded', Boolean(item.padded));
+          stageCaption.textContent = item.caption;
         });
       });
 
-      /* Progressive fallback for scroll reveal where CSS view() timeline is unavailable */
-      if (!CSS.supports('(animation-timeline: view()) and (animation-range: entry)') &&
-          window.matchMedia('(prefers-reduced-motion: no-preference)').matches &&
-          'IntersectionObserver' in window) {
-        const io = new IntersectionObserver((entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            entry.target.style.transition = 'opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1)';
-            entry.target.style.opacity = '1';
-            entry.target.style.transform = 'translateY(0)';
-            io.unobserve(entry.target);
-          }
-        }, { threshold: 0.08 });
-        document.querySelectorAll('.reveal').forEach((el) => {
-          el.style.opacity = '0.01';
-          el.style.transform = 'translateY(14px)';
-          io.observe(el);
-        });
-      }
-
-      /* Alipay Vibe Pay live checkout & entitlement check */
       const STORAGE_KEY = 'suira_vibe_buyer_id';
       const buyerInput = document.getElementById('buyer-id');
       const copyBtn = document.getElementById('copy-buyer-id');
@@ -1162,10 +1098,11 @@
       const qrImg = document.getElementById('qr-img');
       const buyBtn = document.getElementById('btn-buy');
       const refreshBtn = document.getElementById('btn-refresh');
-      const productChip = document.getElementById('product-chip');
-      const productChipIcon = document.getElementById('product-chip-icon');
-      const productChipText = document.getElementById('product-chip-text');
+      const productStatus = document.getElementById('product-status');
+      const productStatusIcon = document.getElementById('product-status-icon');
+      const productStatusText = document.getElementById('product-status-text');
       const priceDisplay = document.getElementById('price-display');
+      const planPricePro = document.getElementById('plan-price-pro');
       const metaMini = document.getElementById('meta-mini');
 
       const ICONS = {
@@ -1202,15 +1139,15 @@
         statusText.innerHTML = html;
       }
 
-      function setChip(state, text) {
-        productChip.dataset.state = state;
-        productChipText.textContent = text;
+      function setNavStatus(state, text) {
+        productStatus.dataset.state = state;
+        productStatusText.textContent = text;
         if (state === 'ok') {
-          productChipIcon.innerHTML = '<circle cx="8" cy="8" r="5.5"/><path d="M5.6 8.2 7.2 9.8l3.3-3.5"/>';
+          productStatusIcon.innerHTML = '<circle cx="8" cy="8" r="5.5"/><path d="M5.6 8.2 7.2 9.8l3.3-3.5"/>';
         } else if (state === 'warn') {
-          productChipIcon.innerHTML = '<path d="M8 2.5 14 13H2L8 2.5Z"/><path d="M8 6.5v3"/>';
+          productStatusIcon.innerHTML = '<path d="M8 2.5 14 13H2L8 2.5Z"/><path d="M8 6.5v3"/>';
         } else {
-          productChipIcon.innerHTML = '<circle cx="8" cy="8" r="5.5"/>';
+          productStatusIcon.innerHTML = '<circle cx="8" cy="8" r="5.5"/>';
         }
       }
 
@@ -1222,8 +1159,7 @@
         try {
           const dataUrl = await window.SuiraQR.toDataURL(text, {
             width: 240,
-            margin: 1,
-            color: { dark: '#12151c', light: '#ffffff' }
+            margin: 1
           });
           qrImg.src = dataUrl;
           qrPanel.classList.add('is-visible');
@@ -1242,38 +1178,39 @@
         try {
           const { data } = await fetchJson('/api/product');
           if (!data.configured) {
-            setChip('warn', '待配置支付宝密钥');
+            setNavStatus('warn', '待配置支付密钥');
             return;
           }
           if (data.ok && data.enabled) {
             productEnabled = true;
-            setChip('ok', '支付宝即刻收 · 销售中');
+            setNavStatus('ok', '支付宝即刻收可售');
             const opt = data.product && Array.isArray(data.product.charging_options) ? data.product.charging_options[0] : null;
             if (opt && opt.price) {
-              priceDisplay.innerHTML = '<strong>¥' + opt.price + '</strong><span>' + (opt.display_name || '一次性买断') + ' · 永久有效</span>';
+              priceDisplay.innerHTML = '¥' + opt.price + '<span>' + (opt.display_name || '一次性买断') + '，永久有效，无自动续费</span>';
+              planPricePro.innerHTML = '¥' + opt.price + '<span>一次买断，永久有效</span>';
             }
           } else {
             productEnabled = false;
-            setChip('warn', '商品状态：' + (data.capabilityStatus || data.subMsg || '暂不可售'));
+            setNavStatus('warn', '商品暂不可售');
           }
           if (data.outProductId) {
-            metaMini.textContent = 'out_product_id: ' + data.outProductId + ' · mode: ' + (data.billingMode || 'ONE_TIME') + (data.verified ? ' · RSA2 verified' : '');
+            metaMini.textContent = '商品编号 ' + data.outProductId + (data.verified ? '，支付宝 RSA2 验签通过' : '');
           }
         } catch {
-          setChip('err', '商品接口连接失败');
+          setNavStatus('err', '商品状态暂不可达');
         }
       }
 
       async function checkEntitlement(openAfterConsult) {
         const buyerId = buyerInput.value.trim();
         if (!/^[a-zA-Z0-9._:@-]{3,128}$/.test(buyerId)) {
-          setStatus('err', '用户 ID 格式不正确（需 3~128 位字母、数字或 . _ : @ -）。');
+          setStatus('err', '用户 ID 格式不正确（需 3 到 128 位字母、数字或 . _ : @ -）。');
           return;
         }
         localStorage.setItem(STORAGE_KEY, buyerId);
         buyBtn.disabled = true;
         refreshBtn.disabled = true;
-        setStatus('idle', '正在向支付宝即刻收服务端校验买断权益…');
+        setStatus('idle', '正在向支付宝即刻收核验当前用户 ID 的买断权益…');
 
         try {
           const { status, data } = await fetchJson('/api/consult', {
@@ -1290,48 +1227,48 @@
           if (!data.ok) {
             qrPanel.classList.remove('is-visible');
             const detail = data.subMsg || data.msg || data.message || '调用失败';
-            setStatus('err', '支付宝接口返回异常：' + detail + (data.subCode ? '（' + data.subCode + '）' : ''));
+            setStatus('err', '支付宝接口返回异常：' + detail);
             return;
           }
           if (data.allowed) {
             latestQrCode = '';
             latestPurchaseUrl = '';
             qrPanel.classList.remove('is-visible');
-            buyBtn.textContent = '已拥有随序 Pro 永久买断授权';
+            buyBtn.textContent = '已拥有随序 Pro 永久买断';
             buyBtn.disabled = true;
-            setStatus('ok', '<strong>随序 Pro 永久买断已生效</strong><br>用户 ID <code>' + buyerId + '</code> 已通过支付宝服务端实时验真（<code>ALLOW</code>）。');
+            setStatus('ok', '<strong>随序 Pro 永久买断已生效</strong><br>用户 ID ' + buyerId + ' 已通过支付宝实时核验，可随时凭此 ID 在客户端同步权益。');
             return;
           }
           if (data.denied) {
             latestQrCode = '';
             latestPurchaseUrl = '';
             qrPanel.classList.remove('is-visible');
-            setStatus('err', '当前账号暂不允许购买或访问该商品（decision = DENY）。');
+            setStatus('err', '当前账号暂不允许购买或访问该商品。');
             return;
           }
           if (data.purchaseRequired) {
             latestQrCode = data.purchaseQrCode || '';
             latestPurchaseUrl = data.purchaseUrl || '';
             const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-            buyBtn.textContent = isMobile && latestPurchaseUrl ? '唤起支付宝 App 付款（¥1.00）' : '在新窗口打开支付宝收银台（¥1.00）';
+            buyBtn.textContent = isMobile && latestPurchaseUrl ? '唤起支付宝 App 付款' : '打开支付宝收银台';
             buyBtn.disabled = !productEnabled && !latestQrCode && !latestPurchaseUrl;
             if (latestQrCode) {
               await renderQr(latestQrCode);
-              setStatus('warn', '当前用户 ID 尚未购买随序 Pro（<code>PURCHASE_REQUIRED</code>）。请用手机支付宝扫码或点击下方按钮前往收银台付款。');
+              setStatus('warn', '当前用户 ID 尚未买断随序 Pro。请用手机支付宝扫描下方二维码，或点击蓝色按钮前往收银台付款。');
               if (openAfterConsult) {
                 window.open(isMobile && latestPurchaseUrl ? latestPurchaseUrl : latestQrCode, '_blank', 'noopener');
               }
             } else if (latestPurchaseUrl) {
               qrPanel.classList.remove('is-visible');
-              setStatus('warn', '当前用户 ID 尚未购买随序 Pro，点击下方按钮前往支付宝收银台付款。');
+              setStatus('warn', '当前用户 ID 尚未买断随序 Pro，请点击下方按钮前往支付宝收银台完成付款。');
               if (openAfterConsult) window.open(latestPurchaseUrl, '_blank', 'noopener');
             } else {
               qrPanel.classList.remove('is-visible');
-              setStatus('warn', '未返回托管购买链接，请确认即刻收小程序商品已上架。');
+              setStatus('warn', '未获取到托管购买链接，请确认即刻收小程序商品处于销售中状态。');
             }
             return;
           }
-          setStatus('warn', '已收到服务端返回（decision=' + (data.decision || 'UNKNOWN') + '）。');
+          setStatus('warn', '已收到服务端状态返回，请稍后重试核验。');
         } catch (err) {
           setStatus('err', '网络请求失败：' + (err.message || err));
         } finally {
