@@ -864,7 +864,6 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   border-radius: 12px;
   background: var(--overlay-capsule-bg, var(--surface));
   box-shadow: var(--overlay-capsule-shadow, var(--shadow-float));
-  backdrop-filter: blur(20px) saturate(1.16);
   color: var(--ink);
   font: var(--text-1)/1.4 var(--font-ui);
   cursor: default;
