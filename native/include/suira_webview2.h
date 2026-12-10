@@ -46,6 +46,8 @@ struct WebView2Options {
     std::filesystem::path devLoaderPath; // Optional absolute path to WebView2Loader.dll.
     bool releaseEnvironmentWhenIdle = true;
     std::function<void(std::string_view windowId, std::string_view jsonUtf8)> onMessage;
+    std::function<void(std::string_view windowId)> onReady;
+    std::function<void(std::string_view windowId)> onClosed;
     std::function<void(std::string_view windowId, HRESULT error)> onError;
 };
 

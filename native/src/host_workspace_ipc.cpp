@@ -22,6 +22,7 @@
 #include <set>
 #include <stdexcept>
 #include <variant>
+#include <utility>
 
 namespace suira {
 namespace {
@@ -444,6 +445,7 @@ constexpr Policy policies[] = {
     {"shell:open-external", mainRole}, {"shell:open-path", mainRole}, {"shell:show-item", mainRole},
     {"dialog:pick-file", mainRole}, {"dialog:pick-folder", mainRole},
     {"markdown:list-dir", mainRole | markdownRole}, {"markdown:read-file", mainRole | markdownRole},
+    {"markdown:open-file", mainRole | markdownRole},
     {"markdown:write-file", mainRole | markdownRole}, {"markdown:create-file", mainRole | markdownRole},
     {"markdown:delete-file", mainRole | markdownRole}, {"markdown:rename-file", mainRole | markdownRole},
     {"workspace:list", mainRole | workspaceRoles}, {"workspace:save", mainRole | workspaceRoles | notesRole},
@@ -1147,6 +1149,7 @@ struct WorkspaceIpcRouter::Impl {
     std::vector<Json> islandUndo;
     std::string lastTheme;
     std::int64_t themeRevision = 0;
+    std::string openedFileId;
 };
 
 Json WorkspaceIpcRouter::Impl::noteList(const std::string* id) {
@@ -2034,7 +2037,29 @@ Json WorkspaceIpcRouter::Impl::diskDocuments(const fs::path& folder) {
 Json WorkspaceIpcRouter::Impl::markdownBridge(std::string_view channel, const Json& input, const Json& second) {
     database();
     if (channel == "workspace:folders") return configuredFolders();
-    if (channel == "workspace:opened-file") return "";
+    if (channel == "workspace:opened-file") {
+        const auto id = std::exchange(openedFileId, std::string{});
+        return id;
+    }
+    if (channel == "markdown:open-file") {
+        const auto raw = input.isString() ? input.str() : input.get("path").str();
+        if (raw.empty()) Invalid("请选择 Markdown 文件");
+        const auto absolute = AbsolutePath(raw);
+        if (!MarkdownExtension(absolute)) Invalid("请选择 .md 或 .markdown 文件");
+        std::error_code error;
+        const auto canonical = fs::weakly_canonical(absolute, error);
+        if (error || !fs::is_regular_file(canonical, error)) Fail("无法打开 Markdown 文件");
+        const auto root = canonical.parent_path();
+        const MarkdownPath file(root, Utf8(canonical.native()), false);
+        const auto opened = file.open(GENERIC_READ);
+        const auto bytes = ReadMarkdownBytes(opened.get());
+        const auto text = DecodeMarkdown(bytes);
+        const auto result = saveDocument("markdown",
+            {{"title", Utf8(canonical.stem().native())}, {"text", text}},
+            ExternalMeta(canonical, bytes, text));
+        openedFileId = result.get("item").get("id").str();
+        return result;
+    }
     if (channel == "workspace:open-folder" || channel == "workspace:unmount-folder") {
         auto folders = configuredFolders().array();
         if (channel == "workspace:unmount-folder") {
@@ -2291,6 +2316,7 @@ Json WorkspaceIpcRouter::Impl::route(std::string_view channel, std::string_view 
     if (channel.starts_with("panel:")) return panel(channel, first, second);
     if (channel.starts_with("apps:") || channel == "quick:open-app") return apps(channel, first, second, caller);
     if (channel.starts_with("island:")) return island(channel, first);
+    if (channel == "markdown:open-file") return markdownBridge(channel, first, second);
     if (channel.starts_with("markdown:")) return markdown(channel, args);
     if (channel.starts_with("calendar:")) return workspace(channel.substr(9), "calendar", first);
     if (channel.starts_with("ocr:")) return ocr(channel, first);

@@ -317,13 +317,15 @@ constexpr auto panelRole = Role(IpcRole::Panel);
 constexpr auto clipboardRole = Role(IpcRole::Clipboard);
 constexpr auto workspaces = Role(IpcRole::Calendar) | Role(IpcRole::Markdown);
 constexpr auto windowControls = mainRole | workspaces | Role(IpcRole::Text) |
-    Role(IpcRole::Recorder) | Role(IpcRole::OcrWindow);
+    Role(IpcRole::Recorder) | Role(IpcRole::Stepshot) | Role(IpcRole::Voice) |
+    Role(IpcRole::LanShare) | Role(IpcRole::Notes) | Role(IpcRole::OcrWindow) |
+    Role(IpcRole::Editor) | Role(IpcRole::LongPreview);
 constexpr auto pageRoles = (Role(IpcRole::Export) << 1) - mainRole;
 
 enum class Route {
     Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState,
-    WorkspaceOpen, ExecutionsList, ExecutionsRetry, Shortcuts, UpdatesState, UpdatesCheck,
-    UpdatesDownload, UpdatesInstall,
+    WorkspaceOpen, ToolOpen, ToolRequest, ToolWindow, ExecutionsList, ExecutionsRetry, Shortcuts,
+    UpdatesState, UpdatesCheck, UpdatesDownload, UpdatesInstall,
     LanStatus, OpenDataDir, OpenFontLicense, PickImageDir, OpenImageDir,
     LicenseStatus, LicenseConsumeTrial, LicenseActivate, LicenseDeactivate, LicenseOpenBuy
 };
@@ -351,7 +353,25 @@ constexpr Policy policies[] = {
     {"window:is-maximized", windowControls, Route::Action, HostAction::IsMaximized},
     {"window:reset", windowControls, Route::Action, HostAction::ResetBounds},
     {"window:state", windowControls, Route::WindowState},
+    {"notes:hide-window", Role(IpcRole::Notes), Route::Action, HostAction::Close},
+    {"notes:minimize-window", Role(IpcRole::Notes), Route::Action, HostAction::Minimize},
+    {"voice:close", Role(IpcRole::Voice), Route::Action, HostAction::Close},
+    {"image-editor:window", Role(IpcRole::Editor), Route::ToolWindow},
     {"workspace:open", mainRole, Route::WorkspaceOpen},
+    {"recorder:open", mainRole | panelRole, Route::ToolOpen},
+    {"stepshot:open", mainRole | panelRole, Route::ToolOpen},
+    {"voice:open", mainRole, Route::ToolOpen},
+    {"lan:open", mainRole | panelRole | clipboardRole | Role(IpcRole::LanShare), Route::ToolOpen},
+    {"notes:open", mainRole | Role(IpcRole::Notes), Route::ToolOpen},
+    {"notes:open-latest", mainRole, Route::ToolOpen},
+    {"text-tools:open", mainRole | panelRole, Route::ToolOpen},
+    {"ocr-window:open", mainRole | panelRole | Role(IpcRole::Overlay) | Role(IpcRole::Editor), Route::ToolOpen},
+    {"image-editor:open", mainRole | clipboardRole | Role(IpcRole::ClipboardPreview) |
+        Role(IpcRole::Editor), Route::ToolOpen},
+    {"long-preview:open", mainRole | Role(IpcRole::LongCapture), Route::ToolOpen},
+    {"image-editor:data", Role(IpcRole::Editor), Route::ToolRequest},
+    {"ocr-window:data", Role(IpcRole::OcrWindow), Route::ToolRequest},
+    {"text-tools:initial", Role(IpcRole::Text), Route::ToolRequest},
     {"executions:list", mainRole, Route::ExecutionsList},
     {"executions:retry", mainRole, Route::ExecutionsRetry},
     {"shortcuts:get", mainRole, Route::Shortcuts},
@@ -619,6 +639,12 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
                 }
                 result.json = settings + '}';
             }
+            if (channel.text == "settings:update" && result.errorCode.empty() && !args.children.empty()) {
+                const auto& object = args.children[0];
+                const auto& value = object.Find("launchAtLogin").kind == JsonKind::Boolean
+                    ? object.Find("launchAtLogin") : object.Find("autoLaunch");
+                if (value.kind == JsonKind::Boolean) SyncAutoLaunch(value.raw == "true");
+            }
             break;
         case Route::Services: result = backends_.services->Request(channel.text, args.raw); break;
         case Route::CaptureWindows: result = CaptureWindows(); break;
@@ -635,6 +661,22 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             if (target == "calendar") result = Perform(HostAction::OpenCalendar, caller);
             else if (target == "markdown") result = Perform(HostAction::OpenMarkdown, caller);
             else result = RpcResult::Success("{\"ok\":false,\"error\":\"不支持的工作区窗口\"}");
+            break;
+        }
+        case Route::ToolOpen:
+            result = backends_.webView->OpenTool(channel.text, args.raw, caller);
+            break;
+        case Route::ToolRequest:
+            result = backends_.webView->RequestTool(channel.text, args.raw, caller);
+            break;
+        case Route::ToolWindow: {
+            const auto command = args.children.empty() ? std::string_view{} : std::string_view(args.children[0].text);
+            const auto action = command == "close" ? HostAction::Close :
+                command == "minimize" ? HostAction::Minimize :
+                command == "maximize" ? HostAction::Maximize : HostAction::Show;
+            result = command == "close" || command == "minimize" || command == "maximize"
+                ? Perform(action, caller)
+                : RpcResult::Error("IPC_INVALID_REQUEST", "窗口操作无效");
             break;
         }
         case Route::ExecutionsList:
@@ -676,7 +718,7 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             result = RpcResult::Success("{\"ok\":true}");
             break;
         case Route::OpenFontLicense: {
-            const auto licensePath = config_.appRootDir + L"\\assets\\MiSans-LICENSE.pdf";
+            const auto licensePath = config_.appRootDir + L"\\assets\\fonts\\MiSans-LICENSE.pdf";
             ShellExecuteW(nullptr, L"open", licensePath.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             result = RpcResult::Success("{\"ok\":true}");
             break;
@@ -793,6 +835,51 @@ std::string HostRuntime::RunIpcSelfTest(bool& passed) {
         }
     }
     return std::string("{\"passed\":") + Bool(passed) + ",\"replies\":" + details + "}}";
+}
+
+std::string HostRuntime::RunToolLifecycleSelfTest(bool& passed) {
+    struct ToolLifecycle {
+        std::string_view channel;
+        std::string_view id;
+        std::string_view args;
+        IpcRole role;
+    };
+    using enum IpcRole;
+    constexpr ToolLifecycle tools[] = {
+        {"recorder:open", "recorder", "[]", Recorder},
+        {"stepshot:open", "stepshot", "[]", Stepshot},
+        {"voice:open", "voice", "[]", Voice},
+        {"lan:open", "lan-share", "[]", LanShare},
+        {"notes:open-latest", "notes", "[]", Notes},
+        {"text-tools:open", "text-tools", R"([{"mode":"convert","text":"自检"}])", Text},
+        {"ocr-window:open", "ocr-window", R"([{"dataUrl":""}])", OcrWindow},
+        {"image-editor:open", "image-editor", "[{}]", Editor},
+        {"long-preview:open", "long-preview", R"([{"width":1,"height":1,"frames":0}])", LongPreview},
+        {"workspace:open", "calendar", R"(["calendar"])", Calendar},
+        {"workspace:open", "markdown", R"(["markdown"])", Markdown}
+    };
+    passed = true;
+    std::string result = "{";
+    int id = 20;
+    for (const auto& tool : tools) {
+        if (result.size() > 1) result += ',';
+        const auto openRequest = std::string("{\"type\":\"invoke\",\"id\":") +
+            std::to_string(id++) + ",\"channel\":" + Quote(tool.channel) +
+            ",\"args\":" + std::string(tool.args) + '}';
+        const auto opened = JsonParser(Dispatch(openRequest, Main)).Parse();
+        const bool accepted = opened.Find("ok").raw == "true";
+        const bool openOk = accepted && backends_.webView->WaitToolReady(tool.id, 30000);
+        const auto closeRequest = std::string("{\"type\":\"invoke\",\"id\":") +
+            std::to_string(id++) + ",\"channel\":\"window:close\",\"args\":[]}";
+        const auto closed = JsonParser(Dispatch(closeRequest, tool.role)).Parse();
+        const bool closeOk = closed.Find("ok").raw == "true" &&
+            !backends_.webView->WaitToolReady(tool.id, 0);
+        passed = passed && openOk && closeOk;
+        result += Quote(tool.id) + ":{\"accepted\":" + Bool(accepted) + ",\"ready\":" + Bool(openOk) +
+            ",\"closed\":" + Bool(closeOk) + '}';
+    }
+    result += '}';
+    return std::string("{\"passed\":") + Bool(passed) + ",\"tools\":" + result + '}';
 }
 
 } // namespace suira

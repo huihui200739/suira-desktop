@@ -4,10 +4,13 @@
 #include <psapi.h>
 #include <shellapi.h>
 #include <tlhelp32.h>
+#include <wtsapi32.h>
 
 #include <algorithm>
 #include <bit>
 #include <cwchar>
+#include <filesystem>
+#include <fstream>
 #include <utility>
 
 namespace suira {
@@ -60,6 +63,61 @@ std::vector<std::wstring> ClipboardPaths() {
     return paths;
 }
 
+std::string QuoteJson(std::string_view value) {
+    static constexpr char hex[] = "0123456789abcdef";
+    std::string result = "\"";
+    for (const char ch : value) {
+        const auto byte = static_cast<unsigned char>(ch);
+        if (ch == '"' || ch == '\\') result += '\\';
+        if (byte < 0x20) {
+            result += "\\u00";
+            result += hex[byte >> 4];
+            result += hex[byte & 15];
+        } else {
+            result += ch;
+        }
+    }
+    return result + '"';
+}
+
+bool SettingBoolean(std::string_view settings, std::string_view name, bool& value) {
+    const std::string needle = QuoteJson(name);
+    const auto position = settings.find(needle);
+    if (position == std::string_view::npos) return false;
+    auto cursor = position + needle.size();
+    while (cursor < settings.size() && (settings[cursor] == ' ' || settings[cursor] == '\t')) ++cursor;
+    if (cursor == settings.size() || settings[cursor++] != ':') return false;
+    while (cursor < settings.size() && (settings[cursor] == ' ' || settings[cursor] == '\t')) ++cursor;
+    if (settings.substr(cursor).starts_with("true")) value = true;
+    else if (settings.substr(cursor).starts_with("false")) value = false;
+    else return false;
+    return true;
+}
+
+std::wstring ReadUtf8File(const std::wstring& path) {
+    std::ifstream input(std::filesystem::path(path), std::ios::binary);
+    if (!input) return {};
+    input.seekg(0, std::ios::end);
+    const auto size = input.tellg();
+    if (size <= 0 || size > 128 * 1024) return {};
+    input.seekg(0, std::ios::beg);
+    std::string bytes(static_cast<std::size_t>(size), '\0');
+    input.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    if (!input) return {};
+    if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xEF &&
+        static_cast<unsigned char>(bytes[1]) == 0xBB && static_cast<unsigned char>(bytes[2]) == 0xBF) {
+        bytes.erase(0, 3);
+    }
+    if (bytes.empty() || bytes.size() > INT_MAX) return {};
+    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        bytes.data(), static_cast<int>(bytes.size()), nullptr, 0);
+    if (length <= 0) return {};
+    std::wstring result(static_cast<std::size_t>(length), L'\0');
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(),
+        static_cast<int>(bytes.size()), result.data(), length)) return {};
+    return result;
+}
+
 template <typename Fn>
 Fn GetExport(HMODULE module, const char* name) {
     return module ? std::bit_cast<Fn>(GetProcAddress(module, name)) : nullptr;
@@ -76,6 +134,11 @@ HostRuntime::~HostRuntime() {
             Shell_NotifyIconW(NIM_DELETE, &data);
         }
         if (clipboardActive_) RemoveClipboardFormatListener(window_);
+        if (sessionNotificationsActive_ && wtsapiModule_) {
+            using Unregister = BOOL(WINAPI*)(HWND);
+            const auto unregisterSession = std::bit_cast<Unregister>(GetProcAddress(wtsapiModule_, "WTSUnRegisterSessionNotification"));
+            if (unregisterSession) unregisterSession(window_);
+        }
         for (std::size_t i = 0; i < hotkeys_.size(); ++i) {
             if (hotkeys_[i]) UnregisterHotKey(window_, static_cast<int>(i + 1));
         }
@@ -83,6 +146,7 @@ HostRuntime::~HostRuntime() {
     }
     if (classRegistered_) UnregisterClassW(windowClass, instance_);
     if (ownsTrayIcon_) DestroyIcon(trayIcon_);
+    if (wtsapiModule_) FreeLibrary(wtsapiModule_);
     backends_ = {};
     for (auto it = modules_.rbegin(); it != modules_.rend(); ++it) {
         if (*it) FreeLibrary(*it);
@@ -122,6 +186,12 @@ HostRuntime::StartResult HostRuntime::Start(HINSTANCE instance) {
     clipboardSequence_ = GetClipboardSequenceNumber();
     clipboardActive_ = AddClipboardFormatListener(window_) != FALSE;
     if (!clipboardActive_) return StartResult::Failed;
+    wtsapiModule_ = LoadLibraryExW(L"wtsapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (wtsapiModule_) {
+        using Register = BOOL(WINAPI*)(HWND, DWORD);
+        const auto registerSession = std::bit_cast<Register>(GetProcAddress(wtsapiModule_, "WTSRegisterSessionNotification"));
+        sessionNotificationsActive_ = registerSession && registerSession(window_, NOTIFY_FOR_THIS_SESSION) != FALSE;
+    }
     for (std::size_t i = 0; i < hotkeys.size(); ++i) {
         hotkeys_[i] = RegisterHotKey(window_, static_cast<int>(i + 1), MOD_ALT | MOD_NOREPEAT, hotkeys[i].key) != FALSE;
         if (!hotkeys_[i]) hotkeyErrors_[i] = GetLastError();
@@ -129,7 +199,21 @@ HostRuntime::StartResult HostRuntime::Start(HINSTANCE instance) {
 
     webViewStarted_ = true;
     if (!backends_.webView->Start(*this)) return StartResult::Failed;
-    if (!config_.backgroundMode && !config_.diagMode && !config_.smokeTest) Perform(HostAction::Show, IpcRole::Host);
+    if (!config_.diagMode && !config_.smokeTest) {
+        const auto settings = backends_.store->Request("settings:get", "[]");
+        bool autoLaunch = false;
+        if (settings.errorCode.empty() && (SettingBoolean(settings.json, "autoLaunch", autoLaunch) ||
+            SettingBoolean(settings.json, "launchAtLogin", autoLaunch))) {
+            SyncAutoLaunch(autoLaunch);
+        }
+    }
+    if (!config_.initialMarkdownFile.empty() && !config_.diagMode && !config_.smokeTest) {
+        const auto opened = OpenMarkdownFile(config_.initialMarkdownFile);
+        if (opened.errorCode.empty()) Perform(HostAction::OpenMarkdown, IpcRole::Host);
+        else Perform(HostAction::Show, IpcRole::Host);
+    } else if (!config_.backgroundMode && !config_.diagMode && !config_.smokeTest) {
+        Perform(HostAction::Show, IpcRole::Host);
+    }
     return StartResult::Started;
 }
 
@@ -167,6 +251,15 @@ LRESULT HostRuntime::HandleMessage(HWND window, UINT message, WPARAM wParam, LPA
         return 0;
     }
     switch (message) {
+    case WM_POWERBROADCAST:
+        if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) {
+            RecoverSystemIntegrations();
+            return TRUE;
+        }
+        break;
+    case WM_WTSSESSION_CHANGE:
+        if (wParam == WTS_SESSION_UNLOCK) RecoverSystemIntegrations();
+        return 0;
     case WM_CLIPBOARDUPDATE:
         ReadClipboard();
         return 0;
@@ -182,6 +275,20 @@ LRESULT HostRuntime::HandleMessage(HWND window, UINT message, WPARAM wParam, LPA
         RequestQuit();
         return 0;
     case wakeMessage:
+        if (const auto pendingPath = config_.userDataDir + L"\\pending-open-file.txt";
+            GetFileAttributesW(pendingPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            const auto filePath = ReadUtf8File(pendingPath);
+            DeleteFileW(pendingPath.c_str());
+            if (!filePath.empty()) {
+                const auto opened = OpenMarkdownFile(filePath);
+                if (opened.errorCode.empty()) {
+                    Perform(HostAction::OpenMarkdown, IpcRole::Host);
+                    const auto result = backends_.services->DispatchWorkspace("workspace:opened-file", "[]", IpcRole::Markdown);
+                    const auto id = result.errorCode.empty() ? result.json : std::string{};
+                    if (!id.empty() && id != "\"\"") backends_.webView->NotifyMarkdownFileOpened(id, false);
+                }
+            }
+        }
         Perform(HostAction::Show, IpcRole::Host);
         backends_.webView->RefreshLicense(config_.userDataDir, *backends_.store);
         return 0;
@@ -199,6 +306,7 @@ LRESULT HostRuntime::HandleMessage(HWND window, UINT message, WPARAM wParam, LPA
     default:
         return DefWindowProcW(window, message, wParam, lParam);
     }
+    return DefWindowProcW(window, message, wParam, lParam);
 }
 
 void HostRuntime::InstallTrayIcon() {
@@ -208,9 +316,46 @@ void HostRuntime::InstallTrayIcon() {
     data.uCallbackMessage = trayMessage;
     data.hIcon = trayIcon_;
     wcscpy_s(data.szTip, L"随序 SUIRA");
-    trayActive_ = Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
+    trayActive_ = Shell_NotifyIconW(NIM_MODIFY, &data) != FALSE;
+    if (!trayActive_) trayActive_ = Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
     data.uVersion = NOTIFYICON_VERSION_4;
     trayVersion4_ = trayActive_ && Shell_NotifyIconW(NIM_SETVERSION, &data) != FALSE;
+}
+
+void HostRuntime::RecoverSystemIntegrations() {
+    if (!window_) return;
+    InstallTrayIcon();
+    if (clipboardActive_) RemoveClipboardFormatListener(window_);
+    clipboardSequence_ = GetClipboardSequenceNumber();
+    clipboardActive_ = AddClipboardFormatListener(window_) != FALSE;
+    for (std::size_t i = 0; i < hotkeys.size(); ++i) {
+        if (hotkeys_[i]) UnregisterHotKey(window_, static_cast<int>(i + 1));
+        hotkeys_[i] = RegisterHotKey(window_, static_cast<int>(i + 1), MOD_ALT | MOD_NOREPEAT, hotkeys[i].key) != FALSE;
+        hotkeyErrors_[i] = hotkeys_[i] ? ERROR_SUCCESS : GetLastError();
+    }
+}
+
+void HostRuntime::SyncAutoLaunch(bool enabled) {
+    if (config_.diagMode || config_.smokeTest || config_.quitAfterMs > 0) return;
+    constexpr wchar_t runKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    HKEY key = nullptr;
+    if (enabled) {
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, runKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return;
+        const std::wstring command = L"\"" + config_.executableDir + L"\\suira-host.exe\" --background";
+        RegSetValueExW(key, L"Suira", 0, REG_SZ, reinterpret_cast<const BYTE*>(command.c_str()),
+            static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+        RegCloseKey(key);
+        return;
+    }
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, runKey, 0, KEY_SET_VALUE, &key) != ERROR_SUCCESS) return;
+    RegDeleteValueW(key, L"Suira");
+    RegCloseKey(key);
+}
+
+RpcResult HostRuntime::OpenMarkdownFile(std::wstring_view path) {
+    if (path.empty() || path.size() > 32767) return RpcResult::Error("IPC_INVALID_REQUEST", "Markdown 路径无效");
+    const auto args = "[" + QuoteJson(Utf8(path)) + "]";
+    return backends_.services->DispatchWorkspace("markdown:open-file", args, IpcRole::Host);
 }
 
 void HostRuntime::ShowTrayMenu(POINT location) {

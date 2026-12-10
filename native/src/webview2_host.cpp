@@ -24,6 +24,7 @@ namespace fs = std::filesystem;
 constexpr wchar_t kHost[] = L"suira.app";
 constexpr std::wstring_view kOrigin = L"https://suira.app/";
 constexpr wchar_t kWindowClass[] = L"Suira.WebView2";
+constexpr UINT kProcessFailedMessage = WM_APP + 0x2D1;
 constexpr wchar_t kRuntimeKey[] =
     L"Software\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
 
@@ -240,6 +241,10 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         HICON iconSmall = nullptr;
         bool attaching = false;
         bool ready = false;
+        bool processFailedRegistered = false;
+        EventRegistrationToken processFailedToken{};
+        EventRegistrationToken windowCloseToken{};
+        bool windowCloseRegistered = false;
         UINT32 browserProcessId = 0;
         ComPtr<ICoreWebView2Controller> controller;
         ComPtr<ICoreWebView2> web;
@@ -328,6 +333,14 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         case WM_CLOSE:
             if (auto state = window->owner.lock()) state->close(window->spec.id);
             return 0;
+        case kProcessFailedMessage:
+            if (auto state = window->owner.lock()) {
+                const auto found = state->windows.find(window->spec.id);
+                if (found != state->windows.end()) {
+                    state->fail(found->second, HRESULT_FROM_WIN32(ERROR_PROCESS_ABORTED));
+                }
+            }
+            return 0;
         case WM_NCDESTROY:
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             window->releaseIcons();
@@ -407,6 +420,14 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         if (found == windows.end()) return false;
         auto window = found->second;
         windows.erase(found);
+        if (window->web && window->processFailedRegistered) {
+            window->web->remove_ProcessFailed(window->processFailedToken);
+            window->processFailedRegistered = false;
+        }
+        if (window->web && window->windowCloseRegistered) {
+            window->web->remove_WindowCloseRequested(window->windowCloseToken);
+            window->windowCloseRegistered = false;
+        }
         if (window->controller) window->controller->Close();
         window->web.Reset();
         window->controller.Reset();
@@ -416,6 +437,7 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         }
         window->releaseIcons();
         releaseIfIdle();
+        if (options.onClosed) options.onClosed(window->spec.id);
         return true;
     }
 
@@ -579,12 +601,36 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
                     ShowWindow(active->hwnd, SW_SHOWNORMAL);
                     error = active->controller->put_IsVisible(TRUE);
                 }
-                if (SUCCEEDED(error)) active->ready = true;
-                else if (const auto state = active->owner.lock()) state->fail(active, error);
+                if (const auto state = active->owner.lock()) {
+                    if (SUCCEEDED(error)) {
+                        active->ready = true;
+                        if (state->options.onReady) state->options.onReady(active->spec.id);
+                    } else {
+                        state->fail(active, error);
+                    }
+                }
                 return S_OK;
             }, &ICoreWebView2NavigationCompletedEventHandler::Invoke);
         hr = web->add_NavigationCompleted(loaded.Get(), &token);
         if (FAILED(hr)) return hr;
+        const auto processFailed = makeHandler<ICoreWebView2ProcessFailedEventHandler>(
+            [target](ICoreWebView2*, ICoreWebView2ProcessFailedEventArgs*) {
+                const auto active = target.lock();
+                if (active && active->hwnd) PostMessageW(active->hwnd, kProcessFailedMessage, 0, 0);
+                return S_OK;
+            }, &ICoreWebView2ProcessFailedEventHandler::Invoke);
+        hr = web->add_ProcessFailed(processFailed.Get(), &window->processFailedToken);
+        if (FAILED(hr)) return hr;
+        window->processFailedRegistered = true;
+        const auto closeRequested = makeHandler<ICoreWebView2WindowCloseRequestedEventHandler>(
+            [target](ICoreWebView2*, IUnknown*) {
+                const auto active = target.lock();
+                if (active && active->hwnd) PostMessageW(active->hwnd, WM_CLOSE, 0, 0);
+                return S_OK;
+            }, &ICoreWebView2WindowCloseRequestedEventHandler::Invoke);
+        hr = web->add_WindowCloseRequested(closeRequested.Get(), &window->windowCloseToken);
+        if (FAILED(hr)) return hr;
+        window->windowCloseRegistered = true;
         const auto message = makeHandler<ICoreWebView2WebMessageReceivedEventHandler>(
             [target](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) {
                 const auto active = target.lock();

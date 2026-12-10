@@ -26,6 +26,7 @@ struct HostConfig {
     bool backgroundMode = false;
     bool diagMode = false;
     bool smokeTest = false;
+    std::wstring initialMarkdownFile;
     std::uint32_t quitAfterMs = 0;
 };
 
@@ -92,6 +93,14 @@ public:
     virtual void StartResize(IpcRole, std::string_view) {}
     virtual void LicenseUpdated(std::string_view) {}
     virtual void RefreshLicense(const std::wstring&, ISuiraStoreBackend&) {}
+    virtual RpcResult OpenTool(std::string_view, std::string_view, IpcRole) {
+        return RpcResult::Error("BACKEND_UNAVAILABLE", "工具窗口尚未接入");
+    }
+    virtual RpcResult RequestTool(std::string_view, std::string_view, IpcRole) {
+        return RpcResult::Error("BACKEND_UNAVAILABLE", "工具窗口尚未接入");
+    }
+    virtual bool WaitToolReady(std::string_view, std::uint32_t) { return false; }
+    virtual void NotifyMarkdownFileOpened(std::string_view, bool) {}
 };
 
 class ISuiraServicesBackend {
@@ -134,6 +143,7 @@ public:
     // window and navigation. Only native host code may supply IpcRole::Host.
     std::string Dispatch(std::string_view requestJson, IpcRole caller);
     std::string RunIpcSelfTest(bool& passed);
+    std::string RunToolLifecycleSelfTest(bool& passed);
 
 private:
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -141,6 +151,9 @@ private:
     void InstallTrayIcon();
     void ShowTrayMenu(POINT location);
     void ReadClipboard();
+    void RecoverSystemIntegrations();
+    void SyncAutoLaunch(bool enabled);
+    RpcResult OpenMarkdownFile(std::wstring_view path);
     void LoadNativeDlls();
     RpcResult Perform(HostAction action, IpcRole caller);
     RpcResult CaptureWindows() const;
@@ -165,6 +178,8 @@ private:
     std::array<HMODULE, 4> modules_{};
     std::unique_ptr<NativeUpdater> updater_;
     bool ocrPinned_ = false;
+    HMODULE wtsapiModule_ = nullptr;
+    bool sessionNotificationsActive_ = false;
 };
 
 std::string Utf8(std::wstring_view value);

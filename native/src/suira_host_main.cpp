@@ -5,6 +5,8 @@
 #include <shlobj.h>
 
 #include <fstream>
+#include <cstdio>
+#include <filesystem>
 #include <utility>
 
 namespace suira {
@@ -16,8 +18,48 @@ struct Options {
     std::wstring diagOut;
     std::wstring protocolUri;
     bool ipcSelfTest = false;
+    bool toolSelfTest = false;
     bool registerProtocolOnly = false;
 };
+
+std::wstring gCrashLogPath;
+
+LONG WINAPI NativeCrashFilter(EXCEPTION_POINTERS* info) noexcept {
+    if (gCrashLogPath.empty()) return EXCEPTION_CONTINUE_SEARCH;
+    HANDLE file = CreateFileW(gCrashLogPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return EXCEPTION_CONTINUE_SEARCH;
+    SYSTEMTIME now{};
+    GetSystemTime(&now);
+    DWORD code = info && info->ExceptionRecord ? info->ExceptionRecord->ExceptionCode : 0;
+    ULONG_PTR address = info && info->ExceptionRecord ? reinterpret_cast<ULONG_PTR>(info->ExceptionRecord->ExceptionAddress) : 0;
+    HMODULE module = nullptr;
+    ULONG_PTR base = 0;
+    if (address && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+        reinterpret_cast<LPCWSTR>(address), &module)) {
+        base = reinterpret_cast<ULONG_PTR>(module);
+    }
+    wchar_t line[512]{};
+    const int length = swprintf_s(line, L"utc=%04u-%02u-%02uT%02u:%02u:%02u.%03uZ code=0x%08lX moduleOffset=0x%llX\r\n",
+        now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, now.wMilliseconds,
+        static_cast<unsigned long>(code), static_cast<unsigned long long>(base ? address - base : address));
+    if (length > 0) {
+        DWORD written = 0;
+        WriteFile(file, line, static_cast<DWORD>(length * sizeof(wchar_t)), &written, nullptr);
+    }
+    CloseHandle(file);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+bool IsMarkdownPath(std::wstring_view path) {
+    if (path.empty()) return false;
+    const auto dot = path.find_last_of(L'.');
+    const auto slash = path.find_last_of(L"\\/");
+    if (dot == std::wstring_view::npos || (slash != std::wstring_view::npos && dot < slash)) return false;
+    const auto extension = path.substr(dot);
+    return CompareStringOrdinal(extension.data(), static_cast<int>(extension.size()), L".md", 3, TRUE) == CSTR_EQUAL ||
+        CompareStringOrdinal(extension.data(), static_cast<int>(extension.size()), L".markdown", 9, TRUE) == CSTR_EQUAL;
+}
 
 bool ParseOptions(Options& options) {
     int count = 0;
@@ -36,8 +78,11 @@ bool ParseOptions(Options& options) {
         else if (key == L"--diag" && equals == arg.npos) options.config.diagMode = true;
         else if (key == L"--smoke-test" && equals == arg.npos) options.config.smokeTest = true;
         else if (key == L"--ipc-selftest" && equals == arg.npos) options.ipcSelfTest = true;
+        else if (key == L"--ipc-tool-selftest" && equals == arg.npos) options.toolSelfTest = true;
         else if (key == L"--register-protocol" && equals == arg.npos) options.registerProtocolOnly = true;
-        else {
+        else if (equals == arg.npos && IsMarkdownPath(arg)) {
+            options.config.initialMarkdownFile = std::wstring(arg);
+        } else {
             if (equals == arg.npos || equals + 1 == arg.size()) return false;
             const auto value = arg.substr(equals + 1);
             if (key == L"--instance-id") options.instanceId = value;
@@ -53,6 +98,27 @@ bool ParseOptions(Options& options) {
                 options.config.quitAfterMs = static_cast<std::uint32_t>(delay);
             } else return false;
         }
+    }
+    return true;
+}
+
+bool SavePendingMarkdownFile(const std::wstring& userDataDir, std::wstring_view file) {
+    if (file.empty()) return false;
+    CreateDirectoryW(userDataDir.c_str(), nullptr);
+    const auto target = std::filesystem::path(userDataDir) / L"pending-open-file.txt";
+    const auto temporary = target.wstring() + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    const auto encoded = Utf8(file);
+    std::ofstream output(std::filesystem::path(temporary), std::ios::binary | std::ios::trunc);
+    if (!output) return false;
+    output.write(encoded.data(), static_cast<std::streamsize>(encoded.size()));
+    output.close();
+    if (output.fail()) {
+        DeleteFileW(temporary.c_str());
+        return false;
+    }
+    if (!MoveFileExW(temporary.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileW(temporary.c_str());
+        return false;
     }
     return true;
 }
@@ -147,7 +213,7 @@ bool WriteReport(const std::wstring& path, std::string_view report) {
 int Main(HINSTANCE instance) {
     Options options;
     if (!ParseOptions(options) || !CompleteConfig(options)) return 2;
-    if (options.ipcSelfTest) options.config.diagMode = true;
+    if (options.ipcSelfTest || options.toolSelfTest) options.config.diagMode = true;
 
     const std::wstring exePath = options.config.executableDir + L"\\suira-host.exe";
     if (options.registerProtocolOnly) {
@@ -167,6 +233,16 @@ int Main(HINSTANCE instance) {
         options.config.backgroundMode = false;
     }
 
+    if (!options.config.initialMarkdownFile.empty()) {
+        options.config.initialMarkdownFile = FullPath(options.config.initialMarkdownFile);
+        if (options.config.initialMarkdownFile.empty()) return 2;
+    }
+    const auto initialMarkdownFile = options.config.initialMarkdownFile;
+    const auto userDataDir = options.config.userDataDir;
+    const auto protocolUri = options.protocolUri;
+    gCrashLogPath = options.config.userDataDir + L"\\crash-native.log";
+    SetUnhandledExceptionFilter(NativeCrashFilter);
+
     HostBackends backends;
 #ifdef SUIRA_HOST_FULL
     backends = CreateFullHostBackends(options.config);
@@ -174,7 +250,10 @@ int Main(HINSTANCE instance) {
     HostRuntime host(std::move(options.config), std::move(backends));
     const auto started = host.Start(instance);
     if (started == HostRuntime::StartResult::AlreadyRunning) {
-        if (!options.protocolUri.empty()) {
+        if (!initialMarkdownFile.empty()) {
+            SavePendingMarkdownFile(userDataDir, initialMarkdownFile);
+        }
+        if (!protocolUri.empty() || !initialMarkdownFile.empty()) {
             if (HWND existing = FindWindowW(L"SuiraNativeTrayWindow", L"随序")) {
                 PostMessageW(existing, WM_APP + 2, 0, 0);
             }
@@ -199,6 +278,11 @@ int Main(HINSTANCE instance) {
             bool ipcPassed = false;
             report += ",\"ipcSelfTest\":" + host.RunIpcSelfTest(ipcPassed);
             passed = passed && ipcPassed;
+        }
+        if (options.toolSelfTest) {
+            bool toolPassed = false;
+            report += ",\"ipcToolSelfTest\":" + host.RunToolLifecycleSelfTest(toolPassed);
+            passed = passed && toolPassed;
         }
         report += '}';
         if (!WriteReport(options.diagOut, report)) return 1;

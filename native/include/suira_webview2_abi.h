@@ -75,6 +75,26 @@ struct ICoreWebView2WindowCloseRequestedEventHandler;
 struct ICoreWebView2WindowFeatures;
 struct ICoreWebView2ZoomFactorChangedEventHandler;
 
+enum COREWEBVIEW2_PROCESS_FAILED_KIND {
+    COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED = 0,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED = 1
+};
+
+MIDL_INTERFACE("8155a9a4-1474-4a86-8cae-151b0fa6b8ca")
+ICoreWebView2ProcessFailedEventArgs : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE get_ProcessFailedKind(COREWEBVIEW2_PROCESS_FAILED_KIND* value) = 0;
+};
+
+MIDL_INTERFACE("79E0AEA4-990B-42D9-AA1D-0FCC2E5BC7F1")
+ICoreWebView2ProcessFailedEventHandler : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2* sender, ICoreWebView2ProcessFailedEventArgs* args) = 0;
+};
+
+MIDL_INTERFACE("5c19e9e0-092f-486b-affa-ca8231913039")
+ICoreWebView2WindowCloseRequestedEventHandler : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2* sender, IUnknown* args) = 0;
+};
+
 MIDL_INTERFACE("b96d755e-0319-4e92-a296-23436f46a1fc")
 ICoreWebView2Environment : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE CreateCoreWebView2Controller(HWND parentWindow,

@@ -17,6 +17,7 @@
 #include <array>
 #include <filesystem>
 #include <memory>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -402,6 +403,128 @@ public:
         }
     }
 
+    RpcResult OpenTool(std::string_view channel, std::string_view argsJson, IpcRole) override {
+        const auto arguments = SplitJsonArray(argsJson);
+        struct ToolWindow {
+            std::string_view channel;
+            std::string_view id;
+            std::wstring_view title;
+            std::wstring_view entry;
+            IpcRole role;
+            std::string_view proFeature;
+            int width;
+            int height;
+            bool frameless = false;
+            bool alwaysOnTop = false;
+        };
+        static constexpr ToolWindow tools[] = {
+            {"recorder:open", "recorder", L"随序 · 轻量录屏", L"/src/recorder.html", IpcRole::Recorder, "stepshot-recorder", 1120, 780},
+            {"stepshot:open", "stepshot", L"随序 · StepShot 步骤捕手", L"/src/stepshot.html", IpcRole::Stepshot, "stepshot-recorder", 1040, 760},
+            {"voice:open", "voice", L"随序 · 语音输入", L"/src/voice-input.html", IpcRole::Voice, "translate-voice", 460, 250, true, true},
+            {"lan:open", "lan-share", L"随序 · 局域网扫码互传", L"/src/lan-share.html", IpcRole::LanShare, "lan-transfer", 820, 680},
+            {"notes:open", "notes", L"随序 速记", L"/src/notes.html", IpcRole::Notes, {}, 760, 680},
+            {"notes:open-latest", "notes", L"随序 速记", L"/src/notes.html", IpcRole::Notes, {}, 760, 680},
+            {"text-tools:open", "text-tools", L"随序 · 文字工具", L"/src/text-tools.html", IpcRole::Text, {}, 920, 680},
+            {"ocr-window:open", "ocr-window", L"随序 · 提取文字结果", L"/src/ocr-window.html", IpcRole::OcrWindow, {}, 980, 720},
+            {"image-editor:open", "image-editor", L"随序 · 图片编辑", L"/src/overlay.html?mode=image-editor", IpcRole::Editor, {}, 1180, 820, true},
+            {"long-preview:open", "long-preview", L"随序 · 长图预览", L"/src/long-preview.html", IpcRole::LongPreview, "long-capture", 430, 580, true, true}
+        };
+        const auto tool = std::find_if(std::begin(tools), std::end(tools), [channel](const auto& entry) {
+            return entry.channel == channel;
+        });
+        if (tool == std::end(tools)) return RpcResult::Error("IPC_UNKNOWN_CHANNEL", "无法识别该工具窗口");
+
+        EnsureHost();
+        const auto existing = webView_->window(tool->id);
+        if (!existing && !tool->proFeature.empty()) {
+            const auto gate = HandleLicenseConsumeTrial(*store_, tool->proFeature);
+            if (!gate.errorCode.empty()) return gate;
+            if (gate.json.find("\"allowed\":true") == std::string::npos) {
+                return RpcResult::Error("PRO_TRIAL_EXHAUSTED",
+                    FindJsonStringProperty(gate.json, "message", "此 Pro 功能的免费试用次数已用完"));
+            }
+            if (gate.json.find("\"trial\":true") != std::string::npos) {
+                LicenseUpdated(HandleLicenseStatus(*store_).json);
+            }
+        }
+
+        std::string readyEvent;
+        if (!arguments.empty() && (channel == "text-tools:open" || channel == "ocr-window:open" ||
+            channel == "image-editor:open" || channel == "long-preview:open")) {
+            toolData_[std::string(tool->id)] = std::string(arguments[0]);
+        }
+        if (channel == "notes:open" || channel == "notes:open-latest") {
+            std::string noteId;
+            if (channel == "notes:open" && !arguments.empty()) {
+                noteId = UnquoteJsonString(arguments[0]).value_or("");
+            } else if (host_) {
+                const auto reply = host_->Dispatch(
+                    R"({"type":"invoke","id":1,"channel":"notes:list","args":[]})", IpcRole::Host);
+                noteId = FindJsonStringProperty(reply, "id", "");
+            }
+            if (!noteId.empty()) readyEvent = ReadyEvent("notes:opened", "{\"id\":" + QuoteJson(noteId) + "}");
+        } else if ((channel == "text-tools:open" || channel == "ocr-window:open" ||
+            channel == "image-editor:open" || channel == "long-preview:open") && !arguments.empty()) {
+            const auto eventChannel = channel == "text-tools:open" ? "text-tools:input" :
+                channel == "ocr-window:open" ? "ocr-window:data" :
+                channel == "image-editor:open" ? "image-editor:changed" : "long-capture:preview";
+            readyEvent = channel == "image-editor:open"
+                ? ReadyEvent(eventChannel, "null") : ReadyEvent(eventChannel, arguments[0]);
+        }
+
+        const auto result = OpenOrFocusWindow(std::string(tool->id), std::wstring(tool->title),
+            std::wstring(tool->entry), tool->frameless, false, tool->alwaysOnTop,
+            tool->frameless ? WindowBackdrop::None : WindowBackdrop::Mica, tool->width, tool->height,
+            std::move(readyEvent));
+        if (result.errorCode.empty() && tool->role == IpcRole::Voice && existing) {
+            // A completed dictation window is destroyed when it closes, so this is only a focus path.
+        }
+        return result;
+    }
+
+    RpcResult RequestTool(std::string_view channel, std::string_view, IpcRole) override {
+        const std::string_view windowId = channel == "image-editor:data" ? "image-editor" :
+            channel == "ocr-window:data" ? "ocr-window" :
+            channel == "text-tools:initial" ? "text-tools" : std::string_view{};
+        if (windowId.empty()) return RpcResult::Error("IPC_UNKNOWN_CHANNEL", "无法识别该工具窗口操作");
+        if (const auto found = toolData_.find(windowId); found != toolData_.end()) {
+            return RpcResult::Success(found->second);
+        }
+        if (channel == "text-tools:initial") return RpcResult::Success(R"({"mode":"convert","text":""})");
+        return RpcResult::Success("null");
+    }
+
+    bool WaitToolReady(std::string_view windowId, std::uint32_t timeoutMs) override {
+        if (!webView_) return false;
+        const auto deadline = GetTickCount64() + timeoutMs;
+        do {
+            const auto current = webView_->window(windowId);
+            if (!current) return false;
+            if (current->ready) return true;
+            MSG message{};
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+            MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        } while (GetTickCount64() < deadline);
+        const auto current = webView_->window(windowId);
+        return current && current->ready;
+    }
+
+    void NotifyMarkdownFileOpened(std::string_view idJson, bool recovered) override {
+        const auto event = ReadyEvent("workspace:file-opened",
+            "{\"id\":" + std::string(idJson) + ",\"recovered\":" + (recovered ? "true" : "false") + "}");
+        if (!webView_) {
+            readyEvents_["markdown"] = event;
+            return;
+        }
+        const auto markdown = webView_->window("markdown");
+        if (!markdown || !markdown->ready || FAILED(webView_->postMessageJson("markdown", event))) {
+            readyEvents_["markdown"] = event;
+        }
+    }
+
     void StartResize(IpcRole caller, std::string_view edge) override {
         if (webView_) webView_->startWindowResize(WindowIdForRole(caller), edge);
     }
@@ -494,9 +617,17 @@ private:
                 if (actionId == "capture") Perform(HostAction::Capture, IpcRole::Host);
                 else if (actionId == "clipboard") Perform(HostAction::Clipboard, IpcRole::Host);
                 else if (actionId == "island") ToggleNativeIsland();
-                else if (actionId == "markdown" || actionId == "calendar" || actionId == "shelf") {
-                    Perform(HostAction::Show, IpcRole::Host);
-                } else {
+                else if (actionId == "calendar") Perform(HostAction::OpenCalendar, IpcRole::Host);
+                else if (actionId == "markdown") Perform(HostAction::OpenMarkdown, IpcRole::Host);
+                else if (actionId == "note") LaunchTool("notes:open-latest");
+                else if (actionId == "voice") LaunchTool("voice:open");
+                else if (actionId == "translate") LaunchTool("text-tools:open", R"([{"mode":"translate","text":""}])");
+                else if (actionId == "edit-image") LaunchTool("image-editor:open", "[{}]");
+                else if (actionId == "recorder") LaunchTool("recorder:open");
+                else if (actionId == "stepshot") LaunchTool("stepshot:open");
+                else if (actionId == "lan") LaunchTool("lan:open");
+                else if (actionId == "shelf") LaunchTool("workspace:open");
+                else {
                     ShowNativeToast(L"动作已触发", WidenUtf8(actionId), suira::surfaces::ToastType::info);
                 }
             };
@@ -637,6 +768,15 @@ private:
         if (windowId == "clipboard") return IpcRole::Clipboard;
         if (windowId == "calendar") return IpcRole::Calendar;
         if (windowId == "markdown") return IpcRole::Markdown;
+        if (windowId == "recorder") return IpcRole::Recorder;
+        if (windowId == "stepshot") return IpcRole::Stepshot;
+        if (windowId == "voice") return IpcRole::Voice;
+        if (windowId == "lan-share") return IpcRole::LanShare;
+        if (windowId == "notes") return IpcRole::Notes;
+        if (windowId == "text-tools") return IpcRole::Text;
+        if (windowId == "ocr-window") return IpcRole::OcrWindow;
+        if (windowId == "image-editor") return IpcRole::Editor;
+        if (windowId == "long-preview") return IpcRole::LongPreview;
         return IpcRole::Untrusted;
     }
 
@@ -646,6 +786,15 @@ private:
         case IpcRole::Clipboard: return "clipboard";
         case IpcRole::Calendar: return "calendar";
         case IpcRole::Markdown: return "markdown";
+        case IpcRole::Recorder: return "recorder";
+        case IpcRole::Stepshot: return "stepshot";
+        case IpcRole::Voice: return "voice";
+        case IpcRole::LanShare: return "lan-share";
+        case IpcRole::Notes: return "notes";
+        case IpcRole::Text: return "text-tools";
+        case IpcRole::OcrWindow: return "ocr-window";
+        case IpcRole::Editor: return "image-editor";
+        case IpcRole::LongPreview: return "long-preview";
         default: return "main";
         }
     }
@@ -661,6 +810,16 @@ private:
             const auto reply = host_->Dispatch(jsonUtf8, RoleForWindow(windowId));
             if (!reply.empty()) webView_->postMessageJson(windowId, reply);
         };
+        options.onReady = [this](std::string_view windowId) {
+            const auto found = readyEvents_.find(windowId);
+            if (found == readyEvents_.end() || !webView_) return;
+            webView_->postMessageJson(windowId, found->second);
+            readyEvents_.erase(found);
+        };
+        options.onClosed = [this](std::string_view windowId) {
+            readyEvents_.erase(std::string(windowId));
+            toolData_.erase(std::string(windowId));
+        };
         options.onError = [](std::string_view, HRESULT) {
             OutputDebugStringW(L"Suira host: WebView2 window error\n");
         };
@@ -668,11 +827,16 @@ private:
     }
 
     RpcResult OpenOrFocusWindow(std::string id, std::wstring title, std::wstring entryPath,
-        bool frameless, bool customTitlebar, bool alwaysOnTop, WindowBackdrop backdrop, int width, int height) {
+        bool frameless, bool customTitlebar, bool alwaysOnTop, WindowBackdrop backdrop, int width, int height,
+        std::string readyEvent = {}) {
         EnsureHost();
         if (const auto existing = webView_->window(id)) {
             ShowWindow(existing->hwnd, IsIconic(existing->hwnd) ? SW_RESTORE : SW_SHOW);
             SetForegroundWindow(existing->hwnd);
+            if (!readyEvent.empty()) {
+                if (existing->ready) webView_->postMessageJson(id, readyEvent);
+                else readyEvents_[id] = std::move(readyEvent);
+            }
             return RpcResult::Success("{\"ok\":true,\"reused\":true}");
         }
         WindowSpec spec;
@@ -691,9 +855,26 @@ private:
         const int left = std::max(0, (screenW - width) / 2);
         const int top = std::max(0, (screenH - height) / 2);
         spec.bounds = RECT{left, top, left + width, top + height};
+        if (!readyEvent.empty()) readyEvents_[spec.id] = std::move(readyEvent);
         const HRESULT hr = webView_->openWindow(spec);
-        if (FAILED(hr)) return RpcResult::Error("WEBVIEW2_OPEN_FAILED", "无法打开窗口");
+        if (FAILED(hr)) {
+            readyEvents_.erase(spec.id);
+            return RpcResult::Error("WEBVIEW2_OPEN_FAILED", "无法打开窗口");
+        }
         return RpcResult::Success("{\"ok\":true,\"reused\":false}");
+    }
+
+    static std::string ReadyEvent(std::string_view channel, std::string_view payload) {
+        return "{\"type\":\"event\",\"channel\":" + QuoteJson(channel) + ",\"args\":[" +
+            std::string(payload) + "]}";
+    }
+
+    void LaunchTool(std::string_view channel, std::string_view args = "[]") {
+        const auto result = OpenTool(channel, args, IpcRole::Host);
+        if (!result.errorCode.empty()) {
+            ShowNativeToast(L"工具暂时无法打开", WidenUtf8(result.errorMessage),
+                suira::surfaces::ToastType::error);
+        }
     }
 
     RpcResult ControlWindow(std::string_view id, HostAction action) {
@@ -725,6 +906,8 @@ private:
     std::unique_ptr<suira::clipboardbar::NativeClipboardBarWindow> clipboardWindow_;
     std::unique_ptr<suira::overlay::OverlayEngine> overlayEngine_;
     std::unique_ptr<suira::overlay::NativeOverlayWindow> overlayWindow_;
+    std::map<std::string, std::string, std::less<>> readyEvents_;
+    std::map<std::string, std::string, std::less<>> toolData_;
     bool comOwned_ = false;
 };
 
