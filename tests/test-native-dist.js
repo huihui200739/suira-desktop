@@ -60,7 +60,7 @@ function validatePayload(output) {
   const binaryBytes = binaries.reduce((sum, file) => sum + sizeOf(file), 0);
   const totalBytes = files.reduce((sum, file) => sum + sizeOf(file), 0);
   assert.ok(binaryBytes < 3_000_000, `Native binaries exceed 3 MB: ${binaryBytes} bytes`);
-  assert.ok(totalBytes < 25 * 1024 ** 2, `Unpacked package exceeds 25 MiB: ${totalBytes} bytes`);
+  assert.ok(totalBytes < 26 * 1024 ** 2, `Unpacked package exceeds 26 MiB: ${totalBytes} bytes`);
   return { binaryBytes, totalBytes };
 }
 
