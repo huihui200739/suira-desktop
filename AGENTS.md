@@ -1,6 +1,6 @@
 # 架构硬约束（详见 `ARCHITECTURE.md`）
 
-- 固定路线：**WebView2（主界面与按需重工具，关窗即释）+ Direct2D（高频即时表面：overlay / pin / island / toast / QuickPanel / ClipboardBar）+ C++ 原生宿主 `suira-host` + 按需独立短命重型 Worker + SQLite 单一数据源**。
+- 固定路线：**WebView2（主界面、按需重工具与 QuickPanel / ClipboardBar，弹窗共用环境、控制器独立，隐藏 20 秒后销毁）+ Direct2D（高频即时表面：overlay / pin / island / toast）+ C++ 原生宿主 `suira-host` + 按需独立短命重型 Worker + SQLite 单一数据源**。
 - 禁止提议改用 C# + WinUI 3 重写；Electron 处于过渡冻结期，**禁止往 Electron 新增功能**（**2026-12-09 PAYATHON 2026 唯一批准例外**：仓库所有者已明确允许为现役 Electron 正式版接入与 `suira-host` 共享同一 SQLite 凭证的「随序 Pro 许可证激活、悬浮面板右下角未激活胶囊、`suira://` 唤起与 Pro 进阶功能免费试用 3 次门禁」闭环，其余功能仍严格冻结），正式切换验收达标前也不得删坏现有 Electron 正式功能，达标后整块删除。
 - 必须完整保留 `assets/fonts/MiSansVF.ttf` 与 `assets/fonts/MiSans-LICENSE.pdf`，不得裁剪或改写。
 - 三条红线：一个功能只有一个主人；只用一套统一 IPC；重型推理/编码任务（如 PP-OCRv4、语音、视频编码）必须独立子进程且用完即退，绝不常驻 `suira-host`。

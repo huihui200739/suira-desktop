@@ -7,7 +7,7 @@
 
 ## 一、一句话路线
 
-**WebView2 主界面与按需重工具 + Direct2D 高频即时小窗口 + C++ 原生宿主（`suira-host`）+ 按需短命重型 Worker + SQLite 单一数据源。**
+**WebView2 主界面、按需重工具与弹窗 + Direct2D 高频即时小窗口 + C++ 原生宿主（`suira-host`）+ 按需短命重型 Worker + SQLite 单一数据源。**
 
 - **不学 Mole 用 C# + WinUI 3 全部重写**（避免丢弃现有已打磨的主界面，也避免额外引入 ~200 MB 自包含 .NET/WinUI 运行库与 ~130+ MB 常驻内存）。
 - **不再往 Electron 里堆新功能**（Electron 仅作为当前正式版的过渡壳，过渡期冻结新特性，原生替代验收达标后整块删除）。
@@ -18,8 +18,8 @@
 
 | 层级 | 负责什么 | 明确不负责什么 |
 |---|---|---|
-| **WebView2 主界面与按需重工具**（HTML/CSS/JS） | 主窗口（任务匣、内容库、日历、Markdown、设置），以及**低频、交互复杂的工具窗口**（录屏、步骤捕手、语音输入、扫码互传、独立图片编辑器、长截图预览）。**打开时创建，关闭即销毁释放浏览器进程。** | 不常驻后台；不直接碰 Windows 系统 API；不再把高频即时浮层塞回网页重做。 |
-| **Direct2D 原生即时表面**（C++20 + D2D/DComp/DWrite） | **高频、要求几毫秒秒弹、结构规整**的即时小窗口：截图框选与基础标注 `overlay`、轻量钉图 `pin`、浮引岛 `island`、轻提示 `toast`、38 键 `QuickPanel`、虚拟化 `ClipboardBar`。 | 不硬拿 C++ 手搓复杂图文编辑器、录屏台、扫码页面等重界面，避免开发成本失控和颜值退化。 |
+| **WebView2 主界面、按需重工具与弹窗**（HTML/CSS/JS） | 主窗口（任务匣、内容库、日历、Markdown、设置），以及**低频、交互复杂的工具窗口**（录屏、步骤捕手、语音输入、扫码互传、独立图片编辑器、长截图预览）。QuickPanel 与 ClipboardBar 按需创建，各自拥有窗口和控制器，共用宿主的 `ICoreWebView2Environment`。隐藏 20 秒后销毁控制器，最后一个 WebView2 窗口关闭后释放环境，后台待机只保留 `suira-host`。 | 不常驻后台；不直接碰 Windows 系统 API；即时截图、钉图、浮引岛与提示由 Direct2D 绘制。 |
+| **Direct2D 原生即时表面**（C++20 + D2D/DComp/DWrite） | **高频、要求几毫秒秒弹、结构规整**的即时小窗口：截图框选与基础标注 `overlay`、轻量钉图 `pin`、浮引岛 `island`、轻提示 `toast`。 | 不硬拿 C++ 手搓复杂图文编辑器、录屏台、扫码页面等重界面，避免开发成本失控和颜值退化。 |
 | **原生宿主 `suira-host.exe`**（C++20 单进程） | 系统托盘、单实例互斥、全局快捷键、窗口生命周期、原生剪贴板监听、截图调度、统一 IPC 路由、轻量系统调用（应用索引、图标提取、本地文件安全读写、轻量 Windows WinRT OCR）。 | 不维护第二份界面业务状态；不常驻加载重型推理模型或视频编码器。 |
 | **原生模块与按需重型 Worker** | 轻量 DLL（`suira_input`、`suira_capture`、`suira_stitch`、`suira_winocr`）供宿主直接调用；**重型任务（离线飞桨 PP-OCRv4/ONNX、语音识别、视频/GIF 编码）必须放独立子进程，任务完成即退出释放内存**，崩溃不拖垮 `suira-host`。 | 不常驻后台占内存；不绕过宿主私自写数据库。 |
 | **SQLite（WAL + AES-256-GCM 敏感字段加密）** | 任务、内容库、设置、日历/笔记元数据、历史记录的**唯一数据源**。 | 禁止 JSON 文件、Electron 内存、WebView2 内存各自维护一份互相同步的“副本真相”。 |
@@ -91,7 +91,7 @@
 
 - **正式版**：Electron `v0.2.77`（12-08）与瘦身版 Electron `v0.2.78`（12-09，后台由 9 进程压至 3 进程、移除 3 个常驻 C# 助手与闲置隐藏渲染进程）已发布。
 - **主干最新提交**：`fb2b1cc`（修复纯原生 WebView2 重复标题栏并补通主窗口 IPC）、`42b9227`（优化截图预览并支持原位恢复标注）均在 `main`，尚未进入正式安装包。
-- **原生底座进展**：4 个原生 C++20 DLL、统一 `suira-host.exe`、加密 SQLite WAL 双向互通、按需 Edge WebView2 宿主、Direct2D 五大即时表面、绿色原生打包脚本均已在仓库内跑通自检。
+- **原生底座进展**：4 个原生 C++20 DLL、统一 `suira-host.exe`、加密 SQLite WAL 双向互通、按需 Edge WebView2 宿主、Direct2D 四类即时表面、绿色原生打包脚本均已在仓库内跑通自检。
 
 ---
 
@@ -99,7 +99,7 @@
 
 ```text
 改 SUIRA 前必须遵守仓库根目录 ARCHITECTURE.md：
-1. 架构路线：WebView2（主界面 + 录屏/步骤捕手/语音/扫码/独立编辑器等按需重工具，关窗即释）+ Direct2D（overlay/pin/island/toast/QuickPanel/ClipboardBar 高频即时表面）+ C++ suira-host（托盘/快捷键/窗口/剪贴板/截图调度/统一 IPC）+ 按需独立重型 Worker（PP-OCRv4/语音/视频编码，用完即退）+ SQLite 唯一数据源。
+1. 架构路线：WebView2（主界面 + 录屏/步骤捕手/语音/扫码/独立编辑器等按需重工具 + QuickPanel / ClipboardBar 按需弹窗，共用环境、控制器独立，隐藏 20 秒销毁）+ Direct2D（overlay/pin/island/toast 高频即时表面）+ C++ suira-host（托盘/快捷键/窗口/剪贴板/截图调度/统一 IPC）+ 按需独立重型 Worker（PP-OCRv4/语音/视频编码，用完即退）+ SQLite 唯一数据源。
 2. 禁止提议用 C# + WinUI 3 重写；Electron 处于过渡冻结期，禁止往 Electron 加新功能，未达正式替换门槛前也不要删坏 Electron 现有正式功能。
 3. 保留完整的 MiSansVF.ttf 与 MiSans-LICENSE.pdf，不裁剪不改写。
 4. 动手前先回答四问：属于哪一层、数据存哪谁是唯一数据源、走什么统一 IPC、旧代码如何冻结或删除。
