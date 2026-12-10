@@ -150,7 +150,7 @@
       <button id="hotkey-status-chip" class="hotkey-status-chip" type="button" hidden></button>
       <button id="next-event-chip" class="next-event-chip" type="button" hidden></button>
       <div id="key-drag-status" class="key-drag-status" hidden role="status"></div>
-      <button id="quick-license-btn" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden>未激活</button>
+      <button id="quick-license-btn" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden>未激活 · 免费版</button>
     </footer>
 
     <!-- 贴合键位的分类菜单：右键任意键或点击空键进入 -->
@@ -271,24 +271,33 @@
   <div id="license-backdrop" class="license-backdrop" hidden>
     <div class="license-sheet" role="dialog" aria-modal="true" aria-labelledby="license-dialog-title">
       <div class="license-head">
-        <h2 id="license-dialog-title">许可证</h2>
+        <div><span class="license-eyebrow">本机权益</span><h2 id="license-dialog-title">许可证</h2></div>
         <button id="license-close" class="license-close" type="button" aria-label="关闭许可证窗口">×</button>
       </div>
       <p id="license-reason" class="license-reason" hidden></p>
       <div id="license-form-box" class="license-form-box">
         <input id="license-key-input" class="license-input" type="text" autocomplete="off" spellcheck="false" placeholder="粘贴购买后的许可证密钥（SUIRA-XXXX-...）" aria-label="许可证密钥">
         <button id="license-submit-btn" class="license-submit" type="button">激活</button>
+        <details id="license-free-benefits" class="license-benefits" open>
+          <summary>免费与 Pro 权益一览</summary>
+          <p class="license-core-benefits">基础截图、贴图、38 键面板、加密剪贴板、离线识字永久免费。</p>
+          <div id="license-trials-list" class="license-trials" aria-label="随序 Pro 免费试用次数"></div>
+        </details>
       </div>
       <div id="license-active-box" class="license-active-box" hidden>
-        <strong>✓ 随序 Pro 已激活</strong>
-        <code id="license-active-key"></code>
-        <small id="license-active-seats"></small>
+        <div class="license-active-heading">
+          <span class="license-shield" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 19 7v5.1c0 4.2-2.7 7.4-7 8.6-4.3-1.2-7-4.4-7-8.6V7z"/><path d="m8.8 12.1 2.2 2.2 4.3-4.4"/></svg></span>
+          <span><strong>随序 Pro · 永久买断已生效</strong><small>本机离线也可继续使用全部进阶能力</small></span>
+        </div>
+        <div class="license-key-row"><code id="license-active-key"></code><button id="license-copy-btn" class="license-copy-btn" type="button">复制密钥</button></div>
+        <div class="license-seats-row"><small id="license-active-seats"></small><span class="license-seat-track" aria-hidden="true"><span id="license-seat-fill"></span></span></div>
+        <p id="license-pro-boundary" class="license-pro-boundary">全部 7 组进阶能力永久无限解锁</p>
+        <div class="license-active-actions"><button id="license-verify-btn" class="license-verify-btn" type="button">核验权益</button><button id="license-deactivate-btn" class="license-danger-link" type="button" hidden>解绑本机</button></div>
       </div>
       <p id="license-status-msg" class="license-status" role="status" hidden></p>
       <div class="license-foot">
         <span id="license-foot-seats">一份授权可用于 2 台电脑</span>
         <button id="license-buy-btn" class="license-buy-link" type="button">购买随序 Pro</button>
-        <button id="license-deactivate-btn" class="license-danger-link" type="button" hidden>解绑本机</button>
       </div>
     </div>
   </div>

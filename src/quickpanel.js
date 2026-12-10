@@ -40,6 +40,10 @@ const GLYPHS = {
   'lan-share': '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 17.5h6.5m-2.5-2.5 2.5 2.5-2.5 2.5"/></svg>'
 };
 
+const PRO_TOOL_IDS = new Set([
+  'long-capture', 'stepshot', 'lan-share', 'translate', 'voice', 'recorder'
+]);
+
 // 自定义绑定（应用/文件夹/网页/文件）的键帽图标
 const BINDING_GLYPHS = {
   app: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>',
@@ -976,10 +980,11 @@ async function openApp(filePath) {
 /* ---------- 工具箱 ---------- */
 
 function renderTools() {
+  const isPro = document.documentElement.dataset.licensePlan === 'pro';
   $('#tool-grid').innerHTML = state.tools.map((tool) => `
     <button class="tool-item ${tool.implemented ? '' : 'is-todo'}" type="button" data-id="${escapeHtml(tool.id)}" ${tool.implemented ? '' : 'aria-disabled="true"'}>
       <span class="tool-mark" data-tool="${escapeHtml(tool.id)}">${window.SuiraToolArt?.render(tool.id)||GLYPHS[tool.id]||BINDING_GLYPHS.app}</span>
-      <span class="tool-copy"><b>${escapeHtml(tool.label)}</b><small>${escapeHtml(tool.implemented ? tool.hint : '尚未实现')}</small></span>
+      <span class="tool-copy"><b>${escapeHtml(tool.label)}${PRO_TOOL_IDS.has(tool.id) && !isPro ? '<span class="tool-pro-badge" aria-label="随序 Pro">Pro</span>' : ''}</b><small>${escapeHtml(tool.implemented ? tool.hint : '尚未实现')}</small></span>
     </button>
   `).join('');
   $$('.tool-item').forEach((button) => {
@@ -1000,6 +1005,10 @@ function renderTools() {
     });
   });
 }
+
+window.addEventListener('suira:license-updated', () => {
+  if (state.mode === 'toolbox') renderTools();
+});
 
 /* ---------- 搜索 ---------- */
 

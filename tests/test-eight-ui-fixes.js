@@ -189,6 +189,12 @@ const QUICKPANEL_MOCK = `
   window.__handlers = handlers;
   window.__openedApps = [];
   window.__licenseCalls = [];
+  window.__deactivateCalls = 0;
+  window.__copiedLicenses = [];
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async value => { window.__copiedLicenses.push(value); } }
+  });
   const apps = [
     { name: 'LiveCaptions', filePath: 'C:\\\\Start\\\\Accessibility\\\\LiveCaptions.lnk', launchCount: 0, lastUsed: 0 },
     { name: 'VoiceAccess', filePath: 'C:\\\\Start\\\\Accessibility\\\\VoiceAccess.lnk', launchCount: 0, lastUsed: 0 },
@@ -210,12 +216,22 @@ const QUICKPANEL_MOCK = `
   const settingsState = { theme: 'light', themePreset: 'mist', accentSource: 'preset', panelMaterial: 'soft', panelCompact: false, panelGuideSeen: false, globalShortcutsEnabled: false, altHoldPeek: true };
   window.suira = {
     license: {
-      status: async () => ({ activated: false }),
+      status: async () => ({ activated: false, trials: Object.fromEntries([
+        ['long-capture', { label: '长截图', used: 0, remaining: 3 }],
+        ['stepshot-recorder', { label: '步骤图与轻量录屏', used: 1, remaining: 2 }],
+        ['lan-transfer', { label: '局域网快传', used: 3, remaining: 0 }],
+        ['context-capsule', { label: '工作现场胶囊', used: 0, remaining: 3 }],
+        ['keymap-pro', { label: '键位海报名片与键位包', used: 0, remaining: 3 }],
+        ['translate-voice', { label: '截图翻译与语音输入', used: 2, remaining: 1 }],
+        ['snippets-snap', { label: '快捷短语与窗口排布', used: 0, remaining: 3 }]
+      ]) }),
       onUpdated: on('license:updated'),
       activate: async key => {
         window.__licenseCalls.push(key);
-        return { activated: true, plan: 'pro', maskedKey: 'SUIRA-TEST••••FLOW', activeDevices: 1, maxDevices: 2 };
-      }
+        return { activated: true, plan: 'pro', licenseKey: 'SUIRA-TEST-KEY', maskedKey: 'SUIRA-TEST••••FLOW', activeDevices: 1, maxDevices: 2 };
+      },
+      verify: async () => ({ activated: true, plan: 'pro', licenseKey: 'SUIRA-TEST-KEY', maskedKey: 'SUIRA-TEST••••FLOW', activeDevices: 1, maxDevices: 2, message: '许可证权益已核验' }),
+      deactivate: async () => { window.__deactivateCalls += 1; return { ok: true, deactivated: true }; }
     },
     quick: {
       hide: async () => ({ ok: true }),
@@ -282,7 +298,15 @@ const INDEX_MOCK = `
     app: { version: async () => '0.2.68', info: async () => ({ version: '0.2.68', platform: 'win32' }), openDataDir: noop, exportDiag: noop, onToast: on, onNavigate: on },
     ocr: { onProgress: on },
     license: {
-      status: async () => ({ activated: false }),
+      status: async () => ({ activated: false, trials: Object.fromEntries([
+        ['long-capture', { label: '长截图', used: 0, remaining: 3 }],
+        ['stepshot-recorder', { label: '步骤图与轻量录屏', used: 1, remaining: 2 }],
+        ['lan-transfer', { label: '局域网快传', used: 3, remaining: 0 }],
+        ['context-capsule', { label: '工作现场胶囊', used: 0, remaining: 3 }],
+        ['keymap-pro', { label: '键位海报名片与键位包', used: 0, remaining: 3 }],
+        ['translate-voice', { label: '截图翻译与语音输入', used: 2, remaining: 1 }],
+        ['snippets-snap', { label: '快捷短语与窗口排布', used: 0, remaining: 3 }]
+      ]) }),
       onUpdated: callback => { window.__updateIndexLicense = callback; }
     },
     settings: {
@@ -713,8 +737,19 @@ const { openPageSession } = require('../tools/cdp-browser');
         return { text: badge.textContent, aligned: Math.abs(left.top - right.top) < 1,
           symmetrical: Math.abs(left.left - (innerWidth - right.right)) < 2, bottom: innerHeight - right.bottom };
       })()`);
-      assert.equal(layout.text, '未激活');
+      assert.equal(layout.text, '未激活 · 免费版');
       assert.ok(layout.aligned && layout.symmetrical && layout.bottom < 30, JSON.stringify(layout));
+      const freeSummary = await client.evaluate(`(() => ({
+        rows: document.querySelectorAll('#license-trials-list .license-trial-row').length,
+        exhausted: [...document.querySelectorAll('#license-trials-list .license-trial-row')].some(row => row.textContent.includes('已用完')),
+        core: document.querySelector('.license-core-benefits')?.textContent || ''
+      }))()`);
+      assert.equal(freeSummary.rows, 7);
+      assert.equal(freeSummary.exhausted, true);
+      assert.ok(freeSummary.core.includes('基础截图') && freeSummary.core.includes('离线识字永久免费'));
+      await client.evaluate('document.getElementById("toolbox").click(); true');
+      await wait(120);
+      assert.equal(await client.evaluate('document.querySelectorAll("#tool-grid .tool-pro-badge").length'), 6);
       for (const scheme of ['dark', 'light']) {
         await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
         await client.evaluate('document.getElementById("quick-license-btn").click(); true');
@@ -730,13 +765,39 @@ const { openPageSession } = require('../tools/cdp-browser');
       await until(() => client.evaluate('document.getElementById("quick-license-btn").textContent === "Pro 已激活"'), 2000, 'license activated');
       assert.deepEqual(await client.evaluate('window.__licenseCalls'), ['SUIRA-TEST-FLOW']);
       assert.equal(await client.evaluate('document.getElementById("license-active-box").hidden'), false);
+      await client.evaluate('document.getElementById("license-copy-btn").click(); document.getElementById("license-verify-btn").click(); true');
+      await until(() => client.evaluate('window.__copiedLicenses.length === 1'), 2000, 'license copied');
+      assert.deepEqual(await client.evaluate('window.__copiedLicenses'), ['SUIRA-TEST-KEY']);
+      assert.equal(await client.evaluate('document.getElementById("license-active-seats").textContent'), '已激活 1 / 2 台电脑');
+      assert.equal(await client.evaluate('document.getElementById("license-seat-fill").style.width'), '50%');
+      assert.equal(await client.evaluate('document.getElementById("license-pro-boundary").textContent'), '全部 7 组进阶能力永久无限解锁');
+      assert.equal(await client.evaluate('document.querySelectorAll("#tool-grid .tool-pro-badge").length'), 0);
+      await client.evaluate('document.getElementById("license-deactivate-btn").click(); true');
+      assert.equal(await client.evaluate('document.getElementById("license-deactivate-btn").textContent'), '再次点击确认解绑本机');
+      assert.equal(await client.evaluate('window.__deactivateCalls'), 0);
+      await client.evaluate('document.getElementById("license-deactivate-btn").click(); true');
+      assert.equal(await client.evaluate('window.__deactivateCalls'), 0);
+      await wait(4100);
+      assert.equal(await client.evaluate('document.getElementById("license-deactivate-btn").textContent'), '解绑本机');
+      assert.equal(await client.evaluate('window.__deactivateCalls'), 0);
+      await client.evaluate('document.getElementById("license-deactivate-btn").click(); true');
+      assert.equal(await client.evaluate('window.__deactivateCalls'), 0);
+      await wait(700);
+      await client.evaluate('document.getElementById("license-deactivate-btn").click(); true');
+      await until(() => client.evaluate('window.__deactivateCalls === 1'), 2000, 'safe unbind');
       await client.evaluate('window.__handlers["license:updated"][0]({ activated: false, plan: "free" }); true');
-      assert.equal(await client.evaluate('document.getElementById("quick-license-btn").textContent'), '未激活');
+      assert.equal(await client.evaluate('document.getElementById("quick-license-btn").textContent'), '未激活 · 免费版');
     });
 
     await test('工作台侧栏展开与收起时，许可证入口完整显示且可以打开', async () => {
       await loadPage('index.html', 760, 640);
       await until(() => client.evaluate('!document.getElementById("side-license-btn").hidden'), 4000, 'sidebar license');
+      await client.evaluate(`document.querySelector('[data-page="settings"]').click(); true`);
+      await until(() => client.evaluate('document.getElementById("page-settings").classList.contains("is-active")'), 3000, 'license settings page');
+      assert.equal(await client.evaluate('document.querySelectorAll("#setting-license-trials .license-trial-row").length'), 7);
+      assert.equal(await client.evaluate('document.getElementById("setting-license-boundary").textContent'), '基础截图、贴图、38 键面板、加密剪贴板、离线识字永久免费。');
+      await client.evaluate(`document.querySelector('[data-page="shelf"]').click(); true`);
+      await until(() => client.evaluate('document.getElementById("page-shelf").classList.contains("is-active")'), 3000, 'shelf page');
       const getLayout = () => {
         const sidebar = document.getElementById('workbench-sidebar');
         const button = document.getElementById('side-license-btn');
@@ -770,7 +831,7 @@ const { openPageSession } = require('../tools/cdp-browser');
               const layout = await client.evaluate('(' + getLayout + ')()');
               const context = JSON.stringify({ theme, collapsed, activated, ...layout });
               assert.equal(layout.labelVisible, !collapsed, context);
-              assert.equal(layout.status, activated ? 'Pro' : '免费版', context);
+              assert.equal(layout.status, activated ? 'Pro' : '免费', context);
               assert.ok(layout.statusFits && layout.insideRail && !layout.overflow, context);
               if (collapsed) assert.ok(layout.pillCentered, context);
             }

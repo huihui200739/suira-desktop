@@ -166,6 +166,7 @@
   expose('suira', {
     license: {
       status: () => invoke('license:status'),
+      verify: () => invoke('license:status', { verify: true }),
       consumeTrial: featureId => invoke('license:consume-trial', featureId),
       activate: licenseKey => invoke('license:activate', licenseKey),
       deactivate: () => invoke('license:deactivate'),

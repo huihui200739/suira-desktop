@@ -4022,11 +4022,11 @@ function registerIpc() {
     licenseMutation = update;
     return update;
   };
-  windowIpc.handle('license:status', event => {
+  windowIpc.handle('license:status', (event, options = {}) => {
     const pending = windowIpc.roleOf(event.sender) === 'main' ? pendingLicenseKey : '';
-    const status = licenseService.getStatus(getLicenseStore(), pending);
+    const store = getLicenseStore();
     if (pending) pendingLicenseKey = '';
-    return status;
+    return options?.verify === true ? licenseService.verify(store) : licenseService.getStatus(store, pending);
   });
   windowIpc.handle('license:activate', (_event, key) => changeLicense(store => licenseService.activate(store, key)));
   windowIpc.handle('license:deactivate', () => changeLicense(licenseService.deactivate));

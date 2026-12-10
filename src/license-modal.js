@@ -4,6 +4,16 @@
   const api = window.suira?.license || window.suiraLicense;
   if (!api) return;
 
+  const PRO_GROUPS = Object.freeze([
+    ['long-capture', '长截图'],
+    ['stepshot-recorder', '步骤图与轻量录屏'],
+    ['lan-transfer', '局域网快传'],
+    ['context-capsule', '工作现场胶囊'],
+    ['keymap-pro', '键位海报名片与键位包'],
+    ['translate-voice', '截图翻译与语音输入'],
+    ['snippets-snap', '快捷短语与窗口排布']
+  ]);
+
   let state = {
     activated: false,
     plan: 'free',
@@ -11,7 +21,8 @@
     licenseKey: '',
     maxDevices: 2,
     activeDevices: 0,
-    deviceName: ''
+    deviceName: '',
+    trials: {}
   };
 
   const navBtn = document.getElementById('side-license-btn');
@@ -20,6 +31,8 @@
   const settingCard = document.getElementById('setting-license-card');
   const settingMeta = document.getElementById('setting-license-meta');
   const settingKey = document.getElementById('setting-license-key');
+  const settingBoundary = document.getElementById('setting-license-boundary');
+  const settingTrials = document.getElementById('setting-license-trials');
   const settingOpenBtn = document.getElementById('setting-license-open');
   const settingBuyBtn = document.getElementById('setting-license-buy');
 
@@ -30,6 +43,12 @@
   const activeBox = document.getElementById('license-active-box');
   const activeKeyEl = document.getElementById('license-active-key');
   const activeSeatsEl = document.getElementById('license-active-seats');
+  const seatFillEl = document.getElementById('license-seat-fill');
+  const copyBtn = document.getElementById('license-copy-btn');
+  const verifyBtn = document.getElementById('license-verify-btn');
+  const freeBenefits = document.getElementById('license-free-benefits');
+  const trialsList = document.getElementById('license-trials-list');
+  const proBoundary = document.getElementById('license-pro-boundary');
   const inputEl = document.getElementById('license-key-input');
   const submitBtn = document.getElementById('license-submit-btn');
   const statusEl = document.getElementById('license-status-msg');
@@ -45,6 +64,37 @@
   let returnFocus;
   let pendingActivation = '';
   let version = 0;
+  let deactivateTimer = 0;
+  let deactivateConfirmAt = 0;
+
+  function trialEntries() {
+    return PRO_GROUPS.map(([id, label]) => {
+      const value = state.trials?.[id] || {};
+      const used = Number.isInteger(value.used) ? value.used : 0;
+      const remaining = Number.isInteger(value.remaining) ? value.remaining : 3;
+      return { label: value.label || label, remaining };
+    });
+  }
+
+  function renderTrials(target, isPro) {
+    if (!target) return;
+    if (isPro) {
+      target.innerHTML = '<p class="license-trials-unlocked">全部 7 组进阶能力永久无限解锁</p>';
+      return;
+    }
+    target.innerHTML = trialEntries().map(({ label, remaining }) => `
+      <div class="license-trial-row"><span>${label}</span><b>${remaining ? `剩余 ${remaining}/3 次` : '已用完'}</b></div>
+    `).join('');
+  }
+
+  function resetDeactivateConfirm() {
+    clearTimeout(deactivateTimer);
+    deactivateTimer = 0;
+    deactivateConfirmAt = 0;
+    if (!deactivateBtn) return;
+    deactivateBtn.dataset.confirming = 'false';
+    deactivateBtn.textContent = '解绑本机';
+  }
 
   function setStatus(message, tone) {
     if (!statusEl) return;
@@ -62,17 +112,20 @@
 
   function render() {
     const isPro = Boolean(state.activated);
+    document.documentElement.dataset.licensePlan = isPro ? 'pro' : 'free';
     if (navBtn) navBtn.classList.toggle('is-pro', isPro);
-    if (navPill) navPill.textContent = isPro ? 'Pro' : '免费版';
+    if (navBtn) navBtn.dataset.hint = isPro ? '许可证 · Pro 已激活' : '许可证 · 免费版';
+    if (navPill) navPill.textContent = isPro ? 'Pro' : '免费';
     if (quickBtn) {
       quickBtn.classList.toggle('is-pro', isPro);
-      quickBtn.textContent = isPro ? 'Pro 已激活' : '未激活';
+      quickBtn.textContent = isPro ? 'Pro 已激活' : '未激活 · 免费版';
+      quickBtn.dataset.hint = isPro ? '随序 Pro 已激活' : '未激活 · 免费版';
     }
 
     if (settingMeta) {
       settingMeta.textContent = isPro
-        ? `已激活随序 Pro（一份授权可用于 ${state.maxDevices || 2} 台电脑）`
-        : '当前为免费版，核心功能永久免费；输入买断许可证密钥即可解锁全部 Pro 功能。';
+        ? `随序 Pro 已激活，可用于 ${state.maxDevices || 2} 台电脑。`
+        : '当前为免费版，基础能力永久免费；每组 Pro 能力可免费试用 3 次。';
     }
     if (settingKey) {
       settingKey.hidden = !isPro || !state.maskedKey;
@@ -81,11 +134,21 @@
     if (settingOpenBtn) {
       settingOpenBtn.textContent = isPro ? '管理许可证' : '输入许可证密钥';
     }
+    if (settingBoundary) {
+      settingBoundary.textContent = isPro
+        ? '全部 7 组进阶能力永久无限解锁。'
+        : '基础截图、贴图、38 键面板、加密剪贴板、离线识字永久免费。';
+    }
+    renderTrials(settingTrials, isPro);
+    renderTrials(trialsList, isPro);
 
     if (formBox) formBox.hidden = isPro;
     if (activeBox) activeBox.hidden = !isPro;
+    if (freeBenefits) freeBenefits.hidden = isPro;
+    if (proBoundary) proBoundary.hidden = !isPro;
     if (buyBtn) buyBtn.hidden = isPro;
     if (deactivateBtn) deactivateBtn.hidden = !isPro;
+    if (verifyBtn) verifyBtn.hidden = !isPro;
     if (footSeatsEl) {
       footSeatsEl.textContent = `一份授权可用于 ${state.maxDevices || 2} 台电脑`;
     }
@@ -94,11 +157,14 @@
       const used = state.activeDevices || 1;
       const max = state.maxDevices || 2;
       activeSeatsEl.textContent = `已激活 ${used} / ${max} 台电脑${state.deviceName ? ` · 本机 ${state.deviceName}` : ''}`;
+      if (seatFillEl) seatFillEl.style.width = `${Math.min(100, Math.max(0, (used / max) * 100))}%`;
     }
+    window.dispatchEvent(new CustomEvent('suira:license-updated', { detail: { activated: isPro } }));
   }
 
   function openModal(reason) {
     if (backdrop.hidden) returnFocus = document.activeElement;
+    resetDeactivateConfirm();
     setStatus('', '');
     if (reasonEl) {
       reasonEl.hidden = !reason;
@@ -134,11 +200,23 @@
     activatePendingKey();
   }
 
-  async function refresh() {
+  async function refresh(manual = false) {
     const revision = version;
     try {
-      const next = await api.status();
-      if (revision === version) applyStatus(next);
+      const next = manual && api.verify ? await api.verify() : await api.status();
+      if (revision === version) {
+        if (manual && state.activated && next?.activated === false) {
+          setStatus(next.message || '当前无法连接授权服务器，本机已保留离线 Pro 权益。', 'ok');
+          return;
+        }
+        applyStatus(next);
+        if (manual) {
+          const message = next?.message || (next?.online
+            ? '许可证权益已核验。'
+            : '本机授权状态已刷新，Pro 权益仍有效。');
+          setStatus(message, 'ok');
+        }
+      }
       else if (next?.pendingKey) {
         pendingActivation = next.pendingKey;
         activatePendingKey();
@@ -156,7 +234,7 @@
     }
     submitBtn.disabled = true;
     submitBtn.textContent = '正在核验…';
-    setStatus('正在向支付宝即刻收核验许可证状态…', '');
+    setStatus('正在核验许可证状态…', '');
     try {
       const res = await api.activate(key);
       if (res && res.activated) {
@@ -178,6 +256,17 @@
 
   async function handleDeactivate() {
     if (!deactivateBtn || deactivateBtn.disabled || submitBtn.disabled) return;
+    if (deactivateBtn.dataset.confirming !== 'true') {
+      deactivateBtn.dataset.confirming = 'true';
+      deactivateBtn.textContent = '再次点击确认解绑本机';
+      deactivateConfirmAt = Date.now();
+      setStatus('再次点击确认解绑本机，4 秒内有效。', '');
+      clearTimeout(deactivateTimer);
+      deactivateTimer = setTimeout(resetDeactivateConfirm, 4000);
+      return;
+    }
+    if (Date.now() - deactivateConfirmAt < 650) return;
+    resetDeactivateConfirm();
     deactivateBtn.disabled = true;
     setStatus('正在解绑当前设备…', '');
     try {
@@ -208,6 +297,33 @@
   buyBtn?.addEventListener('click', () => openBuy(inputEl.value.trim()));
   closeBtn?.addEventListener('click', closeModal);
   submitBtn.addEventListener('click', submitActivate);
+  copyBtn?.addEventListener('click', async () => {
+    const key = state.licenseKey;
+    if (!key) return;
+    try {
+      await navigator.clipboard?.writeText(key);
+      if (!navigator.clipboard) throw new Error('clipboard unavailable');
+      setStatus('许可证密钥已复制。', 'ok');
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = key;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      const copied = document.execCommand('copy');
+      area.remove();
+      setStatus(copied ? '许可证密钥已复制。' : '复制失败，请手动选择密钥。', copied ? 'ok' : 'err');
+    }
+  });
+  verifyBtn?.addEventListener('click', async () => {
+    if (verifyBtn.disabled) return;
+    verifyBtn.disabled = true;
+    setStatus('正在核验权益…', '');
+    await refresh(true);
+    verifyBtn.disabled = false;
+  });
   deactivateBtn?.addEventListener('click', handleDeactivate);
   inputEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing && !e.repeat) {

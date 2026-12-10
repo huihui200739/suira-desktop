@@ -120,11 +120,16 @@ test('both surfaces use the same modal and only their IPC roles can manage licen
   const modal = html => html.match(/<div id="license-backdrop"[\s\S]+?\n  <\/div>/)?.[0];
   assert.ok(modal(panel));
   assert.equal(modal(panel), modal(main));
-  assert.match(panel, /<footer class="panel-foot">[\s\S]*id="hotkey-status-chip"[\s\S]*id="quick-license-btn"[^>]*>未激活<\/button>\s*<\/footer>/);
+  assert.match(panel, /<footer class="panel-foot">[\s\S]*id="hotkey-status-chip"[\s\S]*id="quick-license-btn"[^>]*>未激活 · 免费版<\/button>\s*<\/footer>/);
   assert.match(source('src/quickpanel.css'), /\.quick-license-chip\s*\{[^}]*margin-inline-start:\s*auto/);
   assert.ok(panel.includes('href="license-modal.css"') && panel.includes('src="license-modal.js"'));
   assert.match(source('src/quickpanel.js'), /if \(\$\('#license-backdrop'\)\?\.hidden === false\) return/);
   assert.match(source('src/license-modal.js'), /api\.onUpdated\?\.\(/);
+  assert.match(source('src/license-modal.js'), /再次点击确认解绑本机/);
+  assert.match(source('src/license-modal.js'), /license-trials-list/);
+  assert.match(source('preload.js'), /verify: \(\) => ipcRenderer\.invoke\('license:status', \{ verify: true \}\)/);
+  assert.match(source('src/webview2-bridge.js'), /verify: \(\) => invoke\('license:status', \{ verify: true \}\)/);
+  assert.match(source('main.js'), /options\?\.verify === true \? licenseService\.verify\(store\)/);
   const preload = source('preload.js');
   const host = source('main.js');
   const native = source('native/src/host_ipc.cpp');
@@ -214,4 +219,45 @@ test('gates all 7 Pro feature groups to 3 free trials, persists across reopen, a
   } finally {
     await reopened.dispose();
   }
+});
+
+test('manual verification never downgrades a valid offline SL1 credential', async t => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-license-verify-'));
+  const store = new SqliteSuiraStore(profile);
+  const previousBase = process.env.SUIRA_LICENSE_API_BASE;
+  const requests = [];
+  const portal = http.createServer(async (req, res) => {
+    const body = [];
+    for await (const chunk of req) body.push(chunk);
+    requests.push({ url: req.url, payload: JSON.parse(Buffer.concat(body).toString()) });
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ ok: true, allowed: true, verified: true }));
+  });
+  await new Promise(resolve => portal.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    if (previousBase === undefined) delete process.env.SUIRA_LICENSE_API_BASE;
+    else process.env.SUIRA_LICENSE_API_BASE = previousBase;
+    await new Promise(resolve => portal.close(resolve));
+    await store.dispose();
+    fs.rmSync(profile, { recursive: true, force: true });
+  });
+  await store.updateSettings({ license: {
+    plan: 'pro', licenseKey: 'SUIRA-OFFLINE-TEST', maskedKey: 'SUIRA-OFF••••TEST',
+    licenseToken: 'SL1.offline-token', deviceHash: '', maxDevices: 2, activeDevices: 1
+  } });
+  process.env.SUIRA_LICENSE_API_BASE = 'http://127.0.0.1:1';
+  const verified = await license.verify(store);
+  assert.equal(verified.activated, true);
+  assert.equal(verified.offline, true);
+  assert.equal(store.getSettings().license.licenseToken, 'SL1.offline-token');
+
+  process.env.SUIRA_LICENSE_API_BASE = `http://127.0.0.1:${portal.address().port}`;
+  const online = await license.verify(store);
+  assert.equal(online.activated, true);
+  assert.equal(online.verified, true);
+  assert.deepEqual(requests, [{ url: '/api/consult', payload: {
+    externalBuyerId: 'SUIRA-OFFLINE-TEST', createLinkIfNeeded: false,
+    deviceHash: online.deviceHash, deviceName: os.hostname()
+  } }]);
+  assert.equal(store.getSettings().license.licenseToken, 'SL1.offline-token');
 });

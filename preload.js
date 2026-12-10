@@ -27,6 +27,7 @@ function pathForFile(file) {
 contextBridge.exposeInMainWorld('suira', {
   license: {
     status: () => ipcRenderer.invoke('license:status'),
+    verify: () => ipcRenderer.invoke('license:status', { verify: true }),
     consumeTrial: featureId => ipcRenderer.invoke('license:consume-trial', featureId),
     activate: licenseKey => ipcRenderer.invoke('license:activate', licenseKey),
     deactivate: () => ipcRenderer.invoke('license:deactivate'),

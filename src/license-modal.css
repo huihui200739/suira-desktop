@@ -265,3 +265,161 @@
 .license-danger-link:hover {
   text-decoration: underline;
 }
+
+/* License surfaces share the same quiet, translucent material in both themes. */
+.license-nav-btn {
+  min-height: 34px;
+  margin-bottom: var(--space-2);
+  padding: 7px 10px;
+  border-color: var(--floating-edge);
+  background: color-mix(in srgb, var(--paper-raised) 72%, transparent);
+  box-shadow: var(--control-shadow);
+}
+.license-nav-btn .license-pill {
+  min-width: 42px;
+  padding: 3px 8px;
+  text-align: center;
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+}
+.license-nav-btn.is-pro .license-pill {
+  background: color-mix(in srgb, var(--jade-3) 74%, transparent);
+  color: var(--jade-11);
+}
+.sidebar-collapsed .license-nav-btn {
+  width: 100%;
+  min-height: 38px;
+  margin-inline: 0;
+  padding: 0;
+  border-radius: var(--radius-card);
+  border-color: var(--floating-edge);
+  background: color-mix(in srgb, var(--paper-raised) 76%, transparent);
+  box-shadow: var(--control-shadow);
+}
+.sidebar-collapsed .license-nav-btn .license-pill {
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  letter-spacing: .02em;
+}
+
+.license-eyebrow {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.license-head h2 { font-size: 20px; letter-spacing: -.03em; }
+.license-sheet {
+  width: min(448px, 100%);
+  padding: 24px;
+  gap: 16px;
+  background: color-mix(in srgb, var(--tier-float-card) 92%, transparent);
+  box-shadow: var(--tier-float-highlight), var(--tier-float-shadow);
+}
+.license-form-box:not([hidden]) { gap: 10px; }
+.license-input { background: color-mix(in srgb, var(--surface-inset) 78%, transparent); }
+.license-submit { box-shadow: var(--control-shadow); }
+.license-benefits {
+  margin-top: 2px;
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+}
+.license-benefits summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+.license-core-benefits {
+  margin: 9px 0 11px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.license-trials { display: grid; gap: 5px; }
+.license-trial-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-chip);
+  background: color-mix(in srgb, var(--surface-soft) 72%, transparent);
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+.license-trial-row b { color: var(--ink); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.license-trials-unlocked, .license-setting-boundary, .license-pro-boundary {
+  margin: 0;
+  color: var(--jade-11);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.license-setting-boundary { margin-top: 10px; }
+.license-setting-summary { align-items: flex-start; }
+.license-setting-key { border: 1px solid var(--line); background: var(--surface-soft); }
+#setting-license-trials { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+
+.license-active-box {
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--jade-9) 28%, var(--line));
+  background: color-mix(in srgb, var(--jade-3) 58%, var(--tier-float-card));
+  box-shadow: var(--tier-paper-highlight), var(--tier-paper-card-shadow);
+  gap: 12px;
+}
+.license-active-heading { display: flex; align-items: center; gap: 11px; }
+.license-active-heading > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.license-active-heading strong { color: var(--ink); font-size: 14px; font-weight: 650; }
+.license-active-heading small { color: var(--ink-muted); font-size: 11px; }
+.license-shield {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--jade-9) 16%, var(--paper-raised));
+  color: var(--jade-11);
+}
+.license-shield svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.license-key-row, .license-seats-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.license-key-row { padding: 8px 9px; border: 1px solid var(--line); border-radius: var(--radius-chip); background: color-mix(in srgb, var(--paper-raised) 54%, transparent); }
+.license-active-box code { min-width: 0; flex: 1; overflow: hidden; text-overflow: clip; white-space: nowrap; color: var(--ink); font-size: 12px; letter-spacing: .02em; }
+.license-copy-btn, .license-verify-btn {
+  flex: none;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+.license-copy-btn:hover, .license-verify-btn:hover { border-color: var(--accent); color: var(--ink); }
+.license-seats-row { justify-content: space-between; flex-wrap: wrap; }
+.license-seats-row small { color: var(--ink-muted); font-size: 11px; }
+.license-seat-track { width: 86px; height: 5px; overflow: hidden; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--jade-9) 16%, var(--surface-soft)); }
+.license-seat-track span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--jade-9); transition: width var(--dur-base) var(--ease-out); }
+.license-pro-boundary { color: var(--jade-11); }
+.license-active-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.license-active-actions .license-danger-link { margin-left: auto; }
+.license-verify-btn { color: var(--jade-11); }
+.license-danger-link { color: var(--ink-muted); }
+.license-danger-link[data-confirming="true"] { color: var(--action-amber); font-weight: 650; }
+.license-foot { border-top: 1px solid var(--line); padding-top: 12px; }
+
+@media (max-width: 520px) {
+  .license-sheet { padding: 20px; }
+  #setting-license-trials { grid-template-columns: 1fr; }
+  .license-active-actions { align-items: stretch; flex-direction: column; }
+  .license-active-actions .license-danger-link { margin-left: 0; }
+}
