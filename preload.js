@@ -402,6 +402,8 @@ contextBridge.exposeInMainWorld('suira', {
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     update: (patch) => ipcRenderer.invoke('settings:update', patch),
+    pickImageDir: () => ipcRenderer.invoke('settings:pick-image-dir'),
+    openImageDir: () => ipcRenderer.invoke('settings:open-image-dir'),
     onChanged: (callback) => subscribe('settings:changed', callback)
   }
 });

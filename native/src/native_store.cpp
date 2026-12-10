@@ -1,7 +1,6 @@
-#include "suira_store.h"
-
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include "suira_store.h"
 #include <windows.h>
 #include <bcrypt.h>
 #include <wincrypt.h>
@@ -23,6 +22,11 @@
 
 namespace suira {
 namespace {
+
+std::filesystem::path pathFromUtf8(std::string_view value) {
+    const auto* data = reinterpret_cast<const char8_t*>(value.data());
+    return std::filesystem::path(std::u8string(data, value.size()));
+}
 
 class Statement {
 public:
@@ -582,6 +586,7 @@ void NativeStore::open(const std::wstring& dbPath, const std::uint8_t* key32, bo
         bumpRevision(db.get());
     }
     transaction.commit();
+    databasePath_ = std::filesystem::path(dbPath);
     if (key32) std::copy_n(key32, key_.size(), key_.begin());
     hasKey_ = key32 != nullptr;
     encrypted_ = encryptContent;
@@ -591,6 +596,7 @@ void NativeStore::open(const std::wstring& dbPath, const std::uint8_t* key32, bo
 void NativeStore::close() noexcept {
     if (db_) sqlite3_close(db_);
     db_ = nullptr;
+    databasePath_.clear();
     SecureZeroMemory(key_.data(), key_.size());
     hasKey_ = false;
     encrypted_ = false;
@@ -607,6 +613,18 @@ void NativeStore::checkWriteMode() const {
     }
 }
 
+std::filesystem::path NativeStore::resolveImageStorageDir() const {
+    const auto fallback = (databasePath_.parent_path() / L"images").lexically_normal();
+    Statement settings(database(), "SELECT json_extract(value_json, '$.imageStorageDir') FROM kv_config WHERE key = 'settings'");
+    if (!settings.next() || settings.isNull(0)) return fallback;
+    const auto configured = settings.string(0);
+    if (configured.empty()) return fallback;
+    const auto candidate = pathFromUtf8(configured).lexically_normal();
+    std::error_code error;
+    if (!candidate.is_absolute() || !std::filesystem::is_directory(candidate, error)) return fallback;
+    return candidate;
+}
+
 std::string NativeStore::addTextItem(std::string_view title, std::string_view text,
     std::string_view kind, std::string_view sourceJson) {
     if (kind != "text" && kind != "link" && kind != "files" && kind != "collection" && kind != "image") kind = "text";
@@ -615,7 +633,22 @@ std::string NativeStore::addTextItem(std::string_view title, std::string_view te
 
 std::string NativeStore::addImageItem(std::string_view title, std::string_view filePath,
     std::string_view metaJson, std::string_view sourceJson) {
-    return addItem(title, {}, "image", filePath, metaJson, sourceJson);
+    std::string resolved(filePath);
+    if (!filePath.empty()) {
+        const auto input = pathFromUtf8(filePath);
+        if (!input.is_absolute()) {
+            const auto root = resolveImageStorageDir();
+            const auto candidate = (root / input).lexically_normal();
+            const auto relative = candidate.lexically_relative(root);
+            if (relative.empty() || relative == L"." || relative.begin()->native() == L"..") {
+                throw std::invalid_argument("Image path escapes the storage directory");
+            }
+            std::filesystem::create_directories(root);
+            const auto utf8 = candidate.u8string();
+            resolved.assign(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+        }
+    }
+    return addItem(title, {}, "image", resolved, metaJson, sourceJson);
 }
 
 std::string NativeStore::addItem(std::string_view title, std::string_view text, std::string_view kind,

@@ -1,17 +1,27 @@
 #include "suira_host.h"
 #include "suira_license.h"
 
+#define _SILENCE_CXX20_U8PATH_DEPRECATION_WARNING
 #include <shellapi.h>
+#include <shobjidl.h>
+#include <wrl/client.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <utility>
 
 namespace suira {
 namespace {
+
+std::filesystem::path pathFromUtf8(std::string_view value) {
+    const auto* data = reinterpret_cast<const char8_t*>(value.data());
+    return std::filesystem::path(std::u8string(data, value.size()));
+}
 
 constexpr std::size_t maxRequestBytes = 1024 * 1024;
 
@@ -207,6 +217,99 @@ std::string Quote(std::string_view value) {
 
 const char* Bool(bool value) { return value ? "true" : "false"; }
 
+using Microsoft::WRL::ComPtr;
+
+struct ComApartment {
+    const HRESULT status = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    ~ComApartment() { if (SUCCEEDED(status)) CoUninitialize(); }
+};
+
+bool WritableDirectory(const std::filesystem::path& directory) {
+    std::error_code error;
+    if (!std::filesystem::is_directory(directory, error)) return false;
+    for (unsigned attempt = 0; attempt < 3; ++attempt) {
+        const auto probe = directory / (L".suira-write-" + std::to_wstring(GetTickCount64()) + L"-" + std::to_wstring(attempt));
+        const auto handle = CreateFileW(probe.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
+            CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+        if (handle != INVALID_HANDLE_VALUE) {
+            CloseHandle(handle);
+            return true;
+        }
+        if (GetLastError() != ERROR_FILE_EXISTS) return false;
+    }
+    return false;
+}
+
+std::optional<std::filesystem::path> PickImageDirectory(HWND owner) {
+    const ComApartment apartment;
+    if (FAILED(apartment.status) && apartment.status != RPC_E_CHANGED_MODE) {
+        throw std::runtime_error("无法初始化文件选择窗口");
+    }
+    ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+        throw std::runtime_error("无法打开文件选择窗口");
+    }
+    FILEOPENDIALOGOPTIONS flags{};
+    if (FAILED(dialog->GetOptions(&flags)) || FAILED(dialog->SetOptions(flags | FOS_FORCEFILESYSTEM |
+        FOS_PATHMUSTEXIST | FOS_PICKFOLDERS))) throw std::runtime_error("无法配置文件选择窗口");
+    const auto status = dialog->Show(owner);
+    if (status == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return std::nullopt;
+    ComPtr<IShellItem> item;
+    PWSTR raw = nullptr;
+    if (FAILED(status) || FAILED(dialog->GetResult(&item)) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &raw))) {
+        throw std::runtime_error("无法读取选择的文件夹路径");
+    }
+    const std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> path(raw, CoTaskMemFree);
+    return std::filesystem::path(path.get()).lexically_normal();
+}
+
+std::filesystem::path defaultImageDirectory(const HostConfig& config) {
+    return (std::filesystem::path(config.userDataDir) / L"images").lexically_normal();
+}
+
+std::filesystem::path configuredImageDirectory(const HostConfig& config, const Json& settings) {
+    const auto& configured = settings.Find("imageStorageDir");
+    if (configured.kind == JsonKind::String && !configured.text.empty()) {
+        const auto candidate = pathFromUtf8(configured.text).lexically_normal();
+        if (candidate.is_absolute()) return candidate;
+    }
+    return defaultImageDirectory(config);
+}
+
+RpcResult pickImageDirectory(HostBackends& backends, HWND owner) {
+    const auto selected = PickImageDirectory(owner);
+    if (!selected) return RpcResult::Success("{\"ok\":true,\"canceled\":true}");
+    std::error_code error;
+    if (!std::filesystem::is_directory(*selected, error) || !WritableDirectory(*selected)) {
+        return RpcResult::Error("IMAGE_DIR_INVALID", "所选文件夹不可写");
+    }
+    const auto path = Utf8(selected->wstring());
+    const auto update = backends.store->Request("settings:update", "[{\"imageStorageDir\":" + Quote(path) + "}]");
+    if (!update.errorCode.empty()) return update;
+    return RpcResult::Success("{\"ok\":true,\"path\":" + Quote(path) + ",\"settings\":" + update.json + "}");
+}
+
+RpcResult openImageDirectory(const HostConfig& config, HostBackends& backends) {
+    const auto settingsResult = backends.store->Request("settings:get", "[]");
+    if (!settingsResult.errorCode.empty()) return settingsResult;
+    const auto settings = JsonParser(settingsResult.json).Parse();
+    const auto configured = settings.Find("imageStorageDir");
+    std::filesystem::path directory = configuredImageDirectory(config, settings);
+    std::error_code error;
+    if (configured.kind == JsonKind::String && !configured.text.empty() &&
+        !std::filesystem::exists(directory, error)) {
+        directory = defaultImageDirectory(config);
+        error.clear();
+    }
+    if (!std::filesystem::exists(directory, error)) {
+        std::filesystem::create_directories(directory, error);
+    }
+    if (error || !WritableDirectory(directory)) return RpcResult::Error("IMAGE_DIR_INVALID", "图片存储文件夹不可用");
+    const auto result = ShellExecuteW(nullptr, L"open", directory.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(result) <= 32) return RpcResult::Error("IMAGE_DIR_OPEN_FAILED", "无法打开图片存储文件夹");
+    return RpcResult::Success("{\"ok\":true,\"path\":" + Quote(Utf8(directory.wstring())) + "}");
+}
+
 constexpr std::uint32_t Role(IpcRole role) { return 1u << static_cast<unsigned>(role); }
 constexpr auto mainRole = Role(IpcRole::Main);
 constexpr auto panelRole = Role(IpcRole::Panel);
@@ -219,7 +322,7 @@ constexpr auto pageRoles = (Role(IpcRole::Export) << 1) - mainRole;
 enum class Route {
     Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState,
     WorkspaceOpen, ExecutionsList, ExecutionsRetry, Shortcuts, UpdatesState,
-    LanStatus, OpenDataDir, OpenFontLicense,
+    LanStatus, OpenDataDir, OpenFontLicense, PickImageDir, OpenImageDir,
     LicenseStatus, LicenseConsumeTrial, LicenseActivate, LicenseDeactivate, LicenseOpenBuy
 };
 
@@ -235,6 +338,8 @@ constexpr Policy policies[] = {
     {"app:info", mainRole, Route::Info},
     {"app:open-data-dir", mainRole, Route::OpenDataDir},
     {"app:open-font-license", mainRole, Route::OpenFontLicense},
+    {"settings:pick-image-dir", mainRole, Route::PickImageDir},
+    {"settings:open-image-dir", mainRole, Route::OpenImageDir},
     {"app:quit", panelRole, Route::Action, HostAction::Quit},
     {"window:show", 0, Route::Action, HostAction::Show},
     {"window:hide", panelRole | clipboardRole, Route::Action, HostAction::Hide},
@@ -560,6 +665,12 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             result = RpcResult::Success("{\"ok\":true}");
             break;
         }
+        case Route::PickImageDir:
+            result = pickImageDirectory(backends_, window_);
+            break;
+        case Route::OpenImageDir:
+            result = openImageDirectory(config_, backends_);
+            break;
         case Route::LicenseStatus:
             result = HandleLicenseStatus(*backends_.store, caller == IpcRole::Main ? config_.userDataDir : std::wstring{});
             break;

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -50,10 +51,12 @@ public:
 private:
     sqlite3* database() const;
     void checkWriteMode() const;
+    std::filesystem::path resolveImageStorageDir() const;
     std::string addItem(std::string_view title, std::string_view text, std::string_view kind,
         std::string_view filePath, std::string_view metaJson, std::string_view sourceJson);
 
     sqlite3* db_ = nullptr;
+    std::filesystem::path databasePath_;
     std::array<std::uint8_t, 32> key_{};
     bool hasKey_ = false;
     bool encrypted_ = false;

@@ -539,6 +539,8 @@
     settings: {
       get: () => invoke('settings:get'),
       update: (patch) => invoke('settings:update', patch),
+      pickImageDir: () => invoke('settings:pick-image-dir'),
+      openImageDir: () => invoke('settings:open-image-dir'),
       onChanged: (callback) => subscribe('settings:changed', callback)
     }
   });
