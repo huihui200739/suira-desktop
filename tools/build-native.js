@@ -32,7 +32,9 @@ const targets = {
       'quickpanel_surface.cpp',
       'clipboardbar_surface.cpp',
       'host_workspace_ipc.cpp',
-      'host_license.cpp'
+      'host_license.cpp',
+      'host_updater.cpp',
+      'host_worker.cpp'
     ],
     defines: ['UNICODE', '_UNICODE', 'SUIRA_HOST_FULL', `SUIRA_HOST_VERSION=\\"${pkgVersion}\\"`],
     libs: [
@@ -183,7 +185,7 @@ function compile(toolchain, target, spec, sources, artifact) {
     const args = ['/nologo', ...(isExe ? [] : ['/LD']), '/O2', '/std:c++20', '/EHsc', '/MT', '/DNDEBUG',
       '/W4', '/utf-8', ...defines, `/I${path.join(native, 'include')}`,
       ...(isExe ? [`/Fo${temporary}\\`] : [`/Fo${path.join(temporary, `${target}.obj`)}`]),
-      ...sources, '/link', ...(isExe ? ['/SUBSYSTEM:WINDOWS'] : []), '/MACHINE:X64', '/INCREMENTAL:NO', `/OUT:${built}`,
+      ...sources, '/link', ...(isExe ? [`/SUBSYSTEM:${spec.subsystem || 'WINDOWS'}`] : []), '/MACHINE:X64', '/INCREMENTAL:NO', `/OUT:${built}`,
       ...(isExe ? [] : [`/IMPLIB:${path.join(temporary, `${target}.lib`)}`]), ...spec.libs];
     const quote = arg => /\s/.test(arg) ? `"${arg}"` : arg;
     const response = path.join(temporary, 'compile.rsp');
@@ -245,9 +247,13 @@ function main(args) {
   }
 }
 
-try {
-  main(process.argv.slice(2));
-} catch (error) {
-  console.error(error.message);
-  process.exitCode = 1;
+if (require.main === module) {
+  try {
+    main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }
+
+module.exports = { buildTools, compile, targets, native, output };

@@ -1,4 +1,5 @@
 #include "suira_host.h"
+#include "suira_updater.h"
 
 #include <psapi.h>
 #include <shellapi.h>

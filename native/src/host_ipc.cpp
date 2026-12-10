@@ -1,5 +1,6 @@
 #include "suira_host.h"
 #include "suira_license.h"
+#include "suira_updater.h"
 
 #define _SILENCE_CXX20_U8PATH_DEPRECATION_WARNING
 #include <shellapi.h>
@@ -321,7 +322,8 @@ constexpr auto pageRoles = (Role(IpcRole::Export) << 1) - mainRole;
 
 enum class Route {
     Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState,
-    WorkspaceOpen, ExecutionsList, ExecutionsRetry, Shortcuts, UpdatesState,
+    WorkspaceOpen, ExecutionsList, ExecutionsRetry, Shortcuts, UpdatesState, UpdatesCheck,
+    UpdatesDownload, UpdatesInstall,
     LanStatus, OpenDataDir, OpenFontLicense, PickImageDir, OpenImageDir,
     LicenseStatus, LicenseConsumeTrial, LicenseActivate, LicenseDeactivate, LicenseOpenBuy
 };
@@ -356,6 +358,9 @@ constexpr Policy policies[] = {
     {"shortcuts:check", mainRole, Route::Shortcuts},
     {"shortcuts:retry", mainRole, Route::Shortcuts},
     {"updates:state", mainRole, Route::UpdatesState},
+    {"updates:check", mainRole, Route::UpdatesCheck},
+    {"updates:download", mainRole, Route::UpdatesDownload},
+    {"updates:install", mainRole, Route::UpdatesInstall},
     {"lan:status", mainRole | panelRole, Route::LanStatus},
     {"capture:start", mainRole | panelRole, Route::Action, HostAction::Capture},
     {"theme:initial", pageRoles, Route::Store},
@@ -527,7 +532,8 @@ std::string HostDiagnostics::ToJson() const {
 }
 
 HostRuntime::HostRuntime(HostConfig config, HostBackends backends)
-    : config_(std::move(config)), backends_(std::move(backends)) {
+    : config_(std::move(config)), backends_(std::move(backends)),
+      updater_(std::make_unique<NativeUpdater>(config_.version, config_.userDataDir)) {
     if (!backends_.store) backends_.store = std::make_unique<StandaloneStore>();
     if (!backends_.webView) backends_.webView = std::make_unique<StandaloneWebView>();
     if (!backends_.services) backends_.services = std::make_unique<StandaloneServices>();
@@ -650,7 +656,17 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             break;
         }
         case Route::UpdatesState:
-            result = RpcResult::Success("{\"status\":\"idle\",\"supported\":false,\"message\":\"纯原生预览版暂未接入自动更新\"}");
+            result = updater_->HandleUpdatesState();
+            break;
+        case Route::UpdatesCheck:
+            result = updater_->HandleUpdatesCheck();
+            break;
+        case Route::UpdatesDownload:
+            result = updater_->HandleUpdatesDownload();
+            break;
+        case Route::UpdatesInstall:
+            result = updater_->HandleUpdatesInstall();
+            if (result.errorCode.empty()) RequestQuit();
             break;
         case Route::LanStatus:
             result = RpcResult::Success("{\"running\":false,\"supported\":false}");
@@ -734,7 +750,9 @@ std::string HostRuntime::RunIpcSelfTest(bool& passed) {
         {"malformed", R"({"type":"invoke","id":6,"id":7,"channel":"app:info","args":[]})", Main, "IPC_INVALID_REQUEST", Null},
         {"hostOnly", R"({"type":"invoke","id":8,"channel":"capture:windows","args":[]})", Overlay, "IPC_FORBIDDEN", Null},
         {"captureWindows", R"({"type":"invoke","id":9,"channel":"capture:windows","args":[]})", Host, {}, Array, true},
-        {"ocrLanguages", R"({"type":"invoke","id":10,"channel":"ocr:languages","args":[]})", Host, {}, Array, true}
+        {"ocrLanguages", R"({"type":"invoke","id":10,"channel":"ocr:languages","args":[]})", Host, {}, Array, true},
+        {"updatesState", R"({"type":"invoke","id":14,"channel":"updates:state","args":[]})", Main, {}, Object},
+        {"updatesUnauthorized", R"({"type":"invoke","id":15,"channel":"updates:check","args":[]})", Panel, "IPC_FORBIDDEN", Null}
 #ifdef SUIRA_HOST_FULL
         ,{"settingsUpdate", R"({"type":"invoke","id":11,"channel":"settings:update","args":[{"theme":"dark"}]})", Main, {}, Object, true},
         {"contentAddText", R"({"type":"invoke","id":12,"channel":"content:add-text","args":[{"title":"自检","text":"随序原生存储自检"}]})", Main, {}, Object, true},

@@ -144,11 +144,12 @@ function main() {
     assert.equal(replies.appInfo.result.runtime, 'suira-native-host');
     assert.equal(replies.appInfo.result.pid, report.pid);
     assert.equal(replies.appInfo.result.userData, path.join(temporary, '测试配置'));
-    for (const name of ['unknown', 'unauthorized', 'roleSpoofing', 'restrictedSettings', 'hostOnly']) {
+    for (const name of ['unknown', 'unauthorized', 'roleSpoofing', 'restrictedSettings', 'hostOnly', 'updatesUnauthorized']) {
       assert.equal(replies[name].ok, false);
       assert.equal(replies[name].error.code, 'IPC_FORBIDDEN');
     }
     assert.equal(replies.malformed.error.code, 'IPC_INVALID_REQUEST');
+    assert.equal(replies.updatesState.result.supported, true);
     assert.equal(replies.unicodeId.id, '随序🚀');
     assert.ok(replies.captureWindows.ok && Number.isInteger(replies.captureWindows.windowCount));
     assert.ok(replies.ocrLanguages.ok && Array.isArray(replies.ocrLanguages.result));

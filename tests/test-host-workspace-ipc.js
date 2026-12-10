@@ -3,11 +3,10 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
-const { createRequire } = require('node:module');
 const os = require('node:os');
 const path = require('node:path');
-const vm = require('node:vm');
 const { DatabaseSync } = require('node:sqlite');
+const { buildTools } = require('../tools/build-native.js');
 const { implementedPanelActions, keyLayout } = require('../lib/keybindings');
 const { SqliteSuiraStore } = require('../lib/sqlite-store');
 
@@ -23,15 +22,7 @@ function run(command, args, options) {
 }
 
 function compile(directory) {
-  const build = path.join(root, 'tools', 'build-native.js');
-  const source = fs.readFileSync(build, 'utf8');
-  const entry = /^try \{\r?\n  main\(process\.argv\.slice\(2\)\);/m.exec(source);
-  assert.ok(entry, '找不到现有的 MSVC 工具链发现入口');
-  const findDirectMsvc = vm.runInNewContext(source.slice(0, entry.index) + '\nfindDirectMsvc;', {
-    require: createRequire(build), __dirname: path.dirname(build)
-  }, { filename: build });
-  const env = Object.fromEntries(Object.entries(process.env).map(([key, value]) => [key.toUpperCase(), value]));
-  const compiler = findDirectMsvc(env);
+  const compiler = buildTools();
   assert.ok(compiler, '找不到 VS 2022 x64 MSVC 和 Windows SDK');
 
   fs.writeFileSync(path.join(directory, 'probe.cpp'), String.raw`
@@ -99,7 +90,7 @@ int wmain(int argc, wchar_t** argv) {
     }
 }
 `);
-  const sources = ['host_workspace_ipc.cpp', 'native_store.cpp', 'app_index_native.cpp', 'host_ipc.cpp', 'host_tray.cpp', 'host_license.cpp']
+  const sources = ['host_workspace_ipc.cpp', 'native_store.cpp', 'app_index_native.cpp', 'host_ipc.cpp', 'host_tray.cpp', 'host_license.cpp', 'host_updater.cpp']
     .map(name => path.join(root, 'native', 'src', name));
   const args = ['/nologo', '/std:c++20', '/O2', '/MT', '/EHsc', '/W4', '/WX', '/utf-8',
     '/DUNICODE', '/D_UNICODE', '/DNDEBUG', '/FC', '/Fe:probe.exe', '/Foprobe-obj/',

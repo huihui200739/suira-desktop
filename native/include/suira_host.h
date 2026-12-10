@@ -73,6 +73,7 @@ struct RpcResult {
 };
 
 class HostRuntime;
+class NativeUpdater;
 
 class ISuiraStoreBackend {
 public:
@@ -162,6 +163,7 @@ private:
     std::array<bool, 3> hotkeys_{};
     std::array<DWORD, 3> hotkeyErrors_{};
     std::array<HMODULE, 4> modules_{};
+    std::unique_ptr<NativeUpdater> updater_;
     bool ocrPinned_ = false;
 };
 
