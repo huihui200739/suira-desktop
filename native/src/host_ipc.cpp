@@ -645,10 +645,12 @@ void HostRuntime::RefreshHotkeys(std::string_view settingsJson) {
         hotkeyErrors_[i] = ERROR_SUCCESS;
     }
     try {
+        std::string loadedSettings;
         if (settingsJson.empty()) {
             const auto settings = backends_.store->Request("settings:get", "[]");
             if (!settings.errorCode.empty()) throw InvalidJson{};
-            settingsJson = settings.json;
+            loadedSettings = settings.json;
+            settingsJson = loadedSettings;
         }
         const auto settings = JsonParser(settingsJson).Parse();
         if (settings.kind != JsonKind::Object) throw InvalidJson{};

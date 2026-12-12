@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <span>
 #include <string_view>
 
 struct sqlite3;
@@ -37,6 +38,9 @@ public:
         std::string_view kind = "text", std::string_view sourceJson = {});
     std::string addImageItem(std::string_view title, std::string_view filePath,
         std::string_view metaJson = {}, std::string_view sourceJson = {});
+    // Checks PNG header dimensions, writes into the configured image directory, then indexes in SQLite.
+    std::string addImagePngItem(std::string_view title, std::span<const std::uint8_t> pngBytes,
+        std::string_view sourceJson = {});
     std::string listItemsJson(std::string_view kindFilter = {}, std::string_view query = {},
         int limit = 80) const;
     std::string getItemJson(std::string_view id) const;
@@ -75,6 +79,8 @@ __declspec(dllexport) char* suira_store_add_text(suira::NativeStore* store, cons
     const char* text, const char* kind, const char* sourceJson);
 __declspec(dllexport) char* suira_store_add_image(suira::NativeStore* store, const char* title,
     const char* filePath, const char* metaJson, const char* sourceJson);
+__declspec(dllexport) char* suira_store_add_png(suira::NativeStore* store, const char* title,
+    const std::uint8_t* pngBytes, std::size_t pngLength, const char* sourceJson);
 __declspec(dllexport) char* suira_store_list_json(suira::NativeStore* store, const char* kind,
     const char* query, int limit);
 __declspec(dllexport) char* suira_store_get_json(suira::NativeStore* store, const char* id);

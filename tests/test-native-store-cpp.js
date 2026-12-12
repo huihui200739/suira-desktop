@@ -5,6 +5,7 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { deflateSync } = require('node:zlib');
 const { performance } = require('node:perf_hooks');
 
 const { KeyVault, decryptText, encryptText, generateKey } = require('../lib/crypto-store');
@@ -34,6 +35,35 @@ function buildDll(directory) {
   return dll;
 }
 
+function pngChunk(tag, data) {
+  const body = Buffer.concat([Buffer.from(tag, 'ascii'), data]);
+  let crc = 0xffffffff;
+  for (const byte of body) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; ++bit) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+  return Buffer.concat([length, body, checksum]);
+}
+
+function pngFixture() {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(2, 0);
+  header.writeUInt32BE(2, 4);
+  header[8] = 8;
+  header[9] = 6;
+  const pixels = Buffer.from([
+    0, 255, 0, 0, 255, 0, 255, 0, 128,
+    0, 0, 0, 255, 255, 255, 255, 255, 0
+  ]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', header), pngChunk('IDAT', deflateSync(pixels)), pngChunk('IEND', Buffer.alloc(0))
+  ]);
+}
 function bindDll(library, koffi) {
   const bind = (name, result, ...args) => library.func(`suira_store_${name}`, result, args);
   const error = bind('last_error', 'str');
@@ -42,6 +72,7 @@ function bindDll(library, koffi) {
   const ownedString = koffi.disposable('SuiraOwnedString', 'str', free);
   const addText = bind('add_text', ownedString, 'void *', 'str', 'str', 'str', 'str');
   const addImage = bind('add_image', ownedString, 'void *', 'str', 'str', 'str', 'str');
+  const addPng = bind('add_png', ownedString, 'void *', 'str', 'uint8_t *', 'size_t', 'str');
   const list = bind('list_json', ownedString, 'void *', 'str', 'str', 'int');
   const get = bind('get_json', ownedString, 'void *', 'str');
   const getSettings = bind('get_settings', ownedString, 'void *');
@@ -68,6 +99,8 @@ function bindDll(library, koffi) {
     count: bind('count', 'int64_t', 'void *'),
     addText: (store, title, text, kind = 'text', source = {}) => json(addText(store, title, text, kind, JSON.stringify(source))),
     addImage: (store, title, filePath, meta, source) => json(addImage(store, title, filePath, JSON.stringify(meta), JSON.stringify(source))),
+    addPng: (store, title, bytes, source = {}) => json(addPng(store, title, bytes, bytes.length, JSON.stringify(source))),
+    tryAddPng: (store, title, bytes, source = {}) => addPng(store, title, bytes, bytes.length, JSON.stringify(source)),
     list: (store, kind = '', query = '', limit = 80) => json(list(store, kind, query, limit)),
     get(store, id) {
       const value = get(store, id);
@@ -263,6 +296,30 @@ async function verifyPlainDatabase(native, directory) {
     await nodeStore.updateSettings({ encryptContent: false });
     store = native.open(dbPath, null, 0);
     const item = native.addImage(store, 'Plain FTS fixture', 'C:/fixture/plain.png', { tags: ['willow'] }, {});
+    const pngBytes = pngFixture();
+    const defaultScreenshot = native.addPng(store, 'Native screenshot fixture', pngBytes,
+      { type: 'capture', acquisitionMethod: 'test-fixture' });
+    assert.equal(defaultScreenshot.kind, 'image');
+    assert.deepEqual(defaultScreenshot.meta, { width: 2, height: 2 });
+    assert.equal(path.resolve(defaultScreenshot.filePath),
+      path.resolve(path.dirname(dbPath), 'images', path.basename(defaultScreenshot.filePath)));
+    assert.deepEqual(fs.readFileSync(defaultScreenshot.filePath), pngBytes);
+    nodeStore.load();
+    assert.deepEqual(nodeStore.getItem(defaultScreenshot.id), defaultScreenshot);
+
+    const customImageDir = path.join(directory, '自定义截图目录');
+    fs.mkdirSync(customImageDir, { recursive: true });
+    await nodeStore.updateSettings({ imageStorageDir: customImageDir });
+    const customScreenshot = native.addPng(store, 'Configured image directory fixture', pngBytes);
+    assert.equal(path.resolve(customScreenshot.filePath),
+      path.resolve(customImageDir, path.basename(customScreenshot.filePath)));
+    assert.deepEqual(fs.readFileSync(customScreenshot.filePath), pngBytes);
+    const filesBeforeInvalid = fs.readdirSync(customImageDir).length;
+    assert.equal(native.tryAddPng(store, 'Invalid PNG', Buffer.from('not a png')), null);
+    assert.match(native.error(), /supported PNG/i);
+    assert.equal(fs.readdirSync(customImageDir).length, filesBeforeInvalid);
+    nodeStore.load();
+    assert.deepEqual(nodeStore.getItem(customScreenshot.id), customScreenshot);
     nodeStore.load();
     assert.deepEqual(nodeStore.searchItems('willow'), [item]);
     assert.equal(native.remove(store, item.id), 1, native.error());

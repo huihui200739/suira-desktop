@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -651,6 +652,70 @@ std::string NativeStore::addImageItem(std::string_view title, std::string_view f
     return addItem(title, {}, "image", resolved, metaJson, sourceJson);
 }
 
+std::string NativeStore::addImagePngItem(std::string_view title, std::span<const std::uint8_t> pngBytes,
+    std::string_view sourceJson) {
+    static constexpr std::array<std::uint8_t, 8> signature{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
+    constexpr std::size_t headerBytes = 33;
+    constexpr std::size_t maxPngBytes = 128 * 1024 * 1024;
+    if (pngBytes.size() < headerBytes || pngBytes.size() > maxPngBytes ||
+        !std::equal(signature.begin(), signature.end(), pngBytes.begin())) {
+        throw std::invalid_argument("Captured image is not a supported PNG");
+    }
+    if (pngBytes[8] != 0 || pngBytes[9] != 0 || pngBytes[10] != 0 || pngBytes[11] != 13 ||
+        pngBytes[12] != 'I' || pngBytes[13] != 'H' || pngBytes[14] != 'D' || pngBytes[15] != 'R') {
+        throw std::invalid_argument("Captured PNG has an invalid IHDR chunk");
+    }
+    const auto readBigEndian = [&](std::size_t offset) {
+        return (static_cast<std::uint32_t>(pngBytes[offset]) << 24) |
+            (static_cast<std::uint32_t>(pngBytes[offset + 1]) << 16) |
+            (static_cast<std::uint32_t>(pngBytes[offset + 2]) << 8) | pngBytes[offset + 3];
+    };
+    const auto width = readBigEndian(16);
+    const auto height = readBigEndian(20);
+    if (!width || !height || static_cast<std::uint64_t>(width) * height > 100'000'000) {
+        throw std::invalid_argument("Captured PNG dimensions are invalid");
+    }
+    auto directory = resolveImageStorageDir();
+    std::filesystem::create_directories(directory);
+    std::array<std::uint8_t, 16> nonce{};
+    if (!randomBytes(nonce.data(), static_cast<DWORD>(nonce.size()))) {
+        throw std::runtime_error("Cannot generate screenshot file name");
+    }
+    const auto nonceHex = hexBytes(nonce.data(), nonce.size());
+    const auto filePath = directory / (L"capture-" + std::wstring(nonceHex.begin(), nonceHex.end()) + L".png");
+    const auto file = CreateFileW(filePath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
+    if (file == INVALID_HANDLE_VALUE) throw std::runtime_error("Cannot create screenshot file");
+    bool written = true;
+    std::size_t offset = 0;
+    while (offset < pngBytes.size()) {
+        const DWORD chunk = static_cast<DWORD>((std::min)(pngBytes.size() - offset,
+            static_cast<std::size_t>(std::numeric_limits<DWORD>::max())));
+        DWORD count = 0;
+        if (!WriteFile(file, pngBytes.data() + offset, chunk, &count, nullptr) || !count) {
+            written = false;
+            break;
+        }
+        offset += count;
+    }
+    if (written) written = FlushFileBuffers(file) != FALSE;
+    CloseHandle(file);
+    if (!written) {
+        DeleteFileW(filePath.c_str());
+        throw std::runtime_error("Cannot finish writing screenshot file");
+    }
+    const auto utf8Path = filePath.u8string();
+    const std::string filePathUtf8(reinterpret_cast<const char*>(utf8Path.data()), utf8Path.size());
+    const auto meta = std::string("{\"width\":") + std::to_string(width) +
+        ",\"height\":" + std::to_string(height) + "}";
+    try {
+        return addImageItem(title.empty() ? std::string_view("截图") : title, filePathUtf8, meta, sourceJson);
+    } catch (...) {
+        DeleteFileW(filePath.c_str());
+        throw;
+    }
+}
+
 std::string NativeStore::addItem(std::string_view title, std::string_view text, std::string_view kind,
     std::string_view filePath, std::string_view metaJson, std::string_view sourceJson) {
     auto* db = database();
@@ -886,6 +951,15 @@ char* suira_store_add_image(suira::NativeStore* store, const char* title, const 
     return abiCall<char*>(nullptr, [&] {
         return returnBuffer(storeRef(store).addImageItem(
             optionalString(title), optionalString(filePath), optionalString(metaJson), optionalString(sourceJson)));
+    });
+}
+
+char* suira_store_add_png(suira::NativeStore* store, const char* title, const std::uint8_t* pngBytes,
+    std::size_t pngLength, const char* sourceJson) {
+    return abiCall<char*>(nullptr, [&] {
+        if (!pngBytes && pngLength) throw std::invalid_argument("PNG bytes are missing");
+        return returnBuffer(storeRef(store).addImagePngItem(optionalString(title),
+            std::span<const std::uint8_t>(pngBytes, pngLength), optionalString(sourceJson)));
     });
 }
 

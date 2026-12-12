@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -83,6 +84,10 @@ public:
     // argsJson is a validated JSON array. Successful results contain a JSON value.
     virtual RpcResult Request(std::string_view channel, std::string_view argsJson) = 0;
     virtual void ClipboardChanged(const ClipboardEntry& entry) = 0;
+    // Native surfaces submit image bytes through the SQLite/file-store owner.
+    virtual RpcResult SaveImagePng(std::string_view, std::span<const std::uint8_t>, std::string_view) {
+        return RpcResult::Error("STORE_UNAVAILABLE", "Native image storage is unavailable");
+    }
 };
 
 class ISuiraWebViewBackend {

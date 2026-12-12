@@ -1,4 +1,5 @@
 #include "suira_host.h"
+#include "suira_image_clipboard.h"
 #include "suira_clipboardbar.h"
 #include "suira_d2d.h"
 #include "suira_license.h"
@@ -16,10 +17,12 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <map>
 #include <optional>
 #include <stdexcept>
+#include <type_traits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -255,6 +258,16 @@ public:
         return RpcResult::Error("IPC_FORBIDDEN", "不支持的存储操作");
     }
 
+    RpcResult SaveImagePng(std::string_view title, std::span<const std::uint8_t> pngBytes,
+        std::string_view sourceJson) override {
+        try {
+            EnsureOpen();
+            return RpcResult::Success(store_.addImagePngItem(title, pngBytes, sourceJson));
+        } catch (const std::exception& error) {
+            return RpcResult::Error("STORE_WRITE_FAILED", error.what());
+        }
+    }
+
     void ClipboardChanged(const ClipboardEntry& entry) override {
         if (entry.text.empty()) return;
         try {
@@ -318,8 +331,8 @@ private:
 
 class FullWebViewBackend final : public ISuiraWebViewBackend {
 public:
-    FullWebViewBackend(HostConfig config, ISuiraStoreBackend* store)
-        : config_(std::move(config)), store_(store) {}
+    FullWebViewBackend(HostConfig config, ISuiraStoreBackend* store, ISuiraServicesBackend* services)
+        : config_(std::move(config)), store_(store), services_(services) {}
 
     ~FullWebViewBackend() override { Stop(); }
 
@@ -556,21 +569,43 @@ private:
         return light == 0;
     }
 
-    static void CopyTextToClipboard(const std::wstring& text) {
-        if (text.empty() || !OpenClipboard(nullptr)) return;
-        EmptyClipboard();
+    static bool CopyTextToClipboard(const std::wstring& text, HWND owner = nullptr) {
+        if (text.empty()) return false;
         const std::size_t bytes = (text.size() + 1) * sizeof(wchar_t);
-        if (const HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes)) {
-            if (auto* dst = static_cast<wchar_t*>(GlobalLock(mem))) {
-                std::copy(text.begin(), text.end(), dst);
-                dst[text.size()] = L'\0';
-                GlobalUnlock(mem);
-                if (!SetClipboardData(CF_UNICODETEXT, mem)) GlobalFree(mem);
-            } else {
-                GlobalFree(mem);
-            }
+        std::unique_ptr<void, decltype(&GlobalFree)> memory(GlobalAlloc(GMEM_MOVEABLE, bytes), GlobalFree);
+        if (!memory) return false;
+        if (auto* destination = static_cast<wchar_t*>(GlobalLock(memory.get()))) {
+            std::copy(text.begin(), text.end(), destination);
+            destination[text.size()] = L'\0';
+            GlobalUnlock(memory.get());
+        } else {
+            return false;
         }
+        const HWND active = owner ? owner : GetActiveWindow();
+        const HWND temporaryOwner = active ? nullptr : CreateWindowExW(0, L"STATIC", L"", 0,
+            0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+        const HWND clipboardOwner = active ? active : temporaryOwner;
+        const std::unique_ptr<std::remove_pointer_t<HWND>, decltype(&DestroyWindow)> temporary(
+            temporaryOwner, DestroyWindow);
+        if (!clipboardOwner || !OpenClipboard(clipboardOwner)) return false;
+        const bool copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, memory.get());
+        if (copied) memory.release();
         CloseClipboard();
+        return copied;
+    }
+
+    static std::vector<std::uint8_t> ReadImageFile(const std::wstring& path) {
+        if (path.empty()) throw std::invalid_argument("Image path is empty");
+        std::error_code error;
+        const auto size = std::filesystem::file_size(std::filesystem::path(path), error);
+        constexpr std::uintmax_t maxBytes = 128 * 1024 * 1024;
+        if (error || size == 0 || size > maxBytes) throw std::runtime_error("Image file is unavailable or too large");
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+        std::ifstream stream(std::filesystem::path(path), std::ios::binary);
+        if (!stream || !stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) {
+            throw std::runtime_error("Cannot read image file");
+        }
+        return bytes;
     }
 
     void EnsureMiniGraphics() {
@@ -642,6 +677,7 @@ private:
             quickPanel_->hide();
             return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":false}");
         }
+        quickPanel_->engine().setApps(LoadQuickPanelApps());
         if (!quickPanel_->hwnd()) {
             constexpr UINT width = 940;
             constexpr UINT height = 380;
@@ -659,6 +695,21 @@ private:
         return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":true}");
     }
 
+    std::vector<suira::quickpanel::AppItem> LoadQuickPanelApps() const {
+        std::vector<suira::quickpanel::AppItem> result;
+        if (!services_) return result;
+        const auto listed = services_->Request("apps:list", "[]");
+        if (!listed.errorCode.empty()) return result;
+        for (const auto item : SplitJsonArray(listed.json)) {
+            const auto name = WidenUtf8(FindJsonStringProperty(item, "name", ""));
+            const auto path = WidenUtf8(FindJsonStringProperty(item, "filePath", ""));
+            const auto target = WidenUtf8(FindJsonStringProperty(item, "targetPath", ""));
+            if (name.empty() || (path.empty() && target.empty())) continue;
+            result.push_back({name, path, target});
+        }
+        return result;
+    }
+
     RpcResult ToggleNativeClipboardBar() {
         const bool dark = IsSystemDarkTheme();
         if (!clipboardEngine_) {
@@ -667,9 +718,29 @@ private:
                 if (clipboardWindow_ && clipboardWindow_->hwnd()) ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
             };
             clipboardEngine_->onPaste = [this](const suira::clipboardbar::ClipboardItem& item) {
-                if (!item.text.empty()) CopyTextToClipboard(item.text);
+                bool copied = false;
+                if (item.kind == "image" && !item.filePath.empty()) {
+                    try {
+                        const auto bytes = ReadImageFile(item.filePath);
+                        suira::clipboard::ImagePayload payload;
+                        copied = SUCCEEDED(suira::clipboard::PrepareImagePayload(bytes, payload)) &&
+                            suira::clipboard::SetImageClipboard(payload,
+                                clipboardWindow_ ? clipboardWindow_->hwnd() : nullptr);
+                    } catch (...) {
+                        copied = false;
+                    }
+                } else if (!item.text.empty()) {
+                    copied = CopyTextToClipboard(item.text,
+                        clipboardWindow_ ? clipboardWindow_->hwnd() : nullptr);
+                }
                 if (clipboardWindow_ && clipboardWindow_->hwnd()) ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
-                ShowNativeToast(L"已复制到剪贴板", item.title.empty() ? L"文本内容" : item.title);
+                if (copied) {
+                    ShowNativeToast(L"已复制到剪贴板", item.title.empty() ?
+                        (item.kind == "image" ? L"图片内容" : L"文本内容") : item.title);
+                } else {
+                    ShowNativeToast(L"复制失败", L"该内容无法读取或剪贴板暂时不可用",
+                        suira::surfaces::ToastType::error);
+                }
             };
             clipboardEngine_->onPinToggle = [this](const suira::clipboardbar::ClipboardItem& item) {
                 if (!store_) return;
@@ -751,9 +822,30 @@ private:
             *overlayEngine_,
             [this](std::vector<std::uint8_t> pngBytes, suira::overlay::RectF rect) {
                 if (overlayWindow_) overlayWindow_->close();
+                suira::clipboard::ImagePayload payload;
+                const auto decoded = suira::clipboard::PrepareImagePayload(pngBytes, payload);
+                if (FAILED(decoded)) {
+                    ShowNativeToast(L"截图处理失败", L"无法解码所选区域", suira::surfaces::ToastType::error);
+                    return;
+                }
+                if (!store_) {
+                    ShowNativeToast(L"截图保存失败", L"原生存储尚未就绪", suira::surfaces::ToastType::error);
+                    return;
+                }
+                constexpr std::string_view source =
+                    R"({"type":"capture","acquisitionMethod":"native-overlay","confidence":"certain"})";
+                const auto saved = store_->SaveImagePng("截图", pngBytes, source);
+                if (!saved.errorCode.empty()) {
+                    ShowNativeToast(L"截图保存失败", WidenUtf8(saved.errorMessage), suira::surfaces::ToastType::error);
+                    return;
+                }
                 const std::wstring dims = std::to_wstring(static_cast<int>(rect.w)) + L"×" +
                     std::to_wstring(static_cast<int>(rect.h)) + L" (" + std::to_wstring(pngBytes.size() / 1024) + L" KB)";
-                ShowNativeToast(L"原生截图完成", dims);
+                if (suira::clipboard::SetImageClipboard(payload)) {
+                    ShowNativeToast(L"截图已保存并复制", dims);
+                } else {
+                    ShowNativeToast(L"截图已保存", L"但暂时无法写入系统剪贴板", suira::surfaces::ToastType::error);
+                }
             },
             [this] {
                 if (overlayWindow_) overlayWindow_->close();
@@ -919,6 +1011,7 @@ private:
 
     HostConfig config_;
     ISuiraStoreBackend* store_ = nullptr;
+    ISuiraServicesBackend* services_ = nullptr;
     HostRuntime* host_ = nullptr;
     std::unique_ptr<WebView2Host> webView_;
     std::unique_ptr<suira::surfaces::MiniSurfaceGraphics> miniGraphics_;
@@ -1011,8 +1104,10 @@ HostBackends CreateFullHostBackends(const HostConfig& config) {
     auto store = std::make_unique<FullStoreBackend>(config.userDataDir);
     auto* storePtr = store.get();
     backends.store = std::move(store);
-    backends.webView = std::make_unique<FullWebViewBackend>(config, storePtr);
-    backends.services = std::make_unique<FullServicesBackend>(config.userDataDir, config.appRootDir);
+    auto services = std::make_unique<FullServicesBackend>(config.userDataDir, config.appRootDir);
+    auto* servicesPtr = services.get();
+    backends.services = std::move(services);
+    backends.webView = std::make_unique<FullWebViewBackend>(config, storePtr, servicesPtr);
     return backends;
 }
 

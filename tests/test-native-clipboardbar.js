@@ -24,7 +24,8 @@ function compileProbe(directory) {
   const toolchain = buildTools();
   const args = ['/nologo', '/std:c++20', '/O2', '/MT', '/EHsc', '/W4', '/WX', '/utf-8',
     `/I${path.join(root, 'native', 'include')}`, 'probe.cpp',
-    path.join(root, 'native', 'src', 'clipboardbar_surface.cpp'), '/link',
+    path.join(root, 'native', 'src', 'clipboardbar_surface.cpp'),
+    path.join(root, 'native', 'src', 'image_clipboard.cpp'), '/link',
     '/MACHINE:X64', '/INCREMENTAL:NO', '/OUT:probe.exe', 'd3d11.lib', 'd2d1.lib', 'dwrite.lib',
     'windowscodecs.lib', 'dwmapi.lib', 'user32.lib', 'gdi32.lib', 'ole32.lib'];
   const response = path.join(directory, 'build.rsp');
@@ -84,6 +85,7 @@ function fixtures(directory) {
 
 const probe = String.raw`
 #include "suira_clipboardbar.h"
+#include "suira_image_clipboard.h"
 #include <dwmapi.h>
 #include <windowsx.h>
 
@@ -91,6 +93,7 @@ const probe = String.raw`
 #include <array>
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -118,6 +121,30 @@ void range(const ClipboardBarEngine& engine, std::size_t first, std::size_t last
     CHECK(visible.renderedCount == last - first && visible.renderedCount <= 12);
 }
 
+void validateImageClipboardPayload() {
+    std::ifstream input("small.png", std::ios::binary);
+    CHECK(input.good());
+    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)),
+        std::istreambuf_iterator<char>());
+    suira::clipboard::ImagePayload payload;
+    CHECK(SUCCEEDED(suira::clipboard::PrepareImagePayload(bytes, payload)));
+    CHECK(payload.width == 12 && payload.height == 10);
+    CHECK(payload.pngBytes == bytes);
+    CHECK(payload.dibV5.size() == sizeof(BITMAPV5HEADER) + 12u * 10u * 4u);
+    BITMAPV5HEADER header{};
+    std::memcpy(&header, payload.dibV5.data(), sizeof(header));
+    CHECK(header.bV5Size == sizeof(BITMAPV5HEADER));
+    CHECK(header.bV5Width == 12 && header.bV5Height == -10);
+    CHECK(header.bV5Compression == BI_BITFIELDS && header.bV5BitCount == 32);
+    CHECK(header.bV5AlphaMask == 0xff000000);
+    const auto* pixel = payload.dibV5.data() + sizeof(BITMAPV5HEADER);
+    CHECK(pixel[0] == 16 && pixel[1] == 32 && pixel[2] == 192 && pixel[3] == 255);
+
+    const std::array<std::uint8_t, 4> invalid{1, 2, 3, 4};
+    CHECK(FAILED(suira::clipboard::PrepareImagePayload(invalid, payload)));
+    CHECK(payload.dibV5.empty() && payload.pngBytes.empty());
+    std::cout << "WIC clipboard payload decodes PNG to top-down CF_DIBV5 without touching the system clipboard" << std::endl;
+}
 void validateEngine(ClipboardBarEngine& engine) {
     std::ifstream input("items.json", std::ios::binary);
     CHECK(input.good());
@@ -416,6 +443,7 @@ void validateWindow(ClipboardBarEngine& engine) {
 int main() {
     try {
         ClipboardBarEngine engine;
+        validateImageClipboardPayload();
         validateEngine(engine);
         validateCache();
         benchmark(engine);

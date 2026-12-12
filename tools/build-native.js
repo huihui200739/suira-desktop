@@ -24,6 +24,7 @@ const targets = {
       'host_backends.cpp',
       'suira_host_main.cpp',
       'native_store.cpp',
+      'image_clipboard.cpp',
       'webview2_host.cpp',
       'app_index_native.cpp',
       'http_bridge.cpp',

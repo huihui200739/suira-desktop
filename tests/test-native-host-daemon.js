@@ -7,6 +7,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { version } = require('../package.json');
+const { SqliteSuiraStore } = require('../lib/sqlite-store');
 
 const nativeDir = path.resolve(__dirname, '..', 'native');
 const output = path.join(nativeDir, 'bin', 'win32-x64', 'suira-host.exe');
@@ -95,7 +96,34 @@ try {
 
 function mib(bytes) { return (bytes / 1024 ** 2).toFixed(3); }
 
-function main() {
+async function verifyEnabledHotkeys(executable, directory) {
+  const profile = path.join(directory, 'hotkeys-enabled');
+  const store = new SqliteSuiraStore(profile);
+  try {
+    await store.updateSettings({
+      encryptContent: false,
+      globalShortcutsEnabled: true,
+      shortcutCapture: 'Ctrl+F10',
+      shortcutClipboardBar: 'Ctrl+F9',
+      shortcutQuick: 'Ctrl+F11'
+    });
+  } finally {
+    await store.dispose();
+  }
+  const reportPath = path.join(directory, 'hotkeys-enabled.json');
+  const result = spawnSync(executable, ['--diag', '--user-data-dir=' + profile,
+    '--instance-id=hotkeys-' + randomUUID(), '--diag-out=' + reportPath, '--quit-after-ms=1200'],
+    { encoding: 'utf8', windowsHide: true, timeout: 15_000 });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stderr || result.stdout || 'Enabled hotkey host did not exit cleanly');
+  const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+  assert.equal(report.globalShortcutsEnabled, true);
+  assert.equal(report.registeredHotkeys, 3, JSON.stringify(report.hotkeyErrors));
+  assert.deepEqual(report.hotkeyErrors, [0, 0, 0]);
+  console.log('Enabled custom shortcuts register at host startup (3/3)');
+}
+
+async function main() {
   if (process.platform !== 'win32' || process.arch !== 'x64') {
     console.log('Native host daemon test requires Windows x64');
     return;
@@ -139,6 +167,7 @@ function main() {
       assert.equal(diagnostic.registeredHotkeys, 0, 'Disabled profile must not register native hotkeys');
       assert.ok(diagnostic.hotkeyErrors.every(code => code === 0), JSON.stringify(diagnostic.hotkeyErrors));
     }
+    await verifyEnabledHotkeys(output, temporary);
     const { passed, replies } = report.ipcSelfTest;
     assert.equal(passed, true, JSON.stringify(replies));
     assert.equal(replies.appInfo.type, 'reply');
@@ -198,4 +227,7 @@ function main() {
   }
 }
 
-main();
+main().catch(error => {
+  console.error(error.stack || error.message);
+  process.exitCode = 1;
+});
