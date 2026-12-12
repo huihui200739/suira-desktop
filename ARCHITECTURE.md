@@ -27,6 +27,12 @@
 
 ---
 
+### WebView2 Runtime 部署
+
+- 原生 x64 发行包随宿主携带固定版本的官方 `WebView2Loader.dll`（当前 NuGet SDK 1.0.4370.26），不捆绑浏览器 Runtime；客户端使用系统已安装并可自动更新的 Evergreen Runtime。
+- 宿主只调用公开 Loader API，不从 Edge 安装目录私自加载 Runtime DLL 或调用内部导出。Runtime 不存在时引导用户至 Microsoft 官方下载页；收到 Runtime 更新事件时提醒用户择机重启，确保后续新建环境使用更新后的 Runtime。
+- Loader 与 Runtime 的错误沿原生宿主回调处理，不新增 IPC 或应用数据副本；发包清单包含 Loader 及其许可证。
+
 ## 三、四条硬规则
 
 1. **一个功能只能有一个主人。**

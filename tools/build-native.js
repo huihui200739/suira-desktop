@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
@@ -244,6 +245,18 @@ function main(args) {
     }
     fs.mkdirSync(output, { recursive: true });
     compile(toolchain, target, spec, sources, artifact);
+  }
+  if (selection === 'all' || selection === 'host') {
+    const loader = path.join(native, 'vendor', 'webview2', '1.0.4370.26', 'x64', 'WebView2Loader.dll');
+    if (!fs.statSync(loader, { throwIfNoEntry: false })?.isFile()) throw new Error('Pinned WebView2 Loader is missing.');
+    const loaderHash = createHash('sha256').update(fs.readFileSync(loader)).digest('hex');
+    if (loaderHash !== '37996d81f0f3a13e93549f74f722fce25d70b00e93e4a470c34b75d7231bfd1d') {
+      throw new Error('Pinned WebView2 Loader failed its SHA-256 check.');
+    }
+    fs.mkdirSync(output, { recursive: true });
+    const destination = path.join(output, 'WebView2Loader.dll');
+    fs.copyFileSync(loader, destination);
+    console.log('webview2-loader: staged ' + path.relative(root, destination));
   }
 }
 

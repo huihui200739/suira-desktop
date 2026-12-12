@@ -12,7 +12,7 @@
 namespace suira {
 
 enum class WindowBackdrop { None, Mica, Acrylic };
-enum class WebView2Bootstrap { None, Runtime, Loader };
+enum class WebView2Bootstrap { None, Loader };
 
 struct WindowSpec {
     std::string id;
@@ -43,12 +43,12 @@ struct WebView2Window {
 struct WebView2Options {
     std::filesystem::path appRoot;
     std::filesystem::path userDataDir;
-    std::filesystem::path devLoaderPath; // Optional absolute path to WebView2Loader.dll.
     bool releaseEnvironmentWhenIdle = true;
     std::function<void(std::string_view windowId, std::string_view jsonUtf8)> onMessage;
     std::function<void(std::string_view windowId)> onReady;
     std::function<void(std::string_view windowId)> onClosed;
     std::function<void(std::string_view windowId, HRESULT error)> onError;
+    std::function<void()> onRuntimeUpdate;
 };
 
 // Create, use, and destroy the host on a single COM STA UI thread with a Win32 message pump.
@@ -60,7 +60,6 @@ public:
     WebView2Host(const WebView2Host&) = delete;
     WebView2Host& operator=(const WebView2Host&) = delete;
 
-    static std::wstring detectRuntimeVersion();
     // The most recent successful bootstrap, or None before the first one.
     WebView2Bootstrap bootstrapMethod() const noexcept;
 

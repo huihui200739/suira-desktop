@@ -11,7 +11,8 @@ const binaryNames = [
   'suira_input.dll',
   'suira_capture.dll',
   'suira_stitch.dll',
-  'suira_winocr.dll'
+  'suira_winocr.dll',
+  'WebView2Loader.dll'
 ];
 
 function ensureNativeBinaries({ build = false, force = false, buildIfMissing = false } = {}) {
@@ -35,7 +36,7 @@ function main(args) {
   ensureNativeBinaries({ buildIfMissing: true, force: args.includes('--rebuild') });
   const executable = path.join(nativeDir, binaryNames[0]);
   if (args.includes('--check')) {
-    console.log(`已核对原生宿主和 ${binaryNames.length - 1} 个 DLL：${nativeDir}`);
+    console.log(`已核对原生宿主和 ${binaryNames.length - 1} 个依赖 DLL：${nativeDir}`);
     return;
   }
 

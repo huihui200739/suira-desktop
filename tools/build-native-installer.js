@@ -11,8 +11,11 @@ const packageJson = require('../package.json');
 const version = packageJson.version;
 const nativeDist = path.join(root, 'tools', 'build-native-dist.js');
 const nativeInstaller = path.join(root, 'build', 'native-installer.nsi');
+const webView2Loader = 'WebView2Loader.dll';
+const webView2LoaderSource = path.join(root, 'native/vendor/webview2/1.0.4370.26/x64', webView2Loader);
 const requiredFiles = [
   'suira-host.exe', 'suira_input.dll', 'suira_capture.dll', 'suira_stitch.dll', 'suira_winocr.dll',
+  'WebView2Loader.dll', 'assets/licenses/WebView2Loader.LICENSE.txt',
   'src/index.html', 'src/webview2-bridge.js', 'assets/icon.ico',
   'assets/fonts/MiSansVF.ttf', 'assets/fonts/MiSans-LICENSE.pdf'
 ];
@@ -75,6 +78,13 @@ function validateStage(stage) {
   }));
   for (const entry of fontHashes) {
     if (entry.source !== entry.staged) throw new Error(`字体许可文件被改写：${entry.file}`);
+  }
+  if (sha256(path.join(stage, webView2Loader)) !== sha256(webView2LoaderSource)) {
+    throw new Error('发行目录中的 WebView2 Loader 与固定版本源文件不一致。');
+  }
+  if (sha256(path.join(stage, 'assets/licenses/WebView2Loader.LICENSE.txt')) !==
+      sha256(path.join(root, 'assets/licenses/WebView2Loader.LICENSE.txt'))) {
+    throw new Error('发行目录中的 WebView2 Loader 许可证与源文件不一致。');
   }
   if (files.some(file => /(?:electron|chromium|node_modules|node(?:[._-]|\/)|\.asar$)/i.test(file))) {
     throw new Error('原生安装包不得包含 Electron/Chromium/Node 运行时');

@@ -131,9 +131,15 @@ function verifySourceContracts() {
   for (const token of ['SetUnhandledExceptionFilter', 'crash-native.log', 'suira://', 'pending-open-file.txt']) {
     assert.ok(mainSrc.includes(token) || traySrc.includes(token), `native host missing ${token}`);
   }
+  assert.ok(wvSrc.includes('CreateCoreWebView2EnvironmentWithOptions'), 'public WebView2 Loader API missing');
+  assert.ok(!wvSrc.includes('CreateWebViewEnvironmentWithOptionsInternal'), 'private WebView2 bootstrap must not return');
+  assert.ok(wvSrc.includes('add_NewBrowserVersionAvailable'), 'runtime update recovery hook missing');
   for (const token of ['add_ProcessFailed', 'add_WindowCloseRequested', 'onReady', 'onClosed']) {
     assert.ok(wvSrc.includes(token), `webview2_host.cpp missing ${token}`);
   }
+  assert.ok(backendSrc.includes('ERROR_FILE_NOT_FOUND'), 'host_backends.cpp missing WebView2 Runtime recovery');
+  assert.ok(backendSrc.includes('developer.microsoft.com/microsoft-edge/webview2/'),
+    'host_backends.cpp missing official Runtime download route');
   assert.ok(backendSrc.includes('HandleLicenseConsumeTrial'), 'host_backends.cpp missing Pro trial gate');
 
   for (const asset of ['assets/fonts/MiSansVF.ttf', 'assets/fonts/MiSans-LICENSE.pdf']) {

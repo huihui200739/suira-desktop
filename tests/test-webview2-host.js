@@ -8,7 +8,6 @@ const { spawnSync } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 
 const root = path.resolve(__dirname, '..');
-const expectedRuntime = process.env.SUIRA_TEST_WEBVIEW2_VERSION || '158.0.4370.61';
 const version = name => /^\d+(?:\.\d+){2,3}$/.test(name);
 const newestFirst = (a, b) => b.localeCompare(a, 'en', { numeric: true });
 const listVersions = dir => fs.existsSync(dir) ? fs.readdirSync(dir).filter(version).sort(newestFirst) : [];
@@ -60,8 +59,7 @@ function findMsvc() {
   env.LIB = [path.join(installation.vc, 'lib', 'x64'),
     ...['ucrt', 'um'].map(part => path.join(sdk.dir, 'Lib', sdk.version, part, 'x64'))].join(';');
   return {
-    cl: path.join(bin, 'cl.exe'), env,
-    loader: path.join(installation.dir, 'Common7/IDE/CommonExtensions/Microsoft/Markdown/runtimes/win-x64/native/WebView2Loader.dll')
+    cl: path.join(bin, 'cl.exe'), env
   };
 }
 
@@ -112,10 +110,7 @@ std::vector<DWORD> browserProcesses(DWORD root) {
     return tree;
 }
 
-int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* expected, const wchar_t* bootstrap) {
-    const auto version = suira::WebView2Host::detectRuntimeVersion();
-    std::printf("runtime=%ls\n", version.c_str());
-    if (version != expected) return 2;
+int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* bootstrap) {
     Clock::time_point started, ping, done;
     bool finished = false;
     HRESULT error = S_OK;
@@ -188,11 +183,10 @@ int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* expe
     const auto shared = manager.window("shared");
     if (FAILED(error) || !finished || !active || !active->ready || !shared || !shared->ready) return 8;
     const auto method = manager.bootstrapMethod();
-    const bool direct = method == suira::WebView2Bootstrap::Runtime;
     const auto loaded = GetModuleHandleW(L"WebView2Loader.dll");
-    if (direct != (std::wstring_view(bootstrap) == L"runtime") || direct == (loaded != nullptr)) return 9;
-    std::printf("bootstrap=%s startup_ms=%.3f rpc_ms=%.3f open_to_done_ms=%.3f\n",
-        direct ? "runtime" : "loader", ms(ping - started), ms(done - ping), ms(done - started));
+    if (method != suira::WebView2Bootstrap::Loader || !loaded || std::wstring_view(bootstrap) != L"loader") return 9;
+    std::printf("bootstrap=loader startup_ms=%.3f rpc_ms=%.3f open_to_done_ms=%.3f\n",
+        ms(ping - started), ms(done - ping), ms(done - started));
 
     if (!active->browserProcessId || active->browserProcessId != shared->browserProcessId) return 10;
     if (!manager.closeWindow("shared") || IsWindow(shared->hwnd) || !IsWindow(active->hwnd)) return 11;
@@ -238,11 +232,38 @@ int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* expe
     return beforeExit == 0 ? 0 : 12;
 }
 
+int exerciseBootstrapFailure(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* mode) {
+    const std::string id = std::wstring_view(mode) == L"missing-loader" ? "missing-loader" : "missing-runtime";
+    HRESULT callbackError = S_OK;
+    suira::WebView2Options options;
+    options.appRoot = appRoot;
+    options.userDataDir = dataDir;
+    options.onError = [&](std::string_view windowId, HRESULT error) {
+        if (windowId != id) callbackError = E_UNEXPECTED;
+        else callbackError = error;
+    };
+    suira::WebView2Host manager(std::move(options));
+    suira::WindowSpec window;
+    window.id = id;
+    window.entryPath = L"/test.html";
+    window.visible = false;
+    if (FAILED(manager.openWindow(window))) return 20;
+    const HRESULT expected = std::wstring_view(mode) == L"missing-loader"
+        ? HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND) : HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+    if (callbackError != expected || manager.window(window.id) ||
+        manager.bootstrapMethod() != suira::WebView2Bootstrap::None ||
+        !browserProcesses(GetCurrentProcessId()).empty() ||
+        std::filesystem::exists(std::filesystem::path(dataDir) / L"WebView2")) return 21;
+    return 0;
+}
+
 int wmain(int argc, wchar_t** argv) {
-    if (argc != 5) return 1;
+    if (argc != 4) return 1;
     const auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(hr)) return 1;
-    const int result = exercise(argv[1], argv[2], argv[3], argv[4]);
+    const std::wstring_view mode(argv[3]);
+    const int result = mode == L"missing-loader" || mode == L"missing-runtime"
+        ? exerciseBootstrapFailure(argv[1], argv[2], argv[3]) : exercise(argv[1], argv[2], argv[3]);
     CoUninitialize();
     return result;
 }
@@ -307,7 +328,7 @@ function matchingProcesses(profile, browserPids) {
 async function run(exe, app, temp, method) {
   const profile = path.join(temp, 'profile-' + method);
   fs.mkdirSync(profile);
-  const result = spawnSync(exe, [app, profile, expectedRuntime, method], {
+  const result = spawnSync(exe, [app, profile, method], {
     cwd: temp, encoding: 'utf8', windowsHide: true, timeout: 65000
   });
   if (result.stdout) process.stdout.write(result.stdout);
@@ -322,7 +343,8 @@ async function run(exe, app, temp, method) {
   assert.equal(remaining, '', method + ' 测试留下了 WebView2 进程');
   if (result.error) throw result.error;
   assert.equal(result.status, 0, method + ' 测试失败，退出码 ' + result.status);
-  assert(pids, method + ' 测试未记录到真实的 WebView2 进程');
+  if (method === 'loader') assert(pids, method + ' 测试未记录到真实的 WebView2 进程');
+  else assert.equal(pids, '', method + ' 失败测试不应启动 WebView2 进程');
   console.log(method + ': 退出码 0，残留 WebView2 进程 0');
 }
 
@@ -335,13 +357,41 @@ async function main() {
     const app = path.join(temp, 'app');
     writeFixture(app);
     const exe = build(temp, toolchain);
-    await run(exe, app, temp, 'runtime');
-    if (fs.existsSync(toolchain.loader)) {
-      fs.copyFileSync(toolchain.loader, path.join(temp, 'WebView2Loader.dll'));
-      await run(exe, app, temp, 'loader');
-    } else {
-      console.log('跳过 Loader 验证，Visual Studio 安装中未找到 WebView2Loader.dll');
-    }
+    const loader = path.join(root, 'native/vendor/webview2/1.0.4370.26/x64/WebView2Loader.dll');
+    assert.ok(fs.statSync(loader).size > 100_000, '缺少固定版本的 x64 WebView2 Loader');
+    fs.copyFileSync(loader, path.join(temp, 'WebView2Loader.dll'));
+    await run(exe, app, temp, 'loader');
+
+    const missingLoaderDir = path.join(temp, 'without-loader');
+    fs.mkdirSync(missingLoaderDir);
+    const missingLoaderExe = path.join(missingLoaderDir, 'probe.exe');
+    fs.copyFileSync(exe, missingLoaderExe);
+    await run(missingLoaderExe, app, missingLoaderDir, 'missing-loader');
+
+    const failingLoaderDir = path.join(temp, 'missing-runtime');
+    fs.mkdirSync(failingLoaderDir);
+    const failingLoaderSource = path.join(failingLoaderDir, 'failing-loader.cpp');
+    const failingLoaderDll = path.join(failingLoaderDir, 'WebView2Loader.dll');
+    fs.writeFileSync(failingLoaderSource, [
+      '#include "suira_webview2_abi.h"',
+      'using namespace suira::webview2_abi;',
+      'extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE CreateCoreWebView2EnvironmentWithOptions(',
+      '  PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* handler) {',
+      '  return handler->Invoke(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), nullptr);',
+      '}'
+    ].join('\n'));
+    const fakeArgs = ['/nologo', '/std:c++20', '/EHsc', '/O2', '/MT', '/W4', '/WX', '/LD',
+      '/I' + path.join(root, 'native/include'), failingLoaderSource, '/link', '/MACHINE:X64', '/OUT:' + failingLoaderDll];
+    const fakeRsp = path.join(failingLoaderDir, 'failing-loader.rsp');
+    fs.writeFileSync(fakeRsp, '\uFEFF' + fakeArgs.map(arg => /\s/.test(arg) ? '"' + arg + '"' : arg).join(' '), 'utf16le');
+    const fakeBuild = spawnSync(toolchain.cl, ['@' + fakeRsp], {
+      cwd: failingLoaderDir, env: toolchain.env, stdio: 'inherit', windowsHide: true, timeout: 30000
+    });
+    if (fakeBuild.error) throw fakeBuild.error;
+    assert.equal(fakeBuild.status, 0, 'WebView2 Runtime 缺失模拟器编译失败');
+    const missingRuntimeExe = path.join(failingLoaderDir, 'probe.exe');
+    fs.copyFileSync(exe, missingRuntimeExe);
+    await run(missingRuntimeExe, app, failingLoaderDir, 'missing-runtime');
   } finally {
     fs.rmSync(temp, { recursive: true, force: true, maxRetries: 4, retryDelay: 250 });
   }

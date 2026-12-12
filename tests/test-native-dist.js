@@ -10,11 +10,12 @@ const { ensureNativeBinaries } = require('../tools/native-start');
 
 const root = path.resolve(__dirname, '..');
 const dllNames = ['input', 'capture', 'stitch', 'winocr'].map(name => `suira_${name}.dll`);
-const binaries = ['suira-host.exe', ...dllNames];
+const binaries = ['suira-host.exe', ...dllNames, 'WebView2Loader.dll'];
 const fonts = ['assets/fonts/MiSansVF.ttf', 'assets/fonts/MiSans-LICENSE.pdf'];
 const required = [
   ...binaries, ...fonts, 'src/index.html', 'src/webview2-bridge.js',
   'assets/icon.ico', 'assets/suira-icon-runtime.png', 'assets/licenses/miaoyan.txt',
+  'assets/licenses/WebView2Loader.LICENSE.txt',
   'vendor/miaoyan-windows/lib/preview.mjs', 'package.json', 'manifest.json'
 ];
 
@@ -47,6 +48,9 @@ function validatePayload(output) {
   for (const font of fonts) {
     assert.equal(sha256(path.join(output, font)), sha256(path.join(root, font)), `Source mismatch: ${font}`);
   }
+  const loader = 'WebView2Loader.dll';
+  assert.equal(sha256(path.join(output, loader)),
+    sha256(path.join(root, 'native/vendor/webview2/1.0.4370.26/x64', loader)), 'WebView2 Loader source mismatch');
   const manifest = readJson(path.join(output, 'manifest.json'));
   assert.equal(manifest.name, name);
   assert.equal(manifest.version, version);

@@ -25,56 +25,6 @@ constexpr wchar_t kHost[] = L"suira.app";
 constexpr std::wstring_view kOrigin = L"https://suira.app/";
 constexpr wchar_t kWindowClass[] = L"Suira.WebView2";
 constexpr UINT kProcessFailedMessage = WM_APP + 0x2D1;
-constexpr wchar_t kRuntimeKey[] =
-    L"Software\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
-
-struct Runtime {
-    std::wstring version;
-    fs::path dll;
-};
-
-std::wstring registryString(HKEY hive, REGSAM view, const wchar_t* name) {
-    DWORD bytes = 0;
-    const DWORD flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | view;
-    if (RegGetValueW(hive, kRuntimeKey, name, flags, nullptr, nullptr, &bytes) != ERROR_SUCCESS) return {};
-    std::wstring value(bytes / sizeof(wchar_t), L'\0');
-    if (RegGetValueW(hive, kRuntimeKey, name, flags, nullptr, value.data(), &bytes) != ERROR_SUCCESS) return {};
-    if (bytes < sizeof(wchar_t)) return {};
-    value.resize(bytes / sizeof(wchar_t) - 1);
-    return value;
-}
-
-fs::path environmentPath(const wchar_t* name) {
-    const DWORD size = GetEnvironmentVariableW(name, nullptr, 0);
-    if (!size) return {};
-    std::wstring value(size, L'\0');
-    const DWORD length = GetEnvironmentVariableW(name, value.data(), size);
-    if (!length || length >= size) return {};
-    value.resize(length);
-    return value;
-}
-
-Runtime findRuntime() {
-    for (const auto& [hive, view] : {std::pair{HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6432KEY},
-                                    std::pair{HKEY_CURRENT_USER, 0},
-                                    std::pair{HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6464KEY}}) {
-        const auto version = registryString(hive, view, L"pv");
-        if (version.empty() || version == L"0.0.0.0" || version.front() == L'.' ||
-            version.back() == L'.' || version.find_first_not_of(L"0123456789.") != std::wstring::npos) continue;
-        fs::path location = registryString(hive, view, L"location");
-        if (!location.is_absolute()) {
-            const auto root = hive == HKEY_CURRENT_USER ? environmentPath(L"LOCALAPPDATA")
-                                                        : environmentPath(L"ProgramFiles(x86)");
-            if (!root.is_absolute()) continue;
-            location = root / L"Microsoft/EdgeWebView/Application";
-        }
-        std::error_code error;
-        const auto runtime = location / version / L"EBWebView/x64/EmbeddedBrowserWebView.dll";
-        if (fs::is_regular_file(runtime, error)) return {version, runtime};
-    }
-    return {};
-}
-
 fs::path adjacentLoader() {
     std::wstring filename(32768, L'\0');
     const DWORD length = GetModuleFileNameW(nullptr, filename.data(), static_cast<DWORD>(filename.size()));
@@ -85,17 +35,12 @@ fs::path adjacentLoader() {
 
 using EnvironmentHandler = ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler;
 using CreateEnvironment = HRESULT(STDAPICALLTYPE*)(PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*, EnvironmentHandler*);
-// The private export takes an installed-runtime selector. Its value differs from the public
-// COREWEBVIEW2_RELEASE_CHANNELS flags. Keep this ABI isolated from the public Loader call.
-enum class RuntimeType : int { Installed = 0 };
-using CreateEnvironmentInternal = HRESULT(STDAPICALLTYPE*)(bool, RuntimeType, PCWSTR, IUnknown*, EnvironmentHandler*);
 
-HRESULT bootstrap(WebView2Bootstrap method, const fs::path& dll, const fs::path& profile, EnvironmentHandler* handler) {
+HRESULT bootstrap(const fs::path& dll, const fs::path& profile, EnvironmentHandler* handler) {
     if (!dll.is_absolute()) return HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND);
     HMODULE module = LoadLibraryExW(dll.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     if (!module) return HRESULT_FROM_WIN32(GetLastError());
-    const auto symbol = GetProcAddress(module, method == WebView2Bootstrap::Runtime
-        ? "CreateWebViewEnvironmentWithOptionsInternal" : "CreateCoreWebView2EnvironmentWithOptions");
+    const auto symbol = GetProcAddress(module, "CreateCoreWebView2EnvironmentWithOptions");
     if (!symbol) {
         const auto error = HRESULT_FROM_WIN32(GetLastError());
         FreeLibrary(module);
@@ -111,10 +56,6 @@ HRESULT bootstrap(WebView2Bootstrap method, const fs::path& dll, const fs::path&
     if (FAILED(result)) return result;
 
     // GetProcAddress returns FARPROC regardless of the export signature.
-    if (method == WebView2Bootstrap::Runtime) {
-#pragma warning(suppress : 4191)
-        return reinterpret_cast<CreateEnvironmentInternal>(symbol)(true, RuntimeType::Installed, profile.c_str(), nullptr, handler);
-    }
 #pragma warning(suppress : 4191)
     return reinterpret_cast<CreateEnvironment>(symbol)(nullptr, profile.c_str(), nullptr, handler);
 }
@@ -270,6 +211,8 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
     WebView2Options options;
     std::map<std::string, std::shared_ptr<Window>, std::less<>> windows;
     ComPtr<ICoreWebView2Environment> environment;
+    EventRegistrationToken runtimeUpdateToken{};
+    bool runtimeUpdateRegistered = false;
     unsigned int pendingControllers = 0;
     bool creatingEnvironment = false;
     unsigned int attempt = 0;
@@ -412,7 +355,12 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
     }
 
     void releaseIfIdle() {
-        if (options.releaseEnvironmentWhenIdle && windows.empty() && !pendingControllers) environment.Reset();
+        if (!options.releaseEnvironmentWhenIdle || !windows.empty() || pendingControllers) return;
+        if (environment && runtimeUpdateRegistered) {
+            environment->remove_NewBrowserVersionAvailable(runtimeUpdateToken);
+            runtimeUpdateRegistered = false;
+        }
+        environment.Reset();
     }
 
     bool close(std::string_view id) {
@@ -445,16 +393,32 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         if (window->hwnd && close(window->spec.id) && options.onError) options.onError(window->spec.id, error);
     }
 
-    void environmentComplete(unsigned int token, unsigned int step, HRESULT error, ICoreWebView2Environment* result) {
+    void failPending(HRESULT error) {
+        creatingEnvironment = false;
+        const auto failed = windows;
+        for (const auto& [id, window] : failed) fail(window, error);
+    }
+
+    void environmentComplete(unsigned int token, HRESULT error, ICoreWebView2Environment* result) {
         if (!creatingEnvironment || token != attempt) return;
         if (FAILED(error) || !result) {
-            if (windows.empty()) creatingEnvironment = false;
-            else startEnvironment(step + 1, FAILED(error) ? error : E_POINTER);
+            failPending(FAILED(error) ? error : E_POINTER);
             return;
         }
-        method = step == 1 ? WebView2Bootstrap::Runtime : WebView2Bootstrap::Loader;
+        method = WebView2Bootstrap::Loader;
         environment = result;
         creatingEnvironment = false;
+        if (options.onRuntimeUpdate) {
+            const auto update = makeHandler<ICoreWebView2NewBrowserVersionAvailableEventHandler>(
+                [weak = weak_from_this()](ICoreWebView2Environment*, IUnknown*) {
+                    if (auto state = weak.lock(); state && state->options.onRuntimeUpdate) {
+                        state->options.onRuntimeUpdate();
+                    }
+                    return S_OK;
+                }, &ICoreWebView2NewBrowserVersionAvailableEventHandler::Invoke);
+            runtimeUpdateRegistered = SUCCEEDED(environment->add_NewBrowserVersionAvailable(
+                update.Get(), &runtimeUpdateToken));
+        }
         // Reacquire the next window after each attach because a failure callback can mutate the map.
         while (true) {
             auto next = std::find_if(windows.begin(), windows.end(), [](const auto& entry) { return !entry.second->attaching; });
@@ -464,28 +428,23 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         releaseIfIdle();
     }
 
-    void startEnvironment(unsigned int step = 0, HRESULT error = HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND)) {
+    void startEnvironment() {
         creatingEnvironment = true;
-        for (; step < 3; ++step) {
-            const auto dll = step == 0 ? adjacentLoader() : step == 1 ? findRuntime().dll : options.devLoaderPath;
-            std::error_code fileError;
-            if (!dll.is_absolute() || !fs::is_regular_file(dll, fileError)) continue;
-
-            const auto token = ++attempt;
-            const auto handler = makeHandler<EnvironmentHandler>([weak = weak_from_this(), token, step]
-                (HRESULT status, ICoreWebView2Environment* result) {
-                if (auto state = weak.lock()) state->environmentComplete(token, step, status, result);
-                return S_OK;
-            }, &EnvironmentHandler::Invoke);
-            error = bootstrap(step == 1 ? WebView2Bootstrap::Runtime : WebView2Bootstrap::Loader,
-                dll, options.userDataDir / L"WebView2", handler.Get());
-            if (SUCCEEDED(error) || token != attempt || !creatingEnvironment) return;
+        const auto dll = adjacentLoader();
+        std::error_code fileError;
+        if (!dll.is_absolute() || !fs::is_regular_file(dll, fileError)) {
+            failPending(HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND));
+            return;
         }
 
-        creatingEnvironment = false;
-        // Snapshot the failed requests before calling user code, which can open windows again.
-        const auto failed = windows;
-        for (const auto& [id, window] : failed) fail(window, error);
+        const auto token = ++attempt;
+        const auto handler = makeHandler<EnvironmentHandler>([weak = weak_from_this(), token]
+            (HRESULT status, ICoreWebView2Environment* result) {
+            if (auto state = weak.lock()) state->environmentComplete(token, status, result);
+            return S_OK;
+        }, &EnvironmentHandler::Invoke);
+        const auto error = bootstrap(dll, options.userDataDir / L"WebView2", handler.Get());
+        if (FAILED(error) && token == attempt && creatingEnvironment) failPending(error);
     }
 
     void attach(std::shared_ptr<Window> window) {
@@ -651,8 +610,6 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
 
 WebView2Host::WebView2Host(WebView2Options options) : state_(std::make_shared<State>(std::move(options))) {}
 WebView2Host::~WebView2Host() { destroyAll(); }
-
-std::wstring WebView2Host::detectRuntimeVersion() { return findRuntime().version; }
 
 WebView2Bootstrap WebView2Host::bootstrapMethod() const noexcept { return state_->method; }
 

@@ -820,8 +820,32 @@ private:
             readyEvents_.erase(std::string(windowId));
             toolData_.erase(std::string(windowId));
         };
-        options.onError = [](std::string_view, HRESULT) {
+        options.onError = [this](std::string_view, HRESULT error) {
             OutputDebugStringW(L"Suira host: WebView2 window error\n");
+            if (error == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) {
+                if (runtimeRecoveryPrompted_) return;
+                runtimeRecoveryPrompted_ = true;
+                const int choice = MessageBoxW(nullptr,
+                    L"随序的界面需要 Microsoft Edge WebView2 Runtime，但系统未能找到它。\n\n是否打开 Microsoft 官方下载页面？安装后请重新启动随序。",
+                    L"需要 WebView2 Runtime", MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND);
+                if (choice == IDYES) {
+                    const auto opened = ShellExecuteW(nullptr, L"open",
+                        L"https://developer.microsoft.com/microsoft-edge/webview2/", nullptr, nullptr, SW_SHOWNORMAL);
+                    if (reinterpret_cast<INT_PTR>(opened) <= 32) {
+                        ShowNativeToast(L"无法打开下载页面", L"请在浏览器中访问 Microsoft WebView2 Runtime 下载页",
+                            suira::surfaces::ToastType::error);
+                    }
+                }
+                return;
+            }
+            ShowNativeToast(L"WebView2 窗口启动失败", L"请重新打开窗口；如果问题持续，请检查安装文件。",
+                suira::surfaces::ToastType::error);
+        };
+        options.onRuntimeUpdate = [this] {
+            if (runtimeUpdateNotified_) return;
+            runtimeUpdateNotified_ = true;
+            ShowNativeToast(L"WebView2 Runtime 已更新", L"请在方便时重启随序，以应用最新运行时。",
+                suira::surfaces::ToastType::info);
         };
         webView_ = std::make_unique<WebView2Host>(std::move(options));
     }
@@ -909,6 +933,8 @@ private:
     std::map<std::string, std::string, std::less<>> readyEvents_;
     std::map<std::string, std::string, std::less<>> toolData_;
     bool comOwned_ = false;
+    bool runtimeRecoveryPrompted_ = false;
+    bool runtimeUpdateNotified_ = false;
 };
 
 class FullServicesBackend final : public ISuiraServicesBackend {

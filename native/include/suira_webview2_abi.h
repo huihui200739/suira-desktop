@@ -110,6 +110,11 @@ ICoreWebView2Environment : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE remove_NewBrowserVersionAvailable(EventRegistrationToken token) = 0;
 };
 
+MIDL_INTERFACE("f9a2976e-d34e-44fc-adee-81b6b57ca914")
+ICoreWebView2NewBrowserVersionAvailableEventHandler : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2Environment* sender, IUnknown* args) = 0;
+};
+
 MIDL_INTERFACE("4d00c0d1-9434-4eb6-8078-8697a560334f")
 ICoreWebView2Controller : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE get_IsVisible(BOOL* isVisible) = 0;
