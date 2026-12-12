@@ -378,6 +378,10 @@ constexpr Policy policies[] = {
     {"shortcuts:get", mainRole, Route::Shortcuts},
     {"shortcuts:check", mainRole, Route::Shortcuts},
     {"shortcuts:retry", mainRole, Route::Shortcuts},
+    {"shortcuts:capture", mainRole, Route::Shortcuts},
+    {"shortcuts:set", mainRole, Route::Shortcuts},
+    {"shortcuts:clear", mainRole, Route::Shortcuts},
+    {"shortcuts:restore-default", mainRole, Route::Shortcuts},
     {"updates:state", mainRole, Route::UpdatesState},
     {"updates:check", mainRole, Route::UpdatesCheck},
     {"updates:download", mainRole, Route::UpdatesDownload},
@@ -660,7 +664,7 @@ void HostRuntime::RefreshHotkeys(std::string_view settingsJson) {
             hotkeyBindings_[i] = saved.kind == JsonKind::String
                 ? saved.text : std::string(defaultHotkeys[i]);
         }
-        if (!globalShortcutsEnabled_) return;
+        if (!globalShortcutsEnabled_ || shortcutCaptureActive_) return;
 
         std::set<std::pair<UINT, UINT>> registered;
         for (std::size_t i = 0; i < hotkeys_.size(); ++i) {
@@ -824,6 +828,106 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             result = RpcResult::Success("{\"ok\":false,\"error\":\"纯原生版暂未启用任务轨迹重试\"}");
             break;
         case Route::Shortcuts: {
+            const auto findHotkeyIndex = [](std::string_view name) -> std::optional<std::size_t> {
+                for (std::size_t i = 0; i < hotkeyNames.size(); ++i) {
+                    if (hotkeyNames[i] == name) return i;
+                }
+                return std::nullopt;
+            };
+            const auto updateHotkeySettings = [&](const std::vector<std::pair<std::string_view, std::string_view>>& values) {
+                std::string update = "[{";
+                for (std::size_t i = 0; i < values.size(); ++i) {
+                    if (i) update += ',';
+                    update += Quote(values[i].first) + ':' + Quote(values[i].second);
+                }
+                update += "}]";
+                return backends_.store->Request("settings:update", update);
+            };
+            if (channel.text == "shortcuts:capture") {
+                if (args.children.size() != 1 || args.children[0].kind != JsonKind::Boolean) {
+                    result = RpcResult::Error(invalid, "快捷键录入状态无效");
+                    break;
+                }
+                shortcutCaptureActive_ = args.children[0].raw == "true";
+                RefreshHotkeys();
+                result = RpcResult::Success("{\"ok\":true}");
+                break;
+            }
+            if (channel.text == "shortcuts:set") {
+                if (args.children.size() != 1 || args.children[0].kind != JsonKind::Object) {
+                    result = RpcResult::Error(invalid, "快捷键设置无效");
+                    break;
+                }
+                const auto& payload = args.children[0];
+                const auto& name = payload.Find("name");
+                const auto& accelerator = payload.Find("accelerator");
+                const auto index = name.kind == JsonKind::String ? findHotkeyIndex(name.text) : std::nullopt;
+                if (!index || accelerator.kind != JsonKind::String || accelerator.text.empty() ||
+                    accelerator.text.size() > 64 || !ParseHotkey(accelerator.text)) {
+                    result = RpcResult::Error(invalid, "仅支持单修饰键与主键组合");
+                    break;
+                }
+                const auto chord = ParseHotkey(accelerator.text);
+                for (std::size_t i = 0; i < hotkeyBindings_.size(); ++i) {
+                    if (i == *index || hotkeyBindings_[i].empty()) continue;
+                    const auto other = ParseHotkey(hotkeyBindings_[i]);
+                    if (other && other->modifiers == chord->modifiers && other->key == chord->key) {
+                        result = RpcResult::Error("SHORTCUT_DUPLICATE", "此快捷键已分配给随序的其他功能");
+                        break;
+                    }
+                }
+                if (!result.errorCode.empty()) break;
+
+                const auto previous = hotkeyBindings_[*index];
+                const bool wasCapturing = shortcutCaptureActive_;
+                shortcutCaptureActive_ = false;
+                auto saved = updateHotkeySettings({{hotkeySettings[*index], accelerator.text}});
+                if (!saved.errorCode.empty()) {
+                    shortcutCaptureActive_ = wasCapturing;
+                    RefreshHotkeys();
+                    result = std::move(saved);
+                    break;
+                }
+                RefreshHotkeys(saved.json);
+                if (globalShortcutsEnabled_ && !hotkeys_[*index]) {
+                    auto rollback = updateHotkeySettings({{hotkeySettings[*index], previous}});
+                    if (rollback.errorCode.empty()) RefreshHotkeys(rollback.json);
+                    shortcutCaptureActive_ = wasCapturing;
+                    if (wasCapturing) RefreshHotkeys(rollback.errorCode.empty() ? rollback.json : std::string_view{});
+                    result = RpcResult::Error("SHORTCUT_CONFLICT", "该快捷键已被系统或其他程序占用，原绑定已保留");
+                    break;
+                }
+                result = RpcResult::Success("{\"ok\":true,\"message\":\"已更新\"}");
+                break;
+            }
+            if (channel.text == "shortcuts:clear") {
+                if (args.children.size() != 1 || args.children[0].kind != JsonKind::Object) {
+                    result = RpcResult::Error(invalid, "快捷键清除请求无效");
+                    break;
+                }
+                const auto& name = args.children[0].Find("name");
+                const auto index = name.kind == JsonKind::String ? findHotkeyIndex(name.text) : std::nullopt;
+                if (!index) {
+                    result = RpcResult::Error(invalid, "该快捷键暂未接入原生宿主");
+                    break;
+                }
+                auto saved = updateHotkeySettings({{hotkeySettings[*index], std::string_view{}}});
+                if (!saved.errorCode.empty()) { result = std::move(saved); break; }
+                RefreshHotkeys(saved.json);
+                result = RpcResult::Success("{\"ok\":true}");
+                break;
+            }
+            if (channel.text == "shortcuts:restore-default") {
+                auto saved = updateHotkeySettings({
+                    {hotkeySettings[0], defaultHotkeys[0]},
+                    {hotkeySettings[1], defaultHotkeys[1]},
+                    {hotkeySettings[2], defaultHotkeys[2]}
+                });
+                if (!saved.errorCode.empty()) { result = std::move(saved); break; }
+                RefreshHotkeys(saved.json);
+                result = RpcResult::Success("{\"ok\":true}");
+                break;
+            }
             if (channel.text == "shortcuts:retry") {
                 if (!globalShortcutsEnabled_) {
                     result = RpcResult::Success("{\"ok\":false,\"error\":\"请先开启全局快捷键\"}");
@@ -865,7 +969,7 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
                     ",\"note\":\"仅报告宿主当前注册状态；关闭全局快捷键时不接管系统组合键。\"}");
             } else {
                 result = RpcResult::Success(std::string("{\"globalEnabled\":") + Bool(globalShortcutsEnabled_) +
-                    ",\"editable\":false,\"bindings\":{\"capture\":" + Quote(hotkeyBindings_[0]) +
+                    ",\"editable\":true,\"editableNames\":[\"quick\",\"capture\",\"clipboardBar\"],\"bindings\":{\"capture\":" + Quote(hotkeyBindings_[0]) +
                     ",\"clipboardBar\":" + Quote(hotkeyBindings_[1]) +
                     ",\"quick\":" + Quote(hotkeyBindings_[2]) +
                     "},\"status\":" + status + ",\"startupCheck\":" + entries + '}');
@@ -972,7 +1076,14 @@ std::string HostRuntime::RunIpcSelfTest(bool& passed) {
         {"updatesUnauthorized", R"({"type":"invoke","id":15,"channel":"updates:check","args":[]})", Panel, "IPC_FORBIDDEN", Null},
         {"shortcutsGet", R"({"type":"invoke","id":16,"channel":"shortcuts:get","args":[]})", Main, {}, Object},
         {"shortcutsCheck", R"({"type":"invoke","id":17,"channel":"shortcuts:check","args":[]})", Main, {}, Object},
-        {"shortcutsRetry", R"({"type":"invoke","id":18,"channel":"shortcuts:retry","args":[]})", Main, {}, Object}
+        {"shortcutsRetry", R"({"type":"invoke","id":18,"channel":"shortcuts:retry","args":[]})", Main, {}, Object},
+        {"shortcutsCaptureStart", R"({"type":"invoke","id":19,"channel":"shortcuts:capture","args":[true]})", Main, {}, Object},
+        {"shortcutsSet", R"({"type":"invoke","id":20,"channel":"shortcuts:set","args":[{"name":"quick","accelerator":"Ctrl+F10"}]})", Main, {}, Object},
+        {"shortcutsDuplicate", R"({"type":"invoke","id":21,"channel":"shortcuts:set","args":[{"name":"quick","accelerator":"Alt+C"}]})", Main, "SHORTCUT_DUPLICATE", Null},
+        {"shortcutsClear", R"({"type":"invoke","id":22,"channel":"shortcuts:clear","args":[{"name":"quick"}]})", Main, {}, Object},
+        {"shortcutsRestoreDefault", R"({"type":"invoke","id":23,"channel":"shortcuts:restore-default","args":[]})", Main, {}, Object},
+        {"shortcutsCaptureStop", R"({"type":"invoke","id":24,"channel":"shortcuts:capture","args":[false]})", Main, {}, Object},
+        {"shortcutsGetRestored", R"({"type":"invoke","id":25,"channel":"shortcuts:get","args":[]})", Main, {}, Object}
 #ifdef SUIRA_HOST_FULL
         ,{"settingsUpdate", R"({"type":"invoke","id":11,"channel":"settings:update","args":[{"theme":"dark"}]})", Main, {}, Object, true},
         {"contentAddText", R"({"type":"invoke","id":12,"channel":"content:add-text","args":[{"title":"自检","text":"随序原生存储自检"}]})", Main, {}, Object, true},
@@ -1013,6 +1124,21 @@ std::string HostRuntime::RunIpcSelfTest(bool& passed) {
         }
         if (std::string_view(test.name) == "shortcutsRetry" && !globalShortcutsEnabled_) {
             success = success && result.Find("ok").raw == "false";
+        }
+        if (std::string_view(test.name) == "shortcutsSet") {
+            success = success && result.Find("ok").raw == "true" && hotkeyBindings_[2] == "Ctrl+F10";
+        }
+        if (std::string_view(test.name) == "shortcutsDuplicate") {
+            success = success && hotkeyBindings_[2] == "Ctrl+F10";
+        }
+        if (std::string_view(test.name) == "shortcutsClear") {
+            success = success && result.Find("ok").raw == "true" && hotkeyBindings_[2].empty();
+        }
+        if (std::string_view(test.name) == "shortcutsRestoreDefault") {
+            success = success && result.Find("ok").raw == "true" && hotkeyBindings_[2] == defaultHotkeys[2];
+        }
+        if (std::string_view(test.name) == "shortcutsGetRestored") {
+            success = success && result.Find("bindings").Find("quick").Is(defaultHotkeys[2]);
         }
         if (std::string_view(test.name) == "unicodeId") success = success && reply.Find("id").Is("随序🚀");
         passed = passed && success;

@@ -184,6 +184,7 @@ private:
     std::array<DWORD, 3> hotkeyErrors_{};
     std::array<std::string, 3> hotkeyBindings_{"Alt+C", "Alt+V", "Alt+F1"};
     bool globalShortcutsEnabled_ = false;
+    bool shortcutCaptureActive_ = false;
     std::array<HMODULE, 4> modules_{};
     std::unique_ptr<NativeUpdater> updater_;
     bool ocrPinned_ = false;

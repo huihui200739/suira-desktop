@@ -1931,13 +1931,31 @@ async function refreshShortcuts() {
     const snapshot = await window.suira.shortcuts.get();
     renderShortcutCheck(snapshot.startupCheck);
     const editable = snapshot.editable !== false;
-    document.querySelectorAll('.shortcut-input,[data-shortcut-clear],#shortcut-restore').forEach(control => {
-      control.disabled = !editable;
-      if (!editable) control.title = '当前原生版本暂不支持编辑快捷键';
+    const editableNames = Array.isArray(snapshot.editableNames) ? new Set(snapshot.editableNames) : null;
+    const canEdit = name => editable && (!editableNames || editableNames.has(name));
+    document.querySelectorAll('.shortcut-input').forEach(control => {
+      const name = control.id.replace(/^setting-key-/, '');
+      control.disabled = !canEdit(name);
+      if (!canEdit(name)) control.title = '此快捷键暂未接入当前原生宿主';
+      else control.removeAttribute('title');
     });
+    document.querySelectorAll('[data-shortcut-clear]').forEach(control => {
+      const supported = canEdit(control.dataset.shortcutClear);
+      control.disabled = !supported;
+      if (!supported) control.title = '此快捷键暂未接入当前原生宿主';
+      else control.removeAttribute('title');
+    });
+    const restoreShortcutButton = $('#shortcut-restore');
+    if (restoreShortcutButton) {
+      restoreShortcutButton.disabled = !editable;
+      if (!editable) restoreShortcutButton.title = '当前运行环境不支持编辑快捷键';
+      else restoreShortcutButton.removeAttribute('title');
+    }
     if($('#shortcut-check'))$('#shortcut-check').textContent=snapshot.globalEnabled?'检查并重试快捷键':'检查本软件的快捷键';
     if($('#setting-global-shortcuts'))$('#setting-global-shortcuts').checked=snapshot.globalEnabled===true;
-    if($('#shortcut-policy-status'))$('#shortcut-policy-status').textContent=(snapshot.globalEnabled===true?'全局模式：只响应成功注册的组合键，冲突不会被绕过。':'面板模式：没有接管系统热键，可点击工具或在面板内按字母.')+(editable?'':' 原生版目前仅接入截图、剪贴板栏和随手面板快捷键，暂不支持录制或清除绑定。');
+    const limitedNativeEditing = editableNames && editableNames.size < 8;
+    const editingNote = !editable ? ' 当前运行环境不支持编辑快捷键。' : limitedNativeEditing ? ' 原生版可编辑随手面板、区域截图与剪贴板栏快捷键。' : '';
+    if($('#shortcut-policy-status'))$('#shortcut-policy-status').textContent=(snapshot.globalEnabled===true?'全局模式：只响应成功注册的组合键，冲突不会被绕过。':'面板模式：没有接管系统热键，可点击工具或在面板内按字母.')+editingNote;
     const render = (name, inputId, statusId) => {
       const input = $(inputId);
       const status = $(statusId);

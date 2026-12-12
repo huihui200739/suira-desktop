@@ -188,13 +188,22 @@ async function main() {
     assert.equal(replies.settingsUpdate.result.ok, true);
     assert.equal(replies.settingsUpdate.result.settings.theme, 'dark');
     assert.equal(replies.shortcutsGet.result.globalEnabled, false);
-    assert.equal(replies.shortcutsGet.result.editable, false);
+    assert.equal(replies.shortcutsGet.result.editable, true);
+    assert.deepEqual(replies.shortcutsGet.result.editableNames, ['quick', 'capture', 'clipboardBar']);
     assert.deepEqual(replies.shortcutsGet.result.bindings,
       { capture: 'Alt+C', clipboardBar: 'Alt+V', quick: 'Alt+F1' });
     assert.equal(replies.shortcutsGet.result.startupCheck.length, 3);
     assert.equal(replies.shortcutsGet.result.status.capture.localOnly, true);
     assert.ok(Array.isArray(replies.shortcutsCheck.result.entries));
     assert.equal(replies.shortcutsRetry.result.ok, false);
+    assert.equal(replies.shortcutsCaptureStart.result.ok, true);
+    assert.equal(replies.shortcutsSet.result.ok, true);
+    assert.equal(replies.shortcutsDuplicate.ok, false);
+    assert.equal(replies.shortcutsDuplicate.error.code, 'SHORTCUT_DUPLICATE');
+    assert.equal(replies.shortcutsClear.result.ok, true);
+    assert.equal(replies.shortcutsRestoreDefault.result.ok, true);
+    assert.equal(replies.shortcutsCaptureStop.result.ok, true);
+    assert.equal(replies.shortcutsGetRestored.result.bindings.quick, 'Alt+F1');
     assert.equal(replies.contentAddText.ok, true);
     assert.equal(replies.contentAddText.result.text, '随序原生存储自检');
     assert.equal(replies.contentList.ok, true);
