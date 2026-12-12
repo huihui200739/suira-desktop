@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -495,6 +496,82 @@ public:
     RpcResult Request(std::string_view, std::string_view) override { return RpcResult::Success("[]"); }
 };
 
+struct HotkeyChord {
+    UINT modifiers = 0;
+    UINT key = 0;
+};
+
+std::optional<HotkeyChord> ParseHotkey(std::string_view accelerator) {
+    std::array<std::string_view, 2> parts{};
+    std::size_t count = 0;
+    std::size_t start = 0;
+    while (start <= accelerator.size()) {
+        const auto end = accelerator.find('+', start);
+        if (count == parts.size()) return std::nullopt;
+        parts[count++] = accelerator.substr(start, end == std::string_view::npos ? end : end - start);
+        if (end == std::string_view::npos) break;
+        start = end + 1;
+    }
+    if (count != parts.size()) return std::nullopt;
+    auto lower = [](std::string_view value) {
+        std::string result(value);
+        std::transform(result.begin(), result.end(), result.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        return result;
+    };
+    HotkeyChord chord;
+    bool hasModifier = false;
+    bool hasKey = false;
+    for (const auto part : parts) {
+        const auto name = lower(part);
+        if (name == "alt") { chord.modifiers = MOD_ALT; hasModifier = true; continue; }
+        if (name == "ctrl" || name == "control" || name == "commandorcontrol") {
+            chord.modifiers = MOD_CONTROL; hasModifier = true; continue;
+        }
+        if (name == "shift") { chord.modifiers = MOD_SHIFT; hasModifier = true; continue; }
+        if (hasKey || name.empty()) return std::nullopt;
+        hasKey = true;
+        if (name.size() == 1) {
+            const auto value = static_cast<unsigned char>(name[0]);
+            if ((value >= 'a' && value <= 'z') || (value >= '0' && value <= '9')) chord.key = value;
+            else {
+                const SHORT mapped = VkKeyScanW(static_cast<wchar_t>(value));
+                if (mapped == -1) return std::nullopt;
+                chord.key = LOBYTE(mapped);
+            }
+        } else if (name[0] == 'f' && name.size() <= 3) {
+            try {
+                const int function = std::stoi(name.substr(1));
+                if (function < 1 || function > 24 || std::to_string(function) != name.substr(1)) return std::nullopt;
+                chord.key = VK_F1 + function - 1;
+            } catch (...) { return std::nullopt; }
+        } else if (name == "space") chord.key = VK_SPACE;
+        else if (name == "enter" || name == "return") chord.key = VK_RETURN;
+        else if (name == "esc" || name == "escape") chord.key = VK_ESCAPE;
+        else if (name == "tab") chord.key = VK_TAB;
+        else if (name == "backspace") chord.key = VK_BACK;
+        else if (name == "delete" || name == "del") chord.key = VK_DELETE;
+        else if (name == "insert") chord.key = VK_INSERT;
+        else if (name == "home") chord.key = VK_HOME;
+        else if (name == "end") chord.key = VK_END;
+        else if (name == "pageup") chord.key = VK_PRIOR;
+        else if (name == "pagedown") chord.key = VK_NEXT;
+        else if (name == "up" || name == "arrowup") chord.key = VK_UP;
+        else if (name == "down" || name == "arrowdown") chord.key = VK_DOWN;
+        else if (name == "left" || name == "arrowleft") chord.key = VK_LEFT;
+        else if (name == "right" || name == "arrowright") chord.key = VK_RIGHT;
+        else return std::nullopt;
+    }
+    if (!hasModifier || !hasKey) return std::nullopt;
+    return chord;
+}
+
+constexpr std::array<std::string_view, 3> hotkeySettings = {
+    "shortcutCapture", "shortcutClipboardBar", "shortcutQuick"
+};
+constexpr std::array<std::string_view, 3> hotkeyNames = {"capture", "clipboardBar", "quick"};
+constexpr std::array<std::string_view, 3> defaultHotkeys = {"Alt+C", "Alt+V", "Alt+F1"};
+
 } // namespace
 
 std::string Utf8(std::wstring_view value) {
@@ -537,6 +614,7 @@ std::string HostDiagnostics::ToJson() const {
         ",\"workingSetBytes\":" + std::to_string(workingSetBytes) + ",\"handleCount\":" + std::to_string(handleCount) +
         ",\"threadCount\":" + std::to_string(threadCount) + ",\"clipboardActive\":" + Bool(clipboardActive) +
         ",\"trayActive\":" + Bool(trayActive) + ",\"shellTrayPresent\":" + Bool(shellTrayPresent) +
+        ",\"globalShortcutsEnabled\":" + Bool(globalShortcutsEnabled) +
         ",\"registeredHotkeys\":" + std::to_string(registeredHotkeys) +
         ",\"hotkeyErrors\":[";
     for (std::size_t i = 0; i < hotkeyErrors.size(); ++i) {
@@ -557,6 +635,58 @@ HostRuntime::HostRuntime(HostConfig config, HostBackends backends)
     if (!backends_.store) backends_.store = std::make_unique<StandaloneStore>();
     if (!backends_.webView) backends_.webView = std::make_unique<StandaloneWebView>();
     if (!backends_.services) backends_.services = std::make_unique<StandaloneServices>();
+}
+
+void HostRuntime::RefreshHotkeys(std::string_view settingsJson) {
+    if (!window_) return;
+    for (std::size_t i = 0; i < hotkeys_.size(); ++i) {
+        if (hotkeys_[i]) UnregisterHotKey(window_, static_cast<int>(i + 1));
+        hotkeys_[i] = false;
+        hotkeyErrors_[i] = ERROR_SUCCESS;
+    }
+    try {
+        if (settingsJson.empty()) {
+            const auto settings = backends_.store->Request("settings:get", "[]");
+            if (!settings.errorCode.empty()) throw InvalidJson{};
+            settingsJson = settings.json;
+        }
+        const auto settings = JsonParser(settingsJson).Parse();
+        if (settings.kind != JsonKind::Object) throw InvalidJson{};
+        globalShortcutsEnabled_ = settings.Find("globalShortcutsEnabled").raw == "true";
+        for (std::size_t i = 0; i < hotkeySettings.size(); ++i) {
+            const auto& saved = settings.Find(hotkeySettings[i]);
+            hotkeyBindings_[i] = saved.kind == JsonKind::String
+                ? saved.text : std::string(defaultHotkeys[i]);
+        }
+        if (!globalShortcutsEnabled_) return;
+
+        std::set<std::pair<UINT, UINT>> registered;
+        for (std::size_t i = 0; i < hotkeys_.size(); ++i) {
+            if (hotkeyBindings_[i].empty()) {
+                hotkeyErrors_[i] = ERROR_NOT_FOUND;
+                continue;
+            }
+            const auto chord = ParseHotkey(hotkeyBindings_[i]);
+            if (!chord) {
+                hotkeyErrors_[i] = ERROR_INVALID_PARAMETER;
+                continue;
+            }
+            if (!registered.emplace(chord->modifiers, chord->key).second) {
+                hotkeyErrors_[i] = ERROR_HOTKEY_ALREADY_REGISTERED;
+                continue;
+            }
+            hotkeys_[i] = RegisterHotKey(window_, static_cast<int>(i + 1),
+                chord->modifiers | MOD_NOREPEAT, chord->key) != FALSE;
+            hotkeyErrors_[i] = hotkeys_[i] ? ERROR_SUCCESS : GetLastError();
+        }
+    } catch (...) {
+        globalShortcutsEnabled_ = false;
+        for (std::size_t i = 0; i < hotkeys_.size(); ++i) {
+            if (hotkeys_[i]) UnregisterHotKey(window_, static_cast<int>(i + 1));
+            hotkeys_[i] = false;
+            hotkeyErrors_[i] = ERROR_INVALID_DATA;
+        }
+    }
 }
 
 RpcResult HostRuntime::Perform(HostAction action, IpcRole caller) {
@@ -644,6 +774,12 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
                 const auto& value = object.Find("launchAtLogin").kind == JsonKind::Boolean
                     ? object.Find("launchAtLogin") : object.Find("autoLaunch");
                 if (value.kind == JsonKind::Boolean) SyncAutoLaunch(value.raw == "true");
+                const bool shortcutSettingsChanged = object.Find("globalShortcutsEnabled").kind != JsonKind::Null ||
+                    object.Find("shortcutCapture").kind != JsonKind::Null ||
+                    object.Find("shortcutClipboardBar").kind != JsonKind::Null ||
+                    object.Find("shortcutQuick").kind != JsonKind::Null;
+                if (shortcutSettingsChanged) RefreshHotkeys(result.json);
+                result.json = "{\"ok\":true,\"settings\":" + result.json + '}';
             }
             break;
         case Route::Services: result = backends_.services->Request(channel.text, args.raw); break;
@@ -686,15 +822,52 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             result = RpcResult::Success("{\"ok\":false,\"error\":\"纯原生版暂未启用任务轨迹重试\"}");
             break;
         case Route::Shortcuts: {
-            auto entry = [](bool ok, DWORD err) {
-                if (ok) return std::string("{\"ok\":true}");
-                return std::string("{\"ok\":false,\"error\":\"快捷键已被其他软件占用 (") + std::to_string(err) + ")\"}";
-            };
-            const std::string json = std::string("{\"globalEnabled\":true,\"bindings\":{\"capture\":\"Alt+C\",\"clipboard\":\"Alt+V\",\"quickPanel\":\"Alt+F1\"},\"status\":{\"capture\":") +
-                entry(hotkeys_[0], hotkeyErrors_[0]) + ",\"clipboard\":" + entry(hotkeys_[1], hotkeyErrors_[1]) +
-                ",\"quickPanel\":" + entry(hotkeys_[2], hotkeyErrors_[2]) +
-                "},\"startupCheck\":{\"ok\":" + Bool(hotkeys_[0] && hotkeys_[1] && hotkeys_[2]) + ",\"conflicts\":[]}}";
-            result = RpcResult::Success(json);
+            if (channel.text == "shortcuts:retry") {
+                if (!globalShortcutsEnabled_) {
+                    result = RpcResult::Success("{\"ok\":false,\"error\":\"请先开启全局快捷键\"}");
+                    break;
+                }
+                RefreshHotkeys();
+                result = RpcResult::Success("{\"ok\":true}");
+                break;
+            }
+            std::string entries = "[";
+            std::string status = "{";
+            for (std::size_t i = 0; i < hotkeyNames.size(); ++i) {
+                if (i) status += ',';
+                const bool bound = !hotkeyBindings_[i].empty();
+                const auto name = hotkeyNames[i];
+                status += Quote(name) + ':';
+                if (!bound) status += "{\"ok\":false,\"cleared\":true}";
+                else if (!globalShortcutsEnabled_) status += "{\"ok\":false,\"localOnly\":true}";
+                else if (hotkeys_[i]) status += "{\"ok\":true}";
+                else status += "{\"ok\":false,\"error\":" +
+                    Quote("快捷键注册失败 (" + std::to_string(hotkeyErrors_[i]) + ")") + '}';
+
+                if (i) entries += ',';
+                entries += "{\"name\":" + Quote(name) + ",\"accelerator\":" + Quote(hotkeyBindings_[i]);
+                if (!bound || !globalShortcutsEnabled_) {
+                    entries += ",\"state\":\"paused\",\"reason\":" +
+                        Quote(bound ? "未启用全局快捷键" : "快捷键未绑定") + '}';
+                } else if (hotkeys_[i]) {
+                    entries += ",\"state\":\"registered\",\"reason\":\"\"}";
+                } else {
+                    entries += ",\"state\":\"conflict\",\"reason\":" +
+                        Quote("快捷键注册失败 (" + std::to_string(hotkeyErrors_[i]) + ")") + '}';
+                }
+            }
+            entries += ']';
+            status += '}';
+            if (channel.text == "shortcuts:check") {
+                result = RpcResult::Success("{\"ok\":true,\"entries\":" + entries +
+                    ",\"note\":\"仅报告宿主当前注册状态；关闭全局快捷键时不接管系统组合键。\"}");
+            } else {
+                result = RpcResult::Success(std::string("{\"globalEnabled\":") + Bool(globalShortcutsEnabled_) +
+                    ",\"editable\":false,\"bindings\":{\"capture\":" + Quote(hotkeyBindings_[0]) +
+                    ",\"clipboardBar\":" + Quote(hotkeyBindings_[1]) +
+                    ",\"quick\":" + Quote(hotkeyBindings_[2]) +
+                    "},\"status\":" + status + ",\"startupCheck\":" + entries + '}');
+            }
             break;
         }
         case Route::UpdatesState:
@@ -794,7 +967,10 @@ std::string HostRuntime::RunIpcSelfTest(bool& passed) {
         {"captureWindows", R"({"type":"invoke","id":9,"channel":"capture:windows","args":[]})", Host, {}, Array, true},
         {"ocrLanguages", R"({"type":"invoke","id":10,"channel":"ocr:languages","args":[]})", Host, {}, Array, true},
         {"updatesState", R"({"type":"invoke","id":14,"channel":"updates:state","args":[]})", Main, {}, Object},
-        {"updatesUnauthorized", R"({"type":"invoke","id":15,"channel":"updates:check","args":[]})", Panel, "IPC_FORBIDDEN", Null}
+        {"updatesUnauthorized", R"({"type":"invoke","id":15,"channel":"updates:check","args":[]})", Panel, "IPC_FORBIDDEN", Null},
+        {"shortcutsGet", R"({"type":"invoke","id":16,"channel":"shortcuts:get","args":[]})", Main, {}, Object},
+        {"shortcutsCheck", R"({"type":"invoke","id":17,"channel":"shortcuts:check","args":[]})", Main, {}, Object},
+        {"shortcutsRetry", R"({"type":"invoke","id":18,"channel":"shortcuts:retry","args":[]})", Main, {}, Object}
 #ifdef SUIRA_HOST_FULL
         ,{"settingsUpdate", R"({"type":"invoke","id":11,"channel":"settings:update","args":[{"theme":"dark"}]})", Main, {}, Object, true},
         {"contentAddText", R"({"type":"invoke","id":12,"channel":"content:add-text","args":[{"title":"自检","text":"随序原生存储自检"}]})", Main, {}, Object, true},
@@ -819,6 +995,22 @@ std::string HostRuntime::RunIpcSelfTest(bool& passed) {
             : reply.Find("ok").raw == "false" && reply.Find("error").Find("code").Is(test.error);
         if (std::string_view(test.name) == "appInfo") {
             success = success && result.Find("runtime").Is("suira-native-host");
+        }
+        if (std::string_view(test.name) == "settingsUpdate") {
+            success = success && result.Find("ok").raw == "true" &&
+                result.Find("settings").Find("theme").Is("dark");
+        }
+        if (std::string_view(test.name) == "shortcutsGet") {
+            success = success && result.Find("globalEnabled").raw == Bool(globalShortcutsEnabled_) &&
+                result.Find("bindings").Find("capture").Is(hotkeyBindings_[0]) &&
+                result.Find("startupCheck").kind == JsonKind::Array;
+        }
+        if (std::string_view(test.name) == "shortcutsCheck") {
+            success = success && result.Find("entries").kind == JsonKind::Array &&
+                result.Find("entries").children.size() == hotkeys_.size();
+        }
+        if (std::string_view(test.name) == "shortcutsRetry" && !globalShortcutsEnabled_) {
+            success = success && result.Find("ok").raw == "false";
         }
         if (std::string_view(test.name) == "unicodeId") success = success && reply.Find("id").Is("随序🚀");
         passed = passed && success;

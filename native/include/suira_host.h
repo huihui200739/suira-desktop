@@ -40,6 +40,7 @@ struct HostDiagnostics {
     bool clipboardActive = false;
     bool trayActive = false;
     bool shellTrayPresent = false;
+    bool globalShortcutsEnabled = false;
     unsigned registeredHotkeys = 0;
     std::array<DWORD, 3> hotkeyErrors{};
 
@@ -152,6 +153,7 @@ private:
     void ShowTrayMenu(POINT location);
     void ReadClipboard();
     void RecoverSystemIntegrations();
+    void RefreshHotkeys(std::string_view settingsJson = {});
     void SyncAutoLaunch(bool enabled);
     RpcResult OpenMarkdownFile(std::wstring_view path);
     void LoadNativeDlls();
@@ -175,6 +177,8 @@ private:
     bool webViewStarted_ = false;
     std::array<bool, 3> hotkeys_{};
     std::array<DWORD, 3> hotkeyErrors_{};
+    std::array<std::string, 3> hotkeyBindings_{"Alt+C", "Alt+V", "Alt+F1"};
+    bool globalShortcutsEnabled_ = false;
     std::array<HMODULE, 4> modules_{};
     std::unique_ptr<NativeUpdater> updater_;
     bool ocrPinned_ = false;

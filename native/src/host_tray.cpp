@@ -23,9 +23,9 @@ constexpr UINT_PTR quitTimer = 1;
 constexpr std::array dllNames = {"suira_input.dll", "suira_capture.dll", "suira_stitch.dll", "suira_winocr.dll"};
 constexpr std::array wideDllNames = {L"suira_input.dll", L"suira_capture.dll", L"suira_stitch.dll", L"suira_winocr.dll"};
 
-struct Hotkey { UINT key; HostAction action; };
+struct Hotkey { HostAction action; };
 constexpr std::array hotkeys = {
-    Hotkey{'C', HostAction::Capture}, Hotkey{'V', HostAction::Clipboard}, Hotkey{VK_F1, HostAction::Panel}
+    Hotkey{HostAction::Capture}, Hotkey{HostAction::Clipboard}, Hotkey{HostAction::Panel}
 };
 
 NOTIFYICONDATAW TrayData(HWND window) {
@@ -192,13 +192,9 @@ HostRuntime::StartResult HostRuntime::Start(HINSTANCE instance) {
         const auto registerSession = std::bit_cast<Register>(GetProcAddress(wtsapiModule_, "WTSRegisterSessionNotification"));
         sessionNotificationsActive_ = registerSession && registerSession(window_, NOTIFY_FOR_THIS_SESSION) != FALSE;
     }
-    for (std::size_t i = 0; i < hotkeys.size(); ++i) {
-        hotkeys_[i] = RegisterHotKey(window_, static_cast<int>(i + 1), MOD_ALT | MOD_NOREPEAT, hotkeys[i].key) != FALSE;
-        if (!hotkeys_[i]) hotkeyErrors_[i] = GetLastError();
-    }
-
     webViewStarted_ = true;
     if (!backends_.webView->Start(*this)) return StartResult::Failed;
+    RefreshHotkeys();
     if (!config_.diagMode && !config_.smokeTest) {
         const auto settings = backends_.store->Request("settings:get", "[]");
         bool autoLaunch = false;
@@ -328,11 +324,7 @@ void HostRuntime::RecoverSystemIntegrations() {
     if (clipboardActive_) RemoveClipboardFormatListener(window_);
     clipboardSequence_ = GetClipboardSequenceNumber();
     clipboardActive_ = AddClipboardFormatListener(window_) != FALSE;
-    for (std::size_t i = 0; i < hotkeys.size(); ++i) {
-        if (hotkeys_[i]) UnregisterHotKey(window_, static_cast<int>(i + 1));
-        hotkeys_[i] = RegisterHotKey(window_, static_cast<int>(i + 1), MOD_ALT | MOD_NOREPEAT, hotkeys[i].key) != FALSE;
-        hotkeyErrors_[i] = hotkeys_[i] ? ERROR_SUCCESS : GetLastError();
-    }
+    RefreshHotkeys();
 }
 
 void HostRuntime::SyncAutoLaunch(bool enabled) {
@@ -472,6 +464,7 @@ HostDiagnostics HostRuntime::Diagnostics() const {
         if (modules_[i]) report.loadedDlls.emplace_back(dllNames[i]);
     }
     report.clipboardActive = clipboardActive_;
+    report.globalShortcutsEnabled = globalShortcutsEnabled_;
     report.trayActive = trayActive_;
     report.shellTrayPresent = FindWindowW(L"Shell_TrayWnd", nullptr) != nullptr;
     report.registeredHotkeys = static_cast<unsigned>(std::count(hotkeys_.begin(), hotkeys_.end(), true));

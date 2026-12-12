@@ -3,11 +3,10 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
-const { createRequire } = require('node:module');
 const os = require('node:os');
 const path = require('node:path');
-const vm = require('node:vm');
 const { deflateSync } = require('node:zlib');
+const { buildTools } = require('../tools/build-native');
 
 const root = path.resolve(__dirname, '..');
 
@@ -22,13 +21,7 @@ function run(command, args, options) {
 }
 
 function compileProbe(directory) {
-  const script = path.join(root, 'tools', 'build-native.js');
-  const source = fs.readFileSync(script, 'utf8');
-  const entry = /^try \{\r?\n  main\(process\.argv\.slice\(2\)\);/m.exec(source);
-  assert.ok(entry, 'Cannot locate native toolchain discovery');
-  const toolchain = vm.runInNewContext(source.slice(0, entry.index) + '\nbuildTools();', {
-    require: createRequire(script), __dirname: path.dirname(script), process
-  }, { filename: script });
+  const toolchain = buildTools();
   const args = ['/nologo', '/std:c++20', '/O2', '/MT', '/EHsc', '/W4', '/WX', '/utf-8',
     `/I${path.join(root, 'native', 'include')}`, 'probe.cpp',
     path.join(root, 'native', 'src', 'clipboardbar_surface.cpp'), '/link',

@@ -134,8 +134,10 @@ function main() {
       assert.equal(diagnostic.clipboardActive, true);
       if (diagnostic.shellTrayPresent) assert.equal(diagnostic.trayActive, true);
       assert.deepEqual(diagnostic.loadedDlls, dllNames);
+      assert.equal(diagnostic.globalShortcutsEnabled, false, 'Fresh profile keeps system-wide shortcuts disabled');
       assert.equal(diagnostic.hotkeyErrors.length, 3);
-      assert.equal(diagnostic.registeredHotkeys, diagnostic.hotkeyErrors.filter(code => code === 0).length);
+      assert.equal(diagnostic.registeredHotkeys, 0, 'Disabled profile must not register native hotkeys');
+      assert.ok(diagnostic.hotkeyErrors.every(code => code === 0), JSON.stringify(diagnostic.hotkeyErrors));
     }
     const { passed, replies } = report.ipcSelfTest;
     assert.equal(passed, true, JSON.stringify(replies));
@@ -154,7 +156,16 @@ function main() {
     assert.ok(replies.captureWindows.ok && Number.isInteger(replies.captureWindows.windowCount));
     assert.ok(replies.ocrLanguages.ok && Array.isArray(replies.ocrLanguages.result));
     assert.equal(replies.settingsUpdate.ok, true);
-    assert.equal(replies.settingsUpdate.result.theme, 'dark');
+    assert.equal(replies.settingsUpdate.result.ok, true);
+    assert.equal(replies.settingsUpdate.result.settings.theme, 'dark');
+    assert.equal(replies.shortcutsGet.result.globalEnabled, false);
+    assert.equal(replies.shortcutsGet.result.editable, false);
+    assert.deepEqual(replies.shortcutsGet.result.bindings,
+      { capture: 'Alt+C', clipboardBar: 'Alt+V', quick: 'Alt+F1' });
+    assert.equal(replies.shortcutsGet.result.startupCheck.length, 3);
+    assert.equal(replies.shortcutsGet.result.status.capture.localOnly, true);
+    assert.ok(Array.isArray(replies.shortcutsCheck.result.entries));
+    assert.equal(replies.shortcutsRetry.result.ok, false);
     assert.equal(replies.contentAddText.ok, true);
     assert.equal(replies.contentAddText.result.text, '随序原生存储自检');
     assert.equal(replies.contentList.ok, true);
@@ -177,7 +188,9 @@ function main() {
     console.log(`Processes ${measured.live.processCount}, hotkeys ${report.registeredHotkeys}/3, ` +
       `capture:windows ${replies.captureWindowsUs} µs, OCR languages ${replies.ocrLanguages.result.length}`);
     for (const [index, shortcut] of ['Alt+C', 'Alt+V', 'Alt+F1'].entries()) {
-      if (report.hotkeyErrors[index]) console.log(`${shortcut}: Win32 error ${report.hotkeyErrors[index]}`);
+      if (report.globalShortcutsEnabled && report.hotkeyErrors[index]) {
+        console.log(`${shortcut}: Win32 error ${report.hotkeyErrors[index]}`);
+      }
     }
     console.log('Native host daemon test passed');
   } finally {

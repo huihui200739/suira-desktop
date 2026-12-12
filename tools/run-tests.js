@@ -82,9 +82,12 @@ const ELECTRON_TESTS = new Set([
   'tools/electron-pin-drag-check.js'
 ]);
 
-// The real foreground probe compiles a PowerShell helper within a fixed startup budget.
-// Keep it clear of the parallel workers and the shared browser's cold start.
-const EXCLUSIVE_WINDOWS_UNIT_TESTS = new Set(['tests/test-foreground.js']);
+// These Win32 probes measure process-wide resources or have a tight startup budget.
+// Keep them clear of parallel graphics initialization, workers and browser cold starts.
+const EXCLUSIVE_WINDOWS_UNIT_TESTS = new Set([
+  'tests/test-foreground.js',
+  'tests/test-dxgi-capture.js'
+]);
 
 const ALWAYS_RUN_ON_CHANGED = new Set([
   'tools/check-source-lines.js',

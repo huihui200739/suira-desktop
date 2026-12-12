@@ -3,31 +3,18 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
-const { createRequire } = require('node:module');
 const os = require('node:os');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const vm = require('node:vm');
 
 const { KeyVault, decryptText, encryptText, generateKey } = require('../lib/crypto-store');
 const { SqliteSuiraStore } = require('../lib/sqlite-store');
+const { buildTools } = require('../tools/build-native');
 
 const root = path.resolve(__dirname, '..');
 
 function buildDll(directory) {
-  const buildScript = path.join(root, 'tools', 'build-native.js');
-  const source = fs.readFileSync(buildScript, 'utf8');
-  const entry = /^try \{\r?\n  main\(process\.argv\.slice\(2\)\);/m.exec(source);
-  assert.ok(entry, '找不到原生构建脚本入口，无法复用直连 MSVC 工具链发现');
-  // Load the existing discovery function without running the build script's entry point.
-  const findDirectMsvc = vm.runInNewContext(source.slice(0, entry.index) + '\nfindDirectMsvc;', {
-    require: createRequire(buildScript),
-    __dirname: path.dirname(buildScript)
-  }, { filename: buildScript });
-  const env = Object.fromEntries(Object.entries(process.env).map(([key, value]) => [key.toUpperCase(), value]));
-  const toolchain = findDirectMsvc(env);
-  assert.ok(toolchain, '找不到 Visual Studio 2022 x64 MSVC 或 Windows SDK');
-
+  const toolchain = buildTools();
   const dll = path.join(directory, 'suira_store.dll');
   const response = path.join(directory, 'compile.rsp');
   const args = ['/nologo', '/LD', '/MT', '/O2', '/std:c++20', '/EHsc', '/W4', '/WX', '/utf-8',
