@@ -103,7 +103,7 @@ function renderScript() {
 
 function validateScript(script) {
   const required = [
-    'Unicode true', 'RequestExecutionLevel user', '!include FileFunc.nsh', '/wait-host=', 'File /r "${STAGE_DIR}\\*"',
+    'Unicode true', 'RequestExecutionLevel user', '!include FileFunc.nsh', '/wait-host=', 'LegalCopyright', 'File /r "${STAGE_DIR}\\*"',
     'CreateShortCut "$DESKTOP\\Suira Native.lnk"', 'CreateShortCut "$SMPROGRAMS\\Suira Native\\Suira Native.lnk"',
     'Software\\Classes\\suira', 'Software\\Classes\\.md\\OpenWithProgids',
     'Software\\Classes\\.markdown\\OpenWithProgids',
@@ -140,16 +140,23 @@ function writeFeed(output, installer) {
   fs.writeFileSync(path.join(output, 'SHA256SUMS.txt'), sums);
 }
 
-function compileInstaller(makensis, stage, output, scriptPath) {
+function makeCompilerArgs(stage, output, scriptPath) {
   const installerName = `Suira-Native-${version}-x64.exe`;
   const outputPath = path.join(output, installerName);
   const args = [
+    '/INPUTCHARSET',
+    'UTF8',
     `/DPRODUCT_VERSION=${version}`,
     `/DSTAGE_DIR=${stage}`,
     `/DOUT_FILE=${outputPath}`,
     `/DPRODUCT_NAME=Suira SUIRA`,
     scriptPath
   ];
+  return { outputPath, args };
+}
+
+function compileInstaller(makensis, stage, output, scriptPath) {
+  const { outputPath, args } = makeCompilerArgs(stage, output, scriptPath);
   const result = spawnSync(makensis, args, { cwd: root, stdio: 'inherit', windowsHide: true, timeout: 180_000 });
   if (result.error) throw result.error;
   if (result.status !== 0 || !fs.existsSync(outputPath)) throw new Error(`NSIS 安装包构建失败（${result.status ?? result.signal}）`);
@@ -209,4 +216,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { writeFeed, validateScript, validateStage };
+module.exports = { makeCompilerArgs, writeFeed, validateScript, validateStage };

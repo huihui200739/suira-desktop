@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { buildTools, compile } = require('../tools/build-native.js');
-const { writeFeed } = require('../tools/build-native-installer.js');
+const { makeCompilerArgs, writeFeed } = require('../tools/build-native-installer.js');
 
 const root = path.resolve(__dirname, '..');
 const native = path.join(root, 'native');
@@ -260,6 +260,9 @@ function testWorker(probe) {
 }
 
 function testInstaller(directory) {
+  const compiler = makeCompilerArgs('stage', 'output', 'installer.nsi');
+  assert.deepEqual(compiler.args.slice(0, 2), ['/INPUTCHARSET', 'UTF8']);
+  assert.equal(compiler.args.at(-1), 'installer.nsi');
   const output = path.join(directory, 'installer-output');
   const result = spawnSync(process.execPath, [path.join(root, 'tools', 'build-native-installer.js'), '--dry-run', `--out=${output}`], {
     cwd: root, encoding: 'utf8', windowsHide: true, timeout: 180_000

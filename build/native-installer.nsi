@@ -28,6 +28,7 @@ UninstallIcon "${STAGE_DIR}\assets\icon.ico"
 VIProductVersion "${PRODUCT_VERSION}.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${PRODUCT_NAME}"
 VIAddVersionKey /LANG=2052 "CompanyName" "huihui200739"
+VIAddVersionKey /LANG=2052 "LegalCopyright" "Copyright (C) 2026 Suira"
 VIAddVersionKey /LANG=2052 "FileDescription" "随序 SUIRA 原生宿主"
 VIAddVersionKey /LANG=2052 "FileVersion" "${PRODUCT_VERSION}"
 
