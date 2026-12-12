@@ -50,6 +50,7 @@ const CHILD_PROCESS_TESTS = new Set([
   'tests/test-native-winocr.js',
   'tests/test-sqlite-store.js',
   'tests/test-native-store-cpp.js',
+  'tests/test-native-image-roundtrip.js',
   'tests/test-webview2-host.js',
   'tests/test-webview2-bridge.js',
   'tests/test-native-host-daemon.js',

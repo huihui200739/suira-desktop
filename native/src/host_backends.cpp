@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <map>
 #include <optional>
@@ -594,20 +593,6 @@ private:
         return copied;
     }
 
-    static std::vector<std::uint8_t> ReadImageFile(const std::wstring& path) {
-        if (path.empty()) throw std::invalid_argument("Image path is empty");
-        std::error_code error;
-        const auto size = std::filesystem::file_size(std::filesystem::path(path), error);
-        constexpr std::uintmax_t maxBytes = 128 * 1024 * 1024;
-        if (error || size == 0 || size > maxBytes) throw std::runtime_error("Image file is unavailable or too large");
-        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
-        std::ifstream stream(std::filesystem::path(path), std::ios::binary);
-        if (!stream || !stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) {
-            throw std::runtime_error("Cannot read image file");
-        }
-        return bytes;
-    }
-
     void EnsureMiniGraphics() {
         if (!miniGraphics_) miniGraphics_ = std::make_unique<suira::surfaces::MiniSurfaceGraphics>();
     }
@@ -721,9 +706,8 @@ private:
                 bool copied = false;
                 if (item.kind == "image" && !item.filePath.empty()) {
                     try {
-                        const auto bytes = ReadImageFile(item.filePath);
                         suira::clipboard::ImagePayload payload;
-                        copied = SUCCEEDED(suira::clipboard::PrepareImagePayload(bytes, payload)) &&
+                        copied = SUCCEEDED(suira::clipboard::PrepareImagePayloadFromFile(item.filePath, payload)) &&
                             suira::clipboard::SetImageClipboard(payload,
                                 clipboardWindow_ ? clipboardWindow_->hwnd() : nullptr);
                     } catch (...) {

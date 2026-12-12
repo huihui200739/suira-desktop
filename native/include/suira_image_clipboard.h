@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace suira::clipboard {
@@ -25,6 +26,8 @@ struct ImagePayload {
 
 // Decodes in memory and prepares clipboard data without changing the system clipboard.
 HRESULT PrepareImagePayload(std::span<const std::uint8_t> encodedImage, ImagePayload& payload) noexcept;
+// Reads a bounded image file and prepares the same payload without publishing it.
+HRESULT PrepareImagePayloadFromFile(const std::wstring& imagePath, ImagePayload& payload) noexcept;
 
 // Publishes CF_DIBV5 and, for PNG inputs, the registered "PNG" clipboard format.
 bool SetImageClipboard(const ImagePayload& payload, HWND owner = nullptr) noexcept;

@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <memory>
 #include <new>
@@ -130,6 +132,28 @@ HRESULT PrepareImagePayload(std::span<const std::uint8_t> encodedImage, ImagePay
             payload.pngBytes.assign(encodedImage.begin(), encodedImage.end());
         }
         return S_OK;
+    } catch (const std::bad_alloc&) {
+        payload = {};
+        return E_OUTOFMEMORY;
+    } catch (...) {
+        payload = {};
+        return E_FAIL;
+    }
+}
+
+HRESULT PrepareImagePayloadFromFile(const std::wstring& imagePath, ImagePayload& payload) noexcept {
+    payload = {};
+    if (imagePath.empty()) return E_INVALIDARG;
+    try {
+        const std::filesystem::path path(imagePath);
+        std::error_code error;
+        const auto size = std::filesystem::file_size(path, error);
+        if (error || size == 0 || size > maxEncodedBytes || size > MAXDWORD) return E_INVALIDARG;
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+        std::ifstream stream(path, std::ios::binary);
+        if (!stream || !stream.read(reinterpret_cast<char*>(bytes.data()),
+            static_cast<std::streamsize>(bytes.size()))) return E_FAIL;
+        return PrepareImagePayload(bytes, payload);
     } catch (const std::bad_alloc&) {
         payload = {};
         return E_OUTOFMEMORY;
