@@ -40,7 +40,8 @@ async function run() {
   assert.ok(parsePrivateKey(rawAppPrivate));
   assert.ok(parsePublicKey(rawAlipayPublic));
 
-  const paidBuyers = new Set(['suira_paid_user']);
+  const paidBuyers = new Set(['suira_paid_user', 'suira_bad_signature_paid']);
+  const invalidSignatureBuyers = new Set(['suira_bad_signature_paid']);
   let consultCalls = 0;
   let createCalls = 0;
 
@@ -117,7 +118,10 @@ async function run() {
 
       const responseKey = `${method.replace(/\./g, '_')}_response`;
       const payloadJson = JSON.stringify(payload);
-      const sig = signRsa2(payloadJson, alipayKeys.privateKey);
+      let sig = signRsa2(payloadJson, alipayKeys.privateKey);
+      if (invalidSignatureBuyers.has(biz.external_buyer_id)) {
+        sig = `${sig[0] === 'A' ? 'B' : 'A'}${sig.slice(1)}`;
+      }
       const body = `{"${responseKey}":${payloadJson},"sign":"${sig}"}`;
 
       res.statusCode = 200;
@@ -151,10 +155,22 @@ async function run() {
     assert.equal(unpaid.allowed, false);
     assert.ok(unpaid.purchaseUrl.startsWith('https://render.alipay.com/'));
 
+    const consultCallsBeforeMissingKey = consultCalls;
+    await assert.rejects(
+      consultPurchase({ externalBuyerId: 'suira_paid_user' }, { ...overrides, alipayPublicKey: '' }),
+      (err) => err.code === 'ALIPAY_PUBLIC_KEY_MISSING'
+    );
+    assert.equal(consultCalls, consultCallsBeforeMissingKey, 'consult must reject before contacting the gateway without ALIPAY_PUBLIC_KEY');
+
     const paid = await consultPurchase({ externalBuyerId: 'suira_paid_user' }, overrides);
     assert.equal(paid.ok, true);
     assert.equal(paid.allowed, true);
     assert.equal(paid.decision, 'ALLOW');
+    assert.equal(paid.verified, true, 'ALLOW must pass only with a valid Alipay response signature');
+    await assert.rejects(
+      consultPurchase({ externalBuyerId: 'suira_bad_signature_paid' }, overrides),
+      (err) => err.code === 'ALIPAY_VERIFY_FAILED'
+    );
 
     const created = await createPurchaseLink({ externalBuyerId: 'suira_new_user' }, overrides);
     assert.equal(created.ok, true);
@@ -176,6 +192,55 @@ async function run() {
       assert.equal(htmlRes.status, 200);
       const html = await htmlRes.text();
       assert.ok(html.includes(DEFAULT_OUT_PRODUCT_ID));
+      assert.ok(html.includes('href=\"/site.css\"'));
+      assert.ok(html.includes('src=\"/site.js\"'));
+      const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+      assert.equal(new Set(ids).size, ids.length, 'landing-page IDs must be unique');
+      for (const id of ['capture-selection', 'selection-measure', 'capture-live-label']) {
+        assert.ok(ids.includes(id), 'missing interactive capture demo control: ' + id);
+      }
+      assert.match(html, /真实截图由随序桌面端完成/);
+      assert.match(html, /class="capture-surface"[^>]*tabindex="0"/);
+      for (const id of ['stage-img', 'stage-frame', 'stage-tab-panel', 'stage-tab-workbench', 'stage-tab-clipboard', 'stage-tab-markdown', 'menu-toggle', 'primary-nav', 'license-step', 'btn-generate-qr', 'btn-cert-copy', 'btn-recover']) {
+        assert.ok(ids.includes(id), 'missing landing-page control: ' + id);
+      }
+      const imageTags = [...html.matchAll(/<img\b[^>]*>/gs)].map((match) => match[0]);
+      assert.ok(imageTags.every((tag) => /\balt="[^"]*"/.test(tag)), 'every image must declare alternative text');
+      const panel = html.match(/<([a-z][a-z0-9-]*)[^>]*id="stage-frame"[^>]*>/i)?.[0] || '';
+      assert.match(panel, /role="tabpanel"/);
+      assert.match(panel, /aria-labelledby="stage-tab-panel"/);
+      for (const tabId of ['stage-tab-panel', 'stage-tab-workbench', 'stage-tab-clipboard', 'stage-tab-markdown']) {
+        assert.match(html, new RegExp('id="' + tabId + '"[^>]*role="tab"'));
+        assert.match(html, new RegExp('id="' + tabId + '"[^>]*aria-controls="stage-frame"'));
+      }
+      for (const match of html.matchAll(/\b(?:src|href)="(\/[^\"]+)"/g)) {
+        const localPath = match[1].split(/[?#]/, 1)[0];
+        if (localPath !== '/') {
+          const resource = await fetch(appBase + localPath);
+          assert.equal(resource.status, 200, 'landing-page asset unavailable: ' + localPath);
+        }
+      }
+      const styles = await fetch(`${appBase}/site.css`);
+      assert.equal(styles.status, 200);
+      assert.match(styles.headers.get('content-type') || '', /text\/css/);
+      const css = await styles.text();
+      assert.match(css, /@media\s*\(\s*max-width:\s*800px\s*\)/);
+      assert.match(css, /prefers-reduced-motion:\s*reduce/);
+      const script = await fetch(`${appBase}/site.js`);
+      assert.equal(script.status, 200);
+      assert.match(script.headers.get('content-type') || '', /javascript/);
+      const js = await script.text();
+      assert.ok(js.includes('aria-expanded'));
+      assert.ok(js.includes('ArrowRight') && js.includes('ArrowLeft') && js.includes('Home') && js.includes('End'), 'product previews must support keyboard tab navigation');
+      assert.ok(js.includes('event.key === \"Escape\"'), 'mobile navigation must close on Escape');
+      assert.ok(js.includes('certPanel.scrollIntoView'), 'paid verification must reveal the certificate in the viewport');
+      assert.ok(js.includes('sessionStorage.setItem(CHECKOUT_KEY'), 'checkout key should not be placed in the URL');
+      assert.ok(!js.includes('/api/bind-email') && !js.includes('/api/recover'), 'landing page must not transmit unverified emails');
+      assert.ok(!html.includes('用于许可证绑定与找回的邮箱'), 'do not promise unsupported email recovery');
+
+      const cashier = await (await fetch(`${appBase}/cashier.html`)).text();
+      assert.ok(cashier.includes("history.replaceState(null, '', location.pathname)"), 'legacy credential query strings should be removed from browser history');
+      assert.ok(!cashier.includes('/api/bind-email') && !cashier.includes("params.get('email')"), 'cashier must not send/store email mappings');
 
       const health = await (await fetch(`${appBase}/api/health`)).json();
       assert.equal(health.ok, true);
@@ -206,6 +271,39 @@ async function run() {
       // Invalid buyerId rejected cleanly with HTTP 400
       const badReq = await fetch(`${appBase}/api/consult?buyerId=bad%20id!!`);
       assert.equal(badReq.status, 400);
+
+      const invalidSignatureActivation = await fetch(`${appBase}/api/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: 'suira_bad_signature_paid', deviceHash: 'device_hash_bad_signature' })
+      });
+      assert.equal(invalidSignatureActivation.status, 500);
+      const rejectedActivation = await invalidSignatureActivation.json();
+      assert.equal(rejectedActivation.code, 'ALIPAY_VERIFY_FAILED');
+      assert.equal(rejectedActivation.activated, undefined);
+      assert.equal(rejectedActivation.licenseToken, undefined);
+
+      // Email recovery fails closed: no transient Map, secret echo, or account enumeration.
+      for (const route of ['bind-email', 'recover']) {
+        const disabled = await fetch(`${appBase}/api/${route}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: 'qa@example.invalid', licenseKey: 'suira_paid_user' })
+        });
+        assert.equal(disabled.status, 410);
+        const body = await disabled.json();
+        assert.equal(body.code, 'EMAIL_RECOVERY_UNAVAILABLE');
+        assert.equal(body.ok, false);
+        assert.ok(!JSON.stringify(body).includes('suira_paid_user'));
+        assert.ok(!JSON.stringify(body).includes('qa@example.invalid'));
+      }
+      for (const route of ['bind-email', 'recover']) {
+        const vercelFunction = require(`./api/${route}`);
+        const response = { headers: {}, setHeader(name, value) { this.headers[name] = value; }, end(payload) { this.payload = payload; } };
+        vercelFunction({ method: 'POST', url: `/api/${route}`, headers: {} }, response);
+        assert.equal(response.statusCode, 410, `${route} Vercel function should fail closed`);
+        assert.equal(JSON.parse(response.payload).code, 'EMAIL_RECOVERY_UNAVAILABLE');
+      }
 
       // License activation: unpaid rejected, paid activates up to 2 devices, deactivate frees seat
       const unpaidAct = await (await fetch(`${appBase}/api/activate`, {

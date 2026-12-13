@@ -6,6 +6,7 @@ const path = require('node:path');
 const { loadLocalEnv } = require('./lib/alipay-nowpay');
 
 const { activateHandler, deactivateHandler } = require('./api/activate');
+const { bindEmailHandler, recoverHandler } = require('./api/license-email');
 
 const routes = {
   '/api/health': require('./api/health'),
@@ -13,7 +14,9 @@ const routes = {
   '/api/consult': require('./api/consult'),
   '/api/purchase': require('./api/purchase'),
   '/api/activate': activateHandler,
-  '/api/deactivate': deactivateHandler
+  '/api/deactivate': deactivateHandler,
+  '/api/bind-email': bindEmailHandler,
+  '/api/recover': recoverHandler
 };
 
 const MIME = {

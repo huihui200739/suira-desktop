@@ -556,62 +556,19 @@ export default {
     }
 
     if (pathname === '/api/bind-email') {
-      try {
-        const input = await readInput(request, url);
-        const licenseKey = sanitizeBuyerId(input.licenseKey || input.externalBuyerId || '');
-        const email = sanitizeEmail(input.email || '');
-        if (!email) return jsonResponse({ ok: false, code: 'INVALID_EMAIL', message: '请输入有效邮箱' }, 400);
-        const kv = env.SUIRA_LICENSES;
-        if (!kv) {
-          return jsonResponse({ ok: true, stored: false, message: '当前已为你保留本地凭证，建议下载许可证文件备份。' });
-        }
-        const nowIso = new Date().toISOString();
-        const emailHash = await sha256Hex(email);
-        await kv.put(`email:${emailHash}`, JSON.stringify({ licenseKey, updatedAt: nowIso }));
-        const existing = (await kv.get(`lic:${licenseKey}`, 'json')) || { devices: [] };
-        await kv.put(`lic:${licenseKey}`, JSON.stringify({ ...existing, email, updatedAt: nowIso }));
-        return jsonResponse({ ok: true, stored: true, licenseKey, maskedKey: maskLicenseKey(licenseKey) });
-      } catch (err) {
-        const status = err.code && err.code.startsWith('INVALID_') ? 400 : 500;
-        return jsonResponse({ ok: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, status);
-      }
+      return jsonResponse({
+        ok: false,
+        code: 'EMAIL_RECOVERY_UNAVAILABLE',
+        message: '邮箱绑定与找回暂不可用。请保存付款后显示的许可证密钥。'
+      }, 410);
     }
 
     if (pathname === '/api/recover') {
-      if (!cfg.configured) {
-        return jsonResponse({ ok: false, code: 'ALIPAY_NOT_CONFIGURED', message: '服务端尚未配置支付宝密钥' }, 503);
-      }
-      try {
-        const input = await readInput(request, url);
-        const email = sanitizeEmail(input.email || '');
-        if (!email) return jsonResponse({ ok: false, code: 'INVALID_EMAIL', message: '请输入购买时预留的邮箱' }, 400);
-        const kv = env.SUIRA_LICENSES;
-        if (!kv) {
-          return jsonResponse({ ok: true, found: false, message: '云端邮箱找回暂未启用，请直接使用购买后保存的许可证密钥。' });
-        }
-        const emailHash = await sha256Hex(email);
-        const mapped = await kv.get(`email:${emailHash}`, 'json');
-        if (!mapped || !mapped.licenseKey) {
-          return jsonResponse({ ok: true, found: false, message: '未找到与该邮箱关联的买断记录。' });
-        }
-        const res = await execAlipay('alipay.aipay.nowpaydirect.purchase.consult', {
-          out_product_id: cfg.outProductId,
-          external_buyer_id: mapped.licenseKey
-        }, env);
-        const decision = String(res.data.decision || res.data.access_decision || '').toUpperCase();
-        if (!res.ok || decision !== 'ALLOW') {
-          return jsonResponse({ ok: true, found: false, message: '该邮箱关联的订单尚未完成支付。' });
-        }
-        return jsonResponse({
-          ok: true,
-          found: true,
-          licenseKey: mapped.licenseKey,
-          maskedKey: maskLicenseKey(mapped.licenseKey)
-        });
-      } catch (err) {
-        const status = err.code && err.code.startsWith('INVALID_') ? 400 : 500;
-        return jsonResponse({ ok: false, code: err.code || 'INTERNAL_ERROR', message: err.message }, status);
-      }
+      return jsonResponse({
+        ok: false,
+        code: 'EMAIL_RECOVERY_UNAVAILABLE',
+        message: '邮箱绑定与找回暂不可用。请保存付款后显示的许可证密钥。'
+      }, 410);
     }
 
     if (env.ASSETS) {

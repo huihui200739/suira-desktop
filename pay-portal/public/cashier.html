@@ -474,7 +474,7 @@
         </div>
         <div class="order-price-box">
           <div class="order-amount"><span id="order-price">9.90</span><small>元</small></div>
-          <div class="order-pill" id="order-email-pill">绑定邮箱：—</div>
+          <div class="order-pill" id="order-email-pill">付款后请下载许可证凭证</div>
         </div>
       </div>
 
@@ -517,7 +517,7 @@
           <div id="paid-view" class="paid-stage" hidden>
             <div class="paid-badge" aria-hidden="true">✓</div>
             <h2>支付成功，随序 Pro 已生效</h2>
-            <p id="paid-email-line">下方是为你生成的专属许可证密钥，请复制到随序客户端「许可证」弹窗中激活。</p>
+            <p id="paid-email-line">支付核验成功。请立即复制并下载许可证凭证，换机或重装时需要使用此密钥；邮箱找回暂不可用。</p>
             <div id="paid-key-box" class="paid-key">SUIRA-XXXX-XXXX-XXXX</div>
             <div class="btn-row">
               <button class="btn btn--alipay" id="btn-launch" type="button">打开随序并自动激活</button>
@@ -557,7 +557,6 @@
   <script>
     (function () {
       const STORAGE_KEY = 'suira_license_key_v3';
-      const STORAGE_EMAIL = 'suira_license_email_v3';
       const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
       const $ = (id) => document.getElementById(id);
@@ -581,8 +580,10 @@
       const btnMobileOpen = $('btn-mobile-open');
 
       const params = new URLSearchParams(location.search);
-      const licenseKey = (params.get('key') || params.get('buyerId') || localStorage.getItem(STORAGE_KEY) || '').trim().toUpperCase();
-      const email = (params.get('email') || localStorage.getItem(STORAGE_EMAIL) || '').trim().toLowerCase();
+      const legacyUrlKey = params.get('key') || params.get('buyerId') || '';
+      const licenseKey = (sessionStorage.getItem('suira_checkout_key_v1') || legacyUrlKey || localStorage.getItem(STORAGE_KEY) || '').trim().toUpperCase();
+      history.replaceState(null, '', location.pathname);
+      localStorage.removeItem('suira_license_email_v3');
 
       if (!licenseKey) {
         location.replace('/#checkout');
@@ -590,8 +591,8 @@
       }
 
       localStorage.setItem(STORAGE_KEY, licenseKey);
-      if (email) localStorage.setItem(STORAGE_EMAIL, email);
-      orderEmailPill.textContent = email ? `绑定邮箱：${email}` : '随序 Pro 买断订单';
+      sessionStorage.removeItem('suira_checkout_key_v1');
+      orderEmailPill.textContent = '此订单识别码保存在本机浏览器中';
 
       let pollTimer = null;
       let isPaid = false;
@@ -648,9 +649,7 @@
         scanView.hidden = true;
         paidView.hidden = false;
         paidKeyBox.textContent = licenseKey;
-        if (email) {
-          paidEmailLine.textContent = `已绑定邮箱 ${email}。点击「打开随序并自动激活」将直接唤起客户端并完成 Pro 解锁。`;
-        }
+        paidEmailLine.textContent = '支付宝核验成功。请立即下载许可证凭证并妥善保存；邮箱找回暂不可用。';
       }
 
       async function checkStatus(forceRefreshQr) {
@@ -743,7 +742,7 @@
           '========================================',
           '',
           `许可证密钥：${licenseKey}`,
-          `绑定邮箱：${email || '未填写'}`,
+          '保存提醒：请立即下载并妥善保存此许可证凭证。',
           '授权类型：一次性买断（永久有效，最多可用于 2 台电脑）',
           '收款托管：支付宝即刻收（DIRECT_afb4dc262986303788566930c717598c）',
           `保存时间：${new Date().toLocaleString('zh-CN')}`,
@@ -760,13 +759,6 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });
 
-      if (email) {
-        fetch('/api/bind-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ licenseKey, email })
-        }).catch(() => {});
-      }
 
       // First load: consult immediately (shows official QR or unlocks instantly if already paid), then poll every 3s
       checkStatus(false).then(() => {

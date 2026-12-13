@@ -130,7 +130,7 @@ function extractResponseSource(rawText, responseKey) {
 }
 
 function verifyAlipayResponse(rawText, responseKey, signature, publicKey) {
-  if (!publicKey) return { verified: false, skipped: true };
+  if (!publicKey) return { verified: false, skipped: false, reason: 'Missing ALIPAY_PUBLIC_KEY' };
   if (!signature) return { verified: false, skipped: false, reason: '响应缺少 sign 字段' };
   const source = extractResponseSource(rawText, responseKey);
   if (!source) return { verified: false, skipped: false, reason: `未找到 ${responseKey} 响应体` };
@@ -224,8 +224,14 @@ async function execAlipayMethod(method, bizContent, overrides = {}) {
     throw err;
   }
 
+  if (!cfg.alipayPublicKeyRaw) {
+    const err = new Error('Alipay response verification requires ALIPAY_PUBLIC_KEY');
+    err.code = 'ALIPAY_PUBLIC_KEY_MISSING';
+    throw err;
+  }
+
   const privateKey = parsePrivateKey(cfg.privateKeyRaw);
-  const publicKey = cfg.alipayPublicKeyRaw ? parsePublicKey(cfg.alipayPublicKeyRaw) : null;
+  const publicKey = parsePublicKey(cfg.alipayPublicKeyRaw);
 
   const cleanBiz = {};
   for (const [k, v] of Object.entries(bizContent || {})) {
@@ -287,7 +293,7 @@ async function execAlipayMethod(method, bizContent, overrides = {}) {
   }
 
   const verify = verifyAlipayResponse(rawText, responseKey, parsed.sign, publicKey);
-  if (publicKey && !verify.verified && parsed[responseKey]) {
+  if (!verify.verified && parsed[responseKey]) {
     const err = new Error(verify.reason || '支付宝响应验签失败，请核对 ALIPAY_PUBLIC_KEY');
     err.code = 'ALIPAY_VERIFY_FAILED';
     throw err;
