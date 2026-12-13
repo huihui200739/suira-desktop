@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="liquid-glass.css">
   <link rel="stylesheet" href="stage-tools.css"><link rel="stylesheet" href="action-strip.css"><link rel="stylesheet" href="theme-settings.css"><link rel="stylesheet" href="panel-context.css">
   <link rel="stylesheet" href="workbench-surface.css">
+  <link rel="stylesheet" href="shelf.css">
   <link rel="stylesheet" href="document-editor.css">
   <link rel="stylesheet" href="ui-motion.css"><link rel="stylesheet" href="glass-select.css"><link rel="stylesheet" href="ui-primitives.css"><link rel="stylesheet" href="action-toast.css">
   <link rel="stylesheet" href="workspace-mist.css">
@@ -62,44 +63,76 @@
 
       <main class="main-scroll" id="main-scroll" tabindex="-1">
         <section class="page is-active" id="page-shelf" aria-label="任务匣">
+          <div class="shelf-mobile-bar">
+            <button class="quiet-btn" id="shelf-task-toggle" type="button" aria-expanded="false">任务列表</button>
+          </div>
           <div class="shelf-layout">
-            <div class="task-column">
+            <aside class="task-column" id="shelf-task-drawer" aria-label="任务列表">
               <div class="column-head"><h1>任务匣</h1><small id="task-count">0 个</small><button class="task-add" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
               <div class="task-filters" aria-label="任务状态"><button type="button" data-task-filter="all" aria-pressed="true">全部</button><button type="button" data-task-filter="active" aria-pressed="false">进行中</button><button type="button" data-task-filter="done" aria-pressed="false">已完成</button></div>
               <label class="task-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="task-search" type="search" placeholder="查找任务" aria-label="查找任务"></label>
               <div class="task-list" id="task-list"></div>
-            </div>
+            </aside>
             <div class="task-detail" id="task-detail">
               <div class="detail-empty" id="task-empty">
-                <span aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M12 12h24v21H12z" fill="currentColor" opacity=".08" stroke="none"/><path d="M16 12V7h16v5M12 18H7v21h34V18h-5M7 27h11l3 4h6l3-4h11M18 17h12M18 22h9"/></svg></span><b>还没有任务</b><p>把截图、链接和文字放进同一个任务，随时继续整理。</p><button type="button" class="primary-btn" id="shelf-first">创建第一个任务</button>
+                <span aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M12 12h24v21H12z" fill="currentColor" opacity=".08" stroke="none"/><path d="M16 12V7h16v5M12 18H7v21h34V18h-5M7 27h11l3 4h6l3-4h11M18 17h12M18 22h9"/></svg></span>
+                <b>还没有任务</b><p>把截图、链接和文字放进同一个任务，随时继续整理。</p><button type="button" class="primary-btn" id="shelf-first">创建第一个任务</button>
               </div>
               <div class="detail-body" id="task-body" hidden>
-                <div class="detail-head">
-                  <div class="task-heading"><h2 id="task-title">临时收集</h2><p id="task-subtitle"></p></div>
-                  <div class="detail-actions">
+                <header class="shelf-task-head">
+                  <div class="shelf-task-title-block"><h2 id="task-title">临时收集</h2><p id="task-subtitle"></p></div>
+                  <div class="shelf-task-actions">
                     <button class="quiet-btn" id="task-done" type="button">标记完成</button>
                     <button class="primary-btn" id="shelf-import" type="button">加入剪贴板内容</button>
+                    <button class="primary-btn" id="task-ctx-restore" type="button" hidden>恢复现场</button>
                     <button class="icon-btn" id="task-more-toggle" type="button" aria-label="更多任务操作" aria-expanded="false" popovertarget="task-more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
                   </div>
-                </div>
+                </header>
                 <div id="task-more" class="workbench-menu" popover role="menu" aria-label="任务操作"><button id="task-rename" type="button" role="menuitem">重命名</button><button id="task-copy" type="button" role="menuitem">复制全部文字</button><button id="task-export" type="button" role="menuitem">导出 Markdown</button><hr><button id="task-delete" type="button" role="menuitem" class="danger">删除任务</button></div>
                 <div class="task-context-capsule" id="task-context-capsule" role="region" aria-label="工作现场胶囊">
-                  <div class="task-ctx-info">
-                    <span class="task-ctx-badge" id="task-ctx-badge">工作现场胶囊</span>
-                    <span class="task-ctx-summary" id="task-ctx-summary">未保存工作现场，可一键打包钉图、文档与链接</span>
-                  </div>
+                  <div class="task-ctx-info"><span class="task-ctx-badge" id="task-ctx-badge">工作现场胶囊</span><span class="task-ctx-summary" id="task-ctx-summary">未保存工作现场，可一键打包钉图、文档与链接</span></div>
                   <div class="task-ctx-actions">
                     <button class="quiet-btn" id="task-ctx-capture" type="button">保存现场</button>
                     <button class="quiet-btn" id="task-ctx-suspend" type="button">挂起清屏</button>
-                    <button class="primary-btn" id="task-ctx-restore" type="button" disabled>恢复现场</button>
-                    <button class="quiet-btn" id="task-ctx-restore-references" type="button" hidden>恢复并打开链接和目录</button>
+                    <button class="quiet-btn" id="task-context-toggle" type="button" aria-expanded="false" popovertarget="task-context-menu">现场操作</button>
                   </div>
                 </div>
-                <div class="task-timeline" id="task-timeline"></div>
-                <div class="task-content-heading"><h3>收集的内容</h3><span id="task-content-count"></span></div>
-                <div class="task-items" id="task-items"></div>
+                <div id="task-context-menu" class="workbench-menu" popover role="menu" aria-label="现场操作">
+                  <button id="task-ctx-restore-saved" type="button" role="menuitem">恢复现场</button>
+                  <button id="task-ctx-restore-references" type="button" role="menuitem" hidden>恢复并打开链接和目录</button>
+                </div>
+                <div class="shelf-type-filters" aria-label="按内容类型筛选">
+                  <button type="button" data-shelf-filter="all" aria-pressed="true">全部 0</button>
+                  <button type="button" data-shelf-filter="text" aria-pressed="false">文字 0</button>
+                  <button type="button" data-shelf-filter="image" aria-pressed="false">图片 0</button>
+                  <button type="button" data-shelf-filter="link" aria-pressed="false">链接 0</button>
+                  <button type="button" data-shelf-filter="files" aria-pressed="false">文件 0</button>
+                </div>
+                <div class="shelf-toolbar" role="toolbar" aria-label="任务内容工具">
+                  <label class="shelf-search"><span aria-hidden="true">⌕</span><input id="shelf-search" type="search" placeholder="在此任务中搜索" aria-label="在此任务中搜索"></label>
+                  <label class="visually-hidden" for="shelf-sort">排序方式</label><select id="shelf-sort" aria-label="排序"><option value="order">收集顺序</option><option value="newest">最新优先</option><option value="kind">按类型</option></select>
+                  <label class="visually-hidden" for="shelf-density">列表密度</label><select id="shelf-density" aria-label="密度"><option value="compact">紧凑</option><option value="comfortable">舒适</option></select>
+                  <button class="quiet-btn" id="shelf-select-toggle" type="button" aria-pressed="false">选择</button>
+                </div>
+                <div class="shelf-list-heading"><span>收集的内容</span><span id="task-content-count">0 项</span></div>
+                <div class="task-items" id="task-items" role="list" aria-label="任务内容"></div>
               </div>
             </div>
+            <aside class="shelf-inspector" id="shelf-inspector" aria-label="内容检视区">
+              <header class="shelf-inspector-top"><h3>内容检视</h3><button class="quiet-btn" type="button" data-inspector-close>关闭</button></header>
+              <div id="shelf-inspector-content"><div class="shelf-inspector-empty"><b>选择一项内容</b><span>完整正文、图片与处理轨迹将在这里显示。</span></div></div>
+              <details class="task-timeline" id="task-timeline">
+                <summary>处理轨迹</summary><div id="task-timeline-steps"></div><div id="shelf-executions"></div>
+              </details>
+            </aside>
+            <button class="shelf-backdrop" type="button" aria-label="关闭抽屉" hidden></button>
+          </div>
+          <div class="shelf-batch-bar" id="shelf-batch-bar" hidden>
+            <span id="shelf-selected-count">已选 0 项</span>
+            <button class="quiet-btn" type="button" data-batch-action="batch-copy">复制所选文字</button>
+            <button class="quiet-btn" type="button" data-batch-action="batch-export">导出所选 Markdown</button>
+            <button class="quiet-btn" type="button" data-batch-action="batch-remove">移出任务</button>
+            <button class="quiet-btn" id="shelf-select-exit" type="button">退出选择</button>
           </div>
         </section>
 
@@ -502,7 +535,7 @@
   </div>
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
-  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="app.js"></script>
+  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="app.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>
 <script src="glass-select.js"></script><script src="license-modal.js"></script><script src="image-storage-settings.js"></script></body>

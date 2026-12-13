@@ -35,6 +35,10 @@ const state = {
   previewId: ''
 };
 
+let shelfView = null;
+let shelfPinyinTimer = null;
+let shelfPinyinVersion = 0;
+
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
 }
@@ -222,6 +226,7 @@ function ensureTaskListDelegation(list) {
     const row = event.target.closest('.task-row');
     if (!row || !list.contains(row)) return;
     state.selectedTaskId = row.dataset.id;
+    shelfView?.closeDrawer();
     renderTaskList();
     renderTaskDetail();
   });
@@ -321,55 +326,52 @@ function renderTaskDetail() {
   if (!task) {
     empty.hidden = false;
     body.hidden = true;
-    $('#task-empty b').textContent=state.tasks.length?'没有匹配的任务':'从一件事开始收集';
-    $('#task-empty p').textContent=state.tasks.length?'试试其他关键词，或切换任务状态':'截图、文字和链接，可以在这里接成一件完整的事';
+    $('#task-empty b').textContent = state.tasks.length ? '没有匹配的任务' : '从一件事开始收集';
+    $('#task-empty p').textContent = state.tasks.length
+      ? '试试其他关键词，或切换任务状态'
+      : '截图、文字和链接，可以在这里接成一件完整的事';
+    $('#task-detail').dataset.empty = 'true';
+    shelfView?.render({ task: null, rows: [], executions: state.executions, timeline: [] });
     return;
   }
+
   empty.hidden = true;
   body.hidden = false;
   $('#task-title').textContent = task.title;
-  $('#task-done').textContent=task.progress==='done'?'重新打开':'标记完成';
-  $('#task-subtitle').innerHTML = `<span class="task-state ${task.progress==='done'?'is-done':''}">${task.progress==='done'?'已完成':'进行中'}</span><span>更新于 ${escapeHtml(relativeTime(task.updatedAt))}</span>`;
-  $('#task-content-count').textContent = `${task.items.length} 项`;
-  $('#task-detail').dataset.empty=String(!task.items.length);
+  $('#task-done').textContent = task.progress === 'done' ? '重新打开' : '标记完成';
+  $('#task-subtitle').innerHTML = '<span class="task-state ' + (task.progress === 'done' ? 'is-done' : '') + '">' +
+    (task.progress === 'done' ? '已完成' : '进行中') + '</span><span>更新于 ' +
+    escapeHtml(relativeTime(task.updatedAt)) + '</span>';
+  $('#task-detail').dataset.empty = String(!task.items.length);
 
   const capsule = $('#task-context-capsule');
-  if (capsule) {
-    const snap = task.snapshot;
-    const badge = $('#task-ctx-badge');
-    const summary = $('#task-ctx-summary');
-    const restoreBtn = $('#task-ctx-restore');
-    $('#task-ctx-restore-references').hidden = !(snap?.urls?.length || snap?.folders?.length);
-    if (snap && snap.capturedAt) {
-      capsule.dataset.state = snap.suspended ? 'suspended' : 'saved';
-      badge.textContent = snap.suspended ? '现场已挂起' : '现场已保存';
-      summary.textContent = `${snap.summary || '已保存工作现场'} · ${relativeTime(snap.capturedAt)}`;
-      restoreBtn.disabled = false;
-    } else {
-      capsule.dataset.state = 'empty';
-      badge.textContent = '工作现场胶囊';
-      summary.textContent = '未保存现场，可一键记录当前钉图、Markdown 文档与关联链接';
-      restoreBtn.disabled = true;
-    }
-  }
-
-  const chips = taskStepChips(task);
-  $('#task-timeline').innerHTML = chips.length ? chips.map((chip, index) => `
-    <span class="trail-step"><b>${index + 1}</b>${escapeHtml(chip)}</span>
-  `).join('<span class="trail-arrow">→</span>') : '';
-  $('#task-timeline').hidden=!chips.length;
-
-  const container = $('#task-items');
-  if (!task.items.length) {
-    container.innerHTML = '<div class="collection-start"><span class="collection-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 5h13l5 5v17H7zM20 5v6h5M12 17h8M12 22h5"/></svg></span><h3>先收集，再整理</h3><p>把这件事需要的截图、文字和链接放在一起</p><div><button type="button" class="primary-btn" data-collect-clipboard>加入剪贴板内容</button><button type="button" class="quiet-btn" data-collect-library>去内容库挑选</button></div><small>内容会保留顺序，随时复制或导出 Markdown</small></div>';
-    container.querySelector('[data-collect-clipboard]').onclick=()=>$('#shelf-import').click();
-    container.querySelector('[data-collect-library]').onclick=()=>navigate('library');
+  const snapshot = task.snapshot;
+  const suspended = Boolean(snapshot?.suspended);
+  $('#task-ctx-restore-references').hidden = !(snapshot?.urls?.length || snapshot?.folders?.length);
+  $('#task-ctx-restore-saved').hidden = suspended;
+  $('#task-ctx-restore').hidden = !suspended;
+  $('#task-ctx-restore').disabled = !snapshot?.capturedAt;
+  $('#shelf-import').classList.toggle('primary-btn', !suspended);
+  $('#shelf-import').classList.toggle('quiet-btn', suspended);
+  $('#task-ctx-suspend').disabled = suspended;
+  if (snapshot?.capturedAt) {
+    capsule.dataset.state = suspended ? 'suspended' : 'saved';
+    $('#task-ctx-badge').textContent = suspended ? '现场已挂起' : '现场已保存';
+    $('#task-ctx-summary').textContent = (snapshot.summary || '已保存工作现场') +
+      '，' + relativeTime(snapshot.capturedAt);
   } else {
-    container.innerHTML = task.items.map((item) => taskItemCard(item)).join('');
-    bindItemCardActions(container, task);
+    capsule.dataset.state = 'empty';
+    $('#task-ctx-badge').textContent = '未保存现场';
+    $('#task-ctx-summary').textContent = '记录当前钉图、文档与关联链接';
   }
-}
 
+  const rows = task.items.map((item) => ({
+    item,
+    view: taskItemView(item),
+    imageSrc: item.kind === 'image' ? previewImageSource(item) : ''
+  }));
+  shelfView?.render({ task, rows, executions: state.executions, timeline: taskStepChips(task) });
+}
 function taskItemView(item) {
   if (item.shelfView) return item.shelfView;
   // 回退路径（用于无主进程 shelfView 的纯渲染测试夹具）：按 createdAt 确定性选择最新整理派生项
@@ -402,163 +404,142 @@ function taskItemView(item) {
   return { displayItemId: item.id, title: item.title, text: item.text || item.filePath || '', bodyText: item.text || '', ocrChildren };
 }
 
-function taskItemCard(item) {
-  const view = taskItemView(item);
-  const visibleChildren = view.ocrChildren || [];
-  const childHtml = visibleChildren.map((child) => `
-    <div class="derived-card">
-      <div class="derived-head">
-        <span class="derived-tag">${escapeHtml(SOURCE_LABELS[child.sourceType] || '识别文字')}</span>
-        <div class="derived-actions">
-          <button type="button" data-copy="${escapeHtml(child.id)}" data-copy-shelf="1">复制</button><button type="button" data-preview-item="${escapeHtml(child.id)}" data-preview-ocr="${escapeHtml(item.id)}">详情</button>
-        </div>
-      </div>
-      <p>${escapeHtml(String(child.text || child.title || '').slice(0, 20000))}</p>
-    </div>
-  `).join('');
-  const fileDesc = item.kind === 'files' && window.SuiraFileName
-    ? window.SuiraFileName.describeFileItem(item, 36, view.title || item.title)
-    : null;
-  const rawTitle = fileDesc ? fileDesc.full : (view.title || item.title);
-  const displayTitle = fileDesc ? fileDesc.display : rawTitle;
-  return `
-    <article class="shelf-card ${item.kind === 'image' ? 'is-image' : ''}" data-id="${escapeHtml(item.id)}">
-      <header class="shelf-card-head">
-        <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b title="${escapeHtml(rawTitle)}">${escapeHtml(displayTitle)}</b>
-        <time>${relativeTime(item.createdAt)}</time>
-      </header>
-      ${item.kind === 'image' && item.thumbnail
-        ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="">`
-        : `<p class="shelf-text">${escapeHtml(String(view.text || item.filePath || '').slice(0, 20000))}</p>`}
-      ${childHtml ? `<div class="derived-wrap">${childHtml}</div>` : ''}
-      <footer class="shelf-card-actions"><button type="button" data-preview-item="${escapeHtml(item.id)}" data-preview-shelf="1">查看详情</button>
-        <button type="button" data-copy="${escapeHtml(item.id)}" data-copy-shelf="${item.kind === 'text' || item.kind === 'link' ? '1' : ''}">复制</button>
-        ${item.kind === 'image' ? `<button type="button" data-edit-image="${escapeHtml(item.id)}">编辑图片</button>` : ''}
-        ${item.kind === 'image' && !visibleChildren.length ? `<button type="button" data-ocr="${escapeHtml(item.id)}"${state.ocrBusy.has(item.id) ? ' disabled' : ''}>${state.ocrBusy.has(item.id) ? '识别中…' : '提取文字'}</button>` : ''}
-        ${item.kind === 'files' || item.kind === 'link' ? `<button type="button" data-open="${escapeHtml(item.id)}">打开</button>` : ''}
-        <button type="button" class="is-danger" data-remove="${escapeHtml(item.id)}">移出任务</button>
-      </footer>
-    </article>
-  `;
-}
-
-function bindImageEditorButtons(root) {
-  $$('[data-edit-image]', root).forEach(button=>button.addEventListener('click',async()=>{
+async function performShelfAction(type, itemId, meta = {}) {
+  const task = selectedTask();
+  const taskItem = task?.items.find((entry) => entry.id === itemId);
+  if (type === 'copy') {
+    const actionId = taskItem?.kind === 'text' || taskItem?.kind === 'link' || meta.copyShelf === '1'
+      ? 'output.copy-shelf'
+      : 'output.copy';
+    const result = await window.suira.actions.run(itemId, actionId);
+    if (!result?.ok) {
+      showGlobalToast(result?.error || '复制失败', 'error');
+      return false;
+    }
+    if (taskItem?.kind === 'image') {
+      showActionToast({
+        title: '图片已复制到剪贴板',
+        subtitle: taskItem.title || '可一键贴图或编辑标注',
+        type: 'copied',
+        thumbnail: taskItem.thumbnail || '',
+        actions: [
+          { id: 'pin', label: '贴图', primary: true, onClick: () => window.suira.actions.run(itemId, 'image.pin') },
+          { id: 'edit', label: '编辑', onClick: () => window.suira.imageEditor.open({ itemId }) }
+        ]
+      });
+    } else {
+      showGlobalToast('已复制', 'copied');
+    }
+    return true;
+  }
+  if (type === 'preview' || type === 'preview-ocr') {
+    if (meta.previewOcr) {
+      const parent = task?.items.find((entry) => entry.id === meta.previewOcr);
+      const child = parent ? (taskItemView(parent).ocrChildren || []).find((entry) => entry.id === itemId) : null;
+      if (child) {
+        openPreview(itemId, { shelfView: { title: child.title || '识别文字', text: child.text || '' } });
+        return true;
+      }
+    }
+    if (taskItem) openPreview(itemId, { item: taskItem, shelfView: taskItemView(taskItem) });
+    else openPreview(itemId);
+    return true;
+  }
+  if (type === 'paste') {
+    await pasteItemToTarget(itemId);
+    return true;
+  }
+  if (type === 'edit') {
     try {
-      const result=await window.suira.imageEditor.open({itemId:button.dataset.editImage});
-      if(!result?.ok)showGlobalToast(result?.error||'打开图片失败','error');
-    } catch(error){showGlobalToast(error.message||'打开图片失败','error');}
-  }));
-}
-
-function bindItemCardActions(root, task) {
-  bindImageEditorButtons(root);
-  $$('[data-preview-item]', root).forEach((button) => button.addEventListener('click', () => {
-    const id = button.dataset.previewItem;
-    if (button.dataset.previewShelf === '1') {
-      const taskItem = task.items.find((entry) => entry.id === id);
-      if (taskItem) {
-        const view = (taskItem.kind === 'text' || taskItem.kind === 'link') ? taskItemView(taskItem) : null;
-        openPreview(id, { item: taskItem, shelfView: view });
-        return;
-      }
+      const result = await window.suira.imageEditor.open({ itemId });
+      if (!result?.ok) showGlobalToast(result?.error || '打开图片失败', 'error');
+      return Boolean(result?.ok);
+    } catch (error) {
+      showGlobalToast(error.message || '打开图片失败', 'error');
+      return false;
     }
-    if (button.dataset.previewOcr) {
-      const parentItem = task.items.find((entry) => entry.id === button.dataset.previewOcr);
-      const ocrChild = parentItem ? (taskItemView(parentItem).ocrChildren || []).find((c) => c.id === id) : null;
-      if (ocrChild) {
-        openPreview(id, { shelfView: { title: ocrChild.title || '识别文字', text: ocrChild.text || '' } });
-        return;
-      }
-    }
-    openPreview(id);
-  }));
-  $$('[data-copy]', root).forEach((button) => {
-    button.addEventListener('click', async () => {
-      const id = button.dataset.copy;
-      const actionId = button.dataset.copyShelf === '1' ? 'output.copy-shelf' : 'output.copy';
-      const result = await window.suira.actions.run(id, actionId);
-      if (result?.ok) {
-        const item = state.items.find((entry) => entry.id === id);
-        if (item?.kind === 'image') {
-          showActionToast({
-            title: '图片已复制到剪贴板',
-            subtitle: item.title || '可一键贴图或编辑标注',
-            type: 'copied',
-            thumbnail: item.thumbnail || '',
-            actions: [
-              { id: 'pin', label: '贴图', primary: true, onClick: () => window.suira.actions.run(id, 'image.pin') },
-              { id: 'edit', label: '编辑', onClick: () => window.suira.imageEditor.open({ itemId: id }) }
-            ]
-          });
-        } else {
-          showGlobalToast('已复制', 'copied');
-        }
-      } else {
-        showGlobalToast(result?.error || '复制失败', 'error');
-      }
-    });
-  });
-  $$('[data-ocr]', root).forEach((button) => {
-    button.addEventListener('click', async () => {
-      const id = button.dataset.ocr;
-      if (state.ocrBusy.has(id)) return;
-      state.ocrBusy.add(id);
+  }
+  if (type === 'ocr') {
+    if (state.ocrBusy.has(itemId)) return false;
+    state.ocrBusy.add(itemId);
+    renderTaskDetail();
+    try {
+      const result = await window.suira.ocr.recognizeItem(itemId);
+      if (!result?.ok) throw new Error(result?.error || '识别失败');
+      showGlobalToast('识别完成，结果已保留在内容下方', 'success');
+      return true;
+    } catch (error) {
+      showGlobalToast(error.message || '识别失败', 'error');
+      return false;
+    } finally {
+      state.ocrBusy.delete(itemId);
       renderTaskDetail();
       if (state.page === 'library') renderLibrary();
-      try {
-        const result = await window.suira.ocr.recognizeItem(id);
-        if (!result?.ok) throw new Error(result?.error || '识别失败');
-        showGlobalToast('识别完成，结果已保留在内容下方', 'success');
-      } catch (error) {
-        showGlobalToast(error.message || '识别失败', 'error');
-      } finally {
-        state.ocrBusy.delete(id);
-        renderTaskDetail();
-        if (state.page === 'library') renderLibrary();
-        await refreshShelf().catch(() => {});
-      }
-    });
-  });
-  $$('[data-recipe]', root).forEach((button) => {
-    button.addEventListener('click', async () => {
-      if (button.getAttribute('aria-disabled') === 'true') {
-        showGlobalToast('已是整理后的最新结果');
-        return;
-      }
-      const itemId = button.dataset.recipeItem;
-      const recipeId = button.dataset.recipe;
-      if (!itemId) return;
-      button.disabled = true;
-      const label = button.textContent;
-      button.textContent = '整理中…';
-      try {
-        const result = await window.suira.recipes.run({ itemId, recipeId, commit: false });
-        if (!result?.ok) throw new Error(result?.error || '整理失败');
-        const marks = (result.steps || []).map((step) => (step.ok ? '✓' : '✕')).join('');
-        showGlobalToast(`整理完成 ${marks}`, 'success');
-      } catch (error) {
-        showGlobalToast(error.message || '整理失败', 'error');
-      } finally {
-        button.disabled = false;
-        button.textContent = label;
-        await refreshShelf();
-      }
-    });
-  });
-  $$('[data-open]', root).forEach((button) => {
-    button.addEventListener('click', async () => {
-      const result = await window.suira.actions.run(button.dataset.open, 'output.open');
-      if (!result?.ok) showGlobalToast(result?.error || '打开失败', 'error');
-    });
-  });
-  $$('[data-remove]', root).forEach((button) => {
-    button.addEventListener('click', async () => {
-      await window.suira.tasks.removeItem({ taskId: task.id, itemId: button.dataset.remove });
+      await refreshShelf().catch(() => {});
+    }
+  }
+  if (type === 'open') {
+    const result = await window.suira.actions.run(itemId, 'output.open');
+    if (!result?.ok) showGlobalToast(result?.error || '打开失败', 'error');
+    return Boolean(result?.ok);
+  }
+  if (type === 'remove') {
+    if (!task) return false;
+    const result = await window.suira.tasks.removeItem({ taskId: task.id, itemIds: [itemId] });
+    if (!result?.ok) showGlobalToast(result?.error || '移出任务失败', 'error');
+    else await refreshShelf();
+    return Boolean(result?.ok);
+  }
+  if (type === 'retry') {
+    const result = await window.suira.executions.retry(meta.executionId);
+    if (!result?.ok) showGlobalToast(result?.error || '重试失败', 'error');
+    else {
+      showGlobalToast('这一步已重新处理', 'success');
       await refreshShelf();
-    });
-  });
+    }
+    return Boolean(result?.ok);
+  }
+  if (!task) return false;
+  const itemIds = meta.itemIds || [];
+  if (type === 'batch-copy') {
+    const result = await window.suira.tasks.copyText({ taskId: task.id, itemIds });
+    if (!result?.ok) showGlobalToast(result?.error || '复制失败', 'error');
+    else showGlobalToast('所选文字已按顺序复制', 'copied');
+    return Boolean(result?.ok);
+  }
+  if (type === 'batch-export') {
+    const result = await window.suira.tasks.export({ taskId: task.id, itemIds });
+    if (result?.ok) showGlobalToast('所选内容已导出', 'success');
+    else if (!result?.canceled) showGlobalToast(result?.error || '导出失败', 'error');
+    return Boolean(result?.ok);
+  }
+  if (type === 'batch-remove') {
+    openModal('移出所选内容', '输入「移出」确认从当前任务移除所选项目', async (value) => {
+      if (value !== '移出') throw new Error('输入内容不匹配，已取消操作');
+      const result = await window.suira.tasks.removeItem({ taskId: task.id, itemIds });
+      if (!result?.ok) throw new Error(result?.error || '移出失败');
+      showGlobalToast('所选内容已移出任务', 'success');
+      await refreshAfterChange(refreshShelf);
+      shelfView?.exitSelection();
+    }, { expect: '移出', confirmLabel: '移出' });
+    return false;
+  }
+  return false;
+}
+function refreshShelfPinyinMatches(query) {
+  const version = ++shelfPinyinVersion;
+  clearTimeout(shelfPinyinTimer);
+  shelfView?.setPinyinMatches([]);
+  if (!query?.trim()) return;
+  shelfPinyinTimer = setTimeout(async () => {
+    try {
+      const results = await window.suira.search.query(query);
+      if (version !== shelfPinyinVersion) return;
+      shelfView?.setPinyinMatches((results || []).filter((entry) => entry.kind === 'content').map((entry) => entry.id));
+    } catch {
+      // Text search remains available when the shared pinyin index is unavailable.
+    }
+  }, 90);
 }
 
 /* ---------- library ---------- */
@@ -2198,6 +2179,9 @@ function installEvents() {
   const taskMenu=$('#task-more'),taskMore=$('#task-more-toggle');
   taskMenu.addEventListener('beforetoggle',event=>{const open=event.newState==='open';taskMore.setAttribute('aria-expanded',String(open));if(open){const r=taskMore.getBoundingClientRect();taskMenu.style.left=Math.max(8,Math.min(r.right-196,innerWidth-204))+'px';taskMenu.style.top=Math.min(r.bottom+6,innerHeight-196)+'px';}});
   taskMenu.addEventListener('click',event=>{if(event.target.closest('button'))taskMenu.hidePopover();});
+  const contextMenu=$('#task-context-menu'),contextToggle=$('#task-context-toggle');
+  contextMenu.addEventListener('beforetoggle',event=>{const open=event.newState==='open';contextToggle.setAttribute('aria-expanded',String(open));if(open){const r=contextToggle.getBoundingClientRect();contextMenu.style.left=Math.max(8,Math.min(r.right-230,innerWidth-238))+'px';contextMenu.style.top=Math.min(r.bottom+6,innerHeight-140)+'px';}});
+  contextMenu.addEventListener('click',event=>{if(event.target.closest('button'))contextMenu.hidePopover();});
   taskMenu.addEventListener('keydown',event=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;event.preventDefault();const buttons=$$('button',taskMenu),index=buttons.indexOf(document.activeElement);buttons[event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();});
   $('#minimize').addEventListener('click', () => window.suira.window.minimize());
   $('#maximize').addEventListener('click', async () => {
@@ -2321,6 +2305,7 @@ function installEvents() {
     }
   }
   $('#task-ctx-restore').addEventListener('click', () => restoreTaskContext(false));
+  $('#task-ctx-restore-saved').addEventListener('click', () => restoreTaskContext(false));
   $('#task-ctx-restore-references').addEventListener('click', () => restoreTaskContext(true));
   $('#task-delete').addEventListener('click', async () => {
     const task = selectedTask();
@@ -2539,6 +2524,13 @@ function installEvents() {
 /* ---------- init ---------- */
 
 async function init() {
+  shelfView = window.SuiraShelfView?.mount($('#page-shelf'), {
+    onAction: (type, itemId, meta) => performShelfAction(type, itemId, meta).catch((error) => {
+      showGlobalToast(error.message || '任务匣操作失败', 'error');
+      return false;
+    }),
+    onSearchChange: refreshShelfPinyinMatches
+  }) || null;
   installEvents();
   if (standaloneTool) { navigate(standaloneTool); return; }
   const info = await window.suira.app.info();

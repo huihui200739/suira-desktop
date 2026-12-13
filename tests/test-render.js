@@ -85,8 +85,9 @@ window.addEventListener('load', function () {
     var r = {
       activePage: (document.querySelector('.page.is-active')||{}).id,
       taskRows: document.querySelectorAll('.task-row').length,
-      shelfCards: document.querySelectorAll('.shelf-card').length,
-      derivedCards: document.querySelectorAll('.derived-card').length,
+      shelfRows: document.querySelectorAll('#task-items .shelf-row').length,
+      ocrBadges: document.querySelectorAll('#task-items .shelf-ocr-count').length,
+      hasInspector: !!document.getElementById('shelf-inspector'),
       timelineSteps: document.querySelectorAll('.trail-step').length,
       libraryCards: document.querySelectorAll('.library-card').length,
       pinMarks: document.querySelectorAll('.pin-mark').length,
@@ -633,8 +634,9 @@ try {
   console.log('\n== 主窗口四页面渲染断言 ==');
   const shelf = probe(await runChrome('__fx_main.html', [], '?page=shelf'), 'P');
   t('任务匣：3 个任务行', () => assert.strictEqual(shelf.taskRows, 3));
-  t('任务匣：3 张内容卡', () => assert.strictEqual(shelf.shelfCards, 3));
-  t('任务匣：派生内容卡存在（截图→识别文字）', () => assert.strictEqual(shelf.derivedCards, 1));
+  t('任务匣：3 行紧凑内容', () => assert.strictEqual(shelf.shelfRows, 3));
+  t('任务匣：图片行展示 OCR 识别徽标（不铺全文）', () => assert.strictEqual(shelf.ocrBadges, 1));
+  t('任务匣：检视栏已挂载', () => assert.strictEqual(shelf.hasInspector, true));
   t('任务匣：处理轨迹步骤条有 5 步', () => assert.strictEqual(shelf.timelineSteps, 5));
   t('任务匣：任意时刻只显示一个页面', () => assert.strictEqual(shelf.visiblePageCount, 1));
   t('任务匣：无横向溢出', () => assert.strictEqual(shelf.bodyOverflowX, 0));
@@ -876,7 +878,7 @@ try {
     // Workbench page styles were moved into this file without changing their typography.
     const pageStyles = css.indexOf('/* Workbench pages */');
     assert.ok(pageStyles > 0, '基础壳层和页面样式的分界缺失');
-    const surfaces = [css.slice(0, pageStyles), ...['quickpanel.css', 'clipboardbar.css']
+    const surfaces = [css.slice(0, pageStyles), ...['shelf.css', 'quickpanel.css', 'clipboardbar.css']
       .map(file => fs.readFileSync(path.join(PROJECT_ROOT, 'src', file), 'utf8')
         .replace(/\.tool-pro-badge\s*\{[^}]*\}/g, ''))];
     const sizes = new Set();

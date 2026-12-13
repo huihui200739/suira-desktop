@@ -30,6 +30,7 @@ const CHROME_TESTS = new Set([
   'tests/test-eight-ui-fixes.js',
   'tests/test-perf-hygiene.js',
   'tests/test-render.js',
+  'tests/test-shelf-view.js',
   'tools/panel-shot.js',
   'tools/island-check.js',
   'tools/notes-check.js',

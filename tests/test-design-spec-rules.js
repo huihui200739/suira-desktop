@@ -302,7 +302,7 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
         try {
           await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
           await until(
-            () => session.evaluate(`Boolean(document.documentElement.classList.contains('liquid-ui') && document.querySelector('#task-items .shelf-card-head b'))`),
+            () => session.evaluate(`Boolean(document.documentElement.classList.contains('liquid-ui') && document.querySelector('#task-items .shelf-row .shelf-row-title-line b'))`),
             8000,
             'index.html task shelf render'
           );
@@ -317,8 +317,8 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
             const colHeadH1 = document.querySelector('.column-head h1').getBoundingClientRect();
             const firstTab = document.querySelector('.task-filters button').getBoundingClientRect();
             const rowMark = document.querySelector('.task-row-mark').getBoundingClientRect();
-            const cardTitle = document.querySelector('#task-items .shelf-card-head b');
-            const shelfCardStyle = getComputedStyle(document.querySelector('#page-shelf .task-detail .shelf-card'));
+            const cardTitle = document.querySelector('#task-items .shelf-row .shelf-row-title-line b');
+            const shelfRowStyle = getComputedStyle(document.querySelector('#page-shelf .shelf-row'));
             return {
               filtersAboveSearch: filtersRect.bottom <= searchRect.top + 2,
               searchAboveList: searchRect.bottom <= listRect.top + 2,
@@ -327,7 +327,8 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
               colHeadMarkDelta: Math.abs(colHeadH1.left - rowMark.left),
               renderedTitle: cardTitle.textContent,
               fullTitle: cardTitle.getAttribute('title') || cardTitle.getAttribute('data-hint'),
-              shelfPadTop: shelfCardStyle.paddingTop
+              shelfRowHeight: shelfRowStyle.height,
+              shelfRowBorderTop: shelfRowStyle.borderTopWidth
             };
           })()`);
 
@@ -339,7 +340,8 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
           assert.ok(shelfAudit.renderedTitle.endsWith('.pdf'), `Captured >60-char file must keep .pdf: ${shelfAudit.renderedTitle}`);
           assert.equal((shelfAudit.renderedTitle.match(/…/g) || []).length, 1, `No double ellipsis: ${shelfAudit.renderedTitle}`);
           assert.equal(shelfAudit.fullTitle, longCapturedName, 'Tooltip must recover complete untruncated filename');
-          assert.equal(shelfAudit.shelfPadTop, '18px', 'Mist shelf card turn padding should be 18px');
+          assert.equal(shelfAudit.shelfRowHeight, '76px', 'Compact shelf row height should be 76px');
+          assert.equal(shelfAudit.shelfRowBorderTop, '0px', 'Shelf rows should use hairline separators without card box borders');
 
           // B. Actually open delete confirmation modal and press real Enter with mismatched text
           await session.evaluate(`(() => {
@@ -533,12 +535,13 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
           const inkCheck = await session.evaluate(`(() => {
             const card = getComputedStyle(document.querySelector('.setting-card'));
             document.querySelector('[data-page="shelf"]').click();
-            const shelfCard = getComputedStyle(document.querySelector('#page-shelf .task-detail .shelf-card'));
-            return { cardBorder: card.borderTopWidth, cardShadow: card.boxShadow, shelfPadTop: shelfCard.paddingTop };
+            const shelfRow = getComputedStyle(document.querySelector('#page-shelf .shelf-row'));
+            return { cardBorder: card.borderTopWidth, cardShadow: card.boxShadow, shelfRowHeight: shelfRow.height, shelfRowBorderTop: shelfRow.borderTopWidth };
           })()`);
           assert.equal(inkCheck.cardBorder, '0px', 'Ink preset setting-card must also use ring instead of border');
           assert.ok(inkCheck.cardShadow && inkCheck.cardShadow !== 'none', 'Ink card must retain ring+shadow');
-          assert.equal(inkCheck.shelfPadTop, '18px', 'Ink preset shelf card must share 18px turn padding');
+          assert.equal(inkCheck.shelfRowHeight, '76px', 'Ink preset shelf row must keep 76px compact height');
+          assert.equal(inkCheck.shelfRowBorderTop, '0px', 'Ink preset shelf row must not use card top border');
 
           // F. Forced-colors on Mist restores 1px solid border on setting-card & library-card
           await session.evaluate(`(() => {

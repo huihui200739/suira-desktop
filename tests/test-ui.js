@@ -123,11 +123,13 @@ t('OCR 面板样式已定义', () => {
   }
 });
 
-console.log('\n== styles.css 覆盖检查 ==');
+console.log('\n== styles.css + shelf.css 覆盖检查 ==');
 const css = read('src/styles.css');
+const shelfCss = read('src/shelf.css');
+const combinedCss = css + '\n' + shelfCss;
 t('所有主要结构类都有样式', () => {
-  const need = ['app-shell','titlebar','sidebar','nav-item','main-scroll','page','page-head','shelf-layout','task-column','task-detail','task-timeline','shelf-card','library-grid','trail-summary','trail-row','settings-grid','setting-card','modal','global-toast'];
-  const miss = need.filter((c) => !new RegExp('\\.' + c + '\\b').test(css));
+  const need = ['app-shell','titlebar','sidebar','nav-item','main-scroll','page','page-head','shelf-layout','task-column','task-detail','shelf-row','shelf-inspector','shelf-toolbar','shelf-batch-bar','library-grid','trail-summary','trail-row','settings-grid','setting-card','modal','global-toast'];
+  const miss = need.filter((c) => !new RegExp('\\.' + c + '\\b').test(combinedCss));
   if (miss.length) throw new Error('缺少: ' + miss.join(', '));
 });
 t('颜色走 Radix 令牌而非自带色板', () => {

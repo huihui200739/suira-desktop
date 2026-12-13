@@ -495,8 +495,6 @@
   html:is(.workbench, .tool-window) .dialog-foot { align-items: center; }
 
   /* Task shelf & Library: uniform metadata scale, turn-based item spacing, equal-height cards, crisp menu. */
-  html.workbench #page-shelf .detail-head h2 { font-size: 20px; line-height: 1.3; }
-  html.workbench #page-shelf .task-detail .shelf-card { padding-top: 18px; padding-bottom: 18px; }
   html.workbench .side-status,
   html.workbench .side-status b { font-size: var(--text-1); }
   html.workbench .task-filters button .filter-count { margin-left: 4px; font-size: var(--text-1); font-weight: 400; color: var(--ink-muted); }
@@ -636,17 +634,6 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
 }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .app-shell {
   border-color: var(--t3-line);
-}
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-detail .shelf-card {
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--t3-line);
-  border-radius: 0;
-  box-shadow: none;
-  padding: 18px 0;
-}
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-detail .shelf-card:last-child {
-  border-bottom: 0;
 }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-content-heading { border-top-color: var(--t3-strong-line); }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .kind-tag { color: var(--t3-ink); background: var(--t3-wash); }

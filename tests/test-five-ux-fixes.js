@@ -308,6 +308,8 @@ async function main() {
   await test('6. 源码接线核对：任务匣无中置滚动条、任务栏图标全链路、纯净图片预览无内嵌按钮可拖拽整窗缩放、随手面板无别扭现场条', () => {
     const mainJs = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
     const appJs = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
+    const shelfViewJs = fs.readFileSync(path.join(ROOT, 'src', 'shelf-view.js'), 'utf8');
+    const shelfCss = fs.readFileSync(path.join(ROOT, 'src', 'shelf.css'), 'utf8');
     const overlayJs = fs.readFileSync(path.join(ROOT, 'src', 'overlay.js'), 'utf8');
     const overlayCss = fs.readFileSync(path.join(ROOT, 'src', 'overlay.css'), 'utf8');
     const prevJs = fs.readFileSync(path.join(ROOT, 'src', 'clipboard-preview.js'), 'utf8');
@@ -317,8 +319,9 @@ async function main() {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
     assert.ok(!appJs.includes('data-recipe="clean-text"'));
-    assert.ok(appJs.includes('openPreview(id, { item: taskItem, shelfView: view })'), '任务匣详情直接传入 taskItem 绕过 300 条缓存限制');
-    assert.ok(appJs.includes('window.suira?.content?.get') && appJs.includes('data-preview-ocr='), 'OCR 子卡与旧条目详情均支持按需读取与统一整理视图');
+    assert.ok(appJs.includes('openPreview(itemId, { item: taskItem, shelfView: taskItemView(taskItem) })'), '任务匣详情直接传入 taskItem 绕过 300 条缓存限制');
+    assert.ok(appJs.includes('window.suira?.content?.get') && shelfViewJs.includes('data-preview-ocr='), 'OCR 子卡与旧条目详情均支持按需读取与统一整理视图');
+    assert.ok(!shelfCss.match(/\.shelf-inspector-body\s*\{[^}]*max-height:/), '检视区正文不得用 max-height 截断');
     assert.ok(mainJs.includes("setAlwaysOnTop(true, 'screen-saver', 1)") && mainJs.includes('applyOverlayBounds('));
     assert.ok(overlayJs.includes("state.drawing?.type === 'move'") && overlayJs.includes("setRootClass('is-annotating-drag', true)"));
     assert.ok(overlayCss.includes('#capture-root.is-annotating-drag .tool-dock'));

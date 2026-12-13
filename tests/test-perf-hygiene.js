@@ -9,7 +9,7 @@ const { findChrome, openPageSession } = require('../tools/cdp-browser');
 
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const css = Object.fromEntries(['quickpanel', 'overlay', 'clipboardbar', 'styles'].map(name => [
+const css = Object.fromEntries(['quickpanel', 'overlay', 'clipboardbar', 'styles', 'shelf'].map(name => [
   name, read(`src/${name}.css`).replace(/\/\*[\s\S]*?\*\//g, '')
 ]));
 
@@ -24,7 +24,8 @@ for (const pattern of [
 }
 for (const [source, selector] of [
   [css.clipboardbar, '\\.bar-card'],
-  [css.styles, '\\.shelf-card,\\s*\\.library-card'],
+  [css.styles, '\\.library-card'],
+  [css.shelf, '#page-shelf \\.shelf-row'],
   [css.styles, '\\.trail-row']
 ]) {
   const declarations = source.match(new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
