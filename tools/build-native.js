@@ -3,49 +3,16 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const native = path.join(root, 'native');
 const output = path.join(native, 'bin', 'win32-x64');
-const pkgVersion = require('../package.json').version || '0.0.0';
 const targets = {
-  input: { kind: 'dll', out: 'suira_input.dll', sources: ['input_events.cpp'], libs: ['user32.lib', 'kernel32.lib', 'dwmapi.lib'] },
-  capture: { kind: 'dll', out: 'suira_capture.dll', sources: ['dxgi_capture.cpp'], libs: ['d3d11.lib', 'dxgi.lib', 'dwmapi.lib', 'user32.lib', 'gdi32.lib'] },
-  stitch: { kind: 'dll', out: 'suira_stitch.dll', sources: ['simd_stitch.cpp'], libs: ['kernel32.lib'] },
-  winocr: { kind: 'dll', out: 'suira_winocr.dll', sources: ['winrt_ocr.cpp'], libs: ['windowsapp.lib', 'ole32.lib', 'runtimeobject.lib'] },
-  host: {
-    kind: 'exe',
-    out: 'suira-host.exe',
-    sources: [
-      'host_tray.cpp',
-      'host_ipc.cpp',
-      'host_backends.cpp',
-      'suira_host_main.cpp',
-      'native_store.cpp',
-      'image_clipboard.cpp',
-      'webview2_host.cpp',
-      'app_index_native.cpp',
-      'http_bridge.cpp',
-      'd2d_engine.cpp',
-      'overlay_surface.cpp',
-      'mini_surfaces.cpp',
-      'quickpanel_surface.cpp',
-      'clipboardbar_surface.cpp',
-      'host_workspace_ipc.cpp',
-      'host_license.cpp',
-      'host_updater.cpp',
-      'host_worker.cpp'
-    ],
-    defines: ['UNICODE', '_UNICODE', 'SUIRA_HOST_FULL', `SUIRA_HOST_VERSION=\\"${pkgVersion}\\"`],
-    libs: [
-      'user32.lib', 'shell32.lib', 'gdi32.lib', 'dwmapi.lib', 'advapi32.lib',
-      'ole32.lib', 'kernel32.lib', 'uuid.lib', 'winsqlite3.lib', 'bcrypt.lib',
-      'crypt32.lib', 'windowscodecs.lib', 'ws2_32.lib', 'shlwapi.lib',
-      'd3d11.lib', 'dxgi.lib', 'd2d1.lib', 'dcomp.lib', 'dwrite.lib', 'winhttp.lib'
-    ]
-  }
+  input: { out: 'suira_input.dll', sources: ['input_events.cpp'], libs: ['user32.lib', 'kernel32.lib', 'dwmapi.lib'] },
+  capture: { out: 'suira_capture.dll', sources: ['dxgi_capture.cpp'], libs: ['d3d11.lib', 'dxgi.lib', 'dwmapi.lib', 'user32.lib', 'gdi32.lib'] },
+  stitch: { out: 'suira_stitch.dll', sources: ['simd_stitch.cpp'], libs: ['kernel32.lib'] },
+  winocr: { out: 'suira_winocr.dll', sources: ['winrt_ocr.cpp'], libs: ['windowsapp.lib', 'ole32.lib', 'runtimeobject.lib'] }
 };
 
 function findOnPath(file, env) {
@@ -182,13 +149,11 @@ function compile(toolchain, target, spec, sources, artifact) {
   const temporary = fs.mkdtempSync(path.join(buildParent, 'suira-native-build-'));
   try {
     const built = path.join(temporary, path.basename(artifact));
-    const isExe = spec.kind === 'exe';
-    const defines = (spec.defines || []).map(def => `/D${def}`);
-    const args = ['/nologo', ...(isExe ? [] : ['/LD']), '/O2', '/std:c++20', '/EHsc', '/MT', '/DNDEBUG',
-      '/W4', '/utf-8', ...defines, `/I${path.join(native, 'include')}`,
-      ...(isExe ? [`/Fo${temporary}\\`] : [`/Fo${path.join(temporary, `${target}.obj`)}`]),
-      ...sources, '/link', ...(isExe ? [`/SUBSYSTEM:${spec.subsystem || 'WINDOWS'}`] : []), '/MACHINE:X64', '/INCREMENTAL:NO', `/OUT:${built}`,
-      ...(isExe ? [] : [`/IMPLIB:${path.join(temporary, `${target}.lib`)}`]), ...spec.libs];
+    const args = ['/nologo', '/LD', '/O2', '/std:c++20', '/EHsc', '/MT', '/DNDEBUG',
+      '/W4', '/utf-8', `/I${path.join(native, 'include')}`,
+      `/Fo${path.join(temporary, `${target}.obj`)}`,
+      ...sources, '/link', '/MACHINE:X64', '/INCREMENTAL:NO', `/OUT:${built}`,
+      `/IMPLIB:${path.join(temporary, `${target}.lib`)}`, ...spec.libs];
     const quote = arg => /\s/.test(arg) ? `"${arg}"` : arg;
     const response = path.join(temporary, 'compile.rsp');
     // UTF-16 keeps source, include and output paths intact in non-ASCII checkouts.
@@ -218,7 +183,7 @@ function main(args) {
   const selection = args.find(arg => arg.startsWith('--target='))?.slice(9) ?? 'all';
   if ((selection !== 'all' && !Object.hasOwn(targets, selection)) ||
       args.some(arg => arg !== '--force' && arg !== `--target=${selection}`)) {
-    throw new Error('Usage: node tools/build-native.js [--target=input|capture|stitch|winocr|host|all] [--force]');
+    throw new Error('Usage: node tools/build-native.js [--target=input|capture|stitch|winocr|all] [--force]');
   }
   if (process.platform !== 'win32') throw new Error('The native build requires Windows x64 MSVC.');
   const changed = Math.max(fs.statSync(__filename).mtimeMs, latestHeader(path.join(native, 'include')),
@@ -246,18 +211,6 @@ function main(args) {
     }
     fs.mkdirSync(output, { recursive: true });
     compile(toolchain, target, spec, sources, artifact);
-  }
-  if (selection === 'all' || selection === 'host') {
-    const loader = path.join(native, 'vendor', 'webview2', '1.0.4370.26', 'x64', 'WebView2Loader.dll');
-    if (!fs.statSync(loader, { throwIfNoEntry: false })?.isFile()) throw new Error('Pinned WebView2 Loader is missing.');
-    const loaderHash = createHash('sha256').update(fs.readFileSync(loader)).digest('hex');
-    if (loaderHash !== '37996d81f0f3a13e93549f74f722fce25d70b00e93e4a470c34b75d7231bfd1d') {
-      throw new Error('Pinned WebView2 Loader failed its SHA-256 check.');
-    }
-    fs.mkdirSync(output, { recursive: true });
-    const destination = path.join(output, 'WebView2Loader.dll');
-    fs.copyFileSync(loader, destination);
-    console.log('webview2-loader: staged ' + path.relative(root, destination));
   }
 }
 

@@ -114,7 +114,7 @@ test('activates, reports the seat limit, and unbinds using the native SQLite set
   assert.equal(license.getStatus(store).activated, false);
 });
 
-test('both surfaces use the same modal and only their IPC roles can manage licenses', () => {
+test('Electron surfaces use the same modal and only their IPC roles can manage licenses', () => {
   const panel = source('src/quickpanel.html');
   const main = source('src/index.html');
   const modal = html => html.match(/<div id="license-backdrop"[\s\S]+?\n  <\/div>/)?.[0];
@@ -128,16 +128,13 @@ test('both surfaces use the same modal and only their IPC roles can manage licen
   assert.match(source('src/license-modal.js'), /再次点击确认解绑本机/);
   assert.match(source('src/license-modal.js'), /license-trials-list/);
   assert.match(source('preload.js'), /verify: \(\) => ipcRenderer\.invoke\('license:status', \{ verify: true \}\)/);
-  assert.match(source('src/webview2-bridge.js'), /verify: \(\) => invoke\('license:status', \{ verify: true \}\)/);
   assert.match(source('main.js'), /options\?\.verify === true \? licenseService\.verify\(store\)/);
   const preload = source('preload.js');
   const host = source('main.js');
-  const native = source('native/src/host_ipc.cpp');
   const roles = source('lib/window-ipc.js');
   for (const channel of ['status', 'consume-trial', 'activate', 'deactivate', 'open-buy']) {
     assert.ok(preload.includes(`ipcRenderer.invoke('license:${channel}'`));
     assert.ok(host.includes(`windowIpc.handle('license:${channel}'`));
-    assert.ok(native.includes(`{"license:${channel}", mainRole | panelRole,`));
   }
   assert.ok(roles.includes("grant(['main', 'panel'], 'license:status license:activate license:deactivate license:open-buy license:consume-trial')"));
   assert.ok(host.includes('licenseService.extractProtocolKey(process.argv)') && host.includes('licenseService.extractProtocolKey(args)'));

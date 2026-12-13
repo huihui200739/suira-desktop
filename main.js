@@ -34,7 +34,6 @@ const {
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
-const { assertLegacyProfileWritable } = require('./lib/native-profile-handoff');
 const { createWindowBoundary, blockNavigation } = require('./lib/window-ipc');
 const licenseService = require('./lib/license-service');
 const { registerTaskIpc } = require('./lib/task-ipc');
@@ -655,8 +654,6 @@ function resolveDataRoot() {
   ];
   for (const candidate of candidates) {
     if (!candidate.dir) continue;
-    // Never touch a profile already handed to the native host, even for the temporary write probe.
-    assertLegacyProfileWritable(candidate.dir);
     if (isWritableDir(candidate.dir)) {
       dataRootNotice = candidate.label;
       return candidate.dir;
@@ -709,11 +706,6 @@ function getLicenseStore() {
   const profile = app.commandLine.getSwitchValue('user-data-dir') || path.join(app.getPath('appData'), 'suira-desktop');
   const activeProfile = app.getPath('userData');
   const workspaceProfile = userRoot();
-  // Keep the legacy Electron license store usable until an explicit handoff marker exists.
-  // The native handoff CLI itself requires these roots to be aligned before migration.
-  assertLegacyProfileWritable(activeProfile);
-  assertLegacyProfileWritable(workspaceProfile);
-  assertLegacyProfileWritable(profile);
   if (store?.dbPath === path.resolve(profile, 'suira.db')) return store;
   if (!licenseStore) {
     licenseStore = require('./lib/sqlite-store').openLicenseSettingsStore(profile);
@@ -6324,7 +6316,6 @@ function registerShortcuts() {
 }
 
 async function initialize() {
-  assertLegacyProfileWritable(app.getPath('userData'));
   const root = resolveDataRoot();
   if (!root) {
     // 一个可写目录都找不到：给出可操作的说明，而不是抛一段 stack
@@ -6336,7 +6327,6 @@ async function initialize() {
     ].join('\n'));
   }
   dataRoot = root;
-  assertLegacyProfileWritable(dataRoot);
   if (dataRootNotice) {
     console.warn(`[数据目录] 默认位置不可写，已回落到${dataRootNotice}：${dataRoot}`);
   }
