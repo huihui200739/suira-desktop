@@ -17,6 +17,8 @@ const requiredFiles = [
   'suira-host.exe', 'suira_input.dll', 'suira_capture.dll', 'suira_stitch.dll', 'suira_winocr.dll',
   'WebView2Loader.dll', 'assets/licenses/WebView2Loader.LICENSE.txt',
   'src/index.html', 'src/webview2-bridge.js', 'assets/icon.ico',
+  'src/popup-panel.html', 'src/popup-panel.js', 'src/popup-panel.css',
+  'src/popup-clipboard.html', 'src/popup-clipboard.js', 'src/popup-clipboard.css',
   'assets/fonts/MiSansVF.ttf', 'assets/fonts/MiSans-LICENSE.pdf'
 ];
 const forbidden = /(?:^|[\\/])(?:node_modules|electron|chromium|chrome|tesseract|node)(?:[._-]|[\\/]|$)|\.(?:asar|node|pdb|obj|lib|cs|csproj|sln)$/i;

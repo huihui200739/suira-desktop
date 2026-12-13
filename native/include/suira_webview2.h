@@ -27,6 +27,7 @@ struct WindowSpec {
     bool skipTaskbar = false;
     bool alwaysOnTop = false;
     bool visible = true;
+    bool popup = false;
     bool contextMenu = false;
     bool devTools = false;
     bool statusBar = false;
@@ -71,6 +72,8 @@ public:
     void startWindowResize(std::string_view id, std::string_view edge);
     bool isWindowMaximized(std::string_view id) const;
     bool resetWindowBounds(std::string_view id, int width, int height);
+    bool showPopup(std::string_view id, const RECT& bounds);
+    bool hidePopup(std::string_view id);
     bool closeWindow(std::string_view id);
     void destroyAll();
 

@@ -15,7 +15,12 @@ struct sqlite3;
 namespace suira {
 
 // Uses the same base64-encoded, CurrentUser DPAPI blob as the Node KeyVault.
+enum class WorkspaceKeyStatus { loaded, created, missing, invalid, legacyPending };
+bool loadExistingDpapiKey(const std::wstring& keyPath, std::uint8_t outKey[32]);
 bool loadOrCreateDpapiKey(const std::wstring& keyPath, std::uint8_t outKey[32]);
+// Native startup uses this one key path. Missing keys are only created for a new profile.
+WorkspaceKeyStatus selectWorkspaceKey(const std::filesystem::path& userDataDir,
+    std::uint8_t outKey[32], bool allowCreate);
 
 std::string encryptEnvelope(const std::uint8_t* key32, std::string_view plaintextUtf8,
     std::string_view aadUtf8 = {});
@@ -92,6 +97,9 @@ __declspec(dllexport) char* suira_store_get_settings(suira::NativeStore* store);
 __declspec(dllexport) char* suira_store_update_settings(suira::NativeStore* store, const char* patch);
 __declspec(dllexport) std::int64_t suira_store_count(suira::NativeStore* store);
 __declspec(dllexport) int suira_store_load_dpapi_key(const wchar_t* keyPath, std::uint8_t* outKey);
+// Returns the numeric WorkspaceKeyStatus value, or -1 when arguments are invalid.
+__declspec(dllexport) int suira_store_select_workspace_key(const wchar_t* userDataDir,
+    std::uint8_t* outKey, int allowCreate);
 __declspec(dllexport) char* suira_store_encrypt_envelope(const std::uint8_t* key32,
     const char* plaintext, std::size_t plaintextSize, const char* aad, std::size_t aadSize);
 __declspec(dllexport) char* suira_store_decrypt_envelope(const std::uint8_t* key32,

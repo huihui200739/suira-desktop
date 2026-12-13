@@ -1,11 +1,11 @@
 #include "suira_host.h"
 #include "suira_image_clipboard.h"
-#include "suira_clipboardbar.h"
 #include "suira_d2d.h"
+#include "suira_desktop_capture.h"
+#include "suira_input.h"
 #include "suira_license.h"
 #include "suira_mini_surfaces.h"
 #include "suira_overlay.h"
-#include "suira_quickpanel.h"
 #include "suira_services.h"
 #include "suira_store.h"
 #include "suira_webview2.h"
@@ -13,10 +13,17 @@
 
 #include <objbase.h>
 #include <shellapi.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <charconv>
+#include <cctype>
+#include <cstddef>
+#include <cstring>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <map>
 #include <optional>
@@ -164,6 +171,81 @@ std::string FindJsonStringProperty(std::string_view objJson, std::string_view ke
     return std::string(fallback);
 }
 
+std::optional<std::string_view> FindJsonValueProperty(std::string_view objJson, std::string_view key) {
+    std::size_t position = 0;
+    const auto skipWhitespace = [&] {
+        while (position < objJson.size() && std::isspace(static_cast<unsigned char>(objJson[position]))) ++position;
+    };
+    skipWhitespace();
+    if (position == objJson.size() || objJson[position++] != '{') return std::nullopt;
+
+    for (;;) {
+        skipWhitespace();
+        if (position == objJson.size() || objJson[position] == '}') return std::nullopt;
+        if (objJson[position] != '"') return std::nullopt;
+        const std::size_t keyStart = position++;
+        while (position < objJson.size()) {
+            if (objJson[position] == '\\' && position + 1 < objJson.size()) position += 2;
+            else if (objJson[position++] == '"') break;
+        }
+        const auto parsedKey = UnquoteJsonString(objJson.substr(keyStart, position - keyStart));
+        skipWhitespace();
+        if (position == objJson.size() || objJson[position++] != ':') return std::nullopt;
+        skipWhitespace();
+
+        const std::size_t valueStart = position;
+        if (position < objJson.size() && (objJson[position] == '{' || objJson[position] == '[')) {
+            int depth = 0;
+            bool inString = false;
+            do {
+                const char ch = objJson[position++];
+                if (inString) {
+                    if (ch == '\\' && position < objJson.size()) ++position;
+                    else if (ch == '"') inString = false;
+                } else if (ch == '"') {
+                    inString = true;
+                } else if (ch == '{' || ch == '[') {
+                    ++depth;
+                } else if (ch == '}' || ch == ']') {
+                    --depth;
+                }
+            } while (position < objJson.size() && depth > 0);
+        } else if (position < objJson.size() && objJson[position] == '"') {
+            ++position;
+            while (position < objJson.size()) {
+                if (objJson[position] == '\\' && position + 1 < objJson.size()) position += 2;
+                else if (objJson[position++] == '"') break;
+            }
+        } else {
+            while (position < objJson.size() && objJson[position] != ',' && objJson[position] != '}') ++position;
+        }
+
+        if (parsedKey && *parsedKey == key && valueStart < position) {
+            return objJson.substr(valueStart, position - valueStart);
+        }
+        skipWhitespace();
+        if (position == objJson.size() || objJson[position] == '}') return std::nullopt;
+        if (objJson[position++] != ',') return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string_view> FindJsonObjectProperty(std::string_view objJson, std::string_view key) {
+    const auto value = FindJsonValueProperty(objJson, key);
+    return value && value->starts_with("{") ? value : std::nullopt;
+}
+
+std::int64_t FindJsonIntegerProperty(std::string_view objJson, std::string_view key,
+                                     std::int64_t fallback) {
+    const auto raw = FindJsonValueProperty(objJson, key);
+    if (!raw) return fallback;
+    auto* endValue = raw->data() + raw->size();
+    while (endValue > raw->data() && std::isspace(static_cast<unsigned char>(endValue[-1]))) --endValue;
+    std::int64_t parsed = 0;
+    const auto [end, error] = std::from_chars(raw->data(), endValue, parsed);
+    return error == std::errc{} && end == endValue ? parsed : fallback;
+}
+
 int ParseIntArg(std::string_view raw, int fallback) {
     if (raw.empty()) return fallback;
     try {
@@ -268,10 +350,24 @@ public:
     }
 
     void ClipboardChanged(const ClipboardEntry& entry) override {
-        if (entry.text.empty()) return;
+        if (entry.text.empty() && entry.paths.empty()) return;
         try {
             EnsureOpen();
+            if (!entry.paths.empty()) {
+                std::string paths;
+                for (const auto& path : entry.paths) {
+                    if (path.empty()) continue;
+                    if (!paths.empty()) paths += '\n';
+                    paths += Utf8(path);
+                }
+                if (!paths.empty()) {
+                    store_.addTextItem("文件", paths, "files",
+                        R"({"type":"capture","acquisitionMethod":"clipboard","confidence":"certain"})");
+                    return;
+                }
+            }
             const std::string text = Utf8(entry.text);
+            if (text.empty()) return;
             const std::string title = text.substr(0, std::min<std::size_t>(text.size(), 48));
             store_.addTextItem(title, text, "text");
         } catch (...) {
@@ -283,14 +379,32 @@ private:
     void EnsureOpen() {
         if (opened_) return;
         const auto dbPath = (std::filesystem::path(userDataDir_) / L"suira.db").wstring();
-        const auto keyPath = (std::filesystem::path(userDataDir_) / L"suira-store.key").wstring();
+        const auto profilePath = std::filesystem::path(userDataDir_);
+        std::error_code pathError;
+        const bool databaseExists = std::filesystem::exists(dbPath, pathError);
+        if (pathError) throw std::runtime_error("Cannot inspect the Suira database path");
         std::array<std::uint8_t, 32> key{};
-        const bool haveKey = loadOrCreateDpapiKey(keyPath, key.data());
+        const auto keyStatus = selectWorkspaceKey(profilePath, key.data(), !databaseExists);
+        if (keyStatus == WorkspaceKeyStatus::legacyPending) {
+            throw std::runtime_error("Legacy Suira data has not been migrated");
+        }
+        if (keyStatus == WorkspaceKeyStatus::invalid) {
+            throw std::runtime_error("The Suira workspace key is invalid or cannot be unlocked");
+        }
+        const bool haveKey = keyStatus == WorkspaceKeyStatus::loaded || keyStatus == WorkspaceKeyStatus::created;
         try {
-            store_.open(dbPath, haveKey ? key.data() : nullptr, haveKey);
-        } catch (const std::invalid_argument&) {
-            // Existing library may have been initialized in plaintext mode.
-            store_.open(dbPath, haveKey ? key.data() : nullptr, false);
+            try {
+                store_.open(dbPath, haveKey ? key.data() : nullptr, haveKey);
+            } catch (const std::invalid_argument& error) {
+                // Existing library may have been initialized in plaintext mode.
+                if (std::string_view(error.what()) != "Encryption mode differs from the existing Suira library") {
+                    throw;
+                }
+                store_.open(dbPath, haveKey ? key.data() : nullptr, false);
+            }
+        } catch (...) {
+            SecureZeroMemory(key.data(), key.size());
+            throw;
         }
         SecureZeroMemory(key.data(), key.size());
         opened_ = true;
@@ -346,15 +460,6 @@ public:
     void Stop() noexcept override {
         overlayWindow_.reset();
         overlayEngine_.reset();
-        if (clipboardWindow_) {
-            clipboardWindow_->destroy();
-            clipboardWindow_.reset();
-        }
-        clipboardEngine_.reset();
-        if (quickPanel_) {
-            quickPanel_->destroy();
-            quickPanel_.reset();
-        }
         toast_.reset();
         island_.reset();
         pin_.reset();
@@ -363,6 +468,14 @@ public:
             webView_->destroyAll();
             webView_.reset();
         }
+        if (inputModule_) {
+            FreeLibrary(inputModule_);
+            inputModule_ = nullptr;
+            pasteToForeground_ = nullptr;
+        }
+        invocationTarget_.reset();
+        popupVisible_.clear();
+        popupShownPending_.clear();
         if (comOwned_) {
             CoUninitialize();
             comOwned_ = false;
@@ -379,21 +492,16 @@ public:
         case HostAction::OpenMarkdown:
             return OpenOrFocusWindow("markdown", L"随序 Markdown", L"/src/index.html?tool=markdown", false, true, false, WindowBackdrop::Mica, 1180, 760);
         case HostAction::Panel:
-            return ToggleNativeQuickPanel();
+            return TogglePopup("panel");
         case HostAction::Clipboard:
-            return ToggleNativeClipboardBar();
+            return TogglePopup("clipboard");
         case HostAction::Capture:
             return OpenNativeCaptureOverlay();
         case HostAction::Hide:
-            if (caller == IpcRole::Panel && quickPanel_) { quickPanel_->hide(); return RpcResult::Success("{\"ok\":true,\"native\":true}"); }
-            if (caller == IpcRole::Clipboard && clipboardWindow_ && clipboardWindow_->hwnd()) {
-                ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
-                return RpcResult::Success("{\"ok\":true,\"native\":true}");
-            }
+            if (caller == IpcRole::Panel || caller == IpcRole::Clipboard) return HidePopup(caller);
             return ControlWindow(WindowIdForRole(caller), HostAction::Hide);
         case HostAction::Close:
-            if (caller == IpcRole::Panel && quickPanel_) { quickPanel_->hide(); return RpcResult::Success("{\"ok\":true,\"native\":true}"); }
-            if (caller == IpcRole::Clipboard && clipboardWindow_) { clipboardWindow_->destroy(); return RpcResult::Success("{\"ok\":true,\"native\":true}"); }
+            if (caller == IpcRole::Panel || caller == IpcRole::Clipboard) return HidePopup(caller);
             return ControlWindow(WindowIdForRole(caller), HostAction::Close);
         case HostAction::Minimize:
             return ControlWindow(WindowIdForRole(caller), HostAction::Minimize);
@@ -506,6 +614,26 @@ public:
         return RpcResult::Success("null");
     }
 
+    RpcResult PopupSearch(std::string_view query, IpcRole caller) override {
+        return BuildPopupSearch(query, caller);
+    }
+
+    RpcResult PopupExecute(std::string_view kind, std::string_view id, IpcRole caller) override {
+        return ExecutePopupItem(kind, id, caller);
+    }
+
+    RpcResult HidePopup(IpcRole caller) override {
+        const auto id = WindowIdForRole(caller);
+        if (id != "panel" && id != "clipboard") {
+            return RpcResult::Error("IPC_FORBIDDEN", "This window cannot hide a popup");
+        }
+        if (!webView_ || !webView_->window(id)) return RpcResult::Success("{\"ok\":true}");
+        if (!webView_->hidePopup(id)) return RpcResult::Error("POPUP_HIDE_FAILED", "Unable to hide popup");
+        popupVisible_[std::string(id)] = false;
+        popupShownPending_[std::string(id)] = false;
+        return RpcResult::Success("{\"ok\":true}");
+    }
+
     bool WaitToolReady(std::string_view windowId, std::uint32_t timeoutMs) override {
         if (!webView_) return false;
         const auto deadline = GetTickCount64() + timeoutMs;
@@ -593,6 +721,47 @@ private:
         return copied;
     }
 
+    static bool CopyFileListToClipboard(const std::vector<std::wstring>& paths, HWND owner) {
+        if (paths.empty() || paths.size() > 128) return false;
+        constexpr std::size_t maxPathChars = 32767;
+        constexpr std::size_t maxListChars = 1'000'000;
+        std::size_t characterCount = 1;
+        for (const auto& path : paths) {
+            if (path.empty() || path.size() > maxPathChars || path.find_first_of(L"\r\n") != std::wstring::npos ||
+                path.find(L'\0') != std::wstring::npos ||
+                path.size() + 1 > maxListChars - characterCount) return false;
+            characterCount += path.size() + 1;
+        }
+        const std::size_t bytes = sizeof(DROPFILES) + characterCount * sizeof(wchar_t);
+        std::unique_ptr<void, decltype(&GlobalFree)> memory(GlobalAlloc(GMEM_MOVEABLE, bytes), GlobalFree);
+        if (!memory) return false;
+        auto* drop = static_cast<DROPFILES*>(GlobalLock(memory.get()));
+        if (!drop) return false;
+        drop->pFiles = sizeof(DROPFILES);
+        drop->pt = POINT{};
+        drop->fNC = FALSE;
+        drop->fWide = TRUE;
+        auto* output = reinterpret_cast<wchar_t*>(reinterpret_cast<std::byte*>(drop) + sizeof(DROPFILES));
+        for (const auto& path : paths) {
+            output = std::copy(path.begin(), path.end(), output);
+            *output++ = L'\0';
+        }
+        *output = L'\0';
+        GlobalUnlock(memory.get());
+
+        const HWND active = owner ? owner : GetActiveWindow();
+        const HWND temporaryOwner = active ? nullptr : CreateWindowExW(0, L"Static", L"", 0,
+            0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+        const HWND clipboardOwner = active ? active : temporaryOwner;
+        const std::unique_ptr<std::remove_pointer_t<HWND>, decltype(&DestroyWindow)> temporary(
+            temporaryOwner, DestroyWindow);
+        if (!clipboardOwner || !OpenClipboard(clipboardOwner)) return false;
+        const bool copied = EmptyClipboard() && SetClipboardData(CF_HDROP, memory.get()) != nullptr;
+        if (copied) memory.release();
+        CloseClipboard();
+        return copied;
+    }
+
     void EnsureMiniGraphics() {
         if (!miniGraphics_) miniGraphics_ = std::make_unique<suira::surfaces::MiniSurfaceGraphics>();
     }
@@ -613,198 +782,695 @@ private:
         }
     }
 
-    void ToggleNativeIsland() {
+    RpcResult ToggleNativeIsland() {
         try {
             EnsureMiniGraphics();
             if (!island_) island_ = std::make_unique<suira::surfaces::NativeIslandSurface>(*miniGraphics_);
             if (island_->hwnd() && IsWindowVisible(island_->hwnd())) island_->hide();
             else island_->show();
+            return RpcResult::Success(IsWindowVisible(island_->hwnd())
+                ? "{\"ok\":true,\"visible\":true}" : "{\"ok\":true,\"visible\":false}");
+        } catch (const std::exception& error) {
+            return RpcResult::Error("NATIVE_ISLAND_FAILED", error.what());
         } catch (...) {
-            OutputDebugStringW(L"Suira host: native island toggle failed\n");
+            return RpcResult::Error("NATIVE_ISLAND_FAILED", "Unable to toggle the island");
         }
     }
 
-    RpcResult ToggleNativeQuickPanel() {
-        const bool dark = IsSystemDarkTheme();
-        if (!quickPanel_) {
-            quickPanel_ = std::make_unique<suira::quickpanel::NativeQuickPanelWindow>();
-            auto& engine = quickPanel_->engine();
-            engine.onDismiss = [this] {
-                if (quickPanel_) quickPanel_->hide();
-            };
-            engine.onAction = [this](const std::string& actionId, const std::string&) {
-                if (quickPanel_) quickPanel_->hide();
-                if (actionId == "capture") Perform(HostAction::Capture, IpcRole::Host);
-                else if (actionId == "clipboard") Perform(HostAction::Clipboard, IpcRole::Host);
-                else if (actionId == "island") ToggleNativeIsland();
-                else if (actionId == "calendar") Perform(HostAction::OpenCalendar, IpcRole::Host);
-                else if (actionId == "markdown") Perform(HostAction::OpenMarkdown, IpcRole::Host);
-                else if (actionId == "note") LaunchTool("notes:open-latest");
-                else if (actionId == "voice") LaunchTool("voice:open");
-                else if (actionId == "translate") LaunchTool("text-tools:open", R"([{"mode":"translate","text":""}])");
-                else if (actionId == "edit-image") LaunchTool("image-editor:open", "[{}]");
-                else if (actionId == "recorder") LaunchTool("recorder:open");
-                else if (actionId == "stepshot") LaunchTool("stepshot:open");
-                else if (actionId == "lan") LaunchTool("lan:open");
-                else if (actionId == "shelf") LaunchTool("workspace:open");
-                else {
-                    ShowNativeToast(L"动作已触发", WidenUtf8(actionId), suira::surfaces::ToastType::info);
-                }
-            };
-            engine.onLaunchApp = [this](const suira::quickpanel::AppItem& app) {
-                if (quickPanel_) quickPanel_->hide();
-                const auto& target = app.path.empty() ? app.targetPath : app.path;
-                if (!target.empty()) ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-            };
+    RpcResult TogglePopup(std::string_view id) {
+        if (id != "panel" && id != "clipboard") {
+            return RpcResult::Error("IPC_INVALID_REQUEST", "Unknown popup id");
         }
-        quickPanel_->setTheme(dark ? suira::quickpanel::PanelTheme::Dark : suira::quickpanel::PanelTheme::Light);
-        if (quickPanel_->hwnd() && IsWindowVisible(quickPanel_->hwnd())) {
-            quickPanel_->hide();
-            return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":false}");
-        }
-        quickPanel_->engine().setApps(LoadQuickPanelApps());
-        if (!quickPanel_->hwnd()) {
-            constexpr UINT width = 940;
-            constexpr UINT height = 380;
-            const int screenW = GetSystemMetrics(SM_CXSCREEN);
-            const int screenH = GetSystemMetrics(SM_CYSCREEN);
-            const int x = std::max(0, (screenW - static_cast<int>(width)) / 2);
-            const int y = std::max(0, (screenH - static_cast<int>(height)) / 2);
-            if (FAILED(quickPanel_->create(x, y, width, height))) {
-                return RpcResult::Error("NATIVE_PANEL_FAILED", "无法创建原生动作面板");
+        EnsureHost();
+        const auto existing = webView_->window(id);
+        const std::string key(id);
+        if (existing) {
+            const bool requested = popupVisible_[key];
+            const bool visible = requested && (!existing->ready || IsWindowVisible(existing->hwnd));
+            if (visible) {
+                if (!webView_->hidePopup(id)) return RpcResult::Error("POPUP_HIDE_FAILED", "Unable to hide popup");
+                popupVisible_[key] = false;
+                popupShownPending_[key] = false;
+                return RpcResult::Success("{\"ok\":true,\"visible\":false}");
             }
         }
-        if (FAILED(quickPanel_->show())) {
-            return RpcResult::Error("NATIVE_PANEL_FAILED", "无法显示原生动作面板");
+
+        CaptureInvocationTarget();
+        const RECT bounds = PopupBounds(id);
+        if (!existing) {
+            WindowSpec spec;
+            spec.id = key;
+            spec.title = id == "panel" ? L"随序 · 动作面板" : L"随序 · 剪贴板";
+            spec.entryPath = id == "panel" ? L"/src/popup-panel.html" : L"/src/popup-clipboard.html";
+            spec.bounds = bounds;
+            spec.frameless = true;
+            spec.transparent = true;
+            spec.skipTaskbar = true;
+            spec.alwaysOnTop = true;
+            spec.visible = true;
+            spec.popup = true;
+            spec.iconPath = std::filesystem::path(config_.appRootDir) / L"assets/icon.ico";
+            const HRESULT opened = webView_->openWindow(spec);
+            if (FAILED(opened)) return RpcResult::Error("WEBVIEW2_OPEN_FAILED", "Unable to create popup");
         }
-        return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":true}");
+        popupVisible_[key] = true;
+        popupShownPending_[key] = true;
+        if (!webView_->showPopup(id, bounds)) {
+            popupVisible_[key] = false;
+            popupShownPending_[key] = false;
+            return RpcResult::Error("POPUP_SHOW_FAILED", "Unable to show popup");
+        }
+        AnnouncePopupShown(id);
+        return RpcResult::Success("{\"ok\":true,\"visible\":true}");
     }
 
-    std::vector<suira::quickpanel::AppItem> LoadQuickPanelApps() const {
-        std::vector<suira::quickpanel::AppItem> result;
-        if (!services_) return result;
-        const auto listed = services_->Request("apps:list", "[]");
-        if (!listed.errorCode.empty()) return result;
-        for (const auto item : SplitJsonArray(listed.json)) {
-            const auto name = WidenUtf8(FindJsonStringProperty(item, "name", ""));
-            const auto path = WidenUtf8(FindJsonStringProperty(item, "filePath", ""));
-            const auto target = WidenUtf8(FindJsonStringProperty(item, "targetPath", ""));
-            if (name.empty() || (path.empty() && target.empty())) continue;
-            result.push_back({name, path, target});
+    static RECT PopupBounds(std::string_view id) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        const HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO info{};
+        info.cbSize = sizeof(info);
+        RECT work{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+        if (monitor && GetMonitorInfoW(monitor, &info)) work = info.rcWork;
+
+        UINT dpi = 96;
+        const HMODULE shcore = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (shcore) {
+            using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+            const auto symbol = GetProcAddress(shcore, "GetDpiForMonitor");
+            const auto getDpi = symbol ? std::bit_cast<GetDpiForMonitorFn>(symbol) : nullptr;
+            UINT xDpi = 96, yDpi = 96;
+            if (getDpi && monitor && SUCCEEDED(getDpi(monitor, 0, &xDpi, &yDpi)) && xDpi) dpi = xDpi;
+            FreeLibrary(shcore);
         }
-        return result;
+
+        const int workLeft = static_cast<int>(work.left);
+        const int workTop = static_cast<int>(work.top);
+        const int workRight = static_cast<int>(work.right);
+        const int workBottom = static_cast<int>(work.bottom);
+        const int workWidth = (std::max)(1, workRight - workLeft);
+        const int workHeight = (std::max)(1, workBottom - workTop);
+        const int wantedWidth = MulDiv(940, static_cast<int>(dpi), 96);
+        const int wantedHeight = MulDiv(id == "panel" ? 380 : 340, static_cast<int>(dpi), 96);
+        const int width = (std::min)(wantedWidth, workWidth);
+        const int height = (std::min)(wantedHeight, workHeight);
+        const int left = workLeft + (workWidth - width) / 2;
+        const int top = id == "panel"
+            ? workTop + (workHeight - height) / 2
+            : workBottom - height - MulDiv(24, static_cast<int>(dpi), 96);
+        const int clampedTop = (std::clamp)(top, workTop, workBottom - height);
+        return RECT{left, clampedTop, left + width, clampedTop + height};
     }
 
-    RpcResult ToggleNativeClipboardBar() {
-        const bool dark = IsSystemDarkTheme();
-        if (!clipboardEngine_) {
-            clipboardEngine_ = std::make_unique<suira::clipboardbar::ClipboardBarEngine>();
-            clipboardEngine_->onDismiss = [this] {
-                if (clipboardWindow_ && clipboardWindow_->hwnd()) ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
-            };
-            clipboardEngine_->onPaste = [this](const suira::clipboardbar::ClipboardItem& item) {
-                bool copied = false;
-                if (item.kind == "image" && !item.filePath.empty()) {
-                    try {
-                        suira::clipboard::ImagePayload payload;
-                        copied = SUCCEEDED(suira::clipboard::PrepareImagePayloadFromFile(item.filePath, payload)) &&
-                            suira::clipboard::SetImageClipboard(payload,
-                                clipboardWindow_ ? clipboardWindow_->hwnd() : nullptr);
-                    } catch (...) {
-                        copied = false;
-                    }
-                } else if (!item.text.empty()) {
-                    copied = CopyTextToClipboard(item.text,
-                        clipboardWindow_ ? clipboardWindow_->hwnd() : nullptr);
-                }
-                if (clipboardWindow_ && clipboardWindow_->hwnd()) ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
-                if (copied) {
-                    ShowNativeToast(L"已复制到剪贴板", item.title.empty() ?
-                        (item.kind == "image" ? L"图片内容" : L"文本内容") : item.title);
-                } else {
-                    ShowNativeToast(L"复制失败", L"该内容无法读取或剪贴板暂时不可用",
-                        suira::surfaces::ToastType::error);
-                }
-            };
-            clipboardEngine_->onPinToggle = [this](const suira::clipboardbar::ClipboardItem& item) {
-                if (!store_) return;
-                store_->Request("content:toggle-pin", "[" + QuoteJson(item.id) + "]");
-                const auto refreshed = store_->Request("content:list", "[]");
-                if (refreshed.errorCode.empty() && clipboardEngine_) {
-                    clipboardEngine_->setItemsFromJson(refreshed.json);
-                    if (clipboardWindow_) clipboardWindow_->render();
-                }
-            };
-            clipboardEngine_->onDelete = [this](const suira::clipboardbar::ClipboardItem& item) {
-                if (!store_) return;
-                store_->Request("content:remove", "[" + QuoteJson(item.id) + "]");
-                const auto refreshed = store_->Request("content:list", "[]");
-                if (refreshed.errorCode.empty() && clipboardEngine_) {
-                    clipboardEngine_->setItemsFromJson(refreshed.json);
-                    if (clipboardWindow_) clipboardWindow_->render();
-                }
-            };
-            clipboardWindow_ = std::make_unique<suira::clipboardbar::NativeClipboardBarWindow>(*clipboardEngine_);
+    void AnnouncePopupShown(std::string_view id) {
+        if (!webView_) return;
+        const auto popup = webView_->window(id);
+        if (!popup || !popup->ready) {
+            popupShownPending_[std::string(id)] = true;
+            return;
         }
-        if (clipboardWindow_->hwnd() && IsWindowVisible(clipboardWindow_->hwnd())) {
-            ShowWindow(clipboardWindow_->hwnd(), SW_HIDE);
-            return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":false}");
+        const auto event = ReadyEvent("popup:shown", "null");
+        if (SUCCEEDED(webView_->postMessageJson(id, event))) popupShownPending_[std::string(id)] = false;
+        else popupShownPending_[std::string(id)] = true;
+    }
+
+    static std::string BoundedUtf8(std::string_view value, std::size_t maxBytes) {
+        if (value.size() <= maxBytes) return std::string(value);
+        std::size_t end = maxBytes;
+        while (end && (static_cast<unsigned char>(value[end]) & 0xc0) == 0x80) --end;
+        return std::string(value.substr(0, end));
+    }
+
+    RpcResult BuildPopupSearch(std::string_view query, IpcRole caller) {
+        if (caller != IpcRole::Panel && caller != IpcRole::Clipboard) {
+            return RpcResult::Error("IPC_FORBIDDEN", "This window cannot search popups");
         }
+        if (query.size() > 256 || (!query.empty() && WidenUtf8(query).empty())) {
+            return RpcResult::Error("IPC_INVALID_REQUEST", "Invalid popup query");
+        }
+        if (!store_ || !services_) return RpcResult::Error("BACKEND_UNAVAILABLE", "Popup search is unavailable");
+        const std::wstring needle = LowerInvariant(WidenUtf8(query));
+        std::string result = "[";
+        std::size_t count = 0;
+        auto append = [&](std::string_view id, std::string_view kind, std::string_view title,
+                          std::string_view detail, std::string_view thumbnail = {}) {
+            if (count >= 100 || id.empty() || title.empty()) return;
+            if (!needle.empty()) {
+                const auto combined = LowerInvariant(WidenUtf8(std::string(title) + " " + std::string(detail)));
+                if (combined.find(needle) == std::wstring::npos) return;
+            }
+            if (count++) result += ',';
+            result += "{\"id\":" + QuoteJson(id) + ",\"kind\":" + QuoteJson(kind) +
+                ",\"title\":" + QuoteJson(BoundedUtf8(title, 240)) +
+                ",\"detail\":" + QuoteJson(BoundedUtf8(detail, 360));
+            if (!thumbnail.empty() && thumbnail.size() <= 160000 &&
+                thumbnail.starts_with("data:image/")) {
+                result += ",\"thumbnail\":" + QuoteJson(thumbnail);
+            }
+            result += '}';
+        };
+
+        if (caller == IpcRole::Panel) {
+            const auto actions = services_->DispatchWorkspace("panel:actions", "[]", caller);
+            if (!actions.errorCode.empty()) return actions;
+            for (const auto raw : SplitJsonArray(actions.json)) {
+                append(FindJsonStringProperty(raw, "id", ""), "action",
+                    FindJsonStringProperty(raw, "label", ""), FindJsonStringProperty(raw, "hint", ""));
+            }
+
+            const auto apps = services_->Request(query.empty() ? "apps:list" : "apps:search",
+                query.empty() ? "[]" : "[" + QuoteJson(query) + "]");
+            if (!apps.errorCode.empty()) return apps;
+            for (const auto raw : SplitJsonArray(apps.json)) {
+                append(FindJsonStringProperty(raw, "filePath", ""), "app",
+                    FindJsonStringProperty(raw, "name", ""), FindJsonStringProperty(raw, "targetPath", ""));
+            }
+
+            const auto snippets = services_->DispatchWorkspace("snippets:list", "[]", caller);
+            if (!snippets.errorCode.empty()) return snippets;
+            for (const auto raw : SplitJsonArray(snippets.json)) {
+                const auto trigger = FindJsonStringProperty(raw, "trigger", "");
+                append(FindJsonStringProperty(raw, "id", ""), "snippet",
+                    FindJsonStringProperty(raw, "title", trigger), trigger);
+            }
+        }
+
+        const std::string itemsArgs = "[\"\"," + QuoteJson(query) + "," +
+            (query.empty() ? "40" : "80") + "]";
+        const auto items = store_->Request("content:list", itemsArgs);
+        if (!items.errorCode.empty()) return items;
+        for (const auto raw : SplitJsonArray(items.json)) {
+            const auto itemKind = FindJsonStringProperty(raw, "kind", "");
+            const std::string_view kind = itemKind == "image" ? "image" :
+                itemKind == "files" ? "file" :
+                itemKind == "text" || itemKind == "link" ? "text" : "";
+            if (kind.empty()) continue;
+            append(FindJsonStringProperty(raw, "id", ""), kind,
+                FindJsonStringProperty(raw, "title", ""),
+                FindJsonStringProperty(raw, "text", ""),
+                FindJsonStringProperty(raw, "thumbnail", ""));
+        }
+        result += ']';
+        return RpcResult::Success(std::move(result));
+    }
+
+    static bool PropertyTrue(std::string_view object, std::string_view name) {
+        const auto key = QuoteJson(name);
+        auto position = object.find(key);
+        if (position == std::string_view::npos) return false;
+        position += key.size();
+        while (position < object.size() && std::isspace(static_cast<unsigned char>(object[position]))) ++position;
+        if (position == object.size() || object[position++] != ':') return false;
+        while (position < object.size() && std::isspace(static_cast<unsigned char>(object[position]))) ++position;
+        return object.substr(position).starts_with("true");
+    }
+
+    RpcResult StructuredFailure(const RpcResult& value, std::string_view fallbackCode,
+                                std::string_view fallbackMessage) const {
+        if (!value.errorCode.empty()) return value;
+        if (PropertyTrue(value.json, "ok")) return value;
+        auto message = FindJsonStringProperty(value.json, "error", fallbackMessage);
+        if (message.empty()) message = std::string(fallbackMessage);
+        return RpcResult::Error(fallbackCode, message);
+    }
+
+    bool ActionExists(std::string_view id, IpcRole caller) const {
+        if (!services_) return false;
+        const auto listed = services_->DispatchWorkspace("panel:actions", "[]", caller);
+        if (!listed.errorCode.empty()) return false;
+        for (const auto raw : SplitJsonArray(listed.json)) {
+            if (FindJsonStringProperty(raw, "id", "") == id) return true;
+        }
+        return false;
+    }
+
+    bool AppIsAllowlisted(std::string_view path, IpcRole caller) const {
+        if (!services_ || path.empty()) return false;
+        const auto listed = services_->DispatchWorkspace("apps:list", "[]", caller);
+        if (!listed.errorCode.empty()) return false;
+        for (const auto raw : SplitJsonArray(listed.json)) {
+            if (FindJsonStringProperty(raw, "filePath", "") == path) return true;
+        }
+        return false;
+    }
+
+    RpcResult ConsumePopupTrial(std::string_view feature) {
+        if (!store_) return RpcResult::Error("STORE_UNAVAILABLE", "License storage is unavailable");
+        const auto gate = HandleLicenseConsumeTrial(*store_, feature);
+        if (!gate.errorCode.empty()) return gate;
+        if (!PropertyTrue(gate.json, "allowed")) {
+            return RpcResult::Error("PRO_TRIAL_EXHAUSTED",
+                FindJsonStringProperty(gate.json, "message", "Pro trial uses are exhausted"));
+        }
+        if (PropertyTrue(gate.json, "trial")) {
+            LicenseUpdated(HandleLicenseStatus(*store_).json);
+        }
+        return RpcResult::Success("{\"ok\":true}");
+    }
+
+    RpcResult OpenPopupTool(std::string_view channel, std::string_view args,
+                            std::string_view trialFeature = {}) {
+        if (!trialFeature.empty()) {
+            const auto gate = ConsumePopupTrial(trialFeature);
+            if (!gate.errorCode.empty()) return gate;
+        }
+        return OpenTool(channel, args, IpcRole::Panel);
+    }
+
+    static RpcResult ShowDesktop() {
+        constexpr SHORT down = static_cast<SHORT>(0x8000);
+        if ((GetAsyncKeyState(VK_LWIN) & down) || (GetAsyncKeyState(VK_RWIN) & down) ||
+            (GetAsyncKeyState('D') & down)) {
+            return RpcResult::Error("DESKTOP_ACTION_FAILED", "Release the Windows and D keys before showing the desktop");
+        }
+        INPUT inputs[4]{};
+        inputs[0].type = INPUT_KEYBOARD;
+        inputs[0].ki.wVk = VK_LWIN;
+        inputs[1].type = INPUT_KEYBOARD;
+        inputs[1].ki.wVk = 'D';
+        inputs[2].type = INPUT_KEYBOARD;
+        inputs[2].ki.wVk = 'D';
+        inputs[2].ki.dwFlags = KEYEVENTF_KEYUP;
+        inputs[3].type = INPUT_KEYBOARD;
+        inputs[3].ki.wVk = VK_LWIN;
+        inputs[3].ki.dwFlags = KEYEVENTF_KEYUP;
+        if (SendInput(static_cast<UINT>(std::size(inputs)), inputs, sizeof(INPUT)) != std::size(inputs)) {
+            INPUT releases[2]{};
+            releases[0].type = INPUT_KEYBOARD;
+            releases[0].ki.wVk = 'D';
+            releases[0].ki.dwFlags = KEYEVENTF_KEYUP;
+            releases[1].type = INPUT_KEYBOARD;
+            releases[1].ki.wVk = VK_LWIN;
+            releases[1].ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(static_cast<UINT>(std::size(releases)), releases, sizeof(INPUT));
+            return RpcResult::Error("DESKTOP_ACTION_FAILED", "Windows could not show the desktop");
+        }
+        return RpcResult::Success("{\"ok\":true}");
+    }
+
+    RpcResult OpenMainPage(std::string_view page) {
+        const auto event = ReadyEvent("app:navigate", QuoteJson(page));
+        readyEvents_["main"] = event;
+        const auto opened = Perform(HostAction::Show, IpcRole::Host);
+        if (!opened.errorCode.empty()) {
+            readyEvents_.erase("main");
+            return opened;
+        }
+        const auto main = webView_ ? webView_->window("main") : std::nullopt;
+        if (main && main->ready) {
+            readyEvents_.erase("main");
+            if (FAILED(webView_->postMessageJson("main", event))) {
+                return RpcResult::Error("WEBVIEW2_POST_FAILED", "Unable to navigate the main window");
+            }
+        }
+        return RpcResult::Success("{\"ok\":true}");
+    }
+
+    RpcResult PinLatestImage() {
+        if (!store_) return RpcResult::Error("STORE_UNAVAILABLE", "Image storage is unavailable");
+        const auto listed = store_->Request("content:list", "[\"image\",\"\",500]");
+        if (!listed.errorCode.empty()) return listed;
+
+        const auto entries = SplitJsonArray(listed.json);
+        std::string_view latest;
+        std::int64_t latestUpdatedAt = (std::numeric_limits<std::int64_t>::min)();
+        for (const auto entry : entries) {
+            if (FindJsonStringProperty(entry, "kind", "") != "image") continue;
+            const auto updatedAt = FindJsonIntegerProperty(entry, "updatedAt", 0);
+            if (latest.empty() || updatedAt > latestUpdatedAt) {
+                latest = entry;
+                latestUpdatedAt = updatedAt;
+            }
+        }
+        if (latest.empty()) return RpcResult::Error("PIN_NO_IMAGE", "No saved image is available to pin");
+
+        const auto itemId = FindJsonStringProperty(latest, "id", "");
+        const auto imagePath = WidenUtf8(FindJsonStringProperty(latest, "filePath", ""));
+        if (itemId.empty() || imagePath.empty() || !IsManagedImagePath(imagePath)) {
+            return RpcResult::Error("PIN_IMAGE_UNAVAILABLE", "The latest saved image is unavailable");
+        }
+
+        try {
+            suira::clipboard::ImagePayload payload;
+            if (FAILED(suira::clipboard::PrepareImagePayloadFromFile(imagePath, payload)) ||
+                !payload.width || !payload.height || payload.dibV5.size() <= sizeof(BITMAPV5HEADER)) {
+                return RpcResult::Error("PIN_IMAGE_DECODE_FAILED", "Unable to decode the latest saved image");
+            }
+            const auto pixelBytes = static_cast<std::uint64_t>(payload.width) * payload.height * 4;
+            if (pixelBytes > (std::numeric_limits<std::size_t>::max)() - sizeof(BITMAPV5HEADER) ||
+                payload.dibV5.size() != sizeof(BITMAPV5HEADER) + static_cast<std::size_t>(pixelBytes)) {
+                return RpcResult::Error("PIN_IMAGE_DECODE_FAILED", "The latest saved image has invalid pixel data");
+            }
+
+            suira::surfaces::BgraImage image;
+            image.width = static_cast<int>(payload.width);
+            image.height = static_cast<int>(payload.height);
+            image.pixels.resize(static_cast<std::size_t>(pixelBytes));
+            std::memcpy(image.pixels.data(), payload.dibV5.data() + sizeof(BITMAPV5HEADER), image.pixels.size());
+
+            EnsureMiniGraphics();
+            if (!pin_) pin_ = std::make_unique<suira::surfaces::NativePinWindow>(*miniGraphics_);
+            pin_->setPassthrough(false);
+            pin_->setCollapsed(false);
+            pin_->setImage(std::move(image));
+
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            const HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+            MONITORINFO info{};
+            info.cbSize = sizeof(info);
+            RECT work{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+            if (monitor && GetMonitorInfoW(monitor, &info)) work = info.rcWork;
+            const int width = static_cast<int>((std::clamp)(
+                static_cast<double>(payload.width) * pin_->zoom(), 1.0, 16384.0));
+            const int height = static_cast<int>((std::clamp)(
+                static_cast<double>(payload.height) * pin_->zoom(), 1.0, 16384.0));
+            const int left = (std::clamp<int>)(static_cast<int>(cursor.x) + 16, static_cast<int>(work.left),
+                (std::max)(static_cast<int>(work.left), static_cast<int>(work.right) - width));
+            const int top = (std::clamp<int>)(static_cast<int>(cursor.y) + 16, static_cast<int>(work.top),
+                (std::max)(static_cast<int>(work.top), static_cast<int>(work.bottom) - height));
+            pin_->show(left, top);
+        } catch (const std::exception& error) {
+            return RpcResult::Error("PIN_FAILED", error.what());
+        } catch (...) {
+            return RpcResult::Error("PIN_FAILED", "Unable to pin the latest saved image");
+        }
+        return RpcResult::Success("{\"ok\":true,\"pinned\":true,\"itemId\":" + QuoteJson(itemId) + "}");
+    }
+
+    RpcResult ExecutePopupAction(std::string_view id, IpcRole caller) {
+        if (!ActionExists(id, caller)) return RpcResult::Error("IPC_FORBIDDEN", "Unknown panel action");
+        if (id == "capture" || id == "annotate") return OpenNativeCaptureOverlay();
+        if (id == "capture-translate") {
+            const auto gate = ConsumePopupTrial("translate-voice");
+            if (!gate.errorCode.empty()) return gate;
+            return OpenNativeCaptureOverlay(true);
+        }
+        if (id == "pin") return PinLatestImage();
+        if (id == "long-capture") {
+            return RpcResult::Error("POPUP_ACTION_UNAVAILABLE",
+                "Native long capture is unavailable because no capture-session backend is connected");
+        }
+        if (id == "shelf") return OpenMainPage("shelf");
+        if (id == "clipboard") return TogglePopup("clipboard");
+        if (id == "island") return ToggleNativeIsland();
+        if (id == "calendar") return Perform(HostAction::OpenCalendar, IpcRole::Host);
+        if (id == "markdown") return Perform(HostAction::OpenMarkdown, IpcRole::Host);
+        if (id == "note") return OpenPopupTool("notes:open-latest", "[]");
+        if (id == "voice") return OpenPopupTool("voice:open", "[]");
+        if (id == "translate") {
+            return OpenPopupTool("text-tools:open", "[{\"mode\":\"translate\",\"text\":\"\"}]", "translate-voice");
+        }
+        if (id == "edit-image") return OpenPopupTool("image-editor:open", "[{}]");
+        if (id == "recorder") return OpenPopupTool("recorder:open", "[]");
+        if (id == "stepshot") return OpenPopupTool("stepshot:open", "[]");
+        if (id == "lan-share") return OpenPopupTool("lan:open", "[]");
+        if (id == "desktop") return ShowDesktop();
+        if (id == "ocr") {
+            const auto images = store_->Request("content:list", "[\"image\",\"\",1]");
+            if (!images.errorCode.empty()) return images;
+            const auto entries = SplitJsonArray(images.json);
+            if (entries.empty()) return RpcResult::Error("OCR_NO_IMAGE", "No saved image is available for OCR");
+            const auto itemId = FindJsonStringProperty(entries.front(), "id", "");
+            if (itemId.empty()) return RpcResult::Error("OCR_NO_IMAGE", "No saved image is available for OCR");
+            return StructuredFailure(services_->DispatchWorkspace(
+                "ocr:recognize-item", QuoteJson(itemId), IpcRole::Host),
+                "OCR_FAILED", "Unable to recognize the saved image");
+        }
+        if (id == "text-clean") {
+            const auto recent = store_->Request("content:list", "[\"text\",\"\",1]");
+            if (!recent.errorCode.empty()) return recent;
+            const auto entries = SplitJsonArray(recent.json);
+            if (entries.empty()) return RpcResult::Error("TEXT_CLEAN_NO_TEXT", "No saved text is available to clean");
+            const auto text = FindJsonStringProperty(entries.front(), "text", "");
+            if (text.empty()) return RpcResult::Error("TEXT_CLEAN_NO_TEXT", "No saved text is available to clean");
+            const auto args = "[{\"mode\":\"convert\",\"operation\":\"compact\",\"text\":" + QuoteJson(text) + "}]";
+            return OpenPopupTool("text-tools:open", args);
+        }
+        if (id == "lock") {
+            return LockWorkStation() ? RpcResult::Success("{\"ok\":true}") :
+                RpcResult::Error("LOCK_FAILED", "Windows could not lock the session");
+        }
+        return RpcResult::Error("POPUP_ACTION_UNAVAILABLE", "This panel action is not connected to a native operation");
+    }
+
+    RpcResult PopupTargetReady() {
+        if (!invocationTarget_) return RpcResult::Error("PASTE_TARGET_UNAVAILABLE", "No previous foreground window is available");
+        if (!IsInvocationTargetCurrent(*invocationTarget_)) {
+            invocationTarget_.reset();
+            return RpcResult::Error("PASTE_TARGET_CHANGED", "The previous foreground window is no longer available");
+        }
+        if (!EnsurePasteBridge()) return RpcResult::Error("BACKEND_UNAVAILABLE", "Native paste support is unavailable");
+        return RpcResult::Success("{\"ok\":true}");
+    }
+
+    struct PopupTarget {
+        std::uint64_t hwnd = 0;
+        std::uint32_t pid = 0;
+        std::int64_t processStartedAt = 0;
+    };
+
+    using PasteFunction = int (*)(std::uint64_t, std::uint32_t, std::int64_t, std::uint32_t, std::uint64_t);
+
+    static std::int64_t ProcessStartedAt(HANDLE process) {
+        FILETIME created{}, exited{}, kernel{}, user{};
+        if (!GetProcessTimes(process, &created, &exited, &kernel, &user)) return 0;
+        ULARGE_INTEGER ticks{};
+        ticks.LowPart = created.dwLowDateTime;
+        ticks.HighPart = created.dwHighDateTime;
+        constexpr std::int64_t epochOffsetMs = 11644473600000LL;
+        return static_cast<std::int64_t>(ticks.QuadPart / 10000ULL) - epochOffsetMs;
+    }
+
+    void CaptureInvocationTarget() {
+        const HWND foreground = GetForegroundWindow();
+        DWORD pid = 0;
+        if (!foreground || !GetWindowThreadProcessId(foreground, &pid) || pid == GetCurrentProcessId()) return;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!process) {
+            invocationTarget_.reset();
+            return;
+        }
+        const auto started = ProcessStartedAt(process);
+        CloseHandle(process);
+        if (started <= 0) {
+            invocationTarget_.reset();
+            return;
+        }
+        invocationTarget_ = PopupTarget{reinterpret_cast<std::uint64_t>(foreground), pid, started};
+    }
+
+    static bool IsInvocationTargetCurrent(const PopupTarget& target) {
+        const HWND hwnd = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(target.hwnd));
+        DWORD pid = 0;
+        if (!IsWindow(hwnd) || !GetWindowThreadProcessId(hwnd, &pid) || pid != target.pid) return false;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!process) return false;
+        const auto started = ProcessStartedAt(process);
+        CloseHandle(process);
+        return started > 0 && started == target.processStartedAt;
+    }
+
+    bool EnsurePasteBridge() {
+        if (pasteToForeground_) return true;
+        if (!inputModule_) {
+            const auto adjacent = std::filesystem::path(config_.executableDir) / L"suira_input.dll";
+            inputModule_ = LoadLibraryExW(adjacent.c_str(), nullptr,
+                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+            if (!inputModule_) {
+                const auto packaged = std::filesystem::path(config_.appRootDir) /
+                    L"native/bin/win32-x64/suira_input.dll";
+                inputModule_ = LoadLibraryExW(packaged.c_str(), nullptr,
+                    LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+            }
+        }
+        if (!inputModule_) return false;
+        const auto symbol = GetProcAddress(inputModule_, "suira_fg_paste");
+        if (!symbol) return false;
+        pasteToForeground_ = std::bit_cast<PasteFunction>(symbol);
+        return pasteToForeground_ != nullptr;
+    }
+
+    RpcResult PasteToInvocationTarget() {
+        const auto ready = PopupTargetReady();
+        if (!ready.errorCode.empty()) return ready;
+        const auto& target = *invocationTarget_;
+        const int status = pasteToForeground_(target.hwnd, target.pid, target.processStartedAt,
+            GetCurrentProcessId(), 0);
+        if (status != SUIRA_FG_OK) {
+            return RpcResult::Error("PASTE_FAILED", "Paste to the previous window failed (" +
+                std::to_string(status) + ")");
+        }
+        return RpcResult::Success("{\"ok\":true}");
+    }
+
+    bool IsManagedImagePath(const std::wstring& candidate) const {
+        std::error_code error;
+        const auto resolved = std::filesystem::canonical(candidate, error);
+        if (error || !std::filesystem::is_regular_file(resolved, error) || error) return false;
+        std::vector<std::filesystem::path> roots = {
+            std::filesystem::path(config_.userDataDir) / L"images"
+        };
         if (store_) {
-            const auto listed = store_->Request("content:list", "[]");
-            if (listed.errorCode.empty()) clipboardEngine_->setItemsFromJson(listed.json);
-        }
-        if (!clipboardWindow_->hwnd()) {
-            const int screenW = GetSystemMetrics(SM_CXSCREEN);
-            const int screenH = GetSystemMetrics(SM_CYSCREEN);
-            const int width = std::min(1120, std::max(640, screenW - 80));
-            const int height = 280;
-            const int left = std::max(0, (screenW - width) / 2);
-            const int top = std::max(0, screenH - height - 56);
-            const RECT bounds{left, top, left + width, top + height};
-            const auto theme = dark ? suira::clipboardbar::Theme::Dark : suira::clipboardbar::Theme::Light;
-            if (FAILED(clipboardWindow_->create(bounds, theme, true))) {
-                return RpcResult::Error("NATIVE_CLIPBOARD_FAILED", "无法创建原生剪贴板栏");
+            const auto settings = store_->Request("settings:get", "[]");
+            if (settings.errorCode.empty()) {
+                const auto custom = WidenUtf8(FindJsonStringProperty(settings.json, "imageStorageDir", ""));
+                if (!custom.empty()) roots.emplace_back(custom);
             }
-        } else {
-            ShowWindow(clipboardWindow_->hwnd(), SW_SHOW);
-            SetForegroundWindow(clipboardWindow_->hwnd());
-            clipboardWindow_->render();
         }
-        return RpcResult::Success("{\"ok\":true,\"native\":true,\"visible\":true}");
+        for (auto root : roots) {
+            error.clear();
+            root = std::filesystem::canonical(root, error);
+            if (error) continue;
+            auto rootPart = root.begin();
+            auto filePart = resolved.begin();
+            for (; rootPart != root.end() && filePart != resolved.end(); ++rootPart, ++filePart) {
+                if (CompareStringOrdinal(rootPart->c_str(), -1, filePart->c_str(), -1, TRUE) != CSTR_EQUAL) break;
+            }
+            if (rootPart == root.end()) return true;
+        }
+        return false;
     }
 
-    RpcResult OpenNativeCaptureOverlay() {
-        const int screenW = GetSystemMetrics(SM_CXSCREEN);
-        const int screenH = GetSystemMetrics(SM_CYSCREEN);
-        if (screenW <= 0 || screenH <= 0) return RpcResult::Error("CAPTURE_FAILED", "无法获取屏幕尺寸");
-        std::vector<std::uint8_t> bgra(static_cast<std::size_t>(screenW) * static_cast<std::size_t>(screenH) * 4, 0xFF);
-        if (const HDC screenDc = GetDC(nullptr)) {
-            if (const HDC memDc = CreateCompatibleDC(screenDc)) {
-                BITMAPINFO bmi{};
-                bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-                bmi.bmiHeader.biWidth = screenW;
-                bmi.bmiHeader.biHeight = -screenH;
-                bmi.bmiHeader.biPlanes = 1;
-                bmi.bmiHeader.biBitCount = 32;
-                bmi.bmiHeader.biCompression = BI_RGB;
-                void* bits = nullptr;
-                if (const HBITMAP dib = CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0)) {
-                    const HGDIOBJ prev = SelectObject(memDc, dib);
-                    BitBlt(memDc, 0, 0, screenW, screenH, screenDc, 0, 0, SRCCOPY | CAPTUREBLT);
-                    std::copy_n(static_cast<const std::uint8_t*>(bits), bgra.size(), bgra.data());
-                    SelectObject(memDc, prev);
-                    DeleteObject(dib);
+    static bool IsLocalDrivePath(std::wstring_view path) {
+        const bool driveLetter = path.size() >= 3 &&
+            ((path[0] >= L'A' && path[0] <= L'Z') || (path[0] >= L'a' && path[0] <= L'z'));
+        return driveLetter && path[1] == L':' && (path[2] == L'\\' || path[2] == L'/');
+    }
+
+    static std::optional<std::vector<std::wstring>> ResolveStoredFilePaths(std::string_view serializedPaths) {
+        const auto source = WidenUtf8(serializedPaths);
+        if (source.empty()) return std::nullopt;
+        std::vector<std::wstring> paths;
+        std::size_t start = 0;
+        while (start < source.size()) {
+            auto end = source.find(L'\n', start);
+            if (end == std::wstring::npos) end = source.size();
+            auto path = source.substr(start, end - start);
+            if (!path.empty() && path.back() == L'\r') path.pop_back();
+            if (!path.empty()) {
+                if (path.size() > 32767 || path.find(L'\0') != std::wstring::npos || !IsLocalDrivePath(path)) {
+                    return std::nullopt;
                 }
-                DeleteDC(memDc);
+                std::error_code error;
+                const auto resolved = std::filesystem::canonical(path, error);
+                if (error) return std::nullopt;
+                auto resolvedPath = resolved.native();
+                if (resolvedPath.starts_with(L"\\\\?\\")) resolvedPath.erase(0, 4);
+                if (!IsLocalDrivePath(resolvedPath)) return std::nullopt;
+                const auto attributes = GetFileAttributesW(resolvedPath.c_str());
+                if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DEVICE)) return std::nullopt;
+                const bool isFile = std::filesystem::is_regular_file(resolvedPath, error);
+                if (error) return std::nullopt;
+                const bool isDirectory = std::filesystem::is_directory(resolvedPath, error);
+                if (error || (!isFile && !isDirectory)) return std::nullopt;
+                paths.push_back(std::move(resolvedPath));
+                if (paths.size() > 128) return std::nullopt;
             }
-            ReleaseDC(nullptr, screenDc);
+            start = end + 1;
         }
+        return paths.empty() ? std::nullopt : std::optional<std::vector<std::wstring>>(std::move(paths));
+    }
+
+    RpcResult ExecutePopupRecord(std::string_view kind, std::string_view id, IpcRole caller) {
+        if (kind == "snippet") {
+            if (caller != IpcRole::Panel) return RpcResult::Error("IPC_FORBIDDEN", "Clipboard popup cannot execute snippets");
+            const auto snippets = services_->DispatchWorkspace("snippets:list", "[]", caller);
+            if (!snippets.errorCode.empty()) return snippets;
+            bool exists = false;
+            for (const auto raw : SplitJsonArray(snippets.json)) {
+                if (FindJsonStringProperty(raw, "id", "") == id) { exists = true; break; }
+            }
+            if (!exists) return RpcResult::Error("IPC_FORBIDDEN", "Unknown snippet id");
+            const auto ready = PopupTargetReady();
+            if (!ready.errorCode.empty()) return ready;
+            const auto expanded = services_->DispatchWorkspace("snippets:expand", QuoteJson(id), caller);
+            if (!expanded.errorCode.empty()) return expanded;
+            if (!PropertyTrue(expanded.json, "ok")) return StructuredFailure(expanded, "SNIPPET_EXPAND_FAILED", "Unable to expand snippet");
+            return PasteToInvocationTarget();
+        }
+
+        if (kind != "text" && kind != "image" && kind != "file") {
+            return RpcResult::Error("IPC_INVALID_REQUEST", "Unsupported popup item kind");
+        }
+        const auto item = store_->Request("content:get", "[" + QuoteJson(id) + "]");
+        if (!item.errorCode.empty()) return item;
+        if (item.json == "null") return RpcResult::Error("CONTENT_NOT_FOUND", "Saved clipboard item was not found");
+        const auto storedKind = FindJsonStringProperty(item.json, "kind", "");
+        if (kind == "file") {
+            if (storedKind != "files") return RpcResult::Error("IPC_FORBIDDEN", "Saved item is not a file list");
+            auto serializedPaths = FindJsonStringProperty(item.json, "text", "");
+            if (serializedPaths.empty()) serializedPaths = FindJsonStringProperty(item.json, "filePath", "");
+            const auto paths = ResolveStoredFilePaths(serializedPaths);
+            if (!paths) return RpcResult::Error("FILE_PATH_INVALID", "Saved file paths are missing, unavailable, or unsupported");
+            const auto target = PopupTargetReady();
+            if (!target.errorCode.empty()) return target;
+            const auto popup = webView_->window(WindowIdForRole(caller));
+            if (!popup || !CopyFileListToClipboard(*paths, popup->hwnd)) {
+                return RpcResult::Error("CLIPBOARD_WRITE_FAILED", "Unable to copy the saved file list");
+            }
+            return PasteToInvocationTarget();
+        }
+        const auto target = PopupTargetReady();
+        if (!target.errorCode.empty()) return target;
+        if (kind == "text") {
+            if (storedKind != "text" && storedKind != "link") {
+                return RpcResult::Error("IPC_FORBIDDEN", "Saved item is not text");
+            }
+            const auto text = WidenUtf8(FindJsonStringProperty(item.json, "text", ""));
+            if (text.empty() || !CopyTextToClipboard(text, webView_->window(WindowIdForRole(caller))->hwnd)) {
+                return RpcResult::Error("CLIPBOARD_WRITE_FAILED", "Unable to copy saved text");
+            }
+            return PasteToInvocationTarget();
+        }
+        if (storedKind != "image") return RpcResult::Error("IPC_FORBIDDEN", "Saved item is not an image");
+        const auto imagePath = WidenUtf8(FindJsonStringProperty(item.json, "filePath", ""));
+        if (imagePath.empty() || !IsManagedImagePath(imagePath)) {
+            return RpcResult::Error("IMAGE_PATH_FORBIDDEN", "Saved image is outside the managed image folders");
+        }
+        try {
+            suira::clipboard::ImagePayload payload;
+            if (FAILED(suira::clipboard::PrepareImagePayloadFromFile(imagePath, payload)) ||
+                !suira::clipboard::SetImageClipboard(payload, webView_->window(WindowIdForRole(caller))->hwnd)) {
+                return RpcResult::Error("CLIPBOARD_WRITE_FAILED", "Unable to copy saved image");
+            }
+        } catch (const std::exception& error) {
+            return RpcResult::Error("CLIPBOARD_WRITE_FAILED", error.what());
+        }
+        return PasteToInvocationTarget();
+    }
+
+    RpcResult ExecutePopupItem(std::string_view kind, std::string_view id, IpcRole caller) {
+        if ((caller != IpcRole::Panel && caller != IpcRole::Clipboard) || id.empty() || id.size() > 256) {
+            return RpcResult::Error("IPC_INVALID_REQUEST", "Invalid popup item");
+        }
+        if (kind == "action") return caller == IpcRole::Panel
+            ? ExecutePopupAction(id, caller)
+            : RpcResult::Error("IPC_FORBIDDEN", "Clipboard popup cannot execute actions");
+        if (kind == "app") {
+            if (caller != IpcRole::Panel || !AppIsAllowlisted(id, caller)) {
+                return RpcResult::Error("IPC_FORBIDDEN", "Application is not in the installed-app allowlist");
+            }
+            const auto opened = services_->DispatchWorkspace("quick:open-app", QuoteJson(id), caller);
+            return StructuredFailure(opened, "APP_OPEN_FAILED", "Unable to open application");
+        }
+        return ExecutePopupRecord(kind, id, caller);
+    }
+    RpcResult OpenNativeCaptureOverlay(bool captureTranslate = false) {
+        auto capture = suira::CaptureVirtualDesktop();
+        if (!capture || !capture->valid()) {
+            return RpcResult::Error("CAPTURE_FAILED", "Unable to capture the virtual desktop");
+        }
+        const int screenX = capture->left;
+        const int screenY = capture->top;
+        const int screenW = capture->width;
+        const int screenH = capture->height;
         overlayWindow_.reset();
-        overlayEngine_ = std::make_unique<suira::overlay::OverlayEngine>(screenW, screenH, std::move(bgra));
+        overlayEngine_ = std::make_unique<suira::overlay::OverlayEngine>(
+            screenW, screenH, std::move(capture->bgra));
         overlayWindow_ = std::make_unique<suira::overlay::NativeOverlayWindow>(
             *overlayEngine_,
-            [this](std::vector<std::uint8_t> pngBytes, suira::overlay::RectF rect) {
+            [this, captureTranslate](std::vector<std::uint8_t> pngBytes, suira::overlay::RectF rect) {
                 if (overlayWindow_) overlayWindow_->close();
                 suira::clipboard::ImagePayload payload;
                 const auto decoded = suira::clipboard::PrepareImagePayload(pngBytes, payload);
@@ -830,11 +1496,40 @@ private:
                 } else {
                     ShowNativeToast(L"截图已保存", L"但暂时无法写入系统剪贴板", suira::surfaces::ToastType::error);
                 }
+                if (!captureTranslate) return;
+
+                const auto itemId = FindJsonStringProperty(saved.json, "id", "");
+                if (itemId.empty() || !services_) {
+                    ShowNativeToast(L"Capture translation failed", L"The screenshot was saved, but image recognition is unavailable",
+                        suira::surfaces::ToastType::error);
+                    return;
+                }
+                const auto recognized = StructuredFailure(services_->DispatchWorkspace(
+                    "ocr:recognize-item", QuoteJson(itemId), IpcRole::Host),
+                    "CAPTURE_TRANSLATE_OCR_FAILED", "Unable to recognize the selected capture");
+                if (!recognized.errorCode.empty()) {
+                    ShowNativeToast(L"Capture translation failed", WidenUtf8(recognized.errorMessage),
+                        suira::surfaces::ToastType::error);
+                    return;
+                }
+                const auto output = FindJsonObjectProperty(recognized.json, "output");
+                const auto text = output ? FindJsonStringProperty(*output, "text", "") : std::string{};
+                if (text.empty()) {
+                    ShowNativeToast(L"Capture translation failed", L"No text was recognized in the screenshot",
+                        suira::surfaces::ToastType::error);
+                    return;
+                }
+                const auto args = "[{\"mode\":\"translate\",\"text\":" + QuoteJson(text) + "}]";
+                const auto opened = OpenTool("text-tools:open", args, IpcRole::Panel);
+                if (!opened.errorCode.empty()) {
+                    ShowNativeToast(L"Translation tool could not be opened", WidenUtf8(opened.errorMessage),
+                        suira::surfaces::ToastType::error);
+                }
             },
             [this] {
                 if (overlayWindow_) overlayWindow_->close();
             });
-        overlayWindow_->create(0, 0, true);
+        overlayWindow_->create(screenX, screenY, true);
         return RpcResult::Success("{\"ok\":true,\"native\":true}");
     }
 
@@ -887,14 +1582,28 @@ private:
             if (!reply.empty()) webView_->postMessageJson(windowId, reply);
         };
         options.onReady = [this](std::string_view windowId) {
+            if (!webView_) return;
+            if (windowId == "panel" || windowId == "clipboard") {
+                const auto key = std::string(windowId);
+                const auto visible = popupVisible_.find(key);
+                const auto pending = popupShownPending_.find(key);
+                if (visible != popupVisible_.end() && visible->second &&
+                    pending != popupShownPending_.end() && pending->second) {
+                    AnnouncePopupShown(windowId);
+                }
+            }
             const auto found = readyEvents_.find(windowId);
-            if (found == readyEvents_.end() || !webView_) return;
-            webView_->postMessageJson(windowId, found->second);
-            readyEvents_.erase(found);
+            if (found != readyEvents_.end()) {
+                webView_->postMessageJson(windowId, found->second);
+                readyEvents_.erase(found);
+            }
         };
         options.onClosed = [this](std::string_view windowId) {
-            readyEvents_.erase(std::string(windowId));
-            toolData_.erase(std::string(windowId));
+            const auto key = std::string(windowId);
+            readyEvents_.erase(key);
+            toolData_.erase(key);
+            popupVisible_.erase(key);
+            popupShownPending_.erase(key);
         };
         options.onError = [this](std::string_view, HRESULT error) {
             OutputDebugStringW(L"Suira host: WebView2 window error\n");
@@ -1002,13 +1711,15 @@ private:
     std::unique_ptr<suira::surfaces::NativePinWindow> pin_;
     std::unique_ptr<suira::surfaces::NativeIslandSurface> island_;
     std::unique_ptr<suira::surfaces::NativeToastSurface> toast_;
-    std::unique_ptr<suira::quickpanel::NativeQuickPanelWindow> quickPanel_;
-    std::unique_ptr<suira::clipboardbar::ClipboardBarEngine> clipboardEngine_;
-    std::unique_ptr<suira::clipboardbar::NativeClipboardBarWindow> clipboardWindow_;
     std::unique_ptr<suira::overlay::OverlayEngine> overlayEngine_;
     std::unique_ptr<suira::overlay::NativeOverlayWindow> overlayWindow_;
     std::map<std::string, std::string, std::less<>> readyEvents_;
     std::map<std::string, std::string, std::less<>> toolData_;
+    std::map<std::string, bool, std::less<>> popupVisible_;
+    std::map<std::string, bool, std::less<>> popupShownPending_;
+    std::optional<PopupTarget> invocationTarget_;
+    HMODULE inputModule_ = nullptr;
+    PasteFunction pasteToForeground_ = nullptr;
     bool comOwned_ = false;
     bool runtimeRecoveryPrompted_ = false;
     bool runtimeUpdateNotified_ = false;

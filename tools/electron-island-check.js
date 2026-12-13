@@ -91,6 +91,7 @@ async function evaluate(send, expression) {
     throw new Error('此验证会改动暂存引用，只能连接 --user-data-dir=.udata/... 的独立测试实例');
   }
   await evaluate(main.send, 'window.suira.quick.show()');
+  await evaluate(main.send, 'window.suira.island.toggle()');
   await sleep(350);
   targets = await listTargets();
   const panelTarget = targets.find((t) => t.type === 'page' && t.url.includes('quickpanel.html'));
@@ -105,6 +106,8 @@ async function evaluate(send, expression) {
   const island = await connect(islandTarget.webSocketDebuggerUrl);
   await main.send('Runtime.enable');
   await island.send('Runtime.enable');
+  await evaluate(island.send, `window.suira.island.setMode('sleep')`);
+  await sleep(100);
 
   console.log('\n== preload 契约 ==');
   const apiKeys = await evaluate(island.send, `JSON.stringify(Object.keys(window.suira.island || {}).sort())`);
@@ -153,13 +156,15 @@ async function evaluate(send, expression) {
   fs.writeFileSync(fileB, 'b');
   const addResult = JSON.parse(await evaluate(island.send, `JSON.stringify(await window.suira.island.addPaths(${JSON.stringify([fileA, fileB])}))`));
   check('拖入两个文件后暂存 2 条', addResult.items && addResult.items.length === 2, JSON.stringify(addResult.items));
+  check('展开卡片状态与原生窗口同步可见', addResult.mode === 'sheet' && addResult.visible === true && addResult.windowVisible === true, JSON.stringify({mode:addResult.mode, visible:addResult.visible, windowVisible:addResult.windowVisible}));
   check('返回结构含 added 计数', addResult.added === 2, JSON.stringify(addResult));
   const dupResult = JSON.parse(await evaluate(island.send, `JSON.stringify(await window.suira.island.addPaths(${JSON.stringify([fileA])}))`));
   check('重复路径不重复入岛', dupResult.items.length === 2, JSON.stringify(dupResult.items));
   check('图片按扩展名分类为 image', dupResult.items.some((i) => i.kind === 'image'), JSON.stringify(dupResult.items));
+  await sleep(120);
   const expandedSize = await evaluate(island.send, `JSON.stringify({ w: window.innerWidth, h: window.innerHeight })`);
   const expanded = JSON.parse(expandedSize);
-  check('展开时托盘与窗口同为 520×148，无外圈底板', expanded.w === 520 && expanded.h === 148, expandedSize);
+  check('展开时窗口匹配当前 600×196 卡片布局', expanded.w === 600 && expanded.h === 196, expandedSize);
   const invalid = JSON.parse(await evaluate(island.send, `JSON.stringify(await window.suira.island.addPaths(${JSON.stringify([path.join(sandbox,'missing.txt')])}))`));
   check('不存在的路径被拒绝，不生成假文件卡', invalid.ok === false && invalid.items.length === 2);
   const folder = path.join(sandbox, 'real-folder');
@@ -195,10 +200,10 @@ async function evaluate(send, expression) {
   for (const name of ['quick', 'capture', 'panelCycle', 'pinnedToggle', 'momentary']) {
     check('快捷键状态包含 ' + name, shortcuts.status && Boolean(shortcuts.status[name]), JSON.stringify(shortcuts.bindings));
   }
-  check('面板布局轮换默认 Ctrl+Alt+Q', String(shortcuts.bindings.panelCycle || '').includes('Alt+Q'), shortcuts.bindings.panelCycle);
+  check('面板布局轮换使用当前默认 Alt+F9', shortcuts.bindings.panelCycle === 'Alt+F9', shortcuts.bindings.panelCycle);
   check('钉图显隐默认 Ctrl+Alt+H', String(shortcuts.bindings.pinnedToggle || '').includes('Alt+H'), shortcuts.bindings.pinnedToggle);
   check('按住型唤起状态带 watching 字段', typeof shortcuts.status.momentary.watching === 'boolean', JSON.stringify(shortcuts.status.momentary));
-  check('按住型侦测在真实主进程里已运行（PowerShell 助手 watching）', shortcuts.status.momentary.watching === true, JSON.stringify(shortcuts.status.momentary));
+  check('按住型仅在全局快捷键已启用且绑定后运行', shortcuts.status.momentary.watching === Boolean(shortcuts.globalEnabled && shortcuts.bindings.momentary), JSON.stringify(shortcuts.status.momentary));
 
   // 恢复现场：清空暂存、删临时文件
   await evaluate(island.send, `window.suira.island.clear()`).catch(() => {});

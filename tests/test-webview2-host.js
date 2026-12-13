@@ -114,6 +114,7 @@ int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* boot
     Clock::time_point started, ping, done;
     bool finished = false;
     HRESULT error = S_OK;
+    std::map<std::string, unsigned int> closeCounts;
     suira::WebView2Host* host = nullptr;
     suira::WebView2Options options;
     options.appRoot = appRoot;
@@ -122,6 +123,7 @@ int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* boot
         std::fprintf(stderr, "%.*s failed: 0x%08lx\n", static_cast<int>(id.size()), id.data(), status);
         error = status;
     };
+    options.onClosed = [&](auto id) { ++closeCounts[std::string(id)]; };
     options.onMessage = [&](auto id, auto json) {
         if (id != "rpc") {
             error = E_UNEXPECTED;
@@ -167,6 +169,21 @@ int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* boot
     window.entryPath = L"/shared.html";
     if (FAILED(manager.openWindow(window))) return 7;
 
+    suira::WindowSpec popup;
+    popup.id = "popup";
+    popup.entryPath = L"/popup.html";
+    popup.bounds = RECT{-32000, -32000, -31680, -31760};
+    popup.frameless = true;
+    popup.skipTaskbar = true;
+    popup.alwaysOnTop = true;
+    popup.popup = true;
+    popup.visible = true;
+    if (FAILED(manager.openWindow(popup))) return 7;
+    const auto coldPopup = manager.window("popup");
+    if (!coldPopup || IsWindowVisible(coldPopup->hwnd)) return 7;
+    const RECT firstPopupBounds{120, 140, 520, 440};
+    if (!manager.showPopup("popup", firstPopupBounds) || !manager.hidePopup("popup")) return 7;
+
     const auto deadline = started + std::chrono::seconds(30);
     while (SUCCEEDED(error) && Clock::now() < deadline) {
         MSG message;
@@ -176,12 +193,17 @@ int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* boot
         }
         const auto active = manager.window("rpc");
         const auto shared = manager.window("shared");
-        if (finished && active && active->ready && shared && shared->ready) break;
+        const auto popupWindow = manager.window("popup");
+        if (finished && active && active->ready && shared && shared->ready &&
+            popupWindow && popupWindow->ready) break;
         MsgWaitForMultipleObjectsEx(0, nullptr, 25, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     }
     const auto active = manager.window("rpc");
     const auto shared = manager.window("shared");
-    if (FAILED(error) || !finished || !active || !active->ready || !shared || !shared->ready) return 8;
+    const auto popupWindow = manager.window("popup");
+    if (FAILED(error) || !finished || !active || !active->ready || !shared || !shared->ready ||
+        !popupWindow || !popupWindow->ready || IsWindowVisible(popupWindow->hwnd)) return 8;
+    if (!manager.showPopup("popup", firstPopupBounds) || !IsWindowVisible(popupWindow->hwnd)) return 8;
     const auto method = manager.bootstrapMethod();
     const auto loaded = GetModuleHandleW(L"WebView2Loader.dll");
     if (method != suira::WebView2Bootstrap::Loader || !loaded || std::wstring_view(bootstrap) != L"loader") return 9;
@@ -189,6 +211,38 @@ int exercise(const wchar_t* appRoot, const wchar_t* dataDir, const wchar_t* boot
         ms(ping - started), ms(done - ping), ms(done - started));
 
     if (!active->browserProcessId || active->browserProcessId != shared->browserProcessId) return 10;
+    const HWND popupHwnd = popupWindow->hwnd;
+    const DWORD popupBrowserProcessId = popupWindow->browserProcessId;
+    const RECT secondPopupBounds{180, 200, 640, 500};
+    if (popupBrowserProcessId != active->browserProcessId) return 10;
+    SendMessageW(popupHwnd, WM_ACTIVATE, WA_INACTIVE, 0);
+    if (closeCounts["popup"] != 0 || IsWindowVisible(popupHwnd)) return 14;
+    if (!manager.showPopup("popup", secondPopupBounds) || !IsWindowVisible(popupHwnd)) return 14;
+    SendMessageW(popupHwnd, WM_KILLFOCUS, 0, 0);
+    if (closeCounts["popup"] != 0 || IsWindowVisible(popupHwnd)) return 14;
+    if (!manager.showPopup("popup", secondPopupBounds) || !IsWindowVisible(popupHwnd)) return 14;
+    SendMessageW(popupHwnd, WM_CLOSE, 0, 0);
+    if (closeCounts["popup"] != 0 || IsWindowVisible(popupHwnd)) return 14;
+    if (!manager.showPopup("popup", secondPopupBounds)) return 14;
+    const auto reusedPopup = manager.window("popup");
+    if (!reusedPopup || reusedPopup->hwnd != popupHwnd ||
+        reusedPopup->browserProcessId != popupBrowserProcessId || !IsWindowVisible(popupHwnd)) return 14;
+    if (!manager.hidePopup("popup")) return 14;
+    const auto recycleStarted = Clock::now();
+    const auto recycleDeadline = recycleStarted + std::chrono::seconds(21);
+    while (Clock::now() < recycleDeadline && (manager.window("popup") || IsWindow(popupHwnd))) {
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+        MsgWaitForMultipleObjectsEx(0, nullptr, 25, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    const auto recycleWait = Clock::now() - recycleStarted;
+    if (manager.window("popup") || IsWindow(popupHwnd) || closeCounts["popup"] != 1 ||
+        recycleWait < std::chrono::seconds(20) || !IsWindow(active->hwnd)) return 14;
+    std::printf("popup_reuse=1 popup_recycle_ms=%.3f popup_closed=%u\n",
+        ms(recycleWait), closeCounts["popup"]);
     if (!manager.closeWindow("shared") || IsWindow(shared->hwnd) || !IsWindow(active->hwnd)) return 11;
     const auto pids = browserProcesses(active->browserProcessId);
     if (pids.empty()) return 10;
@@ -296,6 +350,7 @@ function writeFixture(app) {
     '<title>Suira WebView2 RPC test</title><script src="/test.js"></script>'
   ].join('\n'));
   fs.writeFileSync(path.join(app, 'shared.html'), '<!doctype html><title>Second Suira WebView2 window</title>\n');
+  fs.writeFileSync(path.join(app, 'popup.html'), '<!doctype html><title>Popup lifecycle test</title>\n');
   fs.writeFileSync(path.join(app, 'test.js'), [
     'if (location.origin !== "https://suira.app" || !window.suira?.ready) throw new Error("Bridge was not ready");',
     'const rpc = window.chrome.webview;',

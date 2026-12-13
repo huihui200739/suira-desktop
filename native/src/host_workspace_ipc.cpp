@@ -1057,25 +1057,40 @@ struct WorkspaceIpcRouter::Impl {
 
     sqlite3* database() {
         if (db) return db.get();
-        fs::create_directories(userDir);
+        if (!ownsStore) store->getSettingsJson();
         const auto path = userDir / L"suira.db";
+        std::error_code pathError;
+        const bool databaseExists = fs::exists(path, pathError);
+        if (pathError) Fail("无法检查本地数据库");
+        const auto keyStatus = selectWorkspaceKey(userDir, key.data(), !databaseExists && ownsStore);
+        if (keyStatus == WorkspaceKeyStatus::legacyPending) Fail("旧版数据尚未迁移，已停止创建数据库");
+        if (keyStatus == WorkspaceKeyStatus::invalid) Fail("无法解锁原生数据库密钥");
+        hasKey = keyStatus == WorkspaceKeyStatus::loaded || keyStatus == WorkspaceKeyStatus::created;
+
+        if (!databaseExists) {
+            if (!ownsStore || !hasKey) Fail("原生存储尚未初始化");
+            fs::create_directories(userDir);
+            ownedStore.open(path.wstring(), key.data(), true);
+        }
+
+        const auto utf8Path = path.u8string();
         sqlite3* raw = nullptr;
-        const int status = sqlite3_open16(path.c_str(), &raw);
+        const int status = sqlite3_open_v2(reinterpret_cast<const char*>(utf8Path.c_str()), &raw,
+            SQLITE_OPEN_READWRITE, nullptr);
         decltype(db) connection(raw, sqlite3_close);
         if (status != SQLITE_OK) Fail("无法打开本地数据库");
         Exec(raw, "PRAGMA busy_timeout=5000; PRAGMA secure_delete=ON;");
+        const auto mode = readMode(raw);
+        if (!mode.empty() && mode != "0" && mode != "1") Fail("无法确认数据库的加密状态");
+        if (mode == "1" && !hasKey) Fail("无法解锁随序数据库");
+
+        if (ownsStore && databaseExists) {
+            ownedStore.open(path.wstring(), hasKey ? key.data() : nullptr, mode == "1" || (mode.empty() && hasKey));
+        }
         {
             Statement journal(raw, "PRAGMA journal_mode=WAL");
             if (!journal.next() || journal.str(0) != "wal") Fail("无法启用数据库 WAL 模式");
         }
-        Exec(raw, "CREATE TABLE IF NOT EXISTS kv_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)");
-        const auto mode = readMode(raw);
-        const auto electronKey = userDir / L"suira-data.key";
-        const auto nativeKey = userDir / L"suira-store.key";
-        const auto keyFile = fs::exists(electronKey) ? electronKey : nativeKey;
-        if (mode.empty() || fs::exists(keyFile)) hasKey = loadOrCreateDpapiKey(keyFile.wstring(), key.data());
-        if (mode != "0" && !hasKey) Fail("无法解锁随序数据库");
-        if (ownsStore) ownedStore.open(path.wstring(), hasKey ? key.data() : nullptr, mode != "0");
         db = std::move(connection);
         return db.get();
     }

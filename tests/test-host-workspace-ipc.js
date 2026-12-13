@@ -392,6 +392,24 @@ async function legacyProfile(directory, probe) {
   console.log('Electron 版数据库与原生路由可双向读取同一份速记、任务和工作台记录');
 }
 
+function legacyJsonStartupGuard(directory, probe) {
+  const profile = path.join(directory, '未迁移的旧版资料');
+  fs.mkdirSync(profile);
+  const legacyJson = path.join(profile, 'suira-data.json');
+  const legacyKey = path.join(profile, 'suira-data.key');
+  const legacyBytes = Buffer.from('{"version":1,"items":[],"tasks":[]}');
+  fs.writeFileSync(legacyJson, legacyBytes);
+  fs.writeFileSync(legacyKey, 'synthetic legacy DPAPI fixture');
+
+  const { rejects } = client(probe, profile, directory);
+  rejects('main', 'notes:create', 'IPC_OPERATION_FAILED', { text: 'must not initialize an empty library' });
+  assert.deepEqual(fs.readFileSync(legacyJson), legacyBytes);
+  assert.equal(fs.existsSync(path.join(profile, 'suira.db')), false);
+  assert.equal(fs.existsSync(path.join(profile, 'suira-store.key')), false);
+  assert.equal(fs.readFileSync(legacyKey, 'utf8'), 'synthetic legacy DPAPI fixture');
+  console.log('Native workspace startup leaves unmigrated JSON and key untouched');
+}
+
 async function main() {
   if (process.platform !== 'win32') {
     console.log('跳过原生工作台 IPC 测试，需要 Windows');
@@ -401,6 +419,7 @@ async function main() {
   try {
     const probe = compile(directory);
     exercise(directory, probe);
+    legacyJsonStartupGuard(directory, probe);
     await legacyProfile(directory, probe);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3 });

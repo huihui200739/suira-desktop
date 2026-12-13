@@ -132,6 +132,8 @@ public:
     NativeOverlayWindow(const NativeOverlayWindow&) = delete;
     NativeOverlayWindow& operator=(const NativeOverlayWindow&) = delete;
 
+    // screenX/screenY are virtual-desktop coordinates. They may be negative when
+    // the desktop has a monitor positioned left of or above the primary display.
     void create(int screenX = 0, int screenY = 0, bool visible = true);
     void render();
     void close() noexcept;

@@ -325,7 +325,7 @@ constexpr auto pageRoles = (Role(IpcRole::Export) << 1) - mainRole;
 
 enum class Route {
     Info, Action, Store, Services, CaptureWindows, OcrLanguages, WindowState,
-    WorkspaceOpen, ToolOpen, ToolRequest, ToolWindow, ExecutionsList, ExecutionsRetry, Shortcuts,
+    WorkspaceOpen, ToolOpen, ToolRequest, ToolWindow, PopupSearch, PopupExecute, ExecutionsList, ExecutionsRetry, Shortcuts,
     UpdatesState, UpdatesCheck, UpdatesDownload, UpdatesInstall,
     LanStatus, OpenDataDir, OpenFontLicense, PickImageDir, OpenImageDir,
     LicenseStatus, LicenseConsumeTrial, LicenseActivate, LicenseDeactivate, LicenseOpenBuy
@@ -399,6 +399,8 @@ constexpr Policy policies[] = {
     {"content:remove", mainRole, Route::Store},
     {"content:toggle-pin", mainRole | clipboardRole, Route::Store},
     {"search:query", mainRole | panelRole, Route::Store},
+    {"popup:search", panelRole | clipboardRole, Route::PopupSearch},
+    {"popup:execute", panelRole | clipboardRole, Route::PopupExecute},
     {"capture:windows", 0, Route::CaptureWindows},
     {"ocr:languages", 0, Route::OcrLanguages},
     {"apps:list", mainRole | panelRole, Route::Services},
@@ -810,6 +812,25 @@ std::string HostRuntime::Dispatch(std::string_view requestJson, IpcRole caller) 
             break;
         case Route::ToolRequest:
             result = backends_.webView->RequestTool(channel.text, args.raw, caller);
+            break;
+        case Route::PopupSearch:
+            if (args.children.size() != 1 || args.children[0].kind != JsonKind::String) {
+                result = RpcResult::Error(invalid, "popup:search requires one query string");
+            } else {
+                result = backends_.webView->PopupSearch(args.children[0].text, caller);
+            }
+            break;
+        case Route::PopupExecute:
+            if (args.children.size() != 2 || args.children[0].kind != JsonKind::String ||
+                args.children[1].kind != JsonKind::String) {
+                result = RpcResult::Error(invalid, "popup:execute requires a kind and record id");
+            } else {
+                result = backends_.webView->PopupExecute(args.children[0].text, args.children[1].text, caller);
+                if (result.errorCode.empty() && JsonParser(result.json).Parse().Find("ok").raw == "true") {
+                    const auto hidden = backends_.webView->HidePopup(caller);
+                    if (!hidden.errorCode.empty()) result = hidden;
+                }
+            }
             break;
         case Route::ToolWindow: {
             const auto command = args.children.empty() ? std::string_view{} : std::string_view(args.children[0].text);

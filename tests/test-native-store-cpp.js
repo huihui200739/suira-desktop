@@ -81,6 +81,7 @@ function bindDll(library, koffi) {
   const decrypt = bind('decrypt_envelope', 'void *', 'uint8_t *', 'str', 'char *', 'size_t',
     koffi.out(koffi.pointer('size_t')));
   const loadKey = bind('load_dpapi_key', 'int', 'str16', 'uint8_t *');
+  const selectWorkspaceKey = bind('select_workspace_key', 'int', 'str16', 'uint8_t *', 'int');
 
   function json(value) {
     assert.ok(value, error());
@@ -119,6 +120,12 @@ function bindDll(library, koffi) {
       return out;
     },
     tryLoadKey: loadKey,
+    selectWorkspaceKey(profileDir, allowCreate = 0) {
+      const out = Buffer.alloc(32, 0xff);
+      const status = selectWorkspaceKey(profileDir, out, Number(allowCreate));
+      assert.notEqual(status, -1, error());
+      return { status, key: out };
+    },
     encrypt(key, plaintext, aad) {
       const payload = Buffer.from(plaintext);
       const auth = Buffer.from(aad);
@@ -136,6 +143,78 @@ function bindDll(library, koffi) {
       }
     }
   };
+}
+
+function verifyWorkspaceKeyProtection(native, directory) {
+  const freshProfile = path.join(directory, 'workspace-key-fresh');
+  const fresh = native.selectWorkspaceKey(freshProfile, true);
+  assert.equal(fresh.status, 1, 'a new profile creates one workspace key');
+  assert.notDeepEqual(fresh.key, Buffer.alloc(32));
+  assert.deepEqual(native.selectWorkspaceKey(freshProfile).key, fresh.key);
+  assert.equal(native.selectWorkspaceKey(freshProfile).status, 0);
+  assert.equal(fs.existsSync(path.join(freshProfile, 'suira-data.key')), false);
+
+  const legacyProfile = path.join(directory, 'workspace-key-legacy');
+  fs.mkdirSync(legacyProfile);
+  fs.writeFileSync(path.join(legacyProfile, 'suira-data.json'), '{"version":1,"items":[]}');
+  fs.writeFileSync(path.join(legacyProfile, 'suira-data.key'), 'synthetic legacy key fixture');
+  const legacy = native.selectWorkspaceKey(legacyProfile, true);
+  assert.equal(legacy.status, 4, 'unmigrated JSON blocks creation of a native key');
+  assert.deepEqual(legacy.key, Buffer.alloc(32));
+  assert.equal(native.tryOpen(path.join(legacyProfile, 'suira.db'), null, 1), null);
+  assert.match(native.error(), /not been migrated/i);
+  assert.equal(fs.existsSync(path.join(legacyProfile, 'suira.db')), false);
+  assert.equal(fs.existsSync(path.join(legacyProfile, 'suira-store.key')), false);
+
+  const invalidProfile = path.join(directory, 'workspace-key-invalid');
+  fs.mkdirSync(invalidProfile);
+  const invalidKeyPath = path.join(invalidProfile, 'suira-store.key');
+  fs.writeFileSync(invalidKeyPath, 'invalid native key fixture');
+  const invalidKeyFile = fs.readFileSync(invalidKeyPath);
+  const invalid = native.selectWorkspaceKey(invalidProfile, true);
+  assert.equal(invalid.status, 3);
+  assert.deepEqual(invalid.key, Buffer.alloc(32));
+  assert.deepEqual(fs.readFileSync(invalidKeyPath), invalidKeyFile);
+
+  const mismatchProfile = path.join(directory, 'workspace-key-mismatch');
+  const selected = native.selectWorkspaceKey(mismatchProfile, true);
+  assert.equal(selected.status, 1);
+  const databasePath = path.join(mismatchProfile, 'suira.db');
+  const store = native.open(databasePath, selected.key);
+  try {
+    native.addText(store, 'Synthetic key-check fixture', 'Synthetic body retained on mismatch');
+  } finally {
+    native.close(store);
+  }
+  const keyPath = path.join(mismatchProfile, 'suira-store.key');
+  const savedKeyPath = path.join(mismatchProfile, 'saved-fixture.key');
+  fs.renameSync(keyPath, savedKeyPath);
+  const databaseBytes = fs.readFileSync(databasePath);
+  const missing = native.selectWorkspaceKey(mismatchProfile, true);
+  assert.equal(missing.status, 2, 'an existing database never creates a replacement key');
+  assert.deepEqual(missing.key, Buffer.alloc(32));
+  assert.equal(fs.existsSync(keyPath), false);
+  assert.equal(native.tryOpen(databasePath, null, 1), null);
+  assert.match(native.error(), /key is unavailable/i);
+  assert.deepEqual(fs.readFileSync(databasePath), databaseBytes);
+  fs.renameSync(savedKeyPath, keyPath);
+  const differentProfile = path.join(directory, 'workspace-key-different');
+  const different = native.selectWorkspaceKey(differentProfile, true);
+  assert.equal(different.status, 1);
+  fs.copyFileSync(path.join(differentProfile, 'suira-store.key'), path.join(mismatchProfile, 'suira-store.key'));
+
+  const selectedWrongKey = native.selectWorkspaceKey(mismatchProfile);
+  assert.deepEqual(selectedWrongKey.key, different.key);
+  assert.equal(native.tryOpen(databasePath, selectedWrongKey.key, 1), null);
+  assert.match(native.error(), /key does not match/i);
+  assert.deepEqual(fs.readFileSync(databasePath), databaseBytes);
+  const retained = native.open(databasePath, selected.key);
+  try {
+    assert.equal(native.count(retained), 1, 'wrong-key startup preserved the original library');
+  } finally {
+    native.close(retained);
+  }
+  console.log('Native startup key selection blocks legacy, invalid, and mismatched-key profiles');
 }
 
 function verifyCrypto(native, key) {
@@ -254,16 +333,10 @@ async function verifyDatabase(native, key, directory) {
     assert.equal(native.settings(nativeStore).panelCompact, true);
     assertNoPlaintext(dbPath, [...Object.values(secrets), fromNode.title, fromNode.text, fromNode.thumbnail]);
 
-    const wrongKeyStore = native.open(dbPath, generateKey());
-    try {
-      const failed = native.get(wrongKeyStore, fromNode.id);
-      assert.equal(failed.decryptFailed, true);
-      assert.equal(failed.text, '');
-      assert.equal(failed.title, '');
-      assert.deepEqual(failed.meta, {});
-    } finally {
-      native.close(wrongKeyStore);
-    }
+    assert.equal(native.tryOpen(dbPath, generateKey(), 1), null);
+    assert.match(native.error(), /key does not match/i);
+    assert.equal(native.tryOpen(dbPath, null, 1), null);
+    assert.match(native.error(), /key is unavailable/i);
 
     const stale = nodeStore.addItem({ text: '这条快照写入必须失败' });
     assert.equal(native.togglePin(nativeStore, text.id), 0, native.error());
@@ -332,6 +405,48 @@ async function verifyPlainDatabase(native, directory) {
   console.log('Unencrypted SQLite persistent FTS add/remove passed');
 }
 
+async function verifyEmptyEncryptedNodeDatabase(native, key, directory) {
+  const dbPath = path.join(directory, 'empty-encrypted-node', 'suira.db');
+  const nodeStore = new SqliteSuiraStore(dbPath, { key });
+  try {
+    await nodeStore.updateSettings({ theme: 'dark' });
+  } finally {
+    await nodeStore.dispose();
+  }
+
+  const nativeStore = native.open(dbPath, key, 1);
+  try {
+    assert.equal(native.count(nativeStore), 0);
+  } finally {
+    native.close(nativeStore);
+  }
+  assert.equal(native.tryOpen(dbPath, generateKey(), 1), null);
+  assert.match(native.error(), /key does not match/i);
+  console.log('Empty Node-created encrypted libraries open with their selected key and pin a verifier');
+}
+
+async function verifyNodeCreatedEncryptedRows(native, key, directory) {
+  const dbPath = path.join(directory, 'encrypted-node-rows', 'suira.db');
+  const nodeStore = new SqliteSuiraStore(dbPath, { key });
+  let expected;
+  try {
+    expected = nodeStore.addItem({ title: 'Node-side fixture', text: 'Encrypted Node-side body', kind: 'text' });
+    await nodeStore.save();
+  } finally {
+    await nodeStore.dispose();
+  }
+
+  const nativeStore = native.open(dbPath, key, 1);
+  try {
+    assert.deepEqual(native.get(nativeStore, expected.id), expected);
+  } finally {
+    native.close(nativeStore);
+  }
+  assert.equal(native.tryOpen(dbPath, generateKey(), 1), null);
+  assert.match(native.error(), /key does not match/i);
+  console.log('Native startup authenticates and reads existing Node-encrypted rows before writes');
+}
+
 function measureWrites(native, key, directory) {
   const dbPath = path.join(directory, 'benchmark', 'suira.db');
   const store = native.open(dbPath, key);
@@ -363,8 +478,11 @@ async function main() {
     library = koffi.load(buildDll(directory));
     const native = bindDll(library, koffi);
     const key = await verifyDpapi(native, directory);
+    verifyWorkspaceKeyProtection(native, directory);
     verifyCrypto(native, key);
     await verifyDatabase(native, key, directory);
+    await verifyEmptyEncryptedNodeDatabase(native, key, directory);
+    await verifyNodeCreatedEncryptedRows(native, key, directory);
     await verifyPlainDatabase(native, directory);
     measureWrites(native, key, directory);
   } finally {

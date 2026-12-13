@@ -191,6 +191,47 @@ test('installs only in top-level WebView2 and preserves the Electron API', () =>
   assert.equal(bridge.window.__suiraBridge.version, 1);
 });
 
+test('exposes popup IPC on popup pages through the existing suira namespace', async () => {
+  for (const page of ['popup-panel.html', 'popup-clipboard.html']) {
+    const bridge = webview(page);
+    const { popup } = bridge.window.suira;
+    assert.deepEqual(Object.keys(popup).sort(), ['execute', 'hide', 'onShown', 'search'], page);
+    assert.equal(Object.isFrozen(popup), true, page);
+
+    const query = 'calendar';
+    const search = popup.search(query);
+    assert.deepEqual(bridge.calls[0], {
+      type: 'invoke', id: 1, channel: 'popup:search', args: [query]
+    }, page);
+    bridge.reply(1, [{ id: 'calendar', title: 'Calendar' }]);
+    assert.deepEqual(await search, [{ id: 'calendar', title: 'Calendar' }]);
+
+    const execution = popup.execute('app', 'calendar');
+    assert.deepEqual(bridge.calls[1], {
+      type: 'invoke', id: 2, channel: 'popup:execute', args: ['app', 'calendar']
+    }, page);
+    bridge.reply(2, true);
+    assert.equal(await execution, true);
+
+    const shownEvents = [];
+    const stop = popup.onShown(payload => shownEvents.push(payload));
+    bridge.event('popup:shown', { query });
+    assert.deepEqual(shownEvents, [{ query }]);
+    stop();
+    bridge.event('popup:shown', { query: 'ignored' });
+    assert.deepEqual(shownEvents, [{ query }]);
+
+    const hidden = popup.hide();
+    assert.deepEqual(bridge.calls[2], {
+      type: 'invoke', id: 3, channel: 'window:hide', args: []
+    }, page);
+    bridge.reply(3, true);
+    assert.equal(await hidden, true);
+  }
+
+  assert.equal(webview('index.html').window.suira.popup, undefined);
+});
+
 test('resolves concurrent requests out of order and preserves native error details', async () => {
   const bridge = webview();
   const { suira, __suiraBridge: metadata } = bridge.window;

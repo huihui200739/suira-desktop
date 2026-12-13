@@ -64,17 +64,41 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   assert.equal(await panel.evaluate('getComputedStyle(document.getElementById("search")).opacity'),'1');
   await panel.evaluate(`document.documentElement.dispatchEvent(new PointerEvent('pointerleave'));document.getElementById('panel-more').click();true`);
   assert.equal(await panel.evaluate('document.getElementById("panel-more-menu").hidden'),false);
-  await until(()=>panel.evaluate('document.getElementById("panel").getAnimations({subtree:true}).every(animation=>animation.playState!=="running")'));
+  await until(()=>panel.evaluate('document.getElementById("panel").getAnimations({subtree:true}).every(animation=>animation.playState!=="running"||animation.effect?.getComputedTiming().iterations===Infinity)'));
   const menuHeight=await panel.evaluate('document.getElementById("panel-more-menu").getBoundingClientRect().height');
-  const trigger=await panel.evaluate(`(()=>{const r=document.querySelector('[data-menu-section="display"]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
-  await panel.send('Input.dispatchMouseEvent',{type:'mouseMoved',...trigger});
-  await until(()=>panel.evaluate('!document.querySelector("[data-menu-group=display]").hidden'));
-  const flyout=await panel.evaluate(`(()=>{const r=document.querySelector('[data-menu-group="display"]').getBoundingClientRect(),m=document.getElementById('panel-more-menu').getBoundingClientRect(),button=document.getElementById('panel-more').getBoundingClientRect(),icon=document.querySelector('#panel-more svg').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,right:r.left>=m.right,height:m.height,center:Math.abs(button.x+button.width/2-icon.x-icon.width/2)+Math.abs(button.y+button.height/2-icon.y-icon.height/2)};})()`);
-  assert.equal(flyout.right,true);assert.ok(Math.abs(flyout.height-menuHeight)<=1,JSON.stringify({before:menuHeight,after:flyout.height}));assert.ok(flyout.center<1);
-  await panel.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:flyout.x,y:flyout.y});await wait(240);
-  if(await panel.evaluate('document.querySelector("[data-menu-group=display]").hidden'))console.log('Flyout state',await panel.evaluate(`({visible:document.visibilityState,guide:!document.getElementById('panel-guide').hidden,hover:[...document.querySelectorAll(':hover')].map(n=>n.id||n.className)})`));
-  assert.equal(await panel.evaluate('document.querySelector("[data-menu-group=display]").hidden'),false);
-  console.log('PASS actual pointer hover opens right-side flyout without expanding parent; crossing into submenu keeps it open; SVG dots centered');
+  const centerOf = selector => panel.evaluate(`(() => {
+    const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  })()`);
+  const moveTo = point => panel.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+  for (const name of ['display', 'layout', 'appearance']) {
+    await moveTo(await centerOf('[data-menu-section="' + name + '"]'));
+    const flyout = await until(() => panel.evaluate(`(() => {
+      const submenu = document.querySelector('[data-menu-group="${name}"]');
+      if (submenu.hidden) return false;
+      const rect = submenu.getBoundingClientRect();
+      const menu = document.getElementById('panel-more-menu').getBoundingClientRect();
+      const style = getComputedStyle(submenu);
+      return { x: rect.left + 2, y: rect.top + 20, right: rect.left >= menu.right,
+        menuHeight: menu.height, scale: style.scale, translate: style.translate };
+    })()`));
+    assert.equal(flyout.right, true);
+    assert.ok(Math.abs(flyout.menuHeight - menuHeight) <= 1);
+    assert.equal(flyout.scale, 'none', name + ' submenu must open with a stable hit area');
+    assert.equal(flyout.translate, 'none', name + ' submenu must open at its final position');
+    await moveTo({ x: flyout.x, y: flyout.y });
+    await until(() => panel.evaluate(`document.querySelector('[data-menu-group="${name}"]').matches(':hover')`));
+    await wait(240);
+    assert.equal(await panel.evaluate(`document.querySelector('[data-menu-group="${name}"]').hidden`), false);
+  }
+  const dots=await panel.evaluate(`(() => {
+    const button = document.getElementById('panel-more').getBoundingClientRect();
+    const icon = document.querySelector('#panel-more svg').getBoundingClientRect();
+    return Math.abs(button.x + button.width / 2 - icon.x - icon.width / 2)
+      + Math.abs(button.y + button.height / 2 - icon.y - icon.height / 2);
+  })()`);
+  assert.ok(dots < 1);
+  console.log('PASS all three flyouts open to the right without resizing the parent and remain open after immediate pointer entry; SVG dots centered');
   await panel.evaluate(`document.querySelector('[data-menu-section="appearance"]').focus();true`);
   await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
   assert.equal(await panel.evaluate('document.activeElement.hasAttribute("data-theme")'),true);

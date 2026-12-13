@@ -105,6 +105,15 @@ public:
     virtual RpcResult RequestTool(std::string_view, std::string_view, IpcRole) {
         return RpcResult::Error("BACKEND_UNAVAILABLE", "工具窗口尚未接入");
     }
+    virtual RpcResult PopupSearch(std::string_view, IpcRole) {
+        return RpcResult::Error("BACKEND_UNAVAILABLE", "Popup search is unavailable");
+    }
+    virtual RpcResult PopupExecute(std::string_view, std::string_view, IpcRole) {
+        return RpcResult::Error("BACKEND_UNAVAILABLE", "Popup execution is unavailable");
+    }
+    virtual RpcResult HidePopup(IpcRole) {
+        return RpcResult::Error("BACKEND_UNAVAILABLE", "Popup is unavailable");
+    }
     virtual bool WaitToolReady(std::string_view, std::uint32_t) { return false; }
     virtual void NotifyMarkdownFileOpened(std::string_view, bool) {}
 };

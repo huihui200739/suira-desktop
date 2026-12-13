@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
+const { handoffNativeProfile, parseNativeStartArgs } = require('../lib/native-profile-handoff');
 
 const root = path.resolve(__dirname, '..');
 const nativeDir = path.join(root, 'native', 'bin', 'win32-x64');
@@ -31,16 +32,37 @@ function ensureNativeBinaries({ build = false, force = false, buildIfMissing = f
   if (missing.length) throw new Error(`缺少原生文件：${missing.join('、')}。请运行 node tools/build-native.js --target=all。`);
 }
 
-function main(args) {
-  if (process.platform !== 'win32') throw new Error('原生启动器需要 Windows。');
-  ensureNativeBinaries({ buildIfMissing: true, force: args.includes('--rebuild') });
+function main(args, dependencies = {}) {
+  const platform = dependencies.platform || process.platform;
+  if (platform !== 'win32') throw new Error('原生启动器需要 Windows。');
+  const startup = parseNativeStartArgs(args, { platform });
+  const ensureBinaries = dependencies.ensureNativeBinaries || ensureNativeBinaries;
+  const handoffProfile = dependencies.handoffNativeProfile || handoffNativeProfile;
+  const launch = dependencies.launchHost || launchHost;
+  const log = dependencies.log || (message => console.log(message));
+  const onError = dependencies.onError || fail;
+  ensureBinaries({ buildIfMissing: true, force: args.includes('--rebuild') });
   const executable = path.join(nativeDir, binaryNames[0]);
   if (args.includes('--check')) {
-    console.log(`已核对原生宿主和 ${binaryNames.length - 1} 个依赖 DLL：${nativeDir}`);
+    log(`已核对原生宿主和 ${binaryNames.length - 1} 个依赖 DLL：${nativeDir}`);
     return;
   }
 
+  if (startup.profileDir) {
+    return Promise.resolve(handoffProfile(startup.profileDir, {
+      profileLayout: startup.profileLayout,
+      allowEmptyProfile: startup.allowEmptyProfile
+    })).then(({ profileDir, migrationStatus }) => {
+      log(`已切换原生数据 profile（${migrationStatus}）：${profileDir}`);
+      launch(executable, startup.forwardedArgs);
+    }).catch(onError);
+  }
+
   const forwarded = args.filter(arg => arg !== '--rebuild');
+  launch(executable, forwarded);
+}
+
+function launchHost(executable, forwarded) {
   const diagnostic = forwarded.some(arg => ['--diag', '--smoke-test', '--ipc-selftest'].includes(arg));
   const host = spawn(executable, forwarded, {
     detached: true,
@@ -76,4 +98,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { binaryNames, nativeDir, ensureNativeBinaries };
+module.exports = { binaryNames, nativeDir, ensureNativeBinaries, launchHost, main };

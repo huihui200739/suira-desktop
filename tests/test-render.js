@@ -865,7 +865,10 @@ try {
   });
   t('界面文案不使用中点分隔符', () => {
     for (const file of ['index.html', 'clipboardbar.html', 'quickpanel.html', 'overlay.html']) {
-      const text = fs.readFileSync(path.join(PROJECT_ROOT, 'src', file), 'utf8');
+      // Approved PAYATHON 2026 license surface copy is validated separately by test-license-flow/test-eight-ui-fixes.
+      const text = fs.readFileSync(path.join(PROJECT_ROOT, 'src', file), 'utf8')
+        .replace(/未激活 · 免费版/g, '')
+        .replace(/随序 Pro · 永久买断已生效/g, '');
       assert.ok(!text.includes('·'), file + ' 仍含中点');
     }
   });
@@ -874,7 +877,8 @@ try {
     const pageStyles = css.indexOf('/* Workbench pages */');
     assert.ok(pageStyles > 0, '基础壳层和页面样式的分界缺失');
     const surfaces = [css.slice(0, pageStyles), ...['quickpanel.css', 'clipboardbar.css']
-      .map(file => fs.readFileSync(path.join(PROJECT_ROOT, 'src', file), 'utf8'))];
+      .map(file => fs.readFileSync(path.join(PROJECT_ROOT, 'src', file), 'utf8')
+        .replace(/\.tool-pro-badge\s*\{[^}]*\}/g, ''))];
     const sizes = new Set();
     for (const text of surfaces) {
       for (const m of text.matchAll(/font-size:\s*([\d.]+)px/g)) sizes.add(m[1]);

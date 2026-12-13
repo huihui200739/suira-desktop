@@ -34,6 +34,7 @@ const {
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
+const { assertLegacyProfileWritable } = require('./lib/native-profile-handoff');
 const { createWindowBoundary, blockNavigation } = require('./lib/window-ipc');
 const licenseService = require('./lib/license-service');
 const { registerTaskIpc } = require('./lib/task-ipc');
@@ -142,7 +143,7 @@ const {LongCaptureSession,sameSource:sameLongCaptureSource}=require('./lib/long-
 const {AutoWheelScroller}=require('./lib/wheel-scroller');
 const {RegionCapture}=require('./lib/region-capture');
 const {longCaptureTarget,settledFirstFrame,sourceProbePoint}=require('./lib/long-capture-start');
-const { contains, receiverBounds, receiverDisplay, edgeWindowShape, IslandPointerProbe } = require('./lib/island-wake');
+const { contains, receiverBounds, receiverDisplay, readyReceiverDisplay, edgeWindowShape, IslandPointerProbe } = require('./lib/island-wake');
 // 核心框架：剪贴板捕获（文件引用/去重比较）的纯模型，便于单元测试
 const clipboardCapture = require('./lib/clipboard-capture');
 const { createClipboardHistory } = require('./lib/clipboard-history');
@@ -288,6 +289,7 @@ let islandPickingFiles = false;
 let islandRestTimer = null;
 let islandDisplayId = null;
 let islandPointerProbe = null;
+let islandLastPointerPoint = null;
 let islandWakeError = '';
 let islandWakeReady = Promise.resolve();
 // 最近 10 次引用变更；只在本次运行中保留，不复制或移动原文件。
@@ -653,6 +655,8 @@ function resolveDataRoot() {
   ];
   for (const candidate of candidates) {
     if (!candidate.dir) continue;
+    // Never touch a profile already handed to the native host, even for the temporary write probe.
+    assertLegacyProfileWritable(candidate.dir);
     if (isWritableDir(candidate.dir)) {
       dataRootNotice = candidate.label;
       return candidate.dir;
@@ -703,6 +707,13 @@ function broadcast(channel, payload) {
 
 function getLicenseStore() {
   const profile = app.commandLine.getSwitchValue('user-data-dir') || path.join(app.getPath('appData'), 'suira-desktop');
+  const activeProfile = app.getPath('userData');
+  const workspaceProfile = userRoot();
+  // Keep the legacy Electron license store usable until an explicit handoff marker exists.
+  // The native handoff CLI itself requires these roots to be aligned before migration.
+  assertLegacyProfileWritable(activeProfile);
+  assertLegacyProfileWritable(workspaceProfile);
+  assertLegacyProfileWritable(profile);
   if (store?.dbPath === path.resolve(profile, 'suira.db')) return store;
   if (!licenseStore) {
     licenseStore = require('./lib/sqlite-store').openLicenseSettingsStore(profile);
@@ -1493,6 +1504,19 @@ function syncIslandFrame() {
   }
 }
 
+function revealIslandWindowAfterPaint(win) {
+  if (!win || win.isDestroyed() || !win.__islandPaintReady) return false;
+  if (islandMode === 'sleep') {
+    const receiver = readyReceiverDisplay(screen.getAllDisplays(), islandLastPointerPoint, true);
+    if (!receiver) return false;
+    islandDisplayId = receiver.id;
+    win.setBounds(islandBounds('sleep'));
+  }
+  win.setIgnoreMouseEvents(false);
+  if (!win.isVisible()) win.showInactive();
+  return true;
+}
+
 function createIslandWindow() {
   if (islandWindow && !islandWindow.isDestroyed()) return islandWindow;
   islandWindow = windowIpc.create('island', {
@@ -1519,12 +1543,20 @@ function createIslandWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
-      // 岛平时只有一块空热区，没必要让渲染层满速跑
-      backgroundThrottling: true
+      // 首帧需要在隐藏态完成透明合成；ready-to-show 后立即恢复节流。
+      backgroundThrottling: false
     }
   });
-  islandWindow.setAlwaysOnTop(true, 'floating');
-  islandWindow.setIgnoreMouseEvents(true);
+  const islandWindowRef = islandWindow;
+  islandWindowRef.__islandPaintReady = false;
+  islandWindowRef.once('ready-to-show', () => {
+    if (islandWindow !== islandWindowRef || islandWindowRef.isDestroyed()) return;
+    islandWindowRef.__islandPaintReady = true;
+    islandWindowRef.webContents.setBackgroundThrottling(true);
+    revealIslandWindowAfterPaint(islandWindowRef);
+  });
+  islandWindowRef.setAlwaysOnTop(true, 'floating');
+  islandWindowRef.setIgnoreMouseEvents(true);
   if (process.platform === 'win32') {
     try { islandWindow.setBackgroundMaterial('none'); } catch (error) {
       reportDiagnostic('warn', 'island-background-material', error);
@@ -1567,9 +1599,9 @@ function setIslandMode(mode) {
     if (next === 'sleep') { win.hide(); scheduleIdleTeardown(win, '文件中转', HOT_WINDOW_IDLE_MS); }
     else cancelIdleTeardown(win);
     syncIslandFrame();
-    win.setIgnoreMouseEvents(next === 'sleep');
+    win.setIgnoreMouseEvents(next === 'sleep' || !win.__islandPaintReady);
     pushIslandMode();
-    if (next !== 'sleep' && !win.isVisible()) win.showInactive();
+    if (next !== 'sleep' && win.__islandPaintReady && !win.isVisible()) win.showInactive();
   }
   if (next !== 'sleep') scheduleIslandRest();
   return { ok: true, mode: next, expanded: next === 'sheet' };
@@ -1625,6 +1657,7 @@ function setIslandExpanded(expanded) {
 
 let quickPointerDown=false;
 function handleIslandPointer(point) {
+  islandLastPointerPoint = point;
   const pressed=point.down&&!quickPointerDown;quickPointerDown=point.down;
   if(pressed&&quickWindow?.isVisible()&&!panelBindingPickerOpen&&!quickWindow.__panelDragging&&!isCaptureSurfaceActive()&&!quickWindow.webContents.isDevToolsOpened()){
     // The pointer helper can be DPI-virtualized. Electron supplies the cursor
@@ -1650,14 +1683,16 @@ function handleIslandPointer(point) {
   }
   if (!receiver) {
     win.setIgnoreMouseEvents(true);
-    if (win.isVisible()) { win.hide(); scheduleIdleTeardown(win, '文件中转', HOT_WINDOW_IDLE_MS); }
+    if (win.isVisible()) win.hide();
+    if (!win.__teardownTimer) scheduleIdleTeardown(win, '文件中转', HOT_WINDOW_IDLE_MS);
     return;
   }
   cancelIdleTeardown(win);
   islandDisplayId = receiver.id;
   win.setBounds(islandBounds('sleep'));
-  win.setIgnoreMouseEvents(false);
-  if (!win.isVisible()) win.showInactive();
+  // The first paint is gated in revealIslandWindowAfterPaint; do not expose
+  // Chromium's uncomposited white startup surface over the dragged window.
+  if (win.__islandPaintReady) revealIslandWindowAfterPaint(win);
 }
 
 async function setupIslandPointer() {
@@ -6289,6 +6324,7 @@ function registerShortcuts() {
 }
 
 async function initialize() {
+  assertLegacyProfileWritable(app.getPath('userData'));
   const root = resolveDataRoot();
   if (!root) {
     // 一个可写目录都找不到：给出可操作的说明，而不是抛一段 stack
@@ -6300,6 +6336,7 @@ async function initialize() {
     ].join('\n'));
   }
   dataRoot = root;
+  assertLegacyProfileWritable(dataRoot);
   if (dataRootNotice) {
     console.warn(`[数据目录] 默认位置不可写，已回落到${dataRootNotice}：${dataRoot}`);
   }

@@ -12,8 +12,11 @@ const root = path.resolve(__dirname, '..');
 const dllNames = ['input', 'capture', 'stitch', 'winocr'].map(name => `suira_${name}.dll`);
 const binaries = ['suira-host.exe', ...dllNames, 'WebView2Loader.dll'];
 const fonts = ['assets/fonts/MiSansVF.ttf', 'assets/fonts/MiSans-LICENSE.pdf'];
+const skippedSourceAsset = /^(?:__fx_.*|node_modules|tests|tessdata|(?:electron|chromium|chrome|tesseract|node)(?:[._-].*)?)$|\.(?:exe|dll|pdb|obj|lib|asar|node|cs|csproj|sln)$/i;
 const required = [
   ...binaries, ...fonts, 'src/index.html', 'src/webview2-bridge.js',
+  'src/popup-panel.html', 'src/popup-panel.js', 'src/popup-panel.css',
+  'src/popup-clipboard.html', 'src/popup-clipboard.js', 'src/popup-clipboard.css',
   'assets/icon.ico', 'assets/suira-icon-runtime.png', 'assets/licenses/miaoyan.txt',
   'assets/licenses/WebView2Loader.LICENSE.txt',
   'vendor/miaoyan-windows/lib/preview.mjs', 'package.json', 'manifest.json'
@@ -40,9 +43,19 @@ function listFiles(rootDir, relative = '') {
   });
 }
 
+function sourceUiFiles(relative = '') {
+  return fs.readdirSync(path.join(root, 'src', relative), { withFileTypes: true }).flatMap(entry => {
+    if (skippedSourceAsset.test(entry.name)) return [];
+    const child = relative ? `${relative}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) return sourceUiFiles(child);
+    return entry.isFile() ? [`src/${child}`] : [];
+  });
+}
+
 function validatePayload(output) {
   const files = listFiles(output);
   for (const file of required) assert.ok(files.includes(file), `Missing payload: ${file}`);
+  for (const file of sourceUiFiles()) assert.ok(files.includes(file), `Missing packaged UI source: ${file}`);
   const { name, version, description } = require('../package.json');
   assert.deepEqual(readJson(path.join(output, 'package.json')), { name, version, description });
   for (const font of fonts) {

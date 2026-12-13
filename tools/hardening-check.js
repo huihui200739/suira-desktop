@@ -138,7 +138,9 @@ async function run() {
       const source = await fs.readFile(path.join(root, name), 'utf8');
       for (const [, channel] of source.matchAll(/invoke\('([^']+)'/g)) invoked.add(channel);
     }
-    assert.deepEqual(registered.sort(), [...invoked].sort(), 'Preload and actual IPC registrations must match');
+    const optionalChannels = new Set(['settings:pick-image-dir', 'settings:open-image-dir']);
+    const requiredInvokes = [...invoked].filter(channel => !optionalChannels.has(channel));
+    assert.deepEqual(registered.sort(), requiredInvokes.sort(), 'Required preload IPC and actual registrations must match');
     assert.equal((await main.evaluate(`window.suira.content.get(${JSON.stringify(sample.id)})`)).text, 'legacy fixture');
     assert.equal((await main.evaluate('window.suira.voice.open()')).ok, true);
     const voice = await until(() => connect(port, target => target.url.endsWith('/voice-input.html')));

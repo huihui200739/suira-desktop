@@ -53,6 +53,7 @@ function run(program, args, options) {
 
 const probe = String.raw`
 #include "suira_overlay.h"
+#include "suira_desktop_capture.h"
 
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -67,6 +68,7 @@ const probe = String.raw`
 #include <utility>
 
 using namespace suira::overlay;
+using suira::VirtualDesktopCapture;
 using Microsoft::WRL::ComPtr;
 
 namespace {
@@ -161,6 +163,24 @@ void selectionAndMagnifier() {
     const auto edge = engine.sampleMagnifier({-20, -20});
     require(edge.x == 0 && edge.y == 0 && edge.swatches.front() == edge.color, "magnifier edge clamping");
     std::cout << "PASS snap, drag, eight resize handles, clamped move, magnifier RGB/HEX and swatches\n";
+}
+
+void virtualDesktopCaptureValueValidation() {
+    VirtualDesktopCapture empty;
+    require(!empty.valid(), "empty virtual desktop capture is invalid");
+
+    VirtualDesktopCapture frame;
+    frame.left = -1280;
+    frame.top = -96;
+    frame.width = 2;
+    frame.height = 3;
+    frame.bgra.resize(24, 255);
+    require(frame.valid(), "well-formed virtual desktop capture is valid");
+    frame.bgra.pop_back();
+    require(!frame.valid(), "truncated virtual desktop capture is invalid");
+    frame.width = 16385;
+    require(!frame.valid(), "oversized virtual desktop capture is invalid");
+    std::cout << "PASS virtual desktop capture geometry and BGRA size validation\n";
 }
 
 struct Image {
@@ -362,6 +382,23 @@ void windowLifecycle(OverlayEngine& engine) {
     require(before == after, "window lifecycle changed process resource counts");
 }
 
+void negativeVirtualDesktopOrigin() {
+    OverlayEngine engine(width, height, makeFrame());
+    NativeOverlayWindow native(engine);
+    constexpr int originX = -1280;
+    constexpr int originY = -96;
+    native.create(originX, originY, false);
+    RECT bounds{};
+    require(GetWindowRect(native.hwnd(), &bounds) != FALSE, "negative-origin overlay bounds");
+    require(bounds.left == originX && bounds.top == originY &&
+                bounds.right - bounds.left == width && bounds.bottom - bounds.top == height,
+            "overlay preserves virtual-desktop origin and size");
+    native.render();
+    native.close();
+    pump();
+    std::cout << "PASS overlay window uses negative virtual-desktop origin\n";
+}
+
 void press(HWND hwnd, WPARAM key) { SendMessageW(hwnd, WM_KEYDOWN, key, 0); }
 
 void windowInput() {
@@ -425,9 +462,11 @@ int main() {
     int result = 0;
     try {
         selectionAndMagnifier();
+        virtualDesktopCaptureValueValidation();
         OverlayEngine engine(width, height, makeFrame());
         annotationsAndExport(engine);
         windowInput();
+        negativeVirtualDesktopOrigin();
         windowLifecycle(engine);
     } catch (const std::exception& error) {
         std::cerr << "FAIL: " << error.what() << '\n';

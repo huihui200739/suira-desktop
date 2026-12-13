@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { IslandPointerProbe, receiverBounds, receiverDisplay, edgeWindowShape } = require('../lib/island-wake');
+const { IslandPointerProbe, receiverBounds, receiverDisplay, readyReceiverDisplay, edgeWindowShape } = require('../lib/island-wake');
 const { ensureNativeHost, findCsc } = require('../lib/key-watch');
 
 let passed = 0;
@@ -44,6 +44,13 @@ function fakeChild() {
     assert.equal(receiverDisplay(displays, {x:960,y:2,down:true}).id, 1);
     assert.equal(receiverDisplay(displays, {x:400,y:2,down:true}), null);
     assert.equal(receiverDisplay(displays, {x:960,y:200,down:true}), null);
+  });
+  await check('透明接收窗必须完成首帧后才允许显示', () => {
+    const heldAtReceiver = {x:960,y:2,down:true};
+    assert.equal(readyReceiverDisplay(displays, heldAtReceiver, false), null);
+    assert.equal(readyReceiverDisplay(displays, heldAtReceiver, true).id, 1);
+    assert.equal(readyReceiverDisplay(displays, {...heldAtReceiver, down:false}, true), null);
+    assert.equal(readyReceiverDisplay(displays, {x:400,y:2,down:true}, true), null);
   });
   await check('负坐标副屏与顶部任务栏使用各自工作区', () => {
     assert.equal(receiverDisplay(displays, {x:-640,y:-38,down:true}).id, 2);

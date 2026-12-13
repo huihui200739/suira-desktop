@@ -25,6 +25,8 @@ constexpr wchar_t kHost[] = L"suira.app";
 constexpr std::wstring_view kOrigin = L"https://suira.app/";
 constexpr wchar_t kWindowClass[] = L"Suira.WebView2";
 constexpr UINT kProcessFailedMessage = WM_APP + 0x2D1;
+constexpr UINT kPopupRecycleDelayMs = 20'000;
+constexpr auto kProgrammaticFocus = static_cast<COREWEBVIEW2_MOVE_FOCUS_REASON>(0);
 fs::path adjacentLoader() {
     std::wstring filename(32768, L'\0');
     const DWORD length = GetModuleFileNameW(nullptr, filename.data(), static_cast<DWORD>(filename.size()));
@@ -182,6 +184,11 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         HICON iconSmall = nullptr;
         bool attaching = false;
         bool ready = false;
+        bool showRequested = false;
+        bool hidingPopup = false;
+        bool closing = false;
+        UINT_PTR recycleTimer = 0;
+        UINT_PTR recycleTimerSequence = 0;
         bool processFailedRegistered = false;
         EventRegistrationToken processFailedToken{};
         EventRegistrationToken windowCloseToken{};
@@ -274,8 +281,35 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
             }
             break;
         case WM_CLOSE:
-            if (auto state = window->owner.lock()) state->close(window->spec.id);
+            if (auto state = window->owner.lock()) {
+                if (window->spec.popup) state->hidePopup(window->spec.id);
+                else state->close(window->spec.id);
+            }
             return 0;
+        case WM_ACTIVATE:
+            if (window->spec.popup && LOWORD(wp) == WA_INACTIVE && window->showRequested && !window->hidingPopup) {
+                if (auto state = window->owner.lock()) state->hidePopup(window->spec.id);
+            }
+            break;
+        case WM_KILLFOCUS:
+            if (window->spec.popup && window->showRequested && !window->hidingPopup) {
+                const auto next = reinterpret_cast<HWND>(wp);
+                const bool remainsInside = next && GetAncestor(next, GA_ROOT) == hwnd;
+                if (!remainsInside) {
+                    if (auto state = window->owner.lock()) state->hidePopup(window->spec.id);
+                }
+            }
+            break;
+        case WM_TIMER:
+            if (window->spec.popup && window->recycleTimer == static_cast<UINT_PTR>(wp)) {
+                const auto timer = std::exchange(window->recycleTimer, 0);
+                KillTimer(hwnd, timer);
+                if (!window->showRequested) {
+                    if (auto state = window->owner.lock()) state->close(window->spec.id);
+                }
+                return 0;
+            }
+            break;
         case kProcessFailedMessage:
             if (auto state = window->owner.lock()) {
                 const auto found = state->windows.find(window->spec.id);
@@ -294,12 +328,18 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
             break;
         case WM_SIZE:
             if (window->controller) {
-                window->controller->put_IsVisible(wp != SIZE_MINIMIZED && IsWindowVisible(hwnd));
+                BOOL visible = wp != SIZE_MINIMIZED && IsWindowVisible(hwnd);
+                if (window->spec.popup && !window->showRequested) visible = FALSE;
+                window->controller->put_IsVisible(visible);
                 if (wp != SIZE_MINIMIZED) window->resize();
             }
             break;
         case WM_SHOWWINDOW:
-            if (window->controller) window->controller->put_IsVisible(wp && !IsIconic(hwnd));
+            if (window->controller) {
+                BOOL visible = wp && !IsIconic(hwnd);
+                if (window->spec.popup && !window->showRequested) visible = FALSE;
+                window->controller->put_IsVisible(visible);
+            }
             break;
         case WM_MOVE:
             if (window->controller) window->controller->NotifyParentWindowPositionChanged();
@@ -363,10 +403,57 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
         environment.Reset();
     }
 
+    void cancelPopupRecycle(const std::shared_ptr<Window>& window) {
+        if (!window->recycleTimer) return;
+        if (window->hwnd) KillTimer(window->hwnd, window->recycleTimer);
+        window->recycleTimer = 0;
+    }
+
+    bool schedulePopupRecycle(const std::shared_ptr<Window>& window) {
+        if (!window->hwnd || !IsWindow(window->hwnd)) return false;
+        if (window->recycleTimer) return true;
+        if (++window->recycleTimerSequence == 0) ++window->recycleTimerSequence;
+        const auto timer = SetTimer(window->hwnd, window->recycleTimerSequence, kPopupRecycleDelayMs, nullptr);
+        if (!timer) return false;
+        window->recycleTimer = timer;
+        return true;
+    }
+
+    HRESULT present(const std::shared_ptr<Window>& window, bool focus) {
+        if (!window->hwnd || !IsWindow(window->hwnd) || !window->controller) return E_PENDING;
+        HRESULT hr = window->controller->put_IsVisible(TRUE);
+        if (FAILED(hr)) return hr;
+        ShowWindow(window->hwnd, SW_SHOWNORMAL);
+        if (!focus) return S_OK;
+        SetForegroundWindow(window->hwnd);
+        SetFocus(window->hwnd);
+        return window->controller->MoveFocus(kProgrammaticFocus);
+    }
+
+    bool hidePopup(const std::shared_ptr<Window>& window) {
+        if (!window || !window->spec.popup || window->closing) return false;
+        window->showRequested = false;
+        window->hidingPopup = true;
+        if (window->controller) window->controller->put_IsVisible(FALSE);
+        if (window->hwnd) ShowWindow(window->hwnd, SW_HIDE);
+        window->hidingPopup = false;
+        schedulePopupRecycle(window);
+        return true;
+    }
+
+    bool hidePopup(std::string_view id) {
+        const auto found = windows.find(id);
+        return found != windows.end() && hidePopup(found->second);
+    }
+
     bool close(std::string_view id) {
         const auto found = windows.find(id);
         if (found == windows.end()) return false;
         auto window = found->second;
+        if (window->closing) return false;
+        window->closing = true;
+        window->showRequested = false;
+        cancelPopupRecycle(window);
         windows.erase(found);
         if (window->web && window->processFailedRegistered) {
             window->web->remove_ProcessFailed(window->processFailedToken);
@@ -452,7 +539,13 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
             [owner = weak_from_this(), target = std::weak_ptr<Window>(window)](HRESULT error, ICoreWebView2Controller* result) {
                 if (auto state = owner.lock()) {
                     --state->pendingControllers;
-                    if (auto targetWindow = target.lock(); targetWindow && targetWindow->hwnd) {
+                    if (auto targetWindow = target.lock(); targetWindow && targetWindow->hwnd && !targetWindow->closing) {
+                        const auto current = state->windows.find(targetWindow->spec.id);
+                        if (current == state->windows.end() || current->second != targetWindow) {
+                            if (result) result->Close();
+                            state->releaseIfIdle();
+                            return S_OK;
+                        }
                         if (SUCCEEDED(error)) error = result ? state->configure(targetWindow, result) : E_POINTER;
                         if (FAILED(error)) state->fail(targetWindow, error);
                     } else if (result) {
@@ -556,11 +649,10 @@ struct WebView2Host::State : std::enable_shared_from_this<State> {
                 BOOL success = FALSE;
                 auto error = args->get_IsSuccess(&success);
                 if (SUCCEEDED(error) && !success) error = HRESULT_FROM_WIN32(ERROR_BAD_NET_RESP);
-                if (SUCCEEDED(error) && active->spec.visible) {
-                    ShowWindow(active->hwnd, SW_SHOWNORMAL);
-                    error = active->controller->put_IsVisible(TRUE);
-                }
                 if (const auto state = active->owner.lock()) {
+                    if (SUCCEEDED(error) && active->showRequested) {
+                        error = state->present(active, active->spec.popup);
+                    }
                     if (SUCCEEDED(error)) {
                         active->ready = true;
                         if (state->options.onReady) state->options.onReady(active->spec.id);
@@ -626,6 +718,7 @@ HRESULT WebView2Host::openWindow(const WindowSpec& spec) {
     auto window = std::make_shared<State::Window>();
     window->owner = state;
     window->spec = spec;
+    window->showRequested = !spec.popup && spec.visible;
     auto hr = readBridge(state->options.appRoot, window->bridge);
     if (FAILED(hr)) return hr;
     state->windows.emplace(spec.id, window);
@@ -711,6 +804,38 @@ bool WebView2Host::resetWindowBounds(std::string_view id, int width, int height)
     const int top = work.top + (std::max)(0, (availH - clampedH) / 2);
     return SetWindowPos(hwnd, nullptr, left, top, clampedW, clampedH, SWP_NOZORDER | SWP_NOACTIVATE) != FALSE;
 }
+
+bool WebView2Host::showPopup(std::string_view id, const RECT& bounds) {
+    const auto found = state_->windows.find(id);
+    if (found == state_->windows.end() || !found->second->spec.popup ||
+        bounds.left >= bounds.right || bounds.top >= bounds.bottom ||
+        static_cast<long long>(bounds.right) - bounds.left > INT_MAX ||
+        static_cast<long long>(bounds.bottom) - bounds.top > INT_MAX) return false;
+    const auto& window = found->second;
+    if (window->closing || !window->hwnd || !IsWindow(window->hwnd)) return false;
+    const auto oldBounds = window->spec.bounds;
+    const bool wasRequested = window->showRequested;
+    const bool hadRecycleTimer = window->recycleTimer != 0;
+    window->spec.bounds = bounds;
+    state_->cancelPopupRecycle(window);
+    window->showRequested = true;
+    if (!SetWindowPos(window->hwnd, nullptr, bounds.left, bounds.top,
+            bounds.right - bounds.left, bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE)) {
+        window->spec.bounds = oldBounds;
+        window->showRequested = wasRequested;
+        if (!wasRequested && hadRecycleTimer) state_->schedulePopupRecycle(window);
+        return false;
+    }
+    if (!window->ready || !window->controller) return true;
+    const auto error = state_->present(window, true);
+    if (FAILED(error)) {
+        state_->hidePopup(window);
+        return false;
+    }
+    return true;
+}
+
+bool WebView2Host::hidePopup(std::string_view id) { return state_->hidePopup(id); }
 
 void WebView2Host::destroyAll() {
     auto state = state_;

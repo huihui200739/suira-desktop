@@ -163,7 +163,7 @@
 
   const page = window.location?.pathname?.split('/').pop();
 
-  expose('suira', {
+  const suiraApi = {
     license: {
       status: () => invoke('license:status'),
       verify: () => invoke('license:status', { verify: true }),
@@ -544,7 +544,18 @@
       openImageDir: () => invoke('settings:open-image-dir'),
       onChanged: (callback) => subscribe('settings:changed', callback)
     }
-  });
+  };
+
+  if (page === 'popup-panel.html' || page === 'popup-clipboard.html') {
+    suiraApi.popup = {
+      search: query => invoke('popup:search', query),
+      execute: (kind, id) => invoke('popup:execute', kind, id),
+      onShown: callback => subscribe('popup:shown', callback),
+      hide: () => invoke('window:hide')
+    };
+  }
+
+  expose('suira', suiraApi);
 
   if (page === 'pin.html') {
     expose('pinApi', {

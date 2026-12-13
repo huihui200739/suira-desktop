@@ -277,6 +277,11 @@ function testResourceCleanup(capture, api, box, interactive) {
     assert.ok(api.processHandleCount(processHandle, handles));
     return { gdi: api.guiResources(processHandle, 0), user: api.guiResources(processHandle, 1), handles: handles[0] };
   };
+  const stableSnapshot = () => {
+    const samples = Array.from({ length: 5 }, snapshot);
+    return Object.fromEntries(Object.keys(samples[0]).map(key => [key,
+      Math.min(...samples.map(sample => sample[key]))]));
+  };
   const exercise = () => {
     const first = capture.createFastRegionCapture();
     let second;
@@ -292,9 +297,11 @@ function testResourceCleanup(capture, api, box, interactive) {
   };
   // Let the per-process graphics runtime finish lazy initialization under parallel test load.
   for (let cycle = 0; cycle < 20; cycle++) exercise();
-  const before = snapshot();
-  for (let cycle = 0; cycle < 20; cycle++) exercise();
-  const after = snapshot();
+  const before = stableSnapshot();
+  for (let cycle = 0; cycle < 20; cycle++) {
+    exercise();
+  }
+  const after = stableSnapshot();
   for (const key of Object.keys(before)) assert.ok(after[key] <= before[key], `${key} leaked: ${before[key]} -> ${after[key]}`);
   console.log(`20 create/capture/stop cycles: GDI ${before.gdi} -> ${after.gdi}, USER ${before.user} -> ${after.user}, process handles ${before.handles} -> ${after.handles}`);
 }

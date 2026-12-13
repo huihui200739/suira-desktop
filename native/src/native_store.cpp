@@ -15,6 +15,8 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 #pragma comment(lib, "winsqlite3.lib")
@@ -315,6 +317,18 @@ bool createKeyFile(const std::wstring& path, const std::string& stored) {
 
 }  // namespace
 
+bool loadExistingDpapiKey(const std::wstring& keyPath, std::uint8_t outKey[32]) {
+    if (!outKey) return false;
+    SecureZeroMemory(outKey, 32);
+    if (keyPath.empty() || keyPath.find(L'\0') != std::wstring::npos) return false;
+    try {
+        return readKeyFile(keyPath, outKey) == KeyFile::loaded;
+    } catch (const std::exception&) {
+        SecureZeroMemory(outKey, 32);
+        return false;
+    }
+}
+
 bool loadOrCreateDpapiKey(const std::wstring& keyPath, std::uint8_t outKey[32]) {
     if (!outKey) return false;
     SecureZeroMemory(outKey, 32);
@@ -339,6 +353,37 @@ bool loadOrCreateDpapiKey(const std::wstring& keyPath, std::uint8_t outKey[32]) 
         return readKeyFile(keyPath, outKey) == KeyFile::loaded;
     } catch (const std::exception&) {
         return false;
+    }
+}
+
+WorkspaceKeyStatus selectWorkspaceKey(const std::filesystem::path& userDataDir,
+    std::uint8_t outKey[32], bool allowCreate) {
+    if (!outKey || userDataDir.empty()) return WorkspaceKeyStatus::invalid;
+    SecureZeroMemory(outKey, 32);
+    try {
+        const auto nativeKey = userDataDir / L"suira-store.key";
+        const auto legacyJson = userDataDir / L"suira-data.json";
+        const auto legacyKey = userDataDir / L"suira-data.key";
+        std::error_code error;
+        const auto exists = [&](const std::filesystem::path& path) {
+            error.clear();
+            const bool present = std::filesystem::exists(path, error);
+            if (error) throw std::system_error(error, "Cannot inspect Suira profile");
+            return present;
+        };
+
+        if (exists(nativeKey)) {
+            return loadExistingDpapiKey(nativeKey.wstring(), outKey)
+                ? WorkspaceKeyStatus::loaded : WorkspaceKeyStatus::invalid;
+        }
+        // A legacy key without the native key belongs to a profile that still needs migration.
+        if (exists(legacyJson) || exists(legacyKey)) return WorkspaceKeyStatus::legacyPending;
+        if (!allowCreate || exists(userDataDir / L"suira.db")) return WorkspaceKeyStatus::missing;
+        return loadOrCreateDpapiKey(nativeKey.wstring(), outKey)
+            ? WorkspaceKeyStatus::created : WorkspaceKeyStatus::invalid;
+    } catch (const std::exception&) {
+        SecureZeroMemory(outKey, 32);
+        return WorkspaceKeyStatus::invalid;
     }
 }
 
@@ -387,6 +432,81 @@ std::string readMeta(sqlite3* db, std::string_view name) {
     Statement query(db, "SELECT value FROM kv_meta WHERE key = ?");
     query.bind(1, name);
     return query.next() ? query.string(0) : std::string{};
+}
+
+bool tableExists(sqlite3* db, std::string_view table) {
+    Statement query(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+    query.bind(1, table);
+    return query.next();
+}
+
+enum class KeyVerification { valid, invalid, unavailable };
+
+constexpr std::string_view kKeyVerifierAad = "suira:store-key-verifier";
+constexpr std::string_view kKeyVerifierPlaintext = "suira-store-key-v1";
+
+KeyVerification verifyEncryptedField(sqlite3* db, const std::uint8_t* key,
+    const char* sql, std::string_view field) {
+    Statement row(db, sql);
+    if (!row.next()) return KeyVerification::unavailable;
+    Statement fields(db, kEnvelopeSql);
+    std::string plaintext;
+    return decodeEnvelope(AesGcm(key), fields, row.string(1), row.string(0) + ':' + std::string(field), plaintext)
+        ? KeyVerification::valid : KeyVerification::invalid;
+}
+
+KeyVerification verifyEncryptedSetting(sqlite3* db, const std::uint8_t* key, const char* sql) {
+    Statement row(db, sql);
+    if (!row.next()) return KeyVerification::unavailable;
+    Statement fields(db, kEnvelopeSql);
+    std::string plaintext;
+    return decodeEnvelope(AesGcm(key), fields, row.string(1), row.string(0), plaintext)
+        ? KeyVerification::valid : KeyVerification::invalid;
+}
+
+KeyVerification verifyExistingKey(sqlite3* db, const std::uint8_t* key) {
+    const auto verifier = readMeta(db, "encryption_key_check");
+    if (!verifier.empty()) {
+        Statement fields(db, kEnvelopeSql);
+        std::string plaintext;
+        if (!decodeEnvelope(AesGcm(key), fields, verifier, kKeyVerifierAad, plaintext)) {
+            return KeyVerification::invalid;
+        }
+        return plaintext == kKeyVerifierPlaintext ? KeyVerification::valid : KeyVerification::invalid;
+    }
+
+    for (const auto& [sql, field] : {
+        std::pair{"SELECT id,title FROM items WHERE encrypted=1 AND title IS NOT NULL AND title <> '' LIMIT 1", "title"},
+        std::pair{"SELECT id,text FROM items WHERE encrypted=1 AND text IS NOT NULL AND text <> '' LIMIT 1", "text"},
+        std::pair{"SELECT id,file_path FROM items WHERE encrypted=1 AND file_path IS NOT NULL AND file_path <> '' LIMIT 1", "filePath"},
+        std::pair{"SELECT id,source_json FROM items WHERE encrypted=1 AND source_json IS NOT NULL AND source_json <> '' LIMIT 1", "source"},
+        std::pair{"SELECT id,meta_json FROM items WHERE encrypted=1 AND meta_json IS NOT NULL AND meta_json <> '' LIMIT 1", "meta"},
+        std::pair{"SELECT id,title FROM tasks WHERE encrypted=1 AND title IS NOT NULL AND title <> '' LIMIT 1", "title"},
+        std::pair{"SELECT id,snapshot_json FROM tasks WHERE encrypted=1 AND snapshot_json IS NOT NULL AND snapshot_json <> '' LIMIT 1", "snapshot"},
+        std::pair{"SELECT id,title FROM notes WHERE encrypted=1 AND title IS NOT NULL AND title <> '' LIMIT 1", "title"},
+        std::pair{"SELECT id,custom_title FROM notes WHERE encrypted=1 AND custom_title IS NOT NULL AND custom_title <> '' LIMIT 1", "customTitle"},
+        std::pair{"SELECT id,text FROM notes WHERE encrypted=1 AND text IS NOT NULL AND text <> '' LIMIT 1", "text"},
+        std::pair{"SELECT id,file_path FROM notes WHERE encrypted=1 AND file_path IS NOT NULL AND file_path <> '' LIMIT 1", "filePath"},
+        std::pair{"SELECT id,meta_json FROM notes WHERE encrypted=1 AND meta_json IS NOT NULL AND meta_json <> '' LIMIT 1", "details"},
+        std::pair{"SELECT id,rich_text FROM notes WHERE encrypted=1 AND rich_text IS NOT NULL AND rich_text <> '' LIMIT 1", "richText"}
+    }) {
+        const auto result = verifyEncryptedField(db, key, sql, field);
+        if (result != KeyVerification::unavailable) return result;
+    }
+    for (const auto* sql : {
+        "SELECT 'settings:translateApiKey', json_extract(value_json,'$.translateApiKeyEnc') "
+            "FROM kv_config WHERE key='settings' AND json_type(value_json,'$.translateApiKeyEnc')='object' LIMIT 1",
+        "SELECT 'settings:voiceApiKey', json_extract(value_json,'$.voiceApiKeyEnc') "
+            "FROM kv_config WHERE key='settings' AND json_type(value_json,'$.voiceApiKeyEnc')='object' LIMIT 1"
+    }) {
+        const auto result = verifyEncryptedSetting(db, key, sql);
+        if (result != KeyVerification::unavailable) return result;
+    }
+    return KeyVerification::unavailable;
+}
+
+std::string makeKeyVerifier(const std::uint8_t* key) {
+    return encodeEnvelope(AesGcm(key), kKeyVerifierPlaintext, kKeyVerifierAad);
 }
 
 void bumpRevision(sqlite3* db) {
@@ -550,10 +670,54 @@ void NativeStore::open(const std::wstring& dbPath, const std::uint8_t* key32, bo
     if (dbPath.empty() || dbPath.find(L'\0') != std::wstring::npos) {
         throw std::invalid_argument("Invalid database path");
     }
-    const auto parent = std::filesystem::path(dbPath).parent_path();
+    const auto databasePath = std::filesystem::path(dbPath);
+    const bool memoryDatabase = dbPath == L":memory:";
+    std::error_code pathError;
+    const bool databaseExisted = memoryDatabase ? false : std::filesystem::exists(databasePath, pathError);
+    if (pathError) throw std::system_error(pathError, "Cannot inspect the Suira database path");
+    if (!memoryDatabase && !databaseExisted) {
+        const auto parent = databasePath.parent_path();
+        const auto legacyJson = parent / L"suira-data.json";
+        const auto legacyKey = parent / L"suira-data.key";
+        const auto nativeKey = parent / L"suira-store.key";
+        pathError.clear();
+        const bool hasLegacyJson = std::filesystem::exists(legacyJson, pathError);
+        if (pathError) throw std::system_error(pathError, "Cannot inspect the legacy Suira data path");
+        pathError.clear();
+        const bool hasLegacyKey = std::filesystem::exists(legacyKey, pathError);
+        if (pathError) throw std::system_error(pathError, "Cannot inspect the legacy Suira key path");
+        pathError.clear();
+        const bool hasNativeKey = std::filesystem::exists(nativeKey, pathError);
+        if (pathError) throw std::system_error(pathError, "Cannot inspect the native Suira key path");
+        if (hasLegacyJson || (hasLegacyKey && !hasNativeKey)) {
+            throw std::runtime_error("Legacy Suira data has not been migrated");
+        }
+    }
+    const auto parent = databasePath.parent_path();
     if (!parent.empty()) std::filesystem::create_directories(parent);
-    const auto path = std::filesystem::path(dbPath).u8string();
+    const auto path = databasePath.u8string();
     auto db = openDatabase(reinterpret_cast<const char*>(path.c_str()));
+
+    if (databaseExisted && tableExists(db.get(), "kv_meta")) {
+        const auto existingVersion = readMeta(db.get(), "schema_version");
+        if (!existingVersion.empty() && existingVersion != "1") {
+            throw std::runtime_error("Unsupported Suira schema version");
+        }
+        const auto existingMode = readMeta(db.get(), "encrypt_content");
+        if (!existingMode.empty() && existingMode != "0" && existingMode != "1") {
+            throw std::runtime_error("Cannot verify Suira encryption mode");
+        }
+        if (!existingMode.empty() && existingMode != (encryptContent ? "1" : "0")) {
+            throw std::invalid_argument("Encryption mode differs from the existing Suira library");
+        }
+        if (existingMode == "1") {
+            if (!key32) throw std::invalid_argument("Suira encryption key is unavailable");
+            if (verifyExistingKey(db.get(), key32) == KeyVerification::invalid) {
+                throw std::invalid_argument("Suira encryption key does not match the existing library");
+            }
+        }
+    }
+
     execute(db.get(), "PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY;"
         "PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;");
     {
@@ -573,6 +737,21 @@ void NativeStore::open(const std::wstring& dbPath, const std::uint8_t* key32, bo
     if (!mode.empty() && mode != (encryptContent ? "1" : "0")) {
         throw std::invalid_argument("Encryption mode differs from the existing Suira library");
     }
+    const bool encrypted = mode.empty() ? encryptContent : mode == "1";
+    if (encrypted) {
+        if (!key32) throw std::invalid_argument("Suira encryption key is unavailable");
+        const auto verification = verifyExistingKey(db.get(), key32);
+        if (verification == KeyVerification::invalid) {
+            throw std::invalid_argument("Suira encryption key does not match the existing library");
+        }
+        // Older Node-created encrypted libraries may have no ciphertext to authenticate yet.
+        // The selected profile key is safe to pin before its first encrypted write.
+        if (readMeta(db.get(), "encryption_key_check").empty()) {
+            Statement verifier(db.get(), "INSERT INTO kv_meta(key, value) VALUES ('encryption_key_check', ?)");
+            verifier.bind(1, makeKeyVerifier(key32));
+            verifier.run();
+        }
+    }
     if (mode.empty()) {
         Statement writeMode(db.get(), "INSERT INTO kv_meta(key, value) VALUES ('encrypt_content', ?)");
         writeMode.bind(1, encryptContent ? "1" : "0");
@@ -587,7 +766,7 @@ void NativeStore::open(const std::wstring& dbPath, const std::uint8_t* key32, bo
         bumpRevision(db.get());
     }
     transaction.commit();
-    databasePath_ = std::filesystem::path(dbPath);
+    databasePath_ = databasePath;
     if (key32) std::copy_n(key32, key_.size(), key_.begin());
     hasKey_ = key32 != nullptr;
     encrypted_ = encryptContent;
@@ -1007,6 +1186,13 @@ int suira_store_load_dpapi_key(const wchar_t* keyPath, std::uint8_t* outKey) {
             throw std::runtime_error("Cannot load or create the DPAPI data key");
         }
         return 1;
+    });
+}
+
+int suira_store_select_workspace_key(const wchar_t* userDataDir, std::uint8_t* outKey, int allowCreate) {
+    return abiCall(-1, [&] {
+        if (!userDataDir || !outKey) throw std::invalid_argument("Missing workspace key arguments");
+        return static_cast<int>(suira::selectWorkspaceKey(userDataDir, outKey, allowCreate != 0));
     });
 }
 
