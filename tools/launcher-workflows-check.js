@@ -2,10 +2,11 @@
 // Real Electron, native icons and production IPC; only the profile, indexed
 // shortcuts, clipboard and OS shortcut registrations are isolated test fixtures.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
-const {connect}=require('./runtime-client');
+const {connect}=require('./runtime-client'),{supportsSystemGlass}=require('../lib/window-material');
 const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-'));
 const electron=[process.env.SUIRA_ELECTRON,'C:\\suira-electron\\electron.exe',path.join(root,'node_modules','electron','dist','electron.exe')].filter(Boolean).find(fs.existsSync);
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),sockets=[];let child;
+const nativeBackdropExpected=supportsSystemGlass();
 async function until(fn){let last;for(let n=0;n<200;n++){try{const result=await fn();if(result)return result;}catch(e){last=e;}await wait(80);}throw last||Error('Launcher did not reach expected state');}
 (async()=>{
   assert.ok(electron,'Install Electron dependencies or set SUIRA_ELECTRON');
@@ -32,7 +33,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   const panel=await until(()=>connect(port,t=>t.url.endsWith('/quickpanel.html')));sockets.push(panel.ws);
   await until(()=>panel.evaluate('document.querySelectorAll(".key").length===38'));
   const info=async()=> (await main.evaluate('window.suira.app.info()')).windows.find(w=>w.url.endsWith('/quickpanel.html'));
-  await until(async()=>(await info()).visible);await wait(200);assert.equal((await info()).nativeBlur,true,'Rounded panel uses the native backdrop');
+  await until(async()=>(await info()).visible);await wait(200);assert.equal((await info()).nativeBlur,nativeBackdropExpected,'Rounded panel follows native backdrop support');
   await until(()=>panel.evaluate('!document.getElementById("panel-guide").hidden'));
   assert.equal(await panel.evaluate('getComputedStyle(document.querySelector(".foot-hints")).display'),'none');
   await panel.evaluate(`document.getElementById('guide-close').click();true`);
@@ -203,7 +204,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
     await panel.send('Page.bringToFront');
     assert.equal((await panel.evaluate(`window.suira.quick.setPresentation('fullscreen')`)).ok,true);
     await until(async()=>{const win=await info();return win.full&&win.visible&&Object.keys(win.bounds).every(k=>Math.abs(win.bounds[k]-win.display[k])<=1);}).catch(async error=>{console.error('Fullscreen state:',await info());throw error;});
-    assert.equal((await info()).nativeBlur,true,'Fullscreen keeps the native backdrop');
+    assert.equal((await info()).nativeBlur,nativeBackdropExpected,'Fullscreen follows native backdrop support');
     await panel.evaluate(`document.getElementById('mode-apps').click();true`);
     assert.equal(await panel.evaluate(`document.getElementById('panel').dataset.presentation`),'fullscreen');
     await panel.evaluate(`document.getElementById('panel-more').click();true`);
@@ -268,7 +269,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   console.log('PASS selecting window replaces the saved fullscreen preference and reopens as a window');
   await again.evaluate(`document.getElementById('panel-more').click();document.querySelector('[data-menu-section="appearance"]').click();document.querySelector('[data-material="clear"]').click();true`);
   await until(()=>again.evaluate(`getComputedStyle(document.getElementById('panel')).getPropertyValue('--panel-opacity').trim()==='0.87'`));
-  assert.equal((await resumed.evaluate('window.suira.settings.get()')).panelMaterial,'clear');assert.equal((await resumed.evaluate('window.suira.app.info()')).windows.find(w=>w.url.endsWith('/quickpanel.html')).nativeBlur,true,'Clear material keeps native background glass');
+  assert.equal((await resumed.evaluate('window.suira.settings.get()')).panelMaterial,'clear');assert.equal((await resumed.evaluate('window.suira.app.info()')).windows.find(w=>w.url.endsWith('/quickpanel.html')).nativeBlur,nativeBackdropExpected,'Clear material follows native backdrop support');
   console.log('PASS material presets apply immediately and persist across restart');
 })().catch(error=>{console.error(error);if(fs.existsSync(path.join(tmp,'app.log')))console.error(fs.readFileSync(path.join(tmp,'app.log'),'utf8').slice(-1700));process.exitCode=1;}).finally(async()=>{
   sockets.forEach(ws=>ws.close());if(child&&child.exitCode===null)child.kill();await wait(500);
