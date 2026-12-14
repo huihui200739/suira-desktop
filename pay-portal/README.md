@@ -22,6 +22,16 @@
    - `ALIPAY_OUT_PRODUCT_ID`：`DIRECT_afb4dc262986303788566930c717598c`
 5. 点击 **Deploy**，拿到 `https://你的项目.vercel.app` 后，填回手机支付宝「即刻收」小程序的 **商品访问 URL** 并提交审核即可。
 
+## 赠码 / 永久体验码（`PROMO_LICENSE_KEYS`）
+- 可通过服务端 Secret 环境变量 `PROMO_LICENSE_KEYS` 配置永久有效的体验/赠予许可证密钥（多个密钥用逗号、空格或换行分隔，或使用 JSON 字符串数组；**切勿写入 Git 仓库**）。
+- 命中 `PROMO_LICENSE_KEYS` 的密钥在 `/api/activate` 与 `/api/consult` 中会直接核验通过并签发标准 `SL1.` 凭证，仍受每码最多 `2` 台设备的名额约束（配置 `SUIRA_LICENSES` KV 时跨实例持久化）。
+- Cloudflare Workers 部署与配置 Secret：
+  ```powershell
+  cd pay-portal
+  npx wrangler secret put PROMO_LICENSE_KEYS
+  npx wrangler deploy
+  ```
+
 ## 本地运行与自检
 ```powershell
 cd pay-portal

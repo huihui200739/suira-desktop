@@ -153,9 +153,65 @@ function toBase64Url(bytes) {
   return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-async function sha256Hex(text) {
+async function sha256Bytes(text) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return new Uint8Array(digest);
+}
+
+async function sha256Hex(text) {
+  const bytes = await sha256Bytes(text);
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function timingSafeEqualBytes(a, b) {
+  if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+function parsePromoLicenseKeys(raw) {
+  const input = String(raw || '').trim();
+  if (!input) return [];
+  let entries = [];
+  if (input.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(input);
+      if (Array.isArray(parsed)) entries = parsed;
+    } catch {
+      entries = [];
+    }
+  }
+  if (!entries.length) {
+    entries = input.split(/[\s,;]+/);
+  }
+  const seen = new Set();
+  const keys = [];
+  for (const entry of entries) {
+    let cleaned = String(entry || '').trim();
+    if (!cleaned) continue;
+    if (/^suira-/i.test(cleaned)) cleaned = cleaned.toUpperCase();
+    if (!/^[a-zA-Z0-9._:@-]{3,128}$/.test(cleaned) || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    keys.push(cleaned);
+  }
+  return keys;
+}
+
+async function isPromoLicenseKey(candidate, rawPromoKeys) {
+  const keys = parsePromoLicenseKeys(rawPromoKeys);
+  if (!keys.length) return false;
+  let normalized = String(candidate || '').trim();
+  if (/^suira-/i.test(normalized)) normalized = normalized.toUpperCase();
+  if (!/^[a-zA-Z0-9._:@-]{3,128}$/.test(normalized)) return false;
+
+  const targetDigest = await sha256Bytes(`suira-promo-v1:${normalized}`);
+  let matched = false;
+  for (const key of keys) {
+    const candidateDigest = await sha256Bytes(`suira-promo-v1:${key}`);
+    if (timingSafeEqualBytes(targetDigest, candidateDigest)) matched = true;
+  }
+  return matched;
 }
 
 async function signLicenseToken(payload, secretMaterial) {
@@ -294,6 +350,7 @@ export default {
         hasPrivateKey: Boolean(cfg.privateKey),
         hasAlipayPublicKey: Boolean(cfg.publicKey),
         hasLicenseKv: Boolean(env.SUIRA_LICENSES),
+        hasPromoKeys: parsePromoLicenseKeys(env.PROMO_LICENSE_KEYS).length > 0,
         maxDevices: MAX_DEVICES,
         outProductId: cfg.outProductId,
         gateway: cfg.gateway
@@ -335,12 +392,35 @@ export default {
     }
 
     if (pathname === '/api/consult') {
-      if (!cfg.configured) {
-        return jsonResponse({ ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '请先配置 ALIPAY_APP_ID 与 ALIPAY_PRIVATE_KEY' }, 503);
-      }
       try {
         const input = await readInput(request, url);
         const buyerId = sanitizeBuyerId(input.externalBuyerId || input.buyerId || '');
+        if (await isPromoLicenseKey(buyerId, env.PROMO_LICENSE_KEYS)) {
+          return jsonResponse({
+            ok: true,
+            configured: true,
+            outProductId: cfg.outProductId,
+            externalBuyerId: buyerId,
+            decision: 'ALLOW',
+            allowed: true,
+            purchaseRequired: false,
+            denied: false,
+            purchaseQrCode: '',
+            purchaseQrText: '',
+            purchaseUrl: '',
+            outRequestNo: '',
+            verified: true,
+            grantType: 'promo',
+            code: '10000',
+            msg: 'Success',
+            subCode: '',
+            subMsg: '',
+            raw: { decision: 'ALLOW', source: 'promo' }
+          });
+        }
+        if (!cfg.configured) {
+          return jsonResponse({ ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '请先配置 ALIPAY_APP_ID 与 ALIPAY_PRIVATE_KEY' }, 503);
+        }
         const callbackUrl = url.protocol === 'https:' ? `${url.origin}/?paid=1&buyerId=${encodeURIComponent(buyerId)}` : '';
         const res = await execAlipay('alipay.aipay.nowpaydirect.purchase.consult', {
           out_product_id: cfg.outProductId,
@@ -428,32 +508,43 @@ export default {
     }
 
     if (pathname === '/api/activate') {
-      if (!cfg.configured) {
-        return jsonResponse({ ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '服务端尚未配置支付宝密钥' }, 503);
-      }
       try {
         const input = await readInput(request, url);
         const licenseKey = sanitizeBuyerId(input.licenseKey || input.externalBuyerId || input.buyerId || '');
         const deviceHash = sanitizeDeviceHash(input.deviceHash || '');
         const deviceName = String(input.deviceName || 'Windows PC').trim().slice(0, 64) || 'Windows PC';
         const email = sanitizeEmail(input.email || '');
-        const res = await execAlipay('alipay.aipay.nowpaydirect.purchase.consult', {
-          out_product_id: cfg.outProductId,
-          external_buyer_id: licenseKey
-        }, env);
-        const decision = String(res.data.decision || res.data.access_decision || '').toUpperCase();
-        if (!res.ok || decision !== 'ALLOW') {
-          return jsonResponse({
-            ok: true,
-            activated: false,
-            decision: decision || 'PURCHASE_REQUIRED',
-            licenseKey,
-            maskedKey: maskLicenseKey(licenseKey),
-            maxDevices: MAX_DEVICES,
-            message: decision === 'DENY'
-              ? '该许可证当前不可用，请核对订单状态。'
-              : '该许可证密钥尚未完成买断，请先扫码支付后再激活。'
-          });
+        const promo = await isPromoLicenseKey(licenseKey, env.PROMO_LICENSE_KEYS);
+        const signingSecret = env.LICENSE_SIGNING_SECRET || cfg.privateKey;
+        let verified = true;
+
+        if (promo) {
+          if (!signingSecret) {
+            return jsonResponse({ ok: false, configured: false, code: 'LICENSE_SIGNING_NOT_CONFIGURED', message: '服务端尚未配置许可证签名密钥' }, 503);
+          }
+        } else {
+          if (!cfg.configured) {
+            return jsonResponse({ ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '服务端尚未配置支付宝密钥' }, 503);
+          }
+          const res = await execAlipay('alipay.aipay.nowpaydirect.purchase.consult', {
+            out_product_id: cfg.outProductId,
+            external_buyer_id: licenseKey
+          }, env);
+          const decision = String(res.data.decision || res.data.access_decision || '').toUpperCase();
+          if (!res.ok || decision !== 'ALLOW') {
+            return jsonResponse({
+              ok: true,
+              activated: false,
+              decision: decision || 'PURCHASE_REQUIRED',
+              licenseKey,
+              maskedKey: maskLicenseKey(licenseKey),
+              maxDevices: MAX_DEVICES,
+              message: decision === 'DENY'
+                ? '该许可证当前不可用，请核对订单状态。'
+                : '该许可证密钥尚未完成买断，请先扫码支付后再激活。'
+            });
+          }
+          verified = res.verified;
         }
 
         const kv = env.SUIRA_LICENSES;
@@ -506,7 +597,8 @@ export default {
           maxDevices: MAX_DEVICES,
           issuedAt: nowIso
         };
-        const licenseToken = await signLicenseToken(tokenPayload, env.LICENSE_SIGNING_SECRET || cfg.privateKey);
+        if (promo) tokenPayload.grant = 'promo';
+        const licenseToken = await signLicenseToken(tokenPayload, signingSecret);
         return jsonResponse({
           ok: true,
           activated: true,
@@ -519,7 +611,8 @@ export default {
           activeDevices,
           seatEnforced,
           devices: boundDevices,
-          verified: res.verified,
+          verified,
+          ...(promo ? { grantType: 'promo' } : {}),
           issuedAt: nowIso
         });
       } catch (err) {

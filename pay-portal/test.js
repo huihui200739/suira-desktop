@@ -357,13 +357,159 @@ async function run() {
       })).json();
       assert.equal(pc3Allowed.activated, true);
       assert.equal(pc3Allowed.activeDevices, 2);
+
+      // Promo license keys: bypass Alipay gateway, work across /api/consult & /api/activate, enforce 2-device seat limit
+      const previousPromoKeys = process.env.PROMO_LICENSE_KEYS;
+      process.env.PROMO_LICENSE_KEYS = 'suira-frnd-1111-2222, SUIRA-FRND-3333-4444';
+      try {
+        const healthWithPromo = await (await fetch(`${appBase}/api/health`)).json();
+        assert.equal(healthWithPromo.hasPromoKeys, true);
+        assert.ok(!JSON.stringify(healthWithPromo).includes('SUIRA-FRND'));
+
+        const consultCallsBeforePromo = consultCalls;
+        const promoConsult = await (await fetch(`${appBase}/api/consult`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ externalBuyerId: 'suira-frnd-1111-2222', createLinkIfNeeded: false })
+        })).json();
+        assert.equal(promoConsult.ok, true);
+        assert.equal(promoConsult.allowed, true);
+        assert.equal(promoConsult.decision, 'ALLOW');
+        assert.equal(promoConsult.verified, true);
+        assert.equal(promoConsult.grantType, 'promo');
+        assert.equal(promoConsult.externalBuyerId, 'SUIRA-FRND-1111-2222');
+        assert.equal(consultCalls, consultCallsBeforePromo, 'promo consult must not contact Alipay gateway');
+
+        const promoPc1 = await (await fetch(`${appBase}/api/activate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ licenseKey: 'suira-frnd-1111-2222', deviceHash: 'promo_device_0001', deviceName: 'Friend-PC-1' })
+        })).json();
+        assert.equal(promoPc1.ok, true);
+        assert.equal(promoPc1.activated, true);
+        assert.equal(promoPc1.licenseKey, 'SUIRA-FRND-1111-2222');
+        assert.equal(promoPc1.grantType, 'promo');
+        assert.ok(promoPc1.licenseToken.startsWith('SL1.'));
+        assert.equal(promoPc1.activeDevices, 1);
+        assert.equal(consultCalls, consultCallsBeforePromo, 'promo activation must not contact Alipay gateway');
+
+        const promoPc2 = await (await fetch(`${appBase}/api/activate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ licenseKey: 'SUIRA-FRND-1111-2222', deviceHash: 'promo_device_0002', deviceName: 'Friend-PC-2' })
+        })).json();
+        assert.equal(promoPc2.activated, true);
+        assert.equal(promoPc2.activeDevices, 2);
+
+        const promoPc3 = await (await fetch(`${appBase}/api/activate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ licenseKey: 'SUIRA-FRND-1111-2222', deviceHash: 'promo_device_0003', deviceName: 'Friend-PC-3' })
+        })).json();
+        assert.equal(promoPc3.activated, false);
+        assert.equal(promoPc3.code, 'DEVICE_LIMIT_REACHED');
+
+        const nonPromoStillBlocked = await (await fetch(`${appBase}/api/activate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ licenseKey: 'SUIRA-NOTP-ROMO-0000', deviceHash: 'promo_device_0004' })
+        })).json();
+        assert.equal(nonPromoStillBlocked.activated, false);
+        assert.equal(consultCalls, consultCallsBeforePromo + 1);
+      } finally {
+        if (previousPromoKeys === undefined) delete process.env.PROMO_LICENSE_KEYS;
+        else process.env.PROMO_LICENSE_KEYS = previousPromoKeys;
+      }
     } finally {
       await new Promise((resolve) => appServer.close(resolve));
     }
 
+    // 3. Cloudflare Worker (worker.js) promo key + KV seat enforcement test
+    const { default: worker } = await import('./worker.js');
+    const kvData = new Map();
+    const mockKv = {
+      async get(key, type) {
+        if (!kvData.has(key)) return null;
+        const value = kvData.get(key);
+        return type === 'json' ? JSON.parse(value) : value;
+      },
+      async put(key, value) {
+        kvData.set(key, String(value));
+      }
+    };
+    const workerEnv = {
+      ALIPAY_OUT_PRODUCT_ID: DEFAULT_OUT_PRODUCT_ID,
+      LICENSE_SIGNING_SECRET: 'worker-test-signing-secret',
+      PROMO_LICENSE_KEYS: '["SUIRA-WRKR-AAAA-1111", "suira-wrkr-bbbb-2222"]',
+      SUIRA_LICENSES: mockKv
+    };
+
+    const workerHealthRes = await worker.fetch(new Request('https://suira-pay.example/api/health'), workerEnv);
+    const workerHealth = await workerHealthRes.json();
+    assert.equal(workerHealth.ok, true);
+    assert.equal(workerHealth.hasPromoKeys, true);
+    assert.equal(workerHealth.hasLicenseKv, true);
+    assert.ok(!JSON.stringify(workerHealth).includes('SUIRA-WRKR'));
+
+    const workerConsultRes = await worker.fetch(new Request('https://suira-pay.example/api/consult', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ externalBuyerId: 'suira-wrkr-bbbb-2222', createLinkIfNeeded: false })
+    }), workerEnv);
+    const workerConsult = await workerConsultRes.json();
+    assert.equal(workerConsult.ok, true);
+    assert.equal(workerConsult.allowed, true);
+    assert.equal(workerConsult.decision, 'ALLOW');
+    assert.equal(workerConsult.grantType, 'promo');
+    assert.equal(workerConsult.externalBuyerId, 'SUIRA-WRKR-BBBB-2222');
+
+    const workerAct1 = await (await worker.fetch(new Request('https://suira-pay.example/api/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ licenseKey: 'suira-wrkr-aaaa-1111', deviceHash: 'worker_dev_0001', deviceName: 'Worker-PC-1' })
+    }), workerEnv)).json();
+    assert.equal(workerAct1.ok, true);
+    assert.equal(workerAct1.activated, true);
+    assert.equal(workerAct1.grantType, 'promo');
+    assert.equal(workerAct1.licenseKey, 'SUIRA-WRKR-AAAA-1111');
+    assert.ok(workerAct1.licenseToken.startsWith('SL1.'));
+    assert.equal(workerAct1.activeDevices, 1);
+
+    const workerAct2 = await (await worker.fetch(new Request('https://suira-pay.example/api/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ licenseKey: 'SUIRA-WRKR-AAAA-1111', deviceHash: 'worker_dev_0002', deviceName: 'Worker-PC-2' })
+    }), workerEnv)).json();
+    assert.equal(workerAct2.activated, true);
+    assert.equal(workerAct2.activeDevices, 2);
+
+    const workerAct3 = await (await worker.fetch(new Request('https://suira-pay.example/api/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ licenseKey: 'SUIRA-WRKR-AAAA-1111', deviceHash: 'worker_dev_0003', deviceName: 'Worker-PC-3' })
+    }), workerEnv)).json();
+    assert.equal(workerAct3.activated, false);
+    assert.equal(workerAct3.code, 'DEVICE_LIMIT_REACHED');
+
+    const workerDeact = await (await worker.fetch(new Request('https://suira-pay.example/api/deactivate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ licenseKey: 'SUIRA-WRKR-AAAA-1111', deviceHash: 'worker_dev_0001' })
+    }), workerEnv)).json();
+    assert.equal(workerDeact.deactivated, true);
+    assert.equal(workerDeact.activeDevices, 1);
+
+    const workerNonPromo = await worker.fetch(new Request('https://suira-pay.example/api/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ licenseKey: 'SUIRA-UNKN-OWN0-0000', deviceHash: 'worker_dev_0004' })
+    }), workerEnv);
+    assert.equal(workerNonPromo.status, 503);
+    assert.equal((await workerNonPromo.json()).code, 'ALIPAY_NOT_CONFIGURED');
+
     assert.ok(consultCalls >= 4);
     assert.ok(createCalls >= 2);
-    console.log('PASS pay-portal RSA2 signing, verification, charge.query, purchase.consult, purchase.create, and HTTP APIs');
+    console.log('PASS pay-portal RSA2 signing, verification, charge.query, purchase.consult, purchase.create, promo keys, Worker, and HTTP APIs');
   } finally {
     await new Promise((resolve) => mockGateway.close(resolve));
   }

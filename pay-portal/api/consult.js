@@ -1,6 +1,7 @@
 'use strict';
 
-const { getConfig, consultPurchase, createPurchaseLink } = require('../lib/alipay-nowpay');
+const { getConfig, consultPurchase, createPurchaseLink, sanitizeBuyerId } = require('../lib/alipay-nowpay');
+const { isPromoLicenseKey } = require('../lib/promo-licenses');
 const { handleOptions, sendJson, readBody, getQuery, inferPublicBaseUrl, formatError } = require('../lib/http');
 
 function extractQrPayLink(rawUrl) {
@@ -24,22 +25,55 @@ module.exports = async function handler(req, res) {
   const externalBuyerId = body.externalBuyerId || query.externalBuyerId || query.buyerId || '';
   const wantLink = body.createLinkIfNeeded !== false && query.createLinkIfNeeded !== '0';
 
-  if (!cfg.configured) {
-    return sendJson(res, 503, {
-      ok: false,
-      configured: false,
-      code: 'ALIPAY_NOT_CONFIGURED',
-      message: '请先在服务端配置 ALIPAY_APP_ID、ALIPAY_PRIVATE_KEY 和 ALIPAY_PUBLIC_KEY'
-    });
-  }
-
   try {
+    let normalizedInput = String(externalBuyerId || '').trim();
+    if (/^suira-/i.test(normalizedInput)) normalizedInput = normalizedInput.toUpperCase();
+    const buyerId = sanitizeBuyerId(normalizedInput);
+    if (!buyerId) {
+      const err = new Error('缺少有效的 externalBuyerId');
+      err.code = 'INVALID_BUYER_ID';
+      throw err;
+    }
+
+    if (isPromoLicenseKey(buyerId)) {
+      return sendJson(res, 200, {
+        ok: true,
+        configured: true,
+        outProductId: cfg.outProductId,
+        externalBuyerId: buyerId,
+        decision: 'ALLOW',
+        allowed: true,
+        purchaseRequired: false,
+        denied: false,
+        purchaseQrCode: '',
+        purchaseQrText: '',
+        purchaseUrl: '',
+        outRequestNo: '',
+        verified: true,
+        grantType: 'promo',
+        code: '10000',
+        msg: 'Success',
+        subCode: '',
+        subMsg: '',
+        raw: { decision: 'ALLOW', source: 'promo' }
+      });
+    }
+
+    if (!cfg.configured) {
+      return sendJson(res, 503, {
+        ok: false,
+        configured: false,
+        code: 'ALIPAY_NOT_CONFIGURED',
+        message: '请先在服务端配置 ALIPAY_APP_ID、ALIPAY_PRIVATE_KEY 和 ALIPAY_PUBLIC_KEY'
+      });
+    }
+
     const baseUrl = inferPublicBaseUrl(req, cfg.publicBaseUrl);
     const callbackUrl = baseUrl
-      ? `${baseUrl}/?paid=1&buyerId=${encodeURIComponent(String(externalBuyerId).trim())}`
+      ? `${baseUrl}/?paid=1&buyerId=${encodeURIComponent(buyerId)}`
       : '';
 
-    const consult = await consultPurchase({ externalBuyerId, callbackUrl });
+    const consult = await consultPurchase({ externalBuyerId: buyerId, callbackUrl });
     let purchaseQrCode = consult.purchaseQrCode;
     let purchaseUrl = consult.purchaseUrl;
     let outRequestNo = '';

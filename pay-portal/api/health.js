@@ -1,6 +1,7 @@
 'use strict';
 
 const { getConfig } = require('../lib/alipay-nowpay');
+const { hasPromoLicenseKeys } = require('../lib/promo-licenses');
 const { handleOptions, sendJson } = require('../lib/http');
 
 module.exports = async function handler(req, res) {
@@ -13,6 +14,7 @@ module.exports = async function handler(req, res) {
     hasAppId: Boolean(cfg.appId),
     hasPrivateKey: Boolean(cfg.privateKeyRaw),
     hasAlipayPublicKey: Boolean(cfg.alipayPublicKeyRaw),
+    hasPromoKeys: hasPromoLicenseKeys(),
     outProductId: cfg.outProductId,
     gateway: cfg.gateway
   });

@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { getConfig, consultPurchase, sanitizeBuyerId } = require('../lib/alipay-nowpay');
+const { isPromoLicenseKey } = require('../lib/promo-licenses');
 const { handleOptions, sendJson, readBody, getQuery, formatError } = require('../lib/http');
 
 const MAX_DEVICES = 2;
@@ -39,9 +40,6 @@ function maskLicenseKey(key) {
 async function activateHandler(req, res) {
   if (handleOptions(req, res)) return;
   const cfg = getConfig();
-  if (!cfg.configured) {
-    return sendJson(res, 503, { ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '服务端尚未配置支付宝密钥' });
-  }
   try {
     const input = { ...getQuery(req), ...(await readBody(req)) };
     const licenseKey = normalizeKey(input.licenseKey || input.externalBuyerId || input.buyerId || '');
@@ -50,17 +48,31 @@ async function activateHandler(req, res) {
     }
     const deviceHash = sanitizeDeviceHash(input.deviceHash || '');
     const deviceName = String(input.deviceName || 'Windows PC').trim().slice(0, 64) || 'Windows PC';
-    const consult = await consultPurchase({ externalBuyerId: licenseKey });
-    if (!consult.ok || !consult.allowed) {
-      return sendJson(res, 200, {
-        ok: true,
-        activated: false,
-        decision: consult.decision || 'PURCHASE_REQUIRED',
-        licenseKey,
-        maskedKey: maskLicenseKey(licenseKey),
-        maxDevices: MAX_DEVICES,
-        message: '该许可证密钥尚未完成买断，请先扫码支付后再激活。'
-      });
+    const promo = isPromoLicenseKey(licenseKey);
+    const signingSecret = process.env.LICENSE_SIGNING_SECRET || cfg.privateKeyRaw;
+    let verified = true;
+
+    if (promo) {
+      if (!signingSecret) {
+        return sendJson(res, 503, { ok: false, configured: false, code: 'LICENSE_SIGNING_NOT_CONFIGURED', message: '服务端尚未配置许可证签名密钥' });
+      }
+    } else {
+      if (!cfg.configured) {
+        return sendJson(res, 503, { ok: false, configured: false, code: 'ALIPAY_NOT_CONFIGURED', message: '服务端尚未配置支付宝密钥' });
+      }
+      const consult = await consultPurchase({ externalBuyerId: licenseKey });
+      if (!consult.ok || !consult.allowed) {
+        return sendJson(res, 200, {
+          ok: true,
+          activated: false,
+          decision: consult.decision || 'PURCHASE_REQUIRED',
+          licenseKey,
+          maskedKey: maskLicenseKey(licenseKey),
+          maxDevices: MAX_DEVICES,
+          message: '该许可证密钥尚未完成买断，请先扫码支付后再激活。'
+        });
+      }
+      verified = consult.verified;
     }
 
     const nowIso = new Date().toISOString();
@@ -90,10 +102,16 @@ async function activateHandler(req, res) {
       }
     }
 
-    const licenseToken = signLicenseToken(
-      { v: 1, plan: 'pro', key: licenseKey, deviceHash: deviceHash || 'web', maxDevices: MAX_DEVICES, issuedAt: nowIso },
-      process.env.LICENSE_SIGNING_SECRET || cfg.privateKeyRaw
-    );
+    const tokenPayload = {
+      v: 1,
+      plan: 'pro',
+      key: licenseKey,
+      deviceHash: deviceHash || 'web',
+      maxDevices: MAX_DEVICES,
+      issuedAt: nowIso
+    };
+    if (promo) tokenPayload.grant = 'promo';
+    const licenseToken = signLicenseToken(tokenPayload, signingSecret);
 
     return sendJson(res, 200, {
       ok: true,
@@ -107,7 +125,8 @@ async function activateHandler(req, res) {
       activeDevices: devices.length || (deviceHash ? 1 : 0),
       seatEnforced: true,
       devices: devices.map((d) => ({ name: d.name, activatedAt: d.activatedAt })),
-      verified: consult.verified,
+      verified,
+      ...(promo ? { grantType: 'promo' } : {}),
       issuedAt: nowIso
     });
   } catch (err) {
