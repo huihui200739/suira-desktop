@@ -827,7 +827,14 @@
         });
       }
       const sel = $('rec-source');
-      sel.replaceChildren(...list.map(s => new Option(s.name, s.id)));
+      const prevId = sel.value;
+      const ordered = [...list].sort((a, b) => {
+        const ak = a.kind || (String(a.id || '').startsWith('screen:') ? 'screen' : 'window');
+        const bk = b.kind || (String(b.id || '').startsWith('screen:') ? 'screen' : 'window');
+        return ak === bk ? 0 : ak === 'screen' ? -1 : 1;
+      });
+      sel.replaceChildren(...ordered.map(s => new Option(s.name, s.id)));
+      if (prevId && ordered.some(s => s.id === prevId)) sel.value = prevId;
       refreshGlassSelect(sel);
       if (!Array.isArray(res) && res?.ok === false) {
         const detail = res.error ? `${res.error}，` : '';

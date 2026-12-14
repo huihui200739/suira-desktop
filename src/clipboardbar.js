@@ -66,6 +66,7 @@
     imageActionBusy: false,
     sharingImages: false,
     checkedImages: new Set(),
+    lastCheckedIndex: -1,
     batchMode: false,
     viewMode: 'gallery',
     stackMode: false,
@@ -473,8 +474,21 @@
   function updateShareButton() {
     const count = state.checkedImages.size;
     const button = $('#bar-share-images');
+    const sendBtn = $('#bar-send-images');
+    const multiBtn = $('#bar-multi-image');
+    const hasImages = state.allItems.some(item => item.kind === 'image');
     $('#bar-track').classList.toggle('has-checked-images', state.batchMode);
-    $('#bar-done-selecting').hidden=!state.batchMode;
+    $('#bar-done-selecting').hidden = !state.batchMode;
+    if (multiBtn) {
+      multiBtn.hidden = !state.barApi?.copyImages && !state.barApi?.sendImages;
+      multiBtn.setAttribute('aria-pressed', String(state.batchMode));
+      multiBtn.disabled = !hasImages && !state.batchMode;
+    }
+    if (sendBtn) {
+      sendBtn.hidden = count === 0;
+      sendBtn.disabled = state.sharingImages;
+      sendBtn.textContent = `一次发送 ${count} 张图`;
+    }
     if (count === 0 && shareAnchor === button) closeShare();
     button.hidden = count === 0;
     button.disabled = state.sharingImages;
@@ -482,7 +496,7 @@
   }
 
   function exitBatchMode(restoreFocus=false) {
-    state.batchMode=false;state.checkedImages.clear();syncSelection();
+    state.batchMode=false;state.lastCheckedIndex=-1;state.checkedImages.clear();syncSelection();
     if (restoreFocus) cardAt(state.selected)?.focus({ preventScroll: true });
   }
 
@@ -495,6 +509,19 @@
     const checked = state.checkedImages.has(card.dataset.id);
     card.classList.toggle('is-selected', active);
     card.classList.toggle('is-checked', checked);
+    let badge = card.querySelector('.card-check-order');
+    if (checked) {
+      const order = [...state.checkedImages].indexOf(card.dataset.id) + 1;
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'card-check-order';
+        badge.setAttribute('aria-hidden', 'true');
+        card.prepend(badge);
+      }
+      badge.textContent = String(order);
+    } else if (badge) {
+      badge.remove();
+    }
     card.tabIndex = active ? 0 : -1;
     if (active) card.setAttribute('aria-current', 'true');
     else card.removeAttribute('aria-current');
@@ -1274,13 +1301,85 @@
     try {
       const result = await state.barApi.copyImages(ids);
       if (!result?.ok) throw new Error(result?.error || '剪贴板暂时不可用');
-      showNotice(`已复制 ${result.count} 张原图，可粘贴到支持文件的应用`, false, true);
+      showNotice(`已复制 ${result.count} 张原图，按 Ctrl+V 可一次粘贴到微信 / QQ / 文件夹`, false, true);
     } catch (error) {
       showNotice(errorText(error, '分享失败'), true);
     } finally {
       state.sharingImages = false;
       updateShareButton();
     }
+  }
+
+  async function sendCheckedImages() {
+    if (state.sharingImages || !state.checkedImages.size) return;
+    if (typeof state.barApi?.sendImages !== 'function') {
+      await copyCheckedImages();
+      return;
+    }
+    const ids = [...state.checkedImages];
+    state.sharingImages = true;
+    updateShareButton();
+    try {
+      const result = await state.barApi.sendImages(ids);
+      if (!result?.ok) throw new Error(result?.error || '批量发送失败');
+      const count = result.count || ids.length;
+      state.batchMode = false;
+      state.checkedImages.clear();
+      syncSelection();
+      if (result.pasted) {
+        showNotice(`已一次发送 ${count} 张图片到当前窗口`, false, true);
+      } else {
+        showNotice(`已复制 ${count} 张原图到剪贴板，按 Ctrl+V 即可一次发送`, false, true);
+      }
+    } catch (error) {
+      showNotice(errorText(error, '批量发送失败'), true);
+    } finally {
+      state.sharingImages = false;
+      updateShareButton();
+    }
+  }
+
+  async function shareCheckedImagesToLan() {
+    if (!state.checkedImages.size) return;
+    const ids = [...state.checkedImages];
+    try {
+      if (typeof window.suira?.lanTransfer?.open !== 'function') throw new Error('扫码互传暂不可用');
+      const res = await window.suira.lanTransfer.open({ itemIds: ids });
+      if (res?.ok === false) throw new Error(res.error || '打开扫码互传失败');
+      const added = typeof res?.addedCount === 'number' ? res.addedCount : ids.length;
+      const truncated = Number(res?.truncatedCount || 0);
+      const limit = Number(res?.batchLimit || 30);
+      if (added === 0) {
+        showNotice('所选原图文件均不可用，未加入扫码互传', true);
+      } else if (truncated > 0) {
+        showNotice(`已将前 ${added} 张原图加入扫码互传（单次最多 ${limit} 张，其余 ${truncated} 张未加入）`, false, true);
+      } else if (added < ids.length) {
+        showNotice(`已将 ${added} / ${ids.length} 张可用原图加入扫码互传`, false, true);
+      } else {
+        showNotice(`已将 ${added} 张原图加入扫码互传列表`, false, true);
+      }
+    } catch (error) {
+      showNotice(errorText(error, '无法推送到扫码互传'), true);
+    }
+  }
+
+  function enterMultiImageMode() {
+    const hasImages = state.allItems.some(item => item.kind === 'image');
+    if (!hasImages) {
+      showNotice('剪贴板里还没有图片记录，先截图或复制图片再试', true);
+      return;
+    }
+    if (state.stackMode) clearPasteStack(false);
+    state.batchMode = true;
+    if (state.filter !== 'image') {
+      state.filter = 'image';
+      state.query = '';
+      if ($('#bar-search')) $('#bar-search').value = '';
+      applyFilters('', { reset: true, animate: true });
+    } else {
+      syncSelection();
+    }
+    showNotice('已开启多选发图：点击图片勾选，完成后点「一次发送」');
   }
 
   async function openLink(item) {
@@ -1456,7 +1555,9 @@
       event.preventDefault();
       if (!event.repeat) {
         const item=state.items[state.selected];
-        if (state.batchMode) toggleBatchImage(item);
+        if (state.batchMode && (event.ctrlKey || event.metaKey) && state.checkedImages.size > 0) {
+          sendCheckedImages();
+        } else if (state.batchMode) toggleBatchImage(item);
         else submitSelected({ plainText: event.shiftKey });
       }
       return;
@@ -1489,7 +1590,7 @@
   }
 
   function toggleBatchImage(item) {
-    if (item?.kind !== 'image' || !state.barApi?.copyImages) return false;
+    if (item?.kind !== 'image' || (!state.barApi?.copyImages && !state.barApi?.sendImages)) return false;
     state.batchMode=true;
     if (state.checkedImages.has(item.id)) state.checkedImages.delete(item.id);
     else state.checkedImages.add(item.id);
@@ -1672,6 +1773,23 @@
       showNotice(added ? `已入队（共 ${state.pasteStack.size} 项）` : '已移出粘贴栈');
       return;
     }
+    if (!button && (event.ctrlKey || event.metaKey) && state.items[index]?.kind === 'image') {
+      card.focus({ preventScroll: true });
+      if (toggleBatchImage(state.items[index])) state.lastCheckedIndex = index;
+      return;
+    }
+    if (!button && event.shiftKey && state.batchMode && state.items[index]?.kind === 'image') {
+      card.focus({ preventScroll: true });
+      const prevIdx = state.lastCheckedIndex >= 0 ? state.lastCheckedIndex : index;
+      const start = Math.min(prevIdx, index);
+      const end = Math.max(prevIdx, index);
+      for (let i = start; i <= end; i += 1) {
+        if (state.items[i]?.kind === 'image') state.checkedImages.add(state.items[i].id);
+      }
+      state.lastCheckedIndex = index;
+      syncSelection();
+      return;
+    }
     if (!button && !state.batchMode) {
       card.focus({ preventScroll: true });
       submitSelected({ plainText: event.shiftKey });
@@ -1680,7 +1798,8 @@
     const action = button?.dataset.cardAction || 'select';
     if (action === 'select') {
       if (!button) card.focus({ preventScroll: true });
-      if (!toggleBatchImage(state.items[index])) card.focus({ preventScroll: true });
+      if (toggleBatchImage(state.items[index])) state.lastCheckedIndex = index;
+      else card.focus({ preventScroll: true });
     } else if (action === 'preview') previewSelected(false);
     else if (action === 'share') openShare(state.items[index], button);
     else if (action === 'tag') openTagPopover(state.items[index], button);
@@ -1821,6 +1940,10 @@
     $('#bar-lan-share')?.addEventListener('click', async () => {
       try {
         if (typeof window.suira?.lanTransfer?.open !== 'function') throw new Error('扫码互传暂不可用');
+        if (state.checkedImages.size > 0) {
+          await shareCheckedImagesToLan();
+          return;
+        }
         const selectedId = currentSelectedId();
         const result = await window.suira.lanTransfer.open(selectedId ? { itemId: selectedId } : {});
         if (result?.ok === false) throw new Error(result.error || '打开扫码互传失败');
@@ -1858,17 +1981,29 @@
       });
     }
 
+    $('#bar-multi-image')?.addEventListener('click', () => {
+      if (state.batchMode) exitBatchMode(true);
+      else enterMultiImageMode();
+    });
+    $('#bar-send-images')?.addEventListener('click', sendCheckedImages);
     $('#bar-done-selecting').addEventListener('click',()=>exitBatchMode(true));
     $('#bar-share-images').addEventListener('click', event => {
       if (!state.checkedImages.size) return;
-      showShareMenu(event.currentTarget, [
-        [`复制 ${state.checkedImages.size} 张原图`, copyCheckedImages],
-        ['取消全部勾选', () => {
-          state.checkedImages.clear();
-          syncSelection();
-          cardAt(state.selected)?.focus({ preventScroll: true });
-        }]
-      ]);
+      const choices = [
+        [`复制 ${state.checkedImages.size} 张原图`, copyCheckedImages]
+      ];
+      if (typeof state.barApi?.sendImages === 'function') {
+        choices.push([`一次发送 ${state.checkedImages.size} 张到当前窗口`, sendCheckedImages]);
+      }
+      if (typeof window.suira?.lanTransfer?.open === 'function') {
+        choices.push([`扫码传给手机（${state.checkedImages.size} 张）`, shareCheckedImagesToLan]);
+      }
+      choices.push(['取消全部勾选', () => {
+        state.checkedImages.clear();
+        syncSelection();
+        cardAt(state.selected)?.focus({ preventScroll: true });
+      }]);
+      showShareMenu(event.currentTarget, choices);
     });
     $('#bar-edit-save').addEventListener('click', saveEditedText);
     sharePanel.addEventListener('toggle', () => {

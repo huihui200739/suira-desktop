@@ -180,8 +180,18 @@ kbd {
   background: var(--slate-2); border: 1px solid var(--slate-5); font-family: monospace; font-size: var(--text-1);
 }
 
+#bar-multi-image[aria-pressed="true"] { color: var(--accent-11); background: var(--bar-active); border-color: var(--accent-7); font-weight: 600; }
+#bar-send-images { height: 30px; padding-inline: 11px; color: var(--on-accent); background: var(--accent-9); border-color: transparent; font-weight: 600; white-space: nowrap; }
+#bar-send-images:hover:not(:disabled) { background: var(--accent-10); color: var(--on-accent); }
 #bar-share-images { height: 30px; padding-inline: 8px; color: var(--accent-11); background: var(--bar-active); white-space: nowrap; }
 #bar-share-images:hover:not(:disabled) { background: var(--accent-4); }
+.card-check-order {
+  position: absolute; top: 8px; right: 8px; z-index: 3;
+  min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center;
+  border-radius: 999px; background: var(--accent-9); color: var(--on-accent);
+  font-size: var(--text-1); font-weight: 700; pointer-events: none;
+  box-shadow: var(--control-shadow);
+}
 .bar-body { min-height: 0; min-width: 0; position: relative; }
 .bar-track {
   --bar-card-size: 220px; --bar-card-gap: 12px;

@@ -1644,6 +1644,179 @@ function installEvents() {
     await window.suira.quick.hide();
     await window.suira.workspace?.open?.('calendar');
   });
+  function closeConflictDialog(restoreFocus = true) {
+    const dialog = $('#conflict-dialog');
+    if (!dialog || dialog.hidden) return;
+    dialog._dialogCleanup?.(false);
+    dialog.hidden = true;
+    if (restoreFocus) $('#hotkey-status-chip')?.focus();
+  }
+
+  function renderConflictList(payload) {
+    const list = $('#conflict-list');
+    const note = $('#conflict-note');
+    if (!list) return;
+    const conflicts = Array.isArray(payload?.conflicts) ? payload.conflicts : [];
+    const fallbackApps = Array.isArray(payload?.runningHotkeyApps) ? payload.runningHotkeyApps : [];
+    if (!conflicts.length) {
+      list.innerHTML = '<div class="conflict-empty">当前没有检测到全局快捷键冲突，所有快捷键均已正常生效。</div>';
+      if (note) note.textContent = '快捷键已全部就绪。';
+      return;
+    }
+    if (note) {
+      note.textContent = 'Windows 不直接暴露占键进程名；随序已结合本机正在运行的软件，自动定位最可能冲突的程序，你可以一键移至空闲键位或去对应软件中调整。';
+    }
+    list.innerHTML = conflicts.map((item) => {
+      const accelText = String(item.accelerator || '').replace(/\+/g, ' + ');
+      let sourceHtml = '';
+      if (item.internalConflictWith) {
+        sourceHtml = `<div class="conflict-source"><span>冲突原因：与随序内部快捷键「<b>${escapeHtml(item.internalConflictWith.label)}</b>」重复</span></div>`;
+      } else if (Array.isArray(item.suspectedApps) && item.suspectedApps.length) {
+        const chips = item.suspectedApps.map((app) => (
+          `<span class="conflict-app-chip">${escapeHtml(app.name)}${app.detail ? `<small>· ${escapeHtml(app.detail)}</small>` : ''}</span>`
+        )).join('');
+        sourceHtml = `<div class="conflict-source"><span>疑似被以下正在运行的软件占用：</span><div class="conflict-app-chips">${chips}</div></div>`;
+      } else {
+        const candidates = (item.runningHotkeyApps?.length ? item.runningHotkeyApps : fallbackApps);
+        const appHint = candidates.length
+          ? `<span>本机正在运行的热键软件：<b>${escapeHtml(candidates.join('、'))}</b>（可在这些软件的快捷键设置中查看 ${escapeHtml(accelText)}）</span>`
+          : `<span>${escapeHtml(item.reason || '已被其他程序或系统占用')}</span>`;
+        sourceHtml = `<div class="conflict-source">${appHint}</div>`;
+      }
+      const nextFree = Array.isArray(item.suggestedKeys) && item.suggestedKeys.length ? item.suggestedKeys[0] : '';
+      const actions = [];
+      if (item.key && nextFree) {
+        actions.push(`<button type="button" class="conflict-btn is-primary" data-conflict-move="${escapeHtml(item.key)}" data-conflict-to="${escapeHtml(nextFree)}">一键换到 Alt+${escapeHtml(nextFree)}</button>`);
+      }
+      if (item.key) {
+        actions.push(`<button type="button" class="conflict-btn" data-conflict-edit="${escapeHtml(item.key)}">手动改绑此键</button>`);
+      }
+      actions.push(`<button type="button" class="conflict-btn" data-conflict-settings="1">去设置改组合键</button>`);
+      return `<div class="conflict-item" role="listitem">
+        <div class="conflict-item-top">
+          <span class="conflict-item-title">${item.key ? `<kbd class="conflict-key-pill">${escapeHtml(item.key)}</kbd>` : ''}<span>${escapeHtml(item.label || item.name)}</span></span>
+          <span class="conflict-accel">${escapeHtml(accelText)}</span>
+        </div>
+        ${sourceHtml}
+        <div class="conflict-item-actions">${actions.join('')}</div>
+      </div>`;
+    }).join('');
+
+    list.querySelectorAll('[data-conflict-move]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const from = btn.dataset.conflictMove;
+        const to = btn.dataset.conflictTo;
+        if (!from || !to) return;
+        btn.disabled = true;
+        try {
+          const res = await window.suira.panel.moveBinding({ fromKey: from, toKey: to });
+          if (!res?.ok) throw new Error(res?.error || '换位失败');
+          await loadState();
+          toast(`已将 ${from} 键功能移至 Alt+${to}`);
+          const nextDiag = await window.suira.panel.conflicts?.();
+          renderConflictList(nextDiag);
+          if (!nextDiag?.conflicts?.length) closeConflictDialog(false);
+        } catch (error) {
+          toast(error?.message || '一键换位失败', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    list.querySelectorAll('[data-conflict-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const keyChar = btn.dataset.conflictEdit;
+        closeConflictDialog(false);
+        if (state.mode !== 'actions') { clearSearch(); setMode('actions'); }
+        if (keyChar) openBindingEditor(keyChar);
+      });
+    });
+
+    list.querySelectorAll('[data-conflict-settings]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        closeConflictDialog(false);
+        await window.suira.quick.showMain('settings:shortcuts');
+      });
+    });
+  }
+
+  async function openConflictDialog() {
+    const dialog = $('#conflict-dialog');
+    const list = $('#conflict-list');
+    if (!dialog || !list) {
+      await window.suira.quick.showMain('settings:shortcuts');
+      return;
+    }
+    list.innerHTML = '<div class="conflict-empty">正在扫描冲突快捷键与当前运行软件…</div>';
+    dialog.hidden = false;
+    window.SuiraUI?.openDialog?.(dialog, {
+      surface: $('.conflict-card', dialog),
+      trigger: $('#hotkey-status-chip'),
+      close: () => closeConflictDialog(true)
+    });
+    $('#conflict-close')?.focus();
+    try {
+      const diag = typeof window.suira.panel?.conflicts === 'function'
+        ? await window.suira.panel.conflicts()
+        : {
+          ok: true,
+          conflicts: state.keys
+            .filter(k => (k.state === 'bound' || k.state === 'custom') && k.shortcutStatus?.ok === false)
+            .map(k => ({
+              name: k.shortcutName || `panelKey:${k.key}`,
+              key: k.key,
+              label: k.label,
+              accelerator: k.accelerator || `Alt+${k.key}`,
+              reason: k.shortcutStatus?.error || '已被其他程序占用',
+              suspectedApps: [],
+              runningHotkeyApps: [],
+              suggestedKeys: state.keys.filter(x => x.state === 'unbound').slice(0, 4).map(x => x.key)
+            })),
+          runningHotkeyApps: []
+        };
+      renderConflictList(diag);
+    } catch (error) {
+      list.innerHTML = `<div class="conflict-empty">读取冲突诊断失败：${escapeHtml(error?.message || '未知错误')}</div>`;
+    }
+  }
+
+  listen($('#conflict-close'), 'click', () => closeConflictDialog(true));
+  listen($('#conflict-settings'), 'click', async () => {
+    closeConflictDialog(false);
+    await window.suira.quick.showMain('settings:shortcuts');
+  });
+  listen($('#conflict-retry'), 'click', async () => {
+    const btn = $('#conflict-retry');
+    if (btn) btn.disabled = true;
+    try {
+      await window.suira.shortcuts?.retry?.();
+      await loadState();
+      const diag = await window.suira.panel?.conflicts?.();
+      renderConflictList(diag);
+      if (!diag?.conflicts?.length) {
+        toast('全局快捷键冲突已全部解除');
+        closeConflictDialog(false);
+      } else {
+        toast(`仍有 ${diag.conflicts.length} 个快捷键冲突`);
+      }
+    } catch (error) {
+      toast(error?.message || '重新检测失败', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  $('#conflict-dialog')?.addEventListener('click', (event) => {
+    if (event.target === $('#conflict-dialog')) closeConflictDialog(true);
+  });
+  $('#conflict-dialog')?.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeConflictDialog(true);
+    }
+  });
+
   listen($('#hotkey-status-chip'), 'click', async () => {
     const status = $('#hotkey-status-chip')?.dataset.status;
     if (status === 'off') {
@@ -1651,13 +1824,8 @@ function installEvents() {
       return;
     }
     if (status === 'conflict') {
-      const conflicting = state.keys.find(k => (k.state === 'bound' || k.state === 'custom') && k.shortcutStatus?.ok === false);
-      if (conflicting) {
-        if (state.mode !== 'actions') { clearSearch(); setMode('actions'); }
-        toast(`Alt+${conflicting.key}（${conflicting.label}）冲突：${conflicting.shortcutStatus?.error || '被其他程序占用'}，可改绑或换位`);
-        openBindingEditor(conflicting.key);
-        return;
-      }
+      await openConflictDialog();
+      return;
     }
     await window.suira.quick.showMain('settings:shortcuts');
   });
@@ -1731,6 +1899,7 @@ function installEvents() {
   };
   const hasBlockingOverlay = () =>
     !$('#update-dialog').hidden ||
+    !$('#conflict-dialog')?.hidden ||
     !$('#poster-dialog')?.hidden ||
     !$('#panel-guide')?.hidden ||
     !$('#ocr-panel').hidden ||
@@ -1897,7 +2066,7 @@ function installEvents() {
       openPanelCommandDrawer();
       return;
     }
-    if(!$('#update-dialog').hidden || !$('#poster-dialog')?.hidden)return;
+    if(!$('#update-dialog').hidden || !$('#conflict-dialog')?.hidden || !$('#poster-dialog')?.hidden)return;
     const guide = $('#panel-guide');
     if (guide && !guide.hidden) {
       if (event.key === 'Escape') {
@@ -2127,7 +2296,7 @@ function installEvents() {
   const canDragPanelFrom = (target) => {
     if (presentation !== 'window') return false;
     if (dragState.source || bindingState.busy || bindingEditorOpen()) return false;
-    if (!$('#update-dialog').hidden || !$('#poster-dialog')?.hidden || !$('#ocr-panel').hidden || !$('#translate-panel').hidden) return false;
+    if (!$('#update-dialog').hidden || !$('#conflict-dialog')?.hidden || !$('#poster-dialog')?.hidden || !$('#ocr-panel').hidden || !$('#translate-panel').hidden) return false;
     if (!target || typeof target.closest !== 'function') return false;
     return !target.closest(PANEL_DRAG_BLOCKED);
   };

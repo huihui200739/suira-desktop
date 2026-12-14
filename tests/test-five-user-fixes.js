@@ -1,0 +1,295 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const EventEmitter = require('node:events');
+
+const ROOT = path.join(__dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+const { registerRecorderIpc } = require('../lib/recorder-ipc');
+const { createWindowBoundary } = require('../lib/window-ipc');
+const { LanTransferServer } = require('../lib/lan-transfer');
+const {
+  parseTasklistCsv,
+  matchConflictingApps,
+  diagnoseShortcutConflicts
+} = require('../lib/shortcut-conflicts');
+
+async function run() {
+  let passed = 0;
+  async function test(name, fn) {
+    await fn();
+    passed += 1;
+    console.log('  PASS ', name);
+  }
+
+  // 1. Screen Recorder recursion prevention
+  await test('recorder:sources 过滤录屏窗口自身并将屏幕源排在窗口源前面', async () => {
+    const handlers = new Map();
+    const createdWins = [];
+    const excludedCalls = [];
+
+    class FakeWin extends EventEmitter {
+      constructor(opts) {
+        super();
+        this.opts = opts;
+        this.destroyed = false;
+        this.contentProtection = false;
+        this.webContents = { send() {} };
+      }
+      isDestroyed() { return this.destroyed; }
+      setMenuBarVisibility() {}
+      setContentProtection(v) { this.contentProtection = Boolean(v); }
+      getMediaSourceId() { return 'window:999:0'; }
+      async loadFile() {}
+      show() { this.emit('show'); }
+      focus() {}
+      destroy() { this.destroyed = true; }
+    }
+
+    const windowIpc = {
+      create(_role, opts) {
+        const w = new FakeWin(opts);
+        createdWins.push(w);
+        return w;
+      },
+      handle(ch, fn) { handlers.set(ch, fn); }
+    };
+
+    const panelNative = {
+      setExcludeFromCapture(win, exclude) {
+        excludedCalls.push({ win, exclude });
+        return true;
+      }
+    };
+
+    registerRecorderIpc({
+      windowIpc,
+      requireTrial: null,
+      desktopCapturer: {
+        async getSources() {
+          return [
+            { id: 'window:999:0', name: 'Arbitrary Title' },
+            { id: 'window:100:0', name: '随序 · 轻量美化录屏' },
+            { id: 'window:200:0', name: 'Visual Studio Code' },
+            { id: 'screen:0:0', name: 'Entire screen', display_id: '1' }
+          ];
+        }
+      },
+      dialog: {},
+      shell: {},
+      app: { getPath: () => ROOT },
+      screen: {
+        getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 } }],
+        getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } })
+      },
+      panelNative,
+      getMainWindow: () => null,
+      addIslandPaths: async () => {},
+      resolveHudHost: async () => null,
+      srcDir: path.join(ROOT, 'src')
+    });
+
+    const openRes = await handlers.get('recorder:open')({ sender: {} });
+    assert.equal(openRes.ok, true);
+    assert.equal(createdWins.length, 1);
+    assert.equal(createdWins[0].opts.webPreferences.backgroundThrottling, false);
+    assert.ok(excludedCalls.length >= 1 && excludedCalls[0].exclude === true);
+
+    createdWins[0].emit('ready-to-show');
+    createdWins[0].emit('show');
+    assert.ok(excludedCalls.length >= 3);
+
+    const srcRes = await handlers.get('recorder:sources')();
+    assert.equal(srcRes.ok, true);
+    assert.deepEqual(srcRes.sources.map((s) => s.id), ['screen:0:0', 'window:200:0']);
+    assert.equal(srcRes.sources[0].kind, 'screen');
+  });
+
+  // 2. LAN QR Transfer layout & close
+  await test('lan-share.css 约束 Grid 列宽防横向溢出，且关闭按钮具备兜底逻辑', () => {
+    const css = read('src/lan-share.css');
+    const js = read('src/lan-share.js');
+    const mainJs = read('main.js');
+    assert.match(css, /\.lan-shell\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    assert.match(css, /\.lan-qr-card\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    assert.match(css, /\.lan-url-row\s*\{[^}]*min-width:\s*0/);
+    assert.ok(js.includes('function closeWindow()'));
+    assert.ok(js.includes('window.close()'));
+    assert.ok(mainJs.includes('useContentSize: true'));
+    assert.ok(mainJs.includes('Array.isArray(options?.itemIds)'));
+
+    const lan = new LanTransferServer();
+    const tinyPng = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+    for (let i = 0; i < 30; i += 1) {
+      lan.shareImage({ id: `item-batch-${i}`, name: `batch-${i}.png`, buffer: tinyPng, mime: 'image/png' });
+    }
+    for (let j = 0; j < 10; j += 1) {
+      lan.shareImage({ id: `island-auto-${j}`, name: `auto-${j}.png`, buffer: tinyPng, mime: 'image/png', auto: true });
+    }
+    const ids = new Set(lan.listSharedItems().map((x) => x.id));
+    for (let i = 0; i < 30; i += 1) {
+      assert.ok(ids.has(`item-batch-${i}`), `批量分享项 item-batch-${i} 不应被自动同步项挤出`);
+    }
+    for (let i = 30; i < 48; i += 1) {
+      lan.shareImage({ id: `item-batch-${i}`, name: `batch-${i}.png`, buffer: tinyPng, mime: 'image/png' });
+    }
+    assert.equal(lan.shareImage({ id: 'auto-overflow', name: 'auto.png', buffer: tinyPng, mime: 'image/png', auto: true }), null);
+    assert.equal(lan.listSharedItems().filter((x) => x.id.startsWith('item-batch-')).length, 48);
+
+    const lanCollision = new LanTransferServer();
+    lanCollision.shareImage({ id: 'clip-image', name: 'manual-clip.png', buffer: tinyPng, mime: 'image/png', auto: false });
+    assert.equal(lanCollision.shareImage({ id: 'clip-image', name: 'auto-clip.png', buffer: tinyPng, mime: 'image/png', auto: true }), null);
+    assert.equal(lanCollision.listSharedItems().find((x) => x.id === 'clip-image')?.name, 'manual-clip.png');
+    lanCollision.shareImage({ id: 'auto-slot', name: 'auto-v1.png', buffer: tinyPng, mime: 'image/png', auto: true });
+    assert.ok(lanCollision.shareImage({ id: 'auto-slot', name: 'auto-v2.png', buffer: tinyPng, mime: 'image/png', auto: true }));
+    assert.equal(lanCollision.listSharedItems().find((x) => x.id === 'auto-slot')?.name, 'auto-v2.png');
+  });
+
+  // 3. Product Taskbar & Window Icons
+  await test('window-ipc 为所有 Win32 窗口施加原生图标并在 ready-to-show 与 show 重申品牌信息', () => {
+    const nativeCalls = [];
+    const appDetailCalls = [];
+    const setIconCalls = [];
+
+    class FakeBrowserWindow extends EventEmitter {
+      constructor(opts) {
+        super();
+        this.opts = opts;
+        this.webContents = {};
+      }
+      isDestroyed() { return false; }
+      setIcon(ico) { setIconCalls.push(ico); }
+      setAppDetails(d) { appDetailCalls.push(d); }
+    }
+
+    const boundary = createWindowBoundary({
+      ipcMain: { handle() {}, on() {} },
+      BrowserWindow: FakeBrowserWindow,
+      srcDir: path.join(ROOT, 'src'),
+      defaultIcon: () => 'C:\\suira\\suira-app.ico',
+      defaultAppDetails: () => ({ appId: 'com.suira.desktop', appIconPath: 'C:\\suira\\suira-app.ico', appIconIndex: 0 }),
+      applyNativeIcon: (win, ico) => nativeCalls.push({ skip: Boolean(win.opts.skipTaskbar), ico })
+    });
+
+    if (process.platform === 'win32') {
+      const hiddenPanel = boundary.create('panel', { skipTaskbar: true });
+      const visibleWin = boundary.create('lanShare', { skipTaskbar: false });
+      assert.equal(nativeCalls.filter((c) => c.skip).length, 0);
+      assert.equal(nativeCalls.filter((c) => !c.skip).length, 1);
+      assert.equal(setIconCalls.length, 1);
+      assert.equal(appDetailCalls.length, 1);
+
+      visibleWin.emit('ready-to-show');
+      visibleWin.emit('show');
+      assert.equal(nativeCalls.filter((c) => !c.skip).length, 3);
+      assert.equal(appDetailCalls.length, 3);
+      hiddenPanel.emit('show');
+      assert.equal(nativeCalls.filter((c) => c.skip).length, 0);
+    }
+
+    const panelNativeSrc = read('lib/panel-native.js');
+    assert.ok(panelNativeSrc.includes('sendMessage(hwnd,0x0080,2,icons.small)'));
+    assert.ok(panelNativeSrc.includes('setExcludeFromCapture'));
+    const mainSrc = read('main.js');
+    assert.ok(mainSrc.includes('ensureAsciiIconPath'));
+  });
+
+  // 4. Hotkey Conflict Details & Running-Software Detection
+  await test('shortcut-conflicts 准确解析运行进程并匹配冲突软件、内部重复与空闲推荐键', async () => {
+    const csv = '"LZTray.exe","1234","Console","1","12,000 K"\r\n"NVIDIA Overlay.exe","4567","Console","1","45,000 K"\r\n"Weixin.exe","7890","Console","1","120,000 K"\r\n';
+    const procs = parseTasklistCsv(csv);
+    assert.equal(procs.has('lztray.exe'), true);
+    assert.equal(procs.has('nvidia overlay.exe'), true);
+    assert.equal(procs.has('weixin.exe'), true);
+
+    const matched = matchConflictingApps('Alt+G', procs);
+    assert.ok(matched.suspectedApps.some((a) => a.name.includes('Legion Zone')));
+
+    const ctrlProcs = new Set(['qq.exe', 'feishu.exe', 'powertoys.exe']);
+    const qqMatch = matchConflictingApps('Ctrl+Alt+A', ctrlProcs);
+    assert.ok(qqMatch.suspectedApps.some((a) => a.name.includes('QQ')), 'Ctrl+Alt+A 规范化后应命中 QQ');
+    const feishuMatch = matchConflictingApps('CommandOrControl+Shift+A', ctrlProcs);
+    assert.ok(feishuMatch.suspectedApps.some((a) => a.name.includes('飞书')), 'CommandOrControl+Shift+A 规范化后应命中飞书');
+    const ptMatch = matchConflictingApps('Win+Shift+C', ctrlProcs);
+    assert.ok(ptMatch.suspectedApps.some((a) => a.name.includes('PowerToys')), 'Win+Shift+C 规范化后应命中 PowerToys');
+
+    const diag = await diagnoseShortcutConflicts({
+      panelKeys: [
+        { key: 'G', state: 'bound', label: '长截图', shortcutName: 'longCapture' },
+        { key: 'Z', state: 'bound', label: '截图', shortcutName: 'capture' },
+        { key: 'J', state: 'unbound', label: '' },
+        { key: 'K', state: 'unbound', label: '' }
+      ],
+      shortcutBindings: {
+        longCapture: 'Alt+G',
+        capture: 'Alt+Z',
+        quick: 'Alt+Space',
+        voice: 'Alt+H',
+        pinnedToggle: 'Alt+H'
+      },
+      shortcutStatus: {
+        longCapture: { ok: false, accelerator: 'Alt+G', error: '已被占用' },
+        capture: { ok: false, accelerator: 'Alt+Z', error: '已被占用' },
+        quick: { ok: true, accelerator: 'Alt+Space' },
+        voice: { ok: true, accelerator: 'Alt+H' },
+        pinnedToggle: { ok: false, accelerator: 'Alt+H', error: '重复' }
+      },
+      globalEnabled: true,
+      listProcesses: async () => procs
+    });
+
+    assert.equal(diag.ok, true);
+    assert.equal(diag.conflicts.length, 3);
+    const altG = diag.conflicts.find((c) => c.name === 'longCapture');
+    assert.ok(altG);
+    assert.equal(altG.key, 'G');
+    assert.ok(altG.suspectedApps.some((a) => a.name.includes('Legion Zone')));
+    assert.deepEqual(altG.suggestedKeys, ['J', 'K']);
+
+    const altZ = diag.conflicts.find((c) => c.name === 'capture');
+    assert.ok(altZ.suspectedApps.some((a) => a.name.includes('NVIDIA')));
+
+    const dup = diag.conflicts.find((c) => c.name === 'pinnedToggle');
+    assert.ok(dup.internalConflictWith && dup.internalConflictWith.name === 'voice');
+
+    const qpHtml = read('src/quickpanel.html');
+    const qpJs = read('src/quickpanel.js');
+    assert.ok(qpHtml.includes('id="conflict-dialog"'));
+    assert.ok(qpJs.includes('openConflictDialog'));
+    assert.ok(qpJs.includes('window.suira.panel.conflicts'));
+    assert.ok(qpJs.includes('moveBinding({ fromKey: from, toKey: to })'), '一键换位必须传递 fromKey/toKey');
+  });
+
+  // 5. Clipboard Multi-Image Batch Send
+  await test('剪贴板支持多选发图入口、一次发送多张图片 IPC 及向后兼容的分享菜单', () => {
+    const barHtml = read('src/clipboardbar.html');
+    const barJs = read('src/clipboardbar.js');
+    const preload = read('preload.js');
+    const winIpc = read('lib/window-ipc.js');
+    const mainJs = read('main.js');
+    const pkg = JSON.parse(read('package.json'));
+
+    assert.ok(barHtml.includes('id="bar-multi-image"'));
+    assert.ok(barHtml.includes('id="bar-send-images"'));
+    assert.ok(barHtml.includes('id="bar-share-images"'));
+    assert.ok(barJs.includes('sendCheckedImages'));
+    assert.ok(barJs.includes('enterMultiImageMode'));
+    assert.ok(barJs.includes('shareCheckedImagesToLan'));
+    assert.ok(barJs.includes('truncatedCount'));
+    assert.ok(preload.includes('clipboard-bar:send-images'));
+    assert.ok(winIpc.includes('clipboard-bar:send-images'));
+    assert.ok(mainJs.includes("windowIpc.handle('clipboard-bar:send-images'"));
+    assert.ok(mainJs.includes('truncatedCount'));
+    assert.ok(pkg.scripts['test:serial'].includes('tests/test-five-user-fixes.js'));
+  });
+
+  console.log(`\nPASS test-five-user-fixes (${passed} tests)`);
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

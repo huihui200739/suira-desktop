@@ -1404,6 +1404,73 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   background:var(--paper-soft);color:var(--ink);font:inherit;font-size:var(--text-2);font-weight:600;cursor:pointer;
 }
 .poster-foot button.primary { background:var(--accent-9);color:var(--on-accent);border-color:transparent; }
+
+/* 全局快捷键冲突诊断弹窗 */
+.conflict-dialog {
+  position: absolute; inset: 0; z-index: 82;
+  display: grid; place-items: center; padding: 18px;
+  background: var(--panel-update-dialog-surface);
+  backdrop-filter: blur(8px);
+}
+.conflict-dialog[hidden] { display: none; }
+.conflict-card {
+  width: min(560px, calc(100% - 24px)); max-height: min(460px, calc(100% - 24px));
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 18px 20px; border-radius: var(--radius-panel);
+  border: 1px solid var(--floating-edge);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  overflow: hidden;
+}
+.conflict-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.conflict-head h2 { margin: 2px 0 0; font-size: var(--text-3); font-weight: 650; line-height: 1.3; }
+.conflict-note { margin: 0; font-size: var(--text-1); color: var(--ink-muted); line-height: 1.5; }
+.conflict-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding-right: 2px;
+}
+.conflict-item {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--action-amber) 42%, var(--line));
+  background: color-mix(in srgb, var(--action-amber) 7%, var(--paper-soft));
+}
+.conflict-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.conflict-item-title { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-2); font-weight: 650; }
+.conflict-key-pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 24px; height: 22px; padding: 0 7px; border-radius: 6px;
+  border: 1px solid var(--line-strong); background: var(--paper-raised);
+  font-size: var(--text-1); font-weight: 700; color: var(--ink);
+}
+.conflict-accel {
+  padding: 2px 8px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--action-amber) 48%, var(--line));
+  background: color-mix(in srgb, var(--action-amber) 14%, var(--paper-raised));
+  color: var(--ink); font-size: var(--text-1); font-weight: 600;
+}
+.conflict-source { display: flex; flex-direction: column; gap: 5px; font-size: var(--text-1); color: var(--ink-soft); line-height: 1.45; }
+.conflict-app-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.conflict-app-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--action-amber) 50%, var(--line));
+  background: var(--paper-raised); color: var(--ink); font-size: var(--text-1); font-weight: 600;
+}
+.conflict-app-chip small { font-weight: 400; color: var(--ink-muted); }
+.conflict-item-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+.conflict-btn {
+  height: 30px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--paper-raised);
+  color: var(--ink); font-size: var(--text-1); font-weight: 550; cursor: pointer;
+}
+.conflict-btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--line-strong); }
+.conflict-btn.is-primary { border-color: transparent; background: var(--accent-9); color: var(--on-accent); font-weight: 600; }
+.conflict-btn.is-primary:hover:not(:disabled) { background: var(--accent-10); }
+.conflict-btn:disabled { opacity: .55; cursor: wait; }
+.conflict-empty { padding: 20px 12px; text-align: center; font-size: var(--text-2); color: var(--ink-muted); }
+.conflict-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
 }
 @layer overrides {
 .panel[data-presentation="window"] .panel-modes {

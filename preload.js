@@ -174,6 +174,7 @@ contextBridge.exposeInMainWorld('suira', {
   // 38 键动作面板：键位表与执行通道
   panel: {
     state: () => ipcRenderer.invoke('panel:state'),
+    conflicts: () => ipcRenderer.invoke('panel:conflicts'),
     onChanged: (callback) => subscribe('panel:changed', callback),
     onResult: (callback) => subscribe('panel:result', callback),
     run: (actionId, options) => ipcRenderer.invoke('panel:run', actionId, options),
@@ -249,6 +250,7 @@ contextBridge.exposeInMainWorld('suira', {
     toggle: () => ipcRenderer.invoke('clipboard-bar:toggle'),
     setPinned: pinned => ipcRenderer.invoke('clipboard-bar:set-pinned', pinned),
     copyImages: ids => ipcRenderer.invoke('clipboard-bar:copy-images', ids),
+    sendImages: ids => ipcRenderer.invoke('clipboard-bar:send-images', ids),
     copyText: text => ipcRenderer.invoke('clipboard-bar:copy-text', { text }),
     saveImage: id => ipcRenderer.invoke('clipboard-bar:save-image', id),
     openPreview: payload => ipcRenderer.invoke('clipboard-bar:open-preview', payload),

@@ -72,7 +72,15 @@
     });
   }
 
-  $('lan-close')?.addEventListener('click', () => window.suira?.window?.close?.());
+  function closeWindow() {
+    if (typeof window.suira?.window?.close === 'function') {
+      window.suira.window.close();
+    } else {
+      window.close();
+    }
+  }
+
+  $('lan-close')?.addEventListener('click', closeWindow);
   $('lan-toggle')?.addEventListener('click', async () => {
     const btn = $('lan-toggle');
     btn.disabled = true;
@@ -128,7 +136,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
-      window.suira?.window?.close?.();
+      closeWindow();
     }
   });
 

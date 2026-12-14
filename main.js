@@ -115,6 +115,7 @@ const { captureNative, captureWindowsNative, nativeDesktopTiles, normalizeSnapRe
 const nativeCaptureV2 = require('./lib/native-capture-v2');
 const { ForegroundProbe } = require('./lib/foreground-probe');
 const { DEFAULT_BINDINGS, DEFAULT_MOMENTARY_BINDINGS, ShortcutManager, normalizeAccelerator, validateMomentaryAccelerator, momentaryConflict } = require('./lib/shortcuts');
+const { diagnoseShortcutConflicts } = require('./lib/shortcut-conflicts');
 const { KeyVault, decryptItem, encryptText, decryptText } = require('./lib/crypto-store');
 const { unionBounds, maxScaleFactor, tileLayout, sanitizeWindowBounds, QUICK_PANEL_SIZE, quickPanelBounds,
   clampQuickPosition, clipboardShelfBounds, computeClipboardPreviewBounds, roundedWindowShape } = require('./lib/display-geometry');
@@ -542,18 +543,25 @@ function panelState() {
   const layout = keyLayout(appIndexReady, bindings);
   const dedicatedKeys = new Map(Object.entries(PANEL_SHORTCUT_ACTIONS).map(([name, action]) => [actionKey(bindings, action), name]));
   const shortcuts = shortcutManager?.snapshot().bindings || shortcutBindings();
+  const statusMap = shortcutManager?.status ? shortcutStatus(shortcutManager.status) : {};
   const globalEnabled = globalShortcutsEnabled();
-  let conflictCount = 0;
+  const seenConflictNames = new Set();
   for (const key of layout.keys) {
     if (key.state === 'bound' || key.state === 'custom') {
       const derived = panelShortcutName(key.key);
       const name = shortcuts[derived] ? derived : dedicatedKeys.get(key.key) || derived;
+      key.shortcutName = name;
       key.accelerator = shortcuts[name] || '';
-      const entry = shortcutManager?.status[name];
-      key.shortcutStatus = entry ? shortcutStatus({ [name]: entry })[name] : null;
-      if (globalEnabled && key.shortcutStatus?.ok === false) conflictCount += 1;
+      key.shortcutStatus = statusMap[name] || null;
+      if (globalEnabled && key.shortcutStatus?.ok === false) seenConflictNames.add(name);
     }
   }
+  if (globalEnabled) {
+    for (const [name, entry] of Object.entries(statusMap)) {
+      if (entry?.ok === false && entry.accelerator) seenConflictNames.add(name);
+    }
+  }
+  const conflictCount = seenConflictNames.size;
   const calendarEvents = store ? require('./lib/workspace').createWorkspace(store).list('calendar') : [];
   return {
     ...layout,
@@ -1223,16 +1231,47 @@ function prepareDesktopWindow(win) {
   schedule();
 }
 
+let cachedAsciiIconPath = '';
+function ensureAsciiIconPath(sourceIco) {
+  if (process.platform !== 'win32' || !sourceIco || !/\.ico$/i.test(sourceIco)) return sourceIco;
+  if (/^[\x00-\x7F]*$/.test(sourceIco)) return sourceIco;
+  if (cachedAsciiIconPath && fs.existsSync(cachedAsciiIconPath)) return cachedAsciiIconPath;
+  try {
+    const baseDir = process.env.LOCALAPPDATA && /^[\x00-\x7F]*$/.test(process.env.LOCALAPPDATA)
+      ? path.join(process.env.LOCALAPPDATA, 'suira-desktop')
+      : os.tmpdir();
+    if (!/^[\x00-\x7F]*$/.test(baseDir)) return sourceIco;
+    fs.mkdirSync(baseDir, { recursive: true });
+    const target = path.join(baseDir, 'suira-app.ico');
+    const srcBuf = fs.readFileSync(sourceIco);
+    let needWrite = true;
+    try {
+      const dstBuf = fs.readFileSync(target);
+      if (dstBuf.length === srcBuf.length && dstBuf.equals(srcBuf)) needWrite = false;
+    } catch {}
+    if (needWrite) fs.writeFileSync(target, srcBuf);
+    cachedAsciiIconPath = target;
+    return target;
+  } catch {
+    return sourceIco;
+  }
+}
+
 function appWindowIcon() {
   const ico = assetPath('icon.ico');
-  if (process.platform === 'win32' && fs.existsSync(ico)) return ico;
+  if (process.platform === 'win32' && fs.existsSync(ico)) return ensureAsciiIconPath(ico);
   return assetPath('suira-icon-runtime.png');
 }
 
 function appWindowDetails() {
   const ico = appWindowIcon();
   const appPath = typeof app.getAppPath === 'function' ? app.getAppPath() : __dirname;
-  const relaunchCommand = app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${appPath}"`;
+  let execForRelaunch = process.execPath;
+  if (!app.isPackaged && process.platform === 'win32' && /electron\.exe$/i.test(execForRelaunch)) {
+    const branded = path.join(path.dirname(execForRelaunch), 'suira-dev.exe');
+    if (fs.existsSync(branded)) execForRelaunch = branded;
+  }
+  const relaunchCommand = app.isPackaged ? `"${execForRelaunch}"` : `"${execForRelaunch}" "${appPath}"`;
   return {
     appId: APP_ID,
     ...(ico && /\.ico$/i.test(ico) ? { appIconPath: ico, appIconIndex: 0 } : {}),
@@ -3719,7 +3758,7 @@ async function openImageEditor(options = {}) {
       width, height, minWidth:Math.min(640, area.width), minHeight:Math.min(compact ? 210 : 480, area.height),
       show:false,frame:false,thickFrame:false,hasShadow:false,transparent:compact,
       backgroundColor:compact?'#00000000':(nativeTheme.shouldUseDarkColors?'#18191b':'#f0f0f3'),
-      title:'随序 · 改图',icon:assetPath('icon.ico'),
+      title:'随序 · 改图',icon:appWindowIcon(),
       webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}
     });
     if (!compact) prepareFloatingSurface(win);
@@ -4420,6 +4459,7 @@ function registerIpc() {
     shell,
     app,
     screen,
+    panelNative,
     getMainWindow: () => mainWindow,
     addIslandPaths,
     resolveHudHost: () => nativeHost('input-hud-host'),
@@ -4591,6 +4631,53 @@ function registerIpc() {
       return { ok: true, count: paths.length };
     } catch (error) {
       return { ok: false, error: error.message || '无法复制图片文件' };
+    }
+  });
+  windowIpc.handle('clipboard-bar:send-images', async (event, ids) => {
+    const win = clipboardBarWindow;
+    if (!win || win.isDestroyed() || !win.isVisible() || event.sender !== win.webContents) {
+      return { ok: false, error: '请从剪贴板历史操作' };
+    }
+    if (win.__pastingHistory) return { ok: false, error: '剪贴板当前正在发送，请稍候' };
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 120 || ids.some(id => typeof id !== 'string' || id.length > 200)) {
+      return { ok: false, error: '请选择有效的图片记录' };
+    }
+    const items = [...new Set(ids)].map(id => store.getItem(id));
+    if (items.some(item => item?.kind !== 'image' || !item.filePath || !path.isAbsolute(item.filePath))) {
+      return { ok: false, error: '部分图片已不在历史记录中，请重新勾选' };
+    }
+    const paths = [...new Set(items.map(item => item.filePath))];
+    const originals = await Promise.all(paths.map(file => fsp.stat(file).catch(() => null)));
+    if (originals.some(file => !file?.isFile())) return { ok: false, error: '部分原图已被移动或删除' };
+    if (win.isDestroyed() || !win.isVisible()) return { ok: false, error: '剪贴板面板已关闭' };
+
+    const revision = clipboardShowRevision;
+    win.__pastingHistory = true;
+    try {
+      const sessionTarget = clipboardSessionTarget;
+      const clickTarget = clipboardClickTarget;
+      const current = await queryForeground();
+      const fallback = current?.pid === process.pid && clickTarget ? await clickTarget : sessionTarget;
+      if (win.isDestroyed() || !win.isVisible() || revision !== clipboardShowRevision) {
+        return { ok: false, error: '剪贴板已关闭' };
+      }
+      const target = currentPasteTarget(current, process.pid, fallback, true);
+      const batchItem = paths.length === 1
+        ? items[0]
+        : { kind: 'files', text: paths.join('\n'), filePath: paths[0] };
+      const decision = await tryReturnToTarget(batchItem, 'return-and-paste', {
+        clipboardBar: win,
+        target,
+        revision,
+        plainText: false
+      });
+      if (!decision.copyFailed && !win.isDestroyed() && revision === clipboardShowRevision) {
+        decision.keptOpen = Boolean(win.__shelfPinned);
+        if (!decision.keptOpen) hideClipboardBar();
+      }
+      return { ok: !decision.copyFailed, count: paths.length, ...decision };
+    } finally {
+      win.__pastingHistory = false;
     }
   });
   windowIpc.handle('clipboard-bar:copy-text', async (event, payload) => {
@@ -5027,7 +5114,7 @@ function registerIpc() {
       if (clipImg && !clipImg.isEmpty()) {
         const png = clipImg.toPNG();
         if (png.length > 0 && png.length <= 25 * 1024 * 1024) {
-          server.shareImage({ id: 'clip-image', name: '剪贴板图片.png', buffer: png, mime: 'image/png' });
+          server.shareImage({ id: 'clip-image', name: '剪贴板图片.png', buffer: png, mime: 'image/png', auto: true });
         }
       }
     } catch {}
@@ -5037,7 +5124,8 @@ function registerIpc() {
         server.shareImage({
           id: `shot-${latestImg.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`,
           name: `${latestImg.title || '最近截图'}.png`,
-          filePath: latestImg.filePath
+          filePath: latestImg.filePath,
+          auto: true
         });
       }
     } catch {}
@@ -5049,7 +5137,8 @@ function registerIpc() {
           server.shareFile({
             id: `island-${String(entry.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`,
             name: entry.name || path.basename(fp),
-            filePath: fp
+            filePath: fp,
+            auto: true
           });
         }
       }
@@ -5086,33 +5175,56 @@ function registerIpc() {
       const server = ensureLanServer();
       if (!server.server) await server.start();
       syncLanSharedPool(server);
-      if (options?.itemId && store) {
-        const picked = store.getItem(String(options.itemId));
-        if (picked?.kind === 'image' && picked.filePath && fs.existsSync(picked.filePath)) {
-          server.shareImage({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: `${picked.title || '剪贴板图片'}.png`, filePath: picked.filePath });
-        } else if (picked?.kind === 'file' && picked.filePath && fs.existsSync(picked.filePath)) {
-          server.shareFile({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: picked.title || path.basename(picked.filePath), filePath: picked.filePath });
-        } else if (picked?.text) {
-          server.shareText({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: picked.title || '剪贴板文字', text: picked.text });
+      const LAN_BATCH_LIMIT = 30;
+      let uniqueRequestedIds = [];
+      if (Array.isArray(options?.itemIds)) {
+        uniqueRequestedIds = [...new Set(options.itemIds
+          .filter((rawId) => typeof rawId === 'string' && rawId.trim())
+          .map((rawId) => rawId.trim()))];
+      } else if (options?.itemId) {
+        uniqueRequestedIds = [String(options.itemId)];
+      }
+      const cappedIds = uniqueRequestedIds.slice(0, LAN_BATCH_LIMIT);
+      const truncatedCount = Math.max(0, uniqueRequestedIds.length - cappedIds.length);
+      let addedCount = 0;
+      if (cappedIds.length && store) {
+        for (const reqId of cappedIds) {
+          const picked = store.getItem(reqId);
+          if (picked?.kind === 'image' && picked.filePath && fs.existsSync(picked.filePath)) {
+            server.shareImage({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: `${picked.title || '剪贴板图片'}.png`, filePath: picked.filePath });
+            addedCount += 1;
+          } else if (picked?.kind === 'file' && picked.filePath && fs.existsSync(picked.filePath)) {
+            server.shareFile({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: picked.title || path.basename(picked.filePath), filePath: picked.filePath });
+            addedCount += 1;
+          } else if (picked?.text) {
+            server.shareText({ id: `item-${picked.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`, name: picked.title || '剪贴板文字', text: picked.text });
+            addedCount += 1;
+          }
         }
       }
       if (!lanShareWindow || lanShareWindow.isDestroyed()) {
         const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-        const w = 420, h = 560;
+        const w = Math.min(460, Math.max(380, area.width - 40));
+        const h = Math.min(600, Math.max(480, area.height - 40));
         lanShareWindow = windowIpc.create('lanShare', {
-          width: w, height: h,
+          width: w, height: h, useContentSize: true,
           x: Math.round(area.x + (area.width - w) / 2),
           y: Math.round(area.y + (area.height - h) / 2),
           show: false, frame: false, resizable: false, minimizable: false, maximizable: false,
           title: '随序 · 局域网扫码互传',
           webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
         });
+        lanShareWindow.setMenuBarVisibility(false);
         lanShareWindow.on('closed', () => { lanShareWindow = null; });
         await lanShareWindow.loadFile(path.join(__dirname, 'src', 'lan-share.html'));
       }
       lanShareWindow.show();
       lanShareWindow.focus();
-      return broadcastLanStatus();
+      const status = broadcastLanStatus();
+      return {
+        ...status,
+        ...(uniqueRequestedIds.length ? { requestedCount: uniqueRequestedIds.length, addedCount, truncatedCount, batchLimit: LAN_BATCH_LIMIT } : {})
+      };
     } catch (error) {
       return { ok: false, error: error.message || '打开局域网扫码互传失败' };
     }
@@ -5316,6 +5428,16 @@ function registerIpc() {
     return toggleFocusMode({ excludePid: process.pid, keepHwnd });
   });
   windowIpc.handle('panel:state', panelState);
+  windowIpc.handle('panel:conflicts', async () => {
+    const stateSnapshot = panelState();
+    const snap = shortcutManager?.snapshot?.() || { bindings: shortcutBindings(), status: {} };
+    return diagnoseShortcutConflicts({
+      panelKeys: stateSnapshot.keys,
+      shortcutBindings: snap.bindings,
+      shortcutStatus: shortcutStatus(snap.status),
+      globalEnabled: stateSnapshot.globalEnabled
+    });
+  });
   windowIpc.handle('onboarding:presets', () => ({
     ok: true,
     presets: listOnboardingPresets(),
