@@ -143,7 +143,10 @@ const {LongCaptureSession,sameSource:sameLongCaptureSource}=require('./lib/long-
 const {AutoWheelScroller}=require('./lib/wheel-scroller');
 const {RegionCapture}=require('./lib/region-capture');
 const {longCaptureTarget,settledFirstFrame,sourceProbePoint}=require('./lib/long-capture-start');
-const { contains, receiverBounds, receiverDisplay, readyReceiverDisplay, edgeWindowShape, IslandPointerProbe } = require('./lib/island-wake');
+const {
+  contains, receiverBounds, receiverDisplay, readyReceiverDisplay,
+  shouldArmReceiver, edgeWindowShape, IslandPointerProbe
+} = require('./lib/island-wake');
 // 核心框架：剪贴板捕获（文件引用/去重比较）的纯模型，便于单元测试
 const clipboardCapture = require('./lib/clipboard-capture');
 const { createClipboardHistory } = require('./lib/clipboard-history');
@@ -193,7 +196,7 @@ const autoLaunchCoordinator = createAutoLaunchCoordinator({
 });
 
 const APP_NAME = '随序 SUIRA';
-const APP_ID = 'com.suira.desktop';
+const APP_ID = app && app.isPackaged ? 'com.suira.desktop' : 'com.suira.desktop.dev';
 const MAIN_WIDTH = 1180;
 const MAIN_HEIGHT = 820;
 // 38 键面板需要装下 12/10/9/7 四行键位 + 搜索条 + 底部提示。
@@ -291,6 +294,9 @@ let islandRestTimer = null;
 let islandDisplayId = null;
 let islandPointerProbe = null;
 let islandLastPointerPoint = null;
+let islandDragOrigin = null;
+let islandDragFgStart = null;
+let islandWindowDragActive = false;
 let islandWakeError = '';
 let islandWakeReady = Promise.resolve();
 // 最近 10 次引用变更；只在本次运行中保留，不复制或移动原文件。
@@ -1523,6 +1529,39 @@ function islandBounds(mode = islandMode) {
   };
 }
 
+function detectIslandWindowDragging() {
+  if (islandWindowDragActive) return true;
+  if (process.platform !== 'win32') return false;
+  if (panelNative.isWindowMoveSizeActive()) {
+    islandWindowDragActive = true;
+    return true;
+  }
+  const cur = panelNative.foregroundRect();
+  if (!cur) return false;
+  if (!islandDragFgStart || islandDragFgStart.hwnd !== cur.hwnd) {
+    islandDragFgStart = cur;
+    return false;
+  }
+  if (Math.abs(cur.x - islandDragFgStart.x) >= 4 || Math.abs(cur.y - islandDragFgStart.y) >= 4) {
+    islandWindowDragActive = true;
+    return true;
+  }
+  return false;
+}
+
+function currentIslandReceiver(point) {
+  if (!point?.down) return null;
+  const windowDragging = detectIslandWindowDragging();
+  const allowTopEdgeOrigin = process.platform === 'win32' ? panelNative.isDesktopForeground() : false;
+  return shouldArmReceiver({
+    displays: screen.getAllDisplays(),
+    point,
+    dragOrigin: islandDragOrigin,
+    windowDragging,
+    allowTopEdgeOrigin
+  });
+}
+
 function syncIslandFrame() {
   const win = islandWindow;
   if (!win || win.isDestroyed()) return;
@@ -1532,6 +1571,7 @@ function syncIslandFrame() {
     try {
       win.setBackgroundMaterial(islandMode === 'sleep' ? 'none' : 'acrylic');
       win.setShape(islandMode === 'sleep' ? [] : edgeWindowShape(bounds.width, bounds.height));
+      panelNative.disableWindowBorder(win);
     } catch (error) { console.warn('[文件暂存] 使用半透明贴边外观:', error.message); }
   }
 }
@@ -1539,11 +1579,12 @@ function syncIslandFrame() {
 function revealIslandWindowAfterPaint(win) {
   if (!win || win.isDestroyed() || !win.__islandPaintReady) return false;
   if (islandMode === 'sleep') {
-    const receiver = readyReceiverDisplay(screen.getAllDisplays(), islandLastPointerPoint, true);
+    const receiver = currentIslandReceiver(islandLastPointerPoint);
     if (!receiver) return false;
     islandDisplayId = receiver.id;
     win.setBounds(islandBounds('sleep'));
   }
+  if (process.platform === 'win32') panelNative.disableWindowBorder(win);
   win.setIgnoreMouseEvents(false);
   if (!win.isVisible()) win.showInactive();
   return true;
@@ -1556,6 +1597,7 @@ function createIslandWindow() {
     show: false,
     frame: false,
     thickFrame: false,
+    roundedCorners: false,
     transparent: true,
     backgroundColor: '#00000000',
     hasShadow: false,
@@ -1590,7 +1632,10 @@ function createIslandWindow() {
   islandWindowRef.setAlwaysOnTop(true, 'floating');
   islandWindowRef.setIgnoreMouseEvents(true);
   if (process.platform === 'win32') {
-    try { islandWindow.setBackgroundMaterial('none'); } catch (error) {
+    try {
+      islandWindow.setBackgroundMaterial('none');
+      panelNative.disableWindowBorder(islandWindow);
+    } catch (error) {
       reportDiagnostic('warn', 'island-background-material', error);
     }
   }
@@ -1689,28 +1734,39 @@ function setIslandExpanded(expanded) {
 
 let quickPointerDown=false;
 function handleIslandPointer(point) {
-  islandLastPointerPoint = point;
-  const pressed=point.down&&!quickPointerDown;quickPointerDown=point.down;
-  if(pressed&&quickWindow?.isVisible()&&!panelBindingPickerOpen&&!quickWindow.__panelDragging&&!isCaptureSurfaceActive()&&!quickWindow.webContents.isDevToolsOpened()){
-    // The pointer helper can be DPI-virtualized. Electron supplies the cursor
-    // in the same DIP space as BrowserWindow bounds, including mixed-DPI screens.
-    const dip=screen.getCursorScreenPoint();
-    if(!contains(quickWindow.getBounds(),dip))hideQuickPanel();
+  // The pointer helper can be DPI-virtualized. Electron supplies the cursor
+  // in the same DIP space as BrowserWindow bounds, including mixed-DPI screens.
+  const dip = screen.getCursorScreenPoint();
+  const dipPoint = { x: dip.x, y: dip.y, down: Boolean(point.down) };
+  islandLastPointerPoint = dipPoint;
+  const pressed = dipPoint.down && !quickPointerDown;
+  const released = !dipPoint.down && quickPointerDown;
+  quickPointerDown = dipPoint.down;
+  if (pressed) {
+    islandDragOrigin = { x: dipPoint.x, y: dipPoint.y };
+    islandDragFgStart = process.platform === 'win32' ? panelNative.foregroundRect() : null;
+    islandWindowDragActive = process.platform === 'win32' ? panelNative.isWindowMoveSizeActive() : false;
+  } else if (released || !dipPoint.down) {
+    islandDragOrigin = null;
+    islandDragFgStart = null;
+    islandWindowDragActive = false;
+  }
+  if (pressed && quickWindow?.isVisible() && !panelBindingPickerOpen && !quickWindow.__panelDragging && !isCaptureSurfaceActive() && !quickWindow.webContents.isDevToolsOpened()) {
+    if (!contains(quickWindow.getBounds(), dip)) hideQuickPanel();
   }
   if (pressed && clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isVisible()
     && !clipboardBarWindow.__shelfPinned && !clipboardBarWindow.__savingImage && !clipboardBarWindow.__pastingHistory
     && !isCaptureSurfaceActive() && !clipboardBarWindow.webContents.isDevToolsOpened()) {
-    const dip = screen.getCursorScreenPoint();
     const inBar = contains(clipboardBarWindow.getBounds(), dip);
     const inPreview = Boolean(clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed()
       && clipboardPreviewWindow.isVisible() && contains(clipboardPreviewWindow.getBounds(), dip));
     if (!inBar && !inPreview) hideClipboardBar();
   }
-  const receiver = receiverDisplay(screen.getAllDisplays(), point);
+  const receiver = currentIslandReceiver(dipPoint);
   if ((!islandWindow || islandWindow.isDestroyed()) && !receiver) return;
   const win = createIslandWindow();
   if (islandMode !== 'sleep') {
-    if (point.down && !islandPinned && !islandPickingFiles && !isCaptureSurfaceActive() && !contains(win.getBounds(), point)) setIslandMode('sleep');
+    if (dipPoint.down && !islandPinned && !islandPickingFiles && !isCaptureSurfaceActive() && !contains(win.getBounds(), dipPoint)) setIslandMode('sleep');
     return;
   }
   if (!receiver) {

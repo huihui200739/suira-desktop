@@ -11,7 +11,10 @@
   function init() {
     const toggle = document.getElementById('sidebar-toggle');
     const sidebar = document.getElementById('workbench-sidebar');
-    if (!toggle || !sidebar) return;
+    if (!toggle || !sidebar) {
+      root.classList.remove('sidebar-collapsed');
+      return;
+    }
     const links = Array.from(sidebar.querySelectorAll('.nav-item'));
     function apply(collapsed, persist = false) {
       root.classList.toggle('sidebar-collapsed', collapsed);

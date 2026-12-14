@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { IslandPointerProbe, receiverBounds, receiverDisplay, readyReceiverDisplay, edgeWindowShape } = require('../lib/island-wake');
+const { IslandPointerProbe, receiverBounds, receiverDisplay, readyReceiverDisplay, shouldArmReceiver, edgeWindowShape } = require('../lib/island-wake');
 const { ensureNativeHost, findCsc } = require('../lib/key-watch');
 
 let passed = 0;
@@ -59,6 +59,21 @@ function fakeChild() {
     assert.equal(b.y, 48);
     assert.ok(b.width <= area.width);
     assert.ok(b.x >= area.x);
+  });
+  await check('顶部点击、标签页拖动与拖拽窗口经过顶部不唤醒接收器，仅真实文件拖入唤醒', () => {
+    const topCenter = { x: 960, y: 8, down: true };
+    // 1) 在顶部中央直接点击（起点在接收区内）不唤醒
+    assert.equal(shouldArmReceiver({ displays, point: topCenter, dragOrigin: { x: 950, y: 10 } }), null);
+    // 2) 未达最小拖拽距离的短点击不唤醒
+    assert.equal(shouldArmReceiver({ displays, point: { x: 960, y: 30, down: true }, dragOrigin: { x: 960, y: 40 } }), null);
+    // 3) 非桌面应用顶部标签栏横向拖拽（y < 48）不唤醒
+    assert.equal(shouldArmReceiver({ displays, point: topCenter, dragOrigin: { x: 640, y: 18 }, allowTopEdgeOrigin: false }), null);
+    // 4) 任意窗口拖拽经过顶部（windowDragging=true）绝不唤醒
+    assert.equal(shouldArmReceiver({ displays, point: topCenter, dragOrigin: { x: 900, y: 360 }, windowDragging: true }), null);
+    // 5) 从资源管理器/页面下方拖文件到顶部中央正常唤醒
+    assert.equal(shouldArmReceiver({ displays, point: topCenter, dragOrigin: { x: 900, y: 360 }, windowDragging: false })?.id, 1);
+    // 6) 从桌面首行图标跨屏/横向拖到顶部中央正常唤醒
+    assert.equal(shouldArmReceiver({ displays, point: topCenter, dragOrigin: { x: 48, y: 24 }, allowTopEdgeOrigin: true })?.id, 1);
   });
 
   await check('READY / 分段输出 / DOWN-UP 边沿与停止清理', async () => {

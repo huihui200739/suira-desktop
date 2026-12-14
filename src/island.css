@@ -21,11 +21,15 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
   opacity:0; transition:opacity var(--dur-fast) var(--ease-out), width var(--dur-spring, var(--dur-base)) var(--ease-spring, var(--ease-out));
 }
 .island[data-mode="sleep"] .island-beacon {
-  opacity:.92;
-  animation:island-beacon-breathe 1.8s ease-in-out infinite;
+  opacity:0;
+  animation:none;
 }
 .island[data-mode="sheet"] .island-beacon { opacity:0; width:260px; }
-.island.is-drag-magnet .island-beacon { opacity:1; width:240px; }
+.island.is-drag-magnet .island-beacon {
+  opacity:1;
+  width:240px;
+  animation:island-beacon-breathe 1.8s ease-in-out infinite;
+}
 @keyframes island-beacon-breathe {
   0%, 100% { opacity:.55; transform:translateX(-50%) scaleX(.88); }
   50% { opacity:1; transform:translateX(-50%) scaleX(1.06); }

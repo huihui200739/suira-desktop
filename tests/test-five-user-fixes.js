@@ -286,6 +286,30 @@ async function run() {
     assert.ok(pkg.scripts['test:serial'].includes('tests/test-five-user-fixes.js'));
   });
 
+  // 6. Main window layout, dev AUMID isolation, and floating island white-edge guard
+  await test('主窗口顶栏不塌陷、开发态 AUMID 隔离与浮引岛无白边防护均已生效', () => {
+    const stylesCss = read('src/styles.css');
+    const workbenchCss = read('src/workbench-surface.css');
+    const sidebarJs = read('src/sidebar.js');
+    const islandCss = read('src/island.css');
+    const mainJs = read('main.js');
+    const installerNsh = read('build/installer.nsh');
+    const panelNativeSrc = read('lib/panel-native.js');
+
+    assert.ok(stylesCss.includes('.visually-hidden'), 'styles.css 必须定义 .visually-hidden 防止隐藏计数露出');
+    assert.ok(sidebarJs.includes("root.classList.remove('sidebar-collapsed')"), '无侧边栏主窗口必须清除残留 sidebar-collapsed');
+    assert.ok(/\.liquid-ui\.workbench\s+\.titlebar\s+\.win-tabs\s*\{[^}]*flex-direction\s*:\s*row/.test(workbenchCss), '顶栏导航必须保持横向排列');
+    assert.ok(workbenchCss.includes(':not(.win-btn-primary)'), '顶栏主按钮不得被全局 36px 按钮规则撑大');
+
+    assert.ok(mainJs.includes("app && app.isPackaged ? 'com.suira.desktop' : 'com.suira.desktop.dev'"), '开发态必须隔离 AUMID，防止抢占正式版任务栏图标');
+    assert.ok(installerNsh.includes('SHChangeNotify'), '安装包需刷新 Windows Shell 图标缓存');
+
+    assert.ok(/\.island\[data-mode="sleep"\]\s+\.island-beacon\s*\{[^}]*opacity\s*:\s*0/.test(islandCss), '休眠态浮引岛不得显示常亮顶边光条');
+    assert.ok(panelNativeSrc.includes('disableWindowBorder('), 'panel-native 必须提供 DWM 去边框能力');
+    assert.ok(panelNativeSrc.includes('isWindowMoveSizeActive(') && panelNativeSrc.includes('foregroundRect('), 'panel-native 必须提供窗口拖拽侦测');
+    assert.ok(mainJs.includes('roundedCorners: false') && mainJs.includes('disableWindowBorder(') && mainJs.includes('shouldArmReceiver('), '浮引岛主进程必须禁用 DWM 圆角边框并拦截非文件拖拽');
+  });
+
   console.log(`\nPASS test-five-user-fixes (${passed} tests)`);
 }
 
