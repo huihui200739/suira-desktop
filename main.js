@@ -233,6 +233,7 @@ windowIpc.handle('theme:state', () => themeController?.snapshot() || null);
 let ocr = null;
 let actions = null;
 let mainWindow = null;
+let settingsWindow = null;
 let quickWindow = null;
 let quickCustomPosition = null;
 let quickDragState = null;
@@ -715,9 +716,9 @@ function getLicenseStore() {
 
 function broadcastLicenseUpdate(pendingKey = '', notice = {}, recipient = null) {
   const status = licenseService.getStatus(getLicenseStore());
-  for (const win of [mainWindow, quickWindow]) {
+  for (const win of [mainWindow, settingsWindow, quickWindow]) {
     if (win && !win.isDestroyed()) {
-      const update = win === mainWindow && pendingKey ? { ...status, pendingKey } : status;
+      const update = (win === mainWindow || win === settingsWindow) && pendingKey ? { ...status, pendingKey } : status;
       win.webContents.send('license:updated', win === recipient ? { ...update, ...notice } : update);
     }
   }
@@ -725,7 +726,7 @@ function broadcastLicenseUpdate(pendingKey = '', notice = {}, recipient = null) 
 
 async function consumeProTrial(featureId, sender) {
   const result = await licenseService.consumeTrial(getLicenseStore(), featureId);
-  const recipient = [quickWindow, mainWindow].find(win => win && !win.isDestroyed() && win.webContents === sender);
+  const recipient = [quickWindow, settingsWindow, mainWindow].find(win => win && !win.isDestroyed() && win.webContents === sender);
   if (result.trial) {
     const trialMessage = `「${result.label}」免费试用剩余 ${result.remaining} 次`;
     broadcastLicenseUpdate('', { trialMessage }, recipient);
@@ -2722,8 +2723,95 @@ async function openTextTools(mode='convert',input,operation='compact',target='',
   if(!win.isDestroyed()&&request===textToolRequest){win.show();win.focus();}return {ok:true};
 }
 
+function normalizeSettingsTab(raw = 'general') {
+  const value = String(raw || 'general').trim().toLowerCase();
+  if (['ai', 'translation', 'voice'].includes(value)) return value === 'voice' ? 'voice' : (value === 'translation' ? 'translation' : 'ai');
+  if (['shortcuts', 'keys'].includes(value)) return 'shortcuts';
+  if (['data', 'storage', 'about'].includes(value)) return 'data';
+  if (value === 'tools') return 'tools';
+  return 'general';
+}
+
+function showSettingsWindow(tab = 'general') {
+  const targetTab = normalizeSettingsTab(tab);
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    if (settingsWindow.isMinimized()) settingsWindow.restore();
+    settingsWindow.show();
+    settingsWindow.focus();
+    const nav = () => {
+      if (settingsWindow && !settingsWindow.isDestroyed()) {
+        settingsWindow.webContents.send('app:navigate', `settings:${targetTab}`);
+      }
+    };
+    if (settingsWindow.webContents.isLoadingMainFrame()) settingsWindow.webContents.once('did-finish-load', nav);
+    else nav();
+    return settingsWindow;
+  }
+  const cursor = screen.getCursorScreenPoint();
+  const area = screen.getDisplayNearestPoint(cursor).workArea;
+  const width = Math.min(540, Math.max(440, area.width - 40));
+  const height = Math.min(680, Math.max(520, area.height - 48));
+  const x = Math.round(area.x + (area.width - width) / 2);
+  const y = Math.round(area.y + (area.height - height) / 2);
+  const win = windowIpc.create('settings', {
+    x,
+    y,
+    width,
+    height,
+    minWidth: 440,
+    minHeight: 520,
+    show: false,
+    frame: false,
+    thickFrame: SYSTEM_GLASS,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: SYSTEM_GLASS,
+    roundedCorners: true,
+    title: '设置 · 随序',
+    icon: appWindowIcon(),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
+    }
+  });
+  settingsWindow = win;
+  win.__tool = 'settings';
+  prepareFloatingSurface(win, 14, true);
+  prepareDesktopWindow(win);
+  let revealed = false;
+  const reveal = () => {
+    if (revealed || win.isDestroyed()) return;
+    revealed = true;
+    win.show();
+    win.focus();
+  };
+  win.once('ready-to-show', reveal);
+  const timer = setTimeout(reveal, 2500);
+  if (timer.unref) timer.unref();
+  win.on('blur', () => {
+    if (shortcutCaptureActive) {
+      queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message));
+    }
+  });
+  win.on('closed', () => {
+    clearTimeout(timer);
+    if (shortcutCaptureActive) {
+      queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message));
+    }
+    if (settingsWindow === win) settingsWindow = null;
+  });
+  win.loadFile(path.join(__dirname, 'src', 'index.html'), { query: { tool: 'settings', tab: targetTab } });
+  return win;
+}
+
 function showMain(page = 'shelf') {
   if(['calendar','markdown'].includes(page))return showWorkspaceWindow(page);
+  if (typeof page === 'string' && (page === 'settings' || page.startsWith('settings:'))) {
+    return showSettingsWindow(page.includes(':') ? page.split(':')[1] : 'general');
+  }
   const alreadyFocused = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused());
   const createdFresh = !mainWindow || mainWindow.isDestroyed();
   if (createdFresh) createMainWindow();
@@ -4166,7 +4254,7 @@ function registerIpc() {
   windowIpc.handle('window:reset',event=>{
     const win=senderWindow(event);if(!win?.__desktopWindow)return {ok:false};
     const area=screen.getDisplayMatching(win.getBounds()).workArea;
-    const width=Math.min(win.__tool==='markdown'?1300:1180,area.width-48),height=Math.min(win.__tool?860:820,area.height-48);
+    const width=Math.min(win.__tool==='settings'?540:(win.__tool==='markdown'?1300:1180),area.width-48),height=Math.min(win.__tool==='settings'?680:(win.__tool?860:820),area.height-48);
     if(win.isMaximized())win.unmaximize();
     win.setBounds({x:Math.round(area.x+(area.width-width)/2),y:Math.round(area.y+(area.height-height)/2),width,height});
     return {ok:true};
@@ -5936,7 +6024,7 @@ function registerIpc() {
   });
   windowIpc.handle('text-tools:initial',event=>BrowserWindow.fromWebContents(event.sender)?.__textTool||{mode:'convert',text:''});
   windowIpc.handle('text-tools:transform',(_event,text,operation)=>{try{return {ok:true,text:require('./lib/text-tools').transformText(text,operation)};}catch(error){return {ok:false,error:error.message};}});
-  windowIpc.handle('text-tools:configure',()=>{showMain('settings');const send=()=>mainWindow?.webContents.send('settings:translation');if(mainWindow?.webContents.isLoading())mainWindow.webContents.once('did-finish-load',send);else send();return {ok:true};});
+  windowIpc.handle('text-tools:configure',()=>{showSettingsWindow('translation');return {ok:true};});
   registerWorkspaceFileIpc({
     handle: windowIpc.handle, store, workspace, markdownFiles, removalUndo,
     broadcast, senderWindow, dialog,
@@ -6176,7 +6264,7 @@ function buildTrayMenu() {
             else toastToUser(res?.error || '挂起现场失败', 'error');
           }
         },
-        { label: '管理全部任务匣…', click: () => showMain('shelf') }
+        { label: '管理全部任务…', click: () => showMain('shelf') }
       ]
     });
   }
@@ -6197,9 +6285,8 @@ function buildTrayMenu() {
     { label: '速记（接着上一条写）', click: noteDomain.openLatest },
     { label: '重启并应用更新', click: () => restartApplication() },
     { type: 'separator' },
-    { label: '任务匣', click: () => showMain('shelf') },
-    { label: '内容库', click: () => showMain('library') },
-    { label: '处理轨迹', click: () => showMain('trail') },
+    { label: '随序主窗口', click: () => showMain('shelf') },
+    { label: '素材库', click: () => showMain('library') },
     { label: '设置', click: () => showMain('settings') },
     {
       label: '开机自动启动',

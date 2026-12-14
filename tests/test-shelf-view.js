@@ -6,7 +6,10 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
+const { EventEmitter } = require('node:events');
+const { pathToFileURL } = require('node:url');
 const { registerTaskIpc } = require('../lib/task-ipc');
+const { createWindowBoundary } = require('../lib/window-ipc');
 const { openPageSession } = require('../tools/cdp-browser');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -152,14 +155,16 @@ async function runUiTests() {
       id: 'big-' + i,
       kind: 'text',
       title: '大任务条目 ' + i,
-      text: '第 ' + i + ' 条正文内容用于虚拟化测试',
+      text: i % 10 === 0
+        ? ('段落长文 ' + i + '\\n' + '这是一段较长的多行文本用于检验可变高度虚拟列表偏移计算。\\n'.repeat(6))
+        : ('第 ' + i + ' 条正文内容用于虚拟化测试'),
       createdAt: 1733000000000 + i * 1000,
       source: { type: 'clipboard' },
       parentIds: [],
       meta: {}
     }));
     const mainItems = [
-      { id: 'i1', kind: 'text', title: '设计讨论纪要', text: '三栏紧凑工作集方案与键盘流设计', createdAt: 1733000001000, source: { type: 'clipboard' }, parentIds: [], meta: {},
+      { id: 'i1', kind: 'text', title: '设计讨论纪要', text: '三栏紧凑工作集方案\\n\\n  与键盘流设计', createdAt: 1733000001000, source: { type: 'clipboard' }, parentIds: [], meta: {},
         shelfView: { displayItemId: 'i1', title: '设计讨论纪要', text: '三栏紧凑工作集方案与键盘流设计', bodyText: '三栏紧凑工作集方案与键盘流设计', ocrChildren: [] } },
       { id: 'i2', kind: 'image', title: '首页截图', thumbnail: '${thumb}', filePath: 'C:/tmp/home.png', createdAt: 1733000002000, source: { type: 'screenshot' }, parentIds: [], meta: {},
         shelfView: { displayItemId: 'i2', title: '首页截图', text: '', bodyText: '', ocrChildren: [{ id: 'ocr2', title: '识别文字', text: '独一无二的OCR关键词星辰', sourceType: 'ocr' }] } },
@@ -170,7 +175,7 @@ async function runUiTests() {
     ];
     let tasks = [
       { id: 'task-main', title: '设计评审', progress: 'idle', updatedAt: 1733000005000, snapshot: null, itemIds: mainItems.map(i => i.id), items: mainItems },
-      { id: 'task-big', title: '超大任务2000', progress: 'idle', updatedAt: 1733000004000, snapshot: { capturedAt: 1733000003000, suspended: true, summary: '2 张钉图' }, itemIds: largeItems.map(i => i.id), items: largeItems }
+      { id: 'task-big', title: '超大任务2000', progress: 'idle', updatedAt: 1733000004000, snapshot: { capturedAt: 1733000003000, suspended: true, summary: '1 文档 · 1 钉图 · 1 链接', markdownDoc: { id: 'md1', title: 'GEMINI.md' }, pins: [{ pinId: 'p1', kind: 'image', alwaysOnTop: true, bounds: { x: 900, y: 120, width: 420, height: 320 } }], urls: ['https://sspai.com/post/1'] }, itemIds: largeItems.map(i => i.id), items: largeItems }
     ];
     const noop = async () => ({ ok: true });
     const on = () => () => {};
@@ -220,29 +225,44 @@ async function runUiTests() {
     const session = await openPageSession({ width: 1360, height: 860 });
     try {
       await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
-      await until(() => session.evaluate(`document.querySelectorAll('#task-items .shelf-row').length === 4`), 8000, 'initial 4 shelf rows');
+      await until(() => session.evaluate(`document.querySelectorAll('#task-list .task-jewel[data-id]').length === 2`), 8000, 'initial 2 task jewels');
 
-      await test('UI: wide layout (>=980px), single primary button, type filter chips & counts', async () => {
+      await test('UI: overview jewel grid, suspended filter, and open task detail with single hero primary button', async () => {
+        const overview = await session.evaluate(`(() => {
+          const shelf = document.getElementById('page-shelf');
+          const filters = [...shelf.querySelectorAll('[data-task-filter]')].map(b => b.dataset.taskFilter);
+          document.querySelector('[data-task-filter="suspended"]').click();
+          const suspendedCount = document.querySelectorAll('#task-list .task-jewel[data-id]').length;
+          document.querySelector('[data-task-filter="all"]').click();
+          return { view: shelf.dataset.view, filters, suspendedCount, hasAddTile: Boolean(document.querySelector('#task-list .jewel-add')) };
+        })()`);
+        assert.equal(overview.view, 'overview');
+        assert.deepEqual(overview.filters, ['all', 'active', 'suspended', 'done']);
+        assert.equal(overview.suspendedCount, 1);
+        assert.equal(overview.hasAddTile, true);
+
+        await session.evaluate(`document.querySelector('#task-list .task-jewel[data-id="task-main"]').click()`);
+        await until(() => session.evaluate(`document.getElementById('page-shelf').dataset.view === 'detail' && document.querySelectorAll('#task-items .shelf-row').length === 4`), 4000, 'detail 4 shelf rows');
+
         const res = await session.evaluate(`(() => {
           const shelf = document.getElementById('page-shelf');
-          const chips = [...shelf.querySelectorAll('[data-shelf-filter]')].map(b => b.textContent.trim());
+          const chips = [...shelf.querySelectorAll('[data-shelf-filter]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim());
           const primaryBtns = [...shelf.querySelectorAll('.primary-btn')].filter(b => !b.hidden && !b.closest('[hidden]')).length;
-          return {
-            layout: shelf.dataset.layout,
-            inspectorHidden: document.getElementById('shelf-inspector').getAttribute('aria-hidden'),
-            chips,
-            primaryBtns,
-            rowHeight: getComputedStyle(shelf.querySelector('.shelf-row')).height
-          };
+          const rawBtn = document.querySelector('#task-items .shelf-row[data-item-id="i1"] [data-ver="raw"]');
+          const cleanText = document.querySelector('#task-items .shelf-row[data-item-id="i1"] .entry-text')?.textContent || '';
+          rawBtn?.click();
+          const rawText = document.querySelector('#task-items .shelf-row[data-item-id="i1"] .entry-text')?.textContent || '';
+          document.querySelector('#task-items .shelf-row[data-item-id="i1"] [data-ver="clean"]')?.click();
+          return { view: shelf.dataset.view, chips, primaryBtns, cleanText, rawText };
         })()`);
-        assert.equal(res.layout, 'wide');
-        assert.equal(res.inspectorHidden, 'false');
+        assert.equal(res.view, 'detail');
         assert.deepEqual(res.chips, ['全部 4', '文字 1', '图片 1', '链接 1', '文件 1']);
-        assert.equal(res.primaryBtns, 1, 'At most one visible primary button in normal shelf state');
-        assert.equal(res.rowHeight, '76px');
+        assert.equal(res.primaryBtns, 1, 'At most one visible primary hero button in detail view');
+        assert.equal(res.cleanText, '三栏紧凑工作集方案与键盘流设计');
+        assert.equal(res.rawText, '三栏紧凑工作集方案\n\n  与键盘流设计');
       });
 
-      await test('UI: type filter, OCR search keeps parent image row & highlights OCR in inspector, pinyin search works', async () => {
+      await test('UI: type filter, OCR search keeps parent image row & highlights inline OCR block, pinyin search works', async () => {
         await session.evaluate(`(() => {
           const input = document.getElementById('shelf-search');
           input.value = '星辰';
@@ -250,12 +270,10 @@ async function runUiTests() {
         })()`);
         const ocrMatch = await session.evaluate(`(() => ({
           rowIds: [...document.querySelectorAll('#task-items .shelf-row')].map(el => el.dataset.itemId),
-          inspectorHasMark: document.querySelector('#shelf-inspector-content .shelf-ocr-detail > div mark')?.textContent || '',
-          matchBadge: document.querySelector('#shelf-inspector-content .shelf-match-label')?.textContent || ''
+          ocrMark: document.querySelector('#task-items .entry-ocr-block mark')?.textContent || ''
         }))()`);
         assert.deepEqual(ocrMatch.rowIds, ['i2']);
-        assert.equal(ocrMatch.inspectorHasMark, '星辰');
-        assert.equal(ocrMatch.matchBadge, '搜索命中');
+        assert.equal(ocrMatch.ocrMark, '星辰');
 
         await session.evaluate(`(() => {
           const input = document.getElementById('shelf-search');
@@ -276,13 +294,8 @@ async function runUiTests() {
         await session.evaluate(`document.querySelector('[data-shelf-filter="all"]').click()`);
       });
 
-      await test('UI: density toggle, sort modes, keyboard navigation & Ctrl+C copy, batch multi-select & Escape', async () => {
+      await test('UI: sort modes, keyboard navigation & Ctrl+C copy, batch multi-select & Escape back to overview', async () => {
         const res = await session.evaluate(`(() => {
-          const density = document.getElementById('shelf-density');
-          density.value = 'comfortable';
-          density.dispatchEvent(new Event('change', { bubbles: true }));
-          const comfHeight = getComputedStyle(document.querySelector('#task-items .shelf-row')).height;
-
           const sort = document.getElementById('shelf-sort');
           sort.value = 'newest';
           sort.dispatchEvent(new Event('change', { bubbles: true }));
@@ -291,19 +304,18 @@ async function runUiTests() {
           const firstRow = document.querySelector('#task-items .shelf-row');
           firstRow.focus();
           firstRow.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-          const selectedAfterDown = document.querySelector('#task-items .shelf-row.is-current')?.dataset.itemId;
-          document.querySelector('#task-items .shelf-row.is-current').dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+          const selectedAfterDown = document.querySelector('#task-items .shelf-row.is-selected')?.dataset.itemId;
+          document.querySelector('#task-items .shelf-row.is-selected').dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
 
           document.getElementById('shelf-select-toggle').click();
           const barVisible = !document.getElementById('shelf-batch-bar').hidden;
-          document.querySelector('[data-select-item="i1"]').click();
-          document.querySelector('[data-select-item="i3"]').click();
+          document.querySelector('#task-items .shelf-row[data-item-id="i1"] .shelf-row-check').click();
+          document.querySelector('#task-items .shelf-row[data-item-id="i3"] .shelf-row-check').click();
           const selectedCount = document.getElementById('shelf-selected-count').textContent.trim();
           document.querySelector('[data-batch-action="batch-copy"]').click();
 
-          return { comfHeight, newestIds, selectedAfterDown, barVisible, selectedCount };
+          return { newestIds, selectedAfterDown, barVisible, selectedCount };
         })()`);
-        assert.equal(res.comfHeight, '92px');
         assert.deepEqual(res.newestIds, ['i4', 'i3', 'i2', 'i1']);
         assert.equal(res.selectedAfterDown, 'i3');
         assert.equal(res.barVisible, true);
@@ -312,43 +324,93 @@ async function runUiTests() {
         const calls = await session.evaluate(`window.__calls`);
         assert.equal(calls.copy.some(c => c.id === 'i3'), true, 'Ctrl+C should copy current row');
         assert.deepEqual(calls.batchCopy[0].itemIds.sort(), ['i1', 'i3']);
+
+        // Selecting an item then switching to a filter that excludes it must NOT copy the hidden item on Ctrl+C
+        const beforeFilterCopyCount = calls.copy.length;
+        await session.evaluate(`(() => {
+          document.getElementById('page-shelf').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          document.querySelector('#task-items .shelf-row[data-item-id="i1"]').click();
+          document.querySelector('[data-shelf-filter="link"]').click();
+          document.getElementById('page-shelf').dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+          document.querySelector('[data-shelf-filter="all"]').click();
+        })()`);
+        const afterFilterCopyCount = await session.evaluate(`window.__calls.copy.length`);
+        assert.equal(afterFilterCopyCount, beforeFilterCopyCount, 'Ctrl+C after filtering out selected item must not copy hidden item');
+
+        await session.evaluate(`(() => {
+          const sort = document.getElementById('shelf-sort');
+          sort.value = 'order';
+          sort.dispatchEvent(new Event('change', { bubbles: true }));
+          document.getElementById('page-shelf').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        })()`);
+        assert.equal(await session.evaluate(`document.getElementById('page-shelf').dataset.view`), 'overview', 'Escape returns to overview');
       });
 
-      await test('UI: 2000-item virtualization & suspended context single-primary-button promotion', async () => {
-        await session.evaluate(`document.querySelector('#task-list .task-row[data-id="task-big"]').click()`);
+      await test('UI: 2000-item variable-height virtualization, bottom-scroll search (>80 hits), & suspended hero + mini-screen hover', async () => {
+        await session.evaluate(`document.querySelector('#task-list .task-jewel[data-id="task-big"]').click()`);
         await until(() => session.evaluate(`document.getElementById('task-title').textContent === '超大任务2000'`), 3000, 'switch to 2000-item task');
         const virt = await session.evaluate(`(() => {
           const mounted = document.querySelectorAll('#task-items .shelf-row').length;
           const totalLabel = document.getElementById('task-content-count').textContent.trim();
-          const importPrimary = document.getElementById('shelf-import').classList.contains('primary-btn');
-          const restorePrimary = document.getElementById('task-ctx-restore').classList.contains('primary-btn');
-          return { mounted, totalLabel, importPrimary, restorePrimary };
+          const hero = document.getElementById('task-ctx-hero');
+          const importIsQuiet = document.getElementById('shelf-import').classList.contains('quiet-btn');
+          const firstChip = document.querySelector('#scene-chips .scene-chip[data-sc="0"]');
+          firstChip?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          const boxHi = document.querySelector('#scene-screen .sc-box[data-sc="0"]')?.classList.contains('is-hi');
+          return { mounted, totalLabel, heroMode: hero.dataset.sceneMode, heroText: hero.textContent.trim(), importIsQuiet, chipCount: document.querySelectorAll('#scene-chips .scene-chip').length, boxHi };
         })()`);
         assert.ok(virt.mounted > 0 && virt.mounted < 100, `Expected bounded DOM rows for 2000 items, got ${virt.mounted}`);
-        assert.equal(virt.totalLabel, '2000 项');
-        assert.equal(virt.importPrimary, false, 'Suspended context demotes import button to quiet');
-        assert.equal(virt.restorePrimary, true, 'Suspended context promotes restore button to sole primary');
-      });
+        assert.match(virt.totalLabel, /共 2000 项/);
+        assert.equal(virt.importIsQuiet, true);
+        assert.equal(virt.heroMode, 'restore');
+        assert.match(virt.heroText, /回到现场/);
+        assert.equal(virt.chipCount, 3, 'Scene chips should list doc, pin, and link');
+        assert.equal(virt.boxHi, true, 'Hovering scene chip must highlight matching desktop mini-screen box');
 
-      await test('UI: responsive container breakpoints (mid drawer & narrow mutually exclusive drawers)', async () => {
-        await session.send('Emulation.setDeviceMetricsOverride', { width: 1060, height: 820, deviceScaleFactor: 1, mobile: false });
-        await until(() => session.evaluate(`document.getElementById('page-shelf').dataset.layout === 'mid'`), 4000, 'mid layout');
-        await session.evaluate(`document.querySelector('#task-items .shelf-row').click()`);
-        const midOpen = await session.evaluate(`document.getElementById('page-shelf').dataset.inspectorOpen`);
-        assert.equal(midOpen, 'true');
-        await session.evaluate(`document.getElementById('page-shelf').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-        const midClosed = await session.evaluate(`document.getElementById('page-shelf').dataset.inspectorOpen`);
-        assert.equal(midClosed, 'false');
+        // Scroll to bottom of variable-height 2000-item list -> last row renders, then search matching 200 items (>80) -> never blank
+        await session.evaluate(`(() => {
+          const host = document.getElementById('detail-scroll');
+          host.scrollTop = host.scrollHeight;
+          host.dispatchEvent(new Event('scroll'));
+        })()`);
+        await until(() => session.evaluate(`Boolean(document.querySelector('#task-items .shelf-row[data-item-id="big-1999"]'))`), 3000, 'bottom variable-height item big-1999');
 
-        await session.send('Emulation.setDeviceMetricsOverride', { width: 880, height: 820, deviceScaleFactor: 1, mobile: false });
-        await until(() => session.evaluate(`document.getElementById('page-shelf').dataset.layout === 'narrow'`), 4000, 'narrow layout');
-        await session.evaluate(`document.getElementById('shelf-task-toggle').click()`);
-        const narrowState = await session.evaluate(`({
-          taskOpen: document.getElementById('page-shelf').dataset.taskDrawerOpen,
-          inspOpen: document.getElementById('page-shelf').dataset.inspectorOpen
-        })`);
-        assert.equal(narrowState.taskOpen, 'true');
-        assert.equal(narrowState.inspOpen, 'false');
+        await session.evaluate(`(() => {
+          const input = document.getElementById('shelf-search');
+          input.value = '段落长文';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        const afterSearch = await session.evaluate(`(() => ({
+          scrollTop: document.getElementById('detail-scroll').scrollTop,
+          mounted: document.querySelectorAll('#task-items .shelf-row').length,
+          firstId: document.querySelector('#task-items .shelf-row')?.dataset.itemId || ''
+        }))()`);
+        assert.equal(afterSearch.scrollTop, 0, 'Searching from bottom of large task must reset scrollTop to 0');
+        assert.ok(afterSearch.mounted > 0 && afterSearch.mounted < 100, `Expected bounded non-empty rows after bottom search, got ${afterSearch.mounted}`);
+        assert.equal(afterSearch.firstId, 'big-0', 'First matching item big-0 must be mounted immediately');
+
+        // Content growth + viewport width change must invalidate height cache and re-measure cleanly
+        const beforeGrow = await session.evaluate(`(() => {
+          const input = document.getElementById('shelf-search');
+          input.value = '';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          return Math.round(document.querySelector('#task-items .shelf-row[data-item-id="big-0"]').getBoundingClientRect().height);
+        })()`);
+        await session.evaluate(`(() => {
+          largeItems[0].text = '动态扩展正文\\n' + '新增识别与长段正文内容，检验高度缓存随内容更新自动失效并重测。\\n'.repeat(10);
+          return refreshShelf();
+        })()`);
+        const afterGrow = await session.evaluate(`Math.round(document.querySelector('#task-items .shelf-row[data-item-id="big-0"]').getBoundingClientRect().height)`);
+        assert.ok(afterGrow > beforeGrow + 40, `Expected big-0 height to grow after content update (${beforeGrow} -> ${afterGrow})`);
+
+        await session.send('Emulation.setDeviceMetricsOverride', { width: 540, height: 860, deviceScaleFactor: 1, mobile: false });
+        await wait(120);
+        await session.evaluate(`(() => {
+          const host = document.getElementById('detail-scroll');
+          host.scrollTop = host.scrollHeight;
+          host.dispatchEvent(new Event('scroll'));
+        })()`);
+        await until(() => session.evaluate(`Boolean(document.querySelector('#task-items .shelf-row[data-item-id="big-1999"]'))`), 3000, 'bottom item big-1999 after narrow viewport resize');
       });
     } finally {
       await session.close();
@@ -358,7 +420,46 @@ async function runUiTests() {
   }
 }
 
+async function runSettingsIpcBoundaryTests() {
+  await test('IPC boundary: standalone settings role allows full settings/shortcuts/license and denies tasks/content/actions', async () => {
+    const ipcMain = new EventEmitter();
+    const handlers = new Map();
+    ipcMain.handle = (ch, fn) => handlers.set(ch, fn);
+    const boundary = createWindowBoundary({
+      ipcMain,
+      srcDir: SRC,
+      BrowserWindow: class { constructor() { this.webContents = {}; } }
+    });
+    const settingsWin = boundary.create('settings', {});
+    settingsWin.webContents.mainFrame = { url: `${pathToFileURL(path.join(SRC, 'index.html')).href}?tool=settings&tab=general` };
+    const event = { sender: settingsWin.webContents, senderFrame: settingsWin.webContents.mainFrame };
+    boundary.handle('settings:update', (_e, patch) => ({ ok: true, patch }));
+    boundary.handle('shortcuts:get', () => ({ ok: true }));
+    boundary.handle('lan:status', () => ({ ok: true }));
+    boundary.handle('lan:share-clipboard-image', () => ({ ok: true }));
+    boundary.handle('lan:pick-files', () => ({ ok: true }));
+    boundary.handle('lan:remove-shared', () => ({ ok: true }));
+    boundary.handle('translate:run', () => ({ ok: true }));
+    boundary.handle('updates:install', () => ({ ok: true }));
+    boundary.handle('tasks:list', () => ({ ok: true }));
+    boundary.handle('content:list', () => ({ ok: true }));
+    boundary.handle('actions:run', () => ({ ok: true }));
+
+    const upd = await handlers.get('settings:update')(event, { recordClipboard: true, encryptContent: true });
+    assert.equal(upd.ok, true, 'settings role must be allowed full settings:update');
+    const sc = await handlers.get('shortcuts:get')(event);
+    assert.equal(sc.ok, true, 'settings role must be allowed shortcuts:get');
+    const lanSt = await handlers.get('lan:status')(event);
+    assert.equal(lanSt.ok, true, 'settings role must be allowed lan:status');
+    for (const forbidden of ['lan:share-clipboard-image', 'lan:pick-files', 'lan:remove-shared', 'translate:run', 'updates:install', 'tasks:list', 'content:list', 'actions:run']) {
+      const res = await handlers.get(forbidden)(event, {});
+      assert.equal(res.code, 'IPC_FORBIDDEN', `settings role must be denied ${forbidden}`);
+    }
+  });
+}
+
 (async () => {
+  await runSettingsIpcBoundaryTests();
   await runBatchIpcTests();
   await runUiTests();
   console.log('PASS test-shelf-view');

@@ -20,6 +20,8 @@ const ACTION_LABELS = {
 
 const state = {
   page: 'shelf',
+  shelfViewMode: 'overview',
+  sceneCollapsed: false,
   tasks: [],
   selectedTaskId: '',
   taskQuery: '',
@@ -168,15 +170,63 @@ function derivedChildren(itemId) {
 /* ---------- navigation ---------- */
 
 const workspaceType=new URLSearchParams(location.search).get('tool');
-const standaloneTool=['calendar','markdown'].includes(workspaceType)?workspaceType:'';
-if(standaloneTool){document.documentElement.classList.add('tool-window');document.documentElement.dataset.tool=standaloneTool;document.querySelector('.brand b').textContent=standaloneTool==='markdown'?'Markdown':'日历';document.getElementById('close').setAttribute('aria-label','关闭窗口');}
+const standaloneTool=['calendar','markdown','settings'].includes(workspaceType)?workspaceType:'';
+if(standaloneTool==='calendar'||standaloneTool==='markdown'){
+  document.documentElement.classList.add('tool-window');
+  document.documentElement.dataset.tool=standaloneTool;
+  if(document.querySelector('.brand b'))document.querySelector('.brand b').textContent=standaloneTool==='markdown'?'Markdown':'日历';
+  document.getElementById('close')?.setAttribute('aria-label','关闭窗口');
+}else if(standaloneTool==='settings'){
+  document.documentElement.classList.add('workbench','settings-window');
+  document.documentElement.dataset.tool='settings';
+}
+function openStandaloneSettings(tab = 'general') {
+  if (standaloneTool === 'settings') {
+    window.SuiraSettingsTab?.(tab);
+    return;
+  }
+  const page = tab && tab !== 'general' ? `settings:${tab}` : 'settings';
+  window.suira.quick?.showMain?.(page)?.catch?.((error) => showGlobalToast(error.message || '无法打开设置窗口', 'error'));
+}
+function syncShelfViewMode(mode) {
+  const next = mode === 'detail' && selectedTask() ? 'detail' : 'overview';
+  state.shelfViewMode = next;
+  const pageEl = $('#page-shelf');
+  if (pageEl) pageEl.dataset.view = next;
+  const detailEl = $('#task-detail');
+  if (detailEl) detailEl.hidden = next !== 'detail';
+  const overviewEl = $('#shelf-overview');
+  if (overviewEl) overviewEl.hidden = next === 'detail';
+}
+function openTaskDetail(taskId) {
+  if (!taskId) return;
+  state.selectedTaskId = taskId;
+  state.sceneCollapsed = false;
+  syncShelfViewMode('detail');
+  renderTaskDetail();
+  $('#detail-scroll')?.scrollTo?.({ top: 0 });
+}
+function closeTaskDetail() {
+  syncShelfViewMode('overview');
+  renderTaskList();
+}
 function navigate(page) {
   if(page==='trail')page='library';
+  if(typeof page==='string' && (page==='settings'||page.startsWith('settings:'))){
+    const tab = page.includes(':') ? page.split(':')[1] : 'general';
+    if(standaloneTool!=='settings'){ openStandaloneSettings(tab); return; }
+    state.page='settings';
+    $$('.page').forEach((el)=>el.classList.toggle('is-active',el.id==='page-settings'));
+    refreshSettings();
+    window.SuiraSettingsTab?.(tab);
+    return;
+  }
   if(!standaloneTool && ['calendar','markdown'].includes(page)){
     window.suira.workspace.open(page).then(result=>{if(result?.ok===false)showGlobalToast(result.error||'打开窗口失败','error');}).catch(error=>showGlobalToast(error.message||'打开窗口失败','error'));
     return;
   }
   window.WorkspaceUI?.flush().catch(error=>showGlobalToast(error.message,'error'));
+  const wasShelf = state.page === 'shelf';
   state.page = page;
   $$('.page').forEach((el) => el.classList.toggle('is-active', el.id === `page-${page}`));
   $$('.nav-item').forEach((el) => {
@@ -185,11 +235,12 @@ function navigate(page) {
     if (active) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
   });
-  $('#main-scroll').scrollTo({ top: 0 });
-  if (page === 'shelf') refreshShelf();
+  $('#main-scroll')?.scrollTo({ top: 0 });
+  if (page === 'shelf') {
+    if (wasShelf && state.shelfViewMode === 'detail') closeTaskDetail();
+    refreshShelf();
+  }
   if (page === 'library') refreshLibrary();
-
-  if (page === 'settings') refreshSettings();
   if (page === 'calendar' || page === 'markdown') window.WorkspaceUI.open(page);
 }
 
@@ -209,99 +260,191 @@ async function refreshShelf() {
   state.tasks = tasks || [];
   if (contentVersion === contentRefreshVersion) {
     state.items = items || [];
+    const libCount = state.items.filter((item) => !item.meta?.workspace).length;
+    if ($('#nav-library-count')) $('#nav-library-count').textContent = String(libCount);
     if (state.page === 'library') renderLibrary();
   }
   state.executions = executions || [];
   if (!state.tasks.find((task) => task.id === state.selectedTaskId)) {
     state.selectedTaskId = state.tasks[0]?.id || '';
+    if (state.shelfViewMode === 'detail' && !state.selectedTaskId) syncShelfViewMode('overview');
   }
   renderTaskList();
-  renderTaskDetail();
+  if (state.shelfViewMode === 'detail') renderTaskDetail();
+}
+
+function hostFromUrl(raw) {
+  try {
+    return new URL(String(raw || '')).hostname.replace(/^www\./i, '');
+  } catch {
+    return String(raw || '').replace(/^https?:\/\//i, '').split('/')[0].slice(0, 16);
+  }
+}
+
+function taskSummarySubtitle(task) {
+  const snapshot = task.snapshot;
+  const items = task.items || [];
+  const timeStr = relativeTime(task.updatedAt);
+  if (snapshot?.capturedAt && snapshot.summary) return `${snapshot.summary} · ${timeStr}`;
+  const imgs = items.filter((it) => it.kind === 'image').length;
+  const links = items.filter((it) => it.kind === 'link').length;
+  const texts = items.filter((it) => it.kind === 'text').length;
+  const files = items.filter((it) => it.kind === 'files').length;
+  const parts = [];
+  if (imgs) parts.push(`${imgs} 图`);
+  if (links) parts.push(`${links} 链`);
+  if (texts) parts.push(`${texts} 文`);
+  if (files) parts.push(`${files} 文件`);
+  if (!parts.length) return `空任务 · ${timeStr}`;
+  return `${parts.slice(0, 2).join(' · ')} · ${timeStr}`;
+}
+
+function buildJewelInner(task) {
+  const items = task.items || [];
+  const snapshot = task.snapshot || null;
+  const hasScene = Boolean(snapshot?.capturedAt);
+  const suspended = Boolean(snapshot?.suspended);
+  const images = items.filter((it) => it.kind === 'image');
+  const links = items.filter((it) => it.kind === 'link');
+  const texts = items.filter((it) => it.kind === 'text');
+  const firstHost = hostFromUrl(snapshot?.urls?.[0] || links[0]?.text || links[0]?.title || '');
+  const firstImgSrc = images[0] ? (images[0].thumbnail || previewImageSource(images[0])) : '';
+
+  if (hasScene && (suspended || snapshot?.markdownDoc)) {
+    const docTag = snapshot?.markdownDoc ? 'MD' : '现场';
+    const pinHtml = firstImgSrc
+      ? `<div class="in-scene-pin"><img src="${escapeHtml(firstImgSrc)}" alt="" loading="lazy"></div>`
+      : '<div class="in-scene-pin"></div>';
+    const linkHtml = firstHost
+      ? `<span class="in-scene-link"><i></i>${escapeHtml(firstHost)}</span>`
+      : (snapshot?.pins?.length ? `<span class="in-scene-link"><i></i>${snapshot.pins.length} 钉图</span>` : '');
+    return `<div class="in-scene-md"><span class="in-md-tag">${docTag}</span><span class="in-line d"></span><span class="in-line w85"></span><span class="in-line w60"></span></div>${pinHtml}${linkHtml}`;
+  }
+
+  if ((hasScene && !suspended) || (images.length > 0 && links.length > 0)) {
+    const uiInner = firstImgSrc
+      ? `<img src="${escapeHtml(firstImgSrc)}" alt="" loading="lazy"><div class="in-ui-dots"><i></i><i></i><i></i></div>`
+      : '<div class="in-ui-dots"><i></i><i></i><i></i></div><div class="in-ui-blocks"><span></span><span></span></div>';
+    const domain = firstHost || 'web';
+    return `<div class="in-comp-ui">${uiInner}</div><div class="in-comp-web"><span class="in-web-pill">${escapeHtml(domain)}</span><span class="in-line d"></span><span class="in-line w85"></span></div>`;
+  }
+
+  if (images.length >= 2 || (images.length === 1 && texts.length === 0)) {
+    const slots = ['g-left', 'g-right', 'g-center'];
+    const ordered = images.length === 1
+      ? [null, null, images[0]]
+      : images.length === 2
+        ? [images[1], null, images[0]]
+        : [images[1], images[2], images[0]];
+    return slots.map((cls, idx) => {
+      const it = ordered[idx];
+      const src = it ? (it.thumbnail || previewImageSource(it)) : '';
+      return src
+        ? `<div class="in-gal-card ${cls} has-img"><img src="${escapeHtml(src)}" alt="" loading="lazy"></div>`
+        : `<div class="in-gal-card ${cls}"></div>`;
+    }).join('');
+  }
+
+  if (texts.length > 0) {
+    const firstText = texts[0];
+    const hasOcr = items.some((it) => it.source?.type === 'ocr' || (taskItemView(it).ocrChildren || []).length > 0);
+    const snippet = String(taskItemView(firstText).text || firstText.text || firstText.title || '').replace(/\s+/g, ' ').trim().slice(0, 28);
+    return `<div class="in-note-p3"></div><div class="in-note-p2"></div><div class="in-note-p1"><div class="in-ocr-head"><span class="in-ocr-stamp">${hasOcr ? 'OCR' : '文字'}</span></div><div class="in-ocr-quote">${escapeHtml(snippet || firstText.title || '文本摘录')}</div></div>`;
+  }
+
+  const isDone = task.progress === 'done';
+  return `<div class="in-check-card"><div class="in-chk-row"><span class="in-chk-dot"></span><span class="in-line d"></span></div><div class="in-chk-row"><span class="in-chk-dot${isDone ? '' : ' off'}"></span><span class="in-line w85"></span></div><div class="in-chk-row"><span class="in-chk-dot${isDone ? '' : ' off'}"></span><span class="in-line w60"></span></div></div><span class="in-key-float k-alt">Alt</span><span class="in-key-float k-c">C</span>`;
+}
+
+function jewelLipBadge(task) {
+  const snapshot = task.snapshot;
+  if (snapshot?.capturedAt && !snapshot.suspended) return { dot: 'is-live', label: '现场在线' };
+  if (snapshot?.suspended) return { dot: 'is-amber', label: '已挂起' };
+  if (task.progress === 'done') return { dot: 'is-pine', label: '已完成' };
+  const items = task.items || [];
+  const imgs = items.filter((it) => it.kind === 'image').length;
+  const texts = items.filter((it) => it.kind === 'text').length;
+  const links = items.filter((it) => it.kind === 'link').length;
+  if (imgs && !texts && !links) return { dot: '', label: '图集' };
+  if (texts && !imgs) return { dot: '', label: '文字' };
+  if (links && !imgs && !texts) return { dot: '', label: '链接' };
+  return { dot: '', label: items.length ? '进行中' : '新任务' };
 }
 
 function ensureTaskListDelegation(list) {
   if (list.dataset.delegated) return;
   list.dataset.delegated = '1';
   list.addEventListener('click', (event) => {
-    const row = event.target.closest('.task-row');
-    if (!row || !list.contains(row)) return;
-    state.selectedTaskId = row.dataset.id;
-    shelfView?.closeDrawer();
-    renderTaskList();
-    renderTaskDetail();
+    const addBtn = event.target.closest('.jewel-add');
+    if (addBtn && list.contains(addBtn)) {
+      $('#shelf-new')?.click();
+      return;
+    }
+    const jewel = event.target.closest('.task-jewel[data-id]');
+    if (!jewel || !list.contains(jewel)) return;
+    openTaskDetail(jewel.dataset.id);
   });
-}
-
-function createTaskRow(task) {
-  const row = document.createElement('button');
-  row.className = 'task-row';
-  row.type = 'button';
-  row.dataset.id = task.id;
-  const mark = document.createElement('span');
-  mark.className = 'task-row-mark';
-  const body = document.createElement('span');
-  body.className = 'task-row-body';
-  const title = document.createElement('b');
-  const meta = document.createElement('small');
-  body.append(title, meta);
-  row.append(mark, body);
-  return row;
-}
-
-function syncTaskRow(row, task, isActive) {
-  const isDone = task.progress === 'done';
-  row.classList.toggle('is-active', isActive);
-  const mark = row.firstElementChild;
-  mark.classList.toggle('is-done', isDone);
-  mark.setAttribute('aria-label', isDone ? '已完成' : '进行中');
-  const body = mark.nextElementSibling;
-  const titleEl = body.firstElementChild;
-  const metaEl = titleEl.nextElementSibling;
-  if (titleEl.textContent !== task.title) titleEl.textContent = task.title;
-  const metaText = `${isDone ? '已完成 · ' : ''}${task.items.length} 项 · ${relativeTime(task.updatedAt)}`;
-  if (metaEl.textContent !== metaText) metaEl.textContent = metaText;
 }
 
 function renderTaskList() {
   const list = $('#task-list');
+  if (!list) return;
   ensureTaskListDelegation(list);
-  $('#task-count').textContent = `${state.tasks.length} 个`;
+  if ($('#task-count')) $('#task-count').textContent = `${state.tasks.length} 个`;
+  if ($('#nav-task-count')) $('#nav-task-count').textContent = String(state.tasks.length);
   const doneCount = state.tasks.filter((task) => task.progress === 'done').length;
+  const suspendedCount = state.tasks.filter((task) => Boolean(task.snapshot?.suspended) && task.progress !== 'done').length;
   const activeCount = state.tasks.length - doneCount;
   $$('[data-task-filter]').forEach((button) => {
-    const label = { all: '全部', active: '进行中', done: '已完成' }[button.dataset.taskFilter];
+    const key = button.dataset.taskFilter;
+    const label = { all: '全部', active: '进行中', suspended: '已挂起', done: '已完成' }[key];
     if (!label) return;
-    const count = button.dataset.taskFilter === 'all' ? state.tasks.length : button.dataset.taskFilter === 'done' ? doneCount : activeCount;
+    const count = key === 'all' ? state.tasks.length : key === 'done' ? doneCount : key === 'suspended' ? suspendedCount : activeCount;
     const existingCount = button.querySelector('.filter-count');
     if (existingCount) existingCount.textContent = String(count);
     else button.innerHTML = `${label} <span class="filter-count">${count}</span>`;
   });
-  const visible = state.tasks.filter((task) => (state.taskFilter === 'all' || (task.progress === 'done') === (state.taskFilter === 'done')) && task.title.toLowerCase().includes(state.taskQuery.toLowerCase()));
-  if (!visible.some((task) => task.id === state.selectedTaskId)) state.selectedTaskId = visible[0]?.id || '';
-  if (!state.tasks.length) {
-    list.innerHTML = '<div class="task-list-empty">还没有任务，点「新建任务」开始收集。</div>';
-    return;
-  }
-  if (!visible.length) {
-    list.innerHTML = '<div class="task-list-empty">没有匹配的任务</div>';
-    return;
-  }
-  const existing = new Map();
-  for (const node of [...list.children]) {
-    if (node.classList.contains('task-row') && node.dataset.id) existing.set(node.dataset.id, node);
-    else node.remove();
-  }
-  const desired = visible.map((task) => {
-    const row = existing.get(task.id) || createTaskRow(task);
-    existing.delete(task.id);
-    syncTaskRow(row, task, task.id === state.selectedTaskId);
-    return row;
+  const q = state.taskQuery.trim().toLowerCase();
+  const visible = state.tasks.filter((task) => {
+    const isDone = task.progress === 'done';
+    const isSuspended = Boolean(task.snapshot?.suspended) && !isDone;
+    const matchFilter = state.taskFilter === 'all'
+      || (state.taskFilter === 'done' && isDone)
+      || (state.taskFilter === 'suspended' && isSuspended)
+      || (state.taskFilter === 'active' && !isDone);
+    if (!matchFilter) return false;
+    if (!q) return true;
+    if (String(task.title || '').toLowerCase().includes(q)) return true;
+    return (task.items || []).some((it) => (
+      String(it.title || '').toLowerCase().includes(q) || String(it.text || '').toLowerCase().includes(q)
+    ));
   });
-  for (const stale of existing.values()) stale.remove();
-  desired.forEach((row, index) => {
-    const current = list.children[index];
-    if (current !== row) list.insertBefore(row, current || null);
-  });
+
+  const fragment = document.createDocumentFragment();
+  if (!visible.length && state.tasks.length) {
+    const emptyMsg = document.createElement('div');
+    emptyMsg.className = 'jewel-empty-state';
+    emptyMsg.textContent = '没有匹配的任务，试试更换筛选或关键词';
+    fragment.append(emptyMsg);
+  }
+  for (const task of visible) {
+    const badge = jewelLipBadge(task);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `task-jewel task-row${task.id === state.selectedTaskId ? ' is-active' : ''}`;
+    btn.dataset.id = task.id;
+    btn.setAttribute('role', 'listitem');
+    btn.innerHTML = `<div class="jewel-shell"><div class="jewel-face"><div class="jewel-inner">${buildJewelInner(task)}</div><div class="jewel-glass-lip"><span class="lip-badge"><i class="lip-dot ${badge.dot}"></i>${escapeHtml(badge.label)}</span><span class="lip-cnt">${task.items.length} 项</span></div></div></div><div class="jewel-label"><b>${escapeHtml(task.title)}</b><span>${escapeHtml(taskSummarySubtitle(task))}</span></div>`;
+    fragment.append(btn);
+  }
+  const addTile = document.createElement('button');
+  addTile.type = 'button';
+  addTile.className = 'task-jewel jewel-add';
+  addTile.setAttribute('aria-label', '新建任务');
+  addTile.innerHTML = '<div class="jewel-shell"><div class="jewel-face"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div></div><div class="jewel-label"><b>新建任务</b><span>收纳文字、截图与现场</span></div>';
+  fragment.append(addTile);
+  list.replaceChildren(fragment);
+  syncShelfViewMode(state.shelfViewMode);
 }
 
 function taskStepChips(task) {
@@ -319,6 +462,110 @@ function taskStepChips(task) {
   return ['接住内容', ...labels];
 }
 
+function renderSceneDeck(task) {
+  const capsule = $('#task-context-capsule');
+  const dot = $('#scene-dot');
+  const badge = $('#task-ctx-badge');
+  const summary = $('#task-ctx-summary');
+  const visual = $('#scene-visual');
+  const screenEl = $('#scene-screen');
+  const chipsEl = $('#scene-chips');
+  const toggleBtn = $('#scene-toggle-btn');
+  const updateBtn = $('#scene-update-btn');
+  if (!capsule) return;
+
+  const snapshot = task.snapshot;
+  const hasScene = Boolean(snapshot?.capturedAt);
+  const suspended = Boolean(snapshot?.suspended);
+
+  capsule.dataset.state = hasScene ? (suspended ? 'suspended' : 'saved') : 'empty';
+  dot?.classList.toggle('is-online', hasScene && !suspended);
+  dot?.classList.toggle('is-suspended', hasScene && suspended);
+
+  if (!hasScene) {
+    if (badge) badge.textContent = '未保存桌面现场';
+    if (summary) summary.textContent = '可随时打包当前钉图、文档与网页，空现场不占阅读空间';
+    if (toggleBtn) toggleBtn.hidden = true;
+    if (updateBtn) updateBtn.textContent = '保存现场';
+    if (visual) visual.hidden = true;
+    if (screenEl) screenEl.replaceChildren();
+    if (chipsEl) chipsEl.replaceChildren();
+    return;
+  }
+
+  const objects = [];
+  if (snapshot.markdownDoc) {
+    objects.push({
+      kind: '文档',
+      label: snapshot.markdownDoc.title || 'Markdown 文档',
+      tag: '编辑器',
+      rect: { left: 4, top: 10, width: 46, height: 64 },
+      isPin: false
+    });
+  }
+  const pins = Array.isArray(snapshot.pins) ? snapshot.pins : [];
+  if (pins.length) {
+    const maxX = Math.max(1920, ...pins.map((p) => (p.bounds?.x || 0) + (p.bounds?.width || 300)));
+    const maxY = Math.max(1080, ...pins.map((p) => (p.bounds?.y || 0) + (p.bounds?.height || 200)));
+    pins.slice(0, 5).forEach((pin, idx) => {
+      const b = pin.bounds || {};
+      const left = Number.isFinite(b.x) ? Math.max(4, Math.min(62, (b.x / maxX) * 86 + 4)) : (52 + (idx % 2) * 14);
+      const top = Number.isFinite(b.y) ? Math.max(8, Math.min(54, (b.y / maxY) * 76 + 8)) : (12 + idx * 18);
+      const width = Number.isFinite(b.width) ? Math.max(22, Math.min(44, (b.width / maxX) * 86)) : 38;
+      const height = Number.isFinite(b.height) ? Math.max(20, Math.min(46, (b.height / maxY) * 76)) : 30;
+      objects.push({
+        kind: '钉图',
+        label: pin.kind === 'text' ? (pin.text || '文字钉图').slice(0, 16) : `桌面钉图 ${idx + 1}`,
+        tag: pin.alwaysOnTop ? '置顶' : '',
+        rect: { left, top, width, height },
+        isPin: true
+      });
+    });
+  }
+  const urls = Array.isArray(snapshot.urls) ? snapshot.urls : [];
+  urls.slice(0, 3).forEach((url, idx) => {
+    objects.push({
+      kind: '链接',
+      label: hostFromUrl(url) || url,
+      tag: '',
+      rect: { left: 54, top: 8 + idx * 24, width: 42, height: 22 },
+      isPin: false
+    });
+  });
+  const folders = Array.isArray(snapshot.folders) ? snapshot.folders : [];
+  folders.slice(0, 2).forEach((dir, idx) => {
+    const shortName = String(dir).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || dir;
+    objects.push({
+      kind: '目录',
+      label: shortName,
+      tag: '',
+      rect: { left: 8 + idx * 26, top: 62, width: 34, height: 22 },
+      isPin: false
+    });
+  });
+
+  if (badge) badge.textContent = suspended ? '现场已挂起' : '现场在线';
+  if (summary) {
+    const detail = objects.length ? `${objects.length} 个桌面对象 · 悬停标签可在缩略屏定位` : (snapshot.summary || '已保存桌面现场');
+    summary.textContent = `${detail} · ${relativeTime(snapshot.capturedAt)}`;
+  }
+  if (updateBtn) updateBtn.textContent = '更新现场';
+  if (toggleBtn) {
+    toggleBtn.hidden = !objects.length;
+    toggleBtn.textContent = state.sceneCollapsed ? '展开缩略屏' : '收起';
+  }
+  if (visual) visual.hidden = !objects.length || state.sceneCollapsed;
+
+  if (screenEl && chipsEl) {
+    screenEl.innerHTML = objects.map((obj, idx) => (
+      `<div class="sc-box${obj.isPin ? ' is-pin' : ''}" data-sc="${idx}" style="left:${obj.rect.left.toFixed(1)}%;top:${obj.rect.top.toFixed(1)}%;width:${obj.rect.width.toFixed(1)}%;height:${obj.rect.height.toFixed(1)}%">${escapeHtml(obj.label)}</div>`
+    )).join('');
+    chipsEl.innerHTML = objects.map((obj, idx) => (
+      `<button type="button" class="scene-chip" data-sc="${idx}">${escapeHtml(obj.kind)} <b>${escapeHtml(obj.label)}</b>${obj.tag ? ` <small>${escapeHtml(obj.tag)}</small>` : ''}</button>`
+    )).join('');
+  }
+}
+
 function renderTaskDetail() {
   const task = selectedTask();
   const empty = $('#task-empty');
@@ -331,46 +578,55 @@ function renderTaskDetail() {
       ? '试试其他关键词，或切换任务状态'
       : '截图、文字和链接，可以在这里接成一件完整的事';
     $('#task-detail').dataset.empty = 'true';
-    shelfView?.render({ task: null, rows: [], executions: state.executions, timeline: [] });
+    shelfView?.render({ task: null, rows: [], executions: state.executions, timeline: [], ocrBusy: state.ocrBusy });
     return;
   }
 
   empty.hidden = true;
   body.hidden = false;
+  const isDone = task.progress === 'done';
+  const snapshot = task.snapshot;
+  const hasScene = Boolean(snapshot?.capturedAt);
+  const suspended = Boolean(snapshot?.suspended);
+
   $('#task-title').textContent = task.title;
-  $('#task-done').textContent = task.progress === 'done' ? '重新打开' : '标记完成';
-  $('#task-subtitle').innerHTML = '<span class="task-state ' + (task.progress === 'done' ? 'is-done' : '') + '">' +
-    (task.progress === 'done' ? '已完成' : '进行中') + '</span><span>更新于 ' +
-    escapeHtml(relativeTime(task.updatedAt)) + '</span>';
+  const doneBtn = $('#task-done');
+  if (doneBtn) {
+    doneBtn.classList.toggle('is-done', isDone);
+    doneBtn.setAttribute('aria-pressed', String(isDone));
+    doneBtn.setAttribute('aria-label', isDone ? '重新打开任务' : '标记完成');
+    doneBtn.title = isDone ? '重新打开任务' : '标记完成';
+  }
+  const statusLabel = isDone ? '已完成' : (hasScene ? (suspended ? '已挂起' : '现场在线') : '进行中');
+  const statusCls = isDone ? 'is-done' : (hasScene ? (suspended ? 'is-suspended' : 'is-live') : '');
+  $('#task-subtitle').innerHTML = `<span class="d-status-txt ${statusCls}">${statusLabel}</span><span>·</span><span>更新于 ${escapeHtml(relativeTime(task.updatedAt))} · ${task.items.length} 项内容</span>`;
   $('#task-detail').dataset.empty = String(!task.items.length);
 
-  const capsule = $('#task-context-capsule');
-  const snapshot = task.snapshot;
-  const suspended = Boolean(snapshot?.suspended);
-  $('#task-ctx-restore-references').hidden = !(snapshot?.urls?.length || snapshot?.folders?.length);
-  $('#task-ctx-restore-saved').hidden = suspended;
-  $('#task-ctx-restore').hidden = !suspended;
-  $('#task-ctx-restore').disabled = !snapshot?.capturedAt;
-  $('#shelf-import').classList.toggle('primary-btn', !suspended);
-  $('#shelf-import').classList.toggle('quiet-btn', suspended);
-  $('#task-ctx-suspend').disabled = suspended;
-  if (snapshot?.capturedAt) {
-    capsule.dataset.state = suspended ? 'suspended' : 'saved';
-    $('#task-ctx-badge').textContent = suspended ? '现场已挂起' : '现场已保存';
-    $('#task-ctx-summary').textContent = (snapshot.summary || '已保存工作现场') +
-      '，' + relativeTime(snapshot.capturedAt);
-  } else {
-    capsule.dataset.state = 'empty';
-    $('#task-ctx-badge').textContent = '未保存现场';
-    $('#task-ctx-summary').textContent = '记录当前钉图、文档与关联链接';
+  const heroBtn = $('#task-ctx-hero');
+  if (heroBtn) {
+    if (suspended) {
+      heroBtn.dataset.sceneMode = 'restore';
+      heroBtn.innerHTML = '回到现场 <kbd>R</kbd>';
+    } else if (hasScene) {
+      heroBtn.dataset.sceneMode = 'suspend';
+      heroBtn.innerHTML = '挂起清屏 <kbd>S</kbd>';
+    } else {
+      heroBtn.dataset.sceneMode = 'capture';
+      heroBtn.innerHTML = '保存现场 <kbd>S</kbd>';
+    }
   }
+  if ($('#task-ctx-restore-references')) $('#task-ctx-restore-references').hidden = !(snapshot?.urls?.length || snapshot?.folders?.length);
+  if ($('#task-ctx-restore')) $('#task-ctx-restore').disabled = !hasScene;
+  if ($('#task-ctx-suspend')) $('#task-ctx-suspend').disabled = suspended;
+
+  renderSceneDeck(task);
 
   const rows = task.items.map((item) => ({
     item,
     view: taskItemView(item),
     imageSrc: item.kind === 'image' ? previewImageSource(item) : ''
   }));
-  shelfView?.render({ task, rows, executions: state.executions, timeline: taskStepChips(task) });
+  shelfView?.render({ task, rows, executions: state.executions, timeline: taskStepChips(task), ocrBusy: state.ocrBusy });
 }
 function taskItemView(item) {
   if (item.shelfView) return item.shelfView;
@@ -478,6 +734,12 @@ async function performShelfAction(type, itemId, meta = {}) {
       await refreshShelf().catch(() => {});
     }
   }
+  if (type === 'pin') {
+    const result = await window.suira.actions.run(itemId, 'image.pin');
+    if (!result?.ok) showGlobalToast(result?.error || '贴到桌面失败', 'error');
+    else showGlobalToast('已贴到桌面', 'success');
+    return Boolean(result?.ok);
+  }
   if (type === 'open') {
     const result = await window.suira.actions.run(itemId, 'output.open');
     if (!result?.ok) showGlobalToast(result?.error || '打开失败', 'error');
@@ -490,8 +752,9 @@ async function performShelfAction(type, itemId, meta = {}) {
     else await refreshShelf();
     return Boolean(result?.ok);
   }
-  if (type === 'retry') {
-    const result = await window.suira.executions.retry(meta.executionId);
+  if (type === 'retry' || type === 'retry-execution') {
+    const execId = meta.executionId || itemId;
+    const result = await window.suira.executions.retry(execId);
     if (!result?.ok) showGlobalToast(result?.error || '重试失败', 'error');
     else {
       showGlobalToast('这一步已重新处理', 'success');
@@ -584,6 +847,7 @@ async function refreshLibrary() {
   const items = await window.suira.content.list({ limit: 300, excludeWorkspace: true });
   if (version !== libraryRefreshVersion || contentVersion !== contentRefreshVersion) return;
   state.items = items || [];
+  if ($('#nav-library-count')) $('#nav-library-count').textContent = String(state.items.filter((item) => !item.meta?.workspace).length);
   renderLibrary();
 }
 
@@ -1043,7 +1307,7 @@ function renderTrail() {
   if(!trailView)trailView=window.SuiraTrailView.create({
     element:$('#content-trail'),escapeHtml,labels:ACTION_LABELS,relativeTime,compactText:window.SuiraTextSpacing.compactCapture,
     onPreview:openPreview,notify:showGlobalToast,
-    onConfigure:()=>{closePreview();navigate('settings');document.querySelector('[data-setting-tab="translation"]')?.click();},
+    onConfigure:()=>{closePreview();openStandaloneSettings('translation');},
     onTranslate:async item=>{const result=await window.suira.textTools.open({mode:'translate',text:item.text});if(!result?.ok)throw Error(result?.error||'无法打开翻译');},
     onRetry:async id=>{const result=await window.suira.executions.retry(id);await refreshTrail();if(!result?.ok)throw Error(result?.error||'重试失败');showGlobalToast('这一步已重新处理','success');}
   });
@@ -1099,9 +1363,8 @@ function syncAutoLaunchUi(settings) {
 
 async function refreshSettings() {
   const info = await window.suira.app.info();
-  $('#app-version').textContent = `版本 ${info?.version || '—'}`;
-  $('#side-version').textContent = info?.version || '—';
-  $('#user-data-path').textContent = info?.dataPath || info?.userData || '';
+  if ($('#app-version')) $('#app-version').textContent = `版本 ${info?.version || '—'}`;
+  if ($('#user-data-path')) $('#user-data-path').textContent = info?.dataPath || info?.userData || '';
   const dataWarning = $('#user-data-warning');
   dataWarning.hidden = !info?.dataRootNotice;
   dataWarning.textContent = info?.dataRootNotice
@@ -1254,7 +1517,7 @@ function bindSettings() {
     try{const snapshot=await window.suira.shortcuts.get();if(snapshot.globalEnabled){await window.suira.shortcuts.retry();await refreshShortcuts();}const report=await window.suira.shortcuts.check();renderShortcutCheck(report.entries);}
     catch(error){showGlobalToast(error.message,'error');}finally{button.disabled=false;}
   });
-  $('#setup-shortcuts')?.addEventListener('click',async()=>{await navigate('settings');document.querySelector('[data-setting-tab="shortcuts"]')?.click();$('#setting-global-shortcuts')?.scrollIntoView({block:'center'});$('#shortcut-check')?.click();});
+  $('#setup-shortcuts')?.addEventListener('click',async()=>{if(standaloneTool==='settings'){window.SuiraSettingsTab?.('shortcuts');$('#setting-global-shortcuts')?.scrollIntoView({block:'center'});$('#shortcut-check')?.click();}else openStandaloneSettings('shortcuts');});
   bindTranslateSettings();
   bindShortcutEditors();
 }
@@ -1492,7 +1755,7 @@ function bindTranslateSettings() {
     }
   });
   $('#setting-voice-shortcuts').addEventListener('click', () => {
-    $('[data-setting-tab=shortcuts]').click();
+    window.SuiraSettingsTab?.('shortcuts');
     ($('#setting-global-shortcuts').checked ? $('#setting-key-voice').closest('label') : $('#setting-global-shortcuts').closest('label')).scrollIntoView({block:'nearest'});
   });
   $('#setting-voice-provider').addEventListener('change', async event => {
@@ -1930,7 +2193,7 @@ async function refreshShortcuts() {
     if (restoreShortcutButton) {
       restoreShortcutButton.disabled = !editable;
       if (!editable) restoreShortcutButton.title = '当前运行环境不支持编辑快捷键';
-      else restoreShortcutButton.removeAttribute('title');
+      else restoreShortcutButton.title = '把全部快捷键改回出厂默认';
     }
     if($('#shortcut-check'))$('#shortcut-check').textContent=snapshot.globalEnabled?'检查并重试快捷键':'检查本软件的快捷键';
     if($('#setting-global-shortcuts'))$('#setting-global-shortcuts').checked=snapshot.globalEnabled===true;
@@ -2172,17 +2435,66 @@ function installEvents() {
     }
   }));
 
-  $('#shelf-first').addEventListener('click',()=>$('#shelf-new').click());
-  window.suira.textTools?.onConfigure?.(()=>{document.querySelector('[data-page=settings]').click();document.querySelector('[data-setting-tab=translation]').click();});
-  $('#task-search').addEventListener('input',event=>{state.taskQuery=event.target.value;renderTaskList();renderTaskDetail();});
-  $$('[data-task-filter]').forEach(button=>button.onclick=()=>{state.taskFilter=button.dataset.taskFilter;$$('[data-task-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));renderTaskList();renderTaskDetail();});
-  const taskMenu=$('#task-more'),taskMore=$('#task-more-toggle');
-  taskMenu.addEventListener('beforetoggle',event=>{const open=event.newState==='open';taskMore.setAttribute('aria-expanded',String(open));if(open){const r=taskMore.getBoundingClientRect();taskMenu.style.left=Math.max(8,Math.min(r.right-196,innerWidth-204))+'px';taskMenu.style.top=Math.min(r.bottom+6,innerHeight-196)+'px';}});
-  taskMenu.addEventListener('click',event=>{if(event.target.closest('button'))taskMenu.hidePopover();});
-  const contextMenu=$('#task-context-menu'),contextToggle=$('#task-context-toggle');
-  contextMenu.addEventListener('beforetoggle',event=>{const open=event.newState==='open';contextToggle.setAttribute('aria-expanded',String(open));if(open){const r=contextToggle.getBoundingClientRect();contextMenu.style.left=Math.max(8,Math.min(r.right-230,innerWidth-238))+'px';contextMenu.style.top=Math.min(r.bottom+6,innerHeight-140)+'px';}});
-  contextMenu.addEventListener('click',event=>{if(event.target.closest('button'))contextMenu.hidePopover();});
-  taskMenu.addEventListener('keydown',event=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;event.preventDefault();const buttons=$$('button',taskMenu),index=buttons.indexOf(document.activeElement);buttons[event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();});
+  $('#open-settings-btn')?.addEventListener('click', () => openStandaloneSettings('general'));
+  $('#settings-close-btn')?.addEventListener('click', () => window.suira.window.close());
+  $('#shelf-back')?.addEventListener('click', () => closeTaskDetail());
+  $('#shelf-first')?.addEventListener('click', () => $('#shelf-new')?.click());
+  $('#task-search')?.addEventListener('input', (event) => { state.taskQuery = event.target.value; renderTaskList(); });
+  $$('[data-task-filter]').forEach((button) => {
+    button.onclick = () => {
+      state.taskFilter = button.dataset.taskFilter;
+      $$('[data-task-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      renderTaskList();
+    };
+  });
+  const taskMenu = $('#task-more'), taskMore = $('#task-more-toggle');
+  if (taskMenu && taskMore) {
+    taskMenu.addEventListener('beforetoggle', (event) => {
+      const open = event.newState === 'open';
+      taskMore.setAttribute('aria-expanded', String(open));
+      if (open) {
+        const r = taskMore.getBoundingClientRect();
+        taskMenu.style.left = `${Math.max(8, Math.min(r.right - 196, innerWidth - 204))}px`;
+        taskMenu.style.top = `${Math.min(r.bottom + 6, innerHeight - 240)}px`;
+      }
+    });
+    taskMenu.addEventListener('click', (event) => { if (event.target.closest('button')) taskMenu.hidePopover(); });
+    taskMenu.addEventListener('keydown', (event) => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const buttons = $$('button:not([hidden]):not(:disabled)', taskMenu);
+      const index = buttons.indexOf(document.activeElement);
+      buttons[event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus();
+    });
+  }
+  $('#scene-toggle-btn')?.addEventListener('click', () => {
+    state.sceneCollapsed = !state.sceneCollapsed;
+    const visual = $('#scene-visual');
+    const btn = $('#scene-toggle-btn');
+    if (visual) visual.hidden = state.sceneCollapsed;
+    if (btn) btn.textContent = state.sceneCollapsed ? '展开缩略屏' : '收起';
+  });
+  $('#scene-update-btn')?.addEventListener('click', () => $('#task-ctx-capture')?.click());
+  $('#scene-chips')?.addEventListener('mouseover', (event) => {
+    const chip = event.target.closest('.scene-chip[data-sc]');
+    if (!chip) return;
+    $$('#scene-screen .sc-box').forEach((box) => box.classList.toggle('is-hi', box.dataset.sc === chip.dataset.sc));
+  });
+  $('#scene-chips')?.addEventListener('mouseout', (event) => {
+    if (!event.relatedTarget?.closest?.('#scene-chips')) {
+      $$('#scene-screen .sc-box').forEach((box) => box.classList.remove('is-hi'));
+    }
+  });
+  $('#scene-chips')?.addEventListener('focusin', (event) => {
+    const chip = event.target.closest('.scene-chip[data-sc]');
+    if (!chip) return;
+    $$('#scene-screen .sc-box').forEach((box) => box.classList.toggle('is-hi', box.dataset.sc === chip.dataset.sc));
+  });
+  $('#scene-chips')?.addEventListener('focusout', () => {
+    $$('#scene-screen .sc-box').forEach((box) => box.classList.remove('is-hi'));
+  });
+  $('#task-foot-copy')?.addEventListener('click', () => $('#task-copy')?.click());
+  $('#task-foot-export')?.addEventListener('click', () => $('#task-export')?.click());
   $('#minimize').addEventListener('click', () => window.suira.window.minimize());
   $('#maximize').addEventListener('click', async () => {
     const maximized = await window.suira.window.maximize();
@@ -2195,8 +2507,10 @@ function installEvents() {
     if (result?.ok) {
       state.selectedTaskId = result.task.id;
       state.taskFilter='all';state.taskQuery='';$('#task-search').value='';$$('[data-task-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.taskFilter==='all')));
+      if (state.page !== 'shelf') navigate('shelf');
       showGlobalToast('任务已创建', 'success');
       await refreshAfterChange(refreshShelf);
+      openTaskDetail(result.task.id);
     } else throw new Error(result?.error || '创建任务失败');
   }));
   $('#shelf-import').addEventListener('click', async () => {
@@ -2304,9 +2618,14 @@ function installEvents() {
       btn.disabled = !selectedTask()?.snapshot?.capturedAt;
     }
   }
-  $('#task-ctx-restore').addEventListener('click', () => restoreTaskContext(false));
-  $('#task-ctx-restore-saved').addEventListener('click', () => restoreTaskContext(false));
-  $('#task-ctx-restore-references').addEventListener('click', () => restoreTaskContext(true));
+  $('#task-ctx-hero')?.addEventListener('click', () => {
+    const mode = $('#task-ctx-hero')?.dataset.sceneMode;
+    if (mode === 'restore') restoreTaskContext(false);
+    else if (mode === 'suspend') $('#task-ctx-suspend')?.click();
+    else $('#task-ctx-capture')?.click();
+  });
+  $('#task-ctx-restore')?.addEventListener('click', () => restoreTaskContext(false));
+  $('#task-ctx-restore-references')?.addEventListener('click', () => restoreTaskContext(true));
   $('#task-delete').addEventListener('click', async () => {
     const task = selectedTask();
     if (!task) return;
@@ -2314,6 +2633,7 @@ function installEvents() {
       const result = await window.suira.tasks.remove(task.id);
       if (!result?.ok) throw new Error(result?.error || '删除失败');
       state.selectedTaskId = '';
+      syncShelfViewMode('overview');
       showGlobalToast('任务已删除');
       await refreshAfterChange(refreshShelf);
     }, { expect: task.title, confirmLabel: '删除' });
@@ -2449,11 +2769,11 @@ function installEvents() {
       { id: 'cmd-lan-share', group: '高频动作', icon: '传', title: '打开局域网扫码互传', detail: '手机与电脑双向传原图、文件与文字', keywords: 'lan qr share transfer airdrop saoma huchuan', run: () => window.suira.lanTransfer?.open?.() },
       { id: 'cmd-layout', group: '工作区与外观', icon: '窗', title: '桌面窗口布局', detail: '钻取选择分屏或专注模式', keywords: 'window snap layout buju', children: layoutChildren },
       { id: 'cmd-theme', group: '工作区与外观', icon: '色', title: '切换外观主题预设', detail: '钻取选择 6 套东方传统色预设', keywords: 'theme color zhuti', children: themeChildren },
-      { id: 'nav-shelf', group: '工作台页面', icon: '匣', title: '任务匣', detail: '围绕任务组织截图、文字与链接', keywords: 'tasks shelf renwu', run: () => navigate('shelf') },
-      { id: 'nav-library', group: '工作台页面', icon: '库', title: '内容库', detail: '搜索全部剪贴板与截图记录', keywords: 'library history neirong', run: () => navigate('library') },
+      { id: 'nav-shelf', group: '工作台页面', icon: '序', title: '任务总览', detail: '围绕任务组织截图、文字与桌面现场', keywords: 'tasks shelf renwu', run: () => navigate('shelf') },
+      { id: 'nav-library', group: '工作台页面', icon: '库', title: '素材库', detail: '搜索全部剪贴板与截图记录', keywords: 'library history neirong sucai', run: () => navigate('library') },
       { id: 'nav-calendar', group: '工作台页面', icon: '历', title: '日历与待办', detail: '查看今日日程与 ICS 订阅', keywords: 'calendar rili', run: () => navigate('calendar') },
       { id: 'nav-markdown', group: '工作台页面', icon: '文', title: 'Markdown 笔记', detail: '撰写与导出文档', keywords: 'markdown md biji', run: () => navigate('markdown') },
-      { id: 'nav-settings', group: '工作台页面', icon: '设', title: '偏好设置', detail: '外观、积木流、快捷键与 AI 配置', keywords: 'settings shezhi', run: () => navigate('settings') }
+      { id: 'nav-settings', group: '工作台页面', icon: '设', title: '偏好设置（独立窗口）', detail: '外观、快捷键、AI 与隐私设置', keywords: 'settings shezhi', run: () => openStandaloneSettings('general') }
     ];
     window.SuiraCommandDrawer.openOverlayDrawer({
       title: '随序统一命令抽屉',
@@ -2490,7 +2810,28 @@ function installEvents() {
         return;
       }
     }
-    if (event.key === 'Escape' && event.target?.matches?.('input, textarea')) event.target.blur();
+    if (event.key === 'Escape' && event.target?.matches?.('input, textarea')) {
+      event.target.blur();
+      return;
+    }
+    if (standaloneTool === 'settings' && event.key === 'Escape' && !event.defaultPrevented && !event.target?.closest?.('input, textarea, select')) {
+      window.suira.window.close();
+      return;
+    }
+    if (!standaloneTool && state.page === 'shelf' && state.shelfViewMode === 'detail' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) {
+      const k = event.key.toLowerCase();
+      const mode = $('#task-ctx-hero')?.dataset.sceneMode;
+      if (k === 'r' && mode === 'restore') {
+        event.preventDefault();
+        $('#task-ctx-hero')?.click();
+        return;
+      }
+      if (k === 's' && (mode === 'capture' || mode === 'suspend')) {
+        event.preventDefault();
+        $('#task-ctx-hero')?.click();
+        return;
+      }
+    }
   });
   document.addEventListener('click', (event) => {
     document.querySelectorAll('.setting-help-inline[open]').forEach((el) => {
@@ -2511,9 +2852,15 @@ function installEvents() {
     if (state.page === 'shelf') refreshShelf();
   });
   window.suira.app.onToast((payload) => showGlobalToast(payload.message || '', payload.type || ''));
-  window.suira.app.onNavigate((page) => {if(['settings:shortcuts','settings:tools','settings:voice'].includes(page)){navigate('settings');document.querySelector('[data-setting-tab="'+page.split(':')[1]+'"]')?.click();}else navigate(page);});
+  window.suira.app.onNavigate((page) => {
+    if (typeof page === 'string' && (page === 'settings' || page.startsWith('settings:'))) {
+      navigate(page);
+    } else {
+      navigate(page);
+    }
+  });
   // 外部改键同步到设置页。
-  window.suira.shortcuts.onChanged(() => { refreshShortcuts(); });
+  window.suira.shortcuts.onChanged(() => { if (standaloneTool === 'settings' || state.page === 'settings') refreshShortcuts(); });
   window.suira.ocr.onProgress((payload) => {
     if (payload?.status === 'recognizing text') {
       showGlobalToast(`正在识别文字 ${Math.round((payload.progress || 0) * 100)}%`);
@@ -2526,20 +2873,25 @@ function installEvents() {
 async function init() {
   shelfView = window.SuiraShelfView?.mount($('#page-shelf'), {
     onAction: (type, itemId, meta) => performShelfAction(type, itemId, meta).catch((error) => {
-      showGlobalToast(error.message || '任务匣操作失败', 'error');
+      showGlobalToast(error.message || '任务操作失败', 'error');
       return false;
     }),
-    onSearchChange: refreshShelfPinyinMatches
+    onSearchChange: refreshShelfPinyinMatches,
+    onBack: () => closeTaskDetail()
   }) || null;
   installEvents();
+  if (standaloneTool === 'settings') {
+    const initialTab = new URLSearchParams(location.search).get('tab') || 'general';
+    navigate(`settings:${initialTab}`);
+    return;
+  }
   if (standaloneTool) { navigate(standaloneTool); return; }
   const info = await window.suira.app.info();
-  if (info?.version) {
+  if (info?.version && $('#app-version')) {
     $('#app-version').textContent = `版本 ${info.version}`;
-    $('#side-version').textContent = info.version;
   }
   state.executions = (await window.suira.executions.list(200)) || [];
-  navigate(standaloneTool || 'shelf');
+  navigate('shelf');
 }
 
 init().catch((error) => {

@@ -2522,31 +2522,49 @@
     })
   );
   window.addEventListener('blur', () => flush().catch(() => {}));
-  // Preserve every original settings control and listener while changing the layout.
+  // Preserve every original settings control and listener while grouping into 4 clean tabs.
+  const normalizeSettingTab = (raw) => {
+    const val = String(raw || 'general').toLowerCase();
+    if (val === 'ai' || val === 'translation' || val === 'voice') return 'ai';
+    if (val === 'shortcuts' || val === 'keys') return 'shortcuts';
+    if (val === 'data' || val === 'storage' || val === 'about') return 'data';
+    return 'general';
+  };
   document.querySelectorAll('.settings-grid > .setting-card').forEach((card) => {
-    card.dataset.category ||= card.querySelector('#recipe-name,#setting-currency,#color-history,#lan-toggle-btn,#snippet-save-btn,#window-focus-mode-btn,#script-run-btn')
-      ? 'tools'
-      : card.querySelector('#setting-translate-provider')
-        ? 'translation'
-        : card.querySelector('#setting-key-longCapture')
-          ? 'shortcuts'
-          : card.classList.contains('about-card')
-            ? 'about'
-            : card.querySelector('#setting-record,#setting-days')
-              ? 'storage'
-              : 'general';
+    if (card.dataset.category) {
+      card.dataset.category = normalizeSettingTab(card.dataset.category);
+      return;
+    }
+    card.dataset.category = card.querySelector('#setting-translate-provider,#setting-voice-provider,#setting-selection')
+      ? 'ai'
+      : card.querySelector('#setting-key-longCapture')
+        ? 'shortcuts'
+        : card.classList.contains('about-card') || card.querySelector('#setting-record,#setting-days,#lan-toggle-btn,#image-storage-path')
+          ? 'data'
+          : 'general';
   });
-  function settingTab(value) {
+  function settingTab(rawValue) {
+    const value = normalizeSettingTab(rawValue);
     window.SuiraGlassSelect?.close();
     document.querySelectorAll('[data-setting-tab]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.settingTab === value);
-      b.setAttribute('aria-pressed', String(b.dataset.settingTab === value));
+      const active = b.dataset.settingTab === value;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
     });
     document
-      .querySelectorAll('[data-category]')
+      .querySelectorAll('.settings-grid > [data-category]')
       .forEach((card) => (card.hidden = card.dataset.category !== value));
-    document.querySelector('.main-scroll')?.scrollTo(0, 0);
+    const scrollTarget = document.querySelector('#page-settings .settings-grid') || document.querySelector('.main-scroll');
+    scrollTarget?.scrollTo?.(0, 0);
+    if (rawValue === 'tools') {
+      const details = document.querySelector('#recipe-settings details');
+      if (details) details.open = true;
+      document.querySelector('#recipe-settings')?.scrollIntoView?.({ block: 'nearest' });
+    } else if (rawValue === 'voice') {
+      document.querySelector('#setting-voice-provider')?.closest('.setting-card')?.scrollIntoView?.({ block: 'nearest' });
+    }
   }
+  window.SuiraSettingsTab = settingTab;
   document
     .querySelectorAll('[data-setting-tab]')
     .forEach((button) => (button.onclick = (event) => {
@@ -2554,9 +2572,10 @@
       if (event?.isTrusted && event.detail > 0 && window.SuiraUI?.transition) window.SuiraUI.transition(() => settingTab(target));
       else settingTab(target);
     }));
-  settingTab('general');
+  const initialSettingTab = new URLSearchParams(location.search).get('tab') || 'general';
+  settingTab(initialSettingTab);
   const tool = document.documentElement.dataset.tool;
-  if (tool) {
+  if (tool === 'calendar' || tool === 'markdown') {
     const mark = document.createElement('span');
     mark.className = 'tool-kind';
     mark.title = tool === 'markdown' ? 'Markdown 文档' : '日历';
@@ -2566,7 +2585,9 @@
     document.querySelector('.brand').prepend(mark);
     const top = document.createElement('div');
     top.className = 'tool-top-actions';
-    document.querySelector('.titlebar').insertBefore(top, document.querySelector('.window-actions'));
+    const winActions = document.querySelector('.window-actions');
+    if (winActions?.parentNode) winActions.parentNode.insertBefore(top, winActions);
+    else document.querySelector('.titlebar')?.append(top);
     const theme = document.createElement('button');
     theme.className = 'quiet-btn tool-icon';
     theme.title = '切换明暗主题';

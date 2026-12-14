@@ -341,8 +341,7 @@ contextBridge.exposeInMainWorld('suira', {
     transform: (text,operation) => ipcRenderer.invoke('text-tools:transform',text,operation),
     configure: () => ipcRenderer.invoke('text-tools:configure'),
     capture: payload => ipcRenderer.invoke('text-tools:capture',payload),
-    onInput: callback => subscribe('text-tools:input',callback),
-    onConfigure: callback => subscribe('settings:translation',callback)
+    onInput: callback => subscribe('text-tools:input',callback)
   },
   workspace: {
     capture:payload=>ipcRenderer.invoke('workspace:capture',payload),

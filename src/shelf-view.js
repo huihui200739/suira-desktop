@@ -1,28 +1,41 @@
 (() => {
   'use strict';
 
-  const KIND_LABELS = { text: '文字', image: '图片', link: '链接', files: '文件' };
+  const KIND_LABELS = { text: '文字', image: '截图', link: '链接', files: '文件' };
   const SOURCE_LABELS = {
-    screenshot: '截图', clipboard: '剪贴板', ocr: '识别', user: '手动',
-    derived: '整理', shelf: '任务匣'
+    screenshot: '区域截图', clipboard: '剪贴板', ocr: 'WinRT 离线识字', user: '手动收入',
+    derived: '自动整理', shelf: '任务收录'
   };
   const TYPE_ORDER = { text: 0, image: 1, link: 2, files: 3 };
+  const VIRTUALIZE_OVER = 80;
+
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
   })[char]);
+
   const itemName = (item, view) => {
     const title = view?.title || item.title || item.filePath || '未命名内容';
     if (item.kind === 'files' && window.SuiraFileName) {
-      const description = window.SuiraFileName.describeFileItem(item, 36, title);
+      const description = window.SuiraFileName.describeFileItem(item, 44, title);
       return { title: description.display, full: description.full };
     }
     return { title, full: title };
   };
-  const itemText = (item, view) => String(view?.text || view?.bodyText || item.text || item.filePath || '');
+
+  const cleanBodyText = (item, view) => String(view?.text || view?.bodyText || item.text || item.filePath || '');
+  const rawBodyText = (item) => String(item.text || item.filePath || '');
+  const hasDistinctClean = (item, view) => {
+    if (item.kind !== 'text') return false;
+    const clean = cleanBodyText(item, view).trim();
+    const raw = rawBodyText(item).trim();
+    return Boolean(clean && raw && clean !== raw);
+  };
+
   const formatDate = (value) => {
-    if (!value) return '时间未知';
+    if (!value) return '';
     return new Date(value).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
+
   const highlight = (value, query, force) => {
     const text = String(value ?? '');
     const needle = String(query || '').trim();
@@ -34,16 +47,67 @@
 
   function mount(root, callbacks = {}) {
     const list = root.querySelector('#task-items');
-    const inspector = root.querySelector('#shelf-inspector-content');
+    const scrollHost = root.querySelector('#detail-scroll') || list;
     const history = root.querySelector('#shelf-executions');
     const timeline = root.querySelector('#task-timeline-steps');
-    const backdrop = root.querySelector('.shelf-backdrop');
+
     const state = {
       model: { task: null, rows: [], executions: [], timeline: [] },
-      filter: 'all', query: '', sort: 'order', density: 'compact',
-      selectMode: false, selectedIds: new Set(), selectedId: '',
-      pinyinIds: new Set(), drawer: '', layout: 'wide',
-      focusId: '', drawerReturnId: '', taskId: '', renderQueued: false
+      filter: 'all',
+      query: '',
+      sort: 'order',
+      selectMode: false,
+      selectedIds: new Set(),
+      selectedId: '',
+      rawModeIds: new Set(),
+      pinyinIds: new Set(),
+      rowHeights: new Map(),
+      lastListWidth: 0,
+      focusId: '',
+      taskId: '',
+      renderQueued: false
+    };
+
+    const rowHeightKey = (row) => {
+      const item = row.item;
+      const view = row.view || {};
+      const rawMode = state.rawModeIds.has(item.id) ? 1 : 0;
+      const ocr = view.ocrChildren || [];
+      const ocrSig = ocr.reduce((sum, child) => {
+        const s = String(child.text || '');
+        return sum + s.length * 31 + (s.match(/\n/g) || []).length;
+      }, 0);
+      const bodyText = rawMode ? rawBodyText(item) : cleanBodyText(item, view);
+      const bodyLines = (bodyText.match(/\n/g) || []).length;
+      return `${item.kind}|${rawMode}|${state.selectMode ? 1 : 0}|${bodyText.length}:${bodyLines}|${ocr.length}:${ocrSig}|${String(view.title || item.title || '').length}`;
+    };
+
+    const estimateRowHeight = (row) => {
+      const sig = rowHeightKey(row);
+      const cached = state.rowHeights.get(row.item.id);
+      if (cached && cached.sig === sig && cached.height > 24) return cached.height;
+      const charsPerLine = Math.max(20, Math.floor(((state.lastListWidth || list?.clientWidth || 680) - 24) / 14));
+      if (row.item.kind === 'image') {
+        const ocrLines = (row.view?.ocrChildren || []).reduce((sum, child) => {
+          const lines = String(child.text || '').split('\n');
+          return sum + lines.reduce((acc, line) => acc + Math.max(1, Math.ceil(line.length / Math.max(18, charsPerLine - 10))), 0);
+        }, 0);
+        return Math.max(150, 128 + ocrLines * 22);
+      }
+      const text = state.rawModeIds.has(row.item.id) ? rawBodyText(row.item) : cleanBodyText(row.item, row.view);
+      const wrappedLines = text.split('\n').reduce((acc, line) => acc + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
+      return Math.min(1200, 88 + wrappedLines * 23);
+    };
+
+    const findOffsetIndex = (offsets, target) => {
+      let lo = 0;
+      let hi = offsets.length - 2;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (offsets[mid] <= target) lo = mid;
+        else hi = mid - 1;
+      }
+      return Math.max(0, Math.min(offsets.length - 2, lo));
     };
 
     const currentRows = () => state.model.rows || [];
@@ -55,10 +119,12 @@
     const rowSearchText = (row) => {
       const item = row.item;
       const view = row.view || {};
-      return [item.title, view.title, view.text, view.bodyText, item.text, item.filePath,
-        ...(view.ocrChildren || []).flatMap((child) => [child.title, child.text])]
-        .filter(Boolean).join('\n').toLocaleLowerCase();
+      return [
+        item.title, view.title, view.text, view.bodyText, item.text, item.filePath,
+        ...(view.ocrChildren || []).flatMap((child) => [child.title, child.text])
+      ].filter(Boolean).join('\n').toLocaleLowerCase();
     };
+
     const filteredRows = () => {
       const query = state.query.trim().toLocaleLowerCase();
       const rows = currentRows().filter((row) => {
@@ -70,407 +136,469 @@
       if (state.sort === 'kind') rows.sort((a, b) => (TYPE_ORDER[a.item.kind] ?? 9) - (TYPE_ORDER[b.item.kind] ?? 9));
       return rows;
     };
+
     const fire = (type, id, meta = {}) => callbacks.onAction?.(type, id, meta);
-    const visibleInspector = () => {
-      const inspectorOpen = state.layout === 'wide' || state.drawer === 'inspector';
-      const taskListOpen = state.layout !== 'narrow' || state.drawer === 'tasks';
-      const inspectorPanel = root.querySelector('#shelf-inspector');
-      const taskPanel = root.querySelector('#shelf-task-drawer');
-      root.dataset.inspectorOpen = String(state.drawer === 'inspector');
-      root.dataset.taskDrawerOpen = String(state.drawer === 'tasks');
-      if (inspectorPanel) {
-        inspectorPanel.inert = !inspectorOpen;
-        inspectorPanel.setAttribute('aria-hidden', String(!inspectorOpen));
-      }
-      if (taskPanel) {
-        taskPanel.inert = !taskListOpen;
-        taskPanel.setAttribute('aria-hidden', String(!taskListOpen));
-      }
-      root.querySelector('#shelf-task-toggle')?.setAttribute('aria-expanded', String(state.drawer === 'tasks'));
-      if (backdrop) backdrop.hidden = !state.drawer;
-    };
-    const focusInspector = () => {
-      root.querySelector('.shelf-inspector-title')?.focus();
-    };
-    const setDrawer = (name, focus = true) => {
-      const previous = state.drawer;
-      if (name === 'inspector' && !previous) {
-        state.drawerReturnId = document.activeElement?.closest?.('[data-item-id]')?.dataset.itemId || state.selectedId;
-      }
-      state.drawer = state.layout === 'wide' ? '' : name;
-      visibleInspector();
-      if (!focus) return;
-      if (state.drawer === 'inspector') focusInspector();
-      else if (state.drawer === 'tasks') root.querySelector('#task-list .task-row')?.focus();
-      else if (previous === 'inspector' && state.drawerReturnId) {
-        const id = state.drawerReturnId;
-        state.drawerReturnId = '';
-        focusRow(id);
-      } else root.querySelector('#shelf-task-toggle')?.focus();
-    };
+
     const focusRow = (id) => {
-      if (!id) return;
+      if (!id || !list) return;
       const row = list.querySelector(`[data-item-id="${CSS.escape(id)}"]`);
       if (row) {
         row.focus({ preventScroll: true });
         row.scrollIntoView({ block: 'nearest' });
       }
     };
-    const getMatchChild = (row) => {
-      const children = row.view?.ocrChildren || [];
-      const query = state.query.trim().toLocaleLowerCase();
-      return children.find((child) => {
-        const text = `${child.title || ''}\n${child.text || ''}`.toLocaleLowerCase();
-        return (query && text.includes(query)) || state.pinyinIds.has(child.id);
-      }) || null;
+
+    const updateFooterSummary = (rows) => {
+      const countEl = root.querySelector('#task-content-count');
+      if (!countEl) return;
+      const total = currentRows().length;
+      const chars = currentRows().reduce((acc, row) => {
+        if (row.item.kind === 'text' || row.item.kind === 'link') {
+          return acc + cleanBodyText(row.item, row.view).trim().length;
+        }
+        return acc + (row.view?.ocrChildren || []).reduce((sum, child) => sum + String(child.text || '').trim().length, 0);
+      }, 0);
+      const shownSuffix = rows.length !== total ? `（当前显示 ${rows.length} 项）` : '';
+      const charPart = chars > 0 ? ` · 约 ${chars} 字` : '';
+      countEl.textContent = `共 ${total} 项${shownSuffix}${charPart} · 本地加密保存`;
     };
+
     const renderFilters = () => {
-      const counts = { all: currentRows().length, text: 0, image: 0, link: 0, files: 0 };
-      currentRows().forEach((row) => { counts[row.item.kind] = (counts[row.item.kind] || 0) + 1; });
+      const rows = currentRows();
+      const counts = { all: rows.length, text: 0, image: 0, link: 0, files: 0 };
+      for (const row of rows) {
+        if (Object.hasOwn(counts, row.item.kind)) counts[row.item.kind] += 1;
+      }
       root.querySelectorAll('[data-shelf-filter]').forEach((button) => {
         const key = button.dataset.shelfFilter;
-        const label = key === 'all' ? '全部' : KIND_LABELS[key];
-        button.textContent = `${label} ${counts[key] || 0}`;
-        button.setAttribute('aria-pressed', String(state.filter === key));
+        const label = key === 'all' ? '全部' : (key === 'image' ? '图片' : (KIND_LABELS[key] || key));
+        const active = state.filter === key;
+        button.setAttribute('aria-pressed', String(active));
+        button.classList.toggle('is-active', active);
+        const num = button.querySelector('.num');
+        if (num) num.textContent = String(counts[key] ?? 0);
+        else button.innerHTML = `${label} <span class="num">${counts[key] ?? 0}</span>`;
       });
-      root.querySelector('#shelf-sort').value = state.sort;
-      root.querySelector('#shelf-density').value = state.density;
-      root.querySelector('#task-content-count').textContent = `${filteredRows().length} 项`;
-      root.querySelector('#shelf-select-toggle').setAttribute('aria-pressed', String(state.selectMode));
-      root.querySelector('#shelf-select-toggle').textContent = state.selectMode ? '选择中' : '选择';
-      root.dataset.density = state.density;
-      root.dataset.selectionMode = String(state.selectMode);
-      const bar = root.querySelector('#shelf-batch-bar');
-      bar.hidden = !state.selectMode;
-      root.querySelector('#shelf-selected-count').textContent = `已选 ${state.selectedIds.size} 项`;
-      bar.querySelectorAll('[data-batch-action]').forEach((button) => { button.disabled = state.selectedIds.size === 0; });
-    };
-    const rowMarkup = (row) => {
-      const item = row.item;
-      const view = row.view || {};
-      const name = itemName(item, view);
-      const text = itemText(item, view);
-      const childCount = (view.ocrChildren || []).length;
-      const selected = state.selectedIds.has(item.id);
-      const label = KIND_LABELS[item.kind] || '内容';
-      const copyShelf = ['text', 'link'].includes(item.kind) ? '1' : '';
-      const thumbnail = item.kind === 'image' && item.thumbnail
-        ? `<img class="shelf-row-thumb" src="${esc(item.thumbnail)}" alt="">`
-        : `<span class="shelf-row-thumb shelf-row-placeholder" aria-hidden="true">${esc(label.slice(0, 1))}</span>`;
-      const summary = item.kind === 'image'
-        ? (childCount ? `包含 ${childCount} 段识别文字` : '图片内容')
-        : (text || '暂无可预览的正文');
-      const summarySnippet = summary.length > 600 ? summary.slice(0, 600) : summary;
-      return `<article class="shelf-row ${item.kind === 'image' ? 'is-image' : ''} ${state.selectedId === item.id ? 'is-current' : ''}"
-          data-item-id="${esc(item.id)}" data-kind="${esc(item.kind)}" role="listitem"
-          aria-current="${String(state.selectedId === item.id)}" tabindex="0">
-        <input class="shelf-row-check" type="checkbox" data-select-item="${esc(item.id)}"
-          aria-label="选择 ${esc(name.title)}" ${selected ? 'checked' : ''}>
-        ${thumbnail}
-        <span class="shelf-row-copy"><span class="shelf-row-title-line">
-          <span class="shelf-row-kind ${esc(item.kind)}">${esc(label)}</span>
-          <b title="${esc(name.full)}">${esc(name.title)}</b>
-          ${childCount ? `<span class="shelf-ocr-count">识别 ${childCount}</span>` : ''}
-        </span><span class="shelf-row-summary">${esc(summarySnippet)}</span></span>
-        <time class="shelf-row-time">${esc(formatDate(item.createdAt))}</time>
-        <span class="shelf-row-actions" aria-label="快捷操作">
-          <button type="button" data-shelf-action="copy" data-copy="${esc(item.id)}" data-copy-shelf="${copyShelf}">复制</button>
-          <button type="button" data-shelf-action="preview" data-preview-item="${esc(item.id)}" data-preview-shelf="1">检视</button>
-          <button type="button" data-shelf-action="remove" data-remove="${esc(item.id)}">移出</button>
-        </span>
-      </article>`;
-    };
-    const renderList = () => {
-      const rows = filteredRows();
-      const count = currentRows().length;
-      if (!count) {
-        list.innerHTML = '<div class="shelf-list-empty"><b>还没有收集内容</b><span>从剪贴板加入文字，或从内容库挑选已有资料。</span></div>';
-        return;
-      }
-      if (!rows.length) {
-        list.innerHTML = '<div class="shelf-list-empty"><b>没有匹配内容</b><span>尝试其他关键词或内容类型。</span></div>';
-        return;
-      }
-      const rowHeight = state.density === 'compact' ? 76 : 92;
-      if (count <= 80) {
-        list.innerHTML = rows.map(rowMarkup).join('');
-      } else {
-        const top = list.scrollTop;
-        const viewHeight = list.clientHeight || 640;
-        const start = Math.min(rows.length, Math.max(0, Math.floor(top / rowHeight) - 8));
-        const end = Math.max(start, Math.min(rows.length, Math.ceil((top + viewHeight) / rowHeight) + 8));
-        list.innerHTML = `<div class="shelf-window-spacer" aria-hidden="true" style="height:${start * rowHeight}px"></div>` +
-          rows.slice(start, end).map(rowMarkup).join('') +
-          `<div class="shelf-window-spacer" aria-hidden="true" style="height:${Math.max(0, rows.length - end) * rowHeight}px"></div>`;
-      }
-      if (state.focusId) {
-        const id = state.focusId;
-        state.focusId = '';
-        requestAnimationFrame(() => focusRow(id));
-      }
-    };
-    const renderTimeline = () => {
-      const chips = state.model.timeline || [];
-      timeline.innerHTML = chips.map((chip, index) => `<span class="trail-step"><b>${index + 1}</b>${esc(chip)}</span>`).join('');
-    };
-    const renderHistory = () => {
-      const row = rowFor(state.selectedId);
-      if (!row) {
-        history.innerHTML = '<p class="shelf-history-empty">选择一项内容，查看它关联的处理记录。</p>';
-        return;
-      }
-      const ids = new Set([row.item.id, row.view?.displayItemId, ...(row.view?.ocrChildren || []).map((child) => child.id)]);
-      const records = (state.model.executions || []).filter((entry) => (entry.inputIds || []).some((id) => ids.has(id)))
-        .sort((a, b) => Number(b.startedAt || 0) - Number(a.startedAt || 0));
-      history.innerHTML = records.length ? records.map((entry) => {
-        const label = entry.actionLabel || entry.actionId || '处理';
-        const failed = entry.status === 'failed';
-        return `<div class="shelf-execution ${failed ? 'is-failed' : ''}"><span>${esc(label)}</span>
-          <time>${esc(formatDate(entry.startedAt))}</time><span class="shelf-execution-status">${esc(entry.status || '完成')}</span>
-          ${failed ? `<p>${esc(entry.error || '处理失败')}</p><button type="button" data-shelf-action="retry" data-retry-execution="${esc(entry.id)}">重试</button>` : ''}</div>`;
-      }).join('') : '<p class="shelf-history-empty">这项内容还没有处理记录。</p>';
-    };
-    const inspectorMarkup = () => {
-      const row = rowFor(state.selectedId);
-      if (!state.model.task) return '<div class="shelf-inspector-empty"><b>选择一个任务</b><span>任务内容会在这里展开。</span></div>';
-      if (!row) return '<div class="shelf-inspector-empty"><b>选择一项内容</b><span>完整正文、图片与处理轨迹将在这里显示。</span></div>';
-      const item = row.item;
-      const view = row.view || {};
-      const name = itemName(item, view);
-      const source = SOURCE_LABELS[item.source?.type] || item.source?.type || '本地内容';
-      const matchedChild = getMatchChild(row);
-      const copyShelf = ['text', 'link'].includes(item.kind) ? '1' : '';
-      const actions = [
-        `<button type="button" data-shelf-action="copy" data-copy="${esc(item.id)}" data-copy-shelf="${copyShelf}">复制</button>`,
-        `<button type="button" data-shelf-action="paste" data-paste-item="${esc(item.id)}">回贴</button>`
-      ];
-      if (item.kind === 'image') {
-        actions.push(`<button type="button" data-shelf-action="edit" data-edit-image="${esc(item.id)}">编辑图片</button>`);
-        if (!view.ocrChildren?.length) actions.push(`<button type="button" data-shelf-action="ocr" data-ocr="${esc(item.id)}">提取文字</button>`);
-        actions.push(`<button type="button" data-shelf-action="preview" data-preview-item="${esc(item.id)}" data-preview-shelf="1">放大预览</button>`);
-      }
-      if (item.kind === 'link' || item.kind === 'files') {
-        actions.push(`<button type="button" data-shelf-action="open" data-open="${esc(item.id)}">打开</button>`);
-      }
-      actions.push(`<button type="button" class="is-danger" data-shelf-action="remove" data-remove="${esc(item.id)}">移出</button>`);
-      const imageSource = row.imageSrc || item.thumbnail || '';
-      const body = item.kind === 'image'
-        ? (imageSource ? `<button class="shelf-inspector-image-button" type="button" data-shelf-action="preview" data-preview-item="${esc(item.id)}" data-preview-shelf="1"><img class="shelf-inspector-image" src="${esc(imageSource)}" alt="${esc(name.title)}"></button>` : '<p class="shelf-inspector-body">图片预览不可用</p>')
-        : `<div class="shelf-inspector-body">${highlight(itemText(item, view) || '暂无可显示的正文', state.query, false)}</div>`;
-      const childHtml = (view.ocrChildren || []).map((child) => {
-        const matched = child.id === matchedChild?.id;
-        const text = child.text || child.title || '';
-        return `<section class="shelf-ocr-detail ${matched ? 'is-match' : ''}" data-ocr-child="${esc(child.id)}">
-          <header><span>${esc(SOURCE_LABELS[child.sourceType] || '识别文字')}</span><b>${esc(child.title || '识别结果')}</b>
-          ${matched ? '<mark class="shelf-match-label">搜索命中</mark>' : ''}</header>
-          <div>${highlight(text, state.query, matched && !text.toLocaleLowerCase().includes(state.query.toLocaleLowerCase()))}</div>
-          <footer><button type="button" data-shelf-action="copy" data-copy="${esc(child.id)}" data-copy-shelf="1">复制</button>
-          <button type="button" data-shelf-action="preview-ocr" data-preview-item="${esc(child.id)}" data-preview-ocr="${esc(item.id)}">详情</button></footer>
-        </section>`;
-      }).join('');
-      const filePath = item.filePath ? `<p class="shelf-inspector-path">${esc(item.filePath)}</p>` : '';
-      return `<header class="shelf-inspector-meta"><span class="shelf-row-kind ${esc(item.kind)}">${esc(KIND_LABELS[item.kind] || '内容')}</span>
-        <h3 tabindex="-1" class="shelf-inspector-title">${esc(name.title)}</h3><p>${esc(source)} <time>${esc(formatDate(item.createdAt))}</time></p></header>
-        <nav class="shelf-inspector-actions" aria-label="内容操作">${actions.join('')}</nav>
-        ${matchedChild ? '<p class="shelf-search-hit" role="status">识别文字中找到匹配内容。</p>' : ''}
-        <div class="shelf-inspector-content">${body}${filePath}${childHtml ? `<section class="shelf-ocr-group"><h4>识别与派生文字</h4>${childHtml}</section>` : ''}</div>`;
-    };
-    const renderInspector = () => {
-      inspector.innerHTML = inspectorMarkup();
-      renderHistory();
-      if (state.drawer === 'inspector') root.dataset.inspectorOpen = 'true';
-    };
-    const render = () => {
-      const visible = filteredRows();
-      const hasVisibleSelection = visible.some((row) => row.item.id === state.selectedId);
-      if (visible.length && !hasVisibleSelection && (state.selectedId || state.layout === 'wide' || state.query.trim())) {
-        state.selectedId = visible[0].item.id;
-      } else if (!visible.length && state.selectedId && !rowFor(state.selectedId)) {
-        state.selectedId = '';
-      }
-      renderFilters();
-      renderList();
-      renderInspector();
-      renderTimeline();
-      visibleInspector();
-    };
-    const setSelectionMode = (enabled) => {
-      state.selectMode = enabled;
-      if (!enabled) state.selectedIds.clear();
-      render();
-      if (!enabled) root.querySelector('#shelf-select-toggle')?.focus();
-    };
-    const openInspector = (id, focus = true) => {
-      if (!rowFor(id)) return;
-      state.selectedId = id;
-      state.focusId = id;
-      setDrawer('inspector', false);
-      render();
-      if (state.layout !== 'wide') setDrawer('inspector', false);
-      if (focus) requestAnimationFrame(focusInspector);
     };
 
-    root.addEventListener('click', (event) => {
-      const target = event.target.closest('button, input, [data-item-id]');
-      if (!target) return;
-      if (target.matches('[data-shelf-filter]')) {
-        state.filter = target.dataset.shelfFilter;
-        list.scrollTop = 0;
-        render();
+    const renderBatchBar = () => {
+      const bar = root.querySelector('#shelf-batch-bar');
+      const toggle = root.querySelector('#shelf-select-toggle');
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', String(state.selectMode));
+        toggle.textContent = state.selectMode ? '完成多选' : '多选';
+      }
+      if (!bar) return;
+      const count = state.selectedIds.size;
+      bar.hidden = !state.selectMode;
+      const countEl = root.querySelector('#shelf-selected-count');
+      if (countEl) countEl.textContent = `已选 ${count} 项`;
+      bar.querySelectorAll('[data-batch-action]').forEach((button) => { button.disabled = !count; });
+    };
+
+    const sourceLabelFor = (item, view) => {
+      const base = SOURCE_LABELS[item.source?.type] || item.source?.app || '本地收集';
+      if (item.kind === 'image') return `来源：${base} · 点击缩略图可纯图预览`;
+      if (hasDistinctClean(item, view)) {
+        return state.rawModeIds.has(item.id)
+          ? `来源：${base} · 当前查看原始文本`
+          : `来源：${base} · 已自动整理去空行与多余空格`;
+      }
+      if (item.kind === 'files' && item.filePath) return item.filePath;
+      return `来源：${base}`;
+    };
+
+    const entryActionsHtml = (item, view) => {
+      const ocrBusy = Boolean(state.model.ocrBusy?.has?.(item.id));
+      const eid = esc(item.id);
+      if (item.kind === 'image') {
+        return `<button type="button" class="is-main" data-row-action="copy" data-copy="${eid}">复制图片</button>
+          <button type="button" data-row-action="pin">贴到桌面</button>
+          <button type="button" data-row-action="ocr"${ocrBusy ? ' disabled' : ''}>${ocrBusy ? '识别中…' : '提取文字'}</button>
+          <button type="button" data-row-action="edit">编辑</button>
+          <button type="button" data-row-action="preview" data-preview-item="${eid}">预览</button>
+          <button type="button" class="is-danger" data-row-action="remove" data-remove="${eid}">移出</button>`;
+      }
+      if (item.kind === 'link') {
+        return `<button type="button" class="is-main" data-row-action="open">打开链接</button>
+          <button type="button" data-row-action="copy" data-copy="${eid}" data-copy-shelf="1">复制</button>
+          <button type="button" data-row-action="paste">回贴</button>
+          <button type="button" data-row-action="preview" data-preview-item="${eid}">预览</button>
+          <button type="button" class="is-danger" data-row-action="remove" data-remove="${eid}">移出</button>`;
+      }
+      if (item.kind === 'files') {
+        return `<button type="button" class="is-main" data-row-action="open">打开文件</button>
+          <button type="button" data-row-action="copy" data-copy="${eid}">复制路径</button>
+          <button type="button" data-row-action="preview" data-preview-item="${eid}">预览</button>
+          <button type="button" class="is-danger" data-row-action="remove" data-remove="${eid}">移出</button>`;
+      }
+      return `<button type="button" class="is-main" data-row-action="copy" data-copy="${eid}" data-copy-shelf="1">复制</button>
+        <button type="button" data-row-action="paste">回贴</button>
+        <button type="button" data-row-action="preview" data-preview-item="${eid}">预览</button>
+        <button type="button" class="is-danger" data-row-action="remove" data-remove="${eid}">移出</button>`;
+    };
+
+    const rowElement = (row) => {
+      const item = row.item;
+      const view = row.view || {};
+      const name = itemName(item, view);
+      const checked = state.selectedIds.has(item.id);
+      const selected = state.selectedId === item.id;
+      const query = state.query.trim();
+      const showSwitch = hasDistinctClean(item, view);
+      const viewingRaw = showSwitch && state.rawModeIds.has(item.id);
+
+      const el = document.createElement('article');
+      el.className = `entry shelf-row${selected ? ' is-selected' : ''}`;
+      el.dataset.itemId = item.id;
+      el.setAttribute('role', 'listitem');
+      el.tabIndex = (state.focusId || state.selectedId) === item.id ? 0 : -1;
+
+      const bodyText = viewingRaw ? rawBodyText(item) : cleanBodyText(item, view);
+      const dimBadge = item.meta?.width && item.meta?.height
+        ? `${item.meta.width}×${item.meta.height}`
+        : (item.kind === 'image' ? 'PNG' : '');
+
+      let contentHtml = '';
+      if (item.kind === 'image') {
+        const thumbSrc = row.imageSrc || item.thumbnail || '';
+        const ocrChildren = view.ocrChildren || [];
+        const ocrLead = ocrChildren.length
+          ? `<p class="entry-text">${highlight(ocrChildren[0].text || '', query, false)}</p>`
+          : '<p class="entry-text">已保存在本地任务中，可直接复制、贴到桌面、纯图预览或离线提取文字。</p>';
+        const thumbHtml = thumbSrc
+          ? `<button type="button" class="entry-thumb-btn" data-row-action="preview" aria-label="纯图预览 ${esc(name.title)}"><img src="${esc(thumbSrc)}" alt="${esc(name.title)}" loading="lazy">${dimBadge ? `<span class="entry-thumb-badge">${esc(dimBadge)}</span>` : ''}</button>`
+          : `<button type="button" class="entry-thumb-btn" data-row-action="preview" aria-label="预览图片"><span class="entry-thumb-badge">图片</span></button>`;
+        const extraOcr = ocrChildren.length > 0
+          ? `<div class="entry-ocr-list">${ocrChildren.map((child) => {
+              const matched = query && String(child.text || '').toLocaleLowerCase().includes(query.toLocaleLowerCase());
+              return `<div class="entry-ocr-block${matched ? ' is-match' : ''}">
+                <header><b>${esc(child.title || '识别文字')}</b><span><button type="button" data-ocr-copy="${esc(child.id)}">复制</button> <button type="button" data-preview-ocr="${esc(item.id)}" data-ocr-id="${esc(child.id)}">全文</button></span></header>
+                <p>${highlight(child.text || '', query, false)}</p>
+              </div>`;
+            }).join('')}</div>`
+          : '';
+        contentHtml = `<div class="entry-shot-row">${thumbHtml}<div class="entry-body">${ocrChildren.length ? '' : ocrLead}${extraOcr}</div></div>`;
+      } else {
+        contentHtml = `<p class="entry-text">${highlight(bodyText, query, false)}</p>`;
+      }
+
+      const verSwitchHtml = showSwitch
+        ? `<div class="ver-switch" role="group" aria-label="正文版本">
+            <button type="button" class="${viewingRaw ? '' : 'is-active'}" data-ver="clean" aria-pressed="${String(!viewingRaw)}">已自动整理</button>
+            <button type="button" class="${viewingRaw ? 'is-active' : ''}" data-ver="raw" aria-pressed="${String(viewingRaw)}">原文</button>
+          </div>`
+        : '';
+
+      const checkHtml = state.selectMode
+        ? `<input class="shelf-row-check" type="checkbox" aria-label="选择 ${esc(name.title)}"${checked ? ' checked' : ''}>`
+        : '';
+
+      el.innerHTML = `${checkHtml}
+        <div class="entry-body">
+          <div class="entry-head">
+            <div class="entry-meta">
+              <span class="entry-kind ${esc(item.kind)}">${esc(KIND_LABELS[item.kind] || '内容')}</span>
+              <b title="${esc(name.full)}">${highlight(name.title, query, false)}</b>
+              <time>${esc(formatDate(item.createdAt))}</time>
+            </div>
+            ${verSwitchHtml}
+          </div>
+          ${contentHtml}
+          <div class="entry-foot">
+            <span class="entry-source" title="${esc(sourceLabelFor(item, view))}">${esc(sourceLabelFor(item, view))}</span>
+            <div class="entry-ops">${entryActionsHtml(item, view)}</div>
+          </div>
+        </div>`;
+
+      return el;
+    };
+
+    const renderList = () => {
+      if (!list) return;
+      const rows = filteredRows();
+      updateFooterSummary(rows);
+      if (!rows.some((row) => row.item.id === state.focusId)) state.focusId = rows[0]?.item.id || '';
+      if (state.selectedId && !rows.some((row) => row.item.id === state.selectedId)) state.selectedId = '';
+      if (!rows.length) {
+        list.classList.remove('is-virtualized');
+        const hasAny = currentRows().length > 0;
+        list.innerHTML = hasAny
+          ? '<div class="shelf-list-empty"><b>没有匹配的内容</b><span>试试更换关键词，或切回「全部」查看此任务中的所有条目。</span></div>'
+          : '<div class="shelf-list-empty"><b>这个任务还是空的</b><span>点右上角「＋ 收入剪贴板」，或截图后从随手面板直接收入此任务。</span></div>';
         return;
       }
-      if (target.matches('[data-batch-action]')) {
-        const ids = [...state.selectedIds];
-        const action = target.dataset.batchAction;
-        Promise.resolve(fire(action, '', { itemIds: ids })).then((ok) => {
-          if (ok === true) setSelectionMode(false);
-        });
-        return;
+
+      const virtualize = rows.length > VIRTUALIZE_OVER;
+      list.classList.toggle('is-virtualized', virtualize);
+      const currentWidth = Math.round(list.clientWidth || 0);
+      if (currentWidth > 0 && state.lastListWidth > 0 && currentWidth !== state.lastListWidth) {
+        state.rowHeights.clear();
       }
-      if (target.matches('[data-shelf-action]')) {
-        const action = target.dataset.shelfAction;
-        const id = target.dataset.copy || target.dataset.previewItem || target.dataset.pasteItem ||
-          target.dataset.editImage || target.dataset.ocr || target.dataset.open || target.dataset.remove;
-        fire(action, id, {
-          previewOcr: target.dataset.previewOcr || '',
-          copyShelf: target.dataset.copyShelf || '',
-          executionId: target.dataset.retryExecution || ''
-        });
-        return;
+      if (currentWidth > 0) state.lastListWidth = currentWidth;
+      let start = 0;
+      let end = rows.length;
+      let topPad = 0;
+      let bottomPad = 0;
+      if (virtualize) {
+        const offsets = new Float64Array(rows.length + 1);
+        for (let i = 0; i < rows.length; i += 1) {
+          offsets[i + 1] = offsets[i] + estimateRowHeight(rows[i]);
+        }
+        const totalHeight = offsets[rows.length];
+        const viewHeight = scrollHost.clientHeight || 560;
+        const maxScroll = Math.max(0, totalHeight - viewHeight);
+        const rawScroll = Math.max(0, (scrollHost.scrollTop || 0) - list.offsetTop);
+        const clampedScroll = Math.min(rawScroll, maxScroll);
+        const firstVisible = findOffsetIndex(offsets, clampedScroll);
+        const lastVisible = findOffsetIndex(offsets, clampedScroll + viewHeight);
+        start = Math.max(0, Math.min(rows.length - 1, firstVisible - 6));
+        end = Math.min(rows.length, Math.max(start + 1, lastVisible + 9));
+        topPad = offsets[start];
+        bottomPad = Math.max(0, totalHeight - offsets[end]);
       }
-      if (target.matches('#shelf-select-toggle')) {
-        setSelectionMode(!state.selectMode);
-        return;
+
+      const fragment = document.createDocumentFragment();
+      if (virtualize && topPad > 0) {
+        const top = document.createElement('div');
+        top.className = 'shelf-window-spacer';
+        top.style.height = `${Math.round(topPad)}px`;
+        fragment.append(top);
       }
-      if (target.matches('#shelf-select-exit')) {
-        setSelectionMode(false);
-        return;
+      const mounted = [];
+      for (let i = start; i < end; i += 1) {
+        const el = rowElement(rows[i]);
+        mounted.push([rows[i], el]);
+        fragment.append(el);
       }
-      if (target.matches('#shelf-task-toggle')) {
-        setDrawer(state.drawer === 'tasks' ? '' : 'tasks');
-        return;
+      if (virtualize && bottomPad > 0) {
+        const bottom = document.createElement('div');
+        bottom.className = 'shelf-window-spacer';
+        bottom.style.height = `${Math.round(bottomPad)}px`;
+        fragment.append(bottom);
       }
-      if (target.matches('[data-inspector-close]')) {
-        setDrawer('', true);
-        return;
-      }
-      if (target.matches('.shelf-backdrop')) {
-        setDrawer('', true);
-        return;
-      }
-      const row = target.closest('[data-item-id]');
-      if (row && !target.matches('button, input')) {
-        const id = row.dataset.itemId;
-        if (state.selectMode) {
-          state.selectedIds.has(id) ? state.selectedIds.delete(id) : state.selectedIds.add(id);
-          render();
-          focusRow(id);
-        } else {
-          state.selectedId = id;
-          state.focusId = id;
-          render();
-          setDrawer('inspector', false);
+      list.replaceChildren(fragment);
+      if (virtualize) {
+        for (const [row, el] of mounted) {
+          const rect = el.getBoundingClientRect();
+          if (rect.height > 24) state.rowHeights.set(row.item.id, { sig: rowHeightKey(row), height: Math.round(rect.height) });
         }
       }
-    });
-    root.addEventListener('change', (event) => {
-      const target = event.target;
-      if (target.matches('[data-select-item]')) {
-        const id = target.dataset.selectItem;
-        target.checked ? state.selectedIds.add(id) : state.selectedIds.delete(id);
+    };
+
+    const renderTimeline = () => {
+      if (timeline) {
+        const steps = state.model.timeline || [];
+        timeline.innerHTML = steps.map((label, index) => (
+          `${index ? '<span class="trail-arrow" aria-hidden="true">→</span>' : ''}<span class="trail-step"><b>${index + 1}</b><span>${esc(label)}</span></span>`
+        )).join('');
+      }
+      if (!history) return;
+      const related = new Set(currentRows().flatMap((row) => [
+        row.item.id,
+        row.view?.displayItemId,
+        ...(row.view?.ocrChildren || []).map((child) => child.id)
+      ]).filter(Boolean));
+      const items = (state.model.executions || []).filter((exec) => (
+        (exec.inputIds || []).some((id) => related.has(id)) || (exec.outputIds || []).some((id) => related.has(id))
+      )).slice(0, 16);
+      if (!items.length) {
+        history.innerHTML = '<p class="shelf-history-empty">还没有处理步骤记录。</p>';
+        return;
+      }
+      history.innerHTML = items.map((exec) => {
+        const failed = exec.status === 'failed';
+        return `<div class="shelf-execution${failed ? ' is-failed' : ''}">
+          <b>${esc(exec.actionLabel || exec.actionId || '处理步骤')}</b>
+          <time>${esc(formatDate(exec.startedAt))}</time>
+          <span class="shelf-execution-status">${failed ? '执行失败' : '已完成'}</span>
+          ${failed && exec.error ? `<p>${esc(exec.error)}</p>` : ''}
+          ${failed ? `<button type="button" data-retry-exec="${esc(exec.id)}">重试此步</button>` : ''}
+        </div>`;
+      }).join('');
+    };
+
+    const setSelectionMode = (active) => {
+      state.selectMode = Boolean(active);
+      if (!state.selectMode) state.selectedIds.clear();
+      renderBatchBar();
+      renderList();
+    };
+
+    const render = () => {
+      renderFilters();
+      renderBatchBar();
+      renderList();
+      renderTimeline();
+    };
+
+    const queueVirtualRender = () => {
+      if (state.renderQueued || currentRows().length <= VIRTUALIZE_OVER) return;
+      state.renderQueued = true;
+      requestAnimationFrame(() => {
+        state.renderQueued = false;
+        renderList();
+      });
+    };
+
+    scrollHost?.addEventListener('scroll', queueVirtualRender, { passive: true });
+    if (list && typeof ResizeObserver === 'function') {
+      const listResizeObserver = new ResizeObserver((entries) => {
+        const nextWidth = Math.round(entries[0]?.contentRect?.width || list.clientWidth || 0);
+        if (nextWidth > 0 && state.lastListWidth > 0 && nextWidth !== state.lastListWidth) {
+          state.lastListWidth = nextWidth;
+          state.rowHeights.clear();
+          if (currentRows().length > VIRTUALIZE_OVER) queueVirtualRender();
+        } else if (nextWidth > 0 && !state.lastListWidth) {
+          state.lastListWidth = nextWidth;
+        }
+      });
+      listResizeObserver.observe(list);
+    }
+
+    root.querySelectorAll('[data-shelf-filter]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.filter = button.dataset.shelfFilter || 'all';
+        if (scrollHost) scrollHost.scrollTop = 0;
         renderFilters();
         renderList();
-        renderInspector();
-        return;
-      }
-      if (target.matches('#shelf-sort')) {
-        state.sort = target.value;
-        list.scrollTop = 0;
-        render();
-      }
-      if (target.matches('#shelf-density')) {
-        state.density = target.value;
-        list.scrollTop = 0;
-        render();
-      }
-    });
-    root.addEventListener('input', (event) => {
-      if (!event.target.matches('#shelf-search')) return;
-      state.query = event.target.value;
-      list.scrollTop = 0;
-      render();
-      callbacks.onSearchChange?.(state.query);
-    });
-    list.addEventListener('scroll', () => {
-      if (currentRows().length <= 80 || state.renderQueued) return;
-      state.renderQueued = true;
-      requestAnimationFrame(() => { state.renderQueued = false; renderList(); });
-    }, { passive: true });
-    root.addEventListener('keydown', (event) => {
-      const row = event.target.closest?.('[data-item-id]');
-      if (event.key === 'Escape') {
-        if (state.drawer) {
-          event.preventDefault();
-          event.stopPropagation();
-          setDrawer('', true);
-        } else if (state.selectMode) {
-          event.preventDefault();
-          event.stopPropagation();
-          setSelectionMode(false);
-        }
-        return;
-      }
-      const controlTarget = event.target.matches?.('button, input, select, textarea, [contenteditable="true"]');
-      if (row && !controlTarget && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
-        const rows = filteredRows();
-        const index = rows.findIndex((entry) => entry.item.id === row.dataset.itemId);
-        const nextIndex = Math.max(0, Math.min(rows.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
-        const next = rows[nextIndex];
-        if (next) {
-          event.preventDefault();
-          state.selectedId = next.item.id;
-          state.focusId = next.item.id;
-          if (rows.length > 80) {
-            const rowHeight = state.density === 'compact' ? 76 : 92;
-            list.scrollTop = Math.max(0, nextIndex * rowHeight - rowHeight * 2);
-          }
-          renderList();
-          renderInspector();
-          renderFilters();
-          requestAnimationFrame(() => focusRow(next.item.id));
-        }
-        return;
-      }
-      if (row && !controlTarget && event.key === 'Enter') {
-        event.preventDefault();
-        openInspector(row.dataset.itemId, true);
-        return;
-      }
-      const isCopy = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'c';
-      if (!isCopy || event.isComposing || event.keyCode === 229 || event.target.matches('input, textarea, select, [contenteditable="true"]')) return;
-      if (window.getSelection?.()?.toString()) return;
-      const ids = state.selectMode && state.selectedIds.size ? [...state.selectedIds] : state.selectedId ? [state.selectedId] : [];
-      if (!ids.length) return;
-      event.preventDefault();
-      fire(state.selectMode ? 'batch-copy' : 'copy', state.selectedId, {
-        itemIds: ids, copyShelf: rowFor(state.selectedId)?.item.kind === 'text' || rowFor(state.selectedId)?.item.kind === 'link' ? '1' : ''
       });
     });
 
-    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect?.width || root.clientWidth;
-      const next = width >= 980 ? 'wide' : width >= 760 ? 'mid' : 'narrow';
-      if (next === state.layout) return;
-      state.layout = next;
-      root.dataset.layout = next;
-      if (next === 'wide' || (next === 'mid' && state.drawer === 'tasks')) state.drawer = '';
-      visibleInspector();
-    }) : null;
-    resizeObserver?.observe(root);
-    const initialWidth = root.getBoundingClientRect().width;
-    state.layout = initialWidth >= 980 ? 'wide' : initialWidth >= 760 ? 'mid' : 'narrow';
-    root.dataset.layout = state.layout;
-    visibleInspector();
+    root.querySelector('#shelf-search')?.addEventListener('input', (event) => {
+      state.query = event.target.value;
+      if (scrollHost) scrollHost.scrollTop = 0;
+      callbacks.onSearchChange?.(state.query);
+      renderList();
+    });
+
+    root.querySelector('#shelf-sort')?.addEventListener('change', (event) => {
+      state.sort = event.target.value || 'order';
+      if (scrollHost) scrollHost.scrollTop = 0;
+      renderList();
+    });
+
+    root.querySelector('#shelf-select-toggle')?.addEventListener('click', () => {
+      setSelectionMode(!state.selectMode);
+    });
+
+    root.querySelector('#shelf-select-exit')?.addEventListener('click', () => {
+      setSelectionMode(false);
+    });
+
+    root.querySelectorAll('[data-batch-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const ids = [...state.selectedIds];
+        if (!ids.length) return;
+        fire(button.dataset.batchAction, ids[0], { itemIds: ids });
+      });
+    });
+
+    list?.addEventListener('focusin', (event) => {
+      const rowEl = event.target.closest?.('.shelf-row[data-item-id]');
+      if (rowEl) state.focusId = rowEl.dataset.itemId;
+    });
+
+    list?.addEventListener('click', (event) => {
+      const rowEl = event.target.closest('.shelf-row[data-item-id]');
+      if (!rowEl) return;
+      const itemId = rowEl.dataset.itemId;
+      state.selectedId = itemId;
+      state.focusId = itemId;
+
+      const verBtn = event.target.closest('[data-ver]');
+      if (verBtn) {
+        if (verBtn.dataset.ver === 'raw') state.rawModeIds.add(itemId);
+        else state.rawModeIds.delete(itemId);
+        state.rowHeights.delete(itemId);
+        renderList();
+        return;
+      }
+
+      const ocrCopy = event.target.closest('[data-ocr-copy]');
+      if (ocrCopy) {
+        fire('copy', ocrCopy.dataset.ocrCopy, { copyShelf: '1' });
+        return;
+      }
+
+      const ocrPreview = event.target.closest('[data-preview-ocr]');
+      if (ocrPreview) {
+        fire('preview-ocr', ocrPreview.dataset.ocrId || itemId, { previewOcr: ocrPreview.dataset.previewOcr });
+        return;
+      }
+
+      const check = event.target.closest('.shelf-row-check');
+      if (check) {
+        if (check.checked) state.selectedIds.add(itemId);
+        else state.selectedIds.delete(itemId);
+        renderBatchBar();
+        return;
+      }
+
+      const actionBtn = event.target.closest('[data-row-action]');
+      if (actionBtn) {
+        const action = actionBtn.dataset.rowAction;
+        fire(action, itemId, { copyShelf: actionBtn.dataset.copyShelf || '' });
+        return;
+      }
+
+      if (state.selectMode) {
+        if (state.selectedIds.has(itemId)) state.selectedIds.delete(itemId);
+        else state.selectedIds.add(itemId);
+        renderBatchBar();
+        renderList();
+      }
+    });
+
+    history?.addEventListener('click', (event) => {
+      const retry = event.target.closest('[data-retry-exec]');
+      if (retry) fire('retry-execution', retry.dataset.retryExec);
+    });
+
+    root.addEventListener('keydown', (event) => {
+      if (root.dataset.view !== 'detail') return;
+      const inField = Boolean(event.target?.closest?.('input, textarea, select, [contenteditable="true"]'));
+      if (event.key === 'Escape' && !inField) {
+        if (state.selectMode) {
+          event.preventDefault();
+          setSelectionMode(false);
+          return;
+        }
+        callbacks.onBack?.();
+        return;
+      }
+      if (inField) return;
+      const rows = filteredRows();
+      if (!rows.length) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const idx = rows.findIndex((row) => row.item.id === (state.focusId || state.selectedId));
+        const nextIdx = Math.max(0, Math.min(rows.length - 1, (idx < 0 ? 0 : idx) + (event.key === 'ArrowDown' ? 1 : -1)));
+        const nextId = rows[nextIdx]?.item.id;
+        if (nextId) {
+          event.preventDefault();
+          state.focusId = nextId;
+          state.selectedId = nextId;
+          renderList();
+          focusRow(nextId);
+        }
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'c') {
+        const selectionText = window.getSelection?.()?.toString?.() || '';
+        if (selectionText) return;
+        const visibleSet = new Set(rows.map((row) => row.item.id));
+        const ids = state.selectMode
+          ? [...state.selectedIds].filter((id) => visibleSet.has(id))
+          : (state.selectedId && visibleSet.has(state.selectedId) ? [state.selectedId] : []);
+        if (!ids.length) return;
+        event.preventDefault();
+        const row = rowFor(ids[0]);
+        fire(state.selectMode ? 'batch-copy' : 'copy', ids[0], {
+          itemIds: ids,
+          copyShelf: row?.item.kind === 'text' || row?.item.kind === 'link' ? '1' : ''
+        });
+      }
+    });
 
     return {
       render(model) {
@@ -481,26 +609,30 @@
           state.selectMode = false;
           state.selectedId = '';
           state.focusId = '';
-          state.drawerReturnId = '';
-          state.drawer = '';
+          state.rawModeIds.clear();
+          state.rowHeights.clear();
+          state.filter = 'all';
+          state.query = '';
+          const searchInput = root.querySelector('#shelf-search');
+          if (searchInput) searchInput.value = '';
+          if (scrollHost) scrollHost.scrollTop = 0;
         }
         state.model = model;
         const valid = new Set(currentRows().map((row) => row.item.id));
         state.selectedIds = new Set([...state.selectedIds].filter((id) => valid.has(id)));
+        for (const id of state.rowHeights.keys()) {
+          if (!valid.has(id)) state.rowHeights.delete(id);
+        }
         if (state.selectedId && !valid.has(state.selectedId)) state.selectedId = '';
-        const focusedId = document.activeElement?.closest?.('[data-item-id]')?.dataset.itemId;
-        if (focusedId && valid.has(focusedId)) state.focusId = focusedId;
         render();
       },
       setPinyinMatches(ids) {
         state.pinyinIds = new Set(ids || []);
-        list.scrollTop = 0;
+        if (scrollHost) scrollHost.scrollTop = 0;
         renderList();
-        renderInspector();
-        renderFilters();
       },
-      openInspector,
-      closeDrawer: () => setDrawer('', true),
+      openInspector: () => {},
+      closeDrawer: () => {},
       exitSelection: () => setSelectionMode(false),
       getSelectedIds: () => [...state.selectedIds]
     };

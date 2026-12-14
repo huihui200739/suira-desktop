@@ -128,7 +128,7 @@ const css = read('src/styles.css');
 const shelfCss = read('src/shelf.css');
 const combinedCss = css + '\n' + shelfCss;
 t('所有主要结构类都有样式', () => {
-  const need = ['app-shell','titlebar','sidebar','nav-item','main-scroll','page','page-head','shelf-layout','task-column','task-detail','shelf-row','shelf-inspector','shelf-toolbar','shelf-batch-bar','library-grid','trail-summary','trail-row','settings-grid','setting-card','modal','global-toast'];
+  const need = ['app-shell','titlebar','nav-item','main-scroll','page','page-head','shelf-overview','jewel-grid','task-jewel','task-detail','shelf-row','scene-deck','shelf-batch-bar','library-grid','trail-summary','trail-row','settings-grid','setting-card','modal','global-toast'];
   const miss = need.filter((c) => !new RegExp('\\.' + c + '\\b').test(combinedCss));
   if (miss.length) throw new Error('缺少: ' + miss.join(', '));
 });

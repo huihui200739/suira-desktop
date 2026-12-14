@@ -302,45 +302,40 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
         try {
           await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
           await until(
-            () => session.evaluate(`Boolean(document.documentElement.classList.contains('liquid-ui') && document.querySelector('#task-items .shelf-row .shelf-row-title-line b'))`),
+            () => session.evaluate(`Boolean(document.documentElement.classList.contains('liquid-ui') && document.querySelector('#task-list .task-jewel[data-id]'))`),
             8000,
-            'index.html task shelf render'
+            'index.html task overview render'
           );
 
-          // A. Capture-to-render filename (single middle ellipsis + .pdf + full tooltip) & tabs-above-search & alignment
-          const shelfAudit = await session.evaluate(`(() => {
+          // A. Overview filter/search/grid + open task detail to check capture-to-render filename & hairline row
+          const overviewAudit = await session.evaluate(`(() => {
             const filtersRect = document.querySelector('.task-filters').getBoundingClientRect();
             const searchRect = document.querySelector('.task-search').getBoundingClientRect();
             const listRect = document.querySelector('#task-list').getBoundingClientRect();
-            const brandImg = document.querySelector('.titlebar .brand img').getBoundingClientRect();
-            const navIcon = document.querySelector('.nav-item > [data-icon]').getBoundingClientRect();
-            const colHeadH1 = document.querySelector('.column-head h1').getBoundingClientRect();
-            const firstTab = document.querySelector('.task-filters button').getBoundingClientRect();
-            const rowMark = document.querySelector('.task-row-mark').getBoundingClientRect();
-            const cardTitle = document.querySelector('#task-items .shelf-row .shelf-row-title-line b');
+            document.querySelector('#task-list .task-jewel[data-id]').click();
+            return {
+              barAboveList: Math.max(filtersRect.bottom, searchRect.bottom) <= listRect.top + 8
+            };
+          })()`);
+          assert.equal(overviewAudit.barAboveList, true, 'Filter and search bar must sit above task jewel grid');
+          await until(
+            () => session.evaluate(`Boolean(document.querySelector('#task-items .shelf-row .entry-meta b'))`),
+            4000,
+            'detail shelf row render'
+          );
+          const shelfAudit = await session.evaluate(`(() => {
+            const cardTitle = document.querySelector('#task-items .shelf-row .entry-meta b');
             const shelfRowStyle = getComputedStyle(document.querySelector('#page-shelf .shelf-row'));
             return {
-              filtersAboveSearch: filtersRect.bottom <= searchRect.top + 2,
-              searchAboveList: searchRect.bottom <= listRect.top + 2,
-              brandNavDelta: Math.abs(brandImg.left - navIcon.left),
-              colHeadTabDelta: Math.abs(colHeadH1.left - firstTab.left),
-              colHeadMarkDelta: Math.abs(colHeadH1.left - rowMark.left),
               renderedTitle: cardTitle.textContent,
               fullTitle: cardTitle.getAttribute('title') || cardTitle.getAttribute('data-hint'),
-              shelfRowHeight: shelfRowStyle.height,
               shelfRowBorderTop: shelfRowStyle.borderTopWidth
             };
           })()`);
 
-          assert.equal(shelfAudit.filtersAboveSearch, true, 'Tabs must sit above search toolbar');
-          assert.equal(shelfAudit.searchAboveList, true, 'Search toolbar must sit directly above task list');
-          assert.ok(shelfAudit.brandNavDelta <= 1, `Brand icon left must align with nav icon (<=1px), got ${shelfAudit.brandNavDelta}`);
-          assert.ok(shelfAudit.colHeadTabDelta <= 1, `Column head must align with tab left (<=1px), got ${shelfAudit.colHeadTabDelta}`);
-          assert.ok(shelfAudit.colHeadMarkDelta <= 1, `Column head must align with task row mark (<=1px), got ${shelfAudit.colHeadMarkDelta}`);
           assert.ok(shelfAudit.renderedTitle.endsWith('.pdf'), `Captured >60-char file must keep .pdf: ${shelfAudit.renderedTitle}`);
           assert.equal((shelfAudit.renderedTitle.match(/…/g) || []).length, 1, `No double ellipsis: ${shelfAudit.renderedTitle}`);
           assert.equal(shelfAudit.fullTitle, longCapturedName, 'Tooltip must recover complete untruncated filename');
-          assert.equal(shelfAudit.shelfRowHeight, '76px', 'Compact shelf row height should be 76px');
           assert.equal(shelfAudit.shelfRowBorderTop, '0px', 'Shelf rows should use hairline separators without card box borders');
 
           // B. Actually open delete confirmation modal and press real Enter with mismatched text
@@ -373,9 +368,10 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
           await session.evaluate(`document.getElementById('modal-cancel').click()`);
 
           // C. Service URL change -> blur with invalid URL & main-process reject (preserve draft, isolated field errors)
-          await session.evaluate(`(() => {
-            document.querySelector('[data-page="settings"]').click();
-            document.querySelector('[data-setting-tab="translation"]').click();
+          await session.evaluate(`(async () => {
+            document.querySelectorAll('.page').forEach((p) => p.classList.toggle('is-active', p.id === 'page-settings'));
+            window.SuiraSettingsTab?.('ai');
+            await refreshSettings();
           })()`);
           await wait(120);
           // 1) Invalid URL lacking scheme -> Tab out triggers change then blur
@@ -459,7 +455,7 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
 
           // 2) Main-process rejection on voice URL must preserve draft even after an unrelated voice key/model save reloads settings!
           await session.evaluate(`(() => {
-            document.querySelector('[data-setting-tab="voice"]').click();
+            window.SuiraSettingsTab?.('ai');
             const v = document.getElementById('setting-voice-base');
             v.focus();
             v.value = 'https://reject.example/v1';
@@ -526,27 +522,27 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
           const calFocusedId = await session.evaluate(`document.activeElement?.id`);
           assert.equal(calFocusedId, 'calendar-sub-url', 'Submitting invalid calendar sub URL must return focus to input');
 
-          // E. Cross-preset (Ink) ring-instead-of-border + turn padding
+          // E. Cross-preset (Ink) ring-instead-of-border + hairline detail stream
           await session.evaluate(`(() => {
             document.documentElement.dataset.theme = 'ink';
-            document.querySelector('[data-page="settings"]').click();
+            document.querySelectorAll('.page').forEach((p) => p.classList.toggle('is-active', p.id === 'page-settings'));
           })()`);
           await wait(60);
           const inkCheck = await session.evaluate(`(() => {
             const card = getComputedStyle(document.querySelector('.setting-card'));
             document.querySelector('[data-page="shelf"]').click();
+            document.querySelector('#task-list .task-jewel[data-id]')?.click();
             const shelfRow = getComputedStyle(document.querySelector('#page-shelf .shelf-row'));
-            return { cardBorder: card.borderTopWidth, cardShadow: card.boxShadow, shelfRowHeight: shelfRow.height, shelfRowBorderTop: shelfRow.borderTopWidth };
+            return { cardBorder: card.borderTopWidth, cardShadow: card.boxShadow, shelfRowBorderTop: shelfRow.borderTopWidth };
           })()`);
           assert.equal(inkCheck.cardBorder, '0px', 'Ink preset setting-card must also use ring instead of border');
           assert.ok(inkCheck.cardShadow && inkCheck.cardShadow !== 'none', 'Ink card must retain ring+shadow');
-          assert.equal(inkCheck.shelfRowHeight, '76px', 'Ink preset shelf row must keep 76px compact height');
           assert.equal(inkCheck.shelfRowBorderTop, '0px', 'Ink preset shelf row must not use card top border');
 
           // F. Forced-colors on Mist restores 1px solid border on setting-card & library-card
           await session.evaluate(`(() => {
             document.documentElement.dataset.theme = 'mist';
-            document.querySelector('[data-page="settings"]').click();
+            document.querySelectorAll('.page').forEach((p) => p.classList.toggle('is-active', p.id === 'page-settings'));
           })()`);
           await session.send('Emulation.setEmulatedMedia', {
             features: [{ name: 'forced-colors', value: 'active' }]

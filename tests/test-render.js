@@ -84,10 +84,10 @@ window.addEventListener('load', function () {
   setTimeout(function () {
     var r = {
       activePage: (document.querySelector('.page.is-active')||{}).id,
-      taskRows: document.querySelectorAll('.task-row').length,
+      taskRows: document.querySelectorAll('.task-jewel[data-id]').length,
       shelfRows: document.querySelectorAll('#task-items .shelf-row').length,
-      ocrBadges: document.querySelectorAll('#task-items .shelf-ocr-count').length,
-      hasInspector: !!document.getElementById('shelf-inspector'),
+      ocrBadges: document.querySelectorAll('#task-items .entry-ocr-block').length,
+      hasSceneDeck: !!document.getElementById('task-context-capsule'),
       timelineSteps: document.querySelectorAll('.trail-step').length,
       libraryCards: document.querySelectorAll('.library-card').length,
       pinMarks: document.querySelectorAll('.pin-mark').length,
@@ -267,13 +267,11 @@ window.addEventListener('load', function () {
     }, 1200);
   } else if (page === 'newui') {
     setTimeout(function () {
-      // 1. Settings ? popover: switch to visible voice tab, verify height > 0 & unchanged on open, Esc closes & restores focus
-      var setNav = document.querySelector('.nav-item[data-page="settings"]');
-      if (setNav) setNav.click();
+      // 1. Settings ? popover: standalone settings window, switch to AI tab, verify height > 0 & unchanged on open, Esc closes & restores focus
+      var aiTab = document.querySelector('[data-setting-tab="ai"]');
+      if (aiTab) aiTab.click();
       setTimeout(function () {
-        var voiceTab = document.querySelector('[data-setting-tab="voice"]');
-        if (voiceTab) voiceTab.click();
-        var voiceCard = document.querySelector('[data-category="voice"]');
+        var voiceCard = document.querySelector('#setting-voice-provider') && document.querySelector('#setting-voice-provider').closest('.setting-card');
         var helpDetails = voiceCard && voiceCard.querySelector('.setting-help-inline');
         var helpSummary = helpDetails && helpDetails.querySelector('summary');
         var titleRow = voiceCard && voiceCard.querySelector('.setting-title-row');
@@ -287,8 +285,6 @@ window.addEventListener('load', function () {
         out.helpOpened = Boolean(helpDetails && helpDetails.open);
         out.helpNoPush = beforeH > 10 && Math.abs(afterH - beforeH) < 2;
         out.helpText = helpP ? helpP.textContent : '';
-        // Move focus to another visible control inside the voice card (glass-select trigger or input)
-        // before pressing Escape, proving Escape genuinely restores focus back to the ? summary button.
         var voiceProviderSel = document.getElementById('setting-voice-provider');
         if (voiceProviderSel) voiceProviderSel.focus();
         var activeEl = document.activeElement;
@@ -299,9 +295,10 @@ window.addEventListener('load', function () {
         out.helpClosedEsc = Boolean(helpDetails && !helpDetails.open);
         out.helpFocusRestored = document.activeElement === helpSummary;
 
-        // 2. Tools tab: verify snippets, layout, focus controls are genuinely visible under tools tab
-        var toolsTab = document.querySelector('[data-setting-tab="tools"]');
-        if (toolsTab) toolsTab.click();
+        // 2. General tab tools accordions: snippets, layout, recipes
+        var genTab = document.querySelector('[data-setting-tab="general"]');
+        if (genTab) genTab.click();
+        document.querySelectorAll('#recipe-settings details, #snippets-card details, #window-layout-card details').forEach(function (d) { d.open = true; });
         setTimeout(function () {
           var addStepBtn = document.getElementById('recipe-add-step');
           if (addStepBtn) addStepBtn.click();
@@ -321,7 +318,6 @@ window.addEventListener('load', function () {
 
           var trig = document.getElementById('snippet-trigger');
           var body = document.getElementById('snippet-body');
-          var lanBtn = document.getElementById('lan-toggle-btn');
           var saveBtn = document.getElementById('snippet-save-btn');
           var layoutBtn = document.querySelector('[data-workspace-layout="ide-browser-60-40"]');
           var focusBtn = document.getElementById('window-focus-mode-btn');
@@ -331,7 +327,7 @@ window.addEventListener('load', function () {
             var cs = getComputedStyle(el);
             return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0;
           };
-          out.toolsControlsVisible = [lanBtn, sbIn, sbRun, saveBtn, layoutBtn, focusBtn].every(isVis);
+          out.toolsControlsVisible = [sbIn, sbRun, saveBtn, layoutBtn, focusBtn].every(isVis);
           if (trig && body && saveBtn) {
             trig.value = ';sig';
             body.value = 'Best regards';
@@ -350,8 +346,8 @@ window.addEventListener('load', function () {
             out.focusCalls = window.__focusCalls || 0;
             out.toolsToast = (document.getElementById('global-toast') || {}).textContent || '';
             // 3. Calendar page: WebCal subscription list error + retry + remove error
-            var calNav = document.querySelector('.nav-item[data-page="calendar"]');
-            if (calNav) calNav.click();
+            document.querySelectorAll('.page').forEach(function (p) { p.classList.toggle('is-active', p.id === 'page-calendar'); });
+            window.WorkspaceUI && window.WorkspaceUI.open('calendar');
             setTimeout(function () {
               var subsBtn = document.getElementById('calendar-subs-btn');
               if (subsBtn) subsBtn.click();
@@ -392,6 +388,12 @@ window.addEventListener('DOMContentLoaded', function () {
   setTimeout(function () {
     var nav = document.querySelector('.nav-item[data-page="' + target + '"]');
     if (nav) nav.click();
+    if (target === 'shelf') {
+      setTimeout(function () {
+        var first = document.querySelector('#task-list .task-jewel[data-id]');
+        if (first) first.click();
+      }, 180);
+    }
     if(target==='trail'){navigate('library');setTimeout(()=>{openPreview('i2');document.getElementById('preview-trail').open=true;},180);}
   }, 120);
 });
@@ -617,9 +619,9 @@ try {
     ['__fx_main.html', [], '?page=shelf'],
     ['__fx_main.html', [], '?page=library'],
     ['__fx_main.html', [], '?page=trail'],
-    ['__fx_main.html', [], '?page=settings'],
-    ['__fx_main.html', [], '?page=settings&momentary=off'],
-    ['__fx_main.html', [], '?page=newui'],
+    ['__fx_main.html', [], '?tool=settings&page=settings'],
+    ['__fx_main.html', [], '?tool=settings&page=settings&momentary=off'],
+    ['__fx_main.html', [], '?tool=settings&page=newui'],
     ['__fx_overlay.html', ['--window-size=1440,810'], ''],
     ['__fx_qp.html', ['--window-size=720,620'], '']
   ];
@@ -633,11 +635,11 @@ try {
 
   console.log('\n== 主窗口四页面渲染断言 ==');
   const shelf = probe(await runChrome('__fx_main.html', [], '?page=shelf'), 'P');
-  t('任务匣：3 个任务行', () => assert.strictEqual(shelf.taskRows, 3));
-  t('任务匣：3 行紧凑内容', () => assert.strictEqual(shelf.shelfRows, 3));
-  t('任务匣：图片行展示 OCR 识别徽标（不铺全文）', () => assert.strictEqual(shelf.ocrBadges, 1));
-  t('任务匣：检视栏已挂载', () => assert.strictEqual(shelf.hasInspector, true));
-  t('任务匣：处理轨迹步骤条有 5 步', () => assert.strictEqual(shelf.timelineSteps, 5));
+  t('任务总览：3 个任务序块', () => assert.strictEqual(shelf.taskRows, 3));
+  t('任务详情：点进后渲染 3 条内容', () => assert.strictEqual(shelf.shelfRows, 3));
+  t('任务详情：图片项内嵌 OCR 识别块', () => assert.strictEqual(shelf.ocrBadges, 1));
+  t('任务详情：桌面现场微缩屏已挂载', () => assert.strictEqual(shelf.hasSceneDeck, true));
+  t('任务详情：处理轨迹步骤条有 5 步', () => assert.strictEqual(shelf.timelineSteps, 5));
   t('任务匣：任意时刻只显示一个页面', () => assert.strictEqual(shelf.visiblePageCount, 1));
   t('任务匣：无横向溢出', () => assert.strictEqual(shelf.bodyOverflowX, 0));
   t('任务匣：导航高亮唯一', () => assert.strictEqual(shelf.navActive, 1));
@@ -722,7 +724,7 @@ try {
     assert.strictEqual(trailFlow.rowsAfterRetry, 1);
   });
 
-  const set = probe(await runChrome('__fx_main.html', [], '?page=settings'), 'P');
+  const set = probe(await runChrome('__fx_main.html', [], '?tool=settings&page=settings'), 'P');
   t('设置：当前页正确', () => assert.strictEqual(set.activePage, 'page-settings'));
   t('设置：包含长截图和语音输入的八个改键输入框', () => assert.strictEqual(set.shortcutInputs, 8));
   t('设置：改键框显示当前键位（Ctrl + Alt + Space）', () => {
@@ -766,14 +768,14 @@ try {
     assert.strictEqual(set.encryptChecked, true);
   });
 
-  const setOff = probe(await runChrome('__fx_main.html', [], '?page=settings&momentary=off'), 'P');
+  const setOff = probe(await runChrome('__fx_main.html', [], '?tool=settings&page=settings&momentary=off'), 'P');
   t('设置：按住型侦测未运行时显示原因与警告/错误样式', () => {
     assert.match(setOff.momentaryStatus, /按住型侦测未运行/);
     assert.ok(!/按住型侦测未运行：按住型侦测未运行/.test(setOff.momentaryStatus), '不应重复拼接同一句：' + setOff.momentaryStatus);
     assert.ok(/is-error|is-warn/.test(setOff.momentaryStatusClass), '实际 class: ' + setOff.momentaryStatusClass);
   });
 
-  const newUi = probe(await runChrome('__fx_main.html', [], '?page=newui'), 'L');
+  const newUi = probe(await runChrome('__fx_main.html', [], '?tool=settings&page=newui'), 'L');
   t('设置：? 帮助浮层可见且不撑开标题行、Esc 关闭后恢复焦点且完整说明上传/费用/指令发送', () => {
     assert.strictEqual(newUi.helpTitleVisible, true);
     assert.strictEqual(newUi.helpPopoverVisible, true);

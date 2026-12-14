@@ -789,77 +789,22 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.equal(await client.evaluate('document.getElementById("quick-license-btn").textContent'), '未激活 · 免费版');
     });
 
-    await test('工作台侧栏展开与收起时，许可证入口完整显示且可以打开', async () => {
-      await loadPage('index.html', 760, 640);
-      await until(() => client.evaluate('!document.getElementById("side-license-btn").hidden'), 4000, 'sidebar license');
-      await client.evaluate(`document.querySelector('[data-page="settings"]').click(); true`);
-      await until(() => client.evaluate('document.getElementById("page-settings").classList.contains("is-active")'), 3000, 'license settings page');
+    await test('独立设置小窗中许可证卡片完整显示且可打开激活弹层', async () => {
+      await loadPage('index.html?tool=settings', 540, 680);
+      await until(() => client.evaluate('document.documentElement.classList.contains("settings-window") && document.getElementById("page-settings").classList.contains("is-active")'), 4000, 'standalone settings window');
+      assert.equal(await client.evaluate('getComputedStyle(document.querySelector(".titlebar")).display'), 'none', 'Standalone settings hides workbench titlebar');
+      assert.equal(await client.evaluate('document.querySelectorAll(".sw-tabs [data-setting-tab]").length'), 4, 'Standalone settings shows 4 top pill tabs');
       assert.equal(await client.evaluate('document.querySelectorAll("#setting-license-trials .license-trial-row").length'), 7);
       assert.equal(await client.evaluate('document.getElementById("setting-license-boundary").textContent'), '基础截图、贴图、38 键面板、加密剪贴板、离线识字永久免费。');
-      await client.evaluate(`document.querySelector('[data-page="shelf"]').click(); true`);
-      await until(() => client.evaluate('document.getElementById("page-shelf").classList.contains("is-active")'), 3000, 'shelf page');
-      const getLayout = () => {
-        const sidebar = document.getElementById('workbench-sidebar');
-        const button = document.getElementById('side-license-btn');
-        const label = document.getElementById('side-license-label');
-        const pill = document.getElementById('side-license-pill');
-        const rail = sidebar.getBoundingClientRect();
-        const bounds = button.getBoundingClientRect();
-        const status = pill.getBoundingClientRect();
-        return {
-          labelVisible: label.getBoundingClientRect().width > 0,
-          status: pill.textContent,
-          statusFits: status.width > 0 && status.left >= bounds.left && status.right <= bounds.right,
-          insideRail: bounds.left >= rail.left && bounds.right <= rail.right,
-          overflow: button.scrollWidth > button.clientWidth,
-          pillCentered: Math.abs((status.left + status.right) - (bounds.left + bounds.right)) < 2
-        };
-      };
-      const setCollapsed = (collapsed) => {
-        if (document.documentElement.classList.contains('sidebar-collapsed') !== collapsed) {
-          document.getElementById('sidebar-toggle').click();
-        }
-        return true;
-      };
-      try {
-        for (const theme of ['mist', 'ink']) {
-          await client.evaluate(`document.documentElement.dataset.theme = '${theme}'`);
-          for (const collapsed of [false, true]) {
-            await client.evaluate('(' + setCollapsed + ')(' + collapsed + ')');
-            for (const activated of [false, true]) {
-              await client.evaluate('window.__updateIndexLicense({ activated: ' + activated + ' }); true');
-              const layout = await client.evaluate('(' + getLayout + ')()');
-              const context = JSON.stringify({ theme, collapsed, activated, ...layout });
-              assert.equal(layout.labelVisible, !collapsed, context);
-              assert.equal(layout.status, activated ? 'Pro' : '免费', context);
-              assert.ok(layout.statusFits && layout.insideRail && !layout.overflow, context);
-              if (collapsed) assert.ok(layout.pillCentered, context);
-            }
-          }
-        }
-        const point = await client.evaluate(`(() => {
-          const { x, y, width, height } = document.getElementById('side-license-btn').getBoundingClientRect();
-          return { x: x + width / 2, y: y + height / 2 };
-        })()`);
-        for (const type of ['mousePressed', 'mouseReleased']) {
-          await client.send('Input.dispatchMouseEvent', { ...point, type, button: 'left', clickCount: 1 });
-        }
-        assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), false);
-        await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-        assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), true);
-        assert.equal(await client.evaluate('document.activeElement.id'), 'side-license-btn');
-        await client.evaluate(`document.querySelector('[data-page="settings"]').click();
-          document.getElementById('setting-license-open').click(); true`);
-        assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), false);
-      } finally {
-        await client.evaluate('(' + setCollapsed + ')(false)');
-      }
+      await client.evaluate('document.getElementById("setting-license-open").click(); true');
+      assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), false);
+      await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), true);
     });
 
-    // Real DOM check for Defect 5: Settings theme button single-line + split cards
-    await test('实机 DOM 验收 5：设置页「跟随壁纸」单行不折行 + 短语展开/窗口排布双独立卡片', async () => {
-      await loadPage('index.html', 1160, 760);
-      await client.evaluate('document.querySelector(".nav-item[data-page=\\"settings\\"]").click(); true');
+    // Real DOM check for Defect 5: Standalone settings theme button single-line + split cards
+    await test('实机 DOM 验收 5：独立设置小窗「跟随壁纸」单行不折行 + 短语展开/窗口排布双独立卡片', async () => {
+      await loadPage('index.html?tool=settings', 540, 680);
       await until(() => client.evaluate('document.getElementById("page-settings").classList.contains("is-active")'), 4000, 'settings page');
       await wait(120);
 
@@ -881,9 +826,8 @@ const { openPageSession } = require('../tools/cdp-browser');
         assert.ok(b.scrollWidth <= b.clientWidth + 1, `theme button "${b.text}" overflowed horizontally (${b.scrollWidth} > ${b.clientWidth})`);
       }
 
-      // Switch to Tools tab and verify split cards are both visible and distinct
-      await client.evaluate('document.querySelector(".settings-nav button[data-setting-tab=\\"tools\\"]").click(); true');
-      await wait(100);
+      // Snippets and window-layout cards are distinct cards under the general tab
+      await wait(60);
       const splitCards = await client.evaluate(`(() => {
         const s = document.getElementById('snippets-card');
         const w = document.getElementById('window-layout-card');
@@ -1148,7 +1092,7 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.ok(layoutMatch[1].includes(token), `#window-layout-card must preserve ${token}`);
     }
     assert.doesNotMatch(snippetsMatch[1], /data-workspace-layout/, 'window layout buttons must not stay mixed inside snippets card');
-    assert.match(ws, /#window-focus-mode-btn,#script-run-btn/);
+    assert.match(ws, /normalizeSettingTab/);
   });
 
   // 6. 应用启动台智能排序（MRU 提权 + Windows 系统辅助工具降权）与 10-12 快捷键角标

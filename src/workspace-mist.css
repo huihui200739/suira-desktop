@@ -146,7 +146,7 @@
     border-bottom-color: var(--t3-line);
     backdrop-filter: none;
   }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar::before { background: var(--t3-rail); }
+  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar::before { display: none; }
 
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar {
     background: var(--t3-rail);
@@ -156,7 +156,7 @@
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar .brand b,
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar-label { color: var(--t3-ink); }
 
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"]::after { background: var(--t3-action-bg); }
+  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"]::after { background: var(--ink); }
 
   /* Keep the five pages on solid opaque reading surfaces in Mist. */
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) [data-glass]::after { display: none; }
@@ -525,11 +525,14 @@
   html.workbench #page-library .lib-menu button:hover { background: var(--surface-hover); }
   html.workbench #page-library .lib-menu button.is-danger { color: var(--danger); }
 
-  /* Settings: 3+3 preset cards, 720px column, 32px nav rows. */
+  /* Settings: 3+3 preset cards, 720px column, compact top pill tabs. */
   html.workbench #page-settings .theme-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   html.workbench #page-settings .settings-grid { max-width: 720px; }
-  html.workbench #page-settings .settings-nav button { min-height: 32px; }
+  html.workbench #page-settings .settings-nav button { min-height: 26px; }
   html.workbench #page-settings .setting-row .theme-status { display: block; margin: 2px 0 0; font-size: var(--text-1); color: var(--ink-muted); }
+  html.settings-window .app-shell { background: var(--sw-bg); border: 1px solid var(--sw-edge); }
+  html.settings-window .titlebar { display: none; }
+  html.settings-window .main-scroll { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 
   /* Calendar: clean grid rules and traditional-color semantics across all presets. */
   html:is(.workbench, .tool-window) #page-calendar .calendar-stats > div { border-top: 3px solid var(--line); }

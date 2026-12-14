@@ -13,6 +13,8 @@
     const card = document.createElement('section');
     card.className = 'setting-card';
     card.id = 'image-storage-settings';
+    card.dataset.category = retention.dataset.category || 'data';
+    card.hidden = retention.hidden;
     card.setAttribute('aria-labelledby', 'image-storage-settings-title');
     card.innerHTML = `
       <div class="setting-title setting-title-row">
