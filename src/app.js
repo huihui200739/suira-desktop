@@ -907,9 +907,23 @@ function ensureLibraryGridDelegation(grid) {
         return;
       }
       if (button.dataset.copy) {
+        const card = button.closest('.library-card');
+        const morph = window.SuiraUI?.morphProgressButton?.(button, { activeText: '复制中', showPercent: false, durationMs: 180 });
         const result = await window.suira.actions.run(button.dataset.copy, 'output.copy');
-        if (result?.ok) showGlobalToast('已复制', 'copied');
-        else showGlobalToast(result?.error || '复制失败', 'error');
+        if (result?.ok) {
+          morph?.finish('已复制', 1150);
+          if (card) {
+            card.classList.remove('is-tactile-copied');
+            void card.offsetWidth;
+            card.classList.add('is-tactile-copied');
+            clearTimeout(card.__copyAnimTimer);
+            card.__copyAnimTimer = setTimeout(() => card.classList.remove('is-tactile-copied'), 1100);
+          }
+          showGlobalToast('已复制', 'copied');
+        } else {
+          morph?.cancel();
+          showGlobalToast(result?.error || '复制失败', 'error');
+        }
         return;
       }
       if (button.dataset.ocr) {
@@ -2615,24 +2629,52 @@ function installEvents() {
     if (result?.ok) showGlobalToast('任务文字已按顺序复制', 'copied');
     else showGlobalToast(result?.error || '复制失败', 'error');
   });
+  let sceneZipTimer = 0;
+  function playSceneZipper(mode) {
+    const capsule = $('#task-context-capsule');
+    if (!capsule) return;
+    clearTimeout(sceneZipTimer);
+    capsule.removeAttribute('data-scene-anim');
+    void capsule.offsetWidth;
+    capsule.dataset.sceneAnim = mode;
+    sceneZipTimer = setTimeout(() => {
+      if (capsule.dataset.sceneAnim === mode) capsule.removeAttribute('data-scene-anim');
+    }, 640);
+  }
   $('#task-export').addEventListener('click', async () => {
     const task = selectedTask();
     if (!task) return;
-    const result = await window.suira.tasks.export(task.id);
-    if (result?.ok) showGlobalToast(`已导出到 ${result.filePath}`, 'success');
-    else if (!result?.canceled) showGlobalToast(result?.error || '导出失败', 'error');
+    const footBtn = $('#task-foot-export');
+    const morph = footBtn ? window.SuiraUI?.morphProgressButton?.(footBtn, { activeText: '打包导出', durationMs: 420 }) : null;
+    try {
+      const result = await window.suira.tasks.export(task.id);
+      if (result?.ok) {
+        morph?.finish('已导出', 1200);
+        showGlobalToast(`已导出到 ${result.filePath}`, 'success');
+      } else {
+        morph?.cancel();
+        if (!result?.canceled) showGlobalToast(result?.error || '导出失败', 'error');
+      }
+    } catch (error) {
+      morph?.cancel();
+      showGlobalToast(error.message || '导出失败', 'error');
+    }
   });
   $('#task-ctx-capture')?.addEventListener('click', async () => {
     const task = selectedTask();
     const btn = $('#task-ctx-capture');
     if (!task || !btn || btn.disabled) return;
     btn.disabled = true;
+    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '封存中', durationMs: 480, restoreOnFinish: false });
+    playSceneZipper('zipping');
     try {
       const res = await window.suira.tasks.captureContext(task.id);
       if (!res?.ok) throw new Error(res?.error || '保存工作现场失败');
+      heroMorph?.finish('已封存', 720);
       showGlobalToast(`工作现场已保存（${res.summary || '已记录'}）`, 'success');
-      await refreshShelf();
+      setTimeout(() => { refreshShelf().catch(() => {}); }, 420);
     } catch (error) {
+      heroMorph?.cancel();
       showGlobalToast(error.message || '保存工作现场失败', 'error');
     } finally {
       btn.disabled = false;
@@ -2643,13 +2685,17 @@ function installEvents() {
     const btn = $('#task-ctx-suspend');
     if (!task || !btn || btn.disabled) return;
     btn.disabled = true;
+    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '挂起封存', durationMs: 480, restoreOnFinish: false });
+    playSceneZipper('zipping');
     try {
       const res = await window.suira.tasks.suspendContext(task.id);
       if (!res?.ok) throw new Error(res?.error || '挂起现场失败');
+      heroMorph?.finish('已挂起', 720);
       const closed = res.closedPins ? `，已收起 ${res.closedPins} 张钉图` : '';
       showGlobalToast(`现场已挂起清屏（${res.summary || '已保存'}）${closed}`, 'success');
-      await refreshShelf();
+      setTimeout(() => { refreshShelf().catch(() => {}); }, 420);
     } catch (error) {
+      heroMorph?.cancel();
       showGlobalToast(error.message || '挂起现场失败', 'error');
     } finally {
       btn.disabled = false;
@@ -2664,17 +2710,21 @@ function installEvents() {
     restoringContext = true;
     btn.disabled = true;
     referencesBtn.disabled = true;
+    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '展开现场', durationMs: 480, restoreOnFinish: false });
+    playSceneZipper('unzipping');
     try {
       const res = await window.suira.tasks.restoreContext(task.id, { openReferences });
       if (!res?.ok) throw new Error(res?.error || '恢复现场失败');
+      heroMorph?.finish('已恢复', 720);
       const parts = [];
       if (res.restoredPins) parts.push(`${res.restoredPins} 张钉图`);
       if (res.restoredDoc) parts.push('Markdown 文档');
       if (res.openedUrls?.length) parts.push(`${res.openedUrls.length} 个网页`);
       if (res.openedFolders?.length) parts.push(`${res.openedFolders.length} 个目录`);
       showGlobalToast(parts.length ? `已恢复：${parts.join(' · ')}` : '已恢复工作现场状态', 'success');
-      await refreshShelf();
+      setTimeout(() => { refreshShelf().catch(() => {}); }, 420);
     } catch (error) {
+      heroMorph?.cancel();
       showGlobalToast(error.message || '恢复现场失败', 'error');
     } finally {
       restoringContext = false;

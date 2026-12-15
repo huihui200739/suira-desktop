@@ -749,6 +749,35 @@
   html.workbench #page-library .library-card:is(:hover, :focus-within, :has(.lib-menu-toggle[aria-expanded="true"])) .shelf-card-actions {
     opacity: 1;
   }
+  html.workbench #page-library .library-card.is-tactile-copied {
+    animation: suira-lib-copy-pop 320ms var(--ease-spring, var(--ease-out));
+  }
+  html.workbench #page-library .library-card.is-short-snippet::after {
+    content: "已复制";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--ink) 92%, var(--accent-9));
+    color: var(--paper);
+    font-size: var(--text-3);
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    clip-path: circle(0% at 50% 50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: clip-path 340ms var(--ease-spring, var(--ease-out)), opacity 220ms var(--ease-out);
+  }
+  html.workbench #page-library .library-card.is-short-snippet.is-tactile-copied::after {
+    clip-path: circle(135% at 50% 50%);
+    opacity: 1;
+  }
+  @keyframes suira-lib-copy-pop {
+    0% { transform: scale(1); }
+    35% { transform: scale(0.975); }
+    100% { transform: scale(1); }
+  }
   html.workbench #page-library .lib-menu-toggle {
     display: inline-grid; place-items: center;
     min-height: 28px; height: 28px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 6px;

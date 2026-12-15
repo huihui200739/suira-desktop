@@ -202,6 +202,36 @@
 .copy-check { display:inline-block;width:var(--space-4);height:var(--space-4);margin-right:var(--space-2);vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
 .copy-check path { stroke-dasharray:24;stroke-dashoffset:0; }
 .copy-check.is-drawing path { animation:copy-stroke var(--dur-base) var(--ease-out); }
+.is-morph-progress,
+.is-morph-done {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+}
+.is-morph-progress::before,
+.is-morph-done::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--morph-pct, 0%);
+  z-index: -1;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  transition: width 120ms linear, opacity 220ms var(--ease-out);
+  pointer-events: none;
+}
+.is-morph-done::before {
+  width: 100%;
+  background: color-mix(in srgb, var(--jade-9, var(--accent-9)) 22%, transparent);
+}
+.is-morph-done {
+  animation: suira-morph-settle 280ms var(--ease-spring, var(--ease-out));
+}
+@keyframes suira-morph-settle {
+  0% { transform: scale(0.96); }
+  55% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
 @keyframes panel-reveal { from { opacity:.72; } to { opacity:1; } }
 @keyframes copy-stroke { from { stroke-dashoffset:24; } to { stroke-dashoffset:0; } }
 @keyframes suira-busy-pulse { 0%, 100% { opacity: .68; } 50% { opacity: .44; } }

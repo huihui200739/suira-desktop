@@ -192,6 +192,15 @@ kbd {
   font-size: var(--text-1); font-weight: 700; pointer-events: none;
   box-shadow: var(--control-shadow);
 }
+.bar-card.is-gathering {
+  animation: suira-card-gather 320ms var(--ease-spring, var(--ease-out)) forwards;
+  animation-delay: calc(var(--gather-idx, 0) * 26ms);
+}
+@keyframes suira-card-gather {
+  0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+  45% { transform: translateY(-10px) scale(0.95) rotate(-1.5deg); opacity: 0.94; }
+  100% { transform: translateY(-18px) scale(0.88) rotate(0deg); opacity: 0.55; }
+}
 .bar-body { min-height: 0; min-width: 0; position: relative; }
 .bar-track {
   --bar-card-size: 220px; --bar-card-gap: 12px;

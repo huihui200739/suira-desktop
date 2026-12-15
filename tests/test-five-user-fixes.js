@@ -329,6 +329,26 @@ async function run() {
     assert.ok(primCss.includes('scrollbar-width: auto;') && primCss.includes('*::-webkit-scrollbar-button'), '滚动条须避免 Chromium 回退原生粗灰箭头滚动条');
   });
 
+  // 8. Tactile physical micro-interactions (scene zipper, inline progress pill, token ink bloom, multi-image gather)
+  await test('物理微动效（序匣扇形探头、工作现场拉链、内嵌进度胶囊、短码墨水涟漪与多图堆叠聚合）均已接线', () => {
+    const motionJs = read('src/ui-motion.js');
+    const motionCss = read('src/ui-motion.css');
+    const indexHtml = read('src/index.html');
+    const shelfCss = read('src/shelf.css');
+    const mistCss = read('src/workspace-mist.css');
+    const appJs = read('src/app.js');
+    const barJs = read('src/clipboardbar.js');
+    const barCss = read('src/clipboardbar.css');
+
+    assert.ok(motionJs.includes('function morphProgressButton(') && motionJs.includes('morphProgressButton,'), 'ui-motion.js 需暴露 morphProgressButton 内嵌进度胶囊控制器');
+    assert.ok(motionCss.includes('.is-morph-progress') && motionCss.includes('.is-morph-done'), 'ui-motion.css 需定义内嵌进度胶囊与落定微弹样式');
+    assert.ok(indexHtml.includes('id="scene-zipper"') && shelfCss.includes('suira-zip-shut') && shelfCss.includes('suira-zip-open'), '任务详情工作现场需具备物理拉链封口/展开动效');
+    assert.ok(shelfCss.includes('rotateX(12deg)'), '任务序匣悬停需具备磨砂前盖 3D 微倾与高光扫过动效');
+    assert.ok(appJs.includes('playSceneZipper(') && appJs.includes('morphProgressButton'), 'app.js 需把现场封存、展开、导出与复制接入物理微动效');
+    assert.ok(mistCss.includes('.is-tactile-copied') && mistCss.includes('clip-path: circle(135%'), '素材库短码卡需具备圆形墨水涟漪复制反馈');
+    assert.ok(barJs.includes('playGatherCheckedCards(') && barCss.includes('suira-card-gather'), '剪贴板多图发送需具备堆叠聚合与按钮内嵌打包进度动效');
+  });
+
   console.log(`\nPASS test-five-user-fixes (${passed} tests)`);
 }
 

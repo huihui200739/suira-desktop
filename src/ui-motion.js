@@ -1017,6 +1017,70 @@
     return timer;
   }
 
+  const morphStates = new WeakMap();
+  function morphProgressButton(button, { activeText = '处理中', showPercent = true, durationMs = 460, restoreOnFinish = true } = {}) {
+    if (!button) return { finish() {}, cancel() {} };
+    const prev = morphStates.get(button);
+    if (prev) prev.cancel(true);
+    const originalHtml = button.innerHTML;
+    const originalMinW = button.style.minWidth;
+    const rect = typeof button.getBoundingClientRect === 'function' ? button.getBoundingClientRect() : null;
+    if (rect && rect.width > 0) button.style.minWidth = `${Math.ceil(rect.width)}px`;
+    let raf = 0;
+    let doneTimer = 0;
+    let closed = false;
+    const nowFn = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+    const startAt = nowFn();
+    const renderLabel = (pct) => {
+      button.textContent = showPercent ? `${activeText} ${pct}%` : activeText;
+      button.style.setProperty('--morph-pct', `${pct}%`);
+    };
+    button.classList.remove('is-morph-done');
+    button.classList.add('is-morph-progress');
+    renderLabel(reduce.matches ? 100 : 14);
+    if (!reduce.matches && typeof requestAnimationFrame === 'function') {
+      const step = (ts) => {
+        if (closed) return;
+        const elapsed = Math.max(0, ts - startAt);
+        const t = Math.min(1, elapsed / Math.max(160, durationMs));
+        const eased = 1 - Math.pow(1 - t, 3);
+        const pct = Math.min(92, Math.max(14, Math.round(14 + eased * 78)));
+        renderLabel(pct);
+        if (pct < 92) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }
+    const restore = (shouldRestoreHtml = true) => {
+      if (doneTimer) { clearTimeout(doneTimer); doneTimer = 0; }
+      button.classList.remove('is-morph-progress', 'is-morph-done');
+      button.style.removeProperty('--morph-pct');
+      button.style.minWidth = originalMinW;
+      if (shouldRestoreHtml && button.isConnected) button.innerHTML = originalHtml;
+      if (morphStates.get(button) === handle) morphStates.delete(button);
+    };
+    const handle = {
+      finish(doneText = '已完成', holdMs = 1150) {
+        if (closed) return;
+        closed = true;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        button.style.setProperty('--morph-pct', '100%');
+        button.classList.remove('is-morph-progress');
+        button.classList.add('is-morph-done');
+        button.textContent = doneText;
+        copyFeedback(button);
+        doneTimer = setTimeout(() => restore(restoreOnFinish), reduce.matches ? 420 : holdMs);
+      },
+      cancel(silent = false) {
+        if (closed && !silent) return;
+        closed = true;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        restore(true);
+      }
+    };
+    morphStates.set(button, handle);
+    return handle;
+  }
+
   // The launcher resets reveal state during preparation; duplicate shown events do not replay it.
   window.SuiraUI = {
     openDialog,
@@ -1028,6 +1092,7 @@
     cancelConceal,
     deliverPulse,
     copyFeedback,
+    morphProgressButton,
     reveal,
     resetReveal,
     syncSelections,
