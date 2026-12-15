@@ -323,8 +323,8 @@ async function run() {
     assert.ok(wbCss.includes('.filter-chips') && wbCss.includes('--selection-ink:var(--ink)'), '素材库筛选条必须声明 --selection-ink:var(--ink) 防止“全部”文字变白不可见');
     assert.ok(motionCss.includes(':not(.shared-hover):not(.shared-selection)'), '共享悬停层不得将 .shared-selection 抬升到按钮文字之上');
 
-    assert.ok(appJs.includes('extractLibraryLinkHost') && appJs.includes('lib-card-meta') && appJs.includes('is-short-snippet'), '素材库卡片应去重标题并区分链接域名与短片段');
-    assert.ok(mistCss.includes('#page-library .library-card') && mistCss.includes('-webkit-line-clamp: 5'), '素材库卡片需保持统一高度与 5 行截断，防止单卡撑出空白');
+    assert.ok(appJs.includes('extractLibraryLinkHost') && appJs.includes('extractLibraryLinkMonogram') && appJs.includes('extractLibraryFileExt') && appJs.includes('lib-card-meta') && appJs.includes('is-short-snippet') && appJs.includes('is-auto-excerpt'), '素材库卡片应按内容类型呈现实体物件（站点徽标、扩展名图标、短码令牌与纸质摘录）');
+    assert.ok(mistCss.includes('#page-library .library-card') && mistCss.includes('.lib-site-badge') && mistCss.includes('.lib-file-doc') && mistCss.includes('-webkit-line-clamp: 5'), '素材库卡片需保持统一高度、分类型质感与长文截断');
     assert.ok(wbCss.includes('html.settings-window .main-scroll') && wbCss.includes('scrollbar-gutter:auto'), '设置窗须复位 scrollbar-gutter 防止整体偏左');
     assert.ok(primCss.includes('scrollbar-width: auto;') && primCss.includes('*::-webkit-scrollbar-button'), '滚动条须避免 Chromium 回退原生粗灰箭头滚动条');
   });

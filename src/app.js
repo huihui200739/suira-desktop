@@ -994,6 +994,26 @@ function extractLibraryLinkHost(value) {
   }
 }
 
+function extractLibraryLinkMonogram(host) {
+  const clean = String(host || '').toLowerCase().replace(/^www\./, '');
+  if (!clean) return 'L';
+  if (clean === 'x.com' || clean.endsWith('.x.com') || clean === 'twitter.com' || clean.endsWith('.twitter.com')) return '𝕏';
+  if (/^\d+\.\d+\.\d+\.\d+/.test(clean)) return 'IP';
+  const ch = clean.match(/[a-z0-9]/i);
+  return ch ? ch[0].toUpperCase() : 'L';
+}
+
+function extractLibraryFileExt(title, filePath) {
+  const candidate = String(title || filePath || '').trim();
+  const base = candidate.split(/[\\/]/).pop() || candidate;
+  const dot = base.lastIndexOf('.');
+  if (dot > 0 && dot < base.length - 1) {
+    const ext = base.slice(dot + 1).replace(/[^a-z0-9]/gi, '').toUpperCase();
+    if (ext) return ext.slice(0, 4);
+  }
+  return 'FILE';
+}
+
 function createLibraryCard(item, derivedCount, sig) {
   const fileDesc = item.kind === 'files' && window.SuiraFileName
     ? window.SuiraFileName.describeFileItem(item, 28, item.title)
@@ -1003,26 +1023,39 @@ function createLibraryCard(item, derivedCount, sig) {
   const normBody = compactBody.replace(/\s+/g, ' ').trim();
   let displayTitle = fileDesc ? fileDesc.display : (item.title || '');
   let titleClass = 'lib-card-title';
+  let isAutoExcerpt = false;
   if (item.kind === 'link') {
     displayTitle = extractLibraryLinkHost(item.text || item.title) || displayTitle;
   } else if (item.kind === 'text') {
     const normTitle = String(displayTitle || '').replace(/\s+/g, ' ').trim();
     const prefixLen = Math.min(18, normTitle.length, normBody.length);
-    const isAutoExcerpt = !normTitle || (
+    isAutoExcerpt = !normTitle || (
       prefixLen > 0 && (
         normBody.startsWith(normTitle.slice(0, prefixLen)) ||
         normTitle.startsWith(normBody.slice(0, prefixLen))
       )
     );
     if (isAutoExcerpt) {
-      displayTitle = normBody.length ? `${normBody.length} 字` : '纯文字';
+      const isCode = /^[\d\s-]{4,10}$/.test(normBody);
+      displayTitle = normBody.length ? (isCode ? `${normBody.length} 位短码` : `${normBody.length} 字`) : '纯文字';
       titleClass = 'lib-card-meta';
     }
   }
   const isShortSnippet = item.kind === 'text' && normBody.length > 0 && normBody.length <= 22 && !compactBody.includes('\n');
+  const cardClasses = [
+    'library-card',
+    isShortSnippet ? 'is-short-snippet' : '',
+    isAutoExcerpt && !isShortSnippet ? 'is-auto-excerpt' : ''
+  ].filter(Boolean).join(' ');
+  const objectVisual = item.kind === 'link'
+    ? `<div class="lib-obj-visual lib-link-visual" aria-hidden="true"><span class="lib-site-badge">${escapeHtml(extractLibraryLinkMonogram(displayTitle))}</span><span class="lib-link-arrow">↗</span></div>`
+    : item.kind === 'files'
+      ? `<div class="lib-obj-visual lib-file-visual" aria-hidden="true"><span class="lib-file-doc"><span class="lib-file-ext">${escapeHtml(extractLibraryFileExt(rawTitle, item.filePath))}</span></span></div>`
+      : '';
   const tpl = document.createElement('template');
   tpl.innerHTML = `
-    <article class="library-card${isShortSnippet ? ' is-short-snippet' : ''}" data-kind="${escapeHtml(item.kind)}" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
+    <article class="${cardClasses}" data-kind="${escapeHtml(item.kind)}" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
+      ${objectVisual}
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
         <b class="${titleClass}" title="${escapeHtml(rawTitle || displayTitle)}">${escapeHtml(displayTitle)}</b>

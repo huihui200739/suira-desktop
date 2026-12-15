@@ -498,8 +498,35 @@
   html.workbench .side-status,
   html.workbench .side-status b { font-size: var(--text-1); }
   html.workbench .task-filters button .filter-count { margin-left: 4px; font-size: var(--text-1); font-weight: 400; color: var(--ink-muted); }
+  html.workbench .titlebar .win-tabs {
+    --selection-fill: var(--wb-capsule-active-bg);
+    --selection-edge: color-mix(in srgb, var(--ink) 7%, transparent);
+    --selection-ink: var(--ink);
+  }
+  html.workbench .titlebar .win-tabs > .shared-selection {
+    border-color: color-mix(in srgb, var(--ink) 7%, transparent);
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent),
+      0 3px 8px -2px color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+  html.workbench .main-scroll:has(#page-library.is-active) {
+    background: color-mix(in srgb, var(--ink) 2.8%, var(--tier-paper-canvas, var(--wb-canvas)));
+    padding: 20px 32px 44px;
+  }
+  html.workbench #page-library .page-head {
+    min-height: 36px; margin-bottom: 14px;
+  }
+  html.workbench #page-library .page-head h1 {
+    font-size: var(--text-4); font-weight: 650; letter-spacing: -0.02em;
+  }
   html.workbench #page-library .toolbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px;
+  }
+  html.workbench #page-library .searchbox {
+    height: 36px; border-radius: 10px;
+    background: var(--wb-tactile-card-bg);
+    border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
   }
   html.workbench #page-library .library-grid {
     grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
@@ -508,13 +535,25 @@
   }
   html.workbench #page-library .library-card {
     display: flex; flex-direction: column; position: relative;
-    height: 204px;
-    padding: 14px 15px 14px;
+    height: 196px;
+    padding: 15px 16px 13px;
+    border-radius: 16px;
     overflow: hidden;
+    background: var(--wb-tactile-card-bg);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 90%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--ink) 6.5%, transparent),
+      0 2px 4px color-mix(in srgb, var(--ink) 4%, transparent),
+      0 8px 20px -10px color-mix(in srgb, var(--ink) 11%, transparent);
     transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
   }
   html.workbench #page-library .library-card:hover {
-    transform: translateY(-2px);
+    transform: translateY(-3px);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 95%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent),
+      0 6px 14px -4px color-mix(in srgb, var(--ink) 9%, transparent),
+      0 16px 28px -12px color-mix(in srgb, var(--ink) 16%, transparent);
   }
   html.workbench #page-library .library-card .shelf-card-head {
     display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; margin-bottom: 10px;
@@ -549,35 +588,150 @@
   html.workbench #page-library .library-card .kind-tag.files {
     background: var(--kind-amber-bg); color: var(--kind-amber);
   }
-  html.workbench #page-library .library-card .lib-media {
-    flex: 1 1 auto; min-height: 0; width: 100%;
-    border-radius: 10px; overflow: hidden;
-    background: var(--paper-soft); border: 1px solid var(--tier-paper-border, var(--line));
+
+  /* 1) Full-bleed Image Object */
+  html.workbench #page-library .library-card[data-kind="image"] {
+    padding: 0;
+    background: var(--paper-soft);
+  }
+  html.workbench #page-library .library-card[data-kind="image"] .lib-media {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border: 0; border-radius: inherit; overflow: hidden;
+    background: var(--paper-soft);
     display: flex; align-items: center; justify-content: center;
   }
-  html.workbench #page-library .library-card .lib-media .shelf-thumb {
+  html.workbench #page-library .library-card[data-kind="image"] .lib-media .shelf-thumb {
     width: 100%; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0;
     object-fit: cover; object-position: center top; background: transparent;
+    transition: transform 280ms var(--ease-out);
+  }
+  html.workbench #page-library .library-card[data-kind="image"]:hover .lib-media .shelf-thumb {
+    transform: scale(1.035);
+  }
+  html.workbench #page-library .library-card[data-kind="image"] .shelf-card-head {
+    position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 1;
+    margin: 0; padding: 6px 10px; border-radius: 10px;
+    background: color-mix(in srgb, var(--paper-raised) 84%, transparent);
+    backdrop-filter: blur(12px) saturate(1.2);
+    border: 1px solid color-mix(in srgb, var(--floating-edge, var(--line)) 78%, transparent);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 14%, transparent);
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+  html.workbench #page-library .library-card[data-kind="image"] .shelf-card-head .kind-tag {
+    display: none;
+  }
+  html.workbench #page-library .library-card[data-kind="image"]:is(:hover, :focus-within, :has(.lib-menu-toggle[aria-expanded="true"])) .shelf-card-head {
+    opacity: 0; pointer-events: none;
+  }
+
+  /* 2) Editorial Paper Note Object */
+  html.workbench #page-library .library-card[data-kind="text"]:not(.is-short-snippet) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--kind-blue-bg) 32%, var(--wb-tactile-card-bg)) 0%, var(--wb-tactile-card-bg) 34%);
+    box-shadow:
+      inset 0 2.5px 0 color-mix(in srgb, var(--kind-blue) 58%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--ink) 6.5%, transparent),
+      0 2px 4px color-mix(in srgb, var(--ink) 4%, transparent),
+      0 8px 20px -10px color-mix(in srgb, var(--ink) 11%, transparent);
   }
   html.workbench #page-library .library-card .shelf-text {
-    flex: 0 1 auto; min-height: 0; margin: 0;
-    font-size: var(--text-2); line-height: 1.65; color: var(--ink-soft);
+    flex: 1 1 auto; min-height: 0; margin: 0;
+    font-size: var(--text-2); line-height: 1.66; color: var(--ink-soft);
     display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  html.workbench #page-library .library-card[data-kind="text"]:not(.is-short-snippet) .shelf-text {
+    color: var(--ink);
+    -webkit-mask-image: linear-gradient(180deg, var(--ink) 66%, transparent 100%);
+    mask-image: linear-gradient(180deg, var(--ink) 66%, transparent 100%);
+  }
+  html.workbench #page-library .library-card.is-auto-excerpt .shelf-text {
+    order: 1; -webkit-line-clamp: 6;
+  }
+  html.workbench #page-library .library-card.is-auto-excerpt .shelf-card-head {
+    order: 3; margin: 8px 0 0;
+  }
+  html.workbench #page-library .library-card.is-auto-excerpt .kind-tag {
+    padding: 0; background: transparent;
+  }
+
+  /* 3) Precision Short Token / Code Object */
+  html.workbench #page-library .library-card.is-short-snippet {
+    background-color: var(--wb-tactile-card-bg);
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 11%, transparent) 1px, transparent 1px);
+    background-size: 13px 13px;
   }
   html.workbench #page-library .library-card.is-short-snippet .shelf-text {
     flex: 1 1 auto;
-    display: flex; align-items: center;
-    padding: 0 2px 8px;
-    font-size: var(--text-3); font-weight: 560; line-height: 1.45; color: var(--ink);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 0 6px 10px;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: var(--text-4); font-weight: 650; letter-spacing: 0.02em;
+    line-height: 1.35; color: var(--ink);
   }
-  html.workbench #page-library .library-card[data-kind="link"] .shelf-text,
+
+  /* 4) Rich Bookmark Object */
+  html.workbench #page-library .library-card .lib-obj-visual {
+    display: flex; align-items: center; justify-content: space-between; flex: none; margin-bottom: 12px;
+  }
+  html.workbench #page-library .library-card[data-kind="link"] {
+    background: linear-gradient(160deg, var(--wb-tactile-card-bg) 32%, color-mix(in srgb, var(--kind-jade-bg) 42%, var(--wb-tactile-card-bg)) 100%);
+  }
+  html.workbench #page-library .library-card .lib-site-badge {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--ink); color: var(--paper);
+    font-size: var(--text-3); font-weight: 700;
+    display: grid; place-items: center;
+    box-shadow: 0 4px 10px color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  html.workbench #page-library .library-card .lib-link-arrow {
+    width: 26px; height: 26px; border-radius: 8px;
+    background: var(--kind-jade-bg); color: var(--kind-jade);
+    font-size: var(--text-2); font-weight: 700;
+    display: grid; place-items: center;
+  }
+  html.workbench #page-library .library-card[data-kind="link"] .shelf-card-head {
+    margin-bottom: 4px;
+  }
+  html.workbench #page-library .library-card[data-kind="link"] .shelf-card-head .kind-tag {
+    display: none;
+  }
+  html.workbench #page-library .library-card[data-kind="link"] .shelf-card-head b {
+    font-size: var(--text-3); font-weight: 650;
+  }
+  html.workbench #page-library .library-card[data-kind="link"] .shelf-text {
+    flex: 1 1 auto; padding: 0; border: 0; background: transparent;
+    font-size: var(--text-1); line-height: 1.55; color: var(--ink-muted);
+    -webkit-line-clamp: 2; word-break: break-all;
+  }
+
+  /* 5) Tactile File Object */
+  html.workbench #page-library .library-card[data-kind="files"] {
+    background: linear-gradient(160deg, var(--wb-tactile-card-bg) 32%, color-mix(in srgb, var(--kind-amber-bg) 42%, var(--wb-tactile-card-bg)) 100%);
+  }
+  html.workbench #page-library .library-card .lib-file-visual { margin-bottom: 10px; }
+  html.workbench #page-library .library-card .lib-file-doc {
+    width: 38px; height: 44px; border-radius: 8px;
+    background: var(--paper-raised);
+    border: 1.5px solid color-mix(in srgb, var(--kind-amber) 34%, transparent);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--kind-amber) 14%, transparent);
+    display: inline-flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+  }
+  html.workbench #page-library .library-card .lib-file-ext {
+    padding: 1px 5px; border-radius: 4px;
+    background: var(--kind-amber); color: var(--on-accent);
+    font-size: 9px; font-weight: 750; letter-spacing: 0.04em; line-height: 1.3;
+  }
+  html.workbench #page-library .library-card[data-kind="files"] .shelf-card-head {
+    margin-bottom: 4px;
+  }
+  html.workbench #page-library .library-card[data-kind="files"] .shelf-card-head .kind-tag {
+    display: none;
+  }
   html.workbench #page-library .library-card[data-kind="files"] .shelf-text {
-    flex: 1 1 auto;
-    padding: 12px 13px; border-radius: 10px;
-    background: var(--paper-soft); border: 1px solid var(--tier-paper-border, var(--line));
-    font-size: var(--text-1); line-height: 1.6; color: var(--ink-muted);
-    -webkit-line-clamp: 4; word-break: break-all;
+    flex: 1 1 auto; padding: 0; border: 0; background: transparent;
+    font-size: var(--text-1); line-height: 1.5; color: var(--ink-muted);
+    -webkit-line-clamp: 2; word-break: break-all;
   }
+
   html.workbench #page-library .library-card .derived-note {
     flex: none; margin-top: 6px; font-size: var(--text-1); color: var(--ink-muted);
   }
