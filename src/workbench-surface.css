@@ -21,26 +21,29 @@
 /* ---------- shell ---------- */
 .liquid-ui.workbench .glass-window>.glass-scene { background:var(--tier-paper-canvas, var(--wb-canvas)); box-shadow:none; }
 .liquid-ui.workbench .app-shell::after { border-color:var(--wb-tactile-card-edge); box-shadow:none; }
-.liquid-ui.workbench .titlebar { position:relative; height:var(--titlebar-height); min-height:var(--titlebar-height); max-height:var(--titlebar-height); overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px; padding:0 10px 0 16px; background:var(--tier-paper-canvas, var(--wb-canvas)); backdrop-filter:none; border-bottom:1px solid var(--tier-paper-border, var(--line)); }
+.liquid-ui.workbench:not(.tool-window):not(.settings-window) .app-shell { grid-template-rows:52px minmax(0,1fr); }
+.liquid-ui.workbench .titlebar { position:relative; height:var(--titlebar-height); min-height:var(--titlebar-height); max-height:var(--titlebar-height); overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:12px; padding:0 12px 0 20px; background:var(--tier-paper-canvas, var(--wb-canvas)); backdrop-filter:none; border-bottom:1px solid var(--tier-paper-border, var(--line)); }
+.liquid-ui.workbench:not(.tool-window):not(.settings-window) .titlebar { height:52px; min-height:52px; max-height:52px; padding:0 14px 0 22px; }
 .liquid-ui.workbench .titlebar::before { display:none; }
-.liquid-ui.workbench .titlebar .brand { position:relative; width:auto; height:100%; padding:0; gap:8px; min-width:0; justify-content:flex-start; }
-.liquid-ui.workbench .titlebar .brand img { width:22px; height:22px; border-radius:6px; box-shadow:var(--tier-paper-control-shadow); }
-.liquid-ui.workbench .titlebar .brand>div { display:flex; gap:6px; align-items:baseline; }
-.liquid-ui.workbench .titlebar .brand b { color:var(--ink); font:650 13.5px/1 var(--wb-display); font-variant-numeric:tabular-nums; letter-spacing:.02em; }
-.liquid-ui.workbench .titlebar .brand span { color:var(--ink-muted); font:500 10.5px/1 var(--wb-num); font-variant-numeric:tabular-nums; letter-spacing:.08em; }
-.liquid-ui.workbench .titlebar .win-tabs { display:inline-flex; flex-direction:row; align-items:center; flex-wrap:nowrap; width:auto; padding:2.5px; border-radius:9px; background:var(--wb-capsule-track); border:1px solid var(--tier-paper-border, var(--line)); gap:2px; -webkit-app-region:no-drag; }
-.liquid-ui.workbench .titlebar .win-tabs > .shared-selection { border-radius:7px; background:var(--wb-capsule-active-bg); border:1px solid var(--wb-capsule-active-edge); box-shadow:var(--wb-capsule-active-shadow); }
-.liquid-ui.workbench .titlebar .win-tabs .win-tab { min-height:26px; height:26px; width:auto; padding:0 12px; border:1px solid transparent; border-radius:7px; color:var(--ink-soft); background:transparent; font-size:12px; font-weight:500; display:inline-flex; align-items:center; justify-content:center; gap:5px; transition:color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); white-space:nowrap; }
-.liquid-ui.workbench .titlebar .win-tabs .win-tab .cnt { display:inline; font-size:10.5px; opacity:.62; font-variant-numeric:tabular-nums; }
+.liquid-ui.workbench .titlebar .brand { position:relative; width:auto; height:100%; padding:0; gap:10px; min-width:0; justify-content:flex-start; }
+.liquid-ui.workbench .titlebar .brand img { width:26px; height:26px; border-radius:7px; box-shadow:var(--tier-paper-control-shadow); }
+.liquid-ui.workbench .titlebar .brand>div { display:flex; gap:7px; align-items:baseline; }
+.liquid-ui.workbench .titlebar .brand b { color:var(--ink); font:650 14px/1 var(--wb-display); font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+.liquid-ui.workbench .titlebar .brand span { color:var(--ink-muted); font:500 11px/1 var(--wb-num); font-variant-numeric:tabular-nums; letter-spacing:.09em; }
+.liquid-ui.workbench .titlebar .win-tabs { display:inline-flex; flex-direction:row; align-items:center; flex-wrap:nowrap; width:auto; padding:3px; border-radius:11px; background:var(--wb-capsule-track); border:1px solid var(--tier-paper-border, var(--line)); gap:3px; -webkit-app-region:no-drag; }
+.liquid-ui.workbench .titlebar .win-tabs > .shared-selection { border-radius:8px; background:var(--wb-capsule-active-bg); border:1px solid var(--wb-capsule-active-edge); box-shadow:var(--wb-capsule-active-shadow); }
+.liquid-ui.workbench .titlebar .win-tabs .win-tab { min-height:32px; height:32px; width:auto; padding:0 16px; border:1px solid transparent; border-radius:8px; color:var(--ink-soft); background:transparent; font-size:13px; font-weight:500; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); white-space:nowrap; }
+.liquid-ui.workbench .titlebar .win-tabs .win-tab .cnt { display:inline; font-size:11px; opacity:.66; font-variant-numeric:tabular-nums; }
 .liquid-ui.workbench .titlebar .win-tabs .win-tab:hover { color:var(--ink); background:transparent; }
 .liquid-ui.workbench .titlebar .win-tabs .win-tab.is-active { background:var(--wb-capsule-active-bg); border-color:var(--wb-capsule-active-edge); box-shadow:var(--wb-capsule-active-shadow); color:var(--ink); font-weight:600; }
+.liquid-ui.workbench .titlebar .win-tabs .win-tab.is-active::after { display:none; }
 .liquid-ui.workbench .titlebar .win-tabs.has-shared-selection .win-tab.is-active { background:transparent; border-color:transparent; box-shadow:none; }
-.liquid-ui.workbench .titlebar-right { display:flex; align-items:center; justify-content:flex-end; gap:6px; -webkit-app-region:no-drag; }
-.liquid-ui.workbench .titlebar .win-btn-primary { min-height:28px; height:28px; padding:0 11px; border-radius:7px; font-size:12px; font-weight:560; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
-.liquid-ui.workbench .titlebar .win-btn-primary svg { width:12px; height:12px; stroke-width:2.2; }
-.liquid-ui.workbench .titlebar .win-icon-btn { width:28px; height:28px; border-radius:7px; border:1px solid transparent; background:transparent; color:var(--ink-soft); display:grid; place-items:center; flex:none; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.liquid-ui.workbench .titlebar-right { display:flex; align-items:center; justify-content:flex-end; gap:8px; -webkit-app-region:no-drag; }
+.liquid-ui.workbench .titlebar .win-btn-primary { min-height:32px; height:32px; padding:0 14px; border-radius:8px; font-size:13px; font-weight:560; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.liquid-ui.workbench .titlebar .win-btn-primary svg { width:13px; height:13px; stroke-width:2.2; }
+.liquid-ui.workbench .titlebar .win-icon-btn { width:32px; height:32px; border-radius:8px; border:1px solid transparent; background:transparent; color:var(--ink-soft); display:grid; place-items:center; flex:none; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
 .liquid-ui.workbench .titlebar .win-icon-btn:hover { background:var(--wb-soft); color:var(--ink); border-color:var(--tier-paper-border, var(--line)); }
-.liquid-ui.workbench .titlebar .win-icon-btn svg { width:15px; height:15px; }
+.liquid-ui.workbench .titlebar .win-icon-btn svg { width:16px; height:16px; }
 html.tool-window .win-tabs,
 html.tool-window #shelf-new,
 html.tool-window #open-settings-btn { display:none; }
@@ -115,7 +118,7 @@ html.tool-window #open-settings-btn { display:none; }
 .liquid-ui.workbench :is(.quiet-btn,.primary-btn):active:not(:disabled) { transform:scale(0.97); scale:none; transition-duration:50ms; }
 .liquid-ui.workbench .primary-btn { background:var(--wb-action-bg); color:var(--wb-action-ink); border:1px solid transparent; border-radius:8px; box-shadow:0 2px 8px var(--wb-action-glow), var(--tier-paper-highlight); font-weight:500; }
 .liquid-ui.workbench .primary-btn:hover { filter:none; background:var(--wb-action-hover); }
-.liquid-ui.workbench .filter-chips { display:inline-flex; align-items:center; gap:2px; padding:3px; border-radius:11px; border:1px solid var(--wb-capsule-track-edge); background:var(--wb-capsule-track); }
+.liquid-ui.workbench .filter-chips { display:inline-flex; align-items:center; gap:2px; padding:3px; border-radius:11px; border:1px solid var(--wb-capsule-track-edge); background:var(--wb-capsule-track); --selection-fill:var(--wb-capsule-active-bg); --selection-edge:var(--wb-capsule-active-edge); --selection-ink:var(--ink); }
 .liquid-ui.workbench .filter-chips > .shared-selection { border-radius:8px; background:var(--wb-capsule-active-bg); border:1px solid var(--wb-capsule-active-edge); box-shadow:var(--wb-capsule-active-shadow); }
 .liquid-ui.workbench .chip { border-radius:8px; border:1px solid transparent; background:transparent; box-shadow:none; color:var(--ink-muted); padding:calc(var(--space-1) * 1.25) calc(var(--space-1) * 3); font-weight:500; }
 .liquid-ui.workbench .chip:hover { color:var(--ink); background:transparent; }
@@ -252,12 +255,12 @@ html.tool-window #open-settings-btn { display:none; }
 /* Standalone compact settings window (Mole-inspired floating sheet) */
 html.settings-window .app-shell { grid-template-rows:minmax(0,1fr); background:var(--sw-bg); border:1px solid var(--sw-edge); }
 html.settings-window .titlebar { display:none; }
-html.settings-window .main-scroll { padding:0; overflow:hidden; display:flex; flex-direction:column; }
+html.settings-window .main-scroll { padding:0; overflow:hidden; scrollbar-gutter:auto; display:flex; flex-direction:column; }
 html.settings-window #page-settings { display:flex; flex-direction:column; height:100%; max-width:none; width:100%; margin:0; }
-html.settings-window #page-settings .sw-top { flex:0 0 auto; padding:12px 16px 11px; }
-html.settings-window #page-settings .settings-layout { flex:1 1 auto; min-height:0; overflow:auto; max-width:none; width:100%; padding:14px 18px 20px; }
-html.settings-window #page-settings .settings-grid { gap:12px; }
-html.settings-window #page-settings .setting-card { padding:12px 14px; border-radius:12px; }
+html.settings-window #page-settings .sw-top { flex:0 0 auto; padding:12px 20px 11px; }
+html.settings-window #page-settings .settings-layout { display:block; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-gutter:auto; max-width:none; width:100%; padding:16px 14px 24px 20px; }
+html.settings-window #page-settings .settings-grid { width:100%; max-width:100%; margin:0 auto; gap:14px; }
+html.settings-window #page-settings .setting-card { padding:14px 16px; border-radius:12px; }
 html.settings-window #page-settings .setting-title { padding-bottom:8px; margin-bottom:2px; }
 html.settings-window #page-settings .setting-title b { font-size:13px; font-weight:600; }
 html.settings-window #page-settings .setting-row { padding:9px 0; gap:10px; }

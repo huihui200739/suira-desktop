@@ -310,6 +310,25 @@ async function run() {
     assert.ok(mainJs.includes('roundedCorners: false') && mainJs.includes('disableWindowBorder(') && mainJs.includes('shouldArmReceiver('), '浮引岛主进程必须禁用 DWM 圆角边框并拦截非文件拖拽');
   });
 
+  // 7. Header proportion, library filter visibility/card rhythm, and settings symmetry/scrollbar
+  await test('主窗口顶栏比例、素材库筛选文字与等高卡片、设置页居中对称与极细滚动条均已锁定', () => {
+    const wbCss = read('src/workbench-surface.css');
+    const mistCss = read('src/workspace-mist.css');
+    const motionCss = read('src/ui-motion.css');
+    const primCss = read('src/ui-primitives.css');
+    const appJs = read('src/app.js');
+
+    assert.ok(wbCss.includes('grid-template-rows:52px minmax(0,1fr)'), '主工作台顶栏应为 52px 舒适比例');
+    assert.ok(wbCss.includes('.win-tabs .win-tab.is-active::after { display:none; }'), '顶栏激活胶囊不得残留旧侧栏竖条');
+    assert.ok(wbCss.includes('.filter-chips') && wbCss.includes('--selection-ink:var(--ink)'), '素材库筛选条必须声明 --selection-ink:var(--ink) 防止“全部”文字变白不可见');
+    assert.ok(motionCss.includes(':not(.shared-hover):not(.shared-selection)'), '共享悬停层不得将 .shared-selection 抬升到按钮文字之上');
+
+    assert.ok(appJs.includes('extractLibraryLinkHost') && appJs.includes('lib-card-meta') && appJs.includes('is-short-snippet'), '素材库卡片应去重标题并区分链接域名与短片段');
+    assert.ok(mistCss.includes('#page-library .library-card') && mistCss.includes('-webkit-line-clamp: 5'), '素材库卡片需保持统一高度与 5 行截断，防止单卡撑出空白');
+    assert.ok(wbCss.includes('html.settings-window .main-scroll') && wbCss.includes('scrollbar-gutter:auto'), '设置窗须复位 scrollbar-gutter 防止整体偏左');
+    assert.ok(primCss.includes('scrollbar-width: auto;') && primCss.includes('*::-webkit-scrollbar-button'), '滚动条须避免 Chromium 回退原生粗灰箭头滚动条');
+  });
+
   console.log(`\nPASS test-five-user-fixes (${passed} tests)`);
 }
 

@@ -983,24 +983,55 @@ function ensureLibraryGridDelegation(grid) {
   });
 }
 
+function extractLibraryLinkHost(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    return parsed.host || raw;
+  } catch {
+    return raw.replace(/^https?:\/\//i, '').split('/')[0] || raw;
+  }
+}
+
 function createLibraryCard(item, derivedCount, sig) {
   const fileDesc = item.kind === 'files' && window.SuiraFileName
     ? window.SuiraFileName.describeFileItem(item, 28, item.title)
     : null;
   const rawTitle = fileDesc ? fileDesc.full : item.title;
-  const displayTitle = fileDesc ? fileDesc.display : item.title;
+  const compactBody = SuiraTextSpacing.compactCapture(item.text || item.filePath || '');
+  const normBody = compactBody.replace(/\s+/g, ' ').trim();
+  let displayTitle = fileDesc ? fileDesc.display : (item.title || '');
+  let titleClass = 'lib-card-title';
+  if (item.kind === 'link') {
+    displayTitle = extractLibraryLinkHost(item.text || item.title) || displayTitle;
+  } else if (item.kind === 'text') {
+    const normTitle = String(displayTitle || '').replace(/\s+/g, ' ').trim();
+    const prefixLen = Math.min(18, normTitle.length, normBody.length);
+    const isAutoExcerpt = !normTitle || (
+      prefixLen > 0 && (
+        normBody.startsWith(normTitle.slice(0, prefixLen)) ||
+        normTitle.startsWith(normBody.slice(0, prefixLen))
+      )
+    );
+    if (isAutoExcerpt) {
+      displayTitle = normBody.length ? `${normBody.length} 字` : '纯文字';
+      titleClass = 'lib-card-meta';
+    }
+  }
+  const isShortSnippet = item.kind === 'text' && normBody.length > 0 && normBody.length <= 22 && !compactBody.includes('\n');
   const tpl = document.createElement('template');
   tpl.innerHTML = `
-    <article class="library-card" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
+    <article class="library-card${isShortSnippet ? ' is-short-snippet' : ''}" data-kind="${escapeHtml(item.kind)}" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b title="${escapeHtml(rawTitle)}">${escapeHtml(displayTitle)}</b>
+        <b class="${titleClass}" title="${escapeHtml(rawTitle || displayTitle)}">${escapeHtml(displayTitle)}</b>
         ${item.pinned ? '<span class="pin-mark" title="已固定，不会被自动清理">固定</span>' : ''}
         <time>${relativeTime(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && item.thumbnail
-        ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="">`
-        : `<p class="shelf-text">${escapeHtml(SuiraTextSpacing.compactCapture(item.text || item.filePath || '').slice(0, 220) || '（无文字内容）')}</p>`}
+        ? `<div class="lib-media"><img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt=""></div>`
+        : `<p class="shelf-text">${escapeHtml(compactBody.slice(0, 220) || '（无文字内容）')}</p>`}
       ${derivedCount ? `<div class="derived-note">${derivedCount} 个处理结果</div>` : ''}
       <footer class="shelf-card-actions">
         <button type="button" data-copy="${escapeHtml(item.id)}">复制</button>

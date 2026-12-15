@@ -16,7 +16,7 @@
 }
 [data-selection-group] { position: relative; isolation: isolate; }
 .shared-selection {
-  position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none;
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
   contain: layout style;
   border-radius: inherit;
   background: var(--selection-fill, var(--accent-9));
@@ -29,6 +29,7 @@
 .shared-selection.selection-kb-gliding {
   transition: transform var(--dur-kb-glide) var(--ease-kb-glide), width var(--dur-kb-glide) var(--ease-kb-glide), height var(--dur-kb-glide) var(--ease-kb-glide);
 }
+.has-shared-selection > :not(.shared-selection):not(.shared-hover) { position: relative; z-index: 1; }
 .has-shared-selection > button[aria-pressed="true"], .has-shared-selection > button.is-active { background: transparent; border-color: transparent; box-shadow: none; }
 .has-shared-selection > .shared-selection { border-radius: 9px; }
 .nav.has-shared-selection > .shared-selection { border-radius: 11px; }
@@ -45,7 +46,7 @@
 .shared-hover.is-gliding {
   transition: transform var(--dur-fast) var(--ease-out), width var(--dur-fast) var(--ease-out), height var(--dur-fast) var(--ease-out), opacity var(--dur-quick) var(--ease-out);
 }
-.has-shared-hover > :not(.shared-hover) { position: relative; z-index: 1; }
+.has-shared-hover > :not(.shared-hover):not(.shared-selection) { position: relative; z-index: 1; }
 .has-shared-hover.is-hover-active > button:hover,
 .has-shared-hover.is-hover-active > button:focus-visible { background: transparent !important; }
 .bar-filters { --selection-fill: var(--shelf-selected); --selection-edge: var(--shelf-highlight); --selection-light: var(--shelf-line); }

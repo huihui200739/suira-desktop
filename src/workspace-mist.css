@@ -498,10 +498,97 @@
   html.workbench .side-status,
   html.workbench .side-status b { font-size: var(--text-1); }
   html.workbench .task-filters button .filter-count { margin-left: 4px; font-size: var(--text-1); font-weight: 400; color: var(--ink-muted); }
-  html.workbench #page-library .library-grid { align-items: stretch; }
-  html.workbench #page-library .library-card { display: flex; flex-direction: column; position: relative; }
-  html.workbench #page-library .library-card .shelf-text { flex: 1 1 auto; }
+  html.workbench #page-library .toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px;
+  }
+  html.workbench #page-library .library-grid {
+    grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+  html.workbench #page-library .library-card {
+    display: flex; flex-direction: column; position: relative;
+    height: 204px;
+    padding: 14px 15px 14px;
+    overflow: hidden;
+    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  }
+  html.workbench #page-library .library-card:hover {
+    transform: translateY(-2px);
+  }
+  html.workbench #page-library .library-card .shelf-card-head {
+    display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; margin-bottom: 10px;
+  }
+  html.workbench #page-library .library-card .shelf-card-head b {
+    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--text-2); font-weight: 600; color: var(--ink);
+  }
+  html.workbench #page-library .library-card .shelf-card-head b.lib-card-meta {
+    flex: 0 1 auto; font-size: var(--text-1); font-weight: 500; color: var(--ink-muted);
+  }
+  html.workbench #page-library .library-card .shelf-card-head time {
+    margin-left: auto; flex: none; font-size: var(--text-1); color: var(--ink-muted); white-space: nowrap;
+  }
+  html.workbench #page-library .library-card .kind-tag {
+    display: inline-flex; align-items: center; gap: 5px; flex: none;
+    padding: 2px 8px; border-radius: var(--radius-pill);
+    font-size: var(--text-1); font-weight: 600; line-height: 1.45;
+  }
+  html.workbench #page-library .library-card .kind-tag::before {
+    content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor;
+  }
+  html.workbench #page-library .library-card .kind-tag.text {
+    background: var(--kind-blue-bg); color: var(--kind-blue);
+  }
+  html.workbench #page-library .library-card .kind-tag.image {
+    background: var(--kind-violet-bg); color: var(--kind-violet);
+  }
+  html.workbench #page-library .library-card .kind-tag.link {
+    background: var(--kind-jade-bg); color: var(--kind-jade);
+  }
+  html.workbench #page-library .library-card .kind-tag.files {
+    background: var(--kind-amber-bg); color: var(--kind-amber);
+  }
+  html.workbench #page-library .library-card .lib-media {
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    border-radius: 10px; overflow: hidden;
+    background: var(--paper-soft); border: 1px solid var(--tier-paper-border, var(--line));
+    display: flex; align-items: center; justify-content: center;
+  }
+  html.workbench #page-library .library-card .lib-media .shelf-thumb {
+    width: 100%; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0;
+    object-fit: cover; object-position: center top; background: transparent;
+  }
+  html.workbench #page-library .library-card .shelf-text {
+    flex: 0 1 auto; min-height: 0; margin: 0;
+    font-size: var(--text-2); line-height: 1.65; color: var(--ink-soft);
+    display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  html.workbench #page-library .library-card.is-short-snippet .shelf-text {
+    flex: 1 1 auto;
+    display: flex; align-items: center;
+    padding: 0 2px 8px;
+    font-size: var(--text-3); font-weight: 560; line-height: 1.45; color: var(--ink);
+  }
+  html.workbench #page-library .library-card[data-kind="link"] .shelf-text,
+  html.workbench #page-library .library-card[data-kind="files"] .shelf-text {
+    flex: 1 1 auto;
+    padding: 12px 13px; border-radius: 10px;
+    background: var(--paper-soft); border: 1px solid var(--tier-paper-border, var(--line));
+    font-size: var(--text-1); line-height: 1.6; color: var(--ink-muted);
+    -webkit-line-clamp: 4; word-break: break-all;
+  }
+  html.workbench #page-library .library-card .derived-note {
+    flex: none; margin-top: 6px; font-size: var(--text-1); color: var(--ink-muted);
+  }
   html.workbench #page-library .library-card .shelf-card-actions {
+    position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2;
+    margin: 0; padding: 5px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--tier-paper-border, var(--line));
+    background: color-mix(in srgb, var(--wb-tactile-card-bg) 94%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--shadow-float);
     justify-content: space-between; align-items: center;
     opacity: 0; transition: opacity var(--dur-fast) var(--ease-out);
   }
@@ -532,7 +619,8 @@
   html.workbench #page-settings .setting-row .theme-status { display: block; margin: 2px 0 0; font-size: var(--text-1); color: var(--ink-muted); }
   html.settings-window .app-shell { background: var(--sw-bg); border: 1px solid var(--sw-edge); }
   html.settings-window .titlebar { display: none; }
-  html.settings-window .main-scroll { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  html.settings-window .main-scroll { padding: 0; overflow: hidden; scrollbar-gutter: auto; display: flex; flex-direction: column; }
+  html.settings-window #page-settings .settings-grid { width: 100%; max-width: 100%; margin: 0 auto; }
 
   /* Calendar: clean grid rules and traditional-color semantics across all presets. */
   html:is(.workbench, .tool-window) #page-calendar .calendar-stats > div { border-top: 3px solid var(--line); }
@@ -649,8 +737,6 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .side-status b,
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button .filter-count,
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"] .filter-count { color: var(--t3-muted); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .kind-tag { color: var(--t3-ink); background: var(--t3-wash); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .kind-tag::before { background: var(--t3-ink); }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .lib-menu {
   background: var(--t3-card); border-color: var(--t3-line);
   box-shadow: var(--shadow-float);
