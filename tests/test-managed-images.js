@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { SuiraStore } = require('../lib/store');
-const { createManagedImages } = require('../lib/managed-images');
+const { createManagedImages, resolveStorageDirectory } = require('../lib/managed-images');
 const { createRemovalUndo } = require('../lib/removal-undo');
 
 async function run() {
@@ -88,7 +88,17 @@ async function run() {
     await assert.rejects(fs.stat(filePath), { code: 'ENOENT' });
     assert.deepEqual(saveErrors, []);
     assert.equal(changes, 13);
-    console.log('PASS managed images: shared reference, restart, retention, failed commit, external original, window-scoped undo and queue eviction');
+
+    // Custom imageStorageDir resolution & IPC registration guard
+    const customDir = path.join(root, 'custom-images');
+    await fs.mkdir(customDir);
+    assert.equal(resolveStorageDirectory({ imageStorageDir: '', userDataDir: root }), path.join(root, 'images'));
+    assert.equal(resolveStorageDirectory({ imageStorageDir: customDir, userDataDir: root }), customDir);
+    assert.equal(resolveStorageDirectory({ imageStorageDir: path.join(root, 'missing-dir'), userDataDir: root }), path.join(root, 'images'));
+    const mainSrc = await fs.readFile(path.join(__dirname, '..', 'main.js'), 'utf8');
+    assert.ok(mainSrc.includes("windowIpc.handle('settings:pick-image-dir'"), 'main.js must register settings:pick-image-dir');
+    assert.ok(mainSrc.includes("windowIpc.handle('settings:open-image-dir'"), 'main.js must register settings:open-image-dir');
+    console.log('PASS managed images: shared reference, restart, retention, failed commit, external original, window-scoped undo, queue eviction and custom storage directory');
   } finally {
     assert.equal(path.dirname(path.resolve(root)), owner);
     await fs.rm(root, { recursive: true, force: true, maxRetries: 3 });

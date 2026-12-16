@@ -83,7 +83,7 @@ const { createToastWindowController } = require('./lib/toast-window');
 const { SuiraStore, makeId } = require('./lib/store');
 const { createAgentRadarService } = require('./lib/agent-radar');
 const { registerAgentRadarIpc } = require('./lib/agent-radar-ipc');
-const { createManagedImages } = require('./lib/managed-images');
+const { createManagedImages, resolveStorageDirectory } = require('./lib/managed-images');
 const { serviceEndpoint } = require('./lib/service-endpoint');
 const { OcrService, validatePngBuffer } = require('./lib/ocr');
 const translateLib = require('./lib/translate');
@@ -708,8 +708,15 @@ const userRoot = () => dataRoot || app.getPath('userData');
 const dataPath = () => path.join(userRoot(), 'suira-data.json');
 const keyPath = () => path.join(userRoot(), 'suira-data.key');
 const legacyHistoryPath = () => path.join(userRoot(), 'clipboard-history.json');
-const capturesDir = () => path.join(userRoot(), 'captures');
-const clipboardImageDir = () => path.join(userRoot(), 'clipboard-images');
+const legacyCapturesDir = () => path.join(userRoot(), 'captures');
+const legacyClipboardImageDir = () => path.join(userRoot(), 'clipboard-images');
+const imageStorageDir = () => resolveStorageDirectory({
+  imageStorageDir: store?.getSettings?.()?.imageStorageDir || '',
+  userDataDir: userRoot()
+});
+const capturesDir = () => imageStorageDir();
+const clipboardImageDir = () => imageStorageDir();
+let syncManagedImages = () => {};
 const tessdataCacheDir = () => path.join(userRoot(), 'tessdata-cache');
 const assetPath = (...parts) => {
   if (app.isPackaged) {
@@ -6458,6 +6465,20 @@ function registerIpc() {
       }
     }
     delete incoming.launchAtLoginTx;
+    if (Object.hasOwn(incoming, 'imageStorageDir') && incoming.imageStorageDir !== '') {
+      if (typeof incoming.imageStorageDir !== 'string' || !path.isAbsolute(incoming.imageStorageDir)) {
+        return { ok: false, error: '图片保存目录必须是有效的本地文件夹路径' };
+      }
+      const targetDir = path.normalize(incoming.imageStorageDir);
+      try {
+        const stat = await fsp.stat(targetDir);
+        if (!stat.isDirectory()) return { ok: false, error: '所选路径不是有效文件夹' };
+        await fsp.access(targetDir, fs.constants.W_OK);
+      } catch {
+        return { ok: false, error: '所选目录不存在或没有写入权限' };
+      }
+      incoming.imageStorageDir = targetDir;
+    }
     const autoLaunchTouched = Object.hasOwn(incoming, 'launchAtLogin') || Object.hasOwn(incoming, 'launchAtLoginSilent');
     const recordedClipboard = store.getSettings().recordClipboard;
     if (autoLaunchTouched) {
@@ -6493,6 +6514,10 @@ function registerIpc() {
     if (incoming.panelMaterial !== undefined) {
       for (const win of BrowserWindow.getAllWindows()) if (win.__allowNativeBlur && !win.isDestroyed()) updateWindowMaterial(win);
     }
+    if (Object.hasOwn(incoming, 'imageStorageDir')) {
+      syncManagedImages();
+      await ensureDirs();
+    }
     const safe = publicSettings();
     broadcast('settings:changed', safe);
     if (keyTouched) broadcast('translate:status', translateStatus());
@@ -6500,6 +6525,47 @@ function registerIpc() {
       || incoming.voiceModel !== undefined || incoming.translateBaseUrl !== undefined || incoming.translateProvider !== undefined) {
     }
     return { ok: true, settings: safe };
+  });
+
+  windowIpc.handle('settings:pick-image-dir', async (event) => {
+    const parent = senderWindow(event) || (settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : null)
+      || (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null);
+    const currentDir = imageStorageDir();
+    await fsp.mkdir(currentDir, { recursive: true }).catch(() => {});
+    const picked = await dialog.showOpenDialog(parent || undefined, {
+      title: '选择图片保存目录',
+      defaultPath: currentDir,
+      properties: ['openDirectory', 'createDirectory']
+    });
+    if (picked.canceled || !Array.isArray(picked.filePaths) || !picked.filePaths[0]) {
+      return { ok: true, canceled: true };
+    }
+    const chosen = path.normalize(picked.filePaths[0]);
+    try {
+      const stat = await fsp.stat(chosen);
+      if (!stat.isDirectory()) return { ok: false, error: '所选路径不是有效文件夹' };
+      await fsp.access(chosen, fs.constants.W_OK);
+    } catch {
+      return { ok: false, error: '所选目录不存在或没有写入权限' };
+    }
+    await store.updateSettings({ imageStorageDir: chosen });
+    syncManagedImages();
+    await ensureDirs();
+    const safe = publicSettings();
+    broadcast('settings:changed', safe);
+    return { ok: true, path: chosen, settings: safe };
+  });
+
+  windowIpc.handle('settings:open-image-dir', async () => {
+    const targetDir = imageStorageDir();
+    try {
+      await fsp.mkdir(targetDir, { recursive: true });
+    } catch (error) {
+      return { ok: false, error: error?.message || '无法准备图片保存目录' };
+    }
+    const openError = await shell.openPath(targetDir);
+    if (openError) return { ok: false, error: openError };
+    return { ok: true, path: targetDir };
   });
 }
 
@@ -6715,23 +6781,31 @@ async function initialize() {
   }
   if (keyResult.migrationPending) console.warn('旧密钥仍可使用，暂未转换为 Windows 保护格式。');
 
+  const buildManagedImages = (configuredDir = '') => createManagedImages({
+    captures: legacyCapturesDir(),
+    clipboard: legacyClipboardImageDir(),
+    imageStorageDir: configuredDir,
+    userDataDir: userRoot(),
+    references: () => [
+      ...pins.referencedFiles(),
+      ...(store?.data.tasks || []).flatMap(task => (task.snapshot?.pins || []).map(pin => pin.filePath))
+    ]
+  });
+  syncManagedImages = () => {
+    if (store) store.managedImages = buildManagedImages(store.getSettings()?.imageStorageDir || '');
+  };
   const useSqliteStore = process.env.SUIRA_SQLITE_STORE === '1';
   const StoreClass = useSqliteStore ? require('./lib/sqlite-store').SqliteSuiraStore : SuiraStore;
   store = new StoreClass(dataPath(), {
     getEncryptionKey: () => keyVault.key,
-    managedImages: createManagedImages({
-      captures: capturesDir(), clipboard: clipboardImageDir(),
-      references: () => [
-        ...pins.referencedFiles(),
-        ...(store?.data.tasks || []).flatMap(task => (task.snapshot?.pins || []).map(pin => pin.filePath))
-      ]
-    }),
+    managedImages: buildManagedImages(),
     codec: keyVault.isReady() ? {
       isReady: () => keyVault.isReady(),
       decode: (item) => decryptItem(keyVault.key, item),
       decodeTask: task => require('./lib/crypto-store').decryptTask(keyVault.key, task)
     } : null
   });
+  syncManagedImages();
   // 旧版本的 theme 只存了个 'system'，界面上又没有开关：等于把配色交给系统。
   // 结果就是"浅色主窗口 + 深色浮层"的割裂，升级后一次性钉成浅色，
   // 之后以用户在设置里的选择为准（themeChosen 一旦为 true 就不再迁移）。
