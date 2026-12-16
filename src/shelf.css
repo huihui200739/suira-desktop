@@ -162,6 +162,7 @@
   grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
   gap: 32px 24px;
   align-content: start;
+  align-items: start;
   overflow: visible;
   padding: 6px 0 20px;
 }
@@ -243,7 +244,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 43%;
+  height: 36%;
   background: var(--jewel-glass-lip-bg);
   backdrop-filter: blur(7px) saturate(1.55);
   border-top: 1px solid var(--jewel-glass-lip-rim);
@@ -251,7 +252,8 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 0 10px 8px;
+  gap: 4px;
+  padding: 0 9px 8px;
   z-index: 4;
   transform-origin: bottom center;
   transition: transform 320ms var(--ease-spring, var(--ease-out)), box-shadow 240ms var(--ease-out);
@@ -280,8 +282,8 @@
   content: "";
   position: absolute;
   left: 50%;
-  top: 4px;
-  bottom: 10px;
+  top: 3px;
+  bottom: 24px;
   width: 6px;
   transform: translateX(-50%);
   background-image: repeating-linear-gradient(
@@ -297,16 +299,18 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.6rem;
+  font-size: var(--text-1);
   font-weight: 600;
   color: var(--ink-soft);
   min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #page-shelf .lip-dot {
-  width: 5.5px;
-  height: 5.5px;
+  width: 6.5px;
+  height: 6.5px;
   border-radius: 50%;
   background: var(--ink-muted);
   flex-shrink: 0;
@@ -326,11 +330,12 @@
 }
 
 #page-shelf .lip-cnt {
-  font-size: 0.6rem;
+  font-size: var(--text-1);
   font-weight: 600;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 #page-shelf .jewel-label {
@@ -350,13 +355,15 @@
 }
 
 #page-shelf .jewel-label span {
-  display: block;
-  font-size: 0.7rem;
+  font-size: var(--text-1);
+  line-height: 1.45;
   color: var(--ink-muted);
-  margin-top: 2px;
-  white-space: nowrap;
+  margin-top: 3px;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 

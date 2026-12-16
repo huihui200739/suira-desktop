@@ -293,11 +293,50 @@ function hostFromUrl(raw) {
   }
 }
 
+function meaningfulItemHeadline(item) {
+  if (!item) return '';
+  const view = typeof taskItemView === 'function' ? taskItemView(item) : item;
+  const rawTitle = String(item.title || '').replace(/\s+/g, ' ').trim();
+  const rawText = String(view?.text || item.text || '').replace(/\s+/g, ' ').trim();
+  const isGenericTitle = (value) => !value
+    || /^(?:截图|长截图|贴图|图片|屏幕截图|剪贴板|文字|文本|链接|文件|未命名)(?:\s*[\d:/._-]+)?$/i.test(value)
+    || /^(?:image|screenshot|capture|clipboard|untitled)(?:\s*[\d:/._-]+)?$/i.test(value);
+  if (rawTitle && !isGenericTitle(rawTitle) && !/^https?:\/\//i.test(rawTitle)) {
+    return rawTitle.slice(0, 28);
+  }
+  if (item.kind === 'link') {
+    const host = hostFromUrl(rawText || rawTitle);
+    return host ? host.slice(0, 28) : '';
+  }
+  if (item.kind === 'text' && rawText) {
+    const firstLine = String(view?.text || item.text || '').split(/\r?\n/).map((line) => line.trim()).find(Boolean) || '';
+    return firstLine.replace(/\s+/g, ' ').slice(0, 28);
+  }
+  if (item.kind === 'files' && rawTitle && !isGenericTitle(rawTitle)) {
+    return rawTitle.slice(0, 28);
+  }
+  return '';
+}
+
 function taskSummarySubtitle(task) {
   const snapshot = task.snapshot;
   const items = task.items || [];
   const timeStr = relativeTime(task.updatedAt);
-  if (snapshot?.capturedAt && snapshot.summary) return `${snapshot.summary} · ${timeStr}`;
+  const rawSceneSummary = String(snapshot?.summary || '').trim();
+  const isEmptySceneSummary = !rawSceneSummary || rawSceneSummary.startsWith('已保存空现场');
+  if (snapshot?.capturedAt && !isEmptySceneSummary) return `${rawSceneSummary} · ${timeStr}`;
+
+  if (items.length) {
+    const ordered = [...items].sort((a, b) => (
+      Math.max(Number(b?.updatedAt) || 0, Number(b?.createdAt) || 0)
+      - Math.max(Number(a?.updatedAt) || 0, Number(a?.createdAt) || 0)
+    ));
+    for (const item of ordered) {
+      const headline = meaningfulItemHeadline(item);
+      if (headline) return `最新：${headline}`;
+    }
+  }
+
   const imgs = items.filter((it) => it.kind === 'image').length;
   const links = items.filter((it) => it.kind === 'link').length;
   const texts = items.filter((it) => it.kind === 'text').length;

@@ -515,6 +515,77 @@ async function run() {
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'preview.cmd')));
   });
 
+  // 12. Jewel card same-style refinement (lip 36% + 12px text, 2-line subtitle, smart latest-item subtitle)
+  await test('任务琉璃卡同风格微雕：唇边 36% + 12px 可读字号、两行副标题与智能最新摘要均生效', () => {
+    const vm = require('node:vm');
+    const shelfCss = read('src/shelf.css');
+    const appJs = read('src/app.js');
+
+    const lipRule = shelfCss.match(/#page-shelf \.jewel-glass-lip\s*\{[^}]*\}/)?.[0] || '';
+    assert.ok(lipRule.includes('height: 36%;'), '唇边高度应从 43% 压低为 36% 减少遮挡');
+    const lipBadgeRule = shelfCss.match(/#page-shelf \.lip-badge\s*\{[^}]*\}/)?.[0] || '';
+    const lipCntRule = shelfCss.match(/#page-shelf \.lip-cnt\s*\{[^}]*\}/)?.[0] || '';
+    const lipDotRule = shelfCss.match(/#page-shelf \.lip-dot\s*\{[^}]*\}/)?.[0] || '';
+    const subRule = shelfCss.match(/#page-shelf \.jewel-label span\s*\{[^}]*\}/)?.[0] || '';
+    assert.ok(lipBadgeRule.includes('font-size: var(--text-1);') && lipCntRule.includes('font-size: var(--text-1);'), '唇边文字应提升至 12px (var(--text-1))');
+    assert.ok(lipDotRule.includes('width: 6.5px;') && lipDotRule.includes('height: 6.5px;'), '唇边状态点应提升至 6.5px');
+    assert.ok(subRule.includes('font-size: var(--text-1);') && subRule.includes('-webkit-line-clamp: 2;'), '副标题应为 12px 并支持两行截断');
+
+    const startIdx = appJs.indexOf('function hostFromUrl(');
+    const endIdx = appJs.indexOf('function buildJewelInner(');
+    assert.ok(startIdx > 0 && endIdx > startIdx);
+    const sandbox = {
+      URL,
+      relativeTime: () => '11/27',
+      taskItemView: (it) => it
+    };
+    vm.runInNewContext(appJs.slice(startIdx, endIdx), sandbox);
+    const { taskSummarySubtitle } = sandbox;
+
+    // 1) Empty saved scene must NOT show robotic "已保存空现场" when meaningful item exists
+    assert.equal(taskSummarySubtitle({
+      updatedAt: 1000,
+      snapshot: { capturedAt: 1000, summary: '已保存空现场（无钉图/文档/链接）' },
+      items: [
+        { kind: 'image', title: '较早截图', createdAt: 100 },
+        { kind: 'image', title: '竞品首页首屏截图', createdAt: 200 }
+      ]
+    }), '最新：竞品首页首屏截图');
+
+    // 2) Non-empty valid scene summary stays primary with relative time
+    assert.equal(taskSummarySubtitle({
+      updatedAt: 1000,
+      snapshot: { capturedAt: 1000, summary: '3 钉图 · 2 链接' },
+      items: [{ kind: 'text', title: '备忘', text: '内容', createdAt: 200 }]
+    }), '3 钉图 · 2 链接 · 11/27');
+
+    // 3) Generic auto-generated screenshot titles fall back to clean count + time
+    assert.equal(taskSummarySubtitle({
+      updatedAt: 1000,
+      items: [
+        { kind: 'image', title: '截图 22:15', createdAt: 100 },
+        { kind: 'image', title: '屏幕截图 22:16', createdAt: 200 }
+      ]
+    }), '2 图 · 11/27');
+
+    // 4) Text note without custom title uses first line; link uses clean hostname
+    assert.equal(taskSummarySubtitle({
+      updatedAt: 1000,
+      items: [{ kind: 'text', title: '文字', text: 'Alt + C 连续截图\n第二行', createdAt: 200 }]
+    }), '最新：Alt + C 连续截图');
+    assert.equal(taskSummarySubtitle({
+      updatedAt: 1000,
+      items: [{ kind: 'link', title: 'https://github.com/huihui200739/suira-desktop', text: 'https://github.com/huihui200739/suira-desktop', createdAt: 200 }]
+    }), '最新：github.com');
+
+    // 5) Empty task (even with empty scene) stays "空任务 · 日期"
+    assert.equal(taskSummarySubtitle({
+      updatedAt: 1000,
+      snapshot: { capturedAt: 1000, summary: '已保存空现场（无钉图/文档/链接）' },
+      items: []
+    }), '空任务 · 11/27');
+  });
+
   console.log(`\nPASS test-five-user-fixes (${passed} tests)`);
 }
 
