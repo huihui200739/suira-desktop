@@ -869,11 +869,11 @@ function classifyText(text) {
  * 按 320px 生成 PNG（不用 JPEG：截图里可能有透明背景，JPEG 会把透明区变黑）。
  * 单条体积约降到原来的 1/4–1/5；2000 条上限时这是几十 MB 的差别。
  */
-const THUMBNAIL_WIDTH = 320;
+const THUMBNAIL_WIDTH = 480;
 function thumbnailDataUrl(image) {
   const size = image.getSize();
   const width = Math.min(THUMBNAIL_WIDTH, Math.max(64, size.width));
-  const resized = image.resize({ width, quality: 'good' });
+  const resized = image.resize({ width, quality: 'best' });
   return `data:image/png;base64,${resized.toPNG().toString('base64')}`;
 }
 

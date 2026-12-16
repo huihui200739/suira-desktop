@@ -724,8 +724,8 @@ label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: no
   display: grid;
   place-items: center;
   padding: 36px;
-  background: color-mix(in srgb, var(--slate-12) 42%, transparent);
-  backdrop-filter: blur(3px);
+  background: color-mix(in srgb, var(--slate-12) 30%, transparent);
+  backdrop-filter: none;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 .preview:not([hidden]) {

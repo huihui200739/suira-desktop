@@ -537,23 +537,22 @@
     display: flex; flex-direction: column; position: relative;
     height: 196px;
     padding: 15px 16px 13px;
-    border-radius: 16px;
+    border-radius: 14px;
     overflow: hidden;
     background: var(--wb-tactile-card-bg);
     box-shadow:
       inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 90%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--ink) 6.5%, transparent),
-      0 2px 4px color-mix(in srgb, var(--ink) 4%, transparent),
-      0 8px 20px -10px color-mix(in srgb, var(--ink) 11%, transparent);
-    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+      0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent),
+      0 1px 3px color-mix(in srgb, var(--ink) 4%, transparent),
+      0 6px 16px -10px color-mix(in srgb, var(--ink) 10%, transparent);
+    transition: box-shadow 140ms var(--ease-out);
   }
   html.workbench #page-library .library-card:hover {
-    transform: translateY(-3px);
     box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 95%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent),
-      0 6px 14px -4px color-mix(in srgb, var(--ink) 9%, transparent),
-      0 16px 28px -12px color-mix(in srgb, var(--ink) 16%, transparent);
+      inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 96%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent),
+      0 4px 12px -4px color-mix(in srgb, var(--ink) 8%, transparent),
+      0 12px 24px -12px color-mix(in srgb, var(--ink) 13%, transparent);
   }
   html.workbench #page-library .library-card .shelf-card-head {
     display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; margin-bottom: 10px;
@@ -589,39 +588,35 @@
     background: var(--kind-amber-bg); color: var(--kind-amber);
   }
 
-  /* 1) Full-bleed Image Object */
+  /* 1) Clean Two-Zone Image Gallery Card */
   html.workbench #page-library .library-card[data-kind="image"] {
     padding: 0;
-    background: var(--paper-soft);
+    background: var(--wb-tactile-card-bg);
   }
   html.workbench #page-library .library-card[data-kind="image"] .lib-media {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    border: 0; border-radius: inherit; overflow: hidden;
+    position: relative; order: 1; flex: 1 1 auto; min-height: 0; width: 100%;
+    border: 0; border-radius: 0; overflow: hidden;
     background: var(--paper-soft);
     display: flex; align-items: center; justify-content: center;
   }
   html.workbench #page-library .library-card[data-kind="image"] .lib-media .shelf-thumb {
     width: 100%; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0;
     object-fit: cover; object-position: center top; background: transparent;
-    transition: transform 280ms var(--ease-out);
-  }
-  html.workbench #page-library .library-card[data-kind="image"]:hover .lib-media .shelf-thumb {
-    transform: scale(1.035);
+    image-rendering: auto;
   }
   html.workbench #page-library .library-card[data-kind="image"] .shelf-card-head {
-    position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 1;
-    margin: 0; padding: 6px 10px; border-radius: 10px;
-    background: color-mix(in srgb, var(--paper-raised) 84%, transparent);
-    backdrop-filter: blur(12px) saturate(1.2);
-    border: 1px solid color-mix(in srgb, var(--floating-edge, var(--line)) 78%, transparent);
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 14%, transparent);
-    transition: opacity var(--dur-fast) var(--ease-out);
+    order: 2; flex: none; position: static;
+    height: 34px; margin: 0; padding: 0 12px;
+    border-radius: 0; border: 0;
+    border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+    background: var(--wb-tactile-card-bg);
+    backdrop-filter: none; box-shadow: none;
+  }
+  html.workbench #page-library .library-card[data-kind="image"] .shelf-card-head b {
+    font-size: var(--text-1); font-weight: 560; color: var(--ink-soft);
   }
   html.workbench #page-library .library-card[data-kind="image"] .shelf-card-head .kind-tag {
     display: none;
-  }
-  html.workbench #page-library .library-card[data-kind="image"]:is(:hover, :focus-within, :has(.lib-menu-toggle[aria-expanded="true"])) .shelf-card-head {
-    opacity: 0; pointer-events: none;
   }
 
   /* 2) Editorial Paper Note Object */
@@ -736,18 +731,29 @@
     flex: none; margin-top: 6px; font-size: var(--text-1); color: var(--ink-muted);
   }
   html.workbench #page-library .library-card .shelf-card-actions {
-    position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2;
-    margin: 0; padding: 5px 8px;
-    border-radius: 10px;
-    border: 1px solid var(--tier-paper-border, var(--line));
-    background: color-mix(in srgb, var(--wb-tactile-card-bg) 94%, transparent);
-    backdrop-filter: blur(10px);
-    box-shadow: var(--shadow-float);
-    justify-content: space-between; align-items: center;
-    opacity: 0; transition: opacity var(--dur-fast) var(--ease-out);
+    position: absolute; left: auto; right: 10px; bottom: 10px; z-index: 2;
+    width: auto; margin: 0; padding: 3px;
+    gap: 2px;
+    border-radius: 9px;
+    border: 0;
+    background: color-mix(in srgb, var(--wb-tactile-card-bg) 96%, transparent);
+    backdrop-filter: none;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent),
+      0 4px 12px -3px color-mix(in srgb, var(--ink) 16%, transparent);
+    justify-content: flex-end; align-items: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 120ms var(--ease-out);
+  }
+  html.workbench #page-library .library-card[data-kind="image"] .shelf-card-actions {
+    top: 8px; right: 8px; bottom: auto;
+  }
+  html.workbench #page-library .library-card .shelf-card-actions > button {
+    min-height: 26px; height: 26px; padding: 0 9px; border-radius: 6px;
+    font-size: var(--text-1); font-weight: 560;
   }
   html.workbench #page-library .library-card:is(:hover, :focus-within, :has(.lib-menu-toggle[aria-expanded="true"])) .shelf-card-actions {
-    opacity: 1;
+    opacity: 1; pointer-events: auto;
   }
   html.workbench #page-library .library-card.is-tactile-copied {
     animation: suira-lib-copy-pop 320ms var(--ease-spring, var(--ease-out));
@@ -780,8 +786,8 @@
   }
   html.workbench #page-library .lib-menu-toggle {
     display: inline-grid; place-items: center;
-    min-height: 28px; height: 28px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 6px;
-    background: transparent; color: var(--ink-muted); font-size: var(--text-2); cursor: pointer;
+    min-height: 26px; height: 26px; min-width: 26px; padding: 0 5px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--ink-muted); font-size: var(--text-1); cursor: pointer;
   }
   html.workbench #page-library .lib-menu-toggle:hover { background: var(--surface-hover); color: var(--ink); }
   html.workbench #page-library .lib-menu {
@@ -896,6 +902,11 @@
   /* Preview dialog: 640px across all presets. */
   html:is(.workbench, .tool-window) .preview-card {
     max-width: 640px; width: min(640px, calc(100vw - 32px));
+    border-radius: 16px;
+  }
+  html:is(.workbench, .tool-window) .preview-card .content-trail {
+    padding: 11px 16px;
+    background: var(--paper-raised);
   }
   html:is(.workbench, .tool-window) .preview-actions #preview-copy {
     background: var(--wb-action-bg); color: var(--wb-action-ink); border-color: transparent;
@@ -926,7 +937,14 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
 }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .lib-menu button.is-danger { color: var(--t3-cinnabar); }
 .pv-compact-row {
-  display: flex; align-items: center; gap: 12px; margin: 12px 0 4px;
+  display: flex; align-items: center; gap: 10px;
+  margin: 0; padding: 0 16px 14px;
+  background: var(--paper);
+}
+.pv-compact-row[hidden] { display: none; }
+.pv-compact-row .quiet-btn {
+  min-height: 30px; height: 30px; padding: 0 12px;
+  border-radius: 8px; font-size: var(--text-1); font-weight: 550;
 }
 .pv-compact-note { font-size: var(--text-1); color: var(--ink-muted); }
 html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-settings .setting-row .theme-status { color: var(--t3-muted); }

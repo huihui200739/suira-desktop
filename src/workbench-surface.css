@@ -39,7 +39,8 @@
 .liquid-ui.workbench .titlebar .win-tabs .win-tab.is-active { background:var(--wb-capsule-active-bg); border-color:color-mix(in srgb, var(--ink) 6%, transparent); box-shadow:0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent), 0 3px 8px -2px color-mix(in srgb, var(--ink) 6%, transparent); color:var(--ink); font-weight:600; }
 .liquid-ui.workbench .titlebar .win-tabs .win-tab.is-active::after { display:none; }
 .liquid-ui.workbench .titlebar .win-tabs.has-shared-selection .win-tab.is-active { background:transparent; border-color:transparent; box-shadow:none; }
-.liquid-ui.workbench .titlebar-right { display:flex; align-items:center; justify-content:flex-end; gap:8px; -webkit-app-region:no-drag; }
+.liquid-ui.workbench .titlebar-right { display:flex; align-items:center; justify-content:flex-end; justify-self:end; width:max-content; gap:8px; -webkit-app-region:drag; }
+.liquid-ui.workbench .titlebar-right > * { -webkit-app-region:no-drag; }
 .liquid-ui.workbench .titlebar .win-btn-primary { min-height:32px; height:32px; padding:0 14px; border-radius:8px; font-size:13px; font-weight:560; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .liquid-ui.workbench .titlebar .win-btn-primary svg { width:13px; height:13px; stroke-width:2.2; }
 .liquid-ui.workbench .titlebar .win-icon-btn { width:32px; height:32px; border-radius:8px; border:1px solid transparent; background:transparent; color:var(--ink-soft); display:grid; place-items:center; flex:none; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }

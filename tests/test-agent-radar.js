@@ -58,9 +58,8 @@ function claudeQuestion(sessionId, time, cwd = '') {
   };
 }
 
-async function makeFixture(prefix = 'agent-radar-fixture-') {
+async function makeFixture(prefix = 'agent-radar-fixture-', now = Date.now()) {
   const homeDir = await makeRoot(prefix);
-  const now = Date.now();
   const root = {
     homeDir, now,
     claude: path.join(homeDir, '.claude', 'projects', 'demo'),
@@ -89,7 +88,7 @@ test('helper formatting, badge, sanitizer, and all seven classifications', () =>
 });
 
 test('scan parses Claude, Antigravity, and GPT formats into the exact provider set', async t => {
-  const fixture = await makeFixture();
+  const fixture = await makeFixture('agent-radar-fixture-', new Date(2026, 11, 16, 12, 0, 0).getTime());
   t.after(() => fs.rm(fixture.homeDir, { recursive: true, force: true }));
   const { now, claude, antigravity, gpt, homeDir } = fixture;
   await writeLog(path.join(claude, 'wait.jsonl'), [

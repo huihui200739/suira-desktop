@@ -1088,8 +1088,8 @@ function createLibraryCard(item, derivedCount, sig) {
         ${item.pinned ? '<span class="pin-mark" title="已固定，不会被自动清理">固定</span>' : ''}
         <time>${relativeTime(item.createdAt)}</time>
       </header>
-      ${item.kind === 'image' && item.thumbnail
-        ? `<div class="lib-media"><img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt=""></div>`
+      ${item.kind === 'image' && (item.filePath || item.thumbnail)
+        ? `<div class="lib-media"><img class="shelf-thumb" src="${escapeHtml(previewImageSource(item))}" alt="" loading="lazy" decoding="async"></div>`
         : `<p class="shelf-text">${escapeHtml(compactBody.slice(0, 220) || '（无文字内容）')}</p>`}
       ${derivedCount ? `<div class="derived-note">${derivedCount} 个处理结果</div>` : ''}
       <footer class="shelf-card-actions">
@@ -1106,6 +1106,15 @@ function createLibraryCard(item, derivedCount, sig) {
       </footer>
     </article>`.trim();
   const card = tpl.content.firstElementChild;
+  if (item.kind === 'image' && item.thumbnail) {
+    const thumbImg = card.querySelector('.shelf-thumb');
+    if (thumbImg) {
+      thumbImg.onerror = () => {
+        thumbImg.onerror = null;
+        if (thumbImg.src !== item.thumbnail) thumbImg.src = item.thumbnail;
+      };
+    }
+  }
   const footer = card.querySelector('.shelf-card-actions');
   const primary = footer.querySelector('[data-open]') || footer.querySelector('[data-copy]');
   const controls = [...footer.children].filter((btn) => btn !== primary);
