@@ -81,6 +81,8 @@ const { pathToFileURL, fileURLToPath } = require('node:url');
 const { createPinWindows } = require('./lib/pin-windows');
 const { createToastWindowController } = require('./lib/toast-window');
 const { SuiraStore, makeId } = require('./lib/store');
+const { createAgentRadarService } = require('./lib/agent-radar');
+const { registerAgentRadarIpc } = require('./lib/agent-radar-ipc');
 const { createManagedImages } = require('./lib/managed-images');
 const { serviceEndpoint } = require('./lib/service-endpoint');
 const { OcrService, validatePngBuffer } = require('./lib/ocr');
@@ -231,6 +233,7 @@ let longPickerRevision = 0;
 let longPickerWorker = null;
 
 let store = null;
+let agentRadarService = null;
 let licenseStore = null;
 let pendingLicenseKey = licenseService.extractProtocolKey(process.argv);
 let licenseIpcReady = false;
@@ -727,6 +730,23 @@ function nativeInputBridgeAvailable() {
 
 function hashBuffer(buffer) {
   return crypto.createHash('sha1').update(buffer).digest('hex');
+}
+
+async function addAgentSessionToShelf(session) {
+  if (!store) throw new Error('存储尚未就绪');
+  const text = [session.title, session.statusLabel, session.summary, session.cwd]
+    .filter(Boolean).join('\n');
+  const item = store.addItem({
+    kind: 'text', title: `AI 会话 · ${session.title}`, text,
+    source: { appName: session.providerName || 'SUIRA AI 看板' }
+  });
+  if (!item) throw new Error('无法添加到暂存架');
+  const task = store.listTasks()[0] || store.createTask('AI 会话');
+  store.addItemToTask(task.id, item.id);
+  await store.save();
+  broadcast('content:changed', { itemId: item.id });
+  broadcast('tasks:changed', { taskId: task.id });
+  return item;
 }
 
 function broadcast(channel, payload) {
@@ -2743,6 +2763,8 @@ function createMainWindow() {
     revealMainWindow();
   }, 2500);
   if (revealTimer.unref) revealTimer.unref();
+  mainWindow.on('hide', () => agentRadarService?.setWatching(false));
+  mainWindow.on('closed', () => agentRadarService?.setWatching(false));
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
       mainWindow.__wasMaximized = mainWindow.isMaximized();
@@ -4247,6 +4269,14 @@ const desktopToast = createToastWindowController({
 });
 
 function registerIpc() {
+  registerAgentRadarIpc({
+    handle: (channel, handler) => windowIpc.handle(channel, handler),
+    service: agentRadarService,
+    openPath: target => shell.openPath(target),
+    showItemInFolder: target => shell.showItemInFolder(target),
+    copyText: text => writeClipboardText(text),
+    addToShelf: session => addAgentSessionToShelf(session)
+  });
   const changeLicense = operation => {
     const update = licenseMutation.catch(() => {}).then(async () => {
       const result = await operation(getLicenseStore());
@@ -6770,6 +6800,24 @@ async function initialize() {
     capturesDir,
     makeId
   });
+  agentRadarService = createAgentRadarService({
+    store,
+    getHomeDir: () => os.homedir(),
+    canWatch: () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()),
+    onUpdated: snapshot => {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+        mainWindow.webContents.send('agents:updated', snapshot);
+      }
+    },
+    notifyWaitingFn: item => {
+      if (!Notification?.isSupported?.()) return;
+      const notification = new Notification({
+        title: 'SUIRA · AI 看板', body: `${item.providerName} 正在等你：${item.title}`
+      });
+      notification.on('click', () => showMain('agents'));
+      notification.show();
+    }
+  });
   registerIpc();
   windowIpc.assertCoverage();
   const startHidden = getAutoLaunch().shouldStartHidden(process.argv);
@@ -7073,6 +7121,7 @@ let stopCalendarSubTimer = null;
 let stopLanTransfer = null;
 let stopCalendarReminderTimer = null;
 
+app.on('before-quit', () => agentRadarService?.setWatching(false));
 app.on('before-quit', createQuitCoordinator({
   pendingWindows: () => [...workspaceWindows.values()].filter(win => !win.isDestroyed() && !win.__allowClose),
   requestWindowClose(windows) {
@@ -7108,6 +7157,7 @@ app.on('before-quit', createQuitCoordinator({
 let storeShutdown = null;
 let storeShutdownComplete = false;
 app.on('will-quit', event => {
+  agentRadarService?.dispose();
   clipboardHistory.stop();
   if (store && !storeShutdownComplete) {
     // Window close handlers can enqueue saves after before-quit finished.

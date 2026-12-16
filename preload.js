@@ -271,6 +271,13 @@ contextBridge.exposeInMainWorld('suira', {
     showContextMenu: payload => ipcRenderer.invoke('clipboard-preview:context-menu', payload),
     onShown: (callback) => subscribe('clipboard-preview:shown', callback)
   },
+  agents: {
+    snapshot: options => ipcRenderer.invoke('agents:snapshot', options),
+    watch: active => ipcRenderer.invoke('agents:watch', { active: Boolean(active) }),
+    action: payload => ipcRenderer.invoke('agents:action', payload),
+    updateSettings: patch => ipcRenderer.invoke('agents:settings:update', patch),
+    onUpdated: callback => subscribe('agents:updated', callback)
+  },
   content: {
     list: (options) => ipcRenderer.invoke('content:list', options),
     get: (id) => ipcRenderer.invoke('content:get', id),
