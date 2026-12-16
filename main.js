@@ -115,7 +115,7 @@ const { captureNative, captureWindowsNative, nativeDesktopTiles, normalizeSnapRe
 const nativeCaptureV2 = require('./lib/native-capture-v2');
 const { ForegroundProbe } = require('./lib/foreground-probe');
 const { DEFAULT_BINDINGS, DEFAULT_MOMENTARY_BINDINGS, ShortcutManager, normalizeAccelerator, validateMomentaryAccelerator, momentaryConflict } = require('./lib/shortcuts');
-const { diagnoseShortcutConflicts } = require('./lib/shortcut-conflicts');
+const { DEDICATED_LABELS, diagnoseShortcutConflicts } = require('./lib/shortcut-conflicts');
 const { KeyVault, decryptItem, encryptText, decryptText } = require('./lib/crypto-store');
 const { unionBounds, maxScaleFactor, tileLayout, sanitizeWindowBounds, QUICK_PANEL_SIZE, quickPanelBounds,
   clampQuickPosition, clipboardShelfBounds, computeClipboardPreviewBounds, roundedWindowShape } = require('./lib/display-geometry');
@@ -124,7 +124,7 @@ const {clipboardTarget,currentPasteTarget}=require('./lib/clipboard-session');
 const { keyLayout, TOOLBOX_TOOLS, PANEL_ACTIONS, DEFAULT_KEY_BINDINGS, KEY_ROWS, normalizeKey, implementedPanelActions } = require('./lib/keybindings');
 const { createPanelActions } = require('./lib/panel-actions');
 // 38 键面板的自定义键位绑定：清洗与换位是纯模型，主进程只负责落盘与执行
-const { assignPanelBinding, movePanelBinding, effectiveBinding, quicklinkVariables, resolveQuicklinkUrl } = require('./lib/panel-bindings');
+const { assignPanelBinding, movePanelBinding, effectiveBinding, quicklinkVariables, resolveQuicklinkUrl, parseInternetShortcutUrl, classifyDroppedTarget } = require('./lib/panel-bindings');
 const { buildBindingDialogOptions, resolveExistingDirectory, listBindableFolders } = require('./lib/panel-folder-picker');
 const { PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
 // 第三批：按住型唤起用常驻 PowerShell 助手拿「松开」事件；浮引岛纯模型负责暂存语义
@@ -552,6 +552,7 @@ function panelState() {
   const statusMap = shortcutManager?.status ? shortcutStatus(shortcutManager.status) : {};
   const globalEnabled = globalShortcutsEnabled();
   const seenConflictNames = new Set();
+  const conflictPreview = [];
   for (const key of layout.keys) {
     if (key.state === 'bound' || key.state === 'custom') {
       const derived = panelShortcutName(key.key);
@@ -559,12 +560,30 @@ function panelState() {
       key.shortcutName = name;
       key.accelerator = shortcuts[name] || '';
       key.shortcutStatus = statusMap[name] || null;
-      if (globalEnabled && key.shortcutStatus?.ok === false) seenConflictNames.add(name);
+      if (globalEnabled && key.shortcutStatus?.ok === false && !seenConflictNames.has(name)) {
+        seenConflictNames.add(name);
+        conflictPreview.push({
+          name,
+          key: key.key,
+          scope: 'panel',
+          label: key.label || key.key,
+          accelerator: key.accelerator || `Alt+${key.key}`
+        });
+      }
     }
   }
   if (globalEnabled) {
     for (const [name, entry] of Object.entries(statusMap)) {
-      if (entry?.ok === false && entry.accelerator) seenConflictNames.add(name);
+      if (entry?.ok === false && entry.accelerator && !seenConflictNames.has(name)) {
+        seenConflictNames.add(name);
+        conflictPreview.push({
+          name,
+          key: '',
+          scope: 'global',
+          label: DEDICATED_LABELS[name] || name,
+          accelerator: entry.accelerator
+        });
+      }
     }
   }
   const conflictCount = seenConflictNames.size;
@@ -576,6 +595,7 @@ function panelState() {
     globalEnabled,
     altHoldPeek: store.getSettings().altHoldPeek !== false,
     conflictCount,
+    conflictPreview,
     nextEvent: findNextUpcomingEvent(calendarEvents),
     contextScene: detectContextScene(returnTarget?.appName, returnTarget?.windowTitle),
     recentScenes: listRecentTaskScenes(3)
@@ -5575,6 +5595,44 @@ function registerIpc() {
     }
     return { ok: true, message: outcome.message };
   }));
+  windowIpc.handle('panel:binding:inspect-drop', async (_event, payload) => {
+    const rawPath = typeof payload?.filePath === 'string' ? payload.filePath.trim().slice(0, 4096) : '';
+    const rawText = typeof payload?.text === 'string' ? payload.text.trim().slice(0, 4096) : '';
+    let resolvedTarget = '';
+    let shortcutUrl = '';
+    let isDirectory = false;
+    if (rawPath) {
+      const ext = path.extname(rawPath).toLowerCase();
+      if (ext === '.lnk' && process.platform === 'win32') {
+        try {
+          const link = shell.readShortcutLink(rawPath);
+          if (link?.target) resolvedTarget = String(link.target).trim();
+        } catch { /* fallback to .lnk path */ }
+      } else if (ext === '.url') {
+        try {
+          const text = await fsp.readFile(rawPath, 'utf8');
+          shortcutUrl = parseInternetShortcutUrl(text.slice(0, 4096));
+        } catch { /* ignore unreadable .url */ }
+      }
+      if (!shortcutUrl) {
+        const probePath = resolvedTarget || rawPath;
+        try {
+          const st = await fsp.stat(probePath);
+          isDirectory = st.isDirectory();
+        } catch {
+          if (resolvedTarget) {
+            try { isDirectory = (await fsp.stat(rawPath)).isDirectory(); } catch { return { ok: false, error: '找不到拖入的文件或目录' }; }
+            resolvedTarget = '';
+          } else {
+            return { ok: false, error: '找不到拖入的文件或目录' };
+          }
+        }
+      }
+    }
+    const binding = classifyDroppedTarget({ filePath: rawPath, text: rawText, isDirectory, resolvedTarget, shortcutUrl });
+    if (!binding) return { ok: false, error: '暂不支持绑定拖入的内容（支持应用、文件、文件夹或 http/https 网址）' };
+    return { ok: true, binding };
+  });
   windowIpc.handle('panel:keymap:export', async (event) => {
     if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
     const owner = BrowserWindow.fromWebContents(event.sender) || quickWindow || mainWindow;

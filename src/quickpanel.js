@@ -82,6 +82,7 @@ const state = {
   globalEnabled: false,
   altHoldPeek: true,
   conflictCount: 0,
+  conflictPreview: [],
   peek: false
 };
 
@@ -196,6 +197,29 @@ function renderKeys() {
   loadAppIcons();fitFullscreenKeys();
 }
 
+function urlSiteVisual(key) {
+  const rawTarget = String(key?.customTarget || '').trim();
+  const rawLabel = String(key?.label || '').trim();
+  let host = '';
+  try {
+    if (rawTarget) host = new URL(rawTarget.replace(/\{(selection|clipboard|query)\}/gi, 'x')).hostname.replace(/^www\./i, '');
+  } catch { /* fallback to label */ }
+  const seed = host || rawLabel || 'url';
+  const mainPart = host ? (host.split('.')[0] || host) : rawLabel;
+  let letter = '';
+  if (rawLabel && rawLabel.toLowerCase() !== host.toLowerCase() && !/^https?:\/\//i.test(rawLabel)) {
+    letter = Array.from(rawLabel)[0] || '';
+  } else if (/^[a-z0-9]{1,2}$/i.test(mainPart)) {
+    letter = mainPart.toUpperCase();
+  } else {
+    letter = (Array.from(mainPart)[0] || 'W').toUpperCase();
+  }
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = ((hash * 31) + seed.charCodeAt(i)) >>> 0;
+  const tone = hash % 6;
+  return `<span class="key-url-monogram" data-tone="${tone}" aria-hidden="true"><span class="key-url-letter">${escapeHtml(letter)}</span><span class="key-url-mark"><svg viewBox="0 0 16 16"><path d="M6.4 9.6 9.6 6.4M7.2 4.6l1.3-1.3a2.6 2.6 0 1 1 3.7 3.7l-1.3 1.3M8.8 11.4l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7l1.3-1.3"/></svg></span></span>`;
+}
+
 function keyMarkup(key) {
   const bound = key.state === 'bound';
   const custom = key.state === 'custom';
@@ -205,8 +229,8 @@ function keyMarkup(key) {
   let glyph = '';
   if (bound) glyph = window.SuiraToolArt?.render(key.actionId) || GLYPHS[key.actionId] || `<span class="glyph-text">${escapeHtml(key.label.slice(0, 1))}</span>`;
   else if (custom) {
-    const kind=key.hint==='执行组合动作'?'recipe':key.hint === '打开网页' ? 'url' : key.hint === '打开文件夹' ? 'folder' : key.hint === '打开应用' ? 'app' : 'file';
-    glyph=window.SuiraToolArt?.render(kind) || BINDING_GLYPHS[kind] || '';
+    const kind = key.customType || (key.hint === '执行组合动作' ? 'recipe' : key.hint === '打开网页' ? 'url' : key.hint === '打开文件夹' ? 'folder' : key.hint === '打开应用' ? 'app' : 'file');
+    glyph = kind === 'url' ? urlSiteVisual(key) : (window.SuiraToolArt?.render(kind) || BINDING_GLYPHS[kind] || '');
   }
   // 功能名放在键面下，键面只承载图标与直达键。
   const conflictDot = hasConflict ? '<span class="key-conflict-dot" aria-hidden="true"></span>' : '';
@@ -248,9 +272,22 @@ function renderHotkeyStatusChip() {
   }
   if (state.conflictCount > 0) {
     chip.classList.add('is-conflict');
-    chip.textContent = `${state.conflictCount} 个全局快捷键冲突，点击调整`;
+    const preview = Array.isArray(state.conflictPreview) ? state.conflictPreview : [];
+    const panelConflicts = preview.filter((item) => item.scope === 'panel');
+    const globalConflicts = preview.filter((item) => item.scope !== 'panel');
+    const detailLines = preview.map((item) => {
+      const accel = String(item.accelerator || '').replace(/\+/g, ' + ');
+      const kind = item.scope === 'panel' ? `面板 ${item.key} 键` : '系统热键';
+      return `· [${kind}] ${item.label}${accel ? ` (${accel})` : ''}`;
+    });
+    const scopeHint = panelConflicts.length && globalConflicts.length
+      ? `（面板 ${panelConflicts.length} + 全局 ${globalConflicts.length}）`
+      : '';
+    chip.textContent = `${state.conflictCount} 个全局快捷键冲突${scopeHint}，点击调整`;
     chip.dataset.status = 'conflict';
-    chip.title = '定位冲突键位并更换绑定或检查冲突';
+    chip.title = detailLines.length
+      ? `检测到以下快捷键冲突，点击查看并一键换位：\n${detailLines.join('\n')}`
+      : '定位冲突键位并更换绑定或检查冲突';
     return;
   }
   chip.classList.add('is-ready');
@@ -726,6 +763,124 @@ async function finishKeyDrag(event) {
     setBindingBusy(false);
     $('#key-grid').setAttribute('aria-busy', 'false');
   }
+}
+
+/* ---------- 外部拖放即绑定（文件 / 文件夹 / 快捷方式 / 网页链接） ---------- */
+
+const externalDrop = { depth: 0, targetKey: '' };
+
+function hasExternalDropPayload(dataTransfer) {
+  if (!dataTransfer) return false;
+  const types = Array.from(dataTransfer.types || []);
+  return types.includes('Files') || types.includes('text/uri-list') || types.includes('text/plain');
+}
+
+function clearExternalDrop() {
+  externalDrop.depth = 0;
+  externalDrop.targetKey = '';
+  $('#panel')?.classList.remove('is-external-dragging');
+  $$('.is-ext-drop-over', $('#key-grid')).forEach((el) => el.classList.remove('is-ext-drop-over'));
+  if (!dragState.active) {
+    const status = $('#key-drag-status');
+    if (status) status.hidden = true;
+  }
+}
+
+function updateExternalDropHover(event) {
+  const hovered = event.target?.closest?.('#key-grid .key')
+    || document.elementFromPoint(event.clientX, event.clientY)?.closest('#key-grid .key');
+  const key = keyByChar(hovered?.dataset.key);
+  externalDrop.targetKey = key ? key.key : '';
+  $$('.is-ext-drop-over', $('#key-grid')).forEach((el) => el.classList.remove('is-ext-drop-over'));
+  if (hovered && key) hovered.classList.add('is-ext-drop-over');
+  const status = $('#key-drag-status');
+  if (status) {
+    status.hidden = false;
+    status.textContent = !key
+      ? '拖到任意键帽上松手即可快速绑定'
+      : key.state === 'unbound'
+        ? `松手绑定到 ${key.key} 键，按 ${key.key} 即可直达`
+        : `松手替换 ${key.key} 键当前绑定（${key.label || key.key}）`;
+  }
+}
+
+async function handleExternalKeyDrop(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const targetKey = externalDrop.targetKey
+    || event.target?.closest?.('#key-grid .key')?.dataset.key
+    || '';
+  const dt = event.dataTransfer;
+  const firstFile = dt?.files?.[0] || null;
+  const filePath = firstFile && typeof window.suira.panel?.pathForFile === 'function'
+    ? window.suira.panel.pathForFile(firstFile)
+    : (firstFile?.path || '');
+  const text = dt?.getData('text/uri-list') || dt?.getData('text/plain') || '';
+  clearExternalDrop();
+  if (!targetKey || bindingState.busy || dragState.active) return;
+  if (!filePath && !text.trim()) {
+    toast('未识别到可绑定的文件、文件夹或网址', 'error');
+    return;
+  }
+  setBindingBusy(true);
+  $('#key-grid').setAttribute('aria-busy', 'true');
+  try {
+    const inspected = await window.suira.panel?.inspectDrop?.({ filePath, text });
+    if (!inspected?.ok || !inspected.binding) {
+      toast(inspected?.error || '暂不支持绑定拖入的内容', 'error');
+      return;
+    }
+    const saved = await window.suira.panel.setBinding({ key: targetKey, binding: inspected.binding });
+    if (!saved?.ok) {
+      toast(saved?.error || '键位绑定保存失败', 'error');
+      return;
+    }
+    await loadState();
+    $$('.key', $('#key-grid')).find((button) => button.dataset.key === targetKey)?.focus({ preventScroll: true });
+    toast(saved.message || `${targetKey} 键已绑定「${inspected.binding.name}」`);
+  } catch (error) {
+    toast(error?.message || '拖放绑定失败', 'error');
+  } finally {
+    setBindingBusy(false);
+    $('#key-grid').setAttribute('aria-busy', 'false');
+  }
+}
+
+function setupExternalKeyDrop() {
+  const preventNav = (event) => {
+    if (!hasExternalDropPayload(event.dataTransfer)) return;
+    event.preventDefault();
+  };
+  window.addEventListener('dragover', preventNav);
+  window.addEventListener('drop', (event) => {
+    if (hasExternalDropPayload(event.dataTransfer)) event.preventDefault();
+    clearExternalDrop();
+  });
+  const grid = $('#key-grid');
+  if (!grid) return;
+  grid.addEventListener('dragenter', (event) => {
+    if (dragState.active || bindingState.busy || state.mode !== 'actions' || !hasExternalDropPayload(event.dataTransfer)) return;
+    event.preventDefault();
+    externalDrop.depth += 1;
+    $('#panel')?.classList.add('is-external-dragging');
+    updateExternalDropHover(event);
+  });
+  grid.addEventListener('dragover', (event) => {
+    if (dragState.active || bindingState.busy || state.mode !== 'actions' || !hasExternalDropPayload(event.dataTransfer)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    $('#panel')?.classList.add('is-external-dragging');
+    updateExternalDropHover(event);
+  });
+  grid.addEventListener('dragleave', (event) => {
+    if (!externalDrop.depth) return;
+    externalDrop.depth = Math.max(0, externalDrop.depth - 1);
+    if (externalDrop.depth === 0 && !grid.contains(event.relatedTarget)) clearExternalDrop();
+  });
+  grid.addEventListener('drop', (event) => {
+    if (dragState.active || state.mode !== 'actions' || !hasExternalDropPayload(event.dataTransfer)) return;
+    handleExternalKeyDrop(event);
+  });
 }
 
 /* ---------- 应用面板 ---------- */
@@ -1378,6 +1533,7 @@ async function loadState() {
     state.globalEnabled = snapshot?.globalEnabled === true;
     state.altHoldPeek = snapshot?.altHoldPeek !== false;
     state.conflictCount = Number(snapshot?.conflictCount || 0);
+    state.conflictPreview = Array.isArray(snapshot?.conflictPreview) ? snapshot.conflictPreview : [];
     state.nextEvent = snapshot?.nextEvent || null;
     state.contextScene = snapshot?.contextScene || null;
   } catch (error) {
@@ -1652,22 +1808,57 @@ function installEvents() {
     if (restoreFocus) $('#hotkey-status-chip')?.focus();
   }
 
+  let currentAutoMovePlan = [];
+
   function renderConflictList(payload) {
     const list = $('#conflict-list');
     const note = $('#conflict-note');
+    const moveAllBtn = $('#conflict-move-all');
     if (!list) return;
     const conflicts = Array.isArray(payload?.conflicts) ? payload.conflicts : [];
     const fallbackApps = Array.isArray(payload?.runningHotkeyApps) ? payload.runningHotkeyApps : [];
+    const autoPlan = Array.isArray(payload?.autoMovePlan)
+      ? payload.autoMovePlan
+      : (() => {
+        const used = new Set();
+        const plan = [];
+        for (const item of conflicts) {
+          if (!item.key || !Array.isArray(item.suggestedKeys)) continue;
+          const freeKey = item.suggestedKeys.find((k) => !used.has(k));
+          if (!freeKey) continue;
+          used.add(freeKey);
+          plan.push({ fromKey: item.key, toKey: freeKey, label: item.label });
+        }
+        return plan;
+      })();
+    currentAutoMovePlan = autoPlan;
+    if (moveAllBtn) {
+      moveAllBtn.hidden = autoPlan.length < 1;
+      moveAllBtn.textContent = autoPlan.length > 1
+        ? `一键换位全部面板键 (${autoPlan.length})`
+        : autoPlan.length === 1
+          ? `一键将 ${autoPlan[0].fromKey} 换到 Alt+${autoPlan[0].toKey}`
+          : '一键全部换位';
+    }
     if (!conflicts.length) {
       list.innerHTML = '<div class="conflict-empty">当前没有检测到全局快捷键冲突，所有快捷键均已正常生效。</div>';
       if (note) note.textContent = '快捷键已全部就绪。';
       return;
     }
+    const panelCnt = conflicts.filter((item) => item.scope === 'panel' || Boolean(item.key)).length;
+    const globalCnt = conflicts.length - panelCnt;
     if (note) {
-      note.textContent = 'Windows 不直接暴露占键进程名；随序已结合本机正在运行的软件，自动定位最可能冲突的程序，你可以一键移至空闲键位或去对应软件中调整。';
+      const breakdown = globalCnt > 0
+        ? `当前共 ${conflicts.length} 项冲突（面板键 ${panelCnt} 项、独立系统热键 ${globalCnt} 项；未标在键帽上的属于独立系统热键）。`
+        : `当前共 ${conflicts.length} 项面板键冲突。`;
+      note.textContent = `${breakdown}随序已结合本机正在运行的软件定位疑似占键程序，可直接挑选空闲键一键换位。`;
     }
     list.innerHTML = conflicts.map((item) => {
       const accelText = String(item.accelerator || '').replace(/\+/g, ' + ');
+      const isPanelScope = item.scope === 'panel' || Boolean(item.key);
+      const scopeTag = isPanelScope
+        ? '<span class="conflict-scope-badge is-panel">面板键位</span>'
+        : '<span class="conflict-scope-badge is-global">独立热键</span>';
       let sourceHtml = '';
       if (item.internalConflictWith) {
         sourceHtml = `<div class="conflict-source"><span>冲突原因：与随序内部快捷键「<b>${escapeHtml(item.internalConflictWith.label)}</b>」重复</span></div>`;
@@ -1683,18 +1874,21 @@ function installEvents() {
           : `<span>${escapeHtml(item.reason || '已被其他程序或系统占用')}</span>`;
         sourceHtml = `<div class="conflict-source">${appHint}</div>`;
       }
-      const nextFree = Array.isArray(item.suggestedKeys) && item.suggestedKeys.length ? item.suggestedKeys[0] : '';
+      const choices = Array.isArray(item.suggestedKeys) ? item.suggestedKeys.slice(0, 4) : [];
       const actions = [];
-      if (item.key && nextFree) {
-        actions.push(`<button type="button" class="conflict-btn is-primary" data-conflict-move="${escapeHtml(item.key)}" data-conflict-to="${escapeHtml(nextFree)}">一键换到 Alt+${escapeHtml(nextFree)}</button>`);
+      if (item.key && choices.length) {
+        actions.push(`<button type="button" class="conflict-btn is-primary" data-conflict-move="${escapeHtml(item.key)}" data-conflict-to="${escapeHtml(choices[0])}">一键换到 Alt+${escapeHtml(choices[0])}</button>`);
+        for (const altKey of choices.slice(1)) {
+          actions.push(`<button type="button" class="conflict-btn is-alt-choice" data-conflict-move="${escapeHtml(item.key)}" data-conflict-to="${escapeHtml(altKey)}">Alt+${escapeHtml(altKey)}</button>`);
+        }
       }
       if (item.key) {
         actions.push(`<button type="button" class="conflict-btn" data-conflict-edit="${escapeHtml(item.key)}">手动改绑此键</button>`);
       }
       actions.push(`<button type="button" class="conflict-btn" data-conflict-settings="1">去设置改组合键</button>`);
-      return `<div class="conflict-item" role="listitem">
+      return `<div class="conflict-item" role="listitem" data-scope="${isPanelScope ? 'panel' : 'global'}">
         <div class="conflict-item-top">
-          <span class="conflict-item-title">${item.key ? `<kbd class="conflict-key-pill">${escapeHtml(item.key)}</kbd>` : ''}<span>${escapeHtml(item.label || item.name)}</span></span>
+          <span class="conflict-item-title">${item.key ? `<kbd class="conflict-key-pill">${escapeHtml(item.key)}</kbd>` : ''}${scopeTag}<span>${escapeHtml(item.label || item.name)}</span></span>
           <span class="conflict-accel">${escapeHtml(accelText)}</span>
         </div>
         ${sourceHtml}
@@ -1782,6 +1976,31 @@ function installEvents() {
   }
 
   listen($('#conflict-close'), 'click', () => closeConflictDialog(true));
+  listen($('#conflict-move-all'), 'click', async () => {
+    const btn = $('#conflict-move-all');
+    if (!currentAutoMovePlan.length) return;
+    if (btn) btn.disabled = true;
+    try {
+      let moved = 0;
+      for (const step of currentAutoMovePlan) {
+        const res = await window.suira.panel.moveBinding({ fromKey: step.fromKey, toKey: step.toKey });
+        if (res?.ok) moved += 1;
+      }
+      await loadState();
+      const diag = await window.suira.panel?.conflicts?.();
+      renderConflictList(diag);
+      if (!diag?.conflicts?.length) {
+        toast(`已一键换位 ${moved} 个键位，冲突全部解除`);
+        closeConflictDialog(false);
+      } else {
+        toast(`已换位 ${moved} 个面板键，剩余 ${diag.conflicts.length} 个独立热键可在设置中调整`);
+      }
+    } catch (error) {
+      toast(error?.message || '批量换位失败', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
   listen($('#conflict-settings'), 'click', async () => {
     closeConflictDialog(false);
     await window.suira.quick.showMain('settings:shortcuts');
@@ -1923,7 +2142,8 @@ function installEvents() {
   listen(document, 'pointerup', finishKeyDrag);
   document.addEventListener('pointercancel', cancelKeyDrag);
   document.addEventListener('lostpointercapture', () => { if (dragState.source) cancelKeyDrag(); });
-  window.addEventListener('blur', () => { stopPanelDrag(true); cancelKeyDrag(); if (!bindingState.busy) closeBindingEditor(false); });
+  setupExternalKeyDrop();
+  window.addEventListener('blur', () => { stopPanelDrag(true); cancelKeyDrag(); clearExternalDrop(); if (!bindingState.busy) closeBindingEditor(false); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopPanelDrag(true); cancelKeyDrag(); closeBindingEditor(false); } });
   window.addEventListener('resize', () => { cancelKeyDrag(); positionBindingEditor(); });
   $('#panel-body').addEventListener('scroll', positionBindingEditor, true);

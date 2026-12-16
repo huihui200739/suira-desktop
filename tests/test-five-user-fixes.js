@@ -349,6 +349,85 @@ async function run() {
     assert.ok(barJs.includes('playGatherCheckedCards(') && barCss.includes('suira-card-gather'), '剪贴板多图发送需具备堆叠聚合与按钮内嵌打包进度动效');
   });
 
+  // 9. QuickPanel custom keycap polish, external drag-and-drop binding, and conflict auto-move plan
+  await test('随手面板自定义键下标常显、站点徽章、外部拖放即绑定与冲突批量换位方案均已生效', async () => {
+    const { keyLayout } = require('../lib/keybindings');
+    const { parseInternetShortcutUrl, classifyDroppedTarget } = require('../lib/panel-bindings');
+    const { diagnoseShortcutConflicts } = require('../lib/shortcut-conflicts');
+
+    const layout = keyLayout(() => true, {
+      '1': { type: 'url', target: 'https://www.douyin.com/', name: 'douyin.com' },
+      '2': { type: 'app', target: 'C:\\WeChat\\WeChat.exe', name: '微信' }
+    });
+    const k1 = layout.keys.find((k) => k.key === '1');
+    const k2 = layout.keys.find((k) => k.key === '2');
+    assert.equal(k1.state, 'custom');
+    assert.equal(k1.customType, 'url');
+    assert.equal(k1.customTarget, 'https://www.douyin.com/');
+    assert.equal(k2.customType, 'app');
+    assert.equal(k2.appPath, 'C:\\WeChat\\WeChat.exe');
+
+    assert.equal(parseInternetShortcutUrl('[InternetShortcut]\r\nURL=https://x.com/home\r\n'), 'https://x.com/home');
+    assert.equal(parseInternetShortcutUrl('URL=javascript:alert(1)'), '');
+
+    const droppedFolder = classifyDroppedTarget({ filePath: 'D:\\Projects\\Suira', isDirectory: true });
+    assert.deepEqual(droppedFolder, { type: 'folder', target: 'D:\\Projects\\Suira', name: 'Suira' });
+    const droppedShortcutApp = classifyDroppedTarget({
+      filePath: 'C:\\Users\\demo\\Desktop\\微信.lnk',
+      resolvedTarget: 'C:\\Program Files\\Tencent\\WeChat\\WeChat.exe',
+      isDirectory: false
+    });
+    assert.deepEqual(droppedShortcutApp, { type: 'app', target: 'C:\\Program Files\\Tencent\\WeChat\\WeChat.exe', name: '微信' });
+    const droppedUrl = classifyDroppedTarget({ text: '# comment\nhttps://github.com/openai' });
+    assert.deepEqual(droppedUrl, { type: 'url', target: 'https://github.com/openai', name: 'github.com' });
+    const droppedFile = classifyDroppedTarget({ filePath: 'D:\\Docs\\plan.pdf', isDirectory: false });
+    assert.deepEqual(droppedFile, { type: 'file', target: 'D:\\Docs\\plan.pdf', name: 'plan.pdf' });
+
+    const diag = await diagnoseShortcutConflicts({
+      panelKeys: [
+        { key: 'G', state: 'bound', label: '长截图', shortcutName: 'longCapture' },
+        { key: 'Z', state: 'bound', label: '截图', shortcutName: 'capture' },
+        { key: '7', state: 'unbound', label: '' },
+        { key: '8', state: 'unbound', label: '' }
+      ],
+      shortcutBindings: { longCapture: 'Alt+G', capture: 'Alt+Z', clipboardBar: 'Alt+Shift+V' },
+      shortcutStatus: {
+        longCapture: { ok: false, accelerator: 'Alt+G', error: '占用' },
+        capture: { ok: false, accelerator: 'Alt+Z', error: '占用' },
+        clipboardBar: { ok: false, accelerator: 'Alt+Shift+V', error: '占用' }
+      },
+      globalEnabled: true,
+      listProcesses: async () => new Set()
+    });
+    assert.equal(diag.conflicts.find((c) => c.name === 'longCapture').scope, 'panel');
+    assert.equal(diag.conflicts.find((c) => c.name === 'clipboardBar').scope, 'global');
+    assert.equal(diag.autoMovePlan.length, 2);
+    assert.notEqual(diag.autoMovePlan[0].toKey, diag.autoMovePlan[1].toKey);
+
+    const keycapCss = read('src/keycap-material.css');
+    const qpCss = read('src/quickpanel.css');
+    const qpHtml = read('src/quickpanel.html');
+    const qpJs = read('src/quickpanel.js');
+    const preload = read('preload.js');
+    const winIpc = read('lib/window-ipc.js');
+    const mainJs = read('main.js');
+
+    assert.ok(keycapCss.includes('.key:is(.is-bound,.is-custom) .key-badge'), '自定义键位 .is-custom 必须常显右下角键位下标');
+    assert.ok(keycapCss.includes('.is-external-dragging') && keycapCss.includes('.is-ext-drop-over'), '外部拖放必须具备键帽高亮反馈');
+    assert.ok(qpCss.includes('.key-url-monogram') && qpCss.includes('border-radius: 22%'), '网页徽章与外部应用圆角样式必须存在');
+    assert.ok(qpHtml.includes('id="conflict-move-all"') && qpJs.includes('urlSiteVisual(') && qpJs.includes('setupExternalKeyDrop('), '面板需接入站点徽章、批量换位与外部拖放绑定');
+    assert.ok(preload.includes('panel:binding:inspect-drop') && winIpc.includes('panel:binding:inspect-drop') && mainJs.includes("windowIpc.handle('panel:binding:inspect-drop'"), '外部拖放解析 IPC 必须贯通主进程与白名单');
+    assert.ok(mainJs.includes('conflictPreview'), 'panelState 须返回 conflictPreview 以便底栏展示完整冲突摘要');
+  });
+
+  // 10. Task detail reading stream visual polish (tokens & layer compliant)
+  await test('主工作台任务详情流语义标签、按钮触感与行聚焦交互均已打磨到位', () => {
+    const shelfCss = read('src/shelf.css');
+    assert.ok(shelfCss.includes('#page-shelf .entry-kind.text') && shelfCss.includes('var(--kind-blue-bg)'), '任务详情流文字类型标签须使用语义淡彩令牌');
+    assert.ok(shelfCss.includes('#page-shelf .entry-kind.image') && shelfCss.includes('#page-shelf .entry-kind.link') && shelfCss.includes('#page-shelf .entry-kind.files'), '任务详情流四类内容标签须全部覆盖');
+    assert.ok(shelfCss.includes('#page-shelf .shelf-row:hover') && shelfCss.includes('#page-shelf .entry-thumb-btn:hover img'), '任务详情行悬停聚焦与缩略图微缩放须生效');
+  });
+
   console.log(`\nPASS test-five-user-fixes (${passed} tests)`);
 }
 

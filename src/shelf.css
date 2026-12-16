@@ -902,22 +902,24 @@
 }
 
 #page-shelf .d-back {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   border: 1px solid var(--tier-paper-border, var(--line));
   background: var(--tier-paper-elevated, var(--wb-surface));
+  box-shadow: var(--tier-paper-control-shadow);
   color: var(--ink-soft);
   display: grid;
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
 
 #page-shelf .d-back:hover {
   color: var(--ink);
   border-color: var(--tier-paper-border-strong, var(--line-strong));
+  background: var(--tier-paper-sunk, var(--wb-sunk));
 }
 
 #page-shelf .d-back svg {
@@ -1005,12 +1007,13 @@
 }
 
 #page-shelf .d-quiet {
-  min-height: 28px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 7px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
   border: 1px solid var(--tier-paper-border, var(--line));
   background: var(--tier-paper-elevated, var(--wb-surface));
+  box-shadow: var(--tier-paper-control-shadow);
   color: var(--ink-soft);
   font-size: 12px;
   font-weight: 500;
@@ -1018,18 +1021,20 @@
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
 
 #page-shelf .d-quiet:hover {
   color: var(--ink);
   border-color: var(--tier-paper-border-strong, var(--line-strong));
+  background: var(--tier-paper-sunk, var(--wb-sunk));
 }
 
 #page-shelf .d-hero-btn {
-  min-height: 28px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 7px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 580;
   display: inline-flex;
@@ -1050,11 +1055,12 @@
 /* 可折叠桌面现场微缩屏 + 物理拉链封口动效 */
 #page-shelf .scene-deck {
   position: relative;
-  border-radius: 12px;
+  border-radius: 13px;
   border: 1px solid var(--tier-paper-border, var(--line));
   background: var(--tier-paper-canvas, var(--wb-canvas));
+  box-shadow: var(--tier-paper-card-shadow);
   overflow: hidden;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
   transition: border-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
 }
 
@@ -1286,21 +1292,23 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 9px;
-  border-radius: 7px;
+  padding: 5px 10px;
+  border-radius: 8px;
   background: var(--tier-paper-elevated, var(--wb-surface));
   border: 1px solid var(--tier-paper-border, var(--line));
+  box-shadow: var(--tier-paper-control-shadow);
   color: var(--ink-soft);
   font-size: var(--text-1);
   cursor: pointer;
   max-width: 100%;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
 #page-shelf .scene-chip:hover,
 #page-shelf .scene-chip:focus-visible {
   color: var(--ink);
   border-color: var(--jewel-signal-live);
+  transform: translateY(-1px);
 }
 
 #page-shelf .scene-chip b {
@@ -1336,22 +1344,22 @@
 }
 
 #page-shelf .stream-tools .compact-search {
-  width: 168px;
-  height: 27px;
+  width: 178px;
+  height: 30px;
 }
 
 #page-shelf .stream-sort {
-  height: 27px;
-  padding: 0 8px;
+  height: 30px;
+  padding: 0 9px;
   font-size: var(--text-1);
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--ink-soft);
 }
 
 #page-shelf .stream-select-btn {
-  height: 27px;
-  min-height: 27px;
-  padding: 0 9px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
   font-size: var(--text-1);
 }
 
@@ -1374,13 +1382,20 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 15px 4px;
+  padding: 15px 10px;
+  margin-inline: -6px;
   border: 0;
-  border-radius: 0;
+  border-radius: 10px;
   border-bottom: 1px solid var(--tier-paper-border, var(--line));
   content-visibility: auto;
   contain-intrinsic-size: auto 108px;
   contain: layout style;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+#page-shelf .shelf-row:hover,
+#page-shelf .shelf-row:focus-within {
+  background: color-mix(in srgb, var(--tier-paper-sunk, var(--wb-sunk)) 54%, transparent);
 }
 
 #page-shelf .reading-stream.is-virtualized .shelf-row {
@@ -1393,9 +1408,7 @@
 
 #page-shelf .shelf-row.is-selected {
   background: var(--tier-paper-sunk, var(--wb-sunk));
-  border-radius: 8px;
-  padding-left: 10px;
-  padding-right: 10px;
+  border-radius: 10px;
 }
 
 #page-shelf .shelf-row-check {
@@ -1426,13 +1439,45 @@
 }
 
 #page-shelf .entry-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 0.68rem;
   font-weight: 600;
   color: var(--ink-muted);
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill, 999px);
   background: var(--tier-paper-sunk, var(--wb-sunk));
   flex-shrink: 0;
+}
+
+#page-shelf .entry-kind::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+#page-shelf .entry-kind.text {
+  background: var(--kind-blue-bg);
+  color: var(--kind-blue);
+}
+
+#page-shelf .entry-kind.image {
+  background: var(--kind-violet-bg);
+  color: var(--kind-violet);
+}
+
+#page-shelf .entry-kind.link {
+  background: var(--kind-jade-bg);
+  color: var(--kind-jade);
+}
+
+#page-shelf .entry-kind.files {
+  background: var(--kind-amber-bg);
+  color: var(--kind-amber);
 }
 
 #page-shelf .entry-meta b {
@@ -1508,6 +1553,11 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 220ms var(--ease-out);
+}
+
+#page-shelf .entry-thumb-btn:hover img {
+  transform: scale(1.035);
 }
 
 #page-shelf .entry-thumb-badge {
@@ -1739,10 +1789,10 @@
 }
 
 #page-shelf .detail-foot-btns .d-quiet {
-  height: 25px;
-  min-height: 25px;
+  height: 28px;
+  min-height: 28px;
   font-size: var(--text-1);
-  padding: 0 9px;
+  padding: 0 10px;
 }
 
 #page-shelf .shelf-batch-bar {

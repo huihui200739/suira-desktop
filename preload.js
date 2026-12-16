@@ -182,6 +182,8 @@ contextBridge.exposeInMainWorld('suira', {
     setBinding: (payload) => ipcRenderer.invoke('panel:binding:set', payload),
     moveBinding: (payload) => ipcRenderer.invoke('panel:binding:move', payload),
     pickPath: (options) => ipcRenderer.invoke('panel:binding:pick', options),
+    inspectDrop: (payload) => ipcRenderer.invoke('panel:binding:inspect-drop', payload),
+    pathForFile: (file) => pathForFile(file),
     listFolders: (options) => ipcRenderer.invoke('panel:folders:list', options),
     resolveFolder: (target) => ipcRenderer.invoke('panel:folders:resolve', target),
     exportKeymap: () => ipcRenderer.invoke('panel:keymap:export'),
