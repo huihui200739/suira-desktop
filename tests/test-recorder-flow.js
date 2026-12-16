@@ -1,0 +1,520 @@
+﻿'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { EventEmitter } = require('node:events');
+const { registerRecorderIpc } = require('../lib/recorder-ipc');
+
+const root = path.resolve(__dirname, '..');
+const handlers = new Map();
+const windows = [];
+const excludeCalls = [];
+const displays = [
+  { id: 1, bounds: { x: 0, y: 0, width: 1600, height: 900 }, workArea: { x: 0, y: 28, width: 1600, height: 872 } },
+  { id: 2, bounds: { x: 1600, y: 0, width: 1280, height: 800 }, workArea: { x: 1600, y: 32, width: 1280, height: 768 } }
+];
+
+class FakeWindow extends EventEmitter {
+  constructor(options) {
+    super();
+    this.options = options;
+    this.webContents = {};
+    this.bounds = { x: options.x, y: options.y, width: options.width, height: options.height };
+    this.destroyed = false;
+    this.alwaysOnTop = false;
+  }
+  isDestroyed() { return this.destroyed; }
+  setMenuBarVisibility() {}
+  setContentProtection(value) { this.contentProtection = value; }
+  setMinimumSize(width, height) { this.minimumSize = { width, height }; }
+  setAlwaysOnTop(value, level) { this.alwaysOnTop = value; this.alwaysOnTopLevel = level; }
+  setBounds(bounds) { this.bounds = bounds; this.emit('resize'); }
+  getBounds() { return this.bounds; }
+  getMediaSourceId() { return 'window:999:0'; }
+  async loadFile() {}
+  show() { this.emit('show'); }
+  focus() {}
+  destroy() { this.destroyed = true; this.emit('closed'); }
+}
+
+async function main() {
+  const controller = registerRecorderIpc({
+    windowIpc: {
+      create(_role, options) { const win = new FakeWindow(options); windows.push(win); return win; },
+      handle(channel, fn) { handlers.set(channel, fn); }
+    },
+    desktopCapturer: {
+      async getSources() {
+        return [
+          { id: 'screen:2:0', display_id: '2', name: 'Secondary Display' },
+          { id: 'window:999:0', name: '随序 · 轻量美化录屏' },
+          { id: 'screen:1:0', display_id: '1', name: 'Primary Display' },
+          { id: 'window:200:0', name: 'Editor' }
+        ];
+      }
+    },
+    dialog: {}, shell: {}, app: { getPath: () => root },
+    screen: {
+      getPrimaryDisplay: () => displays[0],
+      getAllDisplays: () => displays,
+      getDisplayMatching(bounds) {
+        return bounds.x >= 1600 ? displays[1] : displays[0];
+      }
+    },
+    panelNative: { setExcludeFromCapture(win, exclude) { excludeCalls.push({ win, exclude }); return true; } },
+    getMainWindow: () => null,
+    addIslandPaths: async () => {},
+    resolveHudHost: async () => null,
+    srcDir: path.join(root, 'src')
+  });
+
+  const opened = await handlers.get('recorder:open')({ sender: {} });
+  assert.equal(opened.ok, true);
+  const win = windows[0];
+  assert.equal(win.options.width, 600, 'setup opens compact instead of the previous large preview window');
+  assert.equal(win.options.height, 300);
+  assert.equal(win.options.skipTaskbar, true);
+  assert.ok(excludeCalls.some(call => call.win === win && call.exclude));
+
+  const sourceResult = await handlers.get('recorder:sources')();
+  assert.deepEqual(sourceResult.sources.map(source => source.id), ['screen:2:0', 'screen:1:0', 'window:200:0']);
+  assert.equal(sourceResult.sources.find(source => source.id === 'screen:1:0').primary, true);
+  assert.equal(sourceResult.sources.find(source => source.id === 'screen:2:0').primary, false);
+
+  const event = { sender: win.webContents };
+  const invalid = handlers.get('recorder:set-mode');
+  const beforeInvalid = win.bounds;
+  assert.equal((await invalid(event, { mode: 'maximized' })).ok, false, 'mode is a strict enum');
+  assert.deepEqual(win.bounds, beforeInvalid, 'invalid modes cannot resize the window');
+  assert.equal((await invalid({ sender: {} }, { mode: 'recording' })).ok, false, 'only the recorder window can control its modes');
+
+  const flow = [
+    ['setup', null],
+    ['recording', { x: 1900, y: 160, width: 680, height: 500 }],
+    ['review', { x: 1900, y: 160, width: 680, height: 500 }],
+    ['setup', { x: 1900, y: 160, width: 680, height: 500 }]
+  ];
+  for (const [mode, sourceBounds] of flow) {
+    const result = await invalid(event, { mode, sourceBounds });
+    assert.equal(result.ok, true, `${mode} state should apply`);
+    assert.equal(result.mode, mode);
+    assert.equal(win.alwaysOnTop, mode === 'recording', 'only the recording pill is always-on-top');
+    const area = mode === 'setup' && !sourceBounds ? displays[0].workArea : displays[1].workArea;
+    assert.ok(result.bounds.x >= area.x && result.bounds.y >= area.y, `${mode} stays within workArea origin`);
+    assert.ok(result.bounds.x + result.bounds.width <= area.x + area.width, `${mode} stays within workArea right edge`);
+    assert.ok(result.bounds.y + result.bounds.height <= area.y + area.height, `${mode} stays within workArea bottom edge`);
+    assert.ok(excludeCalls.some(call => call.win === win && call.exclude), 'capture exclusion is re-applied after each transition');
+  }
+  assert.equal(win.alwaysOnTop, false, 'discard returns the window to normal stacking');
+
+  const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
+  const roleIpc = fs.readFileSync(path.join(root, 'lib', 'window-ipc.js'), 'utf8');
+  const renderer = fs.readFileSync(path.join(root, 'src', 'recorder.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'src', 'recorder.html'), 'utf8');
+  const styles = fs.readFileSync(path.join(root, 'src', 'recorder.css'), 'utf8');
+  assert.match(preload, /setMode:.*recorder:set-mode/);
+  assert.match(roleIpc, /recorder: '.*recorder:set-mode/);
+  assert.ok(html.includes('id="rec-recording-controls"') && html.includes('id="rec-pause"') && html.includes('id="rec-cancel"'));
+  assert.ok(html.includes('id="rec-canvas" width="960" height="540" hidden'), 'compositor canvas is hidden outside review');
+  assert.ok(renderer.includes('function toggleRecordingPause') && renderer.includes('recorder.pause()') && renderer.includes('recorder.resume()'));
+  assert.ok(renderer.includes('if (recordingPaused) return'), 'GIF frame sampling pauses along with the elapsed timer');
+  assert.ok(renderer.includes("void setRecorderMode('recording')") && renderer.includes("void setRecorderMode('review')") && renderer.includes("void setRecorderMode('setup')"));
+  assert.ok(renderer.includes("$('rec-discard')?.addEventListener('click'") && renderer.includes('clearReviewState()'));
+  assert.ok(styles.includes('.rec-shell[data-stage="recording"]') && styles.includes('-webkit-app-region: no-drag'));
+
+  await verifyRecorderRendererInteractions(renderer);
+
+  controller.cleanup();
+  win.destroy();
+  console.log('PASS recorder flow: compact setup → recording pill → pause/resume/cancel/zero-frame GIF/stop-race → review → discard/setup, bounded IPC and capture exclusion');
+}
+
+function createMockElement(id, initial = {}) {
+  const listeners = new Map();
+  const attrs = new Map();
+  const el = {
+    id,
+    hidden: false,
+    disabled: false,
+    checked: false,
+    value: '',
+    textContent: '',
+    innerHTML: '',
+    style: {},
+    dataset: {},
+    options: [],
+    width: 960,
+    height: 540,
+    videoWidth: 1280,
+    videoHeight: 720,
+    muted: true,
+    readyState: 4,
+    currentTime: 0,
+    ended: false,
+    onclick: null,
+    ...initial,
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    click() {
+      if (this.disabled) return;
+      if (typeof this.onclick === 'function') this.onclick();
+      for (const fn of [...(listeners.get('click') || [])]) fn({ target: this, currentTarget: this });
+    },
+    setAttribute(name, value) { attrs.set(name, String(value)); },
+    getAttribute(name) { return attrs.get(name) ?? null; },
+    removeAttribute(name) { attrs.delete(name); },
+    appendChild(child) {
+      if (this.options) this.options.push(child);
+      return child;
+    },
+    replaceChildren(...children) {
+      this.options = children;
+      if (children.length && !this.value) this.value = children[0].value;
+    },
+    play: async () => {},
+    pause: () => {},
+    load: () => {},
+    getContext: () => ({
+      save() {}, restore() {}, clearRect() {}, fillRect() {}, drawImage() {},
+      beginPath() {}, arc() {}, arcTo() {}, fill() {}, stroke() {}, clip() {}, moveTo() {},
+      lineTo() {}, quadraticCurveTo() {}, closePath() {},
+      createLinearGradient: () => ({ addColorStop() {} }),
+      getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(Math.max(4, w * h * 4)) })
+    }),
+    captureStream: () => ({
+      getTracks: () => [{ readyState: 'live', stop() {} }]
+    })
+  };
+  return el;
+}
+
+async function verifyRecorderRendererInteractions(rendererSource) {
+  const modeCalls = [];
+  const recorderInstances = [];
+  let throwOnNextStop = false;
+
+  const elements = new Map([
+    ['rec-shell', createMockElement('rec-shell', { dataset: { stage: 'setup', recording: 'false' } })],
+    ['rec-stage', createMockElement('rec-stage', { hidden: true })],
+    ['rec-stage-badge', createMockElement('rec-stage-badge')],
+    ['rec-canvas', createMockElement('rec-canvas', { hidden: true })],
+    ['rec-review-video', createMockElement('rec-review-video', { hidden: true })],
+    ['rec-source', createMockElement('rec-source', { value: 'screen:1:0' })],
+    ['rec-format', createMockElement('rec-format', { value: 'webm' })],
+    ['rec-beautify', createMockElement('rec-beautify', { checked: false })],
+    ['rec-bg-preset', createMockElement('rec-bg-preset', { value: 'mist' })],
+    ['rec-cursor-zoom', createMockElement('rec-cursor-zoom', { checked: false })],
+    ['rec-zoom-level', createMockElement('rec-zoom-level', { value: '1.6' })],
+    ['rec-key-hud', createMockElement('rec-key-hud', { checked: false })],
+    ['rec-cursor-ripple', createMockElement('rec-cursor-ripple', { checked: false })],
+    ['rec-live-controls', createMockElement('rec-live-controls', { hidden: false })],
+    ['rec-recording-controls', createMockElement('rec-recording-controls', { hidden: true })],
+    ['rec-studio-review', createMockElement('rec-studio-review', { hidden: true })],
+    ['rec-start', createMockElement('rec-start', { disabled: false })],
+    ['rec-stop', createMockElement('rec-stop', { disabled: true })],
+    ['rec-pause', createMockElement('rec-pause', { disabled: false, textContent: '暂停' })],
+    ['rec-cancel', createMockElement('rec-cancel', { disabled: false })],
+    ['rec-pill-label', createMockElement('rec-pill-label', { textContent: '正在录制' })],
+    ['rec-pill-timer', createMockElement('rec-pill-timer', { textContent: '00:00' })],
+    ['rec-timer', createMockElement('rec-timer', { textContent: '00:00' })],
+    ['rec-status', createMockElement('rec-status')],
+    ['rec-refresh', createMockElement('rec-refresh')],
+    ['rec-review-format', createMockElement('rec-review-format', { value: 'webm' })],
+    ['rec-review-bg', createMockElement('rec-review-bg', { value: 'none' })],
+    ['rec-review-radius', createMockElement('rec-review-radius', { value: '16' })],
+    ['rec-radius-val', createMockElement('rec-radius-val')],
+    ['rec-trim-start', createMockElement('rec-trim-start', { value: '0' })],
+    ['rec-trim-end', createMockElement('rec-trim-end', { value: '1' })],
+    ['rec-trim-span', createMockElement('rec-trim-span')],
+    ['rec-trim-readout', createMockElement('rec-trim-readout')],
+    ['rec-play-toggle', createMockElement('rec-play-toggle')],
+    ['rec-discard', createMockElement('rec-discard')],
+    ['rec-export', createMockElement('rec-export')],
+    ['rec-win-min', createMockElement('rec-win-min')],
+    ['rec-win-close', createMockElement('rec-win-close')]
+  ]);
+
+  const timers = new Set();
+  const pendingTimeouts = new Map();
+  let nextTimeoutId = 1;
+  const clearAllTimers = () => {
+    for (const id of timers) clearInterval(id);
+    timers.clear();
+    for (const entry of pendingTimeouts.values()) clearTimeout(entry.nativeId);
+    pendingTimeouts.clear();
+  };
+  const flushStopFallbacks = () => {
+    for (const [id, entry] of [...pendingTimeouts.entries()]) {
+      if (entry.ms >= 1000) {
+        clearTimeout(entry.nativeId);
+        pendingTimeouts.delete(id);
+        entry.fn();
+      }
+    }
+  };
+
+  class FakeMediaRecorder {
+    static isTypeSupported() { return true; }
+    constructor(_stream, opts) {
+      this.mimeType = opts?.mimeType || 'video/webm';
+      this.state = 'inactive';
+      this.pauseCalls = 0;
+      this.resumeCalls = 0;
+      this.stopCalls = 0;
+      this.ondataavailable = null;
+      this.onstop = null;
+      recorderInstances.push(this);
+    }
+    start() { this.state = 'recording'; }
+    pause() {
+      assert.equal(this.state, 'recording');
+      this.state = 'paused';
+      this.pauseCalls += 1;
+    }
+    resume() {
+      assert.equal(this.state, 'paused');
+      this.state = 'recording';
+      this.resumeCalls += 1;
+    }
+    stop() {
+      this.stopCalls += 1;
+      if (throwOnNextStop) {
+        throwOnNextStop = false;
+        this.state = 'inactive';
+        throw new Error('InvalidStateError: recorder already inactive');
+      }
+      this.state = 'inactive';
+      if (typeof this.onstop === 'function') this.onstop();
+    }
+  }
+
+  const createdBlobs = [];
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Map,
+    Set,
+    Promise,
+    Uint8Array,
+    Uint8ClampedArray,
+    Blob: class FakeBlob {
+      constructor(parts, opts) {
+        this.parts = parts;
+        this.type = opts?.type || '';
+        createdBlobs.push(this);
+      }
+    },
+    Option: class FakeOption { constructor(text, value) { this.text = text; this.value = value; this.disabled = false; } },
+    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
+    btoa: str => Buffer.from(str, 'binary').toString('base64'),
+    performance: { now: () => Date.now() },
+    MediaRecorder: FakeMediaRecorder,
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setInterval: (fn, ms) => {
+      const id = setInterval(fn, Math.max(200, ms));
+      id.unref?.();
+      timers.add(id);
+      return id;
+    },
+    clearInterval: (id) => { timers.delete(id); clearInterval(id); },
+    setTimeout: (fn, ms = 0) => {
+      const id = nextTimeoutId++;
+      const nativeId = setTimeout(() => {
+        pendingTimeouts.delete(id);
+        fn();
+      }, ms);
+      nativeId.unref?.();
+      pendingTimeouts.set(id, { fn, ms, nativeId });
+      return id;
+    },
+    clearTimeout: (id) => {
+      const entry = pendingTimeouts.get(id);
+      if (entry) {
+        clearTimeout(entry.nativeId);
+        pendingTimeouts.delete(id);
+      }
+    },
+    getComputedStyle: () => ({ getPropertyValue: () => '#888888' }),
+    document: {
+      documentElement: {},
+      getElementById: id => elements.get(id) || null,
+      createElement: tag => createMockElement(`created-${tag}`)
+    },
+    navigator: {
+      mediaDevices: {
+        async getUserMedia() {
+          const track = { readyState: 'live', stop() { this.readyState = 'ended'; }, addEventListener() {} };
+          return {
+            getTracks: () => [track],
+            getVideoTracks: () => [track]
+          };
+        }
+      }
+    },
+    window: null
+  };
+  sandbox.window = sandbox;
+  sandbox.addEventListener = () => {};
+  sandbox.suira = {
+    recorder: {
+      async sources() {
+        return { ok: true, sources: [{ id: 'screen:1:0', name: 'Primary', kind: 'screen', primary: true }] };
+      },
+      async setMode(mode) {
+        modeCalls.push(mode);
+        return { ok: true, mode };
+      },
+      async startHud() { return { ok: true }; },
+      async stopHud() { return { ok: true }; },
+      onHudEvent: () => () => {}
+    },
+    window: { minimize() {}, close() {} }
+  };
+
+  try {
+    vm.runInNewContext(rendererSource, sandbox, { filename: 'src/recorder.js' });
+    await new Promise(resolve => setTimeout(resolve, 25));
+
+    const startBtn = elements.get('rec-start');
+    const stopBtn = elements.get('rec-stop');
+    const pauseBtn = elements.get('rec-pause');
+    const cancelBtn = elements.get('rec-cancel');
+    const shell = elements.get('rec-shell');
+    const liveControls = elements.get('rec-live-controls');
+    const recControls = elements.get('rec-recording-controls');
+    const pillLabel = elements.get('rec-pill-label');
+    const timer = elements.get('rec-timer');
+    const formatSel = elements.get('rec-format');
+    const statusEl = elements.get('rec-status');
+
+    // 1) Start video recording and verify #rec-pause click toggles pause & resume
+    startBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(shell.dataset.stage, 'recording');
+    assert.equal(recControls.hidden, false);
+    assert.equal(recorderInstances.length, 1);
+    const firstRec = recorderInstances[0];
+    assert.equal(firstRec.state, 'recording');
+
+    pauseBtn.click();
+    assert.equal(firstRec.pauseCalls, 1, '#rec-pause click must invoke MediaRecorder.pause()');
+    assert.equal(pauseBtn.textContent, '继续');
+    assert.equal(pillLabel.textContent, '已暂停');
+
+    pauseBtn.click();
+    assert.equal(firstRec.resumeCalls, 1, 'second #rec-pause click must invoke MediaRecorder.resume()');
+    assert.equal(pauseBtn.textContent, '暂停');
+    assert.equal(pillLabel.textContent, '正在录制');
+
+    // 2) Cancel while MediaRecorder.stop() throws (inactive race): must recover cleanly to setup & allow restart
+    throwOnNextStop = true;
+    cancelBtn.click();
+    assert.equal(firstRec.stopCalls, 1, '#rec-cancel click must attempt MediaRecorder.stop()');
+    assert.equal(shell.dataset.stage, 'setup', 'cancel after stop-race error must return stage to setup');
+    assert.equal(recControls.hidden, true);
+    assert.equal(liveControls.hidden, false);
+    assert.equal(startBtn.disabled, false);
+    assert.equal(pauseBtn.disabled, false);
+    assert.equal(timer.textContent, '00:00');
+    assert.equal(modeCalls.at(-1), 'setup');
+    // Even if a delayed stale onstop fires later, it must NOT open review mode
+    firstRec.onstop?.();
+    assert.equal(shell.dataset.stage, 'setup', 'stale onstop after cancel must be ignored');
+
+    // 3) Restart as GIF and stop immediately with 0 frames: must NOT strand stopping=true or recording stage
+    formatSel.value = 'gif';
+    startBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(shell.dataset.stage, 'recording');
+    assert.equal(recControls.hidden, false);
+
+    stopBtn.click();
+    assert.equal(shell.dataset.stage, 'setup', 'zero-frame GIF stop must reset stage to setup');
+    assert.equal(liveControls.hidden, false, 'zero-frame GIF stop must restore setup controls');
+    assert.equal(recControls.hidden, true, 'zero-frame GIF stop must hide recording pill controls');
+    assert.equal(startBtn.disabled, false);
+    assert.equal(stopBtn.disabled, true);
+    assert.equal(pauseBtn.disabled, false);
+    assert.equal(timer.textContent, '00:00');
+    assert.equal(modeCalls.at(-1), 'setup');
+    assert.match(statusEl.textContent, /未采集到 GIF/);
+
+    // 4) Blink inactive-before-stop race:
+    //    - #rec-pause while inactive must NOT flip UI to paused or call pause()
+    //    - #rec-stop while inactive must preserve session & chunks for queued dataavailable+stop -> review
+    formatSel.value = 'webm';
+    startBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(shell.dataset.stage, 'recording', 'recorder must be restartable after zero-frame GIF stop');
+    const raceRec = recorderInstances.at(-1);
+    raceRec.ondataavailable?.({ data: { size: 128, tag: 'chunk-1' } });
+    raceRec.state = 'inactive';
+
+    pauseBtn.click();
+    assert.equal(raceRec.pauseCalls, 0, 'pause must not be called when MediaRecorder is inactive');
+    assert.equal(pauseBtn.textContent, '暂停', 'UI must stay unpaused when MediaRecorder is inactive');
+    assert.equal(pillLabel.textContent, '正在录制');
+
+    const blobsBefore = createdBlobs.length;
+    stopBtn.click();
+    assert.equal(shell.dataset.stage, 'recording', 'stop during inactive-before-onstop must wait for queued stop instead of discarding');
+    assert.equal(statusEl.textContent, '正在整理成片预览…');
+    raceRec.ondataavailable?.({ data: { size: 256, tag: 'chunk-2' } });
+    raceRec.onstop?.();
+    assert.equal(shell.dataset.stage, 'review', 'queued onstop must enter review mode with recorded video');
+    assert.equal(createdBlobs.length, blobsBefore + 1);
+    assert.equal(createdBlobs.at(-1).parts.length, 2, 'both earlier and final queued chunks must be preserved');
+
+    // Discard review back to setup
+    elements.get('rec-discard').click();
+    assert.equal(shell.dataset.stage, 'setup');
+
+    // 5) Missing-onstop fallback: if MediaRecorder becomes inactive and never dispatches stop,
+    //    fallback timer cleans up cleanly to setup (with 0 chunks) and leaves recorder restartable.
+    startBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    const silentRec = recorderInstances.at(-1);
+    silentRec.state = 'inactive';
+    stopBtn.click();
+    assert.equal(shell.dataset.stage, 'recording');
+    flushStopFallbacks();
+    assert.equal(shell.dataset.stage, 'setup', 'fallback timer must recover to setup if stop event never fires');
+    assert.equal(startBtn.disabled, false);
+    assert.equal(liveControls.hidden, false);
+
+    // 6) Paused -> inactive race on resume: #rec-pause click must NOT falsely show resumed
+    startBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    const pausedRaceRec = recorderInstances.at(-1);
+    pauseBtn.click();
+    assert.equal(pausedRaceRec.pauseCalls, 1);
+    assert.equal(pauseBtn.textContent, '继续');
+    pausedRaceRec.state = 'inactive';
+    pauseBtn.click();
+    assert.equal(pausedRaceRec.resumeCalls, 0, 'resume must not be called when MediaRecorder is inactive');
+    assert.equal(pauseBtn.textContent, '继续', 'UI must remain paused when resume is skipped on inactive recorder');
+    assert.equal(pillLabel.textContent, '已暂停');
+    cancelBtn.click();
+    assert.equal(shell.dataset.stage, 'setup');
+  } finally {
+    clearAllTimers();
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

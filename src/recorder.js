@@ -26,6 +26,8 @@
   let rafId = 0;
   let reviewRafId = 0;
   let timerId = 0;
+  let stopFallbackTimer = 0;
+  let pendingVideoFinalize = null;
   let startedAt = 0;
   let lastFrameAt = 0;
   let activeFormat = 'webm';
@@ -35,6 +37,10 @@
   let exporting = false;
   let sessionActive = false;
   let recordingLive = false;
+  let recordingPaused = false;
+  let pausedAt = 0;
+  let pausedDurationMs = 0;
+  let discardingRecording = false;
   let sessionId = 0;
   let hudSyncSeq = 0;
 
@@ -78,7 +84,43 @@
   };
 
   function setStatus(msg) {
-    $('rec-status').textContent = msg;
+    const status = $('rec-status');
+    if (status) status.textContent = msg;
+  }
+
+  function elapsedRecordingMs(now = Date.now()) {
+    if (!startedAt) return 0;
+    return Math.max(0, (recordingPaused ? pausedAt : now) - startedAt - pausedDurationMs);
+  }
+
+  function updateRecordingTimer() {
+    const value = formatTime(elapsedRecordingMs());
+    for (const id of ['rec-timer', 'rec-pill-timer']) {
+      const timer = $(id);
+      if (timer) timer.textContent = value;
+    }
+  }
+
+  function resetRecordingClock() {
+    startedAt = 0;
+    pausedAt = 0;
+    pausedDurationMs = 0;
+    recordingPaused = false;
+    updateRecordingTimer();
+  }
+
+  async function setRecorderMode(mode) {
+    const shell = $('rec-shell');
+    if (shell) shell.dataset.stage = mode;
+    $('rec-stage').hidden = mode !== 'review';
+    canvas.hidden = mode !== 'review';
+    $('rec-live-controls').hidden = mode !== 'setup';
+    $('rec-recording-controls').hidden = mode !== 'recording';
+    $('rec-studio-review').hidden = mode !== 'review';
+    try {
+      const result = await window.suira?.recorder?.setMode?.(mode, { sourceBounds: activeSourceMeta?.bounds || null });
+      return result?.ok !== false;
+    } catch { return false; }
   }
 
   function formatTime(ms) {
@@ -174,9 +216,19 @@
     }
   }
 
+  function clearStopFallbackTimer() {
+    if (stopFallbackTimer) {
+      clearTimeout(stopFallbackTimer);
+      stopFallbackTimer = 0;
+    }
+  }
+
   function cleanupStreams() {
+    clearStopFallbackTimer();
     sessionActive = false;
     recordingLive = false;
+    recordingPaused = false;
+    pausedAt = 0;
     setRecordingVisual(false);
     hudSyncSeq += 1;
     cancelAnimationFrame(rafId);
@@ -199,6 +251,7 @@
 
   function clearReviewState() {
     cancelAnimationFrame(reviewRafId);
+    resetRecordingClock();
     reviewRafId = 0;
     if (reviewVideo) {
       reviewVideo.pause();
@@ -212,11 +265,42 @@
     reviewState = null;
     $('rec-studio-review').hidden = true;
     $('rec-live-controls').hidden = false;
-    $('rec-shell').dataset.stage = 'live';
+    $('rec-recording-controls').hidden = true;
+    $('rec-stage').hidden = true;
+    $('rec-shell').dataset.stage = 'setup';
     setRecordingVisual(false);
-    canvas.hidden = false;
+    canvas.hidden = true;
     $('rec-start').disabled = false;
     $('rec-stop').disabled = true;
+    $('rec-pause').disabled = false;
+    stopping = false;
+    discardingRecording = false;
+  }
+
+  function finishReturnToSetup(statusText) {
+    sessionId += 1;
+    clearStopFallbackTimer();
+    pendingVideoFinalize = null;
+    discardingRecording = false;
+    stopping = false;
+    chunks = [];
+    gifFrames = [];
+    recorder = null;
+    cleanupStreams();
+    resetRecordingClock();
+    $('rec-recording-controls').hidden = true;
+    $('rec-live-controls').hidden = false;
+    $('rec-stage').hidden = true;
+    canvas.hidden = true;
+    $('rec-shell').dataset.stage = 'setup';
+    $('rec-start').disabled = false;
+    $('rec-stop').disabled = true;
+    $('rec-pause').disabled = false;
+    $('rec-pause').textContent = '\u6682\u505c';
+    $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
+    $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
+    void setRecorderMode('setup');
+    if (statusText) setStatus(statusText);
   }
 
   function handleHudEvent(ev) {
@@ -549,9 +633,13 @@
     const dur = Math.round(Math.max(0.3, parseFiniteNumber(state.durationSec, 1)) * 100) / 100;
     reviewState = { ...state, durationSec: dur, trimStart: 0, trimEnd: dur, frameIdx: 0 };
     $('rec-shell').dataset.stage = 'review';
+    $('rec-stage').hidden = false;
+    canvas.hidden = false;
+    $('rec-recording-controls').hidden = true;
     setRecordingVisual(false);
     $('rec-live-controls').hidden = true;
     $('rec-studio-review').hidden = false;
+    void setRecorderMode('review');
     const fmtSel = $('rec-review-format');
     if (fmtSel) {
       Array.from(fmtSel.options).forEach(opt => {
@@ -761,6 +849,7 @@
         if (saved?.ok) {
           setStatus(`已保存并加入浮引岛：${saved.name}`);
           clearReviewState();
+          void setRecorderMode('setup');
         } else {
           setStatus(saved?.canceled ? '已取消保存，可继续微调' : ('保存失败：' + (saved?.error || '')));
         }
@@ -774,6 +863,7 @@
         if (saved?.ok) {
           setStatus(`已保存并加入浮引岛：${saved.name}`);
           clearReviewState();
+          void setRecorderMode('setup');
         } else {
           setStatus(saved?.canceled ? '已取消保存，可继续微调' : ('保存失败：' + (saved?.error || '')));
         }
@@ -800,6 +890,7 @@
       if (saved?.ok) {
         setStatus(`已保存并加入浮引岛：${saved.name}`);
         clearReviewState();
+        void setRecorderMode('setup');
       } else {
         setStatus(saved?.canceled ? '已取消保存，可继续微调' : ('保存失败：' + (saved?.error || '')));
       }
@@ -831,7 +922,8 @@
       const ordered = [...list].sort((a, b) => {
         const ak = a.kind || (String(a.id || '').startsWith('screen:') ? 'screen' : 'window');
         const bk = b.kind || (String(b.id || '').startsWith('screen:') ? 'screen' : 'window');
-        return ak === bk ? 0 : ak === 'screen' ? -1 : 1;
+        if (ak !== bk) return ak === 'screen' ? -1 : 1;
+        return ak === 'screen' ? Number(Boolean(b.primary)) - Number(Boolean(a.primary)) : 0;
       });
       sel.replaceChildren(...ordered.map(s => new Option(s.name, s.id)));
       if (prevId && ordered.some(s => s.id === prevId)) sel.value = prevId;
@@ -900,10 +992,7 @@
           if (!recordingLive) {
             trackEndedDuringInit = true;
             if (sessionActive && !stopping) {
-              cleanupStreams();
-              setStatus('录屏画面源已关闭，已取消录制');
-              $('rec-start').disabled = false;
-              $('rec-stop').disabled = true;
+              finishReturnToSetup('录屏画面源已关闭，已取消录制');
             }
             return;
           }
@@ -940,16 +1029,17 @@
         return;
       }
       if (trackEndedDuringInit || !sessionActive || rawTrack?.readyState === 'ended') {
-        cleanupStreams();
-        setStatus('录屏画面源已关闭，已取消录制');
-        $('rec-start').disabled = false;
-        $('rec-stop').disabled = true;
+        finishReturnToSetup('录屏画面源已关闭，已取消录制');
         return;
       }
 
       drawFrame();
       startedAt = Date.now();
-      timerId = setInterval(() => { $('rec-timer').textContent = formatTime(Date.now() - startedAt); }, 250);
+      pausedDurationMs = 0;
+      pausedAt = 0;
+      recordingPaused = false;
+      updateRecordingTimer();
+      timerId = setInterval(updateRecordingTimer, 200);
 
       if (activeFormat === 'gif') {
         const scale = Math.min(1, 640 / canvas.width, 480 / canvas.height);
@@ -962,6 +1052,7 @@
         recordingLive = true;
         setRecordingVisual(true);
         gifTimerId = setInterval(() => {
+          if (recordingPaused) return;
           if (gifFrames.length >= gifMaxFrames) {
             setStatus(`GIF 已达到 64MB 内存上限（${gifMaxFrames} 帧），进入裁剪页…`);
             stopRecording();
@@ -973,6 +1064,12 @@
           if (gifFrames.length >= gifMaxFrames) stopRecording();
         }, 100);
         $('rec-stop').disabled = false;
+        $('rec-pause').disabled = false;
+        $('rec-pause').textContent = '\u6682\u505c';
+        $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
+        $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
+        $('rec-recording-controls').hidden = false;
+        void setRecorderMode('recording');
         setStatus(`GIF 动图录制中（10fps，最长 ${maxSecs} 秒）… 停止后可裁剪帧区间`);
         return;
       }
@@ -983,23 +1080,26 @@
       let recordedBytes = 0;
       const SAFE_RECORD_LIMIT = 92 * 1024 * 1024;
       const initialBgKey = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
-      recorder = new MediaRecorder(canvasStream, { mimeType: activeMime, videoBitsPerSecond: 4_500_000 });
-      recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) {
-          chunks.push(e.data);
-          recordedBytes += e.data.size;
-          if (recordedBytes >= SAFE_RECORD_LIMIT && recorder && recorder.state === 'recording') {
-            $('rec-stop').disabled = true;
-            setStatus('已达到 100MB 体积上限，正在进入微调页…');
-            recorder.stop();
-          }
-        }
-      };
-      recorder.onstop = () => {
-        const durationSec = Math.max(0.4, (Date.now() - startedAt) / 1000);
+      const currentRecorder = new MediaRecorder(canvasStream, { mimeType: activeMime, videoBitsPerSecond: 4_500_000 });
+      recorder = currentRecorder;
+      let videoFinalized = false;
+      const finalizeVideo = () => {
+        if (videoFinalized) return;
+        videoFinalized = true;
+        if (recorder === currentRecorder) recorder = null;
+        if (pendingVideoFinalize === finalizeVideo) pendingVideoFinalize = null;
+        clearStopFallbackTimer();
+        if (mySession !== sessionId) return;
+        const durationSec = Math.max(0.4, elapsedRecordingMs() / 1000);
         cleanupStreams();
-        const blob = new Blob(chunks, { type: activeMime });
+        if (discardingRecording) {
+          finishReturnToSetup('\u5df2\u53d6\u6d88\u672c\u6b21\u5f55\u5236\uff0c\u53ef\u91cd\u65b0\u5f00\u59cb');
+          return;
+        }
+        const recordedChunks = chunks;
         chunks = [];
+        stopping = false;
+        const blob = new Blob(recordedChunks, { type: activeMime });
         const objectUrl = URL.createObjectURL(blob);
         enterReviewMode({
           kind: 'video',
@@ -1014,44 +1114,124 @@
           initialBgKey
         });
       };
+      pendingVideoFinalize = finalizeVideo;
+      currentRecorder.ondataavailable = (e) => {
+        if (mySession !== sessionId) return;
+        if (e.data && e.data.size > 0) {
+          chunks.push(e.data);
+          recordedBytes += e.data.size;
+          if (recordedBytes >= SAFE_RECORD_LIMIT && currentRecorder.state === 'recording' && !stopping) {
+            stopping = true;
+            $('rec-stop').disabled = true;
+            $('rec-pause').disabled = true;
+            setStatus('已达到 100MB 体积上限，正在进入微调页…');
+            scheduleVideoStopFallback(mySession);
+            try { currentRecorder.stop(); } catch {}
+          }
+        }
+      };
+      currentRecorder.onstop = finalizeVideo;
       recordingLive = true;
       setRecordingVisual(true);
       recorder.start(500);
       $('rec-stop').disabled = false;
+      $('rec-pause').disabled = false;
+      $('rec-pause').textContent = '\u6682\u505c';
+      $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
+      $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
+      $('rec-recording-controls').hidden = false;
+      void setRecorderMode('recording');
       setStatus(activeSourceMeta.kind === 'window'
         ? `录制中（${activeFormat.toUpperCase()}）… 窗口模式已启用按键 HUD，停止后进入成片微调`
         : `录制中（${activeFormat.toUpperCase()}）… 弹簧跟随与自动缩放已开启`);
     } catch (error) {
       if (mySession === sessionId) {
-        cleanupStreams();
-        setStatus('无法开始录制：' + error.message);
-        $('rec-start').disabled = false;
+        finishReturnToSetup('无法开始录制：' + error.message);
       } else {
         myStream?.getTracks().forEach(t => t.stop());
       }
     }
   }
 
+  function scheduleVideoStopFallback(expectedSession) {
+    clearStopFallbackTimer();
+    stopFallbackTimer = setTimeout(() => {
+      stopFallbackTimer = 0;
+      if (expectedSession !== sessionId || !stopping) return;
+      if (chunks.length > 0 && typeof pendingVideoFinalize === 'function') {
+        pendingVideoFinalize();
+        return;
+      }
+      finishReturnToSetup('录制已停止');
+    }, 2500);
+  }
+
+  function toggleRecordingPause() {
+    if (!recordingLive || stopping) return;
+    const now = Date.now();
+    if (!recordingPaused) {
+      if (activeFormat !== 'gif') {
+        if (!recorder || recorder.state !== 'recording') return;
+        try { recorder.pause(); } catch { return; }
+        if (recorder.state !== 'paused') return;
+      }
+      recordingPaused = true;
+      pausedAt = now;
+      $('rec-pause').textContent = '\u7ee7\u7eed';
+      $('rec-pause').setAttribute('aria-label', '\u7ee7\u7eed\u5f55\u5236');
+      $('rec-pill-label').textContent = '\u5df2\u6682\u505c';
+      setStatus('\u5f55\u5236\u5df2\u6682\u505c');
+      updateRecordingTimer();
+      return;
+    }
+    if (activeFormat !== 'gif') {
+      if (!recorder || recorder.state !== 'paused') return;
+      try { recorder.resume(); } catch { return; }
+      if (recorder.state !== 'recording') return;
+    }
+    pausedDurationMs += Math.max(0, now - pausedAt);
+    pausedAt = 0;
+    recordingPaused = false;
+    $('rec-pause').textContent = '\u6682\u505c';
+    $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
+    $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
+    setStatus('\u5df2\u7ee7\u7eed\u5f55\u5236');
+    updateRecordingTimer();
+  }
+
+  function cancelRecording() {
+    if (!recordingLive && !sessionActive && !recorder) return;
+    const activeRecorder = recorder;
+    sessionId += 1;
+    discardingRecording = true;
+    if (activeFormat !== 'gif' && activeRecorder && activeRecorder.state !== 'inactive') {
+      try { activeRecorder.stop(); } catch {}
+    }
+    finishReturnToSetup('\u5df2\u53d6\u6d88\u672c\u6b21\u5f55\u5236\uff0c\u53ef\u91cd\u65b0\u5f00\u59cb');
+  }
+
   function stopRecording() {
     if (stopping) return;
     stopping = true;
     $('rec-stop').disabled = true;
+    $('rec-pause').disabled = true;
     if (activeFormat === 'gif') {
       const captured = gifFrames.slice();
       gifFrames = [];
       cleanupStreams();
       if (!captured.length) {
-        setStatus('未采集到 GIF 画面帧');
-        $('rec-start').disabled = false;
+        finishReturnToSetup('未采集到 GIF 画面帧');
         return;
       }
       const initialBgKey = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
+      stopping = false;
+      $('rec-pause').disabled = false;
       enterReviewMode({
         kind: 'gif',
         frames: captured,
         width: gifScratch.width,
         height: gifScratch.height,
-        durationSec: captured.length / 10,
+        durationSec: Math.max(0.2, captured.length / 10),
         trimStart: 0,
         trimEnd: captured.length / 10,
         paused: false,
@@ -1060,13 +1240,17 @@
       });
       return;
     }
-    if (recorder && recorder.state !== 'inactive') {
+    if (recorder) {
+      const activeRecorder = recorder;
+      const expectedSession = sessionId;
       setStatus('正在整理成片预览…');
-      recorder.stop();
-    } else {
-      cleanupStreams();
-      $('rec-start').disabled = false;
+      scheduleVideoStopFallback(expectedSession);
+      if (activeRecorder.state !== 'inactive') {
+        try { activeRecorder.stop(); } catch {}
+      }
+      return;
     }
+    finishReturnToSetup('录制已停止');
   }
 
   window.addEventListener('beforeunload', () => {
@@ -1095,6 +1279,7 @@
   });
   $('rec-discard')?.addEventListener('click', () => {
     clearReviewState();
+    void setRecorderMode('setup');
     setStatus('已丢弃本次录制，随时可以重新开始');
   });
   $('rec-export')?.addEventListener('click', exportFromReview);
@@ -1113,6 +1298,8 @@
   });
   $('rec-start').onclick = startRecording;
   $('rec-stop').onclick = stopRecording;
+  $('rec-pause')?.addEventListener('click', toggleRecordingPause);
+  $('rec-cancel')?.addEventListener('click', cancelRecording);
 
   // Bind UI Primitives switches & ranges
   for (const id of ['rec-beautify', 'rec-cursor-zoom', 'rec-key-hud', 'rec-cursor-ripple']) {

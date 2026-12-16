@@ -32,7 +32,6 @@
         <button class="nav-item win-tab" type="button" data-page="agents" aria-label="AI 看板">AI 看板 <span class="cnt" id="nav-agents-count">0</span></button>
       </nav>
       <div class="titlebar-right">
-        <button class="win-btn-primary primary-btn" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建</span></button>
         <button class="win-icon-btn" id="open-settings-btn" type="button" aria-label="设置" title="打开独立设置小窗"><span data-icon="settings" aria-hidden="true"></span></button>
         <div class="window-actions">
           <button class="window-btn" id="minimize" aria-label="最小化" type="button"><svg viewBox="0 0 16 16"><path d="M3 8.5h10"/></svg></button>
@@ -54,11 +53,14 @@
                 <button type="button" data-task-filter="suspended" aria-pressed="false">已挂起 <span class="filter-count">0</span></button>
                 <button type="button" data-task-filter="done" aria-pressed="false">已完成 <span class="filter-count">0</span></button>
               </div>
-              <label class="compact-search task-search">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-                <input id="task-search" type="search" placeholder="查找任务或内容" aria-label="查找任务或内容">
-                <kbd>Ctrl K</kbd>
-              </label>
+              <div class="shelf-overview-tools">
+                <label class="compact-search task-search">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                  <input id="task-search" type="search" placeholder="查找任务或内容" aria-label="查找任务或内容">
+                  <kbd>Ctrl K</kbd>
+                </label>
+                <button class="win-btn-primary primary-btn" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建</span></button>
+              </div>
             </div>
             <span id="task-count" class="visually-hidden">0 个</span>
             <div class="jewel-grid task-list" id="task-list" role="list" aria-label="任务列表"></div>

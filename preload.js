@@ -104,6 +104,7 @@ contextBridge.exposeInMainWorld('suira', {
   recorder: {
     open: () => ipcRenderer.invoke('recorder:open'),
     sources: () => ipcRenderer.invoke('recorder:sources'),
+    setMode: (mode, options = {}) => ipcRenderer.invoke('recorder:set-mode', { mode, sourceBounds: options?.sourceBounds }),
     save: (payload) => ipcRenderer.invoke('recorder:save', payload),
     startHud: (options) => ipcRenderer.invoke('recorder:start-hud', options),
     stopHud: () => ipcRenderer.invoke('recorder:stop-hud'),

@@ -305,3 +305,97 @@ test('parses all today sessions beyond 60 and reports truncation accurately for 
   assert.equal(gpt.isTruncated, true);
   assert.match(gpt.footerLine, /另有 5 条更早记录未载入/);
 });
+
+test('Antigravity tracks pending async delegates/subagents, trailing GENERIC tool turns, and ignores stale head delegates', async t => {
+  const fixedNow = new Date(2026, 11, 16, 18, 0, 0).getTime();
+  const fixture = await makeFixture('agent-radar-ag-live-', fixedNow);
+  t.after(() => fs.rm(fixture.homeDir, { recursive: true, force: true }));
+  const { now, antigravity, homeDir } = fixture;
+
+  // 1) Pending async delegate_task launched 1 hour ago + PLANNER_RESPONSE (DONE) + low-priority restart notice -> background
+  const pendingTaskId = 'node:delegated-task:cmd:pending-1';
+  await writeLog(path.join(antigravity, 'ag-delegate-bg', '.system_generated', 'logs', 'transcript.jsonl'), [
+    { step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: iso(now - 70 * 60000), content: '帮我审查今天的改动' },
+    { step_index: 2, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: iso(now - 65 * 60000),
+      tool_calls: [{ name: 'mcp_t3-code_delegate_task', args: { role: 'review' } }] },
+    { step_index: 3, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: iso(now - 64 * 60000),
+      content: `Created At: ${iso(now - 64 * 60000)}\nCompleted At: ${iso(now - 64 * 60000)}\n${JSON.stringify({ taskId: pendingTaskId, status: 'starting', workState: 'working' })}` },
+    { step_index: 4, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: iso(now - 63 * 60000), content: '已交给评审，等待返回。' },
+    { step_index: 5, source: 'SYSTEM', type: 'SYSTEM_MESSAGE', status: 'DONE', created_at: iso(now - 60 * 60000),
+      content: 'The following is a <SYSTEM_MESSAGE>\n[Message] sender=system priority=MESSAGE_PRIORITY_LOW content=[Notice] All your subagents and background tasks have been stopped due to server restart.' }
+  ], now - 60 * 60000);
+
+  // 2) Async delegate_task that subsequently completed via callback -> result (NOT background)
+  const doneTaskId = 'node:delegated-task:cmd:done-2';
+  await writeLog(path.join(antigravity, 'ag-delegate-done', '.system_generated', 'logs', 'transcript.jsonl'), [
+    { step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: iso(now - 40 * 60000), content: '提交评审' },
+    { step_index: 2, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: iso(now - 39 * 60000),
+      content: JSON.stringify({ taskId: doneTaskId, status: 'starting', workState: 'working' }) },
+    { step_index: 3, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: iso(now - 20 * 60000),
+      content: `<USER_REQUEST>\nDelegated task ${doneTaskId} (Review) in child thread thread:1 [completed]:\nVERDICT: APPROVED` },
+    { step_index: 4, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: iso(now - 18 * 60000), content: '评审已通过。' }
+  ], now - 18 * 60000);
+
+  // 3) Cancelled delegate_task (cancel_requested) followed by PLANNER_RESPONSE (DONE) -> result
+  const cancelTaskId = 'node:delegated-task:cmd:cancel-3';
+  await writeLog(path.join(antigravity, 'ag-delegate-cancel', '.system_generated', 'logs', 'transcript.jsonl'), [
+    { step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: iso(now - 35 * 60000), content: '取消超时评审' },
+    { step_index: 2, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: iso(now - 34 * 60000),
+      content: JSON.stringify({ taskId: cancelTaskId, status: 'starting', workState: 'working' }) },
+    { step_index: 3, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: iso(now - 10 * 60000),
+      content: JSON.stringify({ taskId: cancelTaskId, status: 'cancel_requested' }) },
+    { step_index: 4, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: iso(now - 9 * 60000), content: '已取消。' }
+  ], now - 9 * 60000);
+
+  // 4) Trailing MODEL GENERIC DONE (tool just returned, model thinking for 4 minutes) -> running
+  // Even if stdout quotes background task text, a completed command must NOT falsely trigger background.
+  await writeLog(path.join(antigravity, 'ag-thinking', '.system_generated', 'logs', 'transcript.jsonl'), [
+    { step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: iso(now - 6 * 60000), content: '分析性能瓶颈' },
+    { step_index: 2, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: iso(now - 5 * 60000),
+      tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm test' } }] },
+    { step_index: 3, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: iso(now - 4 * 60000),
+      content: 'Created At: 2026-12-16T17:56:00+08:00\nCompleted At: 2026-12-16T17:56:05+08:00\nCommand exited with code 0.\nTool is running as a background task with task id: fake/99' }
+  ], now - 4 * 60000);
+
+  // 5) Pending invoke_subagent after PLANNER_RESPONSE (DONE) 45m ago -> background
+  await writeLog(path.join(antigravity, 'ag-subagent-bg', '.system_generated', 'logs', 'transcript.jsonl'), [
+    { step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: iso(now - 50 * 60000), content: '派发调研子代理' },
+    { step_index: 2, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: iso(now - 46 * 60000),
+      content: JSON.stringify({ conversationId: 'subagent-conv-001', status: 'running' }) },
+    { step_index: 3, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: iso(now - 45 * 60000), content: '子代理正在后台调研。' }
+  ], now - 45 * 60000);
+
+  // 6) Large (> 80KB) transcript with an old head delegate whose completion was truncated in middle -> result (NOT stuck in background)
+  const filler = 'x'.repeat(1200);
+  const largeEvents = [
+    { step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: iso(now - 120 * 60000), content: '长会话测试' },
+    { step_index: 2, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: iso(now - 119 * 60000),
+      content: JSON.stringify({ taskId: 'node:delegated-task:old-head-only', status: 'starting', workState: 'working' }) }
+  ];
+  for (let i = 3; i <= 85; i += 1) {
+    largeEvents.push({
+      step_index: i, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE',
+      created_at: iso(now - (115 - i) * 60000), content: `中间步骤 ${i} ${filler}`
+    });
+  }
+  largeEvents.push({
+    step_index: 86, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE',
+    created_at: iso(now - 15 * 60000), content: '全部完成。'
+  });
+  await writeLog(path.join(antigravity, 'ag-large-head-delegate', '.system_generated', 'logs', 'transcript.jsonl'), largeEvents, now - 15 * 60000);
+
+  const snapshot = await scanAgentSessions({
+    homeDir, now, fileCache: new Map(), fileIndexCache: new Map()
+  });
+  const ag = snapshot.providers.find(p => p.id === 'antigravity');
+  const statusById = Object.fromEntries(ag.allItems.map(item => [item.id, item.status]));
+  assert.equal(statusById['antigravity:ag-delegate-bg'], 'background');
+  assert.equal(statusById['antigravity:ag-delegate-done'], 'result');
+  assert.equal(statusById['antigravity:ag-delegate-cancel'], 'result');
+  assert.equal(statusById['antigravity:ag-thinking'], 'running');
+  assert.equal(statusById['antigravity:ag-subagent-bg'], 'background');
+  assert.equal(statusById['antigravity:ag-large-head-delegate'], 'result');
+  assert.equal(snapshot.summary.background, 2);
+  assert.equal(snapshot.summary.runningDirect, 1);
+  assert.equal(snapshot.summary.running, 3);
+});

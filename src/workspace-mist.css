@@ -438,8 +438,15 @@
   html.workbench.liquid-ui .task-row { border: 1px solid transparent; border-radius: var(--radius-inner); }
   html.workbench.liquid-ui .task-row.is-active { box-shadow: none; }
   html.workbench.liquid-ui .derived-card { border-radius: var(--radius-inner); }
-  html.workbench :is(.task-search, .searchbox):focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-  html.workbench :is(#task-search, #library-search):focus-visible { outline: none; }
+  html.workbench :is(.task-search, .searchbox):focus-within {
+    outline: none;
+    border-color: color-mix(in srgb, var(--focus-ring) 55%, var(--line));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 13%, transparent);
+  }
+  html.workbench :is(#task-search, #library-search, #shelf-search, #ar-search-input):is(:focus, :focus-visible) {
+    outline: none;
+    box-shadow: none;
+  }
   html.workbench #library-filters > .chip { min-width: 50px; }
   html:is(.workbench, .tool-window) :is(.view-switch, .agenda-tabs) {
     padding: 3px;

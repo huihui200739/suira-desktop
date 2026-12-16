@@ -46,6 +46,36 @@
   flex-wrap: wrap;
 }
 
+#page-shelf .shelf-overview-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+#page-shelf #shelf-new {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex: none;
+}
+
+#page-shelf #shelf-new svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
 #page-shelf .text-filters {
   display: inline-flex;
   align-items: center;
