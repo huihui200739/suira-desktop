@@ -136,6 +136,68 @@
   --rec-stop-edge: color-mix(in srgb, var(--red-9) 38%, transparent);
   --rec-trim-fill: color-mix(in srgb, var(--accent-9) 24%, transparent);
 
+  /* AI 看板（Agent Radar）语义令牌（浅色） */
+  --ar-surface-tint: linear-gradient(155deg, #f3f7fc 0%, #f7f9fc 46%, #f4f8fb 100%);
+  --ar-card-bg: color-mix(in srgb, #ffffff 94%, var(--slate-1));
+  --ar-card-elevated: #ffffff;
+  --ar-card-subtle: color-mix(in srgb, #ffffff 74%, var(--slate-2));
+  --ar-card-ring: color-mix(in srgb, #1b2840 7.5%, transparent);
+  --ar-card-ring-hover: color-mix(in srgb, #1b2840 14%, transparent);
+  --ar-card-shadow:
+    0 0 0 1px var(--ar-card-ring),
+    0 2px 6px -1px color-mix(in srgb, #1b2840 4.5%, transparent),
+    0 10px 26px -10px color-mix(in srgb, #1b2840 7%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 90%, transparent);
+  --ar-card-shadow-hover:
+    0 0 0 1px var(--ar-card-ring-hover),
+    0 4px 12px -2px color-mix(in srgb, #1b2840 7%, transparent),
+    0 14px 32px -12px color-mix(in srgb, #1b2840 10%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 96%, transparent);
+  --ar-row-divider: color-mix(in srgb, #1b2840 6%, transparent);
+  --ar-row-hover: color-mix(in srgb, #4b73e8 4.2%, var(--ar-card-bg));
+  --ar-hero-badge-bg: linear-gradient(145deg, #5c82f2 0%, #4468df 100%);
+  --ar-hero-badge-urgent-bg: linear-gradient(145deg, #ef534e 0%, #d93836 100%);
+  --ar-hero-badge-ink: #ffffff;
+  --ar-hero-badge-shadow: 0 6px 16px -4px color-mix(in srgb, #4468df 46%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 36%, transparent);
+  --ar-hero-badge-urgent-shadow: 0 6px 18px -4px color-mix(in srgb, #df3c38 48%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 34%, transparent);
+  --ar-waiting-solid: #df3c36;
+  --ar-waiting-solid-hover: #c9302b;
+  --ar-waiting-on-solid: #ffffff;
+  --ar-waiting-ink: #c92d29;
+  --ar-waiting-soft: #fff1f0;
+  --ar-waiting-row-bg: linear-gradient(90deg, color-mix(in srgb, #ff6b63 11%, #ffffff) 0%, color-mix(in srgb, #ff6b63 4%, #ffffff) 62%, #ffffff 100%);
+  --ar-waiting-ring: color-mix(in srgb, #df3c36 22%, transparent);
+  --ar-running-ink: #128057;
+  --ar-running-dot: #20b47a;
+  --ar-running-soft: #e6f7ef;
+  --ar-running-pill-bg: #e7f7ef;
+  --ar-running-pill-ring: color-mix(in srgb, #128057 14%, transparent);
+  --ar-bg-ink: #0f6ab8;
+  --ar-bg-dot: #2e8de6;
+  --ar-bg-pill-bg: #e8f3fe;
+  --ar-bg-pill-ring: color-mix(in srgb, #0f6ab8 14%, transparent);
+  --ar-result-ink: #5b47c7;
+  --ar-result-dot: #7c67e8;
+  --ar-result-pill-bg: #f1edfe;
+  --ar-done-pill-bg: linear-gradient(90deg, #e7f6ee 0%, #edf9f2 100%);
+  --ar-done-pill-ring: color-mix(in srgb, #189664 16%, transparent);
+  --ar-done-ink: #147a52;
+  --ar-muted-pill-bg: color-mix(in srgb, var(--slate-12) 5%, transparent);
+  --ar-muted-pill-ink: var(--ink-muted);
+  --ar-provider-claude: #d97736;
+  --ar-provider-antigravity: #4870e6;
+  --ar-provider-gpt: #199a6c;
+  --ar-badge-amber-bg: #e0823d;
+  --ar-badge-blue-bg: #5483e8;
+  --ar-badge-teal-bg: #269c79;
+  --ar-badge-violet-bg: #8861d8;
+  --ar-badge-pink-bg: #db5f8c;
+  --ar-badge-green-bg: #2ba66c;
+  --ar-badge-indigo-bg: #4873db;
+  --ar-badge-coral-bg: #df5b56;
+  --ar-badge-ink: #ffffff;
+  --ar-backdrop: color-mix(in srgb, #0f172a 24%, transparent);
+
   /* 浮层的透光面：以 slate 中性色为基，白高光描边 */
   --floating-surface: color-mix(in srgb, var(--slate-6) 42%, transparent);
   --floating-light: color-mix(in srgb, #ffffff 40%, transparent);
@@ -466,6 +528,68 @@
     --rec-stop-ink: var(--red-11);
     --rec-stop-edge: color-mix(in srgb, var(--red-9) 46%, transparent);
     --rec-trim-fill: color-mix(in srgb, var(--accent-9) 28%, transparent);
+
+    /* AI 看板（Agent Radar）语义令牌（深色：低眩光克制对比度） */
+    --ar-surface-tint: linear-gradient(155deg, color-mix(in srgb, var(--slate-2) 96%, #1b2845) 0%, var(--slate-2) 52%, color-mix(in srgb, var(--slate-2) 96%, #132c28) 100%);
+    --ar-card-bg: color-mix(in srgb, var(--slate-3) 84%, var(--slate-2));
+    --ar-card-elevated: color-mix(in srgb, var(--slate-4) 76%, var(--slate-3));
+    --ar-card-subtle: color-mix(in srgb, var(--slate-3) 56%, var(--slate-2));
+    --ar-card-ring: color-mix(in srgb, #ffffff 8.5%, transparent);
+    --ar-card-ring-hover: color-mix(in srgb, #ffffff 15%, transparent);
+    --ar-card-shadow:
+      0 0 0 1px var(--ar-card-ring),
+      0 2px 6px -1px color-mix(in srgb, #000000 32%, transparent),
+      0 12px 28px -10px color-mix(in srgb, #000000 42%, transparent),
+      inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent);
+    --ar-card-shadow-hover:
+      0 0 0 1px var(--ar-card-ring-hover),
+      0 4px 12px -2px color-mix(in srgb, #000000 38%, transparent),
+      0 16px 34px -12px color-mix(in srgb, #000000 50%, transparent),
+      inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent);
+    --ar-row-divider: color-mix(in srgb, #ffffff 6.5%, transparent);
+    --ar-row-hover: color-mix(in srgb, #ffffff 4.5%, transparent);
+    --ar-hero-badge-bg: linear-gradient(145deg, #5278e8 0%, #3d5ecc 100%);
+    --ar-hero-badge-urgent-bg: linear-gradient(145deg, #e04f4a 0%, #c43633 100%);
+    --ar-hero-badge-ink: #f8fafc;
+    --ar-hero-badge-shadow: 0 6px 18px -4px color-mix(in srgb, #3d5ecc 48%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 22%, transparent);
+    --ar-hero-badge-urgent-shadow: 0 6px 18px -4px color-mix(in srgb, #c43633 52%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 22%, transparent);
+    --ar-waiting-solid: #d9413b;
+    --ar-waiting-solid-hover: #e5524c;
+    --ar-waiting-on-solid: #fff8f8;
+    --ar-waiting-ink: #ff8f8a;
+    --ar-waiting-soft: color-mix(in srgb, #e5484d 18%, var(--slate-3));
+    --ar-waiting-row-bg: linear-gradient(90deg, color-mix(in srgb, #e5484d 15%, var(--ar-card-bg)) 0%, color-mix(in srgb, #e5484d 6%, var(--ar-card-bg)) 60%, var(--ar-card-bg) 100%);
+    --ar-waiting-ring: color-mix(in srgb, #ff7b75 28%, transparent);
+    --ar-running-ink: #6ce0b1;
+    --ar-running-dot: #36c98e;
+    --ar-running-soft: color-mix(in srgb, #29a383 20%, var(--slate-3));
+    --ar-running-pill-bg: color-mix(in srgb, #29a383 18%, var(--slate-3));
+    --ar-running-pill-ring: color-mix(in srgb, #6ce0b1 22%, transparent);
+    --ar-bg-ink: #7bc4ff;
+    --ar-bg-dot: #4ea8f5;
+    --ar-bg-pill-bg: color-mix(in srgb, #0090ff 18%, var(--slate-3));
+    --ar-bg-pill-ring: color-mix(in srgb, #7bc4ff 22%, transparent);
+    --ar-result-ink: #b8a6ff;
+    --ar-result-dot: #937ef2;
+    --ar-result-pill-bg: color-mix(in srgb, #6e56cf 22%, var(--slate-3));
+    --ar-done-pill-bg: color-mix(in srgb, #29a383 16%, var(--slate-3));
+    --ar-done-pill-ring: color-mix(in srgb, #6ce0b1 22%, transparent);
+    --ar-done-ink: #7de3b9;
+    --ar-muted-pill-bg: color-mix(in srgb, #ffffff 7%, transparent);
+    --ar-muted-pill-ink: var(--ink-muted);
+    --ar-provider-claude: #eb9354;
+    --ar-provider-antigravity: #6c92f5;
+    --ar-provider-gpt: #3bc48f;
+    --ar-badge-amber-bg: #c97232;
+    --ar-badge-blue-bg: #4672d6;
+    --ar-badge-teal-bg: #208868;
+    --ar-badge-violet-bg: #7652c4;
+    --ar-badge-pink-bg: #c4507b;
+    --ar-badge-green-bg: #23905c;
+    --ar-badge-indigo-bg: #3d63c4;
+    --ar-badge-coral-bg: #c94e49;
+    --ar-badge-ink: #f8fafc;
+    --ar-backdrop: color-mix(in srgb, #000000 54%, transparent);
 
     --floating-surface: color-mix(in srgb, var(--slate-6) 42%, transparent);
     --shadow-card: 0 0 0 1px rgb(0 0 0 / .3), inset 0 1px 0 rgb(255 255 255 / .06), 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .3);

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="document-editor.css">
   <link rel="stylesheet" href="ui-motion.css"><link rel="stylesheet" href="glass-select.css"><link rel="stylesheet" href="ui-primitives.css"><link rel="stylesheet" href="action-toast.css">
   <link rel="stylesheet" href="workspace-mist.css">
+  <link rel="stylesheet" href="agent-radar.css">
   <link rel="stylesheet" href="license-modal.css">
 </head>
 <body>
@@ -28,6 +29,7 @@
       <nav class="win-tabs nav" aria-label="主导航" data-selection-group>
         <button class="nav-item win-tab is-active" type="button" data-page="shelf" aria-label="任务" aria-current="page">任务 <span class="cnt" id="nav-task-count">0</span></button>
         <button class="nav-item win-tab" type="button" data-page="library" aria-label="素材库">素材库 <span class="cnt" id="nav-library-count">0</span></button>
+        <button class="nav-item win-tab" type="button" data-page="agents" aria-label="AI 看板">AI 看板 <span class="cnt" id="nav-agents-count">0</span></button>
       </nav>
       <div class="titlebar-right">
         <button class="win-btn-primary primary-btn" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建</span></button>
@@ -195,6 +197,148 @@
             </div>
           </div>
           <div class="library-grid" id="library-grid"></div>
+        </section>
+
+        <section class="page" id="page-agents" aria-label="AI 看板">
+          <div class="ar-stage">
+            <header class="ar-hero">
+              <div class="ar-hero-left">
+                <div class="ar-hero-emblem" id="ar-hero-emblem" data-urgent="false" aria-hidden="true">等</div>
+                <div class="ar-hero-copy">
+                  <div class="ar-greeting-row" id="ar-greeting-row">
+                    <h1 class="ar-hero-title" id="ar-hero-title">AI 看板</h1>
+                    <button class="ar-name-edit-btn" id="ar-name-edit-btn" type="button" aria-label="修改问候称呼" title="自定义问候称呼">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </button>
+                  </div>
+                  <form class="ar-name-form" id="ar-name-form" hidden>
+                    <input class="ar-name-input" id="ar-name-input" type="text" maxlength="24" placeholder="输入称呼（如 阿陈）" aria-label="问候称呼">
+                    <button class="ar-name-save" type="submit">保存</button>
+                  </form>
+                  <p class="ar-hero-sub" id="ar-hero-sub" data-urgent="false">正在扫描本机 Claude / 反重力 / GPT 会话…</p>
+                </div>
+              </div>
+              <div class="ar-hero-stats" role="group" aria-label="实时状态汇总">
+                <button class="ar-stat-tile" type="button" data-ar-stat="waiting" data-metric="waiting" data-has-value="false" aria-pressed="false" title="筛选等待你回话的窗口">
+                  <span class="ar-stat-num" id="ar-stat-waiting">0</span>
+                  <span class="ar-stat-label">等你</span>
+                </button>
+                <button class="ar-stat-tile" type="button" data-ar-stat="running" data-metric="running" aria-pressed="false" title="筛选正在运行的窗口">
+                  <span class="ar-stat-num" id="ar-stat-running">0</span>
+                  <span class="ar-stat-label">在干</span>
+                </button>
+                <button class="ar-stat-tile" type="button" data-ar-stat="done" data-metric="done" aria-pressed="false" title="展开今日办完的记录">
+                  <span class="ar-stat-num" id="ar-stat-done">0</span>
+                  <span class="ar-stat-label">今天办完</span>
+                </button>
+              </div>
+            </header>
+
+            <div class="ar-grid">
+              <aside class="ar-col-left" aria-label="待你处理">
+                <div class="ar-section-head">
+                  <h2 class="ar-section-title">等你动手或拍板</h2>
+                  <button class="ar-text-link" id="ar-restore-dismissed" type="button" hidden>恢复已处理</button>
+                </div>
+
+                <div class="ar-inbox-card" id="ar-inbox-card">
+                  <div class="ar-inbox-empty">
+                    <span class="ar-inbox-check" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2L18.5 8"/></svg>
+                    </span>
+                    <b>现在没有事等你</b>
+                    <p>各条线都在自己往前走</p>
+                  </div>
+                </div>
+
+                <div class="ar-done-banner" id="ar-done-banner" data-expanded="false">
+                  <button class="ar-done-toggle" id="ar-done-toggle" type="button" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                    <span class="ar-done-count" id="ar-done-count">今天办完 0 件</span>
+                    <span class="ar-done-preview" id="ar-done-preview">正在读取今日完成记录…</span>
+                    <svg class="ar-done-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div class="ar-done-list" id="ar-done-list" hidden></div>
+                </div>
+
+                <div class="ar-sources-bar" aria-label="本机观测来源">
+                  <span>本机只读观测</span>
+                  <div class="ar-source-chips" id="ar-sources-chips"></div>
+                </div>
+              </aside>
+
+              <div class="ar-col-right" aria-label="各条线实时状态">
+                <div class="ar-section-head">
+                  <h2 class="ar-section-title">各条线现在</h2>
+                  <div class="ar-section-meta">
+                    <span class="ar-live-badge">
+                      <span class="ar-live-dot" aria-hidden="true"></span>
+                      <span id="ar-updated-label">准备就绪</span>
+                    </span>
+                    <button class="ar-icon-tool" id="ar-notify-btn" type="button" aria-label="等待回话桌面提醒" aria-pressed="false" title="点击开启等待回话桌面提醒">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    </button>
+                    <button class="ar-icon-tool" id="ar-refresh-btn" type="button" aria-label="立即刷新" title="立即重新扫描本机 AI 会话">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ar-filter-bar">
+                  <div class="ar-filter-pills" id="ar-filter-pills" role="group" aria-label="按工具筛选"></div>
+                  <label class="ar-search-box">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                    <input id="ar-search-input" type="search" placeholder="筛选会话、项目或模型" aria-label="筛选 AI 会话">
+                  </label>
+                </div>
+
+                <div class="ar-groups" id="ar-groups">
+                  <div class="ar-group-card">
+                    <div class="ar-skeleton" aria-hidden="true">
+                      <div class="ar-skel-line"></div>
+                      <div class="ar-skel-line"></div>
+                      <div class="ar-skel-line"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ar-detail-backdrop" id="ar-detail-backdrop" hidden>
+            <div class="ar-detail-card" role="dialog" aria-modal="true" aria-labelledby="ar-detail-title">
+              <header class="ar-detail-head">
+                <div id="ar-detail-avatar"></div>
+                <div class="ar-detail-head-copy">
+                  <h2 id="ar-detail-title">会话详情</h2>
+                  <div class="ar-detail-badges" id="ar-detail-badges"></div>
+                </div>
+                <button class="ar-detail-close" id="ar-detail-close" type="button" aria-label="关闭详情">×</button>
+              </header>
+              <div class="ar-detail-body">
+                <div class="ar-detail-block" id="ar-detail-prompt-block" hidden>
+                  <span class="ar-detail-label">等待你拍板 / 回复</span>
+                  <p class="ar-detail-text" id="ar-detail-prompt"></p>
+                </div>
+                <div class="ar-detail-block">
+                  <span class="ar-detail-label">最新进展摘要</span>
+                  <p class="ar-detail-text" id="ar-detail-summary"></p>
+                </div>
+                <div class="ar-detail-meta-grid" id="ar-detail-meta"></div>
+              </div>
+              <footer class="ar-detail-foot">
+                <div class="ar-detail-foot-group">
+                  <button class="quiet-btn" id="ar-detail-open-dir" type="button">打开项目目录</button>
+                  <button class="quiet-btn" id="ar-detail-reveal" type="button">定位日志</button>
+                </div>
+                <div class="ar-detail-foot-group">
+                  <button class="quiet-btn" id="ar-detail-copy" type="button">复制摘要</button>
+                  <button class="quiet-btn" id="ar-detail-shelf" type="button">收入任务匣</button>
+                  <button class="primary-btn" id="ar-detail-dismiss" type="button" hidden>标记已处理</button>
+                </div>
+              </footer>
+            </div>
+          </div>
         </section>
 
         <section class="page" id="page-calendar" aria-label="日历">
@@ -581,7 +725,7 @@
   </div>
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
-  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="app.js"></script>
+  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="app.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>
 <script src="glass-select.js"></script><script src="license-modal.js"></script><script src="image-storage-settings.js"></script></body>

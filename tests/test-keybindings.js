@@ -157,7 +157,7 @@ t('工具箱区分已实现与未完成', () => {
 });
 
 t('工具箱的打开类入口指向真实页面', () => {
-  const pages = new Set(['shelf', 'library', 'trail', 'settings']);
+  const pages = new Set(['shelf', 'library', 'trail', 'settings', 'agents']);
   for (const tool of TOOLBOX_TOOLS.filter((t_) => t_.open)) assert.ok(pages.has(tool.open), tool.id + ' 指向未知页面');
 });
 

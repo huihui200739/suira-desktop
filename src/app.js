@@ -38,6 +38,7 @@ const state = {
 };
 
 let shelfView = null;
+let agentRadar = null;
 let shelfPinyinTimer = null;
 let shelfPinyinVersion = 0;
 
@@ -210,6 +211,14 @@ function closeTaskDetail() {
   syncShelfViewMode('overview');
   renderTaskList();
 }
+function syncAgentsNavBadge({ waiting = 0, running = 0, activeTotal = 0 } = {}) {
+  const badge = $('#nav-agents-count');
+  if (!badge) return;
+  const count = waiting > 0 ? waiting : (running > 0 ? running : activeTotal);
+  badge.textContent = String(count);
+  badge.dataset.urgent = String(waiting > 0);
+  badge.title = waiting > 0 ? `${waiting} 个 AI 窗口等你回话` : (running > 0 ? `${running} 个 AI 窗口正在运行` : '暂无活跃 AI 窗口');
+}
 function navigate(page) {
   if(page==='trail')page='library';
   if(typeof page==='string' && (page==='settings'||page.startsWith('settings:'))){
@@ -227,7 +236,9 @@ function navigate(page) {
   }
   window.WorkspaceUI?.flush().catch(error=>showGlobalToast(error.message,'error'));
   const wasShelf = state.page === 'shelf';
+  const wasAgents = state.page === 'agents';
   state.page = page;
+  if (wasAgents && page !== 'agents') agentRadar?.deactivate?.();
   $$('.page').forEach((el) => el.classList.toggle('is-active', el.id === `page-${page}`));
   $$('.nav-item').forEach((el) => {
     const active = el.dataset.page === page;
@@ -241,6 +252,7 @@ function navigate(page) {
     refreshShelf();
   }
   if (page === 'library') refreshLibrary();
+  if (page === 'agents') agentRadar?.activate?.();
   if (page === 'calendar' || page === 'markdown') window.WorkspaceUI.open(page);
 }
 
@@ -2885,6 +2897,7 @@ function installEvents() {
       { id: 'cmd-theme', group: '工作区与外观', icon: '色', title: '切换外观主题预设', detail: '钻取选择 6 套东方传统色预设', keywords: 'theme color zhuti', children: themeChildren },
       { id: 'nav-shelf', group: '工作台页面', icon: '序', title: '任务总览', detail: '围绕任务组织截图、文字与桌面现场', keywords: 'tasks shelf renwu', run: () => navigate('shelf') },
       { id: 'nav-library', group: '工作台页面', icon: '库', title: '素材库', detail: '搜索全部剪贴板与截图记录', keywords: 'library history neirong sucai', run: () => navigate('library') },
+      { id: 'nav-agents', group: '工作台页面', icon: '等', title: 'AI 看板', detail: '实时追踪 Claude / 反重力 / GPT 各条线状态', keywords: 'ai agent radar claude gpt antigravity kanban jiangong', run: () => navigate('agents') },
       { id: 'nav-calendar', group: '工作台页面', icon: '历', title: '日历与待办', detail: '查看今日日程与 ICS 订阅', keywords: 'calendar rili', run: () => navigate('calendar') },
       { id: 'nav-markdown', group: '工作台页面', icon: '文', title: 'Markdown 笔记', detail: '撰写与导出文档', keywords: 'markdown md biji', run: () => navigate('markdown') },
       { id: 'nav-settings', group: '工作台页面', icon: '设', title: '偏好设置（独立窗口）', detail: '外观、快捷键、AI 与隐私设置', keywords: 'settings shezhi', run: () => openStandaloneSettings('general') }
@@ -2907,6 +2920,10 @@ function installEvents() {
       }
     }
     // 预览层打开时，Esc 只关预览层，不再落到弹窗或输入框逻辑
+    if (event.key === 'Escape' && agentRadar?.closeDetail?.()) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape' && closePreview()) {
       event.preventDefault();
       return;
@@ -2993,6 +3010,10 @@ async function init() {
     onSearchChange: refreshShelfPinyinMatches,
     onBack: () => closeTaskDetail()
   }) || null;
+  agentRadar = window.SuiraAgentRadar?.mount($('#page-agents'), {
+    onToast: showGlobalToast,
+    onBadgeUpdate: syncAgentsNavBadge
+  }) || null;
   installEvents();
   if (standaloneTool === 'settings') {
     const initialTab = new URLSearchParams(location.search).get('tab') || 'general';
@@ -3006,6 +3027,15 @@ async function init() {
   }
   state.executions = (await window.suira.executions.list(200)) || [];
   navigate('shelf');
+  window.suira.agents?.snapshot?.({ force: false })?.then?.((snap) => {
+    if (snap?.ok) {
+      syncAgentsNavBadge({
+        waiting: Number(snap.summary?.waiting || 0),
+        running: Number(snap.summary?.running || 0),
+        activeTotal: Number(snap.summary?.activeTotal || 0)
+      });
+    }
+  })?.catch?.(() => {});
 }
 
 init().catch((error) => {
