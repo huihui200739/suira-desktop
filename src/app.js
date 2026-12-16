@@ -265,7 +265,7 @@ async function refreshShelf() {
   const contentVersion = ++contentRefreshVersion;
   const [tasks, items, executions] = await Promise.all([
     window.suira.tasks.list(),
-    window.suira.content.list({ limit: 300 }),
+    window.suira.content.list({ limit: 300, cardDetails: state.page === 'library' }),
     window.suira.executions.list(200)
   ]);
   if (version !== shelfRefreshVersion) return;
@@ -895,7 +895,7 @@ let libraryRefreshVersion = 0;
 async function refreshLibrary() {
   const version = ++libraryRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
-  const items = await window.suira.content.list({ limit: 300, excludeWorkspace: true });
+  const items = await window.suira.content.list({ limit: 300, excludeWorkspace: true, cardDetails: true });
   if (version !== libraryRefreshVersion || contentVersion !== contentRefreshVersion) return;
   state.items = items || [];
   if ($('#nav-library-count')) $('#nav-library-count').textContent = String(state.items.filter((item) => !item.meta?.workspace).length);
@@ -1079,6 +1079,49 @@ function extractLibraryFileExt(title, filePath) {
   return 'FILE';
 }
 
+const LIBRARY_GENERIC_IMAGE_TITLES = new Set(['', '剪贴板图片', '屏幕截图', '图片', '截图']);
+
+function formatLibraryImageCaption(item) {
+  const rawTitle = String(item?.title || '').trim();
+  if (!LIBRARY_GENERIC_IMAGE_TITLES.has(rawTitle)) {
+    return { text: rawTitle, isMeta: false, needsNaturalFallback: false };
+  }
+  const width = Math.round(Number(item?.meta?.width || 0));
+  const height = Math.round(Number(item?.meta?.height || 0));
+  if (width > 0 && height > 0) {
+    return { text: `${width}×${height}`, isMeta: true, needsNaturalFallback: false };
+  }
+  return { text: '', isMeta: true, needsNaturalFallback: Boolean(String(item?.filePath || '').trim()) };
+}
+
+function libraryDateBucket(timestamp, now = Date.now()) {
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const yesterdayStart = new Date(todayStart);
+  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+  const ts = Number(timestamp || 0);
+  if (ts >= todayStart.getTime()) return 'today';
+  if (ts >= yesterdayStart.getTime()) return 'yesterday';
+  return 'earlier';
+}
+
+const LIBRARY_DATE_GROUP_ORDER = [
+  { key: 'today', label: '今天' },
+  { key: 'yesterday', label: '昨天' },
+  { key: 'earlier', label: '更早' }
+];
+
+function createLibraryDateGroup(key, label, count) {
+  const el = document.createElement('div');
+  el.className = 'lib-date-group';
+  el.dataset.group = key;
+  el.setAttribute('role', 'heading');
+  el.setAttribute('aria-level', '2');
+  el.innerHTML = `${escapeHtml(label)} <i>${count} 项</i>`;
+  el._suiraSig = `${key}\0${count}`;
+  return el;
+}
+
 function createLibraryCard(item, derivedCount, sig) {
   const fileDesc = item.kind === 'files' && window.SuiraFileName
     ? window.SuiraFileName.describeFileItem(item, 28, item.title)
@@ -1089,7 +1132,12 @@ function createLibraryCard(item, derivedCount, sig) {
   let displayTitle = fileDesc ? fileDesc.display : (item.title || '');
   let titleClass = 'lib-card-title';
   let isAutoExcerpt = false;
-  if (item.kind === 'link') {
+  let imageCaption = null;
+  if (item.kind === 'image') {
+    imageCaption = formatLibraryImageCaption(item);
+    displayTitle = imageCaption.text;
+    if (imageCaption.isMeta) titleClass = 'lib-card-meta';
+  } else if (item.kind === 'link') {
     displayTitle = extractLibraryLinkHost(item.text || item.title) || displayTitle;
   } else if (item.kind === 'text') {
     const normTitle = String(displayTitle || '').replace(/\s+/g, ' ').trim();
@@ -1123,7 +1171,7 @@ function createLibraryCard(item, derivedCount, sig) {
       ${objectVisual}
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b class="${titleClass}" title="${escapeHtml(rawTitle || displayTitle)}">${escapeHtml(displayTitle)}</b>
+        <b class="${titleClass}" title="${escapeHtml(displayTitle || rawTitle || '')}">${escapeHtml(displayTitle)}</b>
         ${item.pinned ? '<span class="pin-mark" title="已固定，不会被自动清理">固定</span>' : ''}
         <time>${relativeTime(item.createdAt)}</time>
       </header>
@@ -1145,13 +1193,31 @@ function createLibraryCard(item, derivedCount, sig) {
       </footer>
     </article>`.trim();
   const card = tpl.content.firstElementChild;
-  if (item.kind === 'image' && item.thumbnail) {
+  if (item.kind === 'image') {
     const thumbImg = card.querySelector('.shelf-thumb');
     if (thumbImg) {
-      thumbImg.onerror = () => {
-        thumbImg.onerror = null;
-        if (thumbImg.src !== item.thumbnail) thumbImg.src = item.thumbnail;
-      };
+      if (item.thumbnail) {
+        thumbImg.onerror = () => {
+          thumbImg.onerror = null;
+          thumbImg.dataset.usedThumbnailFallback = '1';
+          if (thumbImg.src !== item.thumbnail) thumbImg.src = item.thumbnail;
+        };
+      }
+      if (imageCaption?.needsNaturalFallback) {
+        const fillFromNatural = () => {
+          if (thumbImg.dataset.usedThumbnailFallback === '1') return;
+          if (thumbImg.naturalWidth > 0 && thumbImg.naturalHeight > 0) {
+            const labelEl = card.querySelector('.shelf-card-head b');
+            const dimText = `${thumbImg.naturalWidth}×${thumbImg.naturalHeight}`;
+            if (labelEl && !labelEl.textContent) {
+              labelEl.textContent = dimText;
+              labelEl.title = dimText;
+            }
+          }
+        };
+        if (thumbImg.complete) fillFromNatural();
+        else thumbImg.addEventListener('load', fillFromNatural, { once: true });
+      }
     }
   }
   const footer = card.querySelector('.shelf-card-actions');
@@ -1180,7 +1246,8 @@ function renderLibrary() {
   ensureLibraryGridDelegation(grid);
   const active = document.activeElement;
   const focusedCard = grid.contains(active) ? active.closest('.library-card')?.dataset.id : null;
-  const focusIndex = focusedCard ? [...grid.children].findIndex((card) => card.dataset.id === focusedCard) : -1;
+  const prevCards = [...grid.querySelectorAll(':scope > .library-card')];
+  const focusIndex = focusedCard ? prevCards.findIndex((card) => card.dataset.id === focusedCard) : -1;
   const items = getVisibleItems();
   $('#page-library .lib-count').textContent = `${items.length} 项`;
   if (!items.length) {
@@ -1195,36 +1262,64 @@ function renderLibrary() {
       derivedCounts.set(parentId, (derivedCounts.get(parentId) || 0) + 1);
     }
   }
-  const existing = new Map();
+  const existingCards = new Map();
+  const existingGroups = new Map();
   for (const node of [...grid.children]) {
-    if (node.classList.contains('library-card') && node.dataset.id) existing.set(node.dataset.id, node);
+    if (node.classList.contains('library-card') && node.dataset.id) existingCards.set(node.dataset.id, node);
+    else if (node.classList.contains('lib-date-group') && node.dataset.group) existingGroups.set(node.dataset.group, node);
     else node.remove();
   }
-  const desired = items.map((item) => {
-    const derivedCount = derivedCounts.get(item.id) || 0;
-    const relTime = relativeTime(item.createdAt);
-    const sig = `${item.kind}\0${item.title}\0${item.pinned ? 1 : 0}\0${relTime}\0${item.thumbnail || ''}\0${item.text || ''}\0${item.filePath || ''}\0${derivedCount}\0${state.ocrBusy.has(item.id) ? 1 : 0}`;
-    const prev = existing.get(item.id);
-    if (prev && prev._suiraSig === sig) {
-      existing.delete(item.id);
-      return prev;
+  const now = Date.now();
+  const buckets = new Map(LIBRARY_DATE_GROUP_ORDER.map((group) => [group.key, []]));
+  for (const item of items) {
+    buckets.get(libraryDateBucket(item.createdAt, now)).push(item);
+  }
+  const desired = [];
+  for (const group of LIBRARY_DATE_GROUP_ORDER) {
+    const groupItems = buckets.get(group.key);
+    if (!groupItems.length) continue;
+    const groupSig = `${group.key}\0${groupItems.length}`;
+    let groupEl = existingGroups.get(group.key);
+    if (groupEl) {
+      existingGroups.delete(group.key);
+      if (groupEl._suiraSig !== groupSig) {
+        groupEl.innerHTML = `${escapeHtml(group.label)} <i>${groupItems.length} 项</i>`;
+        groupEl._suiraSig = groupSig;
+      }
+    } else {
+      groupEl = createLibraryDateGroup(group.key, group.label, groupItems.length);
     }
-    if (prev) {
-      const openToggle = prev.querySelector('.lib-menu-toggle[aria-expanded="true"]');
-      if (openToggle) closeLibraryMenu();
+    desired.push(groupEl);
+    for (const item of groupItems) {
+      const derivedCount = derivedCounts.get(item.id) || 0;
+      const relTime = relativeTime(item.createdAt);
+      const dims = `${Math.round(Number(item.meta?.width || 0))}x${Math.round(Number(item.meta?.height || 0))}`;
+      const sig = `${item.kind}\0${item.title}\0${item.pinned ? 1 : 0}\0${relTime}\0${dims}\0${item.thumbnail || ''}\0${item.text || ''}\0${item.filePath || ''}\0${derivedCount}\0${state.ocrBusy.has(item.id) ? 1 : 0}`;
+      const prev = existingCards.get(item.id);
+      if (prev && prev._suiraSig === sig) {
+        existingCards.delete(item.id);
+        desired.push(prev);
+        continue;
+      }
+      if (prev) {
+        const openToggle = prev.querySelector('.lib-menu-toggle[aria-expanded="true"]');
+        if (openToggle) closeLibraryMenu();
+      }
+      desired.push(createLibraryCard(item, derivedCount, sig));
     }
-    return createLibraryCard(item, derivedCount, sig);
-  });
-  for (const stale of existing.values()) {
+  }
+  for (const staleGroup of existingGroups.values()) staleGroup.remove();
+  for (const stale of existingCards.values()) {
     if (stale.querySelector('.lib-menu-toggle[aria-expanded="true"]')) closeLibraryMenu();
     stale.remove();
   }
-  desired.forEach((card, index) => {
+  desired.forEach((node, index) => {
     const current = grid.children[index];
-    if (current !== card) grid.insertBefore(card, current || null);
+    if (current !== node) grid.insertBefore(node, current || null);
   });
   if (focusedCard && !grid.contains(document.activeElement)) {
-    const next = [...grid.children].find((card) => card.dataset.id === focusedCard) || grid.children[Math.min(focusIndex, grid.children.length - 1)];
+    const nextCards = [...grid.querySelectorAll(':scope > .library-card')];
+    const next = nextCards.find((card) => card.dataset.id === focusedCard) || nextCards[Math.min(focusIndex, nextCards.length - 1)];
     next?.querySelector('.lib-menu-toggle')?.focus({ preventScroll: true });
   }
 }

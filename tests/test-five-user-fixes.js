@@ -586,6 +586,72 @@ async function run() {
     }), '空任务 · 11/27');
   });
 
+  // 13. Library L1+L2+L3 refinements: image dimension caption, date grouping, and toolbar clear placement
+  await test('素材库 L1 图片尺寸底栏、L2 按日期分组头与 L3 清理按钮移至筛选栏最右均已生效', () => {
+    const vm = require('node:vm');
+    const appJs = read('src/app.js');
+    const indexHtml = read('src/index.html');
+    const stylesCss = read('src/styles.css');
+    const mistCss = read('src/workspace-mist.css');
+
+    // L3: #library-clear moved out of #page-library .page-actions into #page-library .toolbar after #library-filters
+    const libPageMatch = indexHtml.match(/<section class="page" id="page-library"[\s\S]*?<\/section>/);
+    assert.ok(libPageMatch, '应存在 #page-library 页面');
+    const libHtml = libPageMatch[0];
+    const headMatch = libHtml.match(/<div class="page-head">[\s\S]*?<\/div>\s*<div class="toolbar">/);
+    const toolbarMatch = libHtml.match(/<div class="toolbar">[\s\S]*?<\/div>\s*<div class="library-grid"/);
+    assert.ok(headMatch && !headMatch[0].includes('id="library-clear"'), 'L3: #library-clear 不得再紧挨主按钮放在 .page-head');
+    assert.ok(toolbarMatch && toolbarMatch[0].includes('id="library-filters"') && toolbarMatch[0].includes('id="library-clear"'), 'L3: #library-clear 应位于 .toolbar 内');
+    assert.ok(toolbarMatch[0].indexOf('id="library-filters"') < toolbarMatch[0].indexOf('id="library-clear"'), 'L3: #library-clear 应排在 #library-filters 右侧');
+    assert.ok(mistCss.includes('html.workbench #page-library .toolbar') && mistCss.includes('justify-content: flex-start') && mistCss.includes('html.workbench #page-library .toolbar .filter-chips { margin-left: auto; }'), 'L3: 工具栏应保持左对齐并把筛选条与清理按钮自然推到右侧');
+    assert.ok(stylesCss.includes('.lib-date-group') && stylesCss.includes('grid-column: 1 / -1'), 'L2: 分组头应横跨整个素材库网格');
+    assert.ok(appJs.includes('cardDetails: true'), 'L1: 刷新素材库时应请求原图尺寸元数据 cardDetails: true');
+
+    // Extract & execute pure L1/L2 helpers from src/app.js
+    const startIdx = appJs.indexOf('const LIBRARY_GENERIC_IMAGE_TITLES =');
+    const endIdx = appJs.indexOf('function createLibraryCard(', startIdx);
+    assert.ok(startIdx > 0 && endIdx > startIdx, '应在 src/app.js 中找到 L1/L2 纯函数片段');
+    const sandbox = {};
+    vm.runInNewContext(appJs.slice(startIdx, endIdx), sandbox);
+    const { formatLibraryImageCaption, libraryDateBucket } = sandbox;
+
+    // L1: Generic image titles -> original dimensions; missing dims -> blank (+ natural fallback only if filePath exists); custom title -> preserved
+    const caption = (item) => ({ ...formatLibraryImageCaption(item) });
+    assert.deepEqual(caption({ kind: 'image', title: '剪贴板图片', meta: { width: 1440, height: 900 } }), {
+      text: '1440×900',
+      isMeta: true,
+      needsNaturalFallback: false
+    });
+    assert.deepEqual(caption({ kind: 'image', title: '屏幕截图', meta: { width: 1920, height: 1080 } }), {
+      text: '1920×1080',
+      isMeta: true,
+      needsNaturalFallback: false
+    });
+    assert.deepEqual(caption({ kind: 'image', title: '剪贴板图片', filePath: 'C:\\a.png', meta: {} }), {
+      text: '',
+      isMeta: true,
+      needsNaturalFallback: true
+    });
+    assert.deepEqual(caption({ kind: 'image', title: '剪贴板图片', thumbnail: 'data:image/png;base64,xx', meta: {} }), {
+      text: '',
+      isMeta: true,
+      needsNaturalFallback: false
+    });
+    assert.deepEqual(caption({ kind: 'image', title: '首页设计稿.png', meta: { width: 1200, height: 800 } }), {
+      text: '首页设计稿.png',
+      isMeta: false,
+      needsNaturalFallback: false
+    });
+
+    // L2: Date bucketing (today / yesterday / earlier) using local midnight boundaries
+    const now = new Date(2026, 11, 16, 15, 30, 0).getTime();
+    assert.equal(libraryDateBucket(new Date(2026, 11, 16, 0, 1, 0).getTime(), now), 'today');
+    assert.equal(libraryDateBucket(new Date(2026, 11, 15, 23, 59, 0).getTime(), now), 'yesterday');
+    assert.equal(libraryDateBucket(new Date(2026, 11, 15, 0, 0, 0).getTime(), now), 'yesterday');
+    assert.equal(libraryDateBucket(new Date(2026, 11, 14, 23, 59, 59).getTime(), now), 'earlier');
+    assert.equal(libraryDateBucket(0, now), 'earlier');
+  });
+
   console.log(`\nPASS test-five-user-fixes (${passed} tests)`);
 }
 
