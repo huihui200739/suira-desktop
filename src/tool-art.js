@@ -30,7 +30,8 @@
     voice: 'blue',
     recorder: 'orange',
     'lan-share': 'jade',
-    stepshot: 'orange'
+    stepshot: 'orange',
+    agents: 'iris'
   };
 
   const kinds = {
@@ -60,7 +61,8 @@
     app: 'app-object',
     recorder: 'recorder-object',
     'lan-share': 'lan-share-object',
-    stepshot: 'stepshot-object'
+    stepshot: 'stepshot-object',
+    agents: 'agent-radar'
   };
 
   function glyph(id, u) {
@@ -185,6 +187,15 @@
           '<line class="art-stroke-54" stroke-width="2.2" x1="16" y1="31" x2="22.5" y2="31"/>'
         );
 
+      case 'agents':
+        return (
+          `<circle class="art-rim-hi" cx="24" cy="15" r="5.3" fill="${gh}"/>` +
+          '<circle class="art-ink" cx="24" cy="15" r="2.1"/>' +
+          '<path class="art-stroke-84" stroke-width="2.2" stroke-linecap="round" d="M13 35c.7-6 4.2-9.2 11-9.2s10.3 3.2 11 9.2"/>' +
+          '<circle class="art-rim-soft" cx="12.5" cy="22" r="3.2"/>' +
+          '<circle class="art-rim-soft" cx="35.5" cy="22" r="3.2"/>' +
+          '<path class="art-stroke-62" stroke-width="1.8" stroke-linecap="round" d="m16 20 3.5-2m12.5 2-3.5-2M16 25l3 2m13-2-3 2"/>'
+        );
       case 'markdown':
         return (
           `<rect class="art-rim-soft" x="10.5" y="13" width="27" height="22" rx="6" fill="${gl}"/>` +

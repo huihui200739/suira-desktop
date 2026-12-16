@@ -1497,7 +1497,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .conflict-scope-badge {
   display: inline-flex; align-items: center;
   height: 20px; padding: 0 7px; border-radius: 999px;
-  font-size: 11px; font-weight: 600;
+  font-size: 12px; font-weight: 600;
   border: 1px solid var(--line); background: var(--paper-raised); color: var(--ink-soft);
 }
 .conflict-scope-badge.is-panel {
@@ -1540,7 +1540,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .conflict-btn.is-primary:hover:not(:disabled) { background: var(--accent-10); }
 .conflict-btn:disabled { opacity: .55; cursor: wait; }
 .conflict-empty { padding: 20px 12px; text-align: center; font-size: var(--text-2); color: var(--ink-muted); }
-.conflict-btn.is-alt-choice { padding: 0 9px; font-family: var(--font-mono); font-size: 11px; }
+.conflict-btn.is-alt-choice { padding: 0 9px; font-family: var(--font-mono); font-size: 12px; }
 .conflict-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
 #conflict-move-all { margin-right: auto; }
 }
