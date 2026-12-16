@@ -1,0 +1,113 @@
+/* Focused workbench polish. Uses existing semantic tokens so all themes stay supported. */
+.app-shell {
+  background:
+    radial-gradient(900px 420px at 92% -8%, color-mix(in srgb, var(--accent-4) 42%, transparent), transparent 72%),
+    var(--paper);
+}
+/* Keep the shell calm while giving the primary actions a clear visual anchor. */
+.titlebar-right { gap: 8px; }
+.titlebar-right .primary-btn { min-height: 36px; padding-inline: 14px; }
+.titlebar-right .win-icon-btn { border-radius: 10px; }
+.titlebar {
+  min-height: 68px;
+  padding-inline: 24px;
+  border-bottom-color: color-mix(in srgb, var(--line-strong) 70%, transparent);
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(1.1);
+}
+.brand { gap: 11px; }
+.brand img { width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 5px 16px color-mix(in srgb, var(--accent-9) 18%, transparent); }
+.brand b { letter-spacing: .02em; }
+.brand span { letter-spacing: .14em; opacity: .58; }
+.win-tabs { gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 13px; background: color-mix(in srgb, var(--paper-soft) 88%, transparent); }
+.win-tab { min-height: 34px; padding-inline: 14px; border-radius: 9px; color: var(--ink-soft); transition: background .18s ease, color .18s ease, transform .18s ease; }
+.win-tab:hover { color: var(--ink); background: var(--surface-hover); }
+.win-tab.is-active { color: var(--ink); background: var(--paper-raised); box-shadow: 0 2px 9px color-mix(in srgb, var(--ink) 9%, transparent), inset 0 0 0 1px var(--line); }
+.primary-btn, .win-btn-primary { border-radius: 10px; box-shadow: 0 5px 14px color-mix(in srgb, var(--accent-9) 18%, transparent); transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+.primary-btn:hover, .win-btn-primary:hover { transform: translateY(-1px); filter: brightness(1.04); box-shadow: 0 8px 20px color-mix(in srgb, var(--accent-9) 25%, transparent); }
+.main-scroll { padding: 26px 30px 44px; }
+.page-head { margin-bottom: 22px; }
+.page-head h1 { letter-spacing: -.035em; font-size: clamp(26px, 3vw, 36px); }
+.page-description { max-width: 560px; color: var(--ink-soft); }
+.shelf-overview-bar, .toolbar, .stream-bar { border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper-raised) 78%, transparent); box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 5%, transparent); }
+.shelf-overview-bar { padding: 8px 10px; margin-bottom: 18px; }
+.compact-search, .searchbox { border-radius: 10px; background: var(--paper); border-color: var(--line-strong); transition: border-color .18s ease, box-shadow .18s ease; }
+.compact-search:focus-within, .searchbox:focus-within { border-color: var(--accent-8); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-8) 18%, transparent); }
+.jewel-grid, .library-grid { gap: 14px; }
+.jewel-grid > *, .library-grid > * { border-radius: 16px; border-color: var(--line); box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 5%, transparent); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.jewel-grid > *:hover, .library-grid > *:hover { transform: translateY(-3px); border-color: var(--line-strong); box-shadow: 0 14px 30px color-mix(in srgb, var(--ink) 10%, transparent); }
+.text-filters button, .chip { border-radius: 9px; transition: background .18s ease, color .18s ease; }
+.text-filters button[aria-pressed="true"], .chip.is-active { background: var(--accent-3); color: var(--ink); }
+
+/* ---------- workspace refresh ---------- */
+.app-body { background: var(--paper); }
+.main-scroll { scroll-padding-top: 24px; }
+.shelf-overview { max-width: 1180px; margin-inline: auto; }
+.shelf-overview-bar { min-height: 58px; display: flex; align-items: center; gap: 16px; }
+.task-filters { flex: 1; min-width: 0; }
+.task-search { flex: 0 1 280px; }
+.task-search input { min-width: 0; }
+.task-list:empty::before {
+  content: "还没有任务";
+  display: grid;
+  min-height: 210px;
+  place-items: center;
+  padding: 30px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 18px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--paper-raised) 88%, transparent), color-mix(in srgb, var(--accent-2) 45%, transparent));
+  color: var(--ink-muted);
+  font-size: var(--text-3);
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.task-list:empty::after {
+  content: "用一个任务收住截图、文字和链接";
+  display: block;
+  margin-top: -88px;
+  margin-bottom: 64px;
+  text-align: center;
+  color: var(--ink-faint);
+  font-size: var(--text-1);
+}
+.jewel-grid > *, .library-grid > * { overflow: clip; }
+.jewel-grid > *:focus-within, .library-grid > *:focus-within { border-color: var(--accent-8); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-8) 14%, transparent), 0 12px 26px color-mix(in srgb, var(--ink) 8%, transparent); }
+.detail-empty { min-height: 52vh; border: 1px dashed var(--line-strong); border-radius: 22px; background: radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--accent-3) 65%, transparent), transparent 52%), var(--paper-raised); }
+.detail-empty b { font-size: 18px; }
+.detail-empty p { max-width: 360px; line-height: 1.7; }
+.page-head { align-items: center; }
+.page-eyebrow { margin-bottom: 7px; color: var(--accent-9); font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.page-actions .quiet-btn { background: color-mix(in srgb, var(--paper-raised) 88%, transparent); }
+.toolbar { padding: 10px; gap: 12px; }
+.searchbox { min-height: 40px; }
+.filter-chips { padding: 3px; }
+.chip { min-height: 32px; padding-inline: 12px; }
+.stream-bar { padding: 8px 10px; }
+.stream-tools { gap: 8px; }
+.stream-sort { min-height: 36px; border-radius: 9px; border-color: var(--line-strong); background: var(--paper); }
+
+/* Improve the first-run state without adding markup or changing behavior. */
+.task-list:empty { min-height: 220px; }
+.task-list:empty::before { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--paper-raised) 55%, transparent); }
+
+/* Keyboard users get the same emphasis as pointer users. */
+.win-tab:focus-visible, .primary-btn:focus-visible, .compact-search:focus-within,
+.jewel-grid > *:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .shelf-overview-bar { flex-direction: column; align-items: stretch; }
+  .task-search { flex-basis: auto; width: 100%; }
+  .task-filters { overflow-x: auto; padding-bottom: 2px; }
+  .page-head { align-items: flex-start; flex-direction: column; }
+  .page-actions { width: 100%; padding-top: 0; }
+  .page-actions > * { flex: 1; }
+}
+@media (max-width: 760px) {
+  .titlebar { padding-inline: 14px; }
+  .main-scroll { padding: 18px 16px 32px; }
+  .brand span, .titlebar .primary-btn span { display: none; }
+  .win-tab { padding-inline: 10px; }
+  .shelf-overview-bar { align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
