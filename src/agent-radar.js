@@ -262,8 +262,11 @@
       }
 
       listEl.hidden = false;
-      listEl.innerHTML = items.map((item) => `
+      listEl.innerHTML = items.map((item) => {
+        const providerLabel = item.providerName || PROVIDER_LABELS[item.provider] || item.provider || '';
+        return `
         <button class="ar-done-row" type="button" data-ar-open-detail="${escapeHtml(item.id)}">
+          <span class="ar-provider-dot ar-done-dot" data-provider="${escapeHtml(item.provider)}" title="${escapeHtml(providerLabel)}" aria-hidden="true"></span>
           ${renderAvatar(item, true)}
           <span class="ar-done-row-copy">
             <b>${escapeHtml(item.title)}</b>
@@ -271,7 +274,8 @@
           </span>
           <span class="ar-done-row-time">${escapeHtml(formatClock(item.updatedAt))}</span>
         </button>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function renderSourcesBar(snap) {
@@ -398,6 +402,12 @@
         const headerToggleTitle = isTruncated
           ? `展开或收起最近 ${loadedCount} 条已载入会话（共发现 ${total} 条）`
           : '展开或收起全部会话';
+        const manuallyExpanded = ui.expandedProviders.has(provider.id);
+        const headerTotalLabel = (q || ui.metricFilter)
+          ? `匹配 ${rows.length} / 共 ${total} 条`
+          : manuallyExpanded
+            ? (isTruncated ? `收起 · 最近 ${rows.length} / 共 ${total} 条 ↑` : `收起 · 共 ${total} 条 ↑`)
+            : (rows.length < total ? `显示 ${rows.length} / 共 ${total} 条 →` : `共 ${total} 条`);
 
         return `
           <section class="ar-group-card" data-provider="${escapeHtml(provider.id)}" aria-label="${escapeHtml(provider.name)}">
@@ -408,7 +418,7 @@
                 <span class="ar-group-summary">${escapeHtml(provider.summaryLine || '暂无活跃会话')}</span>
               </div>
               <button class="ar-group-total-btn" type="button" data-ar-toggle-group="${escapeHtml(provider.id)}" title="${escapeHtml(headerToggleTitle)}">
-                共 ${total} 条 ${ui.expandedProviders.has(provider.id) ? '↓' : '→'}
+                ${escapeHtml(headerTotalLabel)}
               </button>
             </header>
             ${bodyHtml}

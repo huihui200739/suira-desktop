@@ -513,38 +513,54 @@ function startServer(mockScript) {
 
     // 2. Test provider filter + expand group + detail modal + Esc close
     const filterCheck = await session.evaluate(`(() => {
+      const waitingTile = document.querySelector('.ar-stat-tile[data-metric="waiting"][data-has-value="true"]');
+      const waitingPing = waitingTile ? getComputedStyle(waitingTile, '::after').content : 'none';
       document.querySelector('[data-ar-filter="claude"]').click();
       const onlyClaude = document.querySelectorAll('#ar-groups .ar-group-card').length;
       const beforeExpand = document.querySelectorAll('#ar-groups .ar-session-row').length;
+      const totalLabelBefore = (document.querySelector('[data-ar-toggle-group="claude"]')?.textContent || '').trim();
       document.querySelector('[data-ar-toggle-group="claude"]').click();
       const afterExpand = document.querySelectorAll('#ar-groups .ar-session-row').length;
+      const totalLabelAfter = (document.querySelector('[data-ar-toggle-group="claude"]')?.textContent || '').trim();
       document.querySelector('[data-ar-open-detail="claude:run-1"]').click();
       const detailOpen = !document.getElementById('ar-detail-backdrop').hidden;
       const detailTitle = document.getElementById('ar-detail-title').textContent;
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       const detailClosed = document.getElementById('ar-detail-backdrop').hidden;
       document.querySelector('[data-ar-filter="all"]').click();
-      return { onlyClaude, beforeExpand, afterExpand, detailOpen, detailTitle, detailClosed };
+      document.getElementById('ar-done-toggle').click();
+      const doneDots = [...document.querySelectorAll('#ar-done-list .ar-done-row .ar-done-dot')].map((el) => el.dataset.provider);
+      document.getElementById('ar-done-toggle').click();
+      return { waitingPing, onlyClaude, beforeExpand, afterExpand, totalLabelBefore, totalLabelAfter, detailOpen, detailTitle, detailClosed, doneDots };
     })()`);
+    assert.notEqual(filterCheck.waitingPing, 'none', 'R4: 等你 > 0 时应显示朱砂呼吸点伪元素');
     assert.equal(filterCheck.onlyClaude, 1);
     assert.equal(filterCheck.beforeExpand, 3);
     assert.equal(filterCheck.afterExpand, 4);
+    assert.equal(filterCheck.totalLabelBefore, '显示 3 / 共 28 条 →');
+    assert.equal(filterCheck.totalLabelAfter, '收起 · 最近 4 / 共 28 条 ↑');
+    assert.ok(filterCheck.doneDots.length > 0 && filterCheck.doneDots.every(Boolean), 'R2: 今天办完每行应带来源色点');
     assert.equal(filterCheck.detailOpen, true);
     assert.equal(filterCheck.detailTitle, '原创AI造桥负责人');
     assert.equal(filterCheck.detailClosed, true);
-    console.log('  PASS  供应商筛选、展开全部、会话详情弹窗与 Esc 关闭正常');
+    console.log('  PASS  供应商筛选、展开口径、完成列表来源点、等你呼吸点与详情弹窗正常');
 
-    // 3. Test dismiss waiting -> switches left inbox to serene empty state ("现在没有事等你")
+    // 3. Test dismiss waiting -> switches left inbox to serene compact empty state ("现在没有事等你")
     await session.evaluate(`document.querySelector('[data-ar-act="dismiss-waiting"]').click()`);
     await session.evaluate(`new Promise((r) => setTimeout(r, 120))`);
-    const calmState = await session.evaluate(`(() => ({
-      emptyTitle: document.querySelector('#ar-inbox-card .ar-inbox-empty b')?.textContent || '',
-      restoreVisible: !document.getElementById('ar-restore-dismissed').hidden,
-      doneExpandedBefore: document.getElementById('ar-done-banner').dataset.expanded
-    }))()`);
+    const calmState = await session.evaluate(`(() => {
+      const emptyEl = document.querySelector('#ar-inbox-card .ar-inbox-empty');
+      return {
+        emptyTitle: emptyEl?.querySelector('b')?.textContent || '',
+        emptyHeight: emptyEl ? Math.round(emptyEl.getBoundingClientRect().height) : 999,
+        restoreVisible: !document.getElementById('ar-restore-dismissed').hidden,
+        doneExpandedBefore: document.getElementById('ar-done-banner').dataset.expanded
+      };
+    })()`);
     assert.equal(calmState.emptyTitle, '现在没有事等你');
+    assert.ok(calmState.emptyHeight > 0 && calmState.emptyHeight <= 110, `R1: 空态应压缩为单行紧凑条，实际高度 ${calmState.emptyHeight}px`);
     assert.equal(calmState.restoreVisible, true);
-    console.log('  PASS  标记已处理后左栏平滑切换为空闲态并支持一键恢复');
+    console.log('  PASS  标记已处理后左栏切换为单行紧凑空闲态并支持一键恢复');
 
     // 4. Test leaving agents pauses watch
     await session.evaluate(`document.querySelector('.nav-item[data-page="shelf"]').click()`);
