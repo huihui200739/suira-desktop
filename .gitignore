@@ -14,6 +14,7 @@ native/bin/
 # 运行时数据（绝不应提交：含用户内容与加密密钥）
 suira-data.json
 suira-data.key
+.suira-secrets/
 captures/
 recordings/
 clipboard-images/

@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -9,6 +10,7 @@ const { DatabaseSync } = require('node:sqlite');
 const test = require('node:test');
 const license = require('../lib/license-service');
 const { openLicenseSettingsStore, SqliteSuiraStore } = require('../lib/sqlite-store');
+const { issueOfflineLicenseToken } = require('../tools/issue-offline-license');
 
 const source = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
@@ -257,4 +259,128 @@ test('manual verification never downgrades a valid offline SL1 credential', asyn
     deviceHash: online.deviceHash, deviceName: os.hostname()
   } }]);
   assert.equal(store.getSettings().license.licenseToken, 'SL1.offline-token');
+});
+
+test('activates, verifies, and rejects Ed25519 offline licenses completely without network', async t => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-offline-license-'));
+  const store = new SqliteSuiraStore(profile);
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+  const prevPub = process.env.SUIRA_OFFLINE_LICENSE_PUBLIC_KEY;
+  const prevBase = process.env.SUIRA_LICENSE_API_BASE;
+  process.env.SUIRA_OFFLINE_LICENSE_PUBLIC_KEY = publicKey.export({ type: 'spki', format: 'pem' });
+  process.env.SUIRA_LICENSE_API_BASE = 'http://127.0.0.1:1';
+  t.after(async () => {
+    if (prevPub === undefined) delete process.env.SUIRA_OFFLINE_LICENSE_PUBLIC_KEY;
+    else process.env.SUIRA_OFFLINE_LICENSE_PUBLIC_KEY = prevPub;
+    if (prevBase === undefined) delete process.env.SUIRA_LICENSE_API_BASE;
+    else process.env.SUIRA_LICENSE_API_BASE = prevBase;
+    await store.dispose();
+    fs.rmSync(profile, { recursive: true, force: true });
+  });
+
+  const deviceHash = license.getStatus(store).deviceHash;
+  const { token } = issueOfflineLicenseToken({
+    privateKey,
+    key: 'SUIRA-GIFT-TEST-0001',
+    note: 'friend-a'
+  });
+  assert.equal(license.extractProtocolKey(`suira://activate?key=${encodeURIComponent(token)}`), token);
+
+  // Tampered signature must be rejected without touching SQLite.
+  const tampered = `${token.slice(0, -2)}${token.endsWith('AA') ? 'BB' : 'AA'}`;
+  const badSig = await license.activate(store, tampered);
+  assert.equal(badSig.activated, false);
+  assert.equal(badSig.code, 'INVALID_OFFLINE_SIGNATURE');
+  assert.equal(license.getStatus(store).activated, false);
+
+  // Device mismatch and expiration must be enforced.
+  const wrongDevice = issueOfflineLicenseToken({
+    privateKey,
+    key: 'SUIRA-GIFT-TEST-0002',
+    deviceHash: '0'.repeat(32)
+  }).token;
+  assert.equal((await license.activate(store, wrongDevice)).code, 'DEVICE_MISMATCH');
+
+  const expired = issueOfflineLicenseToken({
+    privateKey,
+    key: 'SUIRA-GIFT-TEST-0003',
+    expiresAt: '2020-01-01T00:00:00Z'
+  }).token;
+  assert.equal((await license.activate(store, expired)).code, 'OFFLINE_LICENSE_EXPIRED');
+
+  // Copy-pasted token with whitespace activates offline and passes local verify.
+  const wrapped = `  ${token.slice(0, 40)}\n  ${token.slice(40)}  `;
+  const activated = await license.activate(store, wrapped);
+  assert.equal(activated.activated, true);
+  assert.equal(activated.offline, true);
+  assert.equal(activated.licenseKey, 'SUIRA-GIFT-TEST-0001');
+  assert.equal(license.getStatus(store).activated, true);
+
+  const verified = await license.verify(store);
+  assert.equal(verified.activated, true);
+  assert.equal(verified.verified, true);
+  assert.equal(verified.offline, true);
+
+  // Forged SO1 token written directly to SQLite must fail signature verification.
+  await store.updateSettings({
+    license: { plan: 'pro', licenseKey: 'SUIRA-GIFT-TEST-0001', licenseToken: tampered, deviceHash }
+  });
+  assert.equal(license.getStatus(store).activated, false);
+
+  // Restore valid offline token and confirm local deactivate succeeds without network.
+  await license.activate(store, token);
+  const deactivated = await license.deactivate(store);
+  assert.deepEqual(deactivated, { ok: true, deactivated: true, activated: false, plan: 'free' });
+  assert.equal(license.getStatus(store).activated, false);
+});
+
+test('fails over across configured portal endpoints when primary endpoints fail or return non-JSON', async t => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-portal-failover-'));
+  const store = new SqliteSuiraStore(profile);
+  const badGateway = http.createServer((_req, res) => {
+    res.statusCode = 502;
+    res.setHeader('content-type', 'text/html');
+    res.end('<html>502 Bad Gateway</html>');
+  });
+  const healthyPortal = http.createServer(async (req, res) => {
+    const body = [];
+    for await (const chunk of req) body.push(chunk);
+    const payload = JSON.parse(Buffer.concat(body).toString());
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({
+      ok: true,
+      activated: true,
+      licenseKey: payload.licenseKey,
+      licenseToken: 'SL1.failover-token',
+      maxDevices: 2,
+      activeDevices: 1,
+      issuedAt: '2026-12-16T08:50:00.000Z'
+    }));
+  });
+  await new Promise(resolve => badGateway.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => healthyPortal.listen(0, '127.0.0.1', resolve));
+  const prevBase = process.env.SUIRA_LICENSE_API_BASE;
+  const prevBases = process.env.SUIRA_LICENSE_API_BASES;
+  delete process.env.SUIRA_LICENSE_API_BASE;
+  process.env.SUIRA_LICENSE_API_BASES = [
+    'http://127.0.0.1:1',
+    `http://127.0.0.1:${badGateway.address().port}`,
+    `http://127.0.0.1:${healthyPortal.address().port}`
+  ].join(',');
+  t.after(async () => {
+    if (prevBase === undefined) delete process.env.SUIRA_LICENSE_API_BASE;
+    else process.env.SUIRA_LICENSE_API_BASE = prevBase;
+    if (prevBases === undefined) delete process.env.SUIRA_LICENSE_API_BASES;
+    else process.env.SUIRA_LICENSE_API_BASES = prevBases;
+    await new Promise(resolve => badGateway.close(resolve));
+    await new Promise(resolve => healthyPortal.close(resolve));
+    await store.dispose();
+    fs.rmSync(profile, { recursive: true, force: true });
+  });
+
+  assert.equal(license.portalBases().length, 3);
+  const res = await license.activate(store, 'SUIRA-FAILOVER-0001');
+  assert.equal(res.activated, true);
+  assert.equal(res.licenseKey, 'SUIRA-FAILOVER-0001');
+  assert.equal(license.getStatus(store).activated, true);
 });

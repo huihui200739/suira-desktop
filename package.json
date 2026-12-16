@@ -53,6 +53,7 @@
     "audit:batch3": "node tools/fuyin-modules.js",
     "dist": "electron-builder --win nsis --publish never",
     "dist:portable": "electron-builder --win portable --publish never",
+    "license:issue": "node tools/issue-offline-license.js",
     "release:updates": "node tools/publish-updates.js",
     "verify:island": "node tools/electron-island-check.js",
     "verify:core": "node tools/electron-core-check.js",
