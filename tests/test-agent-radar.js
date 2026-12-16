@@ -265,3 +265,43 @@ test('watching notifies newly waiting sessions and refuses to poll while hidden'
   visible = false;
   service.setWatching(false);
 });
+
+test('parses all today sessions beyond 60 and reports truncation accurately for older archives', async t => {
+  const fixedNow = new Date(2026, 11, 16, 16, 0, 0).getTime();
+  const fixture = await makeFixture('agent-radar-cap-', fixedNow);
+  t.after(() => fs.rm(fixture.homeDir, { recursive: true, force: true }));
+  // 65 sessions completed earlier today (>2h ago) for Claude: none should be dropped from doneToday.
+  for (let i = 0; i < 65; i += 1) {
+    const ts = fixture.now - (3 * 60 + i) * 60000;
+    await writeLog(path.join(fixture.claude, `today-${i}.jsonl`), [
+      claudeUser(`today-${i}`, ts - 60000),
+      { type: 'assistant', sessionId: `today-${i}`, timestamp: new Date(ts).toISOString(),
+        message: { role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: `完成 ${i}` }] } }
+    ], ts);
+  }
+  // 65 stale sessions from 3 days ago for GPT: capped at 60 loaded with truncatedCount === 5.
+  const staleBase = fixture.now - 3 * 24 * 3600_000;
+  for (let i = 0; i < 65; i += 1) {
+    const ts = staleBase - i * 60000;
+    await writeLog(path.join(fixture.gpt, `old-${i}.jsonl`), [
+      { type: 'session_meta', timestamp: new Date(ts - 60000).toISOString(), payload: { id: `old-${i}`, cwd: fixture.projectDir } },
+      { type: 'event_msg', timestamp: new Date(ts - 30000).toISOString(), payload: { type: 'user_message', text: `旧会话 ${i}` } },
+      { type: 'event_msg', timestamp: new Date(ts).toISOString(), payload: { type: 'task_complete', text: `已结束 ${i}` } }
+    ], ts);
+  }
+  const snapshot = await scanAgentSessions({
+    homeDir: fixture.homeDir, now: fixture.now, fileCache: new Map(), fileIndexCache: new Map()
+  });
+  const claude = snapshot.providers.find(p => p.id === 'claude');
+  const gpt = snapshot.providers.find(p => p.id === 'gpt');
+  assert.equal(claude.loadedCount, 65);
+  assert.equal(claude.truncatedCount, 0);
+  assert.equal(claude.isTruncated, false);
+  assert.equal(snapshot.summary.doneToday, 65);
+
+  assert.equal(gpt.counts.total, 65);
+  assert.equal(gpt.loadedCount, 60);
+  assert.equal(gpt.truncatedCount, 5);
+  assert.equal(gpt.isTruncated, true);
+  assert.match(gpt.footerLine, /另有 5 条更早记录未载入/);
+});

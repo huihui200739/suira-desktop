@@ -150,14 +150,28 @@
     if (deactivateBtn) deactivateBtn.hidden = !isPro;
     if (verifyBtn) verifyBtn.hidden = !isPro;
     if (footSeatsEl) {
-      footSeatsEl.textContent = `一份授权可用于 ${state.maxDevices || 2} 台电脑`;
+      if (isPro && state.offlineUnbound) {
+        footSeatsEl.textContent = '离线通用赠码 · 不限设备数';
+      } else if (isPro && state.offlineGrant) {
+        footSeatsEl.textContent = `离线授权已绑定 ${state.maxDevices || 1} 台设备`;
+      } else {
+        footSeatsEl.textContent = `一份授权可用于 ${state.maxDevices || 2} 台电脑`;
+      }
     }
     if (activeKeyEl) activeKeyEl.textContent = state.maskedKey || state.licenseKey || '';
     if (activeSeatsEl) {
       const used = state.activeDevices || 1;
-      const max = state.maxDevices || 2;
-      activeSeatsEl.textContent = `已激活 ${used} / ${max} 台电脑${state.deviceName ? ` · 本机 ${state.deviceName}` : ''}`;
-      if (seatFillEl) seatFillEl.style.width = `${Math.min(100, Math.max(0, (used / max) * 100))}%`;
+      const max = Number.isInteger(state.maxDevices) ? state.maxDevices : 2;
+      if (state.offlineUnbound || max === 0) {
+        activeSeatsEl.textContent = `离线通用赠码 · 不限设备数${state.deviceName ? ` · 本机 ${state.deviceName}` : ''}`;
+        if (seatFillEl) seatFillEl.style.width = '100%';
+      } else if (state.offlineGrant) {
+        activeSeatsEl.textContent = `离线授权 · 已绑定本机（限 ${max} 台）${state.deviceName ? ` · 本机 ${state.deviceName}` : ''}`;
+        if (seatFillEl) seatFillEl.style.width = `${Math.min(100, Math.max(0, (used / max) * 100))}%`;
+      } else {
+        activeSeatsEl.textContent = `已激活 ${used} / ${max} 台电脑${state.deviceName ? ` · 本机 ${state.deviceName}` : ''}`;
+        if (seatFillEl) seatFillEl.style.width = `${Math.min(100, Math.max(0, (used / max) * 100))}%`;
+      }
     }
     window.dispatchEvent(new CustomEvent('suira:license-updated', { detail: { activated: isPro } }));
   }
@@ -206,6 +220,11 @@
       const next = manual && api.verify ? await api.verify() : await api.status();
       if (revision === version) {
         if (manual && state.activated && next?.activated === false) {
+          if (next?.offline && next?.ok === false) {
+            applyStatus(next);
+            setStatus(next.message || '离线许可证已失效，请重新激活。', 'err');
+            return;
+          }
           setStatus(next.message || '当前无法连接授权服务器，本机已保留离线 Pro 权益。', 'ok');
           return;
         }

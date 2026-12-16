@@ -360,7 +360,10 @@
         const sourceList = isExpanded ? (provider.allItems || []) : (provider.visibleItems || []);
         const rows = sourceList.filter((item) => matchesSearch(item, q) && matchesMetric(item));
         const total = Number(provider.counts?.total || (provider.allItems || []).length || 0);
-        const hasMore = !q && !ui.metricFilter && (provider.allItems || []).length > (provider.visibleItems || []).length;
+        const loadedCount = (provider.allItems || []).length;
+        const truncatedCount = Math.max(0, Number(provider.truncatedCount ?? (total - loadedCount)) || 0);
+        const isTruncated = truncatedCount > 0;
+        const hasMore = !q && !ui.metricFilter && loadedCount > (provider.visibleItems || []).length;
 
         const bodyHtml = rows.length
           ? `<div class="ar-session-list">${rows.map(renderSessionRow).join('')}</div>`
@@ -371,18 +374,30 @@
           }</div>`;
 
         let footHtml = '';
-        if (!q && !ui.metricFilter && (hasMore || ui.expandedProviders.has(provider.id))) {
-          const leftCopy = ui.expandedProviders.has(provider.id)
-            ? `已展示全部 ${rows.length} 条记录`
-            : (provider.footerLine || `另有 ${(provider.allItems || []).length - (provider.visibleItems || []).length} 条历史记录`);
-          const toggleLabel = ui.expandedProviders.has(provider.id) ? '收起 ↑' : '展开全部 →';
+        if (!q && !ui.metricFilter && (hasMore || ui.expandedProviders.has(provider.id) || isTruncated)) {
+          const expanded = ui.expandedProviders.has(provider.id);
+          const leftCopy = expanded
+            ? (isTruncated
+              ? `已展示最近 ${rows.length} 条（共发现 ${total} 条，另有 ${truncatedCount} 条更早记录未载入）`
+              : `已展示全部 ${rows.length} 条记录`)
+            : (provider.footerLine || (hasMore
+              ? `另有 ${loadedCount - (provider.visibleItems || []).length} 条已载入历史记录${isTruncated ? ` · 另有 ${truncatedCount} 条更早记录未载入` : ''}`
+              : `已展示最近 ${rows.length} 条（共发现 ${total} 条，另有 ${truncatedCount} 条更早记录未载入）`));
+          const toggleLabel = expanded ? '收起 ↑' : (isTruncated ? `展开最近 ${loadedCount} 条 →` : '展开全部 →');
+          const toggleBtnHtml = (hasMore || expanded)
+            ? `<button class="ar-text-link" type="button" data-ar-toggle-group="${escapeHtml(provider.id)}">${toggleLabel}</button>`
+            : '';
           footHtml = `
             <div class="ar-group-foot">
               <span>${escapeHtml(leftCopy)}</span>
-              <button class="ar-text-link" type="button" data-ar-toggle-group="${escapeHtml(provider.id)}">${toggleLabel}</button>
+              ${toggleBtnHtml}
             </div>
           `;
         }
+
+        const headerToggleTitle = isTruncated
+          ? `展开或收起最近 ${loadedCount} 条已载入会话（共发现 ${total} 条）`
+          : '展开或收起全部会话';
 
         return `
           <section class="ar-group-card" data-provider="${escapeHtml(provider.id)}" aria-label="${escapeHtml(provider.name)}">
@@ -392,7 +407,7 @@
                 <span class="ar-group-name">${escapeHtml(provider.name)}</span>
                 <span class="ar-group-summary">${escapeHtml(provider.summaryLine || '暂无活跃会话')}</span>
               </div>
-              <button class="ar-group-total-btn" type="button" data-ar-toggle-group="${escapeHtml(provider.id)}" title="展开或收起全部会话">
+              <button class="ar-group-total-btn" type="button" data-ar-toggle-group="${escapeHtml(provider.id)}" title="${escapeHtml(headerToggleTitle)}">
                 共 ${total} 条 ${ui.expandedProviders.has(provider.id) ? '↓' : '→'}
               </button>
             </header>

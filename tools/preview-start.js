@@ -21,8 +21,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { DatabaseSync } = require('node:sqlite');
 const { resolveElectronExe } = require('./dev-start');
 
+const SQLITE_HEADER = Buffer.from('SQLite format 3\0', 'utf8');
 const root = path.join(__dirname, '..');
 const rawArgs = process.argv.slice(2);
 
@@ -46,6 +48,48 @@ function copyFileSafe(src, dst) {
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.copyFileSync(src, dst);
   return true;
+}
+
+function isSqliteDatabaseFile(filePath) {
+  let fd;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(SQLITE_HEADER.length);
+    const bytesRead = fs.readSync(fd, buf, 0, SQLITE_HEADER.length, 0);
+    return bytesRead === SQLITE_HEADER.length && buf.equals(SQLITE_HEADER);
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch {}
+    }
+  }
+}
+
+function copySqliteSnapshotSafe(src, dst) {
+  if (!fs.existsSync(src)) return false;
+  if (!isSqliteDatabaseFile(src)) return copyFileSafe(src, dst);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  const tmpDst = `${dst}.snap-${process.pid}-${Date.now()}`;
+  let db;
+  try {
+    fs.rmSync(tmpDst, { force: true });
+    db = new DatabaseSync(src);
+    db.exec('PRAGMA busy_timeout = 3000;');
+    db.prepare('VACUUM INTO ?').run(tmpDst);
+    db.close();
+    db = null;
+    for (const sidecar of [`${dst}-wal`, `${dst}-shm`]) {
+      fs.rmSync(sidecar, { force: true });
+    }
+    fs.rmSync(dst, { force: true });
+    fs.renameSync(tmpDst, dst);
+    return true;
+  } catch (err) {
+    try { db?.close(); } catch {}
+    fs.rmSync(tmpDst, { force: true });
+    throw err;
+  }
 }
 
 function preparePreviewProfile({ previewDir, prodDir, legacyProdDir = '', fresh = false, sync = false } = {}) {
@@ -75,7 +119,10 @@ function preparePreviewProfile({ previewDir, prodDir, legacyProdDir = '', fresh 
           continue;
         }
         try {
-          if (copyFileSafe(srcPath, dstPath)) {
+          const ok = fileName.endsWith('.db')
+            ? copySqliteSnapshotSafe(srcPath, dstPath)
+            : copyFileSafe(srcPath, dstPath);
+          if (ok) {
             copied.push(fileName);
             done.add(fileName);
           }

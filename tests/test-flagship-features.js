@@ -616,7 +616,8 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
 
   await test('用户实测体验修复回归：任务匣无大框、悬浮板原版亮色、剪贴板队列/失焦/预览、主窗防闪烁、录屏内置、浮引岛升级与框图多框圆点', () => {
     const shelfCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'shelf.css'), 'utf8');
-    assert.ok(shelfCss.includes('#page-shelf .shelf-row') && shelfCss.includes('border: 0;') && shelfCss.includes('border-radius: 0;'));
+    const shelfRowRule = shelfCss.match(/#page-shelf \.shelf-row\s*\{[^}]*\}/)?.[0] || '';
+    assert.ok(shelfRowRule.includes('border: 0;') && shelfRowRule.includes('border-bottom: 1px solid'));
     const qpCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.css'), 'utf8');
     assert.ok(qpCss.includes('@layer overrides {') && qpCss.includes('--selection-fill:var(--panel-seg-active)'));
     const qpHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.html'), 'utf8');

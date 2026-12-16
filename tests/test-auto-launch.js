@@ -2218,8 +2218,11 @@ async function main() {
     const appSrc = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
     const pkgSrc = fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8');
     const secondInstance = mainSrc.match(/app\.on\('second-instance',[\s\S]*?\r?\n  \}\);/)?.[0];
-    assert.match(secondInstance ?? '', /if \(getAutoLaunch\(\)\.shouldStartHidden\(args\)\) return;\s*showMain\(\);/,
-      '已有实例必须先拦截静默启动参数，再决定是否打开主窗口');
+    assert.match(
+      secondInstance ?? '',
+      /if \(getAutoLaunch\(\)\.shouldStartHidden\(args\)\) return;\s*(?:if \(IS_PREVIEW_MODE && args\.includes\('--panel'\)\) \{\s*void showQuickPanel\(\);\s*return;\s*\}\s*)?showMain\(\);/,
+      '已有实例必须先拦截静默启动参数，再决定是否打开预览面板或主窗口'
+    );
     assert.ok(mainSrc.includes('autoLaunchCoordinator.sync()'), '主进程启动同步必须走协调器并上报失败');
     assert.ok(mainSrc.includes('writeWindowsRunValue'), '主进程必须注入 Windows 仅写 Run 不碰 StartupApproved 的无竞态写入器');
     assert.ok(mainSrc.includes('deleteWindowsRunValue'), '主进程必须注入 Windows 先删 Run 再删 StartupApproved 的安全删除器');

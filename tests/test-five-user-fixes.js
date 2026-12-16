@@ -479,6 +479,30 @@ async function run() {
       const fresh = preparePreviewProfile({ previewDir, prodDir, legacyProdDir, fresh: true });
       assert.equal(fresh.fresh, true);
       assert.equal(fs.existsSync(path.join(previewDir, 'suira-data.json')), false);
+
+      // Real WAL-mode SQLite database: uncommitted-to-main WAL frames must appear in the preview snapshot
+      const { DatabaseSync } = require('node:sqlite');
+      const walProdDir = path.join(tmpBase, 'wal-prod');
+      const walPreviewDir = path.join(tmpBase, 'wal-preview');
+      fs.mkdirSync(walProdDir, { recursive: true });
+      const liveDbPath = path.join(walProdDir, 'suira.db');
+      const writer = new DatabaseSync(liveDbPath);
+      try {
+        writer.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; CREATE TABLE kv_config(key TEXT PRIMARY KEY, value_json TEXT); INSERT INTO kv_config VALUES ('settings', '{\"theme\":\"wal-live\"}');");
+        assert.equal(fs.existsSync(`${liveDbPath}-wal`), true, 'test setup must keep writes in WAL');
+        const walSync = preparePreviewProfile({ previewDir: walPreviewDir, prodDir: walProdDir, sync: true });
+        assert.ok(walSync.copied.includes('suira.db'));
+        assert.equal(fs.existsSync(path.join(walPreviewDir, 'suira.db-wal')), false);
+        const snapDb = new DatabaseSync(path.join(walPreviewDir, 'suira.db'));
+        try {
+          const row = snapDb.prepare("SELECT value_json FROM kv_config WHERE key = 'settings'").get();
+          assert.equal(row.value_json, '{"theme":"wal-live"}');
+        } finally {
+          snapDb.close();
+        }
+      } finally {
+        writer.close();
+      }
     } finally {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }

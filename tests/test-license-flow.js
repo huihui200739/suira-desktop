@@ -279,9 +279,28 @@ test('activates, verifies, and rejects Ed25519 offline licenses completely witho
   });
 
   const deviceHash = license.getStatus(store).deviceHash;
+
+  // Issuing without device binding and without explicit unbound flag must throw.
+  assert.throws(() => issueOfflineLicenseToken({ privateKey, key: 'SUIRA-GIFT-NO-BIND' }), /必须绑定设备/);
+
+  // 2-device bound token strictly enforces the 2 bound devices and rejects any 3rd device.
+  const secondDevice = '1'.repeat(32);
+  const thirdDevice = '2'.repeat(32);
+  const twoDevice = issueOfflineLicenseToken({
+    privateKey,
+    key: 'SUIRA-GIFT-TWO-SEAT',
+    deviceHashes: [deviceHash, secondDevice]
+  });
+  assert.equal(license.verifyOfflineLicenseToken(twoDevice.token, deviceHash).valid, true);
+  assert.equal(license.verifyOfflineLicenseToken(twoDevice.token, secondDevice).valid, true);
+  assert.equal(license.verifyOfflineLicenseToken(twoDevice.token, secondDevice).maxDevices, 2);
+  assert.equal(license.verifyOfflineLicenseToken(twoDevice.token, thirdDevice).code, 'DEVICE_MISMATCH');
+
+  // Single-device bound token reports maxDevices === 1.
   const { token } = issueOfflineLicenseToken({
     privateKey,
     key: 'SUIRA-GIFT-TEST-0001',
+    deviceHash,
     note: 'friend-a'
   });
   assert.equal(license.extractProtocolKey(`suira://activate?key=${encodeURIComponent(token)}`), token);
@@ -304,22 +323,40 @@ test('activates, verifies, and rejects Ed25519 offline licenses completely witho
   const expired = issueOfflineLicenseToken({
     privateKey,
     key: 'SUIRA-GIFT-TEST-0003',
+    deviceHash,
+    issuedAt: '2019-01-01T00:00:00Z',
     expiresAt: '2020-01-01T00:00:00Z'
   }).token;
   assert.equal((await license.activate(store, expired)).code, 'OFFLINE_LICENSE_EXPIRED');
 
-  // Copy-pasted token with whitespace activates offline and passes local verify.
+  // Copy-pasted device-bound token with whitespace activates offline and passes local verify.
   const wrapped = `  ${token.slice(0, 40)}\n  ${token.slice(40)}  `;
   const activated = await license.activate(store, wrapped);
   assert.equal(activated.activated, true);
   assert.equal(activated.offline, true);
+  assert.equal(activated.maxDevices, 1);
+  assert.equal(activated.offlineUnbound, false);
   assert.equal(activated.licenseKey, 'SUIRA-GIFT-TEST-0001');
   assert.equal(license.getStatus(store).activated, true);
+  assert.equal(license.getStatus(store).maxDevices, 1);
 
   const verified = await license.verify(store);
   assert.equal(verified.activated, true);
   assert.equal(verified.verified, true);
   assert.equal(verified.offline, true);
+
+  // Explicit unbound gift token sets maxDevices: 0 and offlineUnbound: true truthfully.
+  const unboundToken = issueOfflineLicenseToken({
+    privateKey,
+    key: 'SUIRA-GIFT-UNBOUND1',
+    unbound: true
+  }).token;
+  const unboundRes = await license.activate(store, unboundToken);
+  assert.equal(unboundRes.activated, true);
+  assert.equal(unboundRes.maxDevices, 0);
+  assert.equal(unboundRes.offlineUnbound, true);
+  assert.equal(license.getStatus(store).maxDevices, 0);
+  assert.equal(license.getStatus(store).offlineUnbound, true);
 
   // Forged SO1 token written directly to SQLite must fail signature verification.
   await store.updateSettings({
@@ -327,7 +364,52 @@ test('activates, verifies, and rejects Ed25519 offline licenses completely witho
   });
   assert.equal(license.getStatus(store).activated, false);
 
-  // Restore valid offline token and confirm local deactivate succeeds without network.
+  // Timed offline token resists system clock rollback (both before issuedAt and after expiry).
+  const tIssue = Date.parse('2026-12-01T00:00:00Z');
+  const tActive = Date.parse('2026-12-10T00:00:00Z');
+  const tExpire = Date.parse('2026-12-20T00:00:00Z');
+  const tAfterExpire = Date.parse('2026-12-21T00:00:00Z');
+  const timedToken = issueOfflineLicenseToken({
+    privateKey,
+    key: 'SUIRA-GIFT-TIMED001',
+    deviceHash,
+    issuedAt: new Date(tIssue).toISOString(),
+    expiresAt: new Date(tExpire).toISOString()
+  }).token;
+  const rolledBeforeIssue = await license.activate(store, timedToken, { now: tIssue - 3600_000 });
+  assert.equal(rolledBeforeIssue.activated, false);
+  assert.equal(rolledBeforeIssue.code, 'CLOCK_ROLLBACK_DETECTED');
+
+  const activeTimed = await license.activate(store, timedToken, { now: tActive });
+  assert.equal(activeTimed.activated, true);
+
+  // Ordinary status refresh past expiry must persist the clock floor synchronously before exit/restart,
+  // and must keep SqliteSuiraStore's cached revision in sync so subsequent saves succeed.
+  await store.updateSettings({ encryptContent: false });
+  const statusAfterExpire = license.getStatus(store, '', { now: tAfterExpire });
+  assert.equal(statusAfterExpire.activated, false);
+  const savedItem = await store.addItem({ kind: 'text', title: 'After clock floor', text: 'still saves cleanly' });
+  await store.save();
+  assert.equal(savedItem.text, 'still saves cleanly');
+
+  // Simulate full app exit and restart, then roll clock back between tActive and tExpire: must remain inactive.
+  const reopened = new SqliteSuiraStore(profile);
+  try {
+    assert.equal(reopened.getItem(savedItem.id)?.text, 'still saves cleanly');
+    const rolledBetween = tActive + 24 * 3600_000;
+    assert.equal(license.getStatus(reopened, '', { now: rolledBetween }).activated, false);
+    const rolledBackVerify = await license.verify(reopened, { now: rolledBetween });
+    assert.equal(rolledBackVerify.activated, false);
+    assert.equal(rolledBackVerify.code, 'CLOCK_ROLLBACK_DETECTED');
+    await license.deactivate(reopened, { now: rolledBetween });
+    const rolledBackReactivate = await license.activate(reopened, timedToken, { now: rolledBetween });
+    assert.equal(rolledBackReactivate.activated, false);
+    assert.equal(rolledBackReactivate.code, 'CLOCK_ROLLBACK_DETECTED');
+  } finally {
+    await reopened.dispose();
+  }
+
+  // Restore valid permanent offline token and confirm local deactivate succeeds without network.
   await license.activate(store, token);
   const deactivated = await license.deactivate(store);
   assert.deepEqual(deactivated, { ok: true, deactivated: true, activated: false, plan: 'free' });
