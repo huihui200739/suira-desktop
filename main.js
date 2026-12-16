@@ -196,6 +196,10 @@ const autoLaunchCoordinator = createAutoLaunchCoordinator({
 });
 
 const APP_NAME = '随序 SUIRA';
+const IS_PREVIEW_MODE = Boolean(!app?.isPackaged && (process.argv.includes('--preview') || process.env.SUIRA_PREVIEW === '1'));
+const PREVIEW_WITH_HOTKEYS = process.argv.includes('--with-hotkeys');
+const HOT_RELOAD_ENABLED = Boolean(!app?.isPackaged && (IS_PREVIEW_MODE || process.argv.includes('--hot-reload')));
+let devHotReloader = null;
 const APP_ID = app && app.isPackaged ? 'com.suira.desktop' : 'com.suira.desktop.dev';
 const MAIN_WIDTH = 1180;
 const MAIN_HEIGHT = 820;
@@ -6558,13 +6562,18 @@ function refreshTrayMenu() {
 function createTray() {
   const trayImage = nativeImage.createFromPath(assetPath('suira-icon-runtime.png')).resize({ width: 32, height: 32 });
   tray = new Tray(trayImage);
-  tray.setToolTip(`${APP_NAME} · 顺手接住，让工作继续。`);
+  tray.setToolTip(IS_PREVIEW_MODE
+    ? `${APP_NAME} [开发预览 · 自动热刷新]`
+    : `${APP_NAME} · 顺手接住，让工作继续。`);
   refreshTrayMenu();
   tray.on('double-click', showQuickPanel);
 }
 
 let shortcutStartupReport=[];
-function globalShortcutsEnabled() { return store?.getSettings().globalShortcutsEnabled === true; }
+function globalShortcutsEnabled() {
+  if (IS_PREVIEW_MODE && !PREVIEW_WITH_HOTKEYS) return false;
+  return store?.getSettings().globalShortcutsEnabled === true;
+}
 function currentShortcutReport() {
   const bindings = shortcutManager?.bindings || shortcutBindings();
   const entries = shortcutCaptureActive
@@ -6765,9 +6774,19 @@ async function initialize() {
   windowIpc.assertCoverage();
   const startHidden = getAutoLaunch().shouldStartHidden(process.argv);
   if (pendingLicenseKey) revealPendingLicense();
-  else if (!startHidden) createMainWindow();
+  else if (!startHidden) {
+    if (IS_PREVIEW_MODE && process.argv.includes('--panel')) void showQuickPanel();
+    else createMainWindow();
+  }
   createTray();
-  if (!process.argv.includes('--diag') && (store.getSettings().launchAtLogin === true || Boolean(store.getSettings().launchAtLoginTx))) {
+  if (HOT_RELOAD_ENABLED) {
+    const { startDevHotReload } = require('./lib/dev-hot-reload');
+    devHotReloader = startDevHotReload({
+      srcDir: path.join(__dirname, 'src'),
+      getWindows: () => BrowserWindow.getAllWindows()
+    });
+  }
+  if (!IS_PREVIEW_MODE && !process.argv.includes('--diag') && (store.getSettings().launchAtLogin === true || Boolean(store.getSettings().launchAtLoginTx))) {
     void autoLaunchCoordinator.sync();
   }
   let calendarReminderTimer = null;
@@ -7119,6 +7138,7 @@ app.on('will-quit', event => {
   try { stopLanTransfer?.(); } catch {}
   try { stopCalendarReminderTimer?.(); } catch {}
   try { desktopToast?.dispose(); } catch {}
+  try { devHotReloader?.close(); devHotReloader = null; } catch {}
   themeController?.dispose();
   clearIslandRest();
   islandPointerProbe?.stop();

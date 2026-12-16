@@ -8,6 +8,9 @@
   "scripts": {
     "start": "node tools/dev-start.js",
     "dev": "node tools/dev-start.js --dev",
+    "preview": "node tools/preview-start.js",
+    "preview:panel": "node tools/preview-start.js --panel",
+    "preview:sync": "node tools/preview-start.js --sync",
     "clean": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/clean-dev-artifacts.ps1",
     "test": "node tools/run-tests.js",
     "test:fast": "node tools/run-tests.js --unit",

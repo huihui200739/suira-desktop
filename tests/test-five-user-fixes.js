@@ -428,6 +428,65 @@ async function run() {
     assert.ok(shelfCss.includes('#page-shelf .shelf-row:hover') && shelfCss.includes('#page-shelf .entry-thumb-btn:hover img'), '任务详情行悬停聚焦与缩略图微缩放须生效');
   });
 
+  // 11. Isolated local preview mode & dev hot reload
+  await test('独立预览启动器（隔离数据目录、热刷新分类与防抢正式版热键）均已就绪', () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const { classifyAssetChange, buildCssSwapScript } = require('../lib/dev-hot-reload');
+    const { preparePreviewProfile, buildPreviewArgs } = require('../tools/preview-start');
+
+    assert.deepEqual(classifyAssetChange('quickpanel.css'), { kind: 'css', file: 'quickpanel.css', relPath: 'quickpanel.css' });
+    assert.deepEqual(classifyAssetChange('sub\\shelf.js'), { kind: 'reload', file: 'shelf.js', relPath: 'sub/shelf.js' });
+    assert.equal(classifyAssetChange('.hidden.css'), null);
+    assert.equal(classifyAssetChange('__fx_tmp.css'), null);
+    assert.equal(classifyAssetChange('notes.txt'), null);
+    assert.ok(buildCssSwapScript('quickpanel.css', 123).includes('quickpanel.css') && buildCssSwapScript('quickpanel.css', 123).includes('?_hr='));
+
+    const parsed = buildPreviewArgs(['--panel', '--sync', '--with-hotkeys']);
+    assert.equal(parsed.sync, true);
+    assert.equal(parsed.fresh, false);
+    assert.deepEqual(parsed.passThrough, ['--panel', '--with-hotkeys']);
+
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-preview-test-'));
+    try {
+      const prodDir = path.join(tmpBase, 'prod');
+      const previewDir = path.join(tmpBase, 'preview');
+      fs.mkdirSync(prodDir, { recursive: true });
+      fs.writeFileSync(path.join(prodDir, 'suira.db'), 'prod-db-v1');
+      fs.writeFileSync(path.join(prodDir, 'suira-data.key'), 'prod-key');
+
+      const first = preparePreviewProfile({ previewDir, prodDir });
+      assert.deepEqual(first.copied, ['suira.db', 'suira-data.key']);
+      assert.equal(fs.readFileSync(path.join(previewDir, 'suira.db'), 'utf8'), 'prod-db-v1');
+
+      // Modifying preview does not affect prod; subsequent launch without --sync keeps preview edits
+      fs.writeFileSync(path.join(previewDir, 'suira.db'), 'preview-edited');
+      const second = preparePreviewProfile({ previewDir, prodDir });
+      assert.deepEqual(second.copied, []);
+      assert.equal(fs.readFileSync(path.join(previewDir, 'suira.db'), 'utf8'), 'preview-edited');
+      assert.equal(fs.readFileSync(path.join(prodDir, 'suira.db'), 'utf8'), 'prod-db-v1');
+
+      // --sync refreshes preview from prod; --fresh wipes preview clean
+      const synced = preparePreviewProfile({ previewDir, prodDir, sync: true });
+      assert.ok(synced.copied.includes('suira.db'));
+      assert.equal(fs.readFileSync(path.join(previewDir, 'suira.db'), 'utf8'), 'prod-db-v1');
+
+      const fresh = preparePreviewProfile({ previewDir, prodDir, fresh: true });
+      assert.equal(fresh.fresh, true);
+      assert.equal(fs.existsSync(path.join(previewDir, 'suira.db')), false);
+    } finally {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+
+    const mainJs = read('main.js');
+    const pkg = JSON.parse(read('package.json'));
+    assert.ok(mainJs.includes('IS_PREVIEW_MODE') && mainJs.includes('startDevHotReload') && mainJs.includes('devHotReloader?.close()'));
+    assert.equal(pkg.scripts.preview, 'node tools/preview-start.js');
+    assert.equal(pkg.scripts['preview:panel'], 'node tools/preview-start.js --panel');
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'preview.cmd')));
+  });
+
   console.log(`\nPASS test-five-user-fixes (${passed} tests)`);
 }
 
