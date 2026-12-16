@@ -7179,6 +7179,7 @@ else {
     if(files.length){queueMarkdownFiles(files);return;}
     if (!app.isReady()) return;
     if (getAutoLaunch().shouldStartHidden(args)) return;
+    if (IS_PREVIEW_MODE && args.includes('--panel')) { void showQuickPanel(); return; }
     showMain();
   });
 }

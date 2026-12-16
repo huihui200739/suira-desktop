@@ -451,30 +451,34 @@ async function run() {
     const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-preview-test-'));
     try {
       const prodDir = path.join(tmpBase, 'prod');
+      const legacyProdDir = path.join(tmpBase, 'legacy');
       const previewDir = path.join(tmpBase, 'preview');
       fs.mkdirSync(prodDir, { recursive: true });
-      fs.writeFileSync(path.join(prodDir, 'suira.db'), 'prod-db-v1');
+      fs.mkdirSync(legacyProdDir, { recursive: true });
+      fs.writeFileSync(path.join(prodDir, 'suira-data.json'), '{"v":1}');
       fs.writeFileSync(path.join(prodDir, 'suira-data.key'), 'prod-key');
+      fs.writeFileSync(path.join(legacyProdDir, 'suira.db'), 'prod-db-v1');
 
-      const first = preparePreviewProfile({ previewDir, prodDir });
-      assert.deepEqual(first.copied, ['suira.db', 'suira-data.key']);
+      const first = preparePreviewProfile({ previewDir, prodDir, legacyProdDir });
+      assert.deepEqual(first.copied, ['suira-data.json', 'suira-data.key', 'suira.db']);
+      assert.equal(fs.readFileSync(path.join(previewDir, 'suira-data.json'), 'utf8'), '{"v":1}');
       assert.equal(fs.readFileSync(path.join(previewDir, 'suira.db'), 'utf8'), 'prod-db-v1');
 
       // Modifying preview does not affect prod; subsequent launch without --sync keeps preview edits
-      fs.writeFileSync(path.join(previewDir, 'suira.db'), 'preview-edited');
-      const second = preparePreviewProfile({ previewDir, prodDir });
+      fs.writeFileSync(path.join(previewDir, 'suira-data.json'), '{"v":2}');
+      const second = preparePreviewProfile({ previewDir, prodDir, legacyProdDir });
       assert.deepEqual(second.copied, []);
-      assert.equal(fs.readFileSync(path.join(previewDir, 'suira.db'), 'utf8'), 'preview-edited');
-      assert.equal(fs.readFileSync(path.join(prodDir, 'suira.db'), 'utf8'), 'prod-db-v1');
+      assert.equal(fs.readFileSync(path.join(previewDir, 'suira-data.json'), 'utf8'), '{"v":2}');
+      assert.equal(fs.readFileSync(path.join(prodDir, 'suira-data.json'), 'utf8'), '{"v":1}');
 
       // --sync refreshes preview from prod; --fresh wipes preview clean
-      const synced = preparePreviewProfile({ previewDir, prodDir, sync: true });
-      assert.ok(synced.copied.includes('suira.db'));
-      assert.equal(fs.readFileSync(path.join(previewDir, 'suira.db'), 'utf8'), 'prod-db-v1');
+      const synced = preparePreviewProfile({ previewDir, prodDir, legacyProdDir, sync: true });
+      assert.ok(synced.copied.includes('suira-data.json') && synced.copied.includes('suira.db'));
+      assert.equal(fs.readFileSync(path.join(previewDir, 'suira-data.json'), 'utf8'), '{"v":1}');
 
-      const fresh = preparePreviewProfile({ previewDir, prodDir, fresh: true });
+      const fresh = preparePreviewProfile({ previewDir, prodDir, legacyProdDir, fresh: true });
       assert.equal(fresh.fresh, true);
-      assert.equal(fs.existsSync(path.join(previewDir, 'suira.db')), false);
+      assert.equal(fs.existsSync(path.join(previewDir, 'suira-data.json')), false);
     } finally {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }

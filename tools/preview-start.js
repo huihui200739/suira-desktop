@@ -33,6 +33,11 @@ function defaultPreviewDir() {
 
 function defaultProdProfileDir() {
   const base = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+  return path.join(base, '随序 SUIRA');
+}
+
+function defaultLegacyProdDir() {
+  const base = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
   return path.join(base, 'suira-desktop');
 }
 
@@ -43,23 +48,40 @@ function copyFileSafe(src, dst) {
   return true;
 }
 
-function preparePreviewProfile({ previewDir, prodDir, fresh = false, sync = false } = {}) {
+function preparePreviewProfile({ previewDir, prodDir, legacyProdDir = '', fresh = false, sync = false } = {}) {
   if (fresh && fs.existsSync(previewDir)) {
     fs.rmSync(previewDir, { recursive: true, force: true });
   }
   fs.mkdirSync(previewDir, { recursive: true });
+  const targetJson = path.join(previewDir, 'suira-data.json');
   const targetDb = path.join(previewDir, 'suira.db');
-  const shouldCopyFromProd = !fresh && (sync || !fs.existsSync(targetDb));
+  const shouldCopyFromProd = !fresh && (sync || !fs.existsSync(targetJson) || !fs.existsSync(targetDb));
   const copied = [];
-  if (shouldCopyFromProd && prodDir && fs.existsSync(prodDir)) {
-    for (const fileName of ['suira.db', 'suira-data.key', 'suira-data.json']) {
-      try {
-        if (copyFileSafe(path.join(prodDir, fileName), path.join(previewDir, fileName))) {
-          copied.push(fileName);
+  const sources = [
+    { dir: prodDir, files: ['suira-data.json', 'suira-data.key', 'suira.db', 'suira-store.key'] },
+    { dir: legacyProdDir, files: ['suira.db', 'suira-store.key', 'suira-data.json', 'suira-data.key'] }
+  ];
+  if (shouldCopyFromProd) {
+    const done = new Set();
+    for (const source of sources) {
+      if (!source.dir || !fs.existsSync(source.dir)) continue;
+      for (const fileName of source.files) {
+        if (done.has(fileName)) continue;
+        const srcPath = path.join(source.dir, fileName);
+        if (!fs.existsSync(srcPath)) continue;
+        const dstPath = path.join(previewDir, fileName);
+        if (!sync && fs.existsSync(dstPath)) {
+          done.add(fileName);
+          continue;
         }
-      } catch (error) {
-        // 正式版 SQLite 正在写入时可能短暂锁定，忽略 WAL/忙错误直接回退空白或旧副本
-        console.warn(`[preview] 跳过同步 ${fileName}: ${error.message}`);
+        try {
+          if (copyFileSafe(srcPath, dstPath)) {
+            copied.push(fileName);
+            done.add(fileName);
+          }
+        } catch (error) {
+          console.warn(`[preview] 跳过同步 ${fileName}: ${error.message}`);
+        }
       }
     }
   }
@@ -77,7 +99,8 @@ if (require.main === module) {
   const { fresh, sync, passThrough } = buildPreviewArgs(rawArgs);
   const previewDir = defaultPreviewDir();
   const prodDir = defaultProdProfileDir();
-  const prep = preparePreviewProfile({ previewDir, prodDir, fresh, sync });
+  const legacyProdDir = defaultLegacyProdDir();
+  const prep = preparePreviewProfile({ previewDir, prodDir, legacyProdDir, fresh, sync });
   const exe = resolveElectronExe();
   const childArgs = [
     root,
@@ -107,6 +130,7 @@ if (require.main === module) {
 module.exports = {
   defaultPreviewDir,
   defaultProdProfileDir,
+  defaultLegacyProdDir,
   preparePreviewProfile,
   buildPreviewArgs
 };
