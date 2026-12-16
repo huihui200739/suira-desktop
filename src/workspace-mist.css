@@ -890,7 +890,7 @@
   /* Markdown: let each pane fill its grid track, including narrow and focus modes. */
   @media (min-width:851px) {
     html.tool-window .mia-shell:not(.mia-hide-library,.mia-focus) {
-      grid-template-columns: clamp(112px, 13%, 164px) 200px minmax(0, 1fr);
+      grid-template-columns: clamp(148px, 14vw, 184px) 210px minmax(0, 1fr);
     }
   }
   html:is(.workbench, .tool-window) #page-markdown #md-editor,
