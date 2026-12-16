@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { SuiraStore } = require('../lib/store');
-const { createManagedImages, resolveStorageDirectory } = require('../lib/managed-images');
+const { createManagedImages, resolveStorageDirectory, verifyWritableDirectory } = require('../lib/managed-images');
 const { createRemovalUndo } = require('../lib/removal-undo');
 
 async function run() {
@@ -89,16 +89,27 @@ async function run() {
     assert.deepEqual(saveErrors, []);
     assert.equal(changes, 13);
 
-    // Custom imageStorageDir resolution & IPC registration guard
+    // Custom imageStorageDir resolution, real write probe & IPC registration guard
     const customDir = path.join(root, 'custom-images');
     await fs.mkdir(customDir);
     assert.equal(resolveStorageDirectory({ imageStorageDir: '', userDataDir: root }), path.join(root, 'images'));
     assert.equal(resolveStorageDirectory({ imageStorageDir: customDir, userDataDir: root }), customDir);
     assert.equal(resolveStorageDirectory({ imageStorageDir: path.join(root, 'missing-dir'), userDataDir: root }), path.join(root, 'images'));
+    const probeOk = await verifyWritableDirectory(customDir);
+    assert.equal(probeOk.ok, true);
+    assert.equal(probeOk.dir, customDir);
+    assert.deepEqual(await fs.readdir(customDir), [], 'Write probe must clean up its temporary file');
+    const createdDir = path.join(root, 'created-images');
+    const probeCreate = await verifyWritableDirectory(createdDir, { createIfMissing: true });
+    assert.equal(probeCreate.ok, true);
+    assert.equal((await fs.stat(createdDir)).isDirectory(), true);
+    assert.equal((await verifyWritableDirectory(path.join(root, 'not-created'))).ok, false);
+    assert.equal((await verifyWritableDirectory(external)).ok, false);
+    assert.equal((await verifyWritableDirectory('relative/dir')).ok, false);
     const mainSrc = await fs.readFile(path.join(__dirname, '..', 'main.js'), 'utf8');
     assert.ok(mainSrc.includes("windowIpc.handle('settings:pick-image-dir'"), 'main.js must register settings:pick-image-dir');
     assert.ok(mainSrc.includes("windowIpc.handle('settings:open-image-dir'"), 'main.js must register settings:open-image-dir');
-    console.log('PASS managed images: shared reference, restart, retention, failed commit, external original, window-scoped undo, queue eviction and custom storage directory');
+    console.log('PASS managed images: shared reference, restart, retention, failed commit, external original, window-scoped undo, queue eviction, write probe and custom storage directory');
   } finally {
     assert.equal(path.dirname(path.resolve(root)), owner);
     await fs.rm(root, { recursive: true, force: true, maxRetries: 3 });

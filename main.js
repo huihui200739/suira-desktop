@@ -83,7 +83,7 @@ const { createToastWindowController } = require('./lib/toast-window');
 const { SuiraStore, makeId } = require('./lib/store');
 const { createAgentRadarService } = require('./lib/agent-radar');
 const { registerAgentRadarIpc } = require('./lib/agent-radar-ipc');
-const { createManagedImages, resolveStorageDirectory } = require('./lib/managed-images');
+const { createManagedImages, resolveStorageDirectory, verifyWritableDirectory } = require('./lib/managed-images');
 const { serviceEndpoint } = require('./lib/service-endpoint');
 const { OcrService, validatePngBuffer } = require('./lib/ocr');
 const translateLib = require('./lib/translate');
@@ -6465,19 +6465,17 @@ function registerIpc() {
       }
     }
     delete incoming.launchAtLoginTx;
-    if (Object.hasOwn(incoming, 'imageStorageDir') && incoming.imageStorageDir !== '') {
-      if (typeof incoming.imageStorageDir !== 'string' || !path.isAbsolute(incoming.imageStorageDir)) {
-        return { ok: false, error: '图片保存目录必须是有效的本地文件夹路径' };
+    const imageDirTouched = Object.hasOwn(incoming, 'imageStorageDir');
+    const prevImageDir = imageDirTouched ? (store.getSettings().imageStorageDir || '') : '';
+    if (imageDirTouched) {
+      if (incoming.imageStorageDir === '') {
+        const checked = await verifyWritableDirectory(path.join(userRoot(), 'images'), { createIfMissing: true });
+        if (!checked.ok) return { ok: false, error: checked.error };
+      } else {
+        const checked = await verifyWritableDirectory(incoming.imageStorageDir, { createIfMissing: false });
+        if (!checked.ok) return { ok: false, error: checked.error };
+        incoming.imageStorageDir = checked.dir;
       }
-      const targetDir = path.normalize(incoming.imageStorageDir);
-      try {
-        const stat = await fsp.stat(targetDir);
-        if (!stat.isDirectory()) return { ok: false, error: '所选路径不是有效文件夹' };
-        await fsp.access(targetDir, fs.constants.W_OK);
-      } catch {
-        return { ok: false, error: '所选目录不存在或没有写入权限' };
-      }
-      incoming.imageStorageDir = targetDir;
     }
     const autoLaunchTouched = Object.hasOwn(incoming, 'launchAtLogin') || Object.hasOwn(incoming, 'launchAtLoginSilent');
     const recordedClipboard = store.getSettings().recordClipboard;
@@ -6514,9 +6512,14 @@ function registerIpc() {
     if (incoming.panelMaterial !== undefined) {
       for (const win of BrowserWindow.getAllWindows()) if (win.__allowNativeBlur && !win.isDestroyed()) updateWindowMaterial(win);
     }
-    if (Object.hasOwn(incoming, 'imageStorageDir')) {
+    if (imageDirTouched) {
       syncManagedImages();
-      await ensureDirs();
+      const ensured = await ensureDirs();
+      if (!ensured.ok) {
+        await store.updateSettings({ imageStorageDir: prevImageDir }).catch(() => {});
+        syncManagedImages();
+        return { ok: false, error: `无法准备图片保存目录：${ensured.error}` };
+      }
     }
     const safe = publicSettings();
     broadcast('settings:changed', safe);
@@ -6540,20 +6543,20 @@ function registerIpc() {
     if (picked.canceled || !Array.isArray(picked.filePaths) || !picked.filePaths[0]) {
       return { ok: true, canceled: true };
     }
-    const chosen = path.normalize(picked.filePaths[0]);
-    try {
-      const stat = await fsp.stat(chosen);
-      if (!stat.isDirectory()) return { ok: false, error: '所选路径不是有效文件夹' };
-      await fsp.access(chosen, fs.constants.W_OK);
-    } catch {
-      return { ok: false, error: '所选目录不存在或没有写入权限' };
-    }
-    await store.updateSettings({ imageStorageDir: chosen });
+    const checked = await verifyWritableDirectory(picked.filePaths[0], { createIfMissing: false });
+    if (!checked.ok) return { ok: false, error: checked.error };
+    const prevImageDir = store.getSettings().imageStorageDir || '';
+    await store.updateSettings({ imageStorageDir: checked.dir });
     syncManagedImages();
-    await ensureDirs();
+    const ensured = await ensureDirs();
+    if (!ensured.ok) {
+      await store.updateSettings({ imageStorageDir: prevImageDir }).catch(() => {});
+      syncManagedImages();
+      return { ok: false, error: `无法准备图片保存目录：${ensured.error}` };
+    }
     const safe = publicSettings();
     broadcast('settings:changed', safe);
-    return { ok: true, path: chosen, settings: safe };
+    return { ok: true, path: checked.dir, settings: safe };
   });
 
   windowIpc.handle('settings:open-image-dir', async () => {

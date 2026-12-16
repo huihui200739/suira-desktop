@@ -26,6 +26,7 @@ const PKG_PATH = path.join(ROOT, 'package.json');
 
 // Tests that connect to headless Chrome via CDP (benefit from shared browser).
 const CHROME_TESTS = new Set([
+  'tests/test-agent-radar-ui.js',
   'tests/test-design-spec-rules.js',
   'tests/test-eight-ui-fixes.js',
   'tests/test-perf-hygiene.js',
