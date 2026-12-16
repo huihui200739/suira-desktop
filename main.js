@@ -6405,6 +6405,35 @@ function registerIpc() {
     return result;
   });
 
+  let imageDirQueue = Promise.resolve();
+  function queueImageDirChange(work) {
+    const next = imageDirQueue.catch(() => {}).then(work);
+    imageDirQueue = next.catch(() => {});
+    return next;
+  }
+  async function commitImageStorageDir(rawDir) {
+    return queueImageDirChange(async () => {
+      const isReset = rawDir === '';
+      const targetCheck = isReset
+        ? await verifyWritableDirectory(path.join(userRoot(), 'images'), { createIfMissing: true })
+        : await verifyWritableDirectory(rawDir, { createIfMissing: false });
+      if (!targetCheck.ok) return { ok: false, error: targetCheck.error };
+      const prevImageDir = store.getSettings().imageStorageDir || '';
+      const nextImageDir = isReset ? '' : targetCheck.dir;
+      await store.updateSettings({ imageStorageDir: nextImageDir });
+      syncManagedImages();
+      const ensured = await ensureDirs();
+      if (!ensured.ok) {
+        if ((store.getSettings().imageStorageDir || '') === nextImageDir) {
+          await store.updateSettings({ imageStorageDir: prevImageDir }).catch(() => {});
+          syncManagedImages();
+        }
+        return { ok: false, error: `无法准备图片保存目录：${ensured.error}` };
+      }
+      return { ok: true, path: targetCheck.dir };
+    });
+  }
+
   windowIpc.handle('settings:get', () => publicSettings());
   windowIpc.handle('settings:update', async (_event, patch) => {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
@@ -6466,23 +6495,18 @@ function registerIpc() {
     }
     delete incoming.launchAtLoginTx;
     const imageDirTouched = Object.hasOwn(incoming, 'imageStorageDir');
-    const prevImageDir = imageDirTouched ? (store.getSettings().imageStorageDir || '') : '';
+    const requestedImageDir = imageDirTouched ? incoming.imageStorageDir : undefined;
     if (imageDirTouched) {
-      if (incoming.imageStorageDir === '') {
-        const checked = await verifyWritableDirectory(path.join(userRoot(), 'images'), { createIfMissing: true });
-        if (!checked.ok) return { ok: false, error: checked.error };
-      } else {
-        const checked = await verifyWritableDirectory(incoming.imageStorageDir, { createIfMissing: false });
-        if (!checked.ok) return { ok: false, error: checked.error };
-        incoming.imageStorageDir = checked.dir;
-      }
+      delete incoming.imageStorageDir;
+      const dirResult = await commitImageStorageDir(requestedImageDir);
+      if (!dirResult.ok) return dirResult;
     }
     const autoLaunchTouched = Object.hasOwn(incoming, 'launchAtLogin') || Object.hasOwn(incoming, 'launchAtLoginSilent');
     const recordedClipboard = store.getSettings().recordClipboard;
     if (autoLaunchTouched) {
       const result = await autoLaunchCoordinator.update(incoming);
       if (!result.ok || Object.keys(incoming).every(key => key === 'launchAtLogin' || key === 'launchAtLoginSilent')) return result;
-    } else {
+    } else if (Object.keys(incoming).length) {
       await store.updateSettings(incoming);
     }
     const settings = store.getSettings();
@@ -6512,15 +6536,6 @@ function registerIpc() {
     if (incoming.panelMaterial !== undefined) {
       for (const win of BrowserWindow.getAllWindows()) if (win.__allowNativeBlur && !win.isDestroyed()) updateWindowMaterial(win);
     }
-    if (imageDirTouched) {
-      syncManagedImages();
-      const ensured = await ensureDirs();
-      if (!ensured.ok) {
-        await store.updateSettings({ imageStorageDir: prevImageDir }).catch(() => {});
-        syncManagedImages();
-        return { ok: false, error: `无法准备图片保存目录：${ensured.error}` };
-      }
-    }
     const safe = publicSettings();
     broadcast('settings:changed', safe);
     if (keyTouched) broadcast('translate:status', translateStatus());
@@ -6543,20 +6558,11 @@ function registerIpc() {
     if (picked.canceled || !Array.isArray(picked.filePaths) || !picked.filePaths[0]) {
       return { ok: true, canceled: true };
     }
-    const checked = await verifyWritableDirectory(picked.filePaths[0], { createIfMissing: false });
-    if (!checked.ok) return { ok: false, error: checked.error };
-    const prevImageDir = store.getSettings().imageStorageDir || '';
-    await store.updateSettings({ imageStorageDir: checked.dir });
-    syncManagedImages();
-    const ensured = await ensureDirs();
-    if (!ensured.ok) {
-      await store.updateSettings({ imageStorageDir: prevImageDir }).catch(() => {});
-      syncManagedImages();
-      return { ok: false, error: `无法准备图片保存目录：${ensured.error}` };
-    }
+    const committed = await commitImageStorageDir(picked.filePaths[0]);
+    if (!committed.ok) return committed;
     const safe = publicSettings();
     broadcast('settings:changed', safe);
-    return { ok: true, path: checked.dir, settings: safe };
+    return { ok: true, path: committed.path, settings: safe };
   });
 
   windowIpc.handle('settings:open-image-dir', async () => {
