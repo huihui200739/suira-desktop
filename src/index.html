@@ -389,6 +389,7 @@
             </section>
             <section id="library-tools" class="setting-card" data-category="data">
               <div class="setting-title setting-title-row"><b>数据与隐私</b><button type="button" class="quiet-btn" data-library-action="status">刷新</button></div>
+              <p class="selection-settings-copy" data-recovery-notice hidden></p>
               <p class="selection-settings-copy" data-library-metrics></p>
               <p class="selection-settings-copy" data-legacy-warning hidden>检测到旧版 JSON 已变化。请保留两份数据，核对后再合并。</p>
               <p class="selection-settings-copy" data-privacy></p>
@@ -405,6 +406,10 @@
                   <b>本机快速备份</b>
                   <p>使用当前密钥加密，附件只保存路径。恢复只补回缺失记录。</p>
                   <div class="recipe-buttons"><button type="button" class="quiet-btn" data-library-action="backup">创建本机备份</button><button type="button" class="quiet-btn" data-library-action="restore">本机恢复</button></div>
+                  <b>本机恢复点</b>
+                  <p>开启后立即检查，此后每 24 小时备份一次，休眠或退出期间的备份将在唤醒或下次启动时补做。保留最近 7 份，关闭后保留已有备份。升级前的恢复点单独保留最近 2 份。附件仅保存路径。</p>
+                  <div class="recipe-buttons"><button type="button" class="quiet-btn" data-library-action="daily-on">开启每日备份</button><button type="button" class="quiet-btn" data-library-action="daily-off" hidden>关闭每日备份</button></div>
+                  <div data-recovery-list></div>
                   <b>跨设备口令备份</b>
                   <p>包含内容、文档、日历、任务、速记和托管图片。不会转移授权、密钥及任务现场。请妥善保管口令，遗失后无法找回。</p>
                   <input type="password" data-pass class="text-input" autocomplete="new-password" placeholder="备份口令，至少 12 位" aria-label="备份口令">

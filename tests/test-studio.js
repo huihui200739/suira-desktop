@@ -23,6 +23,7 @@ async function run() {
     assert.equal(result.items.length,60);
     assert.equal(result.pages,167);
   }
+  assert.ok(times.slice(1).sort((a,b)=>a-b)[94]<15,'10k pagination p95 exceeded 15 ms');
   console.log('10k in-memory items, 60 per page, p95 '+times.slice(1).sort((a,b)=>a-b)[94].toFixed(2)+'ms');
   assert.equal(pageOf(rows,{page:999}).items.length,40);
   assert.equal(pageOf(rows,{query:'文档 0'}).items[0].id,'0');

@@ -34,8 +34,29 @@
       host.append(div);
     }
   }
+  function renderRecovery({enabled,points,interrupted,rolledBack}) {
+    find('[data-library-action="daily-on"]').hidden=enabled;
+    find('[data-library-action="daily-off"]').hidden=!enabled;
+    const notice=find('[data-recovery-notice]');
+    notice.hidden=!interrupted&&!rolledBack;
+    notice.textContent=[
+      interrupted?'上次退出异常，已完成数据库检查。':'',
+      rolledBack?'上次更新未完成，当前仍在使用原版本。':'',
+      points.length?'可在「备份与恢复」中校验恢复点，按需补回缺失记录。':'暂无本机恢复点。'
+    ].join('');
+    const host=find('[data-recovery-list]');
+    host.replaceChildren();
+    if(!points.length)host.textContent='暂无本机恢复点';
+    for(const {name,at,kind} of points) {
+      const row=document.createElement('div'),label=document.createElement('span');
+      label.textContent=(kind==='daily'?'每日备份':'升级前')+' · '+new Date(at).toLocaleString();
+      row.append(label,button('校验',()=>act('verify-point',name)),button('补回记录',()=>act('restore-point',name)));
+      host.append(row);
+    }
+  }
   async function refresh() {
     const [result,settings]=await Promise.all([request('status'),window.suira.settings.get()]);
+    if(result.recovery)renderRecovery(result.recovery);
     const [items,tasks,notes]=result.counts;
     const {jobs,cache,workflow}=result;
     find('[data-library-metrics]').textContent=items+' 条内容 · '+tasks+' 个任务 · '+notes+' 条速记';
@@ -81,7 +102,7 @@
         message=(action==='portable-save'?'已导出 ':'已补回 ')+result.count+' 条记录，'+result.files+' 个附件，未打包 '+result.skipped+' 个文件引用';
       } else if (action!=='status') {
         const result=await request(action,{token});
-        message=({restore:'已补回 '+result.count+' 条记录',backup:'已保存本机备份',recover:'已恢复',purge:'已永久删除','clear-cache':'已清理缩略图和识字缓存'})[action];
+        message=({'daily-on':'已开启每日备份','daily-off':'已关闭每日备份','verify-point':'校验通过','restore-point':'已补回 '+result.count+' 条记录',restore:'已补回 '+result.count+' 条记录',backup:'已保存本机备份',recover:'已恢复',purge:'已永久删除','clear-cache':'已清理缩略图和识字缓存'})[action];
       }
       status.textContent=message;
       await refresh();

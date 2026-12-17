@@ -23,7 +23,13 @@ if (!process.versions.electron) {
     ...(process.argv.includes('--smoke')?['--smoke']:[])],{cwd:root,env,windowsHide:true,detached:true,stdio:['ignore',fd,fd]});
   fs.closeSync(fd);
   console.log(JSON.stringify({pid:child.pid,dir}));
-  if (process.argv.includes('--smoke')) child.once('exit',code=>{process.exitCode=code ?? 1;});
+  if (process.argv.includes('--smoke')) child.once('exit',code=>{
+    if(code!==0){process.exitCode=code||1;return;}
+    const records=fs.readFileSync(path.join(dir,'samples.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line));
+    const summary=records.at(-1);
+    console.log(summary);
+    if(!summary.passed)process.exitCode=1;
+  });
   else child.unref();
 } else {
   const electron=require('electron');
@@ -35,7 +41,7 @@ if (!process.versions.electron) {
   app.setPath('userData',profile);
   const smoke=process.argv.includes('--smoke');
   const started=Date.now();
-  const limit=smoke?9000:86400000;
+  const limit=smoke?17000:86400000;
   const write=state=>fs.appendFileSync(path.join(dir,'samples.jsonl'),JSON.stringify({at:new Date(),...state})+'\n');
   require('../lib/island-wake').IslandPointerProbe.prototype.start=async()=>false;
   const clipboard=require('../lib/clipboard-history');
@@ -51,6 +57,7 @@ if (!process.versions.electron) {
   const {monitorEventLoopDelay}=require('node:perf_hooks');
   const delays=monitorEventLoopDelay({resolution:100});
   delays.enable();
+  const readings=[];
   let samples=0,peak=0,gaps=0,previous=started;
   const interval=smoke?2000:60000;
   function sample() {
@@ -59,15 +66,20 @@ if (!process.versions.electron) {
     const privateMB=Math.round(metrics.reduce((sum,p)=>sum+(p.memory.privateBytes||0),0)/1024);
     const mb=Math.round(metrics.reduce((sum,p)=>sum+p.memory.workingSetSize,0)/1024);
     peak=Math.max(mb,peak);
-    if (Date.now()-previous>interval*2.5) gaps++;
+    if (samples && Date.now()-previous>interval*2.5) gaps++;
     previous=Date.now();
     const eventLoopMaxMs=Math.round(delays.max/1e6);
     delays.reset();
-    write({samples:++samples,mb,privateMB,peak,gaps,eventLoopMaxMs,processes:metrics.length,
-      cpu:metrics.reduce((sum,p)=>sum+p.cpu.percentCPUUsage,0),displays:electron.screen.getAllDisplays().map(d=>[d.size.width,d.size.height,d.scaleFactor])});
+    const reading={samples:++samples,mb,privateMB,peak,gaps,eventLoopMaxMs,processes:metrics.length,byType:metrics.map(p=>[p.type,Math.round(p.memory.workingSetSize/1024)]),
+      cpu:metrics.reduce((sum,p)=>sum+Math.max(0,p.cpu.percentCPUUsage),0),displays:electron.screen.getAllDisplays().map(d=>[d.size.width,d.size.height,d.scaleFactor])};
+    readings.push(reading);
+    write(reading);
   }
   process.on('uncaughtExceptionMonitor',err=>write({failure:err.name,code:err.code}));
-  app.on('quit',(_event,code)=>write({finished:completed,passed:completed && code===0 && gaps===0 && samples>=(smoke?3:1440),code,samples,peak,gaps,elapsedMs:Date.now()-started}));
+  app.on('quit',(_event,code)=>{
+    const issues=require('./desktop-budget').checkSamples(readings);
+    write({finished:completed,passed:completed && code===0 && !issues.length && samples>=(smoke?3:1440),issues,code,samples,peak,gaps,elapsedMs:Date.now()-started});
+  });
   write({started:true,pid:process.pid,limit,interval});
   require('../main');
   app.whenReady().then(()=>{
@@ -77,6 +89,7 @@ if (!process.versions.electron) {
       if (Date.now()-started>=limit) {completed=true;app.quit();return;}
       setTimeout(tick,interval);
     };
-    setTimeout(tick,smoke?3000:10000);
+    if(smoke)setTimeout(()=>write({startupMB:Math.round(app.getAppMetrics().reduce((sum,p)=>sum+p.memory.workingSetSize,0)/1024)}),3000);
+    setTimeout(tick,smoke?11000:10000);
   });
 }

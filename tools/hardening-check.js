@@ -310,6 +310,14 @@ async function run() {
     await until(()=>settings.evaluate('document.querySelector("#image-storage-path").textContent.includes("custom-images")'));
     await settings.evaluate('document.querySelector("#image-storage-reset").click()');
     await until(()=>settings.evaluate('window.suira.settings.get().then(s=>s.imageStorageDir==="" && !document.querySelector("#image-storage-reset").disabled)'));
+    await settings.evaluate('window.SuiraSettingsTab("data");document.querySelector("[data-library-action=daily-on]").closest("details").open=true');
+    await until(()=>settings.evaluate('!document.querySelector("#library-tools").hasAttribute("aria-busy")'));
+    await settings.evaluate('document.querySelector("[data-library-action=daily-on]").click()');
+    await until(()=>settings.evaluate('!!document.querySelector("[data-recovery-list] button") && !document.querySelector("[data-library-action=daily-off]").hidden'));
+    await settings.evaluate('document.querySelector("[data-recovery-list] button").click()');
+    await until(()=>settings.evaluate('document.querySelector("#library-tools [role=status]").textContent==="校验通过" && !document.querySelector("[data-library-action=daily-off]").disabled'));
+    await settings.evaluate('document.querySelector("[data-library-action=daily-off]").click()');
+    await until(()=>settings.evaluate('!document.querySelector("[data-library-action=daily-on]").hidden'));
     await settings.evaluate('window.SuiraSettingsTab("data");document.querySelector("[data-setting-tab=data]").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}))');
     await until(()=>settings.evaluate('document.querySelector("[data-setting-tab=shortcuts]").classList.contains("is-active") && !!document.querySelector("#setting-key-quick").value'));
     await settings.evaluate('window.SuiraSettingsTab("general");document.querySelector("#selection-exclusion-input").value="suira-fixture.exe";document.querySelector("#selection-exclusion-add").click()');

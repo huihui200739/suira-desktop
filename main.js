@@ -46,6 +46,7 @@ const { createQuitCoordinator } = require('./lib/quit-coordinator');
 const { flushRendererDrafts, runRendererScript } = require('./lib/renderer-flush');
 const { recordDiagnostic } = require('./lib/diagnostic-log');
 const windowIpc = createWindowBoundary({
+  report: (...args)=>reportDiagnostic(...args),
   ipcMain, BrowserWindow, srcDir: path.join(__dirname, 'src'),
   defaultIcon: () => appWindowIcon(),
   defaultAppDetails: () => appWindowDetails(),
@@ -57,25 +58,21 @@ const { createWindowMaterial, shouldEnableBlur,supportsSystemGlass } = require('
 const SYSTEM_GLASS=supportsSystemGlass();
 const windowMaterial = createWindowMaterial();
 const {installFramelessMaximize}=require('./lib/frameless-maximize');
-const {UpdateController}=require('./lib/update-controller');
+let recoveryCenter, desktopSession, stopEnvironment;
 let updateController;
 let updateInstallPrepared=false;
 function updates(){
-  if(updateController)return updateController;
-  updateController=new UpdateController({version:app.getVersion(),supported:()=>app.isPackaged&&process.platform==='win32'&&process.arch==='x64'&&!process.env.PORTABLE_EXECUTABLE_DIR,
-    factory:()=>require('electron-updater').autoUpdater,
-    beforeInstall:async()=>{
-      if(captureBusy||longCapture)throw Error('请先完成截图');
-      const windows=[mainWindow,...workspaceWindows.values(),...noteDomain.activeWindows()].filter(win=>win&&!win.isDestroyed());
-      await Promise.all(windows.map(win => flushRendererDrafts(win)));
-      await flushNotes();
+  return updateController??=require('./lib/desktop-update').createDesktopUpdate({
+    app,workspaces:workspaceWindows,recovery:recoveryCenter,broadcast,report:reportDiagnostic,
+    windows:()=>[mainWindow,...workspaceWindows.values(),...noteDomain.activeWindows()],
+    busy:()=>captureBusy||longCapture||isQuitting,
+    flush:flushRendererDrafts,flushNotes,
+    async calendarPending(){
       const calendar=workspaceWindows.get('calendar');
-      if(calendar&&!calendar.isDestroyed()&&(await runRendererScript(calendar, 'window.WorkspaceUI?.calendarBlocksUpdate()')||calendarDrafts.has(calendar.webContents.id))) {
-        throw Object.assign(Error('请先处理日历中未保存的日程，再重启更新。'),{code:'CALENDAR_DRAFT_PENDING'});
-      }
-      for(const win of workspaceWindows.values())win.__allowClose=true;isQuitting=true;updateInstallPrepared=true;
-    }});
-  updateController.on('state',state=>{if(state.phase==='error'&&updateInstallPrepared){isQuitting=false;updateInstallPrepared=false;for(const win of workspaceWindows.values())win.__allowClose=false;}broadcast('updates:state',state);});return updateController;
+      return calendar&&!calendar.isDestroyed()&&(await runRendererScript(calendar, 'window.WorkspaceUI?.calendarBlocksUpdate()')||calendarDrafts.has(calendar.webContents.id));
+    },
+    setPrepared:value=>{isQuitting=value;updateInstallPrepared=value;}
+  });
 }
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const { createPinWindows } = require('./lib/pin-windows');
@@ -6368,7 +6365,7 @@ function registerIpc() {
     store, actions, broadcast, report: error=>reportDiagnostic('warn','capture-workflow',error)
   });
   undoLastDeletion = require('./lib/library-backup').registerLibraryTools({
-    windowIpc,store,key:keyVault.key,dialog,broadcast,app,clipboardCacheStats,clearClipboardCaches,captureWorkflow,ocr
+    windowIpc,store,recoveryCenter,report:reportDiagnostic,key:keyVault.key,dialog,broadcast,app,clipboardCacheStats,clearClipboardCaches,captureWorkflow,ocr
   });
   windowIpc.handle('settings:get', () => publicSettings());
   windowIpc.handle('settings:update', async (_event, patch) => {
@@ -6719,6 +6716,7 @@ async function initialize() {
   }
 
   // 数据密钥：首次启动生成并用 DPAPI 保护后落盘（第 8 节）
+  desktopSession=await require('./lib/recovery-center').beginSession(root,reportDiagnostic);
   keyVault = new KeyVault({ safeStorage });
   // A missing key alongside an existing encrypted library is not a fresh install.
   const keyResult = await keyVault.loadOrCreate(keyPath(), {
@@ -6836,9 +6834,15 @@ async function initialize() {
       notification.show();
     }
   });
+  recoveryCenter=require('./lib/recovery-center').createRecoveryCenter({
+    store,key:keyVault.key,report:reportDiagnostic,version:app.getVersion(),interrupted:desktopSession.interrupted
+  });
   registerIpc();
   windowIpc.assertCoverage();
   const startHidden = getAutoLaunch().shouldStartHidden(process.argv);
+  if(startHidden)require('./lib/desktop-lifecycle').releaseStartupPages(
+    ()=>!isQuitting&&!captureBusy&&!longCapture&&!BrowserWindow.getAllWindows().length,reportDiagnostic
+  );
   if (pendingLicenseKey) revealPendingLicense();
   else if (!startHidden) {
     if (IS_PREVIEW_MODE && process.argv.includes('--panel')) void showQuickPanel();
@@ -6880,8 +6884,6 @@ async function initialize() {
       }
     }
   };
-  screen.on('display-removed', reclampQuickCustomPosition);
-  screen.on('display-metrics-changed', reclampQuickCustomPosition);
   // 应用索引延后加载，浮层等用户打开时再创建。
   if (!process.argv.includes('--diag')) {
     const warmApps = setTimeout(() => {
@@ -6900,9 +6902,10 @@ async function initialize() {
       islandWindow.setBounds(islandBounds('sleep'));
     }
   };
-  screen.on('display-added', repositionIsland);
-  screen.on('display-removed', repositionIsland);
-  screen.on('display-metrics-changed', repositionIsland);
+  stopEnvironment=require('./lib/desktop-lifecycle').watchEnvironment({
+    screen,powerMonitor:require('electron').powerMonitor,positionPanel:reclampQuickCustomPosition,
+    positionIsland:repositionIsland,save:flushNotes,resume:()=>recoveryCenter.tick(),report:reportDiagnostic
+  });
   // 原生助手保持热启动；系统缺少编译器时使用 PowerShell 兼容路径。
   scheduleForegroundStop();
   // 按住型侦测失败不阻塞启动：设置页会显示原因，普通快捷键照常可用
@@ -6942,7 +6945,10 @@ app.on('session-created', createdSession => {
   createdSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'lib', 'theme-preload.js') });
 });
 
-app.whenReady().then(initialize).then(async () => {
+app.whenReady().then(async()=>{
+  if(!gotLock)return;
+  await initialize();
+  await recoveryCenter.start().catch(error=>reportDiagnostic('warn','recovery-start',error));
   queueMarkdownFiles([]); await markdownOpenChain;
   // --diag：启动自检。把环境、窗口、快捷键、能力可用性写成一份报告，
   // 便于在没有开发者工具的情况下定位真机问题。见 docs/REAL-MACHINE-CHECKLIST.md
@@ -6974,7 +6980,7 @@ app.whenReady().then(initialize).then(async () => {
     if (bail.unref) bail.unref();
   }
 }).catch((error) => {
-  console.error('随序启动失败:', error);
+  reportDiagnostic('fatal','startup-failed',error);
   // 启动失败的原因要给人看：自检是命令行用法，弹一个模态错误框会把它挂死
   // （没人能点确定），所以这种情况只打印并带非零退出码返回。
   if (process.argv.includes('--diag')) {
@@ -7161,13 +7167,16 @@ app.on('will-quit', event => {
   if (store && !storeShutdownComplete) {
     // Window close handlers can enqueue saves after before-quit finished.
     event.preventDefault();
-    storeShutdown ??= store.dispose().then(() => {
+    storeShutdown ??= Promise.resolve(recoveryCenter?.stop()).then(()=>store.dispose()).then(async () => {
+      await desktopSession?.finish().catch(error=>reportDiagnostic('warn','session-close',error));
       storeShutdownComplete = true;
       // Electron must finish dispatching the canceled will-quit before the next quit.
       setImmediate(() => app.quit());
     }).catch(error => {
       logSaveFailure(error);
       storeShutdown = null;
+      updateController?.rollback();
+      recoveryCenter?.restart();
       updateInstallPrepared = false;
       isQuitting = false;
       dialog.showErrorBox('数据保存失败', '随序未能保存最后的更改，请检查磁盘空间和文件权限后重试。');
@@ -7175,6 +7184,7 @@ app.on('will-quit', event => {
     });
     return;
   }
+  stopEnvironment?.();
   if (workspaceRestartRequested) {
     workspaceRestartRequested = false;
     const args = process.argv.slice(1).filter(arg => !/^--(?:remote-debugging-|inspect)/.test(arg));
@@ -7205,9 +7215,7 @@ app.on('will-quit', event => {
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' && isQuitting) app.quit(); });
 
 const gotLock = app.requestSingleInstanceLock();
-if (gotLock) process.on('uncaughtExceptionMonitor', (error, origin) => {
-  reportDiagnostic('fatal', origin === 'unhandledRejection' ? 'main-rejection' : 'main-exception', error);
-});
+if (gotLock) require('./lib/desktop-lifecycle').observeFailures({app,process,report:reportDiagnostic});
 app.on('web-contents-created', (_event, contents) => blockNavigation(contents));
 if (!gotLock) app.quit();
 else {
