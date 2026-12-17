@@ -217,7 +217,7 @@ function urlSiteVisual(key) {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) hash = ((hash * 31) + seed.charCodeAt(i)) >>> 0;
   const tone = hash % 6;
-  return `<span class="key-url-monogram" data-tone="${tone}" aria-hidden="true"><span class="key-url-letter">${escapeHtml(letter)}</span><span class="key-url-mark"><svg viewBox="0 0 16 16"><path d="M6.4 9.6 9.6 6.4M7.2 4.6l1.3-1.3a2.6 2.6 0 1 1 3.7 3.7l-1.3 1.3M8.8 11.4l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7l1.3-1.3"/></svg></span></span>`;
+  return `<span class="key-url-monogram" data-tone="${tone}" aria-hidden="true"><span class="key-url-letter">${escapeHtml(letter)}</span><span class="key-url-mark"><svg viewBox="0 0 16 16"><path d="M5 11 11 5M6.5 5H11v4.5"/></svg></span></span>`;
 }
 
 function keyMarkup(key) {
@@ -265,35 +265,30 @@ function renderHotkeyStatusChip() {
   chip.classList.remove('is-ready', 'is-conflict', 'is-off');
   if (!state.globalEnabled) {
     chip.classList.add('is-off');
-    chip.textContent = '全局 Alt 快捷键未开启，点击开启';
+    chip.textContent = '全局热键未开启';
     chip.dataset.status = 'off';
-    chip.title = '开启后无需打开面板，随时随地按 Alt+字母直达';
+    chip.title = '点击开启全局 Alt 快捷键（无需先开面板，随时直达）';
     return;
   }
   if (state.conflictCount > 0) {
     chip.classList.add('is-conflict');
     const preview = Array.isArray(state.conflictPreview) ? state.conflictPreview : [];
-    const panelConflicts = preview.filter((item) => item.scope === 'panel');
-    const globalConflicts = preview.filter((item) => item.scope !== 'panel');
     const detailLines = preview.map((item) => {
       const accel = String(item.accelerator || '').replace(/\+/g, ' + ');
-      const kind = item.scope === 'panel' ? `面板 ${item.key} 键` : '系统热键';
-      return `· [${kind}] ${item.label}${accel ? ` (${accel})` : ''}`;
+      const kind = item.scope === 'panel' ? `面板 ${item.key} 键` : '全局热键';
+      return `${kind} · ${item.label}${accel ? ` (${accel})` : ''}`;
     });
-    const scopeHint = panelConflicts.length && globalConflicts.length
-      ? `（面板 ${panelConflicts.length} + 全局 ${globalConflicts.length}）`
-      : '';
-    chip.textContent = `${state.conflictCount} 个全局快捷键冲突${scopeHint}，点击调整`;
+    chip.textContent = `${state.conflictCount} 处热键冲突`;
     chip.dataset.status = 'conflict';
     chip.title = detailLines.length
-      ? `检测到以下快捷键冲突，点击查看并一键换位：\n${detailLines.join('\n')}`
-      : '定位冲突键位并更换绑定或检查冲突';
+      ? `点击查看并调整：\n${detailLines.join('\n')}`
+      : '点击查看冲突键位并调整';
     return;
   }
   chip.classList.add('is-ready');
-  chip.textContent = '全局 Alt 快捷键已开启';
+  chip.textContent = '全局热键已开启';
   chip.dataset.status = 'ready';
-  chip.title = '查看或管理全局快捷键设置';
+  chip.title = '管理全局快捷键设置';
 }
 
 function keyByChar(char) {
@@ -1821,6 +1816,7 @@ function installEvents() {
 
   function renderConflictList(payload) {
     const list = $('#conflict-list');
+    const titleEl = $('#conflict-dialog-title');
     const note = $('#conflict-note');
     const moveAllBtn = $('#conflict-move-all');
     if (!list) return;
@@ -1841,63 +1837,58 @@ function installEvents() {
         return plan;
       })();
     currentAutoMovePlan = autoPlan;
+    if (titleEl) {
+      titleEl.textContent = conflicts.length ? `热键冲突（${conflicts.length}）` : '热键冲突';
+    }
     if (moveAllBtn) {
-      moveAllBtn.hidden = autoPlan.length < 1;
-      moveAllBtn.textContent = autoPlan.length > 1
-        ? `一键换位全部面板键 (${autoPlan.length})`
-        : autoPlan.length === 1
-          ? `一键将 ${autoPlan[0].fromKey} 换到 Alt+${autoPlan[0].toKey}`
-          : '一键全部换位';
+      moveAllBtn.hidden = autoPlan.length <= 1;
+      moveAllBtn.textContent = `一键换位 (${autoPlan.length})`;
     }
     if (!conflicts.length) {
-      list.innerHTML = '<div class="conflict-empty">当前没有检测到全局快捷键冲突，所有快捷键均已正常生效。</div>';
-      if (note) note.textContent = '快捷键已全部就绪。';
+      list.innerHTML = '<div class="conflict-empty">没有检测到快捷键冲突，全部热键均已正常生效。</div>';
+      if (note) note.textContent = '全部快捷键已就绪。';
       return;
     }
-    const panelCnt = conflicts.filter((item) => item.scope === 'panel' || Boolean(item.key)).length;
-    const globalCnt = conflicts.length - panelCnt;
     if (note) {
-      const breakdown = globalCnt > 0
-        ? `当前共 ${conflicts.length} 项冲突（面板键 ${panelCnt} 项、独立系统热键 ${globalCnt} 项；未标在键帽上的属于独立系统热键）。`
-        : `当前共 ${conflicts.length} 项面板键冲突。`;
-      note.textContent = `${breakdown}随序已结合本机正在运行的软件定位疑似占键程序，可直接挑选空闲键一键换位。`;
+      note.textContent = '点空闲键一键换位，或在下方改绑组合键。';
     }
     list.innerHTML = conflicts.map((item) => {
       const accelText = String(item.accelerator || '').replace(/\+/g, ' + ');
       const isPanelScope = item.scope === 'panel' || Boolean(item.key);
       const scopeTag = isPanelScope
-        ? '<span class="conflict-scope-badge is-panel">面板键位</span>'
-        : '<span class="conflict-scope-badge is-global">独立热键</span>';
+        ? '<span class="conflict-scope-badge is-panel">面板</span>'
+        : '<span class="conflict-scope-badge is-global">全局</span>';
       let sourceHtml = '';
       if (item.internalConflictWith) {
-        sourceHtml = `<div class="conflict-source"><span>冲突原因：与随序内部快捷键「<b>${escapeHtml(item.internalConflictWith.label)}</b>」重复</span></div>`;
+        sourceHtml = `<div class="conflict-source"><span class="conflict-source-label">冲突</span><span>与「<b>${escapeHtml(item.internalConflictWith.label)}</b>」重复</span></div>`;
       } else if (Array.isArray(item.suspectedApps) && item.suspectedApps.length) {
         const chips = item.suspectedApps.map((app) => (
-          `<span class="conflict-app-chip">${escapeHtml(app.name)}${app.detail ? `<small>· ${escapeHtml(app.detail)}</small>` : ''}</span>`
+          `<span class="conflict-app-chip"${app.detail ? ` title="${escapeHtml(app.detail)}"` : ''}>${escapeHtml(app.name)}</span>`
         )).join('');
-        sourceHtml = `<div class="conflict-source"><span>疑似被以下正在运行的软件占用：</span><div class="conflict-app-chips">${chips}</div></div>`;
+        sourceHtml = `<div class="conflict-source"><span class="conflict-source-label">疑似占用</span><div class="conflict-app-chips">${chips}</div></div>`;
       } else {
         const candidates = (item.runningHotkeyApps?.length ? item.runningHotkeyApps : fallbackApps);
         const appHint = candidates.length
-          ? `<span>本机正在运行的热键软件：<b>${escapeHtml(candidates.join('、'))}</b>（可在这些软件的快捷键设置中查看 ${escapeHtml(accelText)}）</span>`
-          : `<span>${escapeHtml(item.reason || '已被其他程序或系统占用')}</span>`;
+          ? `<span class="conflict-source-label">疑似占用</span><div class="conflict-app-chips">${candidates.map((name) => `<span class="conflict-app-chip">${escapeHtml(name)}</span>`).join('')}</div>`
+          : `<span>${escapeHtml(item.reason || '已被其他程序占用')}</span>`;
         sourceHtml = `<div class="conflict-source">${appHint}</div>`;
       }
-      const choices = Array.isArray(item.suggestedKeys) ? item.suggestedKeys.slice(0, 4) : [];
+      const choices = Array.isArray(item.suggestedKeys) ? item.suggestedKeys.slice(0, 3) : [];
       const actions = [];
       if (item.key && choices.length) {
-        actions.push(`<button type="button" class="conflict-btn is-primary" data-conflict-move="${escapeHtml(item.key)}" data-conflict-to="${escapeHtml(choices[0])}">一键换到 Alt+${escapeHtml(choices[0])}</button>`);
+        actions.push(`<button type="button" class="conflict-btn is-primary" data-conflict-move="${escapeHtml(item.key)}" data-conflict-to="${escapeHtml(choices[0])}">换到 Alt+${escapeHtml(choices[0])}</button>`);
         for (const altKey of choices.slice(1)) {
           actions.push(`<button type="button" class="conflict-btn is-alt-choice" data-conflict-move="${escapeHtml(item.key)}" data-conflict-to="${escapeHtml(altKey)}">Alt+${escapeHtml(altKey)}</button>`);
         }
       }
       if (item.key) {
-        actions.push(`<button type="button" class="conflict-btn" data-conflict-edit="${escapeHtml(item.key)}">手动改绑此键</button>`);
+        actions.push(`<button type="button" class="conflict-btn" data-conflict-edit="${escapeHtml(item.key)}">改绑</button>`);
+      } else {
+        actions.push(`<button type="button" class="conflict-btn" data-conflict-settings="1">改组合键</button>`);
       }
-      actions.push(`<button type="button" class="conflict-btn" data-conflict-settings="1">去设置改组合键</button>`);
       return `<div class="conflict-item" role="listitem" data-scope="${isPanelScope ? 'panel' : 'global'}">
         <div class="conflict-item-top">
-          <span class="conflict-item-title">${item.key ? `<kbd class="conflict-key-pill">${escapeHtml(item.key)}</kbd>` : ''}${scopeTag}<span>${escapeHtml(item.label || item.name)}</span></span>
+          <span class="conflict-item-title">${item.key ? `<kbd class="conflict-key-pill">${escapeHtml(item.key)}</kbd>` : ''}<span>${escapeHtml(item.label || item.name)}</span>${scopeTag}</span>
           <span class="conflict-accel">${escapeHtml(accelText)}</span>
         </div>
         ${sourceHtml}

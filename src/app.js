@@ -265,7 +265,7 @@ async function refreshShelf() {
   const contentVersion = ++contentRefreshVersion;
   const [tasks, items, executions] = await Promise.all([
     window.suira.tasks.list(),
-    window.suira.content.list({ limit: 300, cardDetails: state.page === 'library' }),
+    window.suira.content.list({ limit: 300 }),
     window.suira.executions.list(200)
   ]);
   if (version !== shelfRefreshVersion) return;
@@ -862,6 +862,8 @@ let pinyinTimer = null;
 let pinyinSearchVersion = 0;
 // 一次按键可能同时触发文本渲染与 90ms 后的拼音结果渲染；合并到同一帧只建一次 DOM。
 let libraryRenderQueued = false;
+const LIBRARY_PAGE_SIZE = 60;
+let libraryVisibleLimit = LIBRARY_PAGE_SIZE;
 function scheduleRenderLibrary() {
   if (libraryRenderQueued) return;
   libraryRenderQueued = true;
@@ -891,13 +893,55 @@ function refreshPinyinMatches(query) {
   }, 90);
 }
 
+const libraryThumbnailRequests = new Set();
+let libraryThumbnailQueue = new Set();
+let libraryThumbnailFlushTimer = null;
+const libraryThumbnailObserver = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        libraryThumbnailObserver.unobserve(entry.target);
+        const id = entry.target.closest('.library-card')?.dataset.id;
+        if (id && !libraryThumbnailRequests.has(id)) {
+          libraryThumbnailRequests.add(id);
+          libraryThumbnailQueue.add(id);
+        }
+      }
+      if (libraryThumbnailQueue.size && !libraryThumbnailFlushTimer) {
+        libraryThumbnailFlushTimer = setTimeout(() => {
+          libraryThumbnailFlushTimer = null;
+          const ids = [...libraryThumbnailQueue];
+          libraryThumbnailQueue = new Set();
+          for (let offset = 0; offset < ids.length; offset += 12) {
+            const batch = ids.slice(offset, offset + 12);
+            window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailsOnly: true, thumbnailIds: batch })
+              .catch(() => batch.forEach(id => libraryThumbnailRequests.delete(id)));
+          }
+        }, 60);
+      }
+    }, { rootMargin: '160px 0px' })
+  : null;
+function observeLibraryThumbnails(grid) {
+  const placeholders = grid.querySelectorAll('.shelf-thumb-placeholder:not([data-thumbnail-observed])');
+  if (libraryThumbnailObserver) {
+    placeholders.forEach(placeholder => {
+      placeholder.dataset.thumbnailObserved = '1';
+      libraryThumbnailObserver.observe(placeholder);
+    });
+    return;
+  }
+  const ids = [...placeholders].slice(0, 12).map(placeholder => placeholder.closest('.library-card')?.dataset.id).filter(Boolean);
+  if (ids.length) window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailsOnly: true, thumbnailIds: ids }).catch(() => {});
+}
+
 let libraryRefreshVersion = 0;
 async function refreshLibrary() {
   const version = ++libraryRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
-  const items = await window.suira.content.list({ limit: 300, excludeWorkspace: true, cardDetails: true });
+  const items = await window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailOffset: 0, thumbnailLimit: 12 });
   if (version !== libraryRefreshVersion || contentVersion !== contentRefreshVersion) return;
   state.items = items || [];
+  libraryThumbnailRequests.clear();
   if ($('#nav-library-count')) $('#nav-library-count').textContent = String(state.items.filter((item) => !item.meta?.workspace).length);
   renderLibrary();
 }
@@ -913,6 +957,16 @@ function getVisibleItems() {
   });
 }
 
+let libraryMenuScrollTracking = false;
+function trackLibraryMenuScroll(enabled) {
+  if (enabled === libraryMenuScrollTracking) return;
+  libraryMenuScrollTracking = enabled;
+  if (enabled) document.addEventListener('scroll', onLibraryMenuScroll, true);
+  else document.removeEventListener('scroll', onLibraryMenuScroll, true);
+}
+function onLibraryMenuScroll(event) {
+  if (!event.target.closest?.('.lib-menu')) closeLibraryMenu(true);
+}
 function toggleLibraryMenu(toggle) {
   const menu = toggle.nextElementSibling;
   if (!menu) return;
@@ -926,6 +980,7 @@ function toggleLibraryMenu(toggle) {
     menu.style.left = `${Math.max(8, Math.min(rect.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8))}px`;
     menu.style.top = `${innerHeight - rect.bottom >= menu.offsetHeight + 8 ? rect.bottom + 4 : Math.max(8, rect.top - menu.offsetHeight - 4)}px`;
     toggle.setAttribute('aria-expanded', 'true');
+    trackLibraryMenuScroll(true);
     menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }
 }
@@ -1091,7 +1146,7 @@ function formatLibraryImageCaption(item) {
   if (width > 0 && height > 0) {
     return { text: `${width}×${height}`, isMeta: true, needsNaturalFallback: false };
   }
-  return { text: '', isMeta: true, needsNaturalFallback: Boolean(String(item?.filePath || '').trim()) };
+  return { text: '', isMeta: true, needsNaturalFallback: false };
 }
 
 function libraryDateBucket(timestamp, now = Date.now()) {
@@ -1176,8 +1231,8 @@ function createLibraryCard(item, derivedCount, sig) {
         <time>${relativeTime(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && (item.filePath || item.thumbnail)
-        ? `<div class="lib-media"><img class="shelf-thumb" src="${escapeHtml(previewImageSource(item))}" alt="" loading="lazy" decoding="async"></div>`
-        : `<p class="shelf-text">${escapeHtml(compactBody.slice(0, 220) || '（无文字内容）')}</p>`}
+        ? `<div class="lib-media">${item.thumbnail ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="" loading="lazy" decoding="async">` : '<span class="shelf-thumb-placeholder" aria-hidden="true"></span>'}</div>`
+        : `<p class="shelf-text">${escapeHtml(compactBody.slice(0, 220) || '无文字内容')}</p>`}
       ${derivedCount ? `<div class="derived-note">${derivedCount} 个处理结果</div>` : ''}
       <footer class="shelf-card-actions">
         <button type="button" data-copy="${escapeHtml(item.id)}">复制</button>
@@ -1203,21 +1258,7 @@ function createLibraryCard(item, derivedCount, sig) {
           if (thumbImg.src !== item.thumbnail) thumbImg.src = item.thumbnail;
         };
       }
-      if (imageCaption?.needsNaturalFallback) {
-        const fillFromNatural = () => {
-          if (thumbImg.dataset.usedThumbnailFallback === '1') return;
-          if (thumbImg.naturalWidth > 0 && thumbImg.naturalHeight > 0) {
-            const labelEl = card.querySelector('.shelf-card-head b');
-            const dimText = `${thumbImg.naturalWidth}×${thumbImg.naturalHeight}`;
-            if (labelEl && !labelEl.textContent) {
-              labelEl.textContent = dimText;
-              labelEl.title = dimText;
-            }
-          }
-        };
-        if (thumbImg.complete) fillFromNatural();
-        else thumbImg.addEventListener('load', fillFromNatural, { once: true });
-      }
+
     }
   }
   const footer = card.querySelector('.shelf-card-actions');
@@ -1258,26 +1299,26 @@ function renderLibrary() {
   }
   const derivedCounts = new Map();
   for (const item of state.items) {
-    for (const parentId of item.parentIds || []) {
-      derivedCounts.set(parentId, (derivedCounts.get(parentId) || 0) + 1);
-    }
+    for (const parentId of item.parentIds || []) derivedCounts.set(parentId, (derivedCounts.get(parentId) || 0) + 1);
   }
   const existingCards = new Map();
   const existingGroups = new Map();
+  let loadMore = null;
   for (const node of [...grid.children]) {
     if (node.classList.contains('library-card') && node.dataset.id) existingCards.set(node.dataset.id, node);
     else if (node.classList.contains('lib-date-group') && node.dataset.group) existingGroups.set(node.dataset.group, node);
+    else if (node.classList.contains('library-load-more')) loadMore = node;
     else node.remove();
   }
   const now = Date.now();
   const buckets = new Map(LIBRARY_DATE_GROUP_ORDER.map((group) => [group.key, []]));
-  for (const item of items) {
-    buckets.get(libraryDateBucket(item.createdAt, now)).push(item);
-  }
+  for (const item of items) buckets.get(libraryDateBucket(item.createdAt, now)).push(item);
+  const visibleIds = new Set(items.slice(0, libraryVisibleLimit).map(item => item.id));
   const desired = [];
   for (const group of LIBRARY_DATE_GROUP_ORDER) {
     const groupItems = buckets.get(group.key);
-    if (!groupItems.length) continue;
+    const visibleGroupItems = groupItems.filter(item => visibleIds.has(item.id));
+    if (!visibleGroupItems.length) continue;
     const groupSig = `${group.key}\0${groupItems.length}`;
     let groupEl = existingGroups.get(group.key);
     if (groupEl) {
@@ -1286,11 +1327,9 @@ function renderLibrary() {
         groupEl.innerHTML = `${escapeHtml(group.label)} <i>${groupItems.length} 项</i>`;
         groupEl._suiraSig = groupSig;
       }
-    } else {
-      groupEl = createLibraryDateGroup(group.key, group.label, groupItems.length);
-    }
+    } else groupEl = createLibraryDateGroup(group.key, group.label, groupItems.length);
     desired.push(groupEl);
-    for (const item of groupItems) {
+    for (const item of visibleGroupItems) {
       const derivedCount = derivedCounts.get(item.id) || 0;
       const relTime = relativeTime(item.createdAt);
       const dims = `${Math.round(Number(item.meta?.width || 0))}x${Math.round(Number(item.meta?.height || 0))}`;
@@ -1301,22 +1340,40 @@ function renderLibrary() {
         desired.push(prev);
         continue;
       }
-      if (prev) {
-        const openToggle = prev.querySelector('.lib-menu-toggle[aria-expanded="true"]');
-        if (openToggle) closeLibraryMenu();
-      }
+      if (prev && prev.querySelector('.lib-menu-toggle[aria-expanded="true"]')) closeLibraryMenu();
       desired.push(createLibraryCard(item, derivedCount, sig));
     }
   }
   for (const staleGroup of existingGroups.values()) staleGroup.remove();
   for (const stale of existingCards.values()) {
     if (stale.querySelector('.lib-menu-toggle[aria-expanded="true"]')) closeLibraryMenu();
+    const placeholder=stale.querySelector('.shelf-thumb-placeholder');
+    if (placeholder) libraryThumbnailObserver?.unobserve(placeholder);
     stale.remove();
   }
+  if (items.length > libraryVisibleLimit) {
+    if (!loadMore) {
+      loadMore = document.createElement('button');
+      loadMore.type = 'button';
+      loadMore.className = 'library-load-more';
+      loadMore.addEventListener('click', () => {
+        const visible = getVisibleItems();
+        const previousLimit = libraryVisibleLimit;
+        libraryVisibleLimit = Math.min(visible.length, libraryVisibleLimit + LIBRARY_PAGE_SIZE);
+        const thumbnailIds = visible.slice(previousLimit, libraryVisibleLimit)
+          .filter(item => item.kind === 'image' && !item.thumbnail).map(item => item.id);
+        renderLibrary();
+        if (thumbnailIds.length) window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailsOnly: true, thumbnailIds }).catch(() => {});
+      });
+    }
+    loadMore.textContent = `加载更多（${libraryVisibleLimit}/${items.length}）`;
+    desired.push(loadMore);
+  } else if (loadMore) loadMore.remove();
   desired.forEach((node, index) => {
     const current = grid.children[index];
     if (current !== node) grid.insertBefore(node, current || null);
   });
+  observeLibraryThumbnails(grid);
   if (focusedCard && !grid.contains(document.activeElement)) {
     const nextCards = [...grid.querySelectorAll(':scope > .library-card')];
     const next = nextCards.find((card) => card.dataset.id === focusedCard) || nextCards[Math.min(focusIndex, nextCards.length - 1)];
@@ -1330,6 +1387,7 @@ function closeLibraryMenu(restoreFocus = false) {
   toggle.nextElementSibling.hidePopover();
   toggle.nextElementSibling.hidden = true;
   toggle.setAttribute('aria-expanded', 'false');
+  trackLibraryMenuScroll(false);
   if (restoreFocus) toggle.focus({ preventScroll: true });
   return true;
 }
@@ -1341,7 +1399,6 @@ document.addEventListener('focusin', event => {
 });
 window.addEventListener('resize', () => closeLibraryMenu(true));
 window.addEventListener('blur', () => closeLibraryMenu());
-document.addEventListener('scroll', event => { if (!event.target.closest?.('.lib-menu')) closeLibraryMenu(true); }, true);
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && closeLibraryMenu(true)) {
     event.preventDefault();
@@ -1594,15 +1651,11 @@ function syncAutoLaunchUi(settings) {
   }
 }
 
+let settingsRefreshVersion = 0;
 async function refreshSettings() {
-  const info = await window.suira.app.info();
-  if ($('#app-version')) $('#app-version').textContent = `版本 ${info?.version || '—'}`;
-  if ($('#user-data-path')) $('#user-data-path').textContent = info?.dataPath || info?.userData || '';
-  const dataWarning = $('#user-data-warning');
-  dataWarning.hidden = !info?.dataRootNotice;
-  dataWarning.textContent = info?.dataRootNotice
-    ? `默认位置不可写，数据暂存在${info.dataRootNotice}。请备份重要内容，避免数据随目录一起被清理。` : '';
+  const version = ++settingsRefreshVersion;
   const settings = await window.suira.settings.get();
+  if (version !== settingsRefreshVersion) return;
   state.settings = settings;
   $('#setting-record').checked = Boolean(settings.recordClipboard);
   $('#setting-sensitive').checked = Boolean(settings.pauseSensitive);
@@ -1620,19 +1673,64 @@ async function refreshSettings() {
     if (emptyKey) emptyKey.hidden = Boolean(compact);
   };
   syncLivePreview(settings.panelCompact===true);
-  $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;$('#setting-selection-exclusions').value=(settings.selectionExcludedApps||[]).join('\n');
+  $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;renderSelectionExclusions(settings.selectionExcludedApps||[]);
   $('#setting-global-shortcuts').checked=settings.globalShortcutsEnabled===true;
   syncAutoLaunchUi(settings);
   if($('#setting-alt-hold-peek'))$('#setting-alt-hold-peek').checked=settings.altHoldPeek!==false;
   if($('#setting-snippet-expander'))$('#setting-snippet-expander').checked=settings.snippetExpanderEnabled===true;
   applyTranslateSettings(settings);
-  await refreshShortcuts();
+  const hydrateSecondarySettings = async () => {
+    if (version !== settingsRefreshVersion) return;
+    const info = await window.suira.app.info().catch(() => null);
+    if (version !== settingsRefreshVersion) return;
+    if (info) {
+  if ($('#app-version')) $('#app-version').textContent = `版本 ${info?.version || '—'}`;
+  if ($('#user-data-path')) $('#user-data-path').textContent = info?.dataPath || info?.userData || '';
+  const dataWarning = $('#user-data-warning');
+  dataWarning.hidden = !info?.dataRootNotice;
+  dataWarning.textContent = info?.dataRootNotice
+    ? `默认位置不可写，数据暂存在${info.dataRootNotice}。请备份重要内容，避免数据随目录一起被清理。` : '';
+    }
+  };
+  const afterFirstPaint = () => {
+    if (version !== settingsRefreshVersion) return;
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(hydrateSecondarySettings, { timeout: 650 });
+    else setTimeout(hydrateSecondarySettings, 120);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(afterFirstPaint));
 }
 
 function bindSettings() {
+  document.addEventListener('suira:settings-tab', event => {
+    if (event.detail === 'shortcuts') refreshShortcuts().catch(() => {});
+  });
   $('#setting-panel-recent').onchange=event=>window.suira.settings.update({panelRecent:event.target.checked});
   $('#setting-selection').onchange=event=>window.suira.settings.update({selectionEnabled:event.target.checked});
-  $('#save-selection-exclusions').onclick=async()=>{try{const result=await window.suira.settings.update({selectionExcludedApps:$('#setting-selection-exclusions').value.split(/[\n,;，；]+/)});if(!result?.ok)throw Error(result?.error||'保存失败');$('#setting-selection-exclusions').value=result.settings.selectionExcludedApps.join('\n');$('#selection-settings-status').textContent='名单已保存';}catch(error){$('#selection-settings-status').textContent=error.message;}};
+  $('#save-selection-exclusions').onclick=async()=>{await saveSelectionExclusions($('#setting-selection-exclusions').value.split(/[\n,;，；]+/));};
+  const addSelectionExclusion = async () => {
+    const input = $('#selection-exclusion-input');
+    if (!input) return;
+    const raw = input.value.split(/[\n,;，；]+/).map((s) => s.trim()).filter(Boolean);
+    if (!raw.length) return;
+    const current = $('#setting-selection-exclusions').value.split(/[\n,;，；]+/).map((s) => s.trim()).filter(Boolean);
+    const merged = [...current];
+    for (const name of raw) {
+      if (!merged.some((item) => item.toLowerCase() === name.toLowerCase())) merged.push(name);
+    }
+    const ok = await saveSelectionExclusions(merged);
+    if (ok) input.value = '';
+  };
+  $('#selection-exclusion-add')?.addEventListener('click', addSelectionExclusion);
+  $('#selection-exclusion-input')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); addSelectionExclusion(); }
+  });
+  $('#selection-exclusion-chips')?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('button[data-remove-exclusion]');
+    if (!btn) return;
+    const targetName = btn.dataset.removeExclusion;
+    const current = $('#setting-selection-exclusions').value.split(/[\n,;，；]+/).map((s) => s.trim()).filter(Boolean);
+    await saveSelectionExclusions(current.filter((item) => item !== targetName));
+  });
   $('#reset-window-size')?.addEventListener('click',async()=>{try{const result=await window.suira.window.reset();if(!result.ok)throw Error('无法调整当前窗口');}catch(error){showGlobalToast(error.message,'error');}});
   $('#setting-panel-compact').addEventListener('change', event => {
     const checked = event.target.checked;
@@ -2397,6 +2495,36 @@ function bindShortcutEditors() {
   }
 }
 
+function renderSelectionExclusions(list) {
+  const apps = Array.isArray(list) ? list.map((s) => String(s || '').trim()).filter(Boolean) : [];
+  const textarea = $('#setting-selection-exclusions');
+  if (textarea) textarea.value = apps.join('\n');
+  const summary = $('#selection-exclusions-summary');
+  if (summary) summary.textContent = apps.length ? `不读取的应用 · 已跳过 ${apps.length} 个进程` : '不读取的应用 · 暂无跳过项';
+  const host = $('#selection-exclusion-chips');
+  if (!host) return;
+  if (!apps.length) {
+    host.innerHTML = '<p class="selection-exclusion-empty">未设置跳过进程，开启划词后将在所有支持复制的应用中生效。</p>';
+    return;
+  }
+  host.innerHTML = apps.map((name) => (
+    `<span class="selection-exclusion-chip" role="listitem"><span>${escapeHtml(name)}</span><button type="button" data-remove-exclusion="${escapeHtml(name)}" aria-label="移除 ${escapeHtml(name)}">×</button></span>`
+  )).join('');
+}
+
+async function saveSelectionExclusions(list) {
+  try {
+    const result = await window.suira.settings.update({ selectionExcludedApps: list });
+    if (!result?.ok) throw Error(result?.error || '保存失败');
+    renderSelectionExclusions(result.settings.selectionExcludedApps || []);
+    if ($('#selection-settings-status')) $('#selection-settings-status').textContent = '名单已更新';
+    return true;
+  } catch (error) {
+    if ($('#selection-settings-status')) $('#selection-settings-status').textContent = error.message;
+    return false;
+  }
+}
+
 /** 从主进程拉取当前键位与注册状态并渲染。 */
 function renderShortcutCheck(entries) {
   const target = $('#shortcut-check-result');
@@ -2454,11 +2582,11 @@ async function refreshShortcuts() {
       if (!editable) restoreShortcutButton.title = '当前运行环境不支持编辑快捷键';
       else restoreShortcutButton.title = '把全部快捷键改回出厂默认';
     }
-    if($('#shortcut-check'))$('#shortcut-check').textContent=snapshot.globalEnabled?'检查并重试快捷键':'检查本软件的快捷键';
+    if($('#shortcut-check'))$('#shortcut-check').textContent=snapshot.globalEnabled?'重新检测':'检查快捷键';
     if($('#setting-global-shortcuts'))$('#setting-global-shortcuts').checked=snapshot.globalEnabled===true;
     const limitedNativeEditing = editableNames && editableNames.size < 8;
     const editingNote = !editable ? ' 当前运行环境不支持编辑快捷键。' : limitedNativeEditing ? ' 原生版可编辑随手面板、区域截图与剪贴板栏快捷键。' : '';
-    if($('#shortcut-policy-status'))$('#shortcut-policy-status').textContent=(snapshot.globalEnabled===true?'全局模式：只响应成功注册的组合键，冲突不会被绕过。':'面板模式：没有接管系统热键，可点击工具或在面板内按字母.')+editingNote;
+    if($('#shortcut-policy-status'))$('#shortcut-policy-status').textContent=(snapshot.globalEnabled===true?'全局模式：冲突键会自动跳过，不会强抢其他软件。':'面板模式：仅在随手面板内响应。')+editingNote;
     const render = (name, inputId, statusId) => {
       const input = $(inputId);
       const status = $(statusId);
@@ -2466,7 +2594,7 @@ async function refreshShortcuts() {
       const accelerator = snapshot?.bindings?.[name] || '';
       const entry = snapshot?.status?.[name];
       input.value = prettyAccelerator(accelerator);
-      input.placeholder = '点击后按下组合键';
+      input.placeholder = '点击录入';
       const clearBtn = document.querySelector(`[data-shortcut-clear="${name}"]`);
       if (clearBtn) {
         const shouldHide = !accelerator;
@@ -2478,20 +2606,22 @@ async function refreshShortcuts() {
         }
       }
       if (!accelerator && entry?.cleared) {
-        status.textContent = '未绑定，点击输入框可重新设置';
+        status.textContent = '未绑定';
         status.className = 'shortcut-status is-warn';
       } else if(entry?.recording){
-        status.textContent='快捷键录入中，其他全局快捷键暂时暂停';status.className='shortcut-status is-warn';
+        status.textContent='录入中…';status.className='shortcut-status is-warn';
       } else if(entry?.localOnly){
-        status.textContent='仅面板内，未启用全局组合键';status.className='shortcut-status is-warn';
+        status.textContent='仅面板内';status.className='shortcut-status is-warn';
       } else if (entry && !entry.ok) {
-        status.textContent = (entry.error || '注册失败')+'。点击输入框更换组合键'+(name==='longCapture'?'；仍可从随手面板点击长截图。':'。');
+        const rawErr = String(entry.error || '').trim();
+        status.textContent = !rawErr || /占用|冲突|无法注册/.test(rawErr) ? '已被占用，点击右侧改绑' : `${rawErr}，点击右侧改绑`;
+        status.title = rawErr || '注册失败';
         status.className = 'shortcut-status is-error';
       } else if (entry?.fallback && entry?.ok) {
-        status.textContent = '已生效（兼容按键监听）';
+        status.textContent = '已生效';
         status.className = 'shortcut-status is-ok';
       } else if (entry?.reserved) {
-        status.textContent = `注意：${entry.reserved} 已被系统占用`;
+        status.textContent = `${entry.reserved} 已被系统占用`;
         status.className = 'shortcut-status is-warn';
       } else if (entry?.ok) {
         status.textContent = '已生效';
@@ -2952,12 +3082,14 @@ function installEvents() {
   });
   $('#library-search').addEventListener('input', (event) => {
     state.query = event.target.value.trim().toLowerCase();
+    libraryVisibleLimit = LIBRARY_PAGE_SIZE;
     scheduleRenderLibrary();
     refreshPinyinMatches(state.query);
   });
   $$('#library-filters .chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       state.filter = chip.dataset.filter;
+      libraryVisibleLimit = LIBRARY_PAGE_SIZE;
       $$('#library-filters .chip').forEach((button) => {
         button.classList.toggle('is-active', button === chip);
         button.setAttribute('aria-pressed', String(button === chip));

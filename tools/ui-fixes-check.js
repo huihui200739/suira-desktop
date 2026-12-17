@@ -17,6 +17,8 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
  let id=0;const rpc=async values=>{const key=++id;fs.writeFileSync(control,JSON.stringify({id:key,...values}));return until(()=>{if(!fs.existsSync(stateFile))return;const state=JSON.parse(fs.readFileSync(stateFile));if(state.id!==key)return;if(state.error)throw Error(state.error);return state;});};
 
  const main=await page('/index.html');
+ // Preload exposes suira before document parsing and navigation have finished.
+ await until(()=>main.evaluate('document.readyState==="complete" && Boolean(document.querySelector("[data-page=shelf]"))'));
  const move=async(client,x,y)=>client.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
  // CDP 合成的 mouseMoved 偶尔会被合并/丢失；重新派发到状态生效，别误判成功能回归。
  const moveAndWait=async(client,x,y,expr,label)=>{

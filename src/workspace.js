@@ -2556,6 +2556,7 @@
   });
   function settingTab(rawValue) {
     const value = normalizeSettingTab(rawValue);
+    document.dispatchEvent(new CustomEvent('suira:settings-tab', { detail: value }));
     window.SuiraGlassSelect?.close();
     document.querySelectorAll('[data-setting-tab]').forEach((b) => {
       const active = b.dataset.settingTab === value;
@@ -3204,6 +3205,18 @@
       const rows = Object.entries(snapshot.bindings || {}).filter(
         ([name, acc]) => name.startsWith('panelKey:') && acc
       );
+      const summary = $('all-shortcut-summary');
+      if (summary) {
+        const okCount = rows.filter(([name]) => snapshot.status?.[name]?.ok).length;
+        const conflictCount = rows.filter(([name]) => !snapshot.status?.[name]?.ok && !snapshot.status?.[name]?.localOnly).length;
+        summary.textContent = !rows.length
+          ? '面板全局直达 · 暂无绑定'
+          : conflictCount > 0
+            ? `面板全局直达 · ${okCount} 项生效，${conflictCount} 项冲突`
+            : snapshot.globalEnabled === false
+              ? `面板全局直达 · ${rows.length} 项（仅面板内）`
+              : `面板全局直达 · ${okCount} 项已生效`;
+      }
       $('all-shortcut-status').innerHTML = rows
         .map(
           ([name, acc]) =>

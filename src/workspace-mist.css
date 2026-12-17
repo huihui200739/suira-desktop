@@ -549,6 +549,9 @@
   }
   html.workbench #page-library .library-card {
     display: flex; flex-direction: column; position: relative;
+    contain: layout style;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 196px;
     height: 196px;
     padding: 15px 16px 13px;
     border-radius: 14px;
@@ -567,6 +570,28 @@
       0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent),
       0 4px 12px -4px color-mix(in srgb, var(--ink) 8%, transparent),
       0 12px 24px -12px color-mix(in srgb, var(--ink) 13%, transparent);
+  }
+  html.workbench #page-library .library-load-more {
+    grid-column: 1 / -1;
+    justify-self: center;
+    min-width: 180px;
+    margin: 8px 0 20px;
+    padding: 9px 18px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    background: var(--paper-raised);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  html.workbench #page-library .library-load-more:hover {
+    background: var(--paper-soft);
+  }
+  html.workbench #page-library .library-card[data-kind="image"] .shelf-thumb-placeholder {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(110deg, var(--paper-soft) 8%, var(--paper-raised) 18%, var(--paper-soft) 33%);
+    background-size: 200% 100%;
   }
   html.workbench #page-library .library-card .shelf-card-head {
     display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; margin-bottom: 10px;

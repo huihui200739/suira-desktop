@@ -157,10 +157,11 @@ async function run() {
     assert.equal(await voice.evaluate('typeof window.suira'), 'undefined');
     assert.equal((await voice.evaluate('window.suiraVoice.close()')).ok, true);
 
-    const listed = await main.evaluate(`(async () => {
-      const items = await window.suira.content.list({ cardDetails: true });
-      return items.find(item => item.id === ${JSON.stringify(image.id)});
-    })()`);
+    await main.evaluate('window.suira.content.list({thumbnailLimit:12})');
+    const listed = await until(async () => {
+      const item=await main.evaluate(`window.suira.content.get(${JSON.stringify(image.id)})`);
+      return item?.thumbnail && item.meta?.width && item;
+    });
     assert.match(listed.thumbnail, /^data:image\/png;base64,/);
     assert.equal(listed.meta.byteSize, (await fs.stat(imagePath)).size);
     assert.equal(listed.meta.width, 5);
@@ -285,6 +286,20 @@ async function run() {
     await panel.evaluate('window.suira.quick.showMain("settings:data")');
     const settings=await page(t=>t.url.includes('index.html?tool=settings'));
     await until(()=>settings.evaluate('document.readyState==="complete"'));
+    const imageDir=path.join(profile,'custom-images');
+    await fs.mkdir(imageDir);
+    const moved=await settings.evaluate(`window.suira.settings.update({imageStorageDir:${JSON.stringify(imageDir)}})`);
+    assert.equal(moved.ok,true);
+    assert.equal(moved.settings.imageStorageDir,imageDir);
+    await until(()=>settings.evaluate('document.querySelector("#image-storage-path").textContent.includes("custom-images")'));
+    await settings.evaluate('document.querySelector("#image-storage-reset").click()');
+    await until(()=>settings.evaluate('window.suira.settings.get().then(s=>s.imageStorageDir==="" && !document.querySelector("#image-storage-reset").disabled)'));
+    await settings.evaluate('window.SuiraSettingsTab("data");document.querySelector("[data-setting-tab=data]").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}))');
+    await until(()=>settings.evaluate('document.querySelector("[data-setting-tab=shortcuts]").classList.contains("is-active") && !!document.querySelector("#setting-key-quick").value'));
+    await settings.evaluate('window.SuiraSettingsTab("general");document.querySelector("#selection-exclusion-input").value="suira-fixture.exe";document.querySelector("#selection-exclusion-add").click()');
+    await until(()=>settings.evaluate('!!document.querySelector("[data-remove-exclusion*=suira-fixture]")'));
+    await settings.evaluate('document.querySelector("[data-remove-exclusion*=suira-fixture]").click()');
+    await until(()=>settings.evaluate('!document.querySelector("[data-remove-exclusion*=suira-fixture]")'));
     await settings.evaluate('document.querySelector("#scene-tools details").open=true');
     await until(()=>settings.evaluate('document.querySelectorAll("[data-scene]").length===5 && document.querySelector("[data-lesson]").textContent.includes("1/3")'));
     for (const mode of ['archive','off']) {

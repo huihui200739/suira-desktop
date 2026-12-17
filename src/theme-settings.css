@@ -44,11 +44,47 @@
 
 /* Settings scanning rhythm: group-tight, between-groups-generous */
 .liquid-ui.workbench .setting-card .setting-title + .setting-title,
-.liquid-ui.workbench .setting-card :is(.setting-disclosure,.setting-actions,.shortcut-actions,.shortcut-matrix) + .setting-title { margin-top:20px;padding-top:14px;border-top:1px solid var(--tier-paper-border); }
-.liquid-ui.workbench .setting-row.shortcut-edit { padding:11px 0 3px;border-bottom:0; }
-.liquid-ui.workbench .shortcut-status { margin:0 0 4px;min-height:16px;font-size:var(--text-1);line-height:1.45;font-variant-numeric:tabular-nums; }
-.liquid-ui.workbench .shortcut-actions { display:flex;gap:8px;justify-content:flex-end;margin:0 0 4px;padding:0 0 11px;border-bottom:1px solid var(--tier-paper-border); }
+.liquid-ui.workbench .setting-card :is(.setting-disclosure,.setting-actions,.shortcut-actions,.shortcut-matrix,.shortcut-check-panel) + .setting-title { margin-top:20px;padding-top:14px;border-top:1px solid var(--tier-paper-border); }
+.liquid-ui.workbench .shortcut-check-bar { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 14px; }
+.liquid-ui.workbench .shortcut-check-bar #shortcut-policy-status { margin:0;flex:0 1 auto; }
+.liquid-ui.workbench .shortcut-check-bar #shortcut-check { flex:none;min-height:32px;height:32px;padding:0 12px;border-radius:8px;font-size:var(--text-1); }
+.liquid-ui.workbench .shortcut-check-panel { display:flex;flex-direction:column;gap:10px;margin:0 0 12px; }
+.liquid-ui.workbench .shortcut-check-panel:empty { display:none; }
+.liquid-ui.workbench .shortcut-check-summary { display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:var(--text-1);color:var(--ink-soft);font-variant-numeric:tabular-nums; }
+.liquid-ui.workbench .shortcut-check-summary .is-ok { color:var(--jade-11);font-weight:600; }
+.liquid-ui.workbench .shortcut-check-summary .is-error { color:var(--danger);font-weight:600; }
+.liquid-ui.workbench .shortcut-check-issues { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+.liquid-ui.workbench .shortcut-check-issues > div { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:9px;border:1px solid color-mix(in srgb,var(--danger) 24%,var(--line));background:color-mix(in srgb,var(--danger) 5%,var(--paper-soft)); }
+.liquid-ui.workbench .shortcut-check-issues kbd { font-family:var(--font-mono);font-size:var(--text-1);font-weight:650;color:var(--ink);white-space:nowrap; }
+.liquid-ui.workbench .shortcut-check-issues small { font-size:var(--text-1);color:var(--danger);text-align:right; }
+.liquid-ui.workbench .shortcut-all-details { margin:0; }
+.liquid-ui.workbench .shortcut-edit-list { display:flex;flex-direction:column; }
+.liquid-ui.workbench .setting-row.shortcut-edit { padding:10px 0;gap:16px;align-items:center;border-bottom:1px solid var(--tier-paper-border); }
+.liquid-ui.workbench .setting-row.shortcut-edit:last-child { border-bottom:0; }
+.liquid-ui.workbench .shortcut-edit-copy { flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;cursor:pointer; }
+.liquid-ui.workbench .shortcut-edit-head { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+.liquid-ui.workbench .shortcut-edit-copy b { font-size:var(--text-2);font-weight:560;color:var(--ink); }
+.liquid-ui.workbench .shortcut-edit-copy small { margin:0;color:var(--ink-muted);font-size:var(--text-1);line-height:1.4;max-width:none; }
+.liquid-ui.workbench .shortcut-status { margin:0;min-height:0;font-size:var(--text-1);line-height:1.35;font-variant-numeric:tabular-nums; }
+.liquid-ui.workbench .shortcut-status:empty { display:none; }
+.liquid-ui.workbench .shortcut-edit-controls { display:flex;align-items:center;gap:6px;flex:none; }
+.liquid-ui.workbench .shortcut-edit-controls .shortcut-input { width:146px;height:32px;padding:0 10px;border-radius:8px;font-size:var(--text-1); }
+.liquid-ui.workbench .shortcut-clear-btn { min-height:32px;height:32px;padding:0 10px;border-radius:8px;font-size:var(--text-1);color:var(--ink-muted); }
+.liquid-ui.workbench .shortcut-clear-btn:hover { color:var(--ink); }
+.liquid-ui.workbench .shortcut-clear-btn[hidden] { display:none; }
+.liquid-ui.workbench .shortcut-panel-disclosure { margin-top:14px; }
+.liquid-ui.workbench .shortcut-md-hint { margin:10px 0 0;font-size:var(--text-1);color:var(--ink-muted);line-height:1.6; }
+.liquid-ui.workbench .shortcut-md-hint b { color:var(--ink-soft);font-weight:560; }
+.liquid-ui.workbench .selection-exclusions-disclosure { margin-bottom:0; }
+.liquid-ui.workbench .selection-exclusions-add { display:flex;align-items:center;gap:8px; }
+.liquid-ui.workbench .selection-exclusions-add .text-input { flex:1;min-width:0;height:34px;font-size:var(--text-1); }
+.liquid-ui.workbench .selection-exclusions-add .quiet-btn { flex:none;min-height:34px;height:34px;padding:0 12px;border-radius:8px;font-size:var(--text-1); }
+.liquid-ui.workbench .selection-exclusion-chips { display:flex;flex-wrap:wrap;gap:6px; }
+.liquid-ui.workbench .selection-exclusion-chip { display:inline-flex;align-items:center;gap:5px;padding:3px 6px 3px 9px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--paper-raised);color:var(--ink-soft);font-family:var(--font-mono);font-size:var(--text-1);line-height:1.35; }
+.liquid-ui.workbench .selection-exclusion-chip button { display:inline-grid;place-items:center;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-muted);font-size:12px;line-height:1;cursor:pointer; }
+.liquid-ui.workbench .selection-exclusion-chip button:hover { background:var(--surface-hover);color:var(--ink); }
+.liquid-ui.workbench .selection-exclusion-empty { margin:0;font-size:var(--text-1);color:var(--ink-muted); }
 .liquid-ui.workbench .setting-row > .suira-switch { flex:none;min-height:24px; }
 .liquid-ui.workbench .setting-card :is(.number-input,.shortcut-input,.glass-density output) { font-variant-numeric:tabular-nums; }
-@media(max-width:680px) { .theme-presets { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:680px) { .theme-presets { grid-template-columns:repeat(2,minmax(0,1fr)); } .liquid-ui.workbench .shortcut-check-issues { grid-template-columns:1fr; } }
 }

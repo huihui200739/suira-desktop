@@ -24,7 +24,7 @@
           </span>
           <b id="image-storage-settings-title">图片存储位置</b>
         </span>
-        <span>截图和剪贴板图片会保存到这里</span>
+        <span>更换目录或恢复默认时，自动迁移随序管理的历史图片</span>
       </div>
       <div class="setting-row">
         <span><b>保存目录</b><small id="image-storage-path">默认数据目录/images</small></span>
@@ -48,8 +48,24 @@
       pathLabel.textContent = value || '默认数据目录/images';
     };
     const settingsFromResult = result => result?.settings && typeof result.settings === 'object' ? result.settings : result;
+    const controls = [pick, open, reset];
+    const setBusy = (busy, label = '') => {
+      controls.forEach(button => {
+        button.disabled = busy || (button === pick && typeof api.pickImageDir !== 'function') ||
+          (button === open && typeof api.openImageDir !== 'function') ||
+          (button === reset && typeof api.update !== 'function');
+      });
+      if (busy) status.textContent = label;
+    };
     const reportError = error => {
-      status.textContent = error?.message || '操作未完成';
+      status.textContent = error?.message || '图片存储设置更新失败';
+    };
+    const migrationMessage = (migration, fallback) => {
+      if (!migration || !Number.isFinite(migration.moved)) return fallback;
+      const parts=['图片目录已更新', migration.moved ? '已迁移 '+migration.moved+' 张历史图片' : '没有需要移动的图片'];
+      if (migration.skipped) parts.push('跳过或保留原文件 '+migration.skipped+' 项');
+      if (migration.failed) parts.push('有 '+migration.failed+' 项旧文件未能清理');
+      return parts.join('，');
     };
 
     api.get().then(showSettings).catch(reportError);
@@ -57,40 +73,47 @@
 
     pick.disabled = typeof api.pickImageDir !== 'function';
     open.disabled = typeof api.openImageDir !== 'function';
+    reset.disabled = typeof api.update !== 'function';
     pick.addEventListener('click', async () => {
-      status.textContent = '正在打开文件夹选择窗口…';
+      setBusy(true, '正在迁移历史图片，请稍候…');
       try {
         const result = await api.pickImageDir();
         if (result?.canceled) {
           status.textContent = '';
           return;
         }
-        if (result?.ok === false) throw new Error(result.error || '无法保存图片目录');
+        if (result?.ok === false) throw new Error(result.error || '图片目录更新失败');
         showSettings(settingsFromResult(result));
-        status.textContent = '图片目录已更新';
+        status.textContent = migrationMessage(result.migration, '图片目录已更新');
       } catch (error) {
         reportError(error);
+      } finally {
+        setBusy(false);
       }
     });
     open.addEventListener('click', async () => {
-      status.textContent = '正在打开图片目录…';
+      setBusy(true, '正在打开图片目录…');
       try {
         const result = await api.openImageDir();
         if (result?.ok === false) throw new Error(result.error || '无法打开图片目录');
         status.textContent = '';
       } catch (error) {
         reportError(error);
+      } finally {
+        setBusy(false);
       }
     });
     reset.addEventListener('click', async () => {
-      status.textContent = '正在恢复默认目录…';
+      setBusy(true, '正在恢复默认目录并迁移图片…');
       try {
         const result = await api.update({ imageStorageDir: '' });
-        if (result?.ok === false) throw new Error(result.error || '无法恢复默认目录');
+        if (result?.ok === false) throw new Error(result.error || '恢复默认图片目录失败');
         showSettings(settingsFromResult(result));
-        status.textContent = '已恢复默认目录';
+        status.textContent = migrationMessage(result.migration, '已恢复默认目录');
       } catch (error) {
         reportError(error);
+      } finally {
+        setBusy(false);
       }
     });
   };

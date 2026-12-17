@@ -270,17 +270,16 @@
       <div class="conflict-card" data-glass>
         <header class="conflict-head">
           <div>
-            <span class="guide-eyebrow">热键诊断</span>
-            <h2 id="conflict-dialog-title">全局快捷键冲突详情</h2>
+            <h2 id="conflict-dialog-title">热键冲突</h2>
+            <p class="conflict-note" id="conflict-note">点空闲键一键换位，或改绑组合键。</p>
           </div>
-          <button id="conflict-close" class="binding-icon-button" type="button" aria-label="关闭冲突诊断"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          <button id="conflict-close" class="binding-icon-button" type="button" aria-label="关闭热键冲突"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </header>
-        <p class="conflict-note" id="conflict-note">以下快捷键已被其他程序或系统占用，你可以一键移至空闲键位、手动改绑，或在对应软件中关闭该热键后点击「重新检测」。</p>
         <div id="conflict-list" class="conflict-list" role="list"></div>
         <footer class="conflict-foot">
           <button id="conflict-move-all" class="conflict-btn is-primary" type="button" hidden>一键全部换位</button>
           <button id="conflict-retry" class="conflict-btn" type="button">重新检测</button>
-          <button id="conflict-settings" class="conflict-btn is-primary" type="button">打开快捷键设置</button>
+          <button id="conflict-settings" class="conflict-btn" type="button">快捷键设置</button>
         </footer>
       </div>
     </div>

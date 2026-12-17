@@ -605,7 +605,10 @@ async function run() {
     assert.ok(toolbarMatch[0].indexOf('id="library-filters"') < toolbarMatch[0].indexOf('id="library-clear"'), 'L3: #library-clear 应排在 #library-filters 右侧');
     assert.ok(mistCss.includes('html.workbench #page-library .toolbar') && mistCss.includes('justify-content: flex-start') && mistCss.includes('html.workbench #page-library .toolbar .filter-chips { margin-left: auto; }'), 'L3: 工具栏应保持左对齐并把筛选条与清理按钮自然推到右侧');
     assert.ok(stylesCss.includes('.lib-date-group') && stylesCss.includes('grid-column: 1 / -1'), 'L2: 分组头应横跨整个素材库网格');
-    assert.ok(appJs.includes('cardDetails: true'), 'L1: 刷新素材库时应请求原图尺寸元数据 cardDetails: true');
+    assert.ok(!appJs.includes('cardDetails: true'), 'L1: 首次刷新素材库无需等待原图尺寸探测');
+    assert.ok(appJs.includes('item.thumbnail ? `<img class="shelf-thumb"') && appJs.includes('meta?.width'), 'library cards use thumbnails while dimensions remain sourced from original metadata');
+    assert.ok(appJs.includes('IntersectionObserver') && appJs.includes('library-load-more'), 'library hydrates thumbnails only as cards approach the viewport and mounts cards in bounded pages');
+    assert.ok(appJs.includes('requestIdleCallback(hydrateSecondarySettings') && appJs.includes('refreshShortcuts().catch(() => {})'), 'settings secondary metadata and shortcut probing hydrate after first paint / on demand');
 
     // Extract & execute pure L1/L2 helpers from src/app.js
     const startIdx = appJs.indexOf('const LIBRARY_GENERIC_IMAGE_TITLES =');
@@ -630,7 +633,7 @@ async function run() {
     assert.deepEqual(caption({ kind: 'image', title: '剪贴板图片', filePath: 'C:\\a.png', meta: {} }), {
       text: '',
       isMeta: true,
-      needsNaturalFallback: true
+      needsNaturalFallback: false
     });
     assert.deepEqual(caption({ kind: 'image', title: '剪贴板图片', thumbnail: 'data:image/png;base64,xx', meta: {} }), {
       text: '',

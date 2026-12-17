@@ -619,8 +619,8 @@ try {
     ['__fx_main.html', [], '?page=shelf'],
     ['__fx_main.html', [], '?page=library'],
     ['__fx_main.html', [], '?page=trail'],
-    ['__fx_main.html', [], '?tool=settings&page=settings'],
-    ['__fx_main.html', [], '?tool=settings&page=settings&momentary=off'],
+    ['__fx_main.html', [], '?tool=settings&tab=shortcuts&page=settings'],
+    ['__fx_main.html', [], '?tool=settings&tab=shortcuts&page=settings&momentary=off'],
     ['__fx_main.html', [], '?tool=settings&page=newui'],
     ['__fx_overlay.html', ['--window-size=1440,810'], ''],
     ['__fx_qp.html', ['--window-size=720,620'], '']
@@ -724,7 +724,7 @@ try {
     assert.strictEqual(trailFlow.rowsAfterRetry, 1);
   });
 
-  const set = probe(await runChrome('__fx_main.html', [], '?tool=settings&page=settings'), 'P');
+  const set = probe(await runChrome('__fx_main.html', [], '?tool=settings&tab=shortcuts&page=settings'), 'P');
   t('设置：当前页正确', () => assert.strictEqual(set.activePage, 'page-settings'));
   t('设置：包含长截图和语音输入的八个改键输入框', () => assert.strictEqual(set.shortcutInputs, 8));
   t('设置：改键框显示当前键位（Ctrl + Alt + Space）', () => {
@@ -768,7 +768,7 @@ try {
     assert.strictEqual(set.encryptChecked, true);
   });
 
-  const setOff = probe(await runChrome('__fx_main.html', [], '?tool=settings&page=settings&momentary=off'), 'P');
+  const setOff = probe(await runChrome('__fx_main.html', [], '?tool=settings&tab=shortcuts&page=settings&momentary=off'), 'P');
   t('设置：按住型侦测未运行时显示原因与警告/错误样式', () => {
     assert.match(setOff.momentaryStatus, /按住型侦测未运行/);
     assert.ok(!/按住型侦测未运行：按住型侦测未运行/.test(setOff.momentaryStatus), '不应重复拼接同一句：' + setOff.momentaryStatus);

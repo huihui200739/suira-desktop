@@ -83,7 +83,7 @@ const { createToastWindowController } = require('./lib/toast-window');
 const { makeId } = require('./lib/store');
 const { createAgentRadarService } = require('./lib/agent-radar');
 const { registerAgentRadarIpc } = require('./lib/agent-radar-ipc');
-const { createManagedImages, resolveStorageDirectory, verifyWritableDirectory } = require('./lib/managed-images');
+const { createManagedImages, migrateManagedImages, resolveStorageDirectory, verifyWritableDirectory } = require('./lib/managed-images');
 const { serviceEndpoint } = require('./lib/service-endpoint');
 const { OcrService, validatePngBuffer } = require('./lib/ocr');
 const translateLib = require('./lib/translate');
@@ -232,6 +232,34 @@ let longPickerWorker = null;
 
 let store = null;
 let agentRadarService = null;
+let imageStorageMigrationActive = false;
+let imageStorageMigrationBarrier = Promise.resolve();
+let activeImageStorageWrites = 0;
+let imageStorageWritesDrained = null;
+async function withImageStorageWrite(operation) {
+  while (imageStorageMigrationActive) await imageStorageMigrationBarrier;
+  activeImageStorageWrites++;
+  try { return await operation(); }
+  finally {
+    activeImageStorageWrites--;
+    if (!activeImageStorageWrites && imageStorageWritesDrained) {
+      const resolve = imageStorageWritesDrained;
+      imageStorageWritesDrained = null;
+      resolve();
+    }
+  }
+}
+async function pauseImageStorageWrites() {
+  imageStorageMigrationActive = true;
+  let release;
+  imageStorageMigrationBarrier = new Promise(resolve => { release = resolve; });
+  if (activeImageStorageWrites) await new Promise(resolve => { imageStorageWritesDrained = resolve; });
+  return () => {
+    imageStorageMigrationActive = false;
+    release();
+    imageStorageMigrationBarrier = Promise.resolve();
+  };
+}
 let licenseStore = null;
 let pendingLicenseKey = licenseService.extractProtocolKey(process.argv);
 let licenseIpcReady = false;
@@ -715,6 +743,51 @@ const imageStorageDir = () => resolveStorageDirectory({
 });
 const capturesDir = () => imageStorageDir();
 const clipboardImageDir = () => imageStorageDir();
+async function rehomeImageToCurrentDirectory(filePath) {
+  const sourcePath = path.resolve(filePath);
+  const targetDirectory = imageStorageDir();
+  const manager = store?.managedImages;
+  const key = value => manager?.keyFor(value) || (process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value));
+  if (key(path.dirname(sourcePath)) === key(targetDirectory)) return { filePath: sourcePath, sourcePath: '' };
+  await fsp.mkdir(targetDirectory, { recursive: true });
+  const sourceStat = await fsp.stat(sourcePath);
+  const ext = path.extname(sourcePath);
+  const base = path.basename(sourcePath, ext);
+  for (let suffix = 1; ; suffix++) {
+    const name = suffix === 1 ? path.basename(sourcePath) : base + ' (' + suffix + ')' + ext;
+    const destination = path.join(targetDirectory, name);
+    try {
+      await fsp.copyFile(sourcePath, destination, fs.constants.COPYFILE_EXCL);
+      const [copied, sourceAfter] = await Promise.all([fsp.stat(destination), fsp.stat(sourcePath)]);
+      if (!copied.isFile() || copied.size !== sourceStat.size || sourceAfter.size !== sourceStat.size) {
+        await fsp.unlink(destination).catch(() => {});
+        throw new Error('Image copy verification failed');
+      }
+      return { filePath: destination, sourcePath };
+    } catch (error) {
+      if (error.code === 'EEXIST') continue;
+      await fsp.unlink(destination).catch(() => {});
+      throw error;
+    }
+  }
+}
+async function finishImageRehome(move, committed) {
+  if (!move?.sourcePath) return;
+  const pathToRemove = committed ? move.sourcePath : move.filePath;
+  await fsp.unlink(pathToRemove).catch(error => { if (error.code !== 'ENOENT') console.warn('Unable to clean rehomed image:', error.code); });
+}
+function managedImagesForDirectory(configuredDir = '') {
+  return createManagedImages({
+    captures: legacyCapturesDir(), clipboard: legacyClipboardImageDir(),
+    imageStorageDir: configuredDir, userDataDir: userRoot(),
+    references: () => [
+      ...pins.referencedFiles(),
+      ...(store?.recycle?.referencedFiles() || []),
+      ...(store?.data.tasks || []).flatMap(task => (task.snapshot?.pins || []).map(pin => pin.filePath))
+    ]
+  });
+}
+
 let syncManagedImages = () => {};
 const tessdataCacheDir = () => path.join(userRoot(), 'tessdata-cache');
 const assetPath = (...parts) => {
@@ -878,14 +951,18 @@ function classifyText(text) {
 const THUMBNAIL_WIDTH = 480;
 function thumbnailDataUrl(image) {
   const size = image.getSize();
-  const width = Math.min(THUMBNAIL_WIDTH, Math.max(64, size.width));
-  const resized = image.resize({ width, quality: 'best' });
+  // Bound both axes. A narrow scrolling capture must never be enlarged to 64px wide.
+  const longest = Math.max(size.width,size.height);
+  const axis = size.width >= size.height ? 'width' : 'height';
+  const resized = longest <= THUMBNAIL_WIDTH ? image : image.resize({ [axis]: THUMBNAIL_WIDTH, quality: 'best' });
   return `data:image/png;base64,${resized.toPNG().toString('base64')}`;
 }
 
-function thumbnailFor(filePath) {
+async function thumbnailFor(filePath) {
   try {
-    const image = nativeImage.createFromPath(filePath);
+    const image = typeof nativeImage.createThumbnailFromPath === 'function'
+      ? await nativeImage.createThumbnailFromPath(filePath, { width: THUMBNAIL_WIDTH, height: THUMBNAIL_WIDTH })
+      : nativeImage.createFromPath(filePath);
     if (image.isEmpty()) return '';
     return thumbnailDataUrl(image);
   } catch {
@@ -893,78 +970,93 @@ function thumbnailFor(filePath) {
   }
 }
 
+function thumbnailFromBuffer(buffer) {
+  try {
+    const image = nativeImage.createFromBuffer(buffer);
+    return image.isEmpty() ? '' : thumbnailDataUrl(image);
+  } catch {
+    return '';
+  }
+}
+
 async function addImageToStore(image, source = {}, title = '', existingFilePath = '') {
   if (!image || image.isEmpty()) return null;
-  const png = image.toPNG();
-  const hash = hashBuffer(png);
-  const duplicate = store.data.items.find((item) => item.kind === 'image' && item.meta?.hash === hash);
-  if (duplicate) {
-    if (existingFilePath && existingFilePath !== duplicate.filePath) {
-      store.trackRemovedImage({ kind: 'image', filePath: existingFilePath, source });
+  return withImageStorageWrite(async () => {
+    const png = image.toPNG();
+    const hash = hashBuffer(png);
+    const duplicate = store.data.items.find(item => item.kind === 'image' && item.meta?.hash === hash);
+    if (duplicate) {
+      if (existingFilePath && existingFilePath !== duplicate.filePath) store.trackRemovedImage({ kind: 'image', filePath: existingFilePath, source });
+      store.touchItem(duplicate.id);
+      if (!duplicate.managedFileMethod && store.managedImages?.owned(duplicate) && ['screen-capture', 'long-capture', 'image-edit'].includes(duplicate.source.acquisitionMethod)) {
+        duplicate.managedFileMethod = duplicate.source.acquisitionMethod;
+      }
+      if (source && Object.keys(source).length) duplicate.source = { ...duplicate.source, ...source };
+      await store.save();
+      broadcast('content:changed', { itemId: duplicate.id, deduped: true });
+      return duplicate;
     }
-    // 同一张图再次出现（再次复制/截图）：不新增重复条目，把它置顶并更新来源
-    store.touchItem(duplicate.id);
-    if (!duplicate.managedFileMethod && store.managedImages?.owned(duplicate) &&
-        ['screen-capture', 'long-capture', 'image-edit'].includes(duplicate.source.acquisitionMethod)) {
-      duplicate.managedFileMethod = duplicate.source.acquisitionMethod;
+    const id = makeId('img');
+    const filePath = existingFilePath || path.join(source.type === 'screenshot' ? capturesDir() : clipboardImageDir(), id + '.png');
+    await ensureDirs();
+    if (!existingFilePath) await fsp.writeFile(filePath, png);
+    const size = image.getSize();
+    const thumbnail = thumbnailDataUrl(image);
+    const rehome = await rehomeImageToCurrentDirectory(filePath);
+    let item;
+    try {
+      item = store.addItem({ id, kind: 'image', title: title || (source.type === 'screenshot' ? '屏幕截图' : '剪贴板图片'),
+        filePath: rehome.filePath, thumbnail, source,
+        meta: { hash, width: size.width, height: size.height, ...(!existingFilePath ? { byteSize: png.length } : {}) }
+      });
+      await store.save();
+    } catch (error) {
+      if (item) store.removeItem(item.id);
+      await finishImageRehome(rehome, false);
+      if (!rehome.sourcePath && !existingFilePath) await fsp.unlink(rehome.filePath).catch(() => {});
+      throw error;
     }
-    if (source && Object.keys(source).length) duplicate.source = { ...duplicate.source, ...source };
-    await store.save();
-    broadcast('content:changed', { itemId: duplicate.id, deduped: true });
-    return duplicate;
-  }
-  const id = makeId('img');
-  const filePath = existingFilePath || path.join(source.type === 'screenshot' ? capturesDir() : clipboardImageDir(), `${id}.png`);
-  await ensureDirs();
-  if (!existingFilePath) await fsp.writeFile(filePath, png);
-  const size = image.getSize();
-  const thumbnail = thumbnailDataUrl(image);
-  const item = store.addItem({
-    id,
-    kind: 'image',
-    title: title || (source.type === 'screenshot' ? '屏幕截图' : '剪贴板图片'),
-    filePath,
-    thumbnail,
-    source,
-    meta: { hash, width: size.width, height: size.height, ...(!existingFilePath ? { byteSize: png.length } : {}) }
+    await finishImageRehome(rehome, true);
+    return item;
   });
-  await store.save();
-  return item;
 }
 
 async function addImageBufferToStore(buffer, ext, info, source = {}, title = '') {
   if (!Buffer.isBuffer(buffer) || !buffer.length) return null;
-  const hash = hashBuffer(buffer);
-  const duplicate = store.data.items.find((item) => item.kind === 'image' && item.meta?.hash === hash);
-  if (duplicate) {
-    store.touchItem(duplicate.id);
-    await store.save();
-    broadcast('content:changed', { itemId: duplicate.id, deduped: true });
-    return duplicate;
-  }
-  const id = makeId('img');
-  const fileExt = ext === 'jpeg' ? 'jpg' : ext;
-  const filePath = path.join(clipboardImageDir(), `${id}.${fileExt}`);
-  await ensureDirs();
-  await fsp.writeFile(filePath, buffer);
-  const mime = info?.mime || `image/${fileExt}`;
-  const thumbnail = buffer.length <= 512 * 1024 ? `data:${mime};base64,${buffer.toString('base64')}` : '';
-  const item = store.addItem({
-    id, kind: 'image', title: title || '剪贴板图片', filePath, thumbnail, source,
-    meta: { hash, width: info?.width || 0, height: info?.height || 0, byteSize: buffer.length }
+  return withImageStorageWrite(async () => {
+    const hash = hashBuffer(buffer);
+    const duplicate = store.data.items.find(item => item.kind === 'image' && item.meta?.hash === hash);
+    if (duplicate) {
+      store.touchItem(duplicate.id);
+      await store.save();
+      broadcast('content:changed', { itemId: duplicate.id, deduped: true });
+      return duplicate;
+    }
+    const id = makeId('img');
+    const fileExt = ext === 'jpeg' ? 'jpg' : ext;
+    const filePath = path.join(clipboardImageDir(), id + '.' + fileExt);
+    await ensureDirs();
+    await fsp.writeFile(filePath, buffer);
+    const thumbnail = buffer.length <= 512 * 1024 ? thumbnailFromBuffer(buffer) : '';
+    const rehome = await rehomeImageToCurrentDirectory(filePath);
+    let item;
+    try {
+      item = store.addItem({ id, kind: 'image', title: title || '剪贴板图片', filePath: rehome.filePath, thumbnail, source,
+        meta: { hash, width: info?.width || 0, height: info?.height || 0, byteSize: buffer.length }
+      });
+      await store.save();
+    } catch (error) {
+      if (item) store.removeItem(item.id);
+      await finishImageRehome(rehome, false);
+      if (!rehome.sourcePath) await fsp.unlink(rehome.filePath).catch(() => {});
+      throw error;
+    }
+    await finishImageRehome(rehome, true);
+    broadcast('content:changed', { itemId: item.id });
+    return item;
   });
-  await store.save();
-  broadcast('content:changed', { itemId: item.id });
-  return item;
 }
 
-/**
- * 记录剪贴板里的文字。
- *
- * 框架要点（用户要求先把剪贴板做完整）：
- * - 来源应用要记住，敏感应用（密码管理器）才拦得住；
- * - 同一段文字再次复制时置顶而不是新增重复条目（A→B→A 只保留一条 A）。
- */
 async function rememberClipboardText(text, source = {}) {
   const settings = store.getSettings();
   if (!settings.recordClipboard) return null;
@@ -2884,17 +2976,13 @@ function normalizeSettingsTab(raw = 'general') {
 function showSettingsWindow(tab = 'general') {
   const targetTab = normalizeSettingsTab(tab);
   if (settingsWindow && !settingsWindow.isDestroyed()) {
-    if (settingsWindow.isMinimized()) settingsWindow.restore();
-    settingsWindow.show();
-    settingsWindow.focus();
-    const nav = () => {
-      if (settingsWindow && !settingsWindow.isDestroyed()) {
-        settingsWindow.webContents.send('app:navigate', `settings:${targetTab}`);
-      }
-    };
-    if (settingsWindow.webContents.isLoadingMainFrame()) settingsWindow.webContents.once('did-finish-load', nav);
-    else nav();
-    return settingsWindow;
+    const win = settingsWindow;
+    if (win.isMinimized()) win.restore();
+    const reveal = () => { if (!win.isDestroyed() && win.__settingsReady) { win.show(); win.focus(); } };
+    const nav = () => { if (!win.isDestroyed()) win.webContents.send('app:navigate', 'settings:' + targetTab); };
+    if (win.webContents.isLoadingMainFrame()) win.webContents.once('did-finish-load', nav); else nav();
+    if (win.__settingsReady) reveal(); else win.once('ready-to-show', reveal);
+    return win;
   }
   const cursor = screen.getCursorScreenPoint();
   const area = screen.getDisplayNearestPoint(cursor).workArea;
@@ -2919,31 +3007,22 @@ function showSettingsWindow(tab = 'general') {
   });
   settingsWindow = win;
   win.__tool = 'settings';
+  win.__settingsReady = false;
   prepareFloatingSurface(win, 14, true);
   prepareDesktopWindow(win);
   let revealed = false;
-  const reveal = () => {
-    if (revealed || win.isDestroyed()) return;
-    revealed = true;
-    win.show();
-    win.focus();
-  };
+  const reveal = () => { if (revealed || win.isDestroyed()) return; revealed = true; win.__settingsReady = true; win.show(); win.focus(); };
   win.once('ready-to-show', reveal);
-  const timer = setTimeout(reveal, 2500);
-  if (timer.unref) timer.unref();
-  win.on('blur', () => {
-    if (shortcutCaptureActive) {
-      queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message));
-    }
-  });
+  win.on('blur', () => { if (shortcutCaptureActive) queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message)); });
   win.on('closed', () => {
-    clearTimeout(timer);
-    if (shortcutCaptureActive) {
-      queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message));
-    }
+    if (shortcutCaptureActive) queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message));
     if (settingsWindow === win) settingsWindow = null;
   });
-  win.loadFile(path.join(__dirname, 'src', 'index.html'), { query: { tool: 'settings', tab: targetTab } });
+  win.loadFile(path.join(__dirname, 'src', 'index.html'), { query: { tool: 'settings', tab: targetTab } })
+    .catch(error => {
+      reportDiagnostic('warn', 'settings-window-load', error);
+      if (!win.isDestroyed()) win.destroy();
+    });
   return win;
 }
 
@@ -3822,9 +3901,22 @@ async function finishLongCapture() {
     const model=session.controller.model,image=nativeImage.createFromBitmap(model.bitmap(),{width:model.width,height:model.height,scaleFactor:1});
     const png=image.toPNG();if(png.length>imageEditor.MAX_BYTES)throw Error('长图超过 64 MB，请减小选区后重试');
     await writeClipboardImage(image);
-    await ensureDirs();const filePath=path.join(capturesDir(),makeId('long')+'.png');await fsp.writeFile(filePath,png);
-    const item=store.addItem({kind:'image',title:'滚动长截图',filePath,thumbnail:thumbnailDataUrl(image),source:{type:'screenshot',acquisitionMethod:'long-capture'},meta:{width:model.width,height:model.height,hash:hashBuffer(png),byteSize:png.length,captureKind:'long',frames:model.frames}});
-    await store.save();broadcast('content:changed',{itemId:item.id});
+    const item=await withImageStorageWrite(async()=>{
+      await ensureDirs();
+      const filePath=path.join(capturesDir(),makeId('long')+'.png');
+      await fsp.writeFile(filePath,png);
+      let savedItem;
+      try {
+        savedItem=store.addItem({kind:'image',title:'滚动长截图',filePath,thumbnail:thumbnailDataUrl(image),source:{type:'screenshot',acquisitionMethod:'long-capture'},meta:{width:model.width,height:model.height,hash:hashBuffer(png),byteSize:png.length,captureKind:'long',frames:model.frames}});
+        await store.save();
+      } catch(error) {
+        if(savedItem)store.removeItem(savedItem.id);
+        await fsp.unlink(filePath).catch(()=>{});
+        throw error;
+      }
+      return savedItem;
+    });
+    broadcast('content:changed',{itemId:item.id});
     longCapture=null;
     for(const target of [session.outline,session.preview,session.win])if(target&&!target.isDestroyed())target.destroy();
     releaseLongCaptureEscape();mainWasVisible=false;
@@ -3897,15 +3989,26 @@ async function finishImageEdit(session, payload) {
       if(await imageEditor.isOriginalDestination(session.filePath,destination))return {ok:false,error:'请使用新的文件名，原图片会保留'};
     }
     const png=image.toPNG(),size=image.getSize();
-    await ensureDirs();
-    const filePath=path.join(capturesDir(),makeId('edited')+'.png');
-    await fsp.writeFile(filePath,png);
-    try { if(destination)await fsp.writeFile(destination,png); }
-    catch(error){await fsp.rm(filePath,{force:true}).catch(()=>{});throw error;}
-    const item=store.addItem({kind:'image',title:path.parse(session.payload.name).name+' · 已编辑',filePath,thumbnail:thumbnailDataUrl(image),
-      source:{type:'derived',acquisitionMethod:'image-edit'},parentIds:session.sourceId?[session.sourceId]:[],
-      meta:{hash:hashBuffer(png),width:size.width,height:size.height,byteSize:png.length,derivedBy:'image.edit',originItemId:session.sourceId}});
-    await store.save();broadcast('content:changed',{itemId:item.id});
+    const saved=await withImageStorageWrite(async()=>{
+      await ensureDirs();
+      const filePath=path.join(capturesDir(),makeId('edited')+'.png');
+      await fsp.writeFile(filePath,png);
+      try { if(destination)await fsp.writeFile(destination,png); }
+      catch(error){await fsp.rm(filePath,{force:true}).catch(()=>{});throw error;}
+      let item;
+      try {
+        item=store.addItem({kind:'image',title:path.parse(session.payload.name).name+'· 已编辑',filePath,thumbnail:thumbnailDataUrl(image),
+          source:{type:'derived',acquisitionMethod:'image-edit'},parentIds:session.sourceId?[session.sourceId]:[],
+          meta:{hash:hashBuffer(png),width:size.width,height:size.height,byteSize:png.length,derivedBy:'image.edit',originItemId:session.sourceId}});
+        await store.save();
+      } catch(error) {
+        if(item)store.removeItem(item.id);
+        await fsp.unlink(filePath).catch(()=>{});
+        throw error;
+      }
+      return {item,filePath};
+    });
+    const item=saved.item,filePath=saved.filePath;broadcast('content:changed',{itemId:item.id});
     if(action==='copy')await writeClipboardImage(image);
     if(action==='pin')createPinWindow(pathToFileURL(filePath).href,size);
     if(action==='ocr') {
@@ -6252,24 +6355,35 @@ function registerIpc() {
   }
   async function commitImageStorageDir(rawDir) {
     return queueImageDirChange(async () => {
-      const isReset = rawDir === '';
-      const targetCheck = isReset
-        ? await verifyWritableDirectory(path.join(userRoot(), 'images'), { createIfMissing: true })
-        : await verifyWritableDirectory(rawDir, { createIfMissing: false });
-      if (!targetCheck.ok) return { ok: false, error: targetCheck.error };
-      const prevImageDir = store.getSettings().imageStorageDir || '';
-      const nextImageDir = isReset ? '' : targetCheck.dir;
-      await store.updateSettings({ imageStorageDir: nextImageDir });
-      syncManagedImages();
-      const ensured = await ensureDirs();
-      if (!ensured.ok) {
-        if ((store.getSettings().imageStorageDir || '') === nextImageDir) {
-          await store.updateSettings({ imageStorageDir: prevImageDir }).catch(() => {});
-          syncManagedImages();
+      const resumeImageWrites = await pauseImageStorageWrites();
+      try {
+        const isReset = rawDir === '';
+        const targetCheck = isReset
+          ? await verifyWritableDirectory(path.join(userRoot(), 'images'), { createIfMissing: true })
+          : await verifyWritableDirectory(rawDir, { createIfMissing: false });
+        if (!targetCheck.ok) return { ok: false, error: targetCheck.error };
+        const previousSetting = store.getSettings().imageStorageDir || '';
+        const previousManagers = [managedImagesForDirectory(previousSetting)];
+        if (previousSetting) previousManagers.push(managedImagesForDirectory(''));
+        const previousManager = {
+          owned: item => previousManagers.some(manager => manager.owned(item)),
+          roots: [...new Set(previousManagers.flatMap(manager => manager.roots))],
+          isReferenced: file => previousManagers.some(manager => manager.isReferenced(file))
+        };
+        const nextImageDir = isReset ? '' : targetCheck.dir;
+        try {
+          const migration = await migrateManagedImages({
+            store, targetDirectory: targetCheck.dir, settingValue: nextImageDir,
+            owns: previousManager.owned, sourceRoots: previousManager.roots,
+            isReferenced: previousManager.isReferenced,
+            managedImages: managedImagesForDirectory(nextImageDir)
+          });
+          broadcast('content:changed', { imageStorageMigration: true });
+          return { ok: true, path: targetCheck.dir, migration };
+        } catch (error) {
+          return { ok: false, error: error?.message || '图片迁移失败', migration: error?.migration || { moved: 0, skipped: 0, failed: 1 } };
         }
-        return { ok: false, error: `无法准备图片保存目录：${ensured.error}` };
-      }
-      return { ok: true, path: targetCheck.dir };
+      } finally { resumeImageWrites(); }
     });
   }
 
@@ -6341,10 +6455,12 @@ function registerIpc() {
     delete incoming.launchAtLoginTx;
     const imageDirTouched = Object.hasOwn(incoming, 'imageStorageDir');
     const requestedImageDir = imageDirTouched ? incoming.imageStorageDir : undefined;
+    let imageMigration = null;
     if (imageDirTouched) {
       delete incoming.imageStorageDir;
       const dirResult = await commitImageStorageDir(requestedImageDir);
       if (!dirResult.ok) return dirResult;
+      imageMigration = dirResult.migration;
     }
     const autoLaunchTouched = Object.hasOwn(incoming, 'launchAtLogin') || Object.hasOwn(incoming, 'launchAtLoginSilent');
     const recordedClipboard = store.getSettings().recordClipboard;
@@ -6387,7 +6503,7 @@ function registerIpc() {
     if (keyTouched || voiceKeyTouched || incoming.voiceProvider !== undefined || incoming.voiceBaseUrl !== undefined
       || incoming.voiceModel !== undefined || incoming.translateBaseUrl !== undefined || incoming.translateProvider !== undefined) {
     }
-    return { ok: true, settings: safe };
+    return { ok: true, settings: safe, ...(imageMigration ? { migration: imageMigration } : {}) };
   });
 
   windowIpc.handle('settings:pick-image-dir', async (event) => {
@@ -6407,7 +6523,7 @@ function registerIpc() {
     if (!committed.ok) return committed;
     const safe = publicSettings();
     broadcast('settings:changed', safe);
-    return { ok: true, path: committed.path, settings: safe };
+    return { ok: true, path: committed.path, settings: safe, migration: committed.migration };
   });
 
   windowIpc.handle('settings:open-image-dir', async () => {
@@ -6639,16 +6755,7 @@ async function initialize() {
   }
   if (keyResult.migrationPending) console.warn('旧密钥仍可使用，暂未转换为 Windows 保护格式。');
 
-  const buildManagedImages = (configuredDir = '') => createManagedImages({
-    captures: legacyCapturesDir(),
-    clipboard: legacyClipboardImageDir(),
-    imageStorageDir: configuredDir,
-    userDataDir: userRoot(),
-    references: () => [
-      ...pins.referencedFiles(),
-      ...(store?.data.tasks || []).flatMap(task => (task.snapshot?.pins || []).map(pin => pin.filePath))
-    ]
-  });
+  const buildManagedImages = managedImagesForDirectory;
   syncManagedImages = () => {
     if (store) store.managedImages = buildManagedImages(store.getSettings()?.imageStorageDir || '');
   };

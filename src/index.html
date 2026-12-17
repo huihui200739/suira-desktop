@@ -542,7 +542,19 @@
                   <p class="selection-settings-copy">风险：Ctrl+C 可能触发应用自身命令，因此默认跳过终端和密码管理器。其他剪贴板工具、Windows 剪贴板历史或云同步仍可能看到临时复制；特别慢的应用也可能延迟更新剪贴板。请按需要调整名单，处理敏感内容时保持关闭。</p>
                 </div>
               </details>
-              <label for="setting-selection-exclusions">不读取的应用（进程名，每行一个，可增加或删除）</label><textarea id="setting-selection-exclusions" class="selection-settings-list" spellcheck="false" maxlength="12000"></textarea><button id="save-selection-exclusions" class="quiet-btn" type="button">保存跳过名单</button><p id="selection-settings-status" role="status" class="selection-settings-copy"></p>
+              <details class="setting-disclosure selection-exclusions-disclosure" id="selection-exclusions-disclosure">
+                <summary><span id="selection-exclusions-summary">不读取的应用</span></summary>
+                <div class="setting-disclosure-body">
+                  <div class="selection-exclusions-add">
+                    <input id="selection-exclusion-input" class="text-input" type="text" placeholder="输入进程名（如 wechat），回车添加" spellcheck="false" autocomplete="off" aria-label="添加不读取的应用进程名">
+                    <button id="selection-exclusion-add" class="quiet-btn" type="button">添加</button>
+                  </div>
+                  <div id="selection-exclusion-chips" class="selection-exclusion-chips" role="list" aria-label="已跳过的应用名单"></div>
+                  <textarea id="setting-selection-exclusions" class="selection-settings-list" spellcheck="false" maxlength="12000" hidden aria-hidden="true"></textarea>
+                  <button id="save-selection-exclusions" class="quiet-btn" type="button" hidden>保存跳过名单</button>
+                  <p id="selection-settings-status" role="status" class="selection-settings-copy"></p>
+                </div>
+              </details>
             </section>
             <section class="setting-card">
               <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><b>翻译与 AI 动作</b></span><details class="setting-help-inline"><summary title="查看隐私与计费说明" aria-label="查看翻译与 AI 隐私与计费说明">?</summary><p class="selection-settings-copy">仅在点击总结、改写、解释或写回复时发送选定文字；支持本地 Ollama / LM Studio 零费用离线接入。DeepL 与微软翻译仅提供翻译。</p></details></div>
@@ -626,63 +638,109 @@
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M8 14h8"/></svg></span><b>快捷键响应范围</b></span><span>面板内输入框与输入法优先；Ctrl+A/C/V 等编辑按键不注册为全局快捷键。</span></div>
               <label class="setting-row"><span><b>启用全局快捷键</b><small>开启后无需先开面板，随时随地按 Alt+字母全局直达；冲突键自动跳过不强抢。</small></span><span class="suira-switch"><input type="checkbox" id="setting-global-shortcuts"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
               <label class="setting-row"><span><b>单按 / 长按 Alt 唤起随手面板</b><small>全局快捷键开启后生效：点按 Alt 唤出或收起面板；长按 Alt（0.32 秒）预览键位地图，松手即隐。</small></span><span class="suira-switch"><input type="checkbox" id="setting-alt-hold-peek"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-              <p id="shortcut-policy-status" class="setting-hint"></p>
-              <button class="quiet-btn" id="shortcut-check" type="button">检查本软件的快捷键</button>
-              <div id="shortcut-check-result" class="shortcut-matrix" aria-live="polite"></div>
+              <div class="shortcut-check-bar">
+                <p id="shortcut-policy-status" class="setting-hint"></p>
+                <button class="quiet-btn" id="shortcut-check" type="button">检查快捷键</button>
+              </div>
+              <div id="shortcut-check-result" class="shortcut-check-panel" aria-live="polite"></div>
               <details class="setting-disclosure">
                 <summary>查看优先级与冲突处理说明</summary>
                 <div class="setting-disclosure-body">
-                  <p class="setting-hint">面板内：输入框与输入法优先，其次是面板按键。全局：面板唤起等专用组合键优先，派生的 Alt+字母遇到重复就停用，不会偷偷更换唤起键。仅能检查运行中全局热键的注册占用，不能扫描所有软件的内部快捷键；没有统一的“最高优先级”。冲突时不会强制抢占，请换键或在另一软件中手动取消绑定。</p>
+                  <p class="setting-hint">面板内：输入框与输入法优先，其次是面板按键。全局：面板唤起等专用组合键优先，派生的 Alt+字母遇到重复就停用，不会偷偷更换唤起键。仅能检查运行中全局热键的注册占用，不能扫描所有软件的内部快捷键；冲突时不会强制抢占，请换键或在另一软件中取消绑定。</p>
                 </div>
               </details>
-              <div class="setting-title"><b>快捷键</b><span>点击输入框录制组合键；冲突时保留原绑定。</span></div><label class="setting-row shortcut-edit"><span><b>长截图</b><small>选区后滚动拼接，回车完成并复制</small></span><input class="shortcut-input" id="setting-key-longCapture" readonly placeholder="点击后按下组合键"></label><p class="shortcut-status" id="status-longCapture"></p><div class="shortcut-actions"><button class="quiet-btn" data-shortcut-clear="longCapture">清除绑定</button></div>
-              <label class="setting-row shortcut-edit">
-                <span><b>随手面板</b><small>打开搜索与当前内容动作</small></span>
-                <input class="shortcut-input" type="text" id="setting-key-quick" readonly placeholder="点击后按下组合键">
-              </label>
-              <p class="shortcut-status" id="status-quick"></p>
-              <div class="shortcut-actions"><button class="quiet-btn" data-shortcut-clear="quick" type="button" title="解除绑定后不再响应该快捷键">清除绑定</button></div>
-              <label class="setting-row shortcut-edit">
-                <span><b>区域截图</b><small>拖拽选区，标注后复制</small></span>
-                <input class="shortcut-input" type="text" id="setting-key-capture" readonly placeholder="点击后按下组合键">
-              </label>
-              <p class="shortcut-status" id="status-capture"></p>
-              <div class="shortcut-actions"><button class="quiet-btn" data-shortcut-clear="capture" type="button" title="解除绑定后不再响应该快捷键">清除绑定</button></div>
-              <label class="setting-row shortcut-edit">
-                <span><b>按住型唤起</b><small>按住显示，松手收起</small></span>
-                <input class="shortcut-input" type="text" id="setting-key-momentary" readonly placeholder="点击后按下组合键">
-              </label>
-              <p class="shortcut-status" id="status-momentary"></p>
-              <div class="shortcut-actions"><button class="quiet-btn" data-shortcut-clear="momentary" type="button" title="解除绑定后不再响应该快捷键">清除绑定</button></div>
-              <label class="setting-row shortcut-edit">
-                <span><b>面板布局轮换</b><small>在 动作 / 应用 / 工具箱 之间轮换</small></span>
-                <input class="shortcut-input" type="text" id="setting-key-panelCycle" readonly placeholder="点击后按下组合键">
-              </label>
-              <p class="shortcut-status" id="status-panelCycle"></p>
-              <div class="shortcut-actions"><button class="quiet-btn" data-shortcut-clear="panelCycle" type="button" title="解除绑定后不再响应该快捷键">清除绑定</button></div>
-              <label class="setting-row shortcut-edit">
-                <span><b>钉图显隐</b><small>显示或隐藏钉在桌面上的图片</small></span>
-                <input class="shortcut-input" type="text" id="setting-key-pinnedToggle" readonly placeholder="点击后按下组合键">
-              </label>
-              <p class="shortcut-status" id="status-pinnedToggle"></p>
-              <div class="shortcut-actions"><button class="quiet-btn" data-shortcut-clear="pinnedToggle" type="button" title="解除绑定后不再响应该快捷键">清除绑定</button></div>
-              <label class="setting-row shortcut-edit">
-                <span><b>剪贴板历史条</b><small>屏幕底部横向浏览历史内容</small></span>
-                <input class="shortcut-input" type="text" id="setting-key-clipboardBar" readonly placeholder="点击后按下组合键">
-              </label>
-              <p class="shortcut-status" id="status-clipboardBar"></p>
-              <div class="shortcut-actions"><button class="quiet-btn" data-shortcut-clear="clipboardBar" type="button" title="解除绑定后不再响应该快捷键">清除绑定</button></div>
-              <label class="setting-row shortcut-edit">
-                <span><b>语音输入</b><small>启用全局快捷键后，才能在其他应用里用组合键唤起。</small></span>
-                <input class="shortcut-input" type="text" id="setting-key-voice" readonly placeholder="点击后按下组合键">
-              </label>
-              <p class="shortcut-status" id="status-voice"></p>
-              <div class="shortcut-actions">
-                <button class="quiet-btn" data-shortcut-clear="voice" type="button" title="解除绑定后不再响应该快捷键">清除绑定</button>
+              <div class="setting-title setting-title-row"><b>常用快捷键</b><span>点击输入框录制组合键</span></div>
+              <div class="shortcut-edit-list">
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-longCapture">
+                    <span class="shortcut-edit-head"><b>长截图</b><span class="shortcut-status" id="status-longCapture"></span></span>
+                    <small>选区后滚动拼接，回车完成并复制</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-longCapture" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="longCapture" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-quick">
+                    <span class="shortcut-edit-head"><b>随手面板</b><span class="shortcut-status" id="status-quick"></span></span>
+                    <small>打开搜索与当前内容动作</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-quick" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="quick" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-capture">
+                    <span class="shortcut-edit-head"><b>区域截图</b><span class="shortcut-status" id="status-capture"></span></span>
+                    <small>拖拽选区，标注后复制</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-capture" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="capture" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-momentary">
+                    <span class="shortcut-edit-head"><b>按住型唤起</b><span class="shortcut-status" id="status-momentary"></span></span>
+                    <small>按住显示，松手收起</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-momentary" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="momentary" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-panelCycle">
+                    <span class="shortcut-edit-head"><b>面板布局轮换</b><span class="shortcut-status" id="status-panelCycle"></span></span>
+                    <small>在 动作 / 应用 / 工具箱 之间轮换</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-panelCycle" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="panelCycle" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-pinnedToggle">
+                    <span class="shortcut-edit-head"><b>钉图显隐</b><span class="shortcut-status" id="status-pinnedToggle"></span></span>
+                    <small>显示或隐藏钉在桌面上的图片</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-pinnedToggle" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="pinnedToggle" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-clipboardBar">
+                    <span class="shortcut-edit-head"><b>剪贴板历史条</b><span class="shortcut-status" id="status-clipboardBar"></span></span>
+                    <small>屏幕底部横向浏览历史内容</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-clipboardBar" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="clipboardBar" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-voice">
+                    <span class="shortcut-edit-head"><b>语音输入</b><span class="shortcut-status" id="status-voice"></span></span>
+                    <small>启用全局快捷键后可在其他应用唤起</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-voice" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="voice" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
               </div>
               <div class="setting-actions"><button class="quiet-btn" id="shortcut-restore" type="button" title="把全部快捷键改回出厂默认">恢复全部默认快捷键</button></div>
-              <div class="setting-title"><b>Markdown 文件打开方式</b><span>安装版支持 .md 与 .markdown。右键文件 → 打开方式 → 选择随序，并按需设为默认应用。便携版可通过“选择电脑上的应用”选择随序.exe。</span></div>
-              <div class="setting-title"><b>面板全局直达</b><span>按面板上的键位同步。未生效时可右键键帽更换键位。</span></div><div id="all-shortcut-status" class="shortcut-matrix"></div>
+              <details class="setting-disclosure shortcut-panel-disclosure">
+                <summary><span id="all-shortcut-summary">面板全局直达（按面板键位同步）</span></summary>
+                <div class="setting-disclosure-body">
+                  <p class="setting-hint">未生效时可在随手面板右键键帽更换键位。</p>
+                  <div id="all-shortcut-status" class="shortcut-matrix"></div>
+                </div>
+              </details>
+              <p class="setting-hint shortcut-md-hint"><b>Markdown 默认打开方式：</b>右键 .md / .markdown 文件 → 打开方式 → 选择随序即可设为默认应用。</p>
             </section>
             <section class="setting-card" id="setting-license-card" hidden aria-labelledby="license-settings-title">
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg></span><b id="license-settings-title">许可证与随序 Pro</b></span><span>一次买断，可用于 2 台电脑</span></div>

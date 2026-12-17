@@ -164,14 +164,14 @@ function listHandler(items, thumbnailFor, nativeImage) {
   const handlers = new Map();
   registerContentIpc({
     handle: (key, handler) => handlers.set(key, handler),
-    store: { listItems: () => items },
+    store: { listItems: () => items, save: async () => {} },
     thumbnailFor,
     nativeImage
   });
   return handlers.get('content:list');
 }
 
-test('content:list uses PNG headers and caches details across calls', async t => {
+test('content:list returns immediately and enriches original dimensions asynchronously', async t => {
   const root = await testDirectory(t);
   const filePath = path.join(root, 'image.png');
   const png = Buffer.from(fixtures.png, 'base64');
@@ -187,29 +187,40 @@ test('content:list uses PNG headers and caches details across calls', async t =>
       return { isEmpty: () => false, getSize: () => ({ width: 7, height: 9 }) };
     }
   });
-  await list(null, { cardDetails: true });
+  const first = list(null, { cardDetails: true });
+  assert.equal(Array.isArray(first), true, 'content:list returns immediately without waiting for disk probes');
+  assert.deepEqual(item.meta, undefined, 'metadata enrichment does not block the first response');
+  await new Promise(resolve => setTimeout(resolve, 180));
   assert.deepEqual(item.meta, { byteSize: png.length, width: 2, height: 3 });
-  assert.deepEqual(fallback.meta, { byteSize: 6, width: 7, height: 9 });
-  assert.deepEqual(decoded, [fallbackPath]);
+  assert.deepEqual(fallback.meta, { byteSize: 6 }, 'invalid image data does not trigger a nativeImage full decode');
+  assert.deepEqual(decoded, [], 'dimension enrichment reads headers, never decodes the full original');
   await fs.writeFile(filePath, 'changed');
-  await list(null, { cardDetails: true });
-  assert.deepEqual(item.meta, { byteSize: png.length, width: 2, height: 3 });
-  assert.deepEqual(decoded, [fallbackPath]);
+  const second = list(null, { cardDetails: true });
+  assert.equal(Array.isArray(second), true);
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.deepEqual(item.meta, { byteSize: png.length, width: 2, height: 3 }, 'successful header details are cached in-process');
+  assert.deepEqual(decoded, []);
 });
 
-test('content:list caps thumbnail work, yields and skips previously failed paths', async () => {
-  const items = Array.from({ length: 15 }, (_, i) => ({ kind: 'image', filePath: String(i) }));
+test('content:list defers and caps thumbnail work, yielding and skipping failed paths', async t => {
+  const root = await testDirectory(t);
+  const items = Array.from({ length: 15 }, (_, i) => ({ kind: 'image', filePath: path.join(root, String(i)) }));
   const attempted = [];
   const list = listHandler(items, filePath => {
-    attempted.push(filePath);
-    if (filePath === '0') throw Error('unreadable');
+    attempted.push(path.basename(filePath));
+    if (path.basename(filePath) === '0') throw Error('unreadable');
     return 'thumbnail';
   });
   const first = list(null);
-  assert.equal(attempted.length, 4);
-  await first;
+  assert.equal(attempted.length, 0, 'thumbnail generation does not delay content:list');
+  await new Promise(resolve => setTimeout(resolve, 220));
   assert.equal(attempted.length, 12);
-  await list(null);
-  assert.deepEqual(attempted, items.map(item => item.filePath));
+  assert.deepEqual(items.slice(0, 12).filter(item => item.thumbnail).length, 11);
+  await list(null, { thumbnailOffset: 12, thumbnailLimit: 3 });
+  await new Promise(resolve => setTimeout(resolve, 160));
+  assert.deepEqual(attempted, Array.from({ length: 15 }, (_, index) => String(index)));
   assert.equal(items.filter(item => item.thumbnail).length, 14);
+  assert.equal(first.length, items.length);
+  assert.deepEqual(list(null,{thumbnailsOnly:true,thumbnailIds:['absent']}),[],
+    'thumbnail prefetch does not send all records to the renderer');
 });
