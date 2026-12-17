@@ -139,6 +139,9 @@
   });$('recipe-add-step').disabled=steps.length>=12;
  }
  const RECIPE_TPLS = {
+  archive: { name:'截图整理到任务匣',commit:'output.shelf',steps:[
+    {action:'ocr.local',onError:'stop'}, {action:'text.merge-lines',onError:'stop'}, {action:'text.clean',onError:'continue'}
+  ] },
   'ocr-clean': { name: '提字整理并复制', commit: 'output.copy', steps: [{ action: 'ocr.local', onError: 'stop' }, { action: 'text.merge-lines', onError: 'stop' }, { action: 'text.clean', onError: 'continue' }] },
   json: { name: 'JSON 美化并复制', commit: 'output.copy', steps: [{ action: 'text.convert.json', onError: 'stop' }] },
   links: { name: '提取链接去重', commit: 'output.copy', steps: [{ action: 'text.convert.links', onError: 'stop' }, { action: 'text.convert.lines.unique-sort', onError: 'continue' }] },

@@ -172,15 +172,21 @@ async function evaluate(send, expression) {
         `document.querySelector('#note-body h1')?.textContent`) === '真实 Electron 速记');
     } finally { noteConnection.ws.close(); }
     console.log('\n== 落盘 ==');
-    const dataFile = path.join(userData, 'suira-data.json');
+    const dataFile = path.join(userData, 'suira.db');
     check('数据文件已写出', fs.existsSync(dataFile));
-    const raw = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    const db = new (require('node:sqlite').DatabaseSync)(dataFile,{readOnly:true});
+    const raw = {notes:[]};
+    try {
+      for (const row of db.prepare('SELECT text,rich_text FROM notes').all()) {
+        raw.notes.push({text:row.text && JSON.parse(row.text),richText:row.rich_text && JSON.parse(row.rich_text)});
+      }
+    } finally { db.close(); }
     check('notes 段落盘', Array.isArray(raw.notes) && raw.notes.length >= 1,
       JSON.stringify((raw.notes || []).length));
     const leaked = (raw.notes || []).filter((note) => typeof note.text === 'string' && note.text.length > 0);
     check('正文在磁盘上是加密信封（不落明文）', leaked.length === 0, JSON.stringify(leaked.slice(0, 1)));
     check('富文本同样使用加密信封', (raw.notes || []).some(note => typeof note.richText === 'object' && note.richText !== null));
-    check('磁盘上不出现刚写的明文', !fs.readFileSync(dataFile, 'utf8').includes('真实 Electron 速记'));
+    check('磁盘上不出现刚写的明文', [dataFile,dataFile+'-wal'].every(file=>!fs.existsSync(file)||!fs.readFileSync(file).includes(Buffer.from('真实 Electron 速记'))));
 
     console.log('\n== 反向置顶与多页独立置顶回归 ==');
     const createdB = await evaluate(connection.send, `window.suira.notes.create()`);

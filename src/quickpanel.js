@@ -1292,8 +1292,17 @@ async function runCommand(index) {
     window.suira.quick.showMain('shelf');
     return;
   }
-  if (kind === 'content') { window.suira.quick.showMain('library'); return; }
+  if (kind === 'content') {
+    if (await window.suira.search.openResult('content:'+entry.itemId)) window.suira.quick.hide();
+    else toast('内容已移除，请重新搜索','error');
+    return;
+  }
   const action = String(entry.action || '');
+  if (/^(note|document):/.test(action)) {
+    if (await window.suira.search.openResult(action)) window.suira.quick.hide();
+    else toast('内容已移除，请刷新搜索结果','error');
+    return;
+  }
   if(action==='search-error'){toast(entry.title,'error');return;}
   if(action==='search-execute'){const result=await window.suira.search.execute(entry.query);if(!result?.ok)throw Error(result?.error||'命令执行失败');if(result.message)toast(result.message,'',result.copied===true);return;}
   if (action === 'capture') { runAction('capture'); return; }

@@ -305,6 +305,7 @@ contextBridge.exposeInMainWorld('suira', {
     preview: (payload) => ipcRenderer.invoke('recipes:preview', payload)
   },
   search: {
+    openResult: id => ipcRenderer.invoke('search:open-result',id),
     execute:query=>ipcRenderer.invoke('search:execute',query),
     query: (query, options) => ipcRenderer.invoke('search:query', query, options)
   },
@@ -412,6 +413,7 @@ contextBridge.exposeInMainWorld('suira', {
     onChanged: (callback) => subscribe('executions:changed', callback)
   },
   settings: {
+    maintenance: action => ipcRenderer.invoke('library:maintenance',action),
     get: () => ipcRenderer.invoke('settings:get'),
     update: (patch) => ipcRenderer.invoke('settings:update', patch),
     pickImageDir: () => ipcRenderer.invoke('settings:pick-image-dir'),

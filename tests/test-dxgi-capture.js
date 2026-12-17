@@ -298,12 +298,13 @@ function testResourceCleanup(capture, api, box, interactive) {
   // Let the per-process graphics runtime finish lazy initialization under parallel test load.
   for (let cycle = 0; cycle < 20; cycle++) exercise();
   const before = stableSnapshot();
-  for (let cycle = 0; cycle < 20; cycle++) {
+  const cycles = process.argv.includes('--stress') ? 1000 : 20;
+  for (let cycle = 0; cycle < cycles; cycle++) {
     exercise();
   }
   const after = stableSnapshot();
   for (const key of Object.keys(before)) assert.ok(after[key] <= before[key], `${key} leaked: ${before[key]} -> ${after[key]}`);
-  console.log(`20 create/capture/stop cycles: GDI ${before.gdi} -> ${after.gdi}, USER ${before.user} -> ${after.user}, process handles ${before.handles} -> ${after.handles}`);
+  console.log(`${cycles} create/capture/stop cycles: GDI ${before.gdi} -> ${after.gdi}, USER ${before.user} -> ${after.user}, process handles ${before.handles} -> ${after.handles}`);
 }
 
 if (process.platform !== 'win32' || process.arch !== 'x64') {

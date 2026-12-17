@@ -80,7 +80,7 @@ function updates(){
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const { createPinWindows } = require('./lib/pin-windows');
 const { createToastWindowController } = require('./lib/toast-window');
-const { SuiraStore, makeId } = require('./lib/store');
+const { makeId } = require('./lib/store');
 const { createAgentRadarService } = require('./lib/agent-radar');
 const { registerAgentRadarIpc } = require('./lib/agent-radar-ipc');
 const { createManagedImages, resolveStorageDirectory, verifyWritableDirectory } = require('./lib/managed-images');
@@ -2681,8 +2681,9 @@ function cancelWorkspaceClose(win){
 function showWorkspaceWindow(type) {
   let win=workspaceWindows.get(type);
   if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();return win;}
-  const area=screen.getPrimaryDisplay().workArea;
-  win=windowIpc.create(type,{width:Math.min(type==='markdown'?1300:1180,area.width-40),height:Math.min(860,area.height-40),minWidth:800,minHeight:600,show:false,frame:false,thickFrame:SYSTEM_GLASS,
+  const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const bounds=require('./lib/display-geometry').centeredToolBounds(area,type==='markdown'?1300:1180,860,800,600);
+  win=windowIpc.create(type,{...bounds,show:false,frame:false,thickFrame:SYSTEM_GLASS,
     title:type==='markdown'?'Markdown · 随序':'日历 · 随序',transparent:true,backgroundColor:'#00000000',hasShadow:SYSTEM_GLASS,roundedCorners:true,icon:appWindowIcon(),
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
   prepareFloatingSurface(win, 12, false);
@@ -2897,17 +2898,8 @@ function showSettingsWindow(tab = 'general') {
   }
   const cursor = screen.getCursorScreenPoint();
   const area = screen.getDisplayNearestPoint(cursor).workArea;
-  const width = Math.min(540, Math.max(440, area.width - 40));
-  const height = Math.min(680, Math.max(520, area.height - 48));
-  const x = Math.round(area.x + (area.width - width) / 2);
-  const y = Math.round(area.y + (area.height - height) / 2);
   const win = windowIpc.create('settings', {
-    x,
-    y,
-    width,
-    height,
-    minWidth: 440,
-    minHeight: 520,
+    ...require('./lib/display-geometry').centeredToolBounds(area,540,680,440,520),
     show: false,
     frame: false,
     thickFrame: SYSTEM_GLASS,
@@ -4181,7 +4173,7 @@ const voice = createVoiceWindow({
   runVoiceAi: (mode, text, opts = {}) => require('./lib/ai-actions').runAi({ mode, text, config: translateConfig(), fetchImpl: electron.net.fetch, signal: opts.signal }),
   runVoiceTranslate: (text, target, opts = {}) => runTranslation(text, { ...(target ? { target } : {}), ...(opts.signal ? { signal: opts.signal } : {}) }),
   pasteTo: (target, options) => foregroundProbe.pasteTo(target, options),
-  fetchImpl: (...args) => electron.net.fetch(...args)
+  transcribe: require('./lib/job-process').transcribeVoice
 });
 const openVoiceInput = voice.open;
 
@@ -4417,6 +4409,21 @@ function registerIpc() {
   });
   windowIpc.handle('window:state',event=>{const win=senderWindow(event);return {focused:Boolean(win?.isFocused()),maximized:Boolean(win?.isMaximized())};});
   windowIpc.handle('window:hide', event => senderWindow(event)?.hide());
+  windowIpc.handle('search:open-result', async (_event,id) => {
+    if (typeof id !== 'string') return false;
+    if (id.startsWith('note:')) { await noteDomain.open(id.slice(5)); return true; }
+    if (id.startsWith('content:')) {
+      if (!store.getItem(id.slice(8))) return false;
+      showMain('library:'+id.slice(8));
+      return true;
+    }
+    const item = store.getItem(id.slice(9));
+    if (!id.startsWith('document:') || !['calendar','markdown'].includes(item?.meta?.workspace)) return false;
+    const win = showWorkspaceWindow(item.meta.workspace);
+    if (win.webContents.isLoadingMainFrame()) win.__openedDoc = item.id;
+    else win.webContents.send('workspace:file-opened',{id:item.id});
+    return true;
+  });
   windowIpc.handle('workspace:open', (_event,type) => {if(!['calendar','markdown'].includes(type))return {ok:false};showWorkspaceWindow(type);return {ok:true};});
   windowIpc.handle('workspace:close-ready', event => {const win=senderWindow(event);if([...workspaceWindows.values()].includes(win)){win.__allowClose=true;win.close();}return {ok:true};});
   windowIpc.handle('workspace:cancel-close', event => {const win=senderWindow(event);if([...workspaceWindows.values()].includes(win))cancelWorkspaceClose(win);});
@@ -4877,7 +4884,7 @@ function registerIpc() {
     name: APP_NAME,
     version: app.getVersion(),
     userData: userRoot(),
-    dataPath: dataPath(),
+    dataPath: store.dbPath,
     dataRootNotice,
     shortcuts: shortcutBindings(),
     nativeBlur: Boolean(senderWindow(event)?.__nativeBlur),
@@ -5162,17 +5169,7 @@ function registerIpc() {
     } catch {
       // 索引不可用时不影响命令与内容搜索
     }
-    for (const item of store.listItems({ limit: 200 })) {
-      candidates.push({
-        id: item.id,
-        kind: 'content',
-        contentKind: item.kind,
-        title: item.title,
-        subtitle: item.kind==='image' ? `${item.source?.appName||'本机'} 图片` : item.text ? item.text.slice(0,80) : path.basename(item.filePath||''),
-        keywords: item.source?.appName || '',
-        itemId: item.id
-      });
-    }
+    require('./lib/search').appendLibraryCandidates(candidates,store,value);
     for (const task of store.listTasks({})) {
       const hasSnap = Boolean(task.snapshot?.capturedAt);
       const snapLabel = hasSnap ? (task.snapshot.suspended ? '已挂起' : '有现场') : '';
@@ -6203,9 +6200,12 @@ function registerIpc() {
     try {
       const raw = await fsp.readFile(picked.filePaths[0], 'utf8');
       const parsed = parseIcs(raw);
+      if (parsed.truncated) throw Error('日程过多，请分批导入');
       if (!parsed.length) return { ok: false, error: '文件中未找到有效的日程条目' };
       const existing = workspace.list('calendar');
       const seen = new Set(existing.map(ev => `${ev.meta?.date || ''}|${ev.meta?.time || ''}|${ev.title || ''}`));
+      const unique = new Set(parsed.map(ev => [ev.date,ev.time,ev.title].join('|')).filter(sig => !seen.has(sig)));
+      if (unique.size + existing.length > 1000) throw Error('导入后将超过 1000 条，请先整理日程');
       let imported = 0;
       for (const ev of parsed) {
         const sig = `${ev.date}|${ev.time}|${ev.title}`;
@@ -6231,14 +6231,16 @@ function registerIpc() {
       await store.updateCalendarSub(sub.id, { lastError: fetched.error });
       return { ok: false, id: sub.id, error: fetched.error };
     }
-    const { synced, removedDuplicates } = calendarSync.applySyncedEventsToWorkspace(workspace, sub.id, fetched.events);
-    const updated = await store.updateCalendarSub(sub.id, { lastSyncedAt: Date.now(), lastError: '', eventCount: synced });
+    const { synced, removedDuplicates, failed, added, updatedCount, skipped, error } = calendarSync.applySyncedEventsToWorkspace(workspace, sub.id, fetched.events);
+    const updated = await store.updateCalendarSub(sub.id, {
+      ...(failed ? {} : {lastSyncedAt: Date.now()}), lastError: error, eventCount: synced
+    });
     if (!updated) return { ok: false, id: sub.id, canceled: true, error: '订阅已移除' };
     if (synced > 0 || removedDuplicates > 0) {
       broadcast('workspace:changed', { type: 'calendar' });
       broadcast('panel:changed');
     }
-    return { ok: true, id: sub.id, synced };
+    return { ok: !failed, partial: !!(failed && synced), id: sub.id, synced, added, updatedCount, skipped, failed, error };
   }
   windowIpc.handle('workspace:calendar-subs-list', () => ({ ok: true, subs: store.getCalendarSubs() }));
   windowIpc.handle('workspace:calendar-subs-add', async (_event, payload) => {
@@ -6434,6 +6436,7 @@ function registerIpc() {
     });
   }
 
+  require('./lib/library-backup').registerLibraryTools({windowIpc,store,key:keyVault.key,dialog,broadcast,app});
   windowIpc.handle('settings:get', () => publicSettings());
   windowIpc.handle('settings:update', async (_event, patch) => {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
@@ -6776,7 +6779,7 @@ async function initialize() {
   keyVault = new KeyVault({ safeStorage });
   // A missing key alongside an existing encrypted library is not a fresh install.
   const keyResult = await keyVault.loadOrCreate(keyPath(), {
-    allowCreate: () => fsp.readFile(dataPath(), 'utf8').then(text => {
+    allowCreate: () => !require('./lib/library-backup').needsOriginalKey(dataPath()) && fsp.readFile(dataPath(), 'utf8').then(text => {
       let encrypted = false;
       JSON.parse(text, (_key, value) => {
         if (value?.__enc === 1 && typeof value.data === 'string') encrypted = true;
@@ -6803,9 +6806,7 @@ async function initialize() {
   syncManagedImages = () => {
     if (store) store.managedImages = buildManagedImages(store.getSettings()?.imageStorageDir || '');
   };
-  const useSqliteStore = process.env.SUIRA_SQLITE_STORE === '1';
-  const StoreClass = useSqliteStore ? require('./lib/sqlite-store').SqliteSuiraStore : SuiraStore;
-  store = new StoreClass(dataPath(), {
+  store = require('./lib/library-backup').openLibrary(dataPath(), {
     getEncryptionKey: () => keyVault.key,
     managedImages: buildManagedImages(),
     codec: keyVault.isReady() ? {
@@ -6920,31 +6921,11 @@ async function initialize() {
   if (!IS_PREVIEW_MODE && !process.argv.includes('--diag') && (store.getSettings().launchAtLogin === true || Boolean(store.getSettings().launchAtLoginTx))) {
     void autoLaunchCoordinator.sync();
   }
-  let calendarReminderTimer = null;
-  const notifiedCalendarIds = new Set();
-  const checkCalendarReminders = () => {
-    if (!store || !Notification?.isSupported?.()) return;
-    const events = require('./lib/workspace').createWorkspace(store).list('calendar');
-    const upcoming = findNextUpcomingEvent(events);
-    if (!upcoming || !upcoming.time) return;
-    if (upcoming.minutesUntil < 0 || upcoming.minutesUntil > 10) return;
-    const key = `${upcoming.id}:${upcoming.date}:${upcoming.time}`;
-    if (notifiedCalendarIds.has(key)) return;
-    notifiedCalendarIds.add(key);
-    try {
-      const note = new Notification({
-        title: upcoming.minutesUntil <= 1 ? '日程即将开始' : `${upcoming.minutesUntil} 分钟后日程提醒`,
-        body: `${upcoming.time} · ${upcoming.title}`
-      });
-      note.on('click', () => showMain('calendar'));
-      note.show();
-    } catch {}
-  };
-  calendarReminderTimer = setInterval(checkCalendarReminders, 60000);
-  if (calendarReminderTimer.unref) calendarReminderTimer.unref();
-  stopCalendarReminderTimer = () => {
-    if (calendarReminderTimer) { clearInterval(calendarReminderTimer); calendarReminderTimer = null; }
-  };
+  stopCalendarReminderTimer = require('./lib/calendar-reminders').startReminders({
+    list: () => require('./lib/workspace').createWorkspace(store).list('calendar'),
+    Notification, powerMonitor: require('electron').powerMonitor,
+    open: () => showMain('calendar'), report: error => reportDiagnostic('warn','calendar-reminder',error)
+  });
   registerShortcuts();
   // 显示器插拔或缩放变化时同步收口已拖动的悬浮板位置，防止停留在失效屏幕。
   const reclampQuickCustomPosition = () => {
@@ -7247,7 +7228,8 @@ app.on('will-quit', event => {
     event.preventDefault();
     storeShutdown ??= store.dispose().then(() => {
       storeShutdownComplete = true;
-      app.quit();
+      // Electron must finish dispatching the canceled will-quit before the next quit.
+      setImmediate(() => app.quit());
     }).catch(error => {
       logSaveFailure(error);
       storeShutdown = null;
@@ -7279,6 +7261,7 @@ app.on('will-quit', event => {
   shortcutManager?.dispose();
   // 第二个实例会在 ready 前退出，此时 Electron 不允许访问全局快捷键。
   if (app.isReady()) globalShortcut.unregisterAll();
+  require('./lib/job-process').stopJobs().catch(error => reportDiagnostic('warn','worker-stop',error));
   ocr?.terminate().catch(error => reportDiagnostic('warn', 'ocr-shutdown', error));
   foregroundProbe.dispose();
   momentaryProbe?.stop().catch(error => reportDiagnostic('warn', 'key-watch-shutdown', error));

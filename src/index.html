@@ -372,6 +372,15 @@
               <label class="setting-row"><span><b>复制后返回粘贴</b><small>仅在明确操作时尝试粘贴</small></span><span class="suira-switch"><input type="checkbox" id="setting-paste"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
               <label class="setting-row"><span><b>加密本地内容</b><small>正文用当前用户密钥保护，换用户无法读取</small></span><span class="suira-switch"><input type="checkbox" id="setting-encrypt"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
             </section>
+            <section id="library-tools" class="setting-card" data-category="data">
+              <div class="setting-title setting-title-row"><b>数据备份与恢复</b><button type="button" class="quiet-btn" data-library-action="status">刷新</button></div>
+              <p class="selection-settings-copy" data-library-metrics></p>
+              <p class="selection-settings-copy" data-legacy-warning hidden>检测到旧版 JSON 已变化。当前使用 SQLite，请保留两份数据，核对后再合并。</p>
+              <p class="selection-settings-copy">备份内容、日程、文档、任务和速记。仅原本机密钥可恢复，图片和外部文件只保存路径。恢复时保留同编号的现有记录。</p>
+              <div class="recipe-buttons"><button type="button" class="primary-btn" data-library-action="backup">创建加密备份</button>
+                <button type="button" class="quiet-btn" data-library-action="restore">补回缺失记录</button></div>
+              <p role="status" class="selection-settings-copy"></p>
+            </section>
             <section class="setting-card" id="startup-settings" data-category="general">
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7.05 6.05a7 7 0 1 0 9.9 0"/></svg></span><b>启动与驻留</b></span></div>
               <label class="setting-row"><span><b>开机自动启动</b><small>登录系统后自动启动随序，随时响应截图与快捷键</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
@@ -422,7 +431,7 @@
               <details class="setting-accordion">
                 <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h8M5 12h14M5 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="19" cy="17" r="2"/></svg></span><span><b>多步骤组合动作</b><small>把“提字 → 整理 → 复制”等常用流程串成一键动作（可绑到面板空键）</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
                 <div class="setting-accordion-body">
-                  <div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">格式整理</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div>
+                  <div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="archive">截图整理到任务匣</button><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">格式整理</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div>
                   <div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务匣</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>试跑预览</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="3" placeholder="粘贴一段示例文字测试效果…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「试跑」查看输出</pre></div></div>
                 </div>
               </details>
@@ -729,6 +738,7 @@
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
   <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="app.js"></script>
+  <script src="library-tools.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>
 <script src="glass-select.js"></script><script src="license-modal.js"></script><script src="image-storage-settings.js"></script></body>

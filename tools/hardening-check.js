@@ -57,9 +57,15 @@ async function run() {
       const fs = require('node:fs');
       app.setPath('userData', ${JSON.stringify(profile)});
       const taskExport = ${JSON.stringify(path.join(profile, 'task-export.md'))};
+      const archive = ${JSON.stringify(path.join(profile,'local-backup.suira'))};
+      const open = dialog.showOpenDialog.bind(dialog);
+      const confirm = dialog.showMessageBox.bind(dialog);
+      dialog.showOpenDialog = async (...args) => args[0]?.title==='选取本机备份' ? {canceled:false,filePaths:[archive]} : open(...args);
+      dialog.showMessageBox = async (...args) => args[0]?.buttons?.[1]==='恢复缺失记录' ? {response:1} : confirm(...args);
       let savePrompts = 0;
       dialog.showSaveDialog = async (parent, options) => {
         const assert = require('node:assert/strict');
+        if (parent?.title === '保存本机加密备份') return {canceled:false,filePath:archive};
         assert.ok(options.defaultPath.endsWith('Audit_Task.md'));
         if (savePrompts === 0) assert.equal(parent, null, 'Hidden workbench is not a dialog parent');
         else assert.ok(parent?.isVisible() && parent.webContents.getURL().endsWith('/index.html'), 'Visible workbench owns the dialog');
@@ -105,7 +111,7 @@ async function run() {
         }, 450);
         return stop;
       };
-      const { SuiraStore } = require(${JSON.stringify(path.join(root, 'lib/store'))});
+      const { SuiraStore } = require(${JSON.stringify(path.join(root, 'lib/sqlite-store'))});
       const dispose = SuiraStore.prototype.dispose;
       SuiraStore.prototype.dispose = async function () {
         await dispose.call(this);
@@ -229,6 +235,15 @@ async function run() {
     await main.evaluate('window.suira.quick.show()');
     const panel = await page(target => target.url.endsWith('/quickpanel.html'));
     await until(() => panel.evaluate('document.readyState === "complete"'));
+    const stats = await main.evaluate("window.suira.settings.maintenance('status')");
+    assert.equal(stats.ok,true);
+    assert.ok(stats.counts[2] >= 1);
+    assert.equal((await main.evaluate("window.suira.settings.maintenance('backup')")).ok,true);
+    assert.equal((await main.evaluate("window.suira.settings.maintenance('restore')")).count,0);
+    assert.equal((await main.evaluate("window.suira.settings.maintenance('backup')")).ok,false);
+    assert.equal((await panel.evaluate("window.suira.settings.maintenance('status')")).code,'IPC_FORBIDDEN');
+    const hits = await panel.evaluate("window.suira.search.query('Close and reopen')");
+    assert.ok(hits.some(entry => entry.action === 'note:'+createdNote.id));
     const panelState = await panel.evaluate('window.suira.panel.state()');
     for (const name of ['rows', 'keys', 'tools']) assert.ok(Array.isArray(panelState[name]), `Missing panel ${name}`);
     assert.equal((await panel.evaluate('window.suira.settings.update({recordClipboard:false})')).code, 'IPC_FORBIDDEN');
@@ -270,14 +285,16 @@ async function run() {
       assert.equal(result.ok, true);
       return exit;
     });
-    assert.equal(await Promise.race([requested, exit, sleep(8000, 'timeout', { ref: false })]), 0, 'Quit must not wait for a stalled renderer');
+    const quitCode = await Promise.race([requested, exit, sleep(8000, 'timeout', { ref: false })]);
+    assert.equal(quitCode, 0, 'Quit must not wait for a stalled renderer');
     assert.equal(await fs.readFile(writerClosed, 'utf8'), 'ok');
     const diagnostics = (await fs.readFile(path.join(profile, 'diagnostics.log'), 'utf8')).trim().split(/\r?\n/).map(JSON.parse);
     assert.ok(diagnostics.some(line => line.event === 'quit-renderer-flush' && line.code === 'ERR_RENDERER_TIMEOUT'));
-    const persisted = new SuiraStore(dataPath, { codec });
+    const persisted = new (require('../lib/sqlite-store').SqliteSuiraStore)(dataPath, { key:legacy.key });
     assert.equal(persisted.getNote(createdNote.id).text, 'last debounced body');
     assert.equal(persisted.getNote(createdNote.id).customTitle, 'last debounced title');
     assert.equal(persisted.getItem(sample.id).text, 'legacy fixture');
+    await persisted.dispose();
     child = spawn(executable, [entry, '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${port}`], { cwd: root, env, windowsHide: true, stdio: 'ignore' });
     const restarted = await page(target => target.url.endsWith('/index.html'));
     assert.equal((await restarted.evaluate(`window.suira.content.get(${JSON.stringify(sample.id)})`)).text, 'legacy fixture');

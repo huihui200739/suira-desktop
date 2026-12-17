@@ -696,16 +696,17 @@ async function paddleWorkerTests() {
 
   const actual = new PaddleOcrEngine();
   const png = makeTestPng(180, 96);
-  const first = await actual.recognizeBuffer(png, 'eng');
-  const actualThread = actual.worker.thread;
-  const actualExit = once(actualThread, 'exit');
+  const pendingResult = actual.recognizeBuffer(png, 'eng');
+  await Promise.resolve();
+  const child = actual.worker.thread;
+  assert.ok(child.pid && child.pid !== process.pid);
+  const first = await pendingResult;
   await actual.dispose();
-  await actualExit;
-  t('默认入口实际在线程中完成 PNG 解码和离线 ONNX 推理并退出', () => {
+  t('默认入口实际在独立进程中完成 PNG 解码和离线 ONNX 推理并退出', () => {
     assert.strictEqual(first.engine, PADDLE_OCR_ENGINE);
     assert.strictEqual(first.langs, 'eng');
     assert.deepStrictEqual(first.boxes, []);
-    assert.strictEqual(actualThread.threadId, -1);
+    assert.ok(child.exitCode !== null || child.signalCode);
     assert.strictEqual(actual.worker, null);
   });
 

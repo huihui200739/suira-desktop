@@ -896,6 +896,15 @@ label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: no
 .shortcut-matrix { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .shortcut-matrix > div { display:flex; justify-content:space-between; gap:10px; background:var(--slate-2); padding:12px; border-radius:9px; }
 .shortcut-matrix small.is-ok { color:var(--jade-11); }.shortcut-matrix small.is-error { color:var(--workspace-shortcut-matrix-is-error-ink); }
+#shortcut-check-result.shortcut-matrix { grid-template-columns:minmax(0,1fr); }
+#shortcut-check-result .shortcut-check-issues { display:grid; gap:var(--space-2); }
+#shortcut-check-result .shortcut-check-issues > div,
+#shortcut-check-result .shortcut-matrix > div { display:flex; justify-content:space-between; gap:var(--space-2); flex-wrap:wrap; overflow-wrap:anywhere; }
+#shortcut-check-result .is-error { color:var(--danger); }
+#shortcut-check-result .shortcut-matrix { grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+#library-tools .recipe-buttons { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+#library-tools [data-legacy-warning] { color:var(--danger); }
+#library-tools [role=status]:empty { display:none; }
 .about-card { display:flex; flex-wrap:wrap; gap:20px; }.about-card > div:nth-child(2) { flex:1; }
 .workspace-toolbar { display:flex; align-items:center; gap:10px; margin-bottom:18px; }
 .workspace-toolbar input { flex:1; max-width:400px; }.workspace-toolbar select { padding:9px 12px; border:1px solid var(--line); border-radius:9px; background:var(--paper); }

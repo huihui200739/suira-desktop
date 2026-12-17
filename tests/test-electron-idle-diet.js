@@ -76,7 +76,7 @@ function sampleProcessTree(pid) {
 
 async function waitForStartup(child, profile) {
   const deadline = Date.now() + 15_000;
-  const store = path.join(profile, 'suira-data.json');
+  const store = path.join(profile, 'suira.db');
   while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
     if (fs.existsSync(store)) return;
     await delay(50);

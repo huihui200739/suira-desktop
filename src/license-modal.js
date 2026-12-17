@@ -240,7 +240,9 @@
         pendingActivation = next.pendingKey;
         activatePendingKey();
       }
-    } catch { /* Keep the last available license status. */ }
+    } catch {
+      if (manual && revision === version) setStatus('核验暂时失败，已保留上次授权状态。请检查网络后重试。', 'err');
+    }
   }
 
   async function submitActivate() {
@@ -402,7 +404,7 @@
   };
 
   api.onUpdated?.(next => { version++; applyStatus(next); });
-  window.addEventListener('focus', refresh);
+  window.addEventListener('focus', () => refresh(false));
 
   refresh();
 })();

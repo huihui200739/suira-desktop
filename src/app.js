@@ -2399,9 +2399,35 @@ function bindShortcutEditors() {
 
 /** 从主进程拉取当前键位与注册状态并渲染。 */
 function renderShortcutCheck(entries) {
-  const target=$('#shortcut-check-result');
-  const labels={registered:'已由随序注册',available:'当前可注册',conflict:'已被占用',protected:'系统或编辑保留',duplicate:'配置重复',watching:'后台按键侦测中',paused:'已暂停'};
-  if(target && Array.isArray(entries))target.innerHTML=entries.map(entry=>'<div><kbd>'+escapeHtml(entry.accelerator)+'</kbd><small>'+escapeHtml((labels[entry.state]||'状态未知')+(entry.reason?'：'+entry.reason:''))+'</small></div>').join('');
+  const target = $('#shortcut-check-result');
+  if (!target || !Array.isArray(entries)) return;
+  if (!entries.length) {
+    target.innerHTML = '';
+    return;
+  }
+  const labels = {
+    registered: '已生效',
+    available: '可用',
+    conflict: '已被占用',
+    protected: '系统保留',
+    duplicate: '配置重复',
+    watching: '侦测中',
+    paused: '已暂停'
+  };
+  const isIssue = (entry) => ['conflict', 'duplicate', 'protected'].includes(entry?.state);
+  const issues = entries.filter(isIssue);
+  const okCount = entries.filter(entry => ['registered','watching'].includes(entry.state)).length;
+  const summaryHtml = issues.length
+    ? `<div class="shortcut-check-summary"><span class="is-ok">已生效 ${okCount} 项</span><span class="is-error">${issues.length} 项需处理</span></div>`
+    : `<div class="shortcut-check-summary"><span class="is-ok">已生效 ${okCount} / ${entries.length} 项</span></div>`;
+  const issuesHtml = issues.length
+    ? `<div class="shortcut-check-issues">${issues.map((entry) => `<div><kbd>${escapeHtml(entry.accelerator)}</kbd><small title="${escapeHtml(entry.reason || '')}">${escapeHtml(labels[entry.state] || '未生效')}</small></div>`).join('')}</div>`
+    : '';
+  const allRowsHtml = entries.map((entry) => {
+    const cls = isIssue(entry) ? 'is-error' : ['registered','watching'].includes(entry.state) ? 'is-ok' : '';
+    return `<div><kbd>${escapeHtml(entry.accelerator)}</kbd><small class="${cls}" title="${escapeHtml(entry.reason || '')}">${escapeHtml(labels[entry.state] || '未知')}</small></div>`;
+  }).join('');
+  target.innerHTML = `${summaryHtml}${issuesHtml}<details class="setting-disclosure shortcut-all-details"><summary>查看全部 ${entries.length} 项检测详情</summary><div class="setting-disclosure-body"><div class="shortcut-matrix">${allRowsHtml}</div></div></details>`;
 }
 async function refreshShortcuts() {
   try {
@@ -3127,11 +3153,12 @@ function installEvents() {
   });
   window.suira.app.onToast((payload) => showGlobalToast(payload.message || '', payload.type || ''));
   window.suira.app.onNavigate((page) => {
-    if (typeof page === 'string' && (page === 'settings' || page.startsWith('settings:'))) {
-      navigate(page);
-    } else {
-      navigate(page);
+    if (typeof page === 'string' && page.startsWith('library:')) {
+      navigate('library');
+      openPreview(page.slice(8)).catch(() => showGlobalToast('内容已移除，请重新搜索','error'));
+      return;
     }
+    navigate(page);
   });
   // 外部改键同步到设置页。
   window.suira.shortcuts.onChanged(() => { if (standaloneTool === 'settings' || state.page === 'settings') refreshShortcuts(); });

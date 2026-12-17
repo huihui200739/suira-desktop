@@ -345,9 +345,11 @@ async function waitFor(check, timeoutMs = 6000, intervalMs = 250) {
   await evaluate(main.send, `document.querySelector('#preview-close').click()`);
 
   console.log('\n== 主体：窗口状态记忆 ==');
-  const dataPath = path.join(USER_DATA, 'suira-data.json');
+  const dataPath = path.join(USER_DATA, 'suira.db');
   const readWindowState = () => {
-    try { return JSON.parse(fs.readFileSync(dataPath, 'utf8')).windowState || null; } catch { return null; }
+    const db = new (require('node:sqlite').DatabaseSync)(dataPath,{readOnly:true});
+    try { return JSON.parse(db.prepare("SELECT value_json FROM kv_config WHERE key='windowState'").get()?.value_json || 'null'); }
+    finally { db.close(); }
   };
   // Electron 不实现 CDP 的 Browser.setWindowBounds，改用应用自己的最大化入口：
   // 最大化/还原会触发主进程的记忆逻辑，能验证「状态确实落盘」。

@@ -984,6 +984,10 @@
       if (!results.length) { notify('暂无需要同步的订阅'); return; }
       const failed = results.filter(r => !r?.ok);
       const synced = results.reduce((sum, r) => sum + (Number(r?.synced) || 0), 0);
+      if (failed.length && synced) {
+        notify(`已同步 ${synced} 条，部分未完成：${failed[0].error || '请重试'}`);
+        return;
+      }
       if (failed.length === results.length) {
         throw Error(`同步失败：${failed[0]?.error || '请检查网络或订阅链接'}`);
       }
@@ -991,7 +995,8 @@
         notify(`部分订阅同步失败（${failed.length}/${results.length}），其余已更新 ${synced} 条日程`);
         return;
       }
-      notify(`远程日历同步完成（更新 ${synced} 条日程）`);
+      const total = key => results.reduce((sum,r)=>sum+(Number(r[key])||0),0);
+      notify(`同步完成 · 新增 ${total('added')} · 更新 ${total('updatedCount')} · 跳过 ${total('skipped')}`);
     });
   }
   function preview() {
@@ -2047,6 +2052,12 @@
   $('md-save').onclick = safe(saveCurrentFile);
   api.onFileOpened?.(
     safe(async (payload) => {
+      if (new URLSearchParams(location.search).get('tool') === 'calendar') {
+        await loadCalendar();
+        const match = events.find(event => event.id === payload.id);
+        if (match) editEvent(match);
+        return;
+      }
       await flush();
       docs = await api.list('markdown');
       await selectDoc(payload.id);
@@ -2565,6 +2576,18 @@
     }
   }
   window.SuiraSettingsTab = settingTab;
+  document.querySelector('.settings-nav')?.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const tabs = [...event.currentTarget.querySelectorAll('[data-setting-tab]')];
+    const index = tabs.indexOf(event.target);
+    if (index < 0) return;
+    const next = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:tabs.length-1}[event.key];
+    if (!Number.isInteger(next)) return;
+    event.preventDefault();
+    const target = tabs[(next + tabs.length) % tabs.length];
+    target.focus();
+    settingTab(target.dataset.settingTab);
+  });
   document
     .querySelectorAll('[data-setting-tab]')
     .forEach((button) => (button.onclick = (event) => {
@@ -3157,7 +3180,12 @@
   window.SuiraToolArt?.mount();
   window.WorkspaceUI = {
     open: safe(async (type) => {
-      if (type === 'calendar') await loadCalendar();
+      if (type === 'calendar') {
+        await loadCalendar();
+        const opened = await api.openedFile?.();
+        const match = events.find(event=>event.id===opened);
+        if (match) editEvent(match);
+      }
       else await loadDocs();
     }),
     flush,
