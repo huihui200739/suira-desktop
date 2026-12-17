@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="workspace-mist.css">
   <link rel="stylesheet" href="agent-radar.css">
   <link rel="stylesheet" href="license-modal.css">
+  <link rel="stylesheet" href="studio.css">
 </head>
 <body>
   <div class="app-shell">
@@ -186,7 +187,7 @@
             <div>
               <h1>素材库<span class="lib-count"></span></h1>
             </div>
-            <div class="page-actions"><button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button></div>
+            <div class="page-actions"><button class="quiet-btn" type="button" id="library-select" aria-pressed="false">选择</button><button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button></div>
           </div>
           <div class="toolbar">
             <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 4.1 4.1"/></svg><input id="library-search" type="search" placeholder="搜索全部历史素材" autocomplete="off"></div>
@@ -198,6 +199,20 @@
               <button class="chip suira-segmented-btn" type="button" data-filter="link" aria-pressed="false">链接</button>
             </div>
             <button class="quiet-btn" id="library-clear" type="button">清理历史记录</button>
+          </div>
+          <div class="collection-strip">
+            <div class="collection-views" role="group" aria-label="素材视图">
+              <button type="button" data-view="recent" aria-pressed="true">全部素材</button>
+              <button type="button" data-view="favorites" aria-pressed="false">收藏</button>
+              <button type="button" data-view="duplicates" aria-pressed="false" title="按图片内容哈希筛选完全相同的图片">重复图片</button>
+            </div>
+            <nav id="collection-pager" hidden aria-label="素材翻页"><button type="button" id="collection-prev" aria-label="上一页">‹</button><span></span><button type="button" id="collection-next" aria-label="下一页">›</button></nav>
+          </div>
+          <div id="collection-batch" hidden role="group" aria-label="批量操作">
+            <b role="status"></b><button type="button" data-batch="page">全选本页</button>
+            <button type="button" data-batch="favorite">收藏</button><button type="button" data-batch="unfavorite">取消收藏</button>
+            <button type="button" data-batch="export" title="导出图片原件和文字，文件条目导出路径">导出</button>
+            <button type="button" data-batch="ocr" title="按顺序识别选中图片，尽量保留缩进和表格列，结果保存到素材库">批量识字</button><button type="button" data-batch="stop" hidden>停止</button>
           </div>
           <div class="library-grid" id="library-grid"></div>
         </section>
@@ -355,7 +370,7 @@
         </section>
         <section class="page" id="page-settings" aria-label="设置">
           <div class="sw-top">
-            <span class="sw-drag-spacer" aria-hidden="true"></span>
+            <button class="sw-find" id="settings-find" title="搜索设置 (Ctrl + F)" aria-label="搜索设置" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg></button>
             <nav class="settings-nav sw-tabs" aria-label="设置分类">
               <button type="button" data-setting-tab="general" class="is-active" aria-pressed="true">通用</button>
               <button type="button" data-setting-tab="ai" aria-pressed="false">AI 与语音</button>
@@ -413,13 +428,23 @@
                 <summary>资源占用与诊断</summary>
                 <div class="setting-disclosure-body">
                   <p data-jobs></p><p data-errors></p>
-                  <button type="button" class="quiet-btn" data-library-action="clear-cache">释放图片内存缓存</button>
+                  <button type="button" class="quiet-btn" data-library-action="clear-cache">清理图片与识字缓存</button>
                 </div>
               </details>
               <p role="status" class="selection-settings-copy"></p>
             </section>
             <section class="setting-card" id="scene-tools" data-category="general">
               <div class="setting-title"><b>使用场景与入门</b></div>
+              <svg viewBox="0 0 126 84" aria-hidden="true" class="scene-art">
+                <g fill="none" stroke="currentColor" stroke-width="1.2">
+                  <path opacity=".3" d="M7 57 56 31Q60 29 64 31L116 58M11 66l38 17M83 8l38 18" stroke-dasharray="2 4"/>
+                  <g stroke-linejoin="round"><path fill="currentColor" fill-opacity=".15" d="M23 57Q20 54 24 52L56 36Q60 34 64 36L99 53Q103 56 99 58L66 75Q61 78 57 75Z"/>
+                  <path fill="var(--tier-paper-sheet)" d="M23 45Q20 42 24 40L56 24Q60 22 64 24L99 41Q103 44 99 46L66 63Q61 66 57 63Z"/>
+                  <path fill="currentColor" d="M23 33Q20 30 24 28L56 12Q60 10 64 12L99 29Q103 32 99 34L66 51Q61 54 57 51Z"/></g>
+                  <path d="m44 29 15-8 18 9-15 8-10-5 14-7m-4 12v6" stroke="var(--wb-action-ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M102 7v13m-6-6h12M13 38v8m-4-4h8" stroke-linecap="round"/>
+                </g>
+              </svg>
               <details class="setting-disclosure">
                 <summary>切换场景与练习快捷键</summary>
                 <div class="setting-disclosure-body">
@@ -849,7 +874,7 @@
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
   <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="app.js"></script>
-  <script src="library-tools.js"></script>
+  <script src="library-tools.js"></script><script src="studio.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>
 <script src="glass-select.js"></script><script src="license-modal.js"></script><script src="image-storage-settings.js"></script></body>

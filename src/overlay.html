@@ -46,6 +46,7 @@
       <span><kbd>Enter</kbd> 完成</span>
       <span><kbd>Esc</kbd> 取消</span>
       <span><kbd>Ctrl+C</kbd> 复制色值</span>
+      <span id="previous-region-hint" hidden><kbd>Ctrl+R</kbd> 上次选区</span>
     </div>
 
     <div class="tool-dock" id="tool-dock" hidden>
@@ -81,6 +82,7 @@
         <button type="button" id="beautify-toggle" data-shortcut="f" aria-expanded="false">美化套壳<kbd>F</kbd></button>
         <button type="button" data-action="watermark">水印</button>
         <button type="button" data-action="qr">识别二维码</button>
+        <button type="button" data-action="lock-size" aria-pressed="false">锁定尺寸<kbd>Ctrl+L</kbd></button>
         <button type="button" data-action="reselect" data-shortcut="delete">重新框选<kbd>Del</kbd></button>
         <button type="button" data-action="long" data-shortcut="g">滚动长截图<kbd>G</kbd></button>
         <button type="button" data-action="fold">折叠工具栏</button>

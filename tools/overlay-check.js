@@ -644,13 +644,21 @@ const check = (name, cond, detail) => {
       });
     })()`);
     const bd = JSON.parse(bindings);
-    const buttonsWithAction = ['undo', 'redo', 'reselect', 'cancel', 'pin', 'save', 'ocr', 'translate', 'copy', 'long', 'fold', 'expand', 'qr', 'watermark'];
+    const buttonsWithAction = ['undo', 'redo', 'lock-size', 'reselect', 'cancel', 'pin', 'save', 'ocr', 'translate', 'copy', 'long', 'fold', 'expand', 'qr', 'watermark'];
     check('工具栏带 data-action 的按钮数量完整', bd.total === buttonsWithAction.length, bindings);
     const wired = bd.classes.map((c) => String(c).split('|')[1]);
     for (const action of buttonsWithAction) {
       check('按钮 ' + action + ' 已绑定', wired.includes(action), JSON.stringify(wired));
     }
 
+    const lockCheck=await evaluate(send,`(() => {
+      const button=document.querySelector('[data-action="lock-size"]');
+      button.click();
+      const active=button.getAttribute('aria-pressed')==='true' && document.getElementById('size-badge').textContent.includes('已锁定');
+      button.click();
+      return active && button.getAttribute('aria-pressed')==='false';
+    })()`);
+    check('锁定并解锁选区尺寸',lockCheck===true,String(lockCheck));
     const phase1Overlay = await evaluate(send, `(() => {
       const dock = document.getElementById('tool-dock');
       const capsules = dock.querySelectorAll('.tool-capsule');

@@ -1507,7 +1507,7 @@ function renderRecentContext(){
   else image.removeAttribute('src');
   $('#recent-context-text').textContent=currentContext.text||currentContext.title||'图片';if(previous!==currentContext)contextStrip?.refresh();
   // 面板隐藏后别让常驻渲染进程每秒醒来重绘：降到 2 秒，显示时 onShown 会立即刷新
-  contextTimer=setTimeout(renderRecentContext,document.hidden?2000:Math.min(1000,Math.max(1,60000-(now-currentContext.createdAt))));
+  if(!document.hidden) contextTimer=setTimeout(renderRecentContext,Math.min(1000,Math.max(1,60000-(now-currentContext.createdAt))));
 }
 window.suira.quick.onSelection?.(item=>{selectionContext=item;derivedContext=null;renderRecentContext();});
 window.suira.settings?.onChanged?.(settings=>{contextEnabled=settings.panelRecent!==false;if(settings.selectionEnabled===false)selectionContext=null;renderRecentContext();});
@@ -2144,7 +2144,7 @@ function installEvents() {
   document.addEventListener('lostpointercapture', () => { if (dragState.source) cancelKeyDrag(); });
   setupExternalKeyDrop();
   window.addEventListener('blur', () => { stopPanelDrag(true); cancelKeyDrag(); clearExternalDrop(); if (!bindingState.busy) closeBindingEditor(false); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopPanelDrag(true); cancelKeyDrag(); closeBindingEditor(false); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(contextTimer); stopPanelDrag(true); cancelKeyDrag(); closeBindingEditor(false); } else renderRecentContext(); });
   window.addEventListener('resize', () => { cancelKeyDrag(); positionBindingEditor(); });
   $('#panel-body').addEventListener('scroll', positionBindingEditor, true);
   const input = $('#search');

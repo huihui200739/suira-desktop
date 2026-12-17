@@ -96,15 +96,12 @@ const { shouldExcludeCapture, summarizeLargeText } = require('./lib/clipboard-gu
 const { captureTarget, validateTarget, decideCommit, normalizeHwnd, ClipboardWriteLedger } = require('./lib/return-target');
 const { AppIndex, sortAppsByUsage } = require('./lib/app-index');
 const { findNextUpcomingEvent } = require('./lib/ics-parser');
-const { LanTransferServer } = require('./lib/lan-transfer');
-const { detectLocalLlm } = require('./lib/local-llm-detect');
 const { detectContextScene } = require('./lib/context-row');
 const { runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode, isFocusModeActive } = require('./lib/snippets-scripts');
 const { SnippetExpanderService } = require('./lib/snippet-expander');
 const { registerRecorderIpc } = require('./lib/recorder-ipc');
 const { registerStepShotIpc } = require('./lib/stepshot-ipc');
 const { registerOcrWindowIpc } = require('./lib/ocr-window-ipc');
-const { extractVisualStructure } = require('./lib/table-extract');
 const { createTaskSnapshotService } = require('./lib/task-snapshot');
 const { exportKeymapPackage, readKeymapPackage, mergeImportedKeymap } = require('./lib/keymap-share');
 const { createAppLauncher } = require('./lib/app-launcher');
@@ -232,34 +229,7 @@ let longPickerWorker = null;
 
 let store = null;
 let agentRadarService = null;
-let imageStorageMigrationActive = false;
-let imageStorageMigrationBarrier = Promise.resolve();
-let activeImageStorageWrites = 0;
-let imageStorageWritesDrained = null;
-async function withImageStorageWrite(operation) {
-  while (imageStorageMigrationActive) await imageStorageMigrationBarrier;
-  activeImageStorageWrites++;
-  try { return await operation(); }
-  finally {
-    activeImageStorageWrites--;
-    if (!activeImageStorageWrites && imageStorageWritesDrained) {
-      const resolve = imageStorageWritesDrained;
-      imageStorageWritesDrained = null;
-      resolve();
-    }
-  }
-}
-async function pauseImageStorageWrites() {
-  imageStorageMigrationActive = true;
-  let release;
-  imageStorageMigrationBarrier = new Promise(resolve => { release = resolve; });
-  if (activeImageStorageWrites) await new Promise(resolve => { imageStorageWritesDrained = resolve; });
-  return () => {
-    imageStorageMigrationActive = false;
-    release();
-    imageStorageMigrationBarrier = Promise.resolve();
-  };
-}
+const {write:withImageStorageWrite,migrate:switchImageDirectory}=require('./lib/image-write-coordinator').createImageWriteCoordinator();
 let licenseStore = null;
 let pendingLicenseKey = licenseService.extractProtocolKey(process.argv);
 let licenseIpcReady = false;
@@ -283,7 +253,7 @@ let taskSnapshotServiceRef = null;
 
 function listRecentTaskScenes(limit = 5) {
   if (!store) return [];
-  return store.listTasks({})
+  return store.data.tasks
     .filter((task) => !task.archived && task.snapshot?.capturedAt)
     .sort((a, b) => {
       const aSus = a.snapshot?.suspended ? 1 : 0;
@@ -302,6 +272,7 @@ function listRecentTaskScenes(limit = 5) {
     }));
 }
 let capturePayload = null;
+const captureRegions=require('./lib/capture-region-memory').createRegionMemory();
 let clipboardWatcherReady = Promise.resolve();
 let isQuitting = false;
 let quickReady = false;
@@ -979,10 +950,10 @@ function thumbnailFromBuffer(buffer) {
   }
 }
 
-async function addImageToStore(image, source = {}, title = '', existingFilePath = '') {
+async function addImageToStore(image, source = {}, title = '', existingFilePath = '', encoded = null) {
   if (!image || image.isEmpty()) return null;
   return withImageStorageWrite(async () => {
-    const png = image.toPNG();
+    const png = encoded || image.toPNG();
     const hash = hashBuffer(png);
     const duplicate = store.data.items.find(item => item.kind === 'image' && item.meta?.hash === hash);
     if (duplicate) {
@@ -1007,7 +978,7 @@ async function addImageToStore(image, source = {}, title = '', existingFilePath 
     try {
       item = store.addItem({ id, kind: 'image', title: title || (source.type === 'screenshot' ? '屏幕截图' : '剪贴板图片'),
         filePath: rehome.filePath, thumbnail, source,
-        meta: { hash, width: size.width, height: size.height, ...(!existingFilePath ? { byteSize: png.length } : {}) }
+        meta: { hash, width: size.width, height: size.height, ...(!existingFilePath || encoded ? { byteSize: png.length } : {}) }
       });
       await store.save();
     } catch (error) {
@@ -1525,8 +1496,11 @@ function scheduleIdleTeardown(win, label, delay = HOT_WINDOW_IDLE_MS) {
       if (win.isDestroyed() || win.isVisible() || win.__teardownTimer) return;
     }
     console.log(`[窗口] ${label} 闲置超时，释放渲染进程`);
+    // closed listeners can null out the window references synchronously.
+    const releaseImages = win === clipboardBarWindow || win === mainWindow;
     win.destroy();
-    if (win === clipboardBarWindow || win === mainWindow) {
+    if (releaseImages) {
+      if (![mainWindow,clipboardBarWindow].some(w=>w && !w.isDestroyed() && w.isVisible())) store?.previews?.release();
       trimClipboardImageCaches({ previewMaxBytes: 0, nativeMaxBytes: 8 * 1024 * 1024 });
     }
   }, delay);
@@ -3302,6 +3276,7 @@ async function beginScreenCapture(source = 'panel', options = {}) {
       source
     };
     // 复用预热窗口：不再新建 BrowserWindow / loadFile
+    capturePayload.previousRegion=captureRegions.get(capturePayload);
     return await showOverlayWindow(capturePayload, revision) ? { ok: true } : cancelled;
   } catch (error) {
     if (revision !== regionCaptureRevision) return cancelled;
@@ -3368,7 +3343,7 @@ async function saveDataUrlImage(dataUrl) {
     const filePath = path.join(capturesDir(), `capture-${new Date(stamp).toISOString().replace(/[:.]/g, '-')}.png`);
     try {
       await fsp.writeFile(filePath, png, { flag: 'wx' });
-      return { image, filePath };
+      return { image, filePath, png };
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
     }
@@ -3444,7 +3419,7 @@ async function reopenCapture(context) {
 }
 
 async function completeCapture(dataUrl, action, session, draft) {
-  const { image, filePath: writtenPath } = await saveDataUrlImage(dataUrl);
+  const { image, filePath: writtenPath, png } = await saveDataUrlImage(dataUrl);
   let savedFilePath = '';
   if (action === 'save') {
     try {
@@ -3459,10 +3434,10 @@ async function completeCapture(dataUrl, action, session, draft) {
     await fsp.unlink(writtenPath);
     return { ok: false, canceled: true };
   }
-  const item = await addImageToStore(image, { type: 'screenshot', acquisitionMethod: 'screen-capture', confidence: 'certain' }, '屏幕截图', writtenPath);
+  const item = await addImageToStore(image, { type: 'screenshot', acquisitionMethod: 'screen-capture', confidence: 'certain' }, '屏幕截图', writtenPath, png);
   const filePath = item.filePath;
   if ((action === 'copy' || (action === 'save' && session.reedit)) && session === capturePayload) {
-    await writeClipboardImage(image, { beforeWrite: () => session === capturePayload });
+    await writeClipboardImage(image, { png, beforeWrite: () => session === capturePayload });
   }
   if (!session.reedit && ['copy','save','pin','shelf'].includes(action)) captureWorkflow?.enqueue(item.id);
   if (action === 'pin') {
@@ -3900,7 +3875,7 @@ async function finishLongCapture() {
     if(session.preview&&!session.preview.isDestroyed())session.preview.hide();
     const model=session.controller.model,image=nativeImage.createFromBitmap(model.bitmap(),{width:model.width,height:model.height,scaleFactor:1});
     const png=image.toPNG();if(png.length>imageEditor.MAX_BYTES)throw Error('长图超过 64 MB，请减小选区后重试');
-    await writeClipboardImage(image);
+    await writeClipboardImage(image,{png});
     const item=await withImageStorageWrite(async()=>{
       await ensureDirs();
       const filePath=path.join(capturesDir(),makeId('long')+'.png');
@@ -4439,7 +4414,7 @@ function registerIpc() {
   });
   registerContentIpc({
     handle: windowIpc.handle, store, removalUndo, broadcast,
-    classifyText, thumbnailFor, nativeImage, shell
+    classifyText, thumbnailFor, nativeImage, shell, dialog, senderWindow: event=>BrowserWindow.fromWebContents(event.sender)
   });
   const senderWindow = event => BrowserWindow.fromWebContents(event.sender);
   const resizingWindows = new WeakMap();
@@ -5121,6 +5096,7 @@ function registerIpc() {
     finishingCapture = session;
     try {
       const result = await completeCapture(payload?.dataUrl, payload?.action || 'copy', session, payload?.draft);
+      if(result.ok) captureRegions.remember(session,payload?.region);
       if(result.ok&&documentCapture&&session===capturePayload){
         const item=session.intent==='document-text'?result.output:result.item;
         if(item){hideOverlayWindow({documentResult:{ok:true,text:item.text||'',itemId:item.id,url:'suira-image://'+item.id}});return result;}
@@ -5265,6 +5241,14 @@ function registerIpc() {
   });
   windowIpc.handle('search:query', async (_event, query, options) => {
     const value = String(query || '').trim();
+    if(options?.scope==='library') {
+      if(!/^[a-z]+$/i.test(value)) return [];
+      const candidates=[];
+      for (const row of store.data.items) {
+        if(!row.meta?.workspace) candidates.push({id:row.id,kind:'content',title:row.title,subtitle:row.text?.slice(0,80)});
+      }
+      return searchCandidates(value,candidates,{limit:500}).map(({id,kind})=>({id,kind}));
+    }
     if(options?.scope==='apps'){const apps=searchAppCandidates(value,await appIndex.candidates(),{limit:40}),command=require('./lib/search').commandCandidate(value,{exchangeEnabled:store.getSettings().currencyEnabled===true});return command?[command,...apps].slice(0,40):apps;}
     const candidates = [];
     for (const command of COMMANDS) candidates.push(command);
@@ -5275,7 +5259,8 @@ function registerIpc() {
       // 索引不可用时不影响命令与内容搜索
     }
     require('./lib/search').appendLibraryCandidates(candidates,store,value);
-    for (const task of store.listTasks({})) {
+    for (const task of store.data.tasks) {
+      if (task.archived) continue;
       const hasSnap = Boolean(task.snapshot?.capturedAt);
       const snapLabel = hasSnap ? (task.snapshot.suspended ? '已挂起' : '有现场') : '';
       candidates.push({
@@ -5365,6 +5350,7 @@ function registerIpc() {
   };
   const ensureLanServer = () => {
     if (!lanTransfer) {
+      const { LanTransferServer } = require('./lib/lan-transfer');
       lanTransfer = new LanTransferServer({
         uploadDir: path.join(app.getPath('downloads'), 'Suira-Transfer'),
         getPcText: () => readClipboardText(),
@@ -5515,7 +5501,7 @@ function registerIpc() {
     if (lanTransfer) lanTransfer.removeSharedItem(String(id || ''));
     return broadcastLanStatus();
   });
-  windowIpc.handle('translate:detect-local', () => detectLocalLlm({ fetchImpl: (...args) => electron.net.fetch(...args) }));
+  windowIpc.handle('translate:detect-local', () => require('./lib/local-llm-detect').detectLocalLlm({ fetchImpl: (...args) => electron.net.fetch(...args) }));
   const snippetExpander = new SnippetExpanderService({
     getSnippets: () => store?.data?.snippets || [],
     isEnabled: () => Boolean(store?.getSettings()?.snippetExpanderEnabled),
@@ -6149,8 +6135,8 @@ function registerIpc() {
       return { ok: false, error: error.message || '智能脱敏识别失败' };
     }
   });
-  windowIpc.handle('ocr:recognize-item', async (_event, itemId) => {
-    const result = await actions.execute(String(itemId || ''), 'ocr.local');
+  windowIpc.handle('ocr:recognize-item', async (_event, itemId, layout) => {
+    const result = await actions.execute(String(itemId || ''), 'ocr.local', {layout:layout===true});
     return result;
   });
   windowIpc.handle('ocr:extractTable', async (_event, payload = {}) => {
@@ -6183,7 +6169,7 @@ function registerIpc() {
       if (!boxes.length) {
         return { ok: false, error: '未识别到带坐标的文字块，无法还原表格结构', rawText };
       }
-      const extracted = extractVisualStructure(boxes);
+      const extracted = require('./lib/table-extract').extractVisualStructure(boxes);
       const copyFormat = String(payload?.copyFormat || '');
       let copiedFormat = '';
       if (copyFormat === 'excel' && extracted.tsv) {
@@ -6347,16 +6333,8 @@ function registerIpc() {
     return result;
   });
 
-  let imageDirQueue = Promise.resolve();
-  function queueImageDirChange(work) {
-    const next = imageDirQueue.catch(() => {}).then(work);
-    imageDirQueue = next.catch(() => {});
-    return next;
-  }
   async function commitImageStorageDir(rawDir) {
-    return queueImageDirChange(async () => {
-      const resumeImageWrites = await pauseImageStorageWrites();
-      try {
+    return switchImageDirectory(async () => {
         const isReset = rawDir === '';
         const targetCheck = isReset
           ? await verifyWritableDirectory(path.join(userRoot(), 'images'), { createIfMissing: true })
@@ -6383,7 +6361,6 @@ function registerIpc() {
         } catch (error) {
           return { ok: false, error: error?.message || '图片迁移失败', migration: error?.migration || { moved: 0, skipped: 0, failed: 1 } };
         }
-      } finally { resumeImageWrites(); }
     });
   }
 
@@ -6584,6 +6561,10 @@ function buildTrayMenu() {
     { label: `随手面板  ${prettyAcceleratorLabel(bindings.quick)}`, click: showQuickPanel },
     { type: 'separator' },
     ...sceneEntries,
+    require('./lib/pin-groups').pinGroupMenu({
+      store,pins,toggle:togglePinnedVisibility,service:taskSnapshotServiceRef,notify:toastToUser,
+      changed:()=>{broadcast('tasks:changed');refreshTrayMenu();}
+    }),
     { label: '浮引岛 · 文件暂存（临时打开）', click: () => toggleIsland() },
     { label: '轻量录屏（导出 GIF / 视频）', click: () => recorderControllerRef?.open?.() },
     { label: '局域网扫码互传（手机双向传图/文件）', click: () => openLanShareRef?.() },

@@ -81,7 +81,7 @@
         message=(action==='portable-save'?'已导出 ':'已补回 ')+result.count+' 条记录，'+result.files+' 个附件，未打包 '+result.skipped+' 个文件引用';
       } else if (action!=='status') {
         const result=await request(action,{token});
-        message=({restore:'已补回 '+result.count+' 条记录',backup:'已保存本机备份',recover:'已恢复',purge:'已永久删除','clear-cache':'图片内存缓存已释放'})[action];
+        message=({restore:'已补回 '+result.count+' 条记录',backup:'已保存本机备份',recover:'已恢复',purge:'已永久删除','clear-cache':'已清理缩略图和识字缓存'})[action];
       }
       status.textContent=message;
       await refresh();

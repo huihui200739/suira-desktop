@@ -295,6 +295,7 @@ function renderSelection() {
     const layout = OverlayTools.computeBeautifyLayout(physicalW, physicalH, state.beautify);
     sizeText = `美化 · ${layout.width} × ${layout.height}`;
   }
+  if (sizeLocked) sizeText+='  ·  已锁定';
   if (lastSizeText !== sizeText) { sizeBadge.textContent = sizeText; lastSizeText = sizeText; }
   setRootClass('is-dimming', dim);
   setRootClass('is-soft-dim', softDim);
@@ -603,6 +604,7 @@ function setSelection(selection, render = true) {
 }
 
 function clearSelection() {
+  lockSize(false);
   if (editorMode || !hasSelection() || state.drawing) return;
   if (state.payload?.reedit) { void captureApi.reselect(); return; }
   invalidatePrivacyBlur();
@@ -633,6 +635,32 @@ function clearSelection() {
 }
 
 /** Ctrl+A：把整个屏幕作为「已经完成的选区」，工具栏随之出现 */
+let sizeLocked=false;
+function lockSize(value) {
+  sizeLocked=Boolean(value && !editorMode && !state.payload?.reedit && hasSelection());
+  const button=document.querySelector('[data-action="lock-size"]');
+  if(button) {
+    button.setAttribute('aria-pressed',String(sizeLocked));
+    button.firstChild.textContent=sizeLocked?'解锁尺寸':'锁定尺寸';
+    button.hidden=Boolean(editorMode||state.payload?.reedit);
+  }
+}
+function repeatRegion() {
+  if(editorMode || state.payload?.reedit || state.drawing) return;
+  if(hasSelection()) return showAction('按 Delete 清除当前选区后再恢复');
+  const rect=state.payload?.previousRegion;
+  if(!rect) return showAction('当前屏幕布局还没有可用的上次选区');
+  invalidatePrivacyBlur();
+  hideSnapPreview();
+  state.selecting=false;
+  state.selectionReady=true;
+  state.selectionSnapped=false;
+  state.selection=normalizeSelection(rect);
+  setMagnifierVisible(false);
+  setTool('pen');
+  renderSelection();
+  renderAnnotations();
+}
 function selectWholeScreen() {
   if (state.payload?.reedit) return;
   invalidatePrivacyBlur();
@@ -2152,7 +2180,7 @@ async function finish(action = 'copy') {
       undoStack: state.undoStack, redoStack: state.redoStack, nextAnnotationId,
       beautify: state.beautify, watermark: state.watermark, translation: translatedCaptureSnapshot()
     } : undefined;
-    const result = await captureApi.finish({ dataUrl, action, draft });
+    const result = await captureApi.finish({ dataUrl, action, draft, region:state.selection });
     dataUrl = null;
     // 等待期间窗口可能已被收起并释放：迟到的结果不能再往旧 DOM 上弹提示
     if (seq !== showSeq) return;
@@ -2495,7 +2523,7 @@ function startMove(event) {
     type: 'move',
     start: p,
     origin: { ...state.selection },
-    handle: handleEl?.dataset.handle || ''
+    handle: sizeLocked ? '' : handleEl?.dataset.handle || ''
   };
   root.style.cursor = state.drawing.handle ? `${state.drawing.handle}-resize` : 'move';
   setMagnifierVisible(false);
@@ -2979,6 +3007,7 @@ function setupEvents() {
       if (!toolMenu.hidden) setMoreMenu(false);
       if (action === 'undo') undo();
       else if (action === 'redo') redo();
+      else if (action === 'lock-size') {lockSize(!sizeLocked);renderSelection();}
       else if (action === 'reselect') clearSelection();
       else if (action === 'cancel') cancel();
       else if (action === 'save') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('save'); }
@@ -3370,6 +3399,13 @@ function setupEvents() {
       if (event.shiftKey) redo(); else undo();
       return;
     }
+    if (event.ctrlKey && !event.altKey && !editorMode && (key==='r'||key==='l')) {
+      event.preventDefault();
+      if(event.repeat) return;
+      if(key==='r') repeatRegion();
+      else if(hasSelection()) { lockSize(!sizeLocked); renderSelection(); }
+      return;
+    }
     if (event.ctrlKey && key === 'a') {
       event.preventDefault();
       selectWholeScreen();
@@ -3735,6 +3771,9 @@ async function loadCapture(seq) {
     if(seq!==showSeq){image.close();return;}
   }
   state.image = image;
+  lockSize(false);
+  const previousHint=document.getElementById('previous-region-hint');
+  if(previousHint) previousHint.hidden=!payload.previousRegion || editorMode || payload.reedit;
   imageSerial += 1;
   mosaicPaletteKey = '';
   mosaicPaletteData = null;

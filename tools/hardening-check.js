@@ -166,6 +166,14 @@ async function run() {
     assert.equal(listed.meta.byteSize, (await fs.stat(imagePath)).size);
     assert.equal(listed.meta.width, 5);
     assert.equal(listed.meta.height, 7);
+    await main.evaluate('document.querySelector("[data-page=library]").click()');
+    const cardSelector=JSON.stringify('.library-card[data-id="'+sample.id+'"]');
+    await until(()=>main.evaluate(`!!document.querySelector(${cardSelector})`));
+    await main.evaluate(`document.querySelector("#library-select").click();document.querySelector(${cardSelector}).click();document.querySelector("[data-batch=favorite]").click()`);
+    await until(()=>main.evaluate(`window.suira.content.page({view:'favorites'}).then(page=>page.items.some(item=>item.id===${JSON.stringify(sample.id)}))`));
+    await until(()=>main.evaluate('!document.querySelector("#library-select").disabled'));
+    await main.evaluate(`window.suira.content.batch({ids:[${JSON.stringify(sample.id)}],action:'unfavorite'})`);
+    await main.evaluate('document.querySelector("#library-select").click();document.querySelector("[data-page=shelf]").click()');
     assert.equal((await main.evaluate(`window.suira.content.get(${JSON.stringify(stale.id)})`)).text, 'expire this');
     await main.evaluate('window.suira.settings.update({retentionDays:1})');
     assert.ok(!(await main.evaluate('window.suira.content.list()')).some(item => item.id === stale.id));
@@ -286,6 +294,14 @@ async function run() {
     await panel.evaluate('window.suira.quick.showMain("settings:data")');
     const settings=await page(t=>t.url.includes('index.html?tool=settings'));
     await until(()=>settings.evaluate('document.readyState==="complete"'));
+    await settings.evaluate('document.querySelector("#settings-find").click()');
+    await settings.evaluate(`{
+      const field=document.querySelector('#settings-finder input');
+      field.value='图片存储';
+      field.dispatchEvent(new Event('input'));
+      document.querySelector('#settings-results [role=option]').click();
+    }`);
+    assert.equal(await settings.evaluate('!document.querySelector("#settings-finder").open && !document.querySelector("#image-storage-settings").hidden && !!document.querySelector("#image-storage-settings.find-hit")'),true);
     const imageDir=path.join(profile,'custom-images');
     await fs.mkdir(imageDir);
     const moved=await settings.evaluate(`window.suira.settings.update({imageStorageDir:${JSON.stringify(imageDir)}})`);

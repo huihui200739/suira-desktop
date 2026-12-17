@@ -1599,3 +1599,16 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   font-weight:600;
 }
 }
+
+/* Consistent keyboard focus and a clear active row without moving the list. */
+.panel .command-list .command-item.is-selected {
+  background:linear-gradient(105deg,color-mix(in srgb,var(--wb-action-bg) 10%,var(--tier-paper-elevated)),var(--tier-paper-sheet));
+  border-color:color-mix(in srgb,var(--wb-action-bg) 27%,var(--line));
+  box-shadow:inset 3px 0 var(--wb-action-bg),var(--tier-paper-highlight);
+}
+.panel .command-item.is-selected .command-enter {color:var(--ink);font-weight:600}
+.panel .command-item:focus-visible,.panel .panel-head button:focus-visible {outline:2px solid var(--wb-action-bg);outline-offset:-2px}
+.panel .command-copy small {line-height:1.5}
+.panel .search-slot .search-field:focus-within {
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--wb-action-bg) 12%,transparent),var(--tier-paper-highlight);
+}

@@ -1,0 +1,92 @@
+/* Shared focus, elevation and interaction states for the workbench. */
+:root {
+  --studio-wash: color-mix(in srgb, var(--wb-action-bg) 8%, transparent);
+  --studio-ring: color-mix(in srgb, var(--wb-action-bg) 48%, transparent);
+  --studio-lift: 0 12px 30px -14px color-mix(in srgb,var(--ink) 22%,transparent);
+}
+#page-settings .sw-find, #settings-finder button, #page-library :is(.collection-strip,#collection-batch) button {
+  -webkit-app-region:no-drag;
+  display:inline-flex; justify-content:center; align-items:center; border:0;
+  padding:0 10px; height:30px; border-radius:9px; background:transparent;
+  font:inherit; font-size:12px; font-weight:550; color:var(--ink-soft); white-space:nowrap;
+  transition:background-color 120ms ease,color 120ms ease,box-shadow 120ms ease;
+}
+#page-settings .sw-find {width:30px; padding:0; border:1px solid var(--line); background:var(--tier-paper-elevated); border-radius:50%}
+.sw-find svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#page-settings .sw-find:hover,#page-library :is(.collection-strip,#collection-batch) button:enabled:hover {
+  background:var(--studio-wash); color:var(--ink);
+}
+#settings-finder {
+  box-sizing:border-box; margin:70px auto auto; padding:0; width:min(450px,calc(100vw - 40px));
+  border-radius:20px; border:1px solid var(--line); background:var(--slate-1); color:var(--ink);
+  box-shadow:0 30px 90px -22px color-mix(in srgb,var(--slate-12) 32%,transparent);
+}
+#settings-finder::backdrop { background:color-mix(in srgb,var(--slate-12) 15%,transparent); backdrop-filter:blur(5px) }
+#settings-finder form {display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+#settings-finder input {min-width:0;width:100%;padding:5px 0;background:none;color:inherit;outline:none;border:0;box-shadow:none;font:inherit;font-size:16px}
+#settings-finder form button {height:23px;border:1px solid var(--line);font-size:11px;padding:0 6px;border-radius:6px}
+#settings-results {max-height:min(345px,calc(100vh - 255px)); overflow:auto; padding:8px;color:var(--ink-muted);font-size:13px;line-height:2}
+#settings-finder [role=option] {width:100%;height:40px;gap:12px;justify-content:space-between;font-size:13px;padding-inline:13px}
+#settings-finder [role=option]:is([aria-selected=true],:hover) {background:var(--studio-wash);color:var(--ink)}
+#settings-results :is(small,span) {overflow:hidden;text-overflow:ellipsis;text-align:left}
+#settings-results small {font-size:11px;color:var(--ink-muted);max-width:38%;flex-shrink:0}
+#settings-finder footer {font-size:11px;color:var(--ink-muted);padding:12px 20px;border-top:1px solid var(--line)}
+#page-settings .find-hit {outline:2px solid var(--studio-ring);outline-offset:2px;border-radius:12px;background:var(--studio-wash)}
+html.workbench #page-library .toolbar {margin-bottom:12px;flex-wrap:wrap;gap:10px}
+html.workbench #page-library .toolbar .searchbox {flex:1 1 175px;min-width:145px}
+#page-library .collection-strip,#collection-pager,.collection-views,#collection-batch {display:flex;align-items:center;gap:4px}
+#page-library .collection-strip {justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+#page-library .collection-views {padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--tier-paper-sunk)}
+#page-library .collection-strip [data-view][aria-pressed=true] {background:var(--tier-paper-elevated);color:var(--ink);box-shadow:0 1px 3px var(--line)}
+#collection-pager span {font-size:12px;color:var(--ink-muted);font-variant-numeric:tabular-nums;min-width:48px;text-align:center}
+#page-library #collection-pager button {font-size:18px;width:30px;border:1px solid var(--line)}
+#collection-batch {position:sticky;top:6px;z-index:6;flex-wrap:wrap;gap:5px;padding:9px 12px;margin:0 0 18px;
+  background:var(--tier-paper-elevated);border-radius:15px;box-shadow:var(--studio-lift);border:1px solid var(--line)}
+#collection-batch b {font-size:12px;margin-inline:4px auto;font-weight:650}
+#page-library #collection-batch [data-batch=ocr]:enabled {background:var(--wb-action-bg);color:var(--wb-action-ink)}
+#page-library :is(#collection-batch,#collection-pager) button:disabled {opacity:.45}
+#page-library [hidden]:is(#collection-pager,#collection-batch,[data-batch]) {display:none}
+html.workbench #page-library .selecting .library-card {cursor:pointer}
+html.workbench #page-library .selecting .library-card.chosen {box-shadow:0 0 0 1.5px var(--wb-action-bg),var(--studio-lift);background:color-mix(in srgb,var(--wb-action-bg) 5%,var(--tier-paper-elevated))}
+#page-library .selecting .library-card .shelf-card-actions {visibility:hidden}
+#page-library .collection-check {position:absolute;right:13px;bottom:12px;display:grid;place-items:center;width:23px;height:23px;
+  padding:0;border:1.5px solid var(--line-strong);border-radius:50%;background:var(--tier-paper-elevated);color:var(--wb-action-ink);font-weight:650}
+#page-library .chosen .collection-check {background:var(--wb-action-bg)}
+#page-library .selecting .library-card > :not(.collection-check) {pointer-events:none}
+#page-library .page-actions {display:flex;gap:8px;align-items:center}
+#page-library #library-select[aria-pressed=true] {background:var(--studio-wash);color:var(--ink)}
+html.workbench #page-library .library-card:focus-within {outline:2px solid var(--studio-ring);outline-offset:2px}
+@media (prefers-reduced-motion:reduce) {
+  #page-library *,#page-settings *,#settings-finder * {transition:none;scroll-behavior:auto}
+}
+
+html.workbench #page-library .selecting .library-card[data-kind="image"] .shelf-card-head {padding-right:46px}
+#page-library .selecting [data-kind="image"] .collection-check {bottom:6px;right:10px}
+html.workbench #page-library .library-card .derived-note {position:absolute;top:10px;left:12px;z-index:1;font-size:11px;line-height:20px;padding-inline:7px;border-radius:6px;background:var(--tier-paper-elevated);color:var(--ink-soft)}
+html.workbench #page-library .library-card:not([data-kind="image"]) .derived-note {top:auto;bottom:9px}
+#page-library .collection-strip [data-view][aria-pressed=true] {box-shadow:0 0 0 1px var(--line),0 2px 4px var(--line);color:var(--ink)}
+#page-library .selecting .library-card.chosen .collection-check {color:var(--wb-action-ink);background:var(--wb-action-bg)}
+@media (max-width:720px) {
+  html.workbench #page-library .toolbar .searchbox {flex-basis:100%}
+  html.workbench #page-library .toolbar .filter-chips {margin-left:0;margin-right:auto}
+}
+
+html.settings-window #page-settings #scene-tools {
+  position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(115deg,var(--tier-paper-elevated) 20%,color-mix(in srgb,var(--wb-action-bg) 9%,var(--tier-paper-elevated)));
+}
+#scene-tools .scene-art {position:absolute;right:12px;top:5px;width:120px;height:80px;pointer-events:none;color:var(--wb-action-bg);z-index:-1}
+#page-settings #scene-tools .setting-title {border:none;padding-bottom:0;margin-bottom:6px}
+#page-settings #scene-tools details {border:0;background:none;margin:0;padding:0}
+#page-settings #scene-tools summary {padding:4px 0 6px;min-height:28px;width:fit-content;color:var(--ink-soft);background:none}
+#page-settings #scene-tools details[open] .setting-disclosure-body {padding:12px 0 0;margin-top:10px;border-top:1px solid var(--line)}
+#page-settings #scene-tools [data-scenes] {display:grid;grid-template-columns:repeat(auto-fit,minmax(77px,1fr));gap:6px}
+#page-settings #scene-tools [data-scene] {padding:5px 3px;white-space:nowrap;font-size:12px}
+#page-settings #scene-tools [data-scene][aria-pressed=true] {background:var(--wb-action-bg);color:var(--wb-action-ink)}
+html.workbench #page-library .collection-views {background:none;border:none;padding:0;gap:16px}
+html.workbench #page-library .collection-strip [data-view] {padding:0 1px;border-radius:0;box-shadow:none;background:none;border-bottom:2px solid transparent;color:var(--ink-muted)}
+html.workbench #page-library .collection-strip [data-view][aria-pressed=true] {color:var(--ink);border-color:var(--wb-action-bg);font-weight:650}
+html.workbench #page-library .collection-strip [data-view]:hover {color:var(--ink);background:none}
+html.workbench #page-library .collection-strip {border-bottom:1px solid var(--line);margin-bottom:12px}
+html.workbench #page-library .library-card[data-kind=image] .shelf-thumb-placeholder {background:linear-gradient(135deg,var(--tier-paper-sunk),var(--slate-4));display:grid;place-items:center}
+html.workbench #page-library .shelf-thumb-placeholder::before {content:"预览待加载";font-size:12px;color:var(--ink-muted)}

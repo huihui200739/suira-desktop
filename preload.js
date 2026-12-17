@@ -280,6 +280,8 @@ contextBridge.exposeInMainWorld('suira', {
     onUpdated: callback => subscribe('agents:updated', callback)
   },
   content: {
+    page: options => ipcRenderer.invoke('content:page',options),
+    batch: options => ipcRenderer.invoke('content:batch',options),
     list: (options) => ipcRenderer.invoke('content:list', options),
     get: (id) => ipcRenderer.invoke('content:get', id),
     addText: (payload) => ipcRenderer.invoke('content:add-text', payload),
@@ -334,7 +336,7 @@ contextBridge.exposeInMainWorld('suira', {
   },
   voice: { open: () => ipcRenderer.invoke('voice:open') },
   ocr: {
-    recognizeItem: (itemId) => ipcRenderer.invoke('ocr:recognize-item', itemId),
+    recognizeItem: (itemId, layout) => ipcRenderer.invoke('ocr:recognize-item', itemId, layout),
     redactBoxes: (dataUrl) => ipcRenderer.invoke('ocr:redact-boxes', { dataUrl }),
     extractTable: (payload) => ipcRenderer.invoke('ocr:extractTable', payload),
     onProgress: (callback) => subscribe('ocr:progress', callback)

@@ -21,7 +21,7 @@
         <svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3h5v1.5"/><path d="M9.5 10h5M9.5 13.5h5M9.5 17h3"/></svg>
       </span>
       <h1 class="bar-title">剪贴板历史</h1>
-      <label class="bar-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg><input id="bar-search" type="search" placeholder="搜索剪贴板" aria-label="搜索剪贴板历史" autocomplete="off" spellcheck="false"><kbd>Ctrl+F</kbd></label>
+      <label class="bar-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg><input id="bar-search" type="search" placeholder="搜索剪贴板" title="输入 #去重、#代码、#颜色、#邮箱 或 #今天，可追加关键词" aria-label="搜索剪贴板历史" autocomplete="off" spellcheck="false"><kbd>Ctrl+F</kbd></label>
       <nav class="bar-filters" aria-label="内容类型">
         <button type="button" data-filter="all" aria-pressed="true">全部</button>
         <button type="button" data-filter="text" aria-pressed="false">文字</button>
@@ -29,6 +29,11 @@
         <button type="button" data-filter="link" aria-pressed="false">链接</button>
         <button type="button" data-filter="files" aria-pressed="false">文件</button>
         <button type="button" data-filter="favorite" aria-pressed="false">收藏</button>
+        <button type="button" data-filter="smart:去重" aria-pressed="false" title="只显示每组最新的一项，保留原始记录">去重</button>
+        <button type="button" data-filter="smart:今天" aria-pressed="false">今天</button>
+        <button type="button" data-filter="smart:代码" aria-pressed="false">代码</button>
+        <button type="button" data-filter="smart:颜色" aria-pressed="false">颜色</button>
+        <button type="button" data-filter="smart:邮箱" aria-pressed="false">邮箱</button>
         <span class="bar-tag-filters" id="bar-tag-filters" hidden></span>
       </nav>
       <div class="bar-tools">

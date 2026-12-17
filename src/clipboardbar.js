@@ -900,17 +900,35 @@
   let loadToken = 0;
 
   function applyFilters(keepId = '', { reset = true, animate = false, anchorId = '', afterRender = null } = {}) {
-    const query = state.query.trim().toLocaleLowerCase();
+    const raw=state.query.trim().toLocaleLowerCase();
+    const flag=raw.match(/^#(去重|代码|颜色|邮箱|今天)(?:\s+|$)/);
+    const query=flag?raw.slice(flag[0].length):raw;
+    const seen=new Set();
+    const today=new Date().setHours(0,0,0,0);
     const activeTag = state.filter.startsWith('tag:') ? state.filter.slice(4) : '';
     if (activeTag && !state.allItems.some(item => (item.tags || []).includes(activeTag))) {
       state.filter = 'all';
     }
     const nextItems = state.allItems.filter(item => {
-      const kindMatch = state.filter === 'all'
+      const kindMatch = state.filter === 'all' || state.filter.startsWith('smart:')
         || (state.filter === 'favorite' ? item.pinned
           : state.filter.startsWith('tag:') ? (item.tags || []).includes(state.filter.slice(4))
           : item.kind === state.filter);
-      return kindMatch && (!query || [item.title, item.text, item.filePath, item.appName, ...(item.tags || [])].join(' ').toLocaleLowerCase().includes(query));
+      if(!kindMatch || (query && ![item.title, item.text, item.filePath, item.appName, ...(item.tags || [])].join(' ').toLocaleLowerCase().includes(query))) return false;
+      switch(flag?.[1] || (state.filter.startsWith('smart:') && state.filter.slice(6))) {
+        case '颜色':return !!item.color;
+        case '代码':return item.kind==='text' && /(?:^|\n)\s*(?:const |let |var |function |class |import |def |#include|select |<\w+|[\[{])/i.test(item.text);
+        case '邮箱':return /[^\s@]+@[^\s@]+\.[^\s@]+/.test(item.text);
+        case '今天':return item.createdAt>=today;
+        case '去重': {
+          const value=item.kind==='image'?item.meta?.hash:item.text.trim().replace(/\s+/g,' ');
+          if(!value) return true;
+          const key=item.kind+'|'+value;
+          if(seen.has(key)) return false;
+          seen.add(key);
+        }
+      }
+      return true;
     });
     const mutate = () => {
       state.items = nextItems;

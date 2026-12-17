@@ -18,6 +18,8 @@
     const scrolling=Boolean(current.autoScrolling);
     sizeEl.textContent=frames>0?`${frames} 段 · ${current.width} × ${current.height}`:'正在准备';
     if(current.message)messageEl.textContent=current.message;
+    sizeEl.title=Number.isFinite(current.overlap)?'上次拼接重叠 '+current.overlap+'% · 重新对齐 '+(current.realignments||0)+' 次':'';
+    if(current.stage==='misaligned' && !busy) messageEl.textContent='向回滚动少许，保留上一段内容，再点继续';
     // 准备阶段/暂停/对不上分别用不同颜色提示，但都不锁按钮：
     // 之前只要有命令在跑就禁用全部按钮，取消和继续一起失效，用户只能干等。
     document.body.classList.toggle('is-paused',Boolean(current.paused));

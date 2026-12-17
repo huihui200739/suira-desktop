@@ -96,6 +96,21 @@ const registry = createActionRegistry({
     assert.strictEqual(r.output.meta.derivedBy, 'ocr.local');
   });
 
+  await ta('批量识字还原表格，单张仍保留原始文本', async () => {
+    const boxes = Array.from({length:9}, (_, i) => ({
+      x:i%3*120, y:Math.floor(i/3)*30, w:40, h:16, text:'v'+i
+    }));
+    const text = boxes.map(box=>box.text).join(' ');
+    const reader = createActionRegistry({
+      store, makeId: prefix => prefix+'-layout', broadcast() {}, ocr:{recognizeFile:async()=>({text,boxes})}
+    });
+    const batch = await reader.execute(imgItem.id, 'ocr.local', {layout:true});
+    assert.strictEqual(batch.output.meta.format, 'tsv');
+    assert.strictEqual(batch.output.text, 'v0\tv1\tv2\nv3\tv4\tv5\nv6\tv7\tv8');
+    const single = await reader.execute(imgItem.id, 'ocr.local');
+    assert.strictEqual(single.output.text, text);
+  });
+
   await ta('image.pin 调用钉图并传尺寸', async () => {
     pinCalls.length = 0;
     const r = await registry.execute(imgItem.id, 'image.pin');

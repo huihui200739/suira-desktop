@@ -206,7 +206,11 @@ const check = (name, cond, detail) => {
     console.log('\n== 录入组合键 ==');
     const pointer = JSON.parse(await evaluate(send, `(()=>{const input=document.getElementById('setting-key-capture');document.getElementById('shortcut-restore').focus();window.__captureDelay=80;const event=new PointerEvent('pointerdown',{bubbles:true,cancelable:true});input.dispatchEvent(event);return JSON.stringify({prevented:event.defaultPrevented,active:document.activeElement.id});})()`));
     check('点击录入框时先阻止提前聚焦',pointer.prevented&&pointer.active==='shortcut-restore',JSON.stringify(pointer));
-    await sleep(140);
+    // Wait for completion of the simulated 80 ms IPC even on a busy compositor.
+    for(let attempt=0;attempt<20;attempt++) {
+      await sleep(50);
+      if(await evaluate(send,"document.activeElement.id==='setting-key-capture'")) break;
+    }
     let captureReady = JSON.parse(await evaluate(send, `JSON.stringify({active:document.activeElement.id,calls:window.__calls})`));
     check('暂停旧快捷键后才聚焦录入框',captureReady.active==='setting-key-capture'&&captureReady.calls.some(c=>c[0]==='capture'&&c[1]===true),JSON.stringify(captureReady));
     await evaluate(send, `(function(){

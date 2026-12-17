@@ -862,9 +862,17 @@ let pinyinTimer = null;
 let pinyinSearchVersion = 0;
 // 一次按键可能同时触发文本渲染与 90ms 后的拼音结果渲染；合并到同一帧只建一次 DOM。
 let libraryRenderQueued = false;
+let collectionPage=0, collectionView='recent', collectionResult=null;
+let collectionTimer;
+function updateCollection(reset=true) {
+  if (reset) collectionPage=0;
+  clearTimeout(collectionTimer);
+  collectionTimer=setTimeout(()=>{if(state.page==='library') refreshLibrary();},65);
+}
 const LIBRARY_PAGE_SIZE = 60;
 let libraryVisibleLimit = LIBRARY_PAGE_SIZE;
 function scheduleRenderLibrary() {
+  if (window.suira.content.page) return updateCollection();
   if (libraryRenderQueued) return;
   libraryRenderQueued = true;
   requestAnimationFrame(() => { libraryRenderQueued = false; renderLibrary(); });
@@ -878,10 +886,10 @@ function refreshPinyinMatches(query) {
     state.pinyinMatches.clear();
     scheduleRenderLibrary();
   }
-  if (!query) return;
+  if (!query || !/^[a-z]+$/i.test(query)) return;
   pinyinTimer = setTimeout(async () => {
     try {
-      const results = await window.suira.search.query(query);
+      const results = await window.suira.search.query(query,{scope:'library'});
       if (version !== pinyinSearchVersion) return;
       const next = new Set((results || []).filter((r) => r.kind === 'content').map((r) => r.id));
       const changed = next.size !== state.pinyinMatches.size || [...next].some((id) => !state.pinyinMatches.has(id));
@@ -938,15 +946,22 @@ let libraryRefreshVersion = 0;
 async function refreshLibrary() {
   const version = ++libraryRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
-  const items = await window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailOffset: 0, thumbnailLimit: 12 });
+  const result=window.suira.content.page ? await window.suira.content.page({
+    page:collectionPage,filter:state.filter,view:collectionView,query:state.query,matches:[...state.pinyinMatches]
+  }) : null;
+  const items=result?.items || await window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailOffset: 0, thumbnailLimit: 12 });
   if (version !== libraryRefreshVersion || contentVersion !== contentRefreshVersion) return;
   state.items = items || [];
+  collectionResult=result;
+  collectionPage=result?.page||0;
   libraryThumbnailRequests.clear();
   if ($('#nav-library-count')) $('#nav-library-count').textContent = String(state.items.filter((item) => !item.meta?.workspace).length);
+  if (result) $('#nav-library-count').textContent=String(result.total);
   renderLibrary();
 }
 
 function getVisibleItems() {
+  if (collectionResult) return state.items;
   return state.items.filter((item) => {
     if (item.meta?.workspace || (state.filter !== 'all' && item.kind !== state.filter)) return false;
     if (!state.query) return true;
@@ -1290,10 +1305,11 @@ function renderLibrary() {
   const prevCards = [...grid.querySelectorAll(':scope > .library-card')];
   const focusIndex = focusedCard ? prevCards.findIndex((card) => card.dataset.id === focusedCard) : -1;
   const items = getVisibleItems();
-  $('#page-library .lib-count').textContent = `${items.length} 项`;
+  $('#page-library .lib-count').textContent = String(collectionResult?.count ?? items.length)+' 项';
+  window.SuiraCollection?.sync(items,collectionResult);
   if (!items.length) {
     closeLibraryMenu();
-    grid.innerHTML = `<div class="library-empty">${state.query || state.filter !== 'all' ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。'}</div>`;
+    grid.innerHTML = `<div class="library-empty">${collectionView==='duplicates' ? '没有找到完全相同的图片' : collectionView==='favorites' ? '当前没有匹配的收藏' : state.query || state.filter !== 'all' ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。'}</div>`;
     if (focusedCard) $('#library-search').focus({ preventScroll: true });
     return;
   }
@@ -1374,6 +1390,7 @@ function renderLibrary() {
     if (current !== node) grid.insertBefore(node, current || null);
   });
   observeLibraryThumbnails(grid);
+  window.SuiraCollection?.paint();
   if (focusedCard && !grid.contains(document.activeElement)) {
     const nextCards = [...grid.querySelectorAll(':scope > .library-card')];
     const next = nextCards.find((card) => card.dataset.id === focusedCard) || nextCards[Math.min(focusIndex, nextCards.length - 1)];
@@ -3094,7 +3111,7 @@ function installEvents() {
         button.classList.toggle('is-active', button === chip);
         button.setAttribute('aria-pressed', String(button === chip));
       });
-      renderLibrary();
+      if(window.suira.content.page) updateCollection(); else renderLibrary();
     });
   });
 
