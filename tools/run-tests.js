@@ -74,6 +74,7 @@ const ELECTRON_TESTS = new Set([
 // These Win32 probes measure process-wide resources or have a tight startup budget.
 // Keep them clear of parallel graphics initialization, workers and browser cold starts.
 const EXCLUSIVE_WINDOWS_UNIT_TESTS = new Set([
+  'tests/test-native-input-core.js',
   'tests/test-foreground.js',
   'tests/test-dxgi-capture.js'
 ]);

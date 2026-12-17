@@ -373,13 +373,66 @@
               <label class="setting-row"><span><b>加密本地内容</b><small>正文用当前用户密钥保护，换用户无法读取</small></span><span class="suira-switch"><input type="checkbox" id="setting-encrypt"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
             </section>
             <section id="library-tools" class="setting-card" data-category="data">
-              <div class="setting-title setting-title-row"><b>数据备份与恢复</b><button type="button" class="quiet-btn" data-library-action="status">刷新</button></div>
+              <div class="setting-title setting-title-row"><b>数据与隐私</b><button type="button" class="quiet-btn" data-library-action="status">刷新</button></div>
               <p class="selection-settings-copy" data-library-metrics></p>
-              <p class="selection-settings-copy" data-legacy-warning hidden>检测到旧版 JSON 已变化。当前使用 SQLite，请保留两份数据，核对后再合并。</p>
-              <p class="selection-settings-copy">备份内容、日程、文档、任务和速记。仅原本机密钥可恢复，图片和外部文件只保存路径。恢复时保留同编号的现有记录。</p>
-              <div class="recipe-buttons"><button type="button" class="primary-btn" data-library-action="backup">创建加密备份</button>
-                <button type="button" class="quiet-btn" data-library-action="restore">补回缺失记录</button></div>
+              <p class="selection-settings-copy" data-legacy-warning hidden>检测到旧版 JSON 已变化。请保留两份数据，核对后再合并。</p>
+              <p class="selection-settings-copy" data-privacy></p>
+              <details class="setting-disclosure" data-trash>
+                <summary>回收站与最近删除</summary>
+                <div class="setting-disclosure-body">
+                  <p>单条删除保留 30 天，最多 100 条。主动清空剪贴板及自动过期不进入回收站。</p>
+                  <div data-trash-list></div>
+                </div>
+              </details>
+              <details class="setting-disclosure">
+                <summary>备份与恢复</summary>
+                <div class="setting-disclosure-body">
+                  <b>本机快速备份</b>
+                  <p>使用当前密钥加密，附件只保存路径。恢复只补回缺失记录。</p>
+                  <div class="recipe-buttons"><button type="button" class="quiet-btn" data-library-action="backup">创建本机备份</button><button type="button" class="quiet-btn" data-library-action="restore">本机恢复</button></div>
+                  <b>跨设备口令备份</b>
+                  <p>包含内容、文档、日历、任务、速记和托管图片。不会转移授权、密钥及任务现场。请妥善保管口令，遗失后无法找回。</p>
+                  <input type="password" data-pass class="text-input" autocomplete="new-password" placeholder="备份口令，至少 12 位" aria-label="备份口令">
+                  <input type="password" data-confirm class="text-input" autocomplete="new-password" placeholder="导出时再次输入口令" aria-label="确认备份口令">
+                  <label><input type="checkbox" data-external> 同时打包记录引用的外部文件和文档原件</label>
+                  <div class="recipe-buttons"><button type="button" class="primary-btn" data-library-action="portable-save">导出加密包</button><button type="button" class="quiet-btn" data-library-action="portable-load">从备份导入</button></div>
+                </div>
+              </details>
+              <details class="setting-disclosure">
+                <summary>截图后自动处理</summary>
+                <div class="setting-disclosure-body">
+                  <p>复制、保存、钉图、加入任务匣及长截图完成后，在后台识字、合并换行、整理文字并加入临时收集。</p>
+                  <label><input type="radio" name="capture-flow" value="off"> 关闭</label>
+                  <label><input type="radio" name="capture-flow" value="archive"> 本地整理并归档</label>
+                  <label><input type="radio" name="capture-flow" value="translate"> 整理、翻译并归档</label>
+                  <p>翻译会将识别文字发送给设置中的翻译服务。处理敏感内容时请关闭翻译。</p>
+                  <button type="button" class="quiet-btn" data-library-action="workflow">保存处理方式</button>
+                </div>
+              </details>
+              <details class="setting-disclosure">
+                <summary>资源占用与诊断</summary>
+                <div class="setting-disclosure-body">
+                  <p data-jobs></p><p data-errors></p>
+                  <button type="button" class="quiet-btn" data-library-action="clear-cache">释放图片内存缓存</button>
+                </div>
+              </details>
               <p role="status" class="selection-settings-copy"></p>
+            </section>
+            <section class="setting-card" id="scene-tools" data-category="general">
+              <div class="setting-title"><b>使用场景与入门</b></div>
+              <details class="setting-disclosure">
+                <summary>切换场景与练习快捷键</summary>
+                <div class="setting-disclosure-body">
+                  <p>按场景补充组合动作，保留自定义键位。可随时重新选择。</p>
+                  <div class="recipe-buttons" data-scenes></div>
+                  <p data-scene-description></p>
+                  <button class="quiet-btn" type="button" data-apply-scene>应用场景</button>
+                  <b>从这三步开始</b>
+                  <p data-lesson></p>
+                  <button class="quiet-btn" type="button" data-next-lesson>下一步</button>
+                  <p role="status"></p>
+                </div>
+              </details>
             </section>
             <section class="setting-card" id="startup-settings" data-category="general">
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7.05 6.05a7 7 0 1 0 9.9 0"/></svg></span><b>启动与驻留</b></span></div>

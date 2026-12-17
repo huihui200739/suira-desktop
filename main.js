@@ -95,11 +95,11 @@ const { searchCandidates, searchAppCandidates, COMMANDS } = require('./lib/searc
 const { shouldExcludeCapture, summarizeLargeText } = require('./lib/clipboard-guard');
 const { captureTarget, validateTarget, decideCommit, normalizeHwnd, ClipboardWriteLedger } = require('./lib/return-target');
 const { AppIndex, sortAppsByUsage } = require('./lib/app-index');
-const { parseIcs, findNextUpcomingEvent } = require('./lib/ics-parser');
+const { findNextUpcomingEvent } = require('./lib/ics-parser');
 const { LanTransferServer } = require('./lib/lan-transfer');
 const { detectLocalLlm } = require('./lib/local-llm-detect');
 const { detectContextScene } = require('./lib/context-row');
-const { expandSnippet, cleanSnippet, runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode, isFocusModeActive } = require('./lib/snippets-scripts');
+const { runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode, isFocusModeActive } = require('./lib/snippets-scripts');
 const { SnippetExpanderService } = require('./lib/snippet-expander');
 const { registerRecorderIpc } = require('./lib/recorder-ipc');
 const { registerStepShotIpc } = require('./lib/stepshot-ipc');
@@ -107,7 +107,6 @@ const { registerOcrWindowIpc } = require('./lib/ocr-window-ipc');
 const { extractVisualStructure } = require('./lib/table-extract');
 const { createTaskSnapshotService } = require('./lib/task-snapshot');
 const { exportKeymapPackage, readKeymapPackage, mergeImportedKeymap } = require('./lib/keymap-share');
-const calendarSync = require('./lib/calendar-sync');
 const { createAppLauncher } = require('./lib/app-launcher');
 const { createAppIconLoader, extractResourceBatch } = require('./lib/app-icons');
 const { createClipboardImageLoader } = require('./lib/clipboard-image-cache');
@@ -131,7 +130,6 @@ const { buildBindingDialogOptions, resolveExistingDirectory, listBindableFolders
 const { PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
 // 第三批：按住型唤起用常驻 PowerShell 助手拿「松开」事件；浮引岛纯模型负责暂存语义
 const { KeyWatchProbe, ALT_PEEK_VK_CODES, ALT_PEEK_EXCLUDE_VK_CODES } = require('./lib/key-watch');
-const { listOnboardingPresets, buildOnboardingPlan } = require('./lib/onboarding-presets');
 const { appNativeHost } = require('./lib/native-hosts');
 const islandModel = require('./lib/island-model');
 // 第三批第 4 项：速记的纯模型（标题推导 / 容量 / 位置校验）
@@ -243,6 +241,7 @@ windowIpc.handleSync('theme:initial', () => themeController?.snapshot());
 windowIpc.handle('theme:state', () => themeController?.snapshot() || null);
 let ocr = null;
 let actions = null;
+let captureWorkflow,undoLastDeletion;
 let mainWindow = null;
 let settingsWindow = null;
 let quickWindow = null;
@@ -2094,6 +2093,7 @@ function resolveClipboardPreviewState(state, step = 0) {
 const {
   readImagePreviewDataUrl,
   loadClipboardNativeImage,
+  stats: clipboardCacheStats, clear: clearClipboardCaches,
   trim: trimClipboardImageCaches
 } = createClipboardImageLoader({ nativeImage });
 
@@ -3385,6 +3385,7 @@ async function completeCapture(dataUrl, action, session, draft) {
   if ((action === 'copy' || (action === 'save' && session.reedit)) && session === capturePayload) {
     await writeClipboardImage(image, { beforeWrite: () => session === capturePayload });
   }
+  if (!session.reedit && ['copy','save','pin','shelf'].includes(action)) captureWorkflow?.enqueue(item.id);
   if (action === 'pin') {
     createPinWindow(pathToFileURL(filePath).href, image.getSize());
   } else if (action === 'shelf') {
@@ -3827,6 +3828,7 @@ async function finishLongCapture() {
     longCapture=null;
     for(const target of [session.outline,session.preview,session.win])if(target&&!target.isDestroyed())target.destroy();
     releaseLongCaptureEscape();mainWasVisible=false;
+    captureWorkflow?.enqueue(item.id);
     showCapturePreview(image, item.id, { isLong: true, frames: model.frames });
     return {ok:true,item,copied:true};
   }catch(error){
@@ -5440,33 +5442,8 @@ function registerIpc() {
   stopSnippetExpander = () => snippetExpander.stop();
   snippetExpander.sync().catch(() => {});
 
-  windowIpc.handle('snippets:list', () => store.data.snippets || []);
-  windowIpc.handle('snippets:save', async (_event, payload) => {
-    const cleaned = cleanSnippet(payload);
-    if (!cleaned) return { ok: false, error: '请填写触发词与正文内容' };
-    const blocked = await proTrialBlock('snippets-snap', _event.sender);
-    if (blocked) return blocked;
-    const list = store.data.snippets || [];
-    store.data.snippets = [cleaned, ...list.filter(s => s.id !== cleaned.id)].slice(0, 100);
-    await store.save();
-    snippetExpander.sync().catch(() => {});
-    return { ok: true, snippet: cleaned, snippets: store.data.snippets };
-  });
-  windowIpc.handle('snippets:remove', async (_event, id) => {
-    store.data.snippets = (store.data.snippets || []).filter(s => s.id !== id);
-    await store.save();
-    snippetExpander.sync().catch(() => {});
-    return { ok: true, snippets: store.data.snippets };
-  });
-  windowIpc.handle('snippets:expand', async (_event, id) => {
-    const item = (store.data.snippets || []).find(s => s.id === id);
-    if (!item) return { ok: false, error: '短语不存在' };
-    const blocked = await proTrialBlock('snippets-snap', _event.sender);
-    if (blocked) return blocked;
-    const clip = await readClipboardText().catch(() => '');
-    const text = expandSnippet(item.body, { clipboard: clip });
-    await writeClipboardText(text);
-    return { ok: true, text };
+  require('./lib/snippet-ipc').registerSnippetIpc({
+    windowIpc,store,proTrialBlock,snippetExpander,readClipboardText,writeClipboardText
   });
   const approvedScriptPaths = new Set();
   const normalizeApprovedScript = (rawPath) => {
@@ -5552,33 +5529,10 @@ function registerIpc() {
       globalEnabled: stateSnapshot.globalEnabled
     });
   });
-  windowIpc.handle('onboarding:presets', () => ({
-    ok: true,
-    presets: listOnboardingPresets(),
-    globalEnabled: globalShortcutsEnabled(),
-    altHoldPeek: store.getSettings().altHoldPeek !== false,
-    conflictPreview: currentShortcutReport()
-  }));
-  windowIpc.handle('onboarding:apply', (_event, payload) => queuePanelConfiguration(async () => {
-    const plan = buildOnboardingPlan(payload?.presetId || 'balanced', {
-      currentBindings: store.getPanelBindings(),
-      currentRecipes: store.data.recipes || []
-    });
-    const prevGlobal = globalShortcutsEnabled();
-    const extraSettings = { ...plan.settingsPatch };
-    if (typeof payload?.altHoldPeek === 'boolean') extraSettings.altHoldPeek = payload.altHoldPeek;
-    if (typeof payload?.enableGlobalShortcuts === 'boolean') extraSettings.globalShortcutsEnabled = payload.enableGlobalShortcuts;
-    const saved = await commitPanelConfiguration(plan.bindings, {}, { recipes: plan.recipes, extraSettings });
-    if (!saved.ok) return saved;
-    if (typeof payload?.enableGlobalShortcuts === 'boolean' && payload.enableGlobalShortcuts !== prevGlobal) {
-      registerShortcuts();
-    }
-    await setupMomentaryProbe();
-    broadcast('panel:changed');
-    const settings = publicSettings();
-    broadcast('settings:changed', settings);
-    return { ok: true, preset: plan.preset.id, settings, state: panelState() };
-  }));
+  require('./lib/onboarding-ipc').registerOnboardingIpc({
+    windowIpc,store,queuePanelConfiguration,globalShortcutsEnabled,currentShortcutReport,
+    commitPanelConfiguration,registerShortcuts,setupMomentaryProbe,broadcast,publicSettings,panelState
+  });
   windowIpc.handle('panel:run', async (_event, actionId, options) => {
     const id = String(actionId || '');
     const safeOptions = {
@@ -5893,7 +5847,7 @@ function registerIpc() {
   });
 
   windowIpc.handle('shortcuts:capture', (event, active) => {
-    if (event.sender !== mainWindow?.webContents) return { ok: false, error: '无权录入快捷键' };
+    if (event.sender !== mainWindow?.webContents && event.sender !== settingsWindow?.webContents) return { ok: false, error: '无权录入快捷键' };
     return queuePanelConfiguration(() => active ? beginShortcutCapture() : endShortcutCapture());
   });
 
@@ -6149,34 +6103,8 @@ function registerIpc() {
 
   const workspace = require('./lib/workspace').createWorkspace(store);
   markdownFiles=createMarkdownFiles(store,workspace);
-  windowIpc.handle('workspace:confirm-calendar-close',async(event,count)=>{
-    const win=BrowserWindow.fromWebContents(event.sender);
-    if(win!==workspaceWindows.get('calendar')||!Number.isSafeInteger(count)||count<1)return {ok:false};
-    const result=await dialog.showMessageBox(win,{type:'warning',buttons:['继续编辑','放弃并关闭'],defaultId:0,cancelId:0,noLink:true,message:`还有 ${count} 条日程未保存`,detail:'关闭后，未保存的日程会丢失。'});
-    if(result.response===1)return {ok:true};
-    cancelWorkspaceClose(win);
-    return {ok:false,canceled:true};
-  });
-  windowIpc.handle('workspace:confirm-close',async(event,id)=>{
-    const item=store.getItem(String(id));
-    if(item?.meta?.workspace!=='markdown'||!item.meta.externalPath||crypto.createHash('sha256').update(item.text).digest('hex')===item.meta.externalTextHash)return {ok:true};
-    const result=await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender),{type:'question',buttons:['保存到原文件','保留草稿并关闭','取消'],defaultId:0,cancelId:2,noLink:true,message:'此文件有尚未写回原位置的修改',detail:item.meta.externalPath});
-    if(result.response===2){cancelWorkspaceClose(BrowserWindow.fromWebContents(event.sender));return {ok:false,canceled:true};}
-    if(result.response===0){try{await markdownFiles.save(item.id);}catch(error){return {ok:false,error:error.message};}}
-    return {ok:true};
-  });
-  windowIpc.handle('workspace:opened-file',event=>{const win=BrowserWindow.fromWebContents(event.sender);const id=win?.__openedDoc||'';if(win)win.__openedDoc='';return id;});
-  windowIpc.handle('workspace:save-file',async(_event,id)=>{try{return {ok:true,...await markdownFiles.save(String(id))};}catch(error){return {ok:false,error:error.message};}});
-  windowIpc.handle('workspace:preview-images', async (event, id, references) => {
-    const active = activeDocuments.get(event.sender.id);
-    if (!active || active.id !== id) return [];
-    const images = await markdownFiles.previewImages(id, references);
-    return activeDocuments.get(event.sender.id) === active ? images : [];
-  });
-  windowIpc.handle('workspace:open-link', async (_event,url) => {
-    if(/^suira-image:\/\/[-\w]+$/.test(String(url))){const item=store.getItem(String(url).slice(14));if(item?.kind!=='image'||!item.filePath)return {ok:false,error:'截图已被清理'};const error=await shell.openPath(item.filePath);return error?{ok:false,error}:{ok:true};}
-    if(!isSafeHttpUrl(url))return {ok:false,error:'只能打开 http(s) 链接'};
-    await shell.openExternal(url);return {ok:true};
+  require('./lib/workspace-navigation-ipc').registerWorkspaceNavigation({
+    windowIpc,store,workspace,markdownFiles,BrowserWindow,dialog,workspaceWindows,cancelWorkspaceClose,activeDocuments,shell,isSafeHttpUrl,readClipboardText
   });
   windowIpc.handle('workspace:capture',async(event,payload)=>{
     const win=BrowserWindow.fromWebContents(event.sender);
@@ -6188,100 +6116,9 @@ function registerIpc() {
     catch(error){hideOverlayWindow({documentResult:{ok:false,error:error.message}});return await result;}
     finally{win.removeListener('closed',closed);}
   });
-  windowIpc.handle('workspace:clipboard', async()=>({ok:true,text:(await readClipboardText()).slice(0,200000)}));
-  windowIpc.handle('workspace:calendar-import-ics', async (event) => {
-    const owner = senderWindow(event) || mainWindow;
-    const picked = await dialog.showOpenDialog(owner, {
-      title: '导入日历 (.ics)',
-      properties: ['openFile'],
-      filters: [{ name: 'iCalendar 日历文件', extensions: ['ics'] }]
-    });
-    if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
-    try {
-      const raw = await fsp.readFile(picked.filePaths[0], 'utf8');
-      const parsed = parseIcs(raw);
-      if (parsed.truncated) throw Error('日程过多，请分批导入');
-      if (!parsed.length) return { ok: false, error: '文件中未找到有效的日程条目' };
-      const existing = workspace.list('calendar');
-      const seen = new Set(existing.map(ev => `${ev.meta?.date || ''}|${ev.meta?.time || ''}|${ev.title || ''}`));
-      const unique = new Set(parsed.map(ev => [ev.date,ev.time,ev.title].join('|')).filter(sig => !seen.has(sig)));
-      if (unique.size + existing.length > 1000) throw Error('导入后将超过 1000 条，请先整理日程');
-      let imported = 0;
-      for (const ev of parsed) {
-        const sig = `${ev.date}|${ev.time}|${ev.title}`;
-        if (seen.has(sig)) continue;
-        seen.add(sig);
-        workspace.save('calendar', ev);
-        imported += 1;
-      }
-      await store.save();
-      broadcast('workspace:changed', { type: 'calendar' });
-      broadcast('panel:changed');
-      return { ok: true, imported, total: parsed.length };
-    } catch (error) {
-      return { ok: false, error: error.message || '导入 .ics 失败' };
-    }
-  });
-  async function syncCalendarSubscription(sub) {
-    // Use direct DNS-pinned Node HTTP/HTTPS (no fetchImpl) to prevent DNS rebinding SSRF.
-    const fetched = await calendarSync.fetchRemoteIcs(sub.url);
-    const stillExists = store.getCalendarSubs().some(s => s.id === sub.id && s.url === sub.url);
-    if (!stillExists) return { ok: false, id: sub.id, canceled: true, error: '订阅已移除' };
-    if (!fetched.ok) {
-      await store.updateCalendarSub(sub.id, { lastError: fetched.error });
-      return { ok: false, id: sub.id, error: fetched.error };
-    }
-    const { synced, removedDuplicates, failed, added, updatedCount, skipped, error } = calendarSync.applySyncedEventsToWorkspace(workspace, sub.id, fetched.events);
-    const updated = await store.updateCalendarSub(sub.id, {
-      ...(failed ? {} : {lastSyncedAt: Date.now()}), lastError: error, eventCount: synced
-    });
-    if (!updated) return { ok: false, id: sub.id, canceled: true, error: '订阅已移除' };
-    if (synced > 0 || removedDuplicates > 0) {
-      broadcast('workspace:changed', { type: 'calendar' });
-      broadcast('panel:changed');
-    }
-    return { ok: !failed, partial: !!(failed && synced), id: sub.id, synced, added, updatedCount, skipped, failed, error };
-  }
-  windowIpc.handle('workspace:calendar-subs-list', () => ({ ok: true, subs: store.getCalendarSubs() }));
-  windowIpc.handle('workspace:calendar-subs-add', async (_event, payload) => {
-    const clean = calendarSync.cleanSubscription(payload);
-    if (!clean) return { ok: false, error: '请输入有效的 https:// 或 webcal:// 日历订阅地址' };
-    const saved = await store.saveCalendarSub(clean);
-    if (!saved?.ok) return { ok: false, error: saved?.error || '保存订阅失败' };
-    const savedSub = store.getCalendarSubs().find(s => s.url === clean.url) || clean;
-    const syncRes = await syncCalendarSubscription(savedSub);
-    return { ok: true, subs: store.getCalendarSubs(), sync: syncRes };
-  });
-  windowIpc.handle('workspace:calendar-subs-remove', async (_event, id) => {
-    const subs = await store.removeCalendarSub(String(id || ''));
-    return { ok: true, subs };
-  });
-  windowIpc.handle('workspace:calendar-subs-sync', async (_event, id) => {
-    const subs = store.getCalendarSubs();
-    const targets = id ? subs.filter(s => s.id === id) : subs;
-    const results = [];
-    for (const sub of targets) {
-      results.push(await syncCalendarSubscription(sub));
-    }
-    return { ok: true, subs: store.getCalendarSubs(), results };
-  });
-  const calendarSubTimer = setInterval(() => {
-    const subs = store?.getCalendarSubs() || [];
-    if (!subs.length) return;
-    Promise.all(subs.map(sub => syncCalendarSubscription(sub).catch(() => {}))).catch(() => {});
-  }, calendarSync.SYNC_INTERVAL_MS);
-  if (calendarSubTimer.unref) calendarSubTimer.unref();
-  stopCalendarSubTimer = () => clearInterval(calendarSubTimer);
-  windowIpc.handle('workspace:list', (_event,type) => workspace.list(type));
-  windowIpc.handle('workspace:recent',async(_event,action,id)=>{
-    if(!['clear','open'].includes(action))return {ok:false,error:'无效操作'};
-    const items=workspace.list('markdown');
-    const now=Date.now();
-    for(const item of items){
-      if(action==='clear'){item.meta.recentHidden=true;}
-      else if(item.id===id){item.meta.recentHidden=false;item.meta.openedAt=now;}
-    }
-    await store.save();return {ok:true,openedAt:now};
+  stopCalendarSubTimer = require('./lib/calendar-ipc').registerCalendarIpc({
+    windowIpc,store,workspace,broadcast,dialog,senderWindow,getMainWindow:()=>mainWindow,
+    report:error=>reportDiagnostic('warn','calendar-sync',error)
   });
   windowIpc.handle('text-tools:open',(event,payload)=>openTextTools(payload?.mode,payload?.text,require('./lib/text-tools').OPERATIONS.has(payload?.operation)?payload.operation:'compact',payload?.target,event.sender));
   windowIpc.handle('text-tools:capture', async (event, payload) => {
@@ -6436,7 +6273,12 @@ function registerIpc() {
     });
   }
 
-  require('./lib/library-backup').registerLibraryTools({windowIpc,store,key:keyVault.key,dialog,broadcast,app});
+  captureWorkflow = require('./lib/capture-workflow').createCaptureWorkflow({
+    store, actions, broadcast, report: error=>reportDiagnostic('warn','capture-workflow',error)
+  });
+  undoLastDeletion = require('./lib/library-backup').registerLibraryTools({
+    windowIpc,store,key:keyVault.key,dialog,broadcast,app,clipboardCacheStats,clearClipboardCaches,captureWorkflow,ocr
+  });
   windowIpc.handle('settings:get', () => publicSettings());
   windowIpc.handle('settings:update', async (_event, patch) => {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
@@ -6635,6 +6477,10 @@ function buildTrayMenu() {
     { type: 'separator' },
     { label: '随序主窗口', click: () => showMain('shelf') },
     { label: '素材库', click: () => showMain('library') },
+    { label: '撤销最近删除', click: async () => {
+      const result=await undoLastDeletion();
+      toastToUser(result.ok?'已恢复最近删除的记录':result.error,result.ok?'success':'warn');
+    } },
     { label: '设置', click: () => showMain('settings') },
     {
       label: '开机自动启动',
@@ -7223,6 +7069,7 @@ let storeShutdownComplete = false;
 app.on('will-quit', event => {
   agentRadarService?.dispose();
   clipboardHistory.stop();
+  captureWorkflow?.stop();
   if (store && !storeShutdownComplete) {
     // Window close handlers can enqueue saves after before-quit finished.
     event.preventDefault();

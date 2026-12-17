@@ -902,7 +902,13 @@ label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: no
 #shortcut-check-result .shortcut-matrix > div { display:flex; justify-content:space-between; gap:var(--space-2); flex-wrap:wrap; overflow-wrap:anywhere; }
 #shortcut-check-result .is-error { color:var(--danger); }
 #shortcut-check-result .shortcut-matrix { grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); }
-#library-tools .recipe-buttons { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+#library-tools .setting-disclosure-body, #scene-tools .setting-disclosure-body { gap:var(--space-3); font-size:var(--text-1); }
+#library-tools input[type=password] { min-width:0; width:100%; box-sizing:border-box; }
+#library-tools [data-trash-list] { max-height:260px; overflow:auto; }
+#library-tools [data-trash-list] > div { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2) 0; border-bottom:1px solid var(--line); }
+#library-tools [data-trash-list] span { flex:1; min-width:0; overflow-wrap:anywhere; }
+#scene-tools [aria-pressed=true] { background:var(--control-selected); color:var(--ink); }
+#scene-tools .recipe-buttons, #library-tools .recipe-buttons { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 #library-tools [data-legacy-warning] { color:var(--danger); }
 #library-tools [role=status]:empty { display:none; }
 .about-card { display:flex; flex-wrap:wrap; gap:20px; }.about-card > div:nth-child(2) { flex:1; }

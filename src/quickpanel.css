@@ -1262,6 +1262,14 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   color: var(--ink-muted);
 }
 .guide-section-head b { font-size: var(--text-2); color: var(--ink); font-weight: 600; }
+@media (max-height: 740px) {
+  .guide-presets .guide-preset-tags { display:none; }
+  .guide-presets .guide-preset-card:not([aria-checked=true]) p { display:none; }
+  .guide-presets .guide-preset-card[aria-checked=true] { grid-column:span 2; }
+}
+@media (max-width: 560px) {
+  .guide-presets .guide-preset-card[aria-checked=true] { grid-column:auto; }
+}
 .guide-presets {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

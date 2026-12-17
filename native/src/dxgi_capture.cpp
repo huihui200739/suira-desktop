@@ -445,7 +445,12 @@ struct CaptureContext {
 
     int capture(Output* output, const RECT& rect, uint8_t* out) {
         if (output && !refreshNeeded && captureDxgi(*output, rect, out)) return dxgiBackend;
-        return gdi.capture(rect, out) ? gdiBackend : captureFailed;
+        if (gdi.capture(rect, out)) return gdiBackend;
+        // A display transition can invalidate both duplication and the cached DC.
+        // Retry once with fresh GDI objects, keeping the normal frame path unchanged.
+        refreshNeeded = true;
+        GdiCapture retry;
+        return retry.capture(rect, out) ? gdiBackend : captureFailed;
     }
 };
 

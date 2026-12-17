@@ -421,6 +421,9 @@ async function idleTests() {
     assert.strictEqual(fileCalls, 1);
     assert.strictEqual(fileFallbackCalls, 1);
   });
+  assert.ok(fileService.resultCache.bytes > 0);
+  await fileService.terminate();
+  assert.equal(fileService.resultCache.bytes,0);
   const emptyService = new OcrService({
     paddleOcr: {
       canHandle: () => true,

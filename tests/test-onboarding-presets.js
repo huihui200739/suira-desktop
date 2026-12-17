@@ -27,10 +27,10 @@ async function t(name, fn) {
 (async () => {
   console.log('\n== 60 秒冷启动预设 ==');
 
-  await t('返回 4 套有效身份预设', () => {
+  await t('返回 5 套有效身份预设', () => {
     const list = listOnboardingPresets();
-    assert.equal(list.length, 4);
-    assert.deepEqual(list.map(p => p.id), ['balanced', 'developer', 'designer', 'minimal']);
+    assert.equal(list.length, 5);
+    assert.deepEqual(list.map(p => p.id), ['balanced', 'developer', 'designer', 'minimal', 'study']);
     for (const item of list) {
       assert.ok(item.name && item.summary && Array.isArray(item.highlights) && item.highlights.length >= 2);
     }

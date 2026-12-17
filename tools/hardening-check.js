@@ -250,6 +250,12 @@ async function run() {
     const task = (await main.evaluate(`window.suira.tasks.create('Audit/Task')`)).task;
     assert.ok(task?.id);
     const taskId = JSON.stringify(task.id);
+    assert.equal((await main.evaluate(`window.suira.tasks.remove(${taskId})`)).ok,true);
+    const bin=await main.evaluate("window.suira.settings.maintenance('trash')");
+    const deleted=bin.entries.find(entry=>entry.title==='Audit/Task');
+    assert.equal(deleted.kind,'tasks');
+    assert.equal((await main.evaluate(`window.suira.settings.maintenance('recover',{token:${JSON.stringify(deleted.token)}})`)).ok,true);
+    assert.equal((await main.evaluate("window.suira.settings.maintenance('clear-cache')")).ok,true);
     const copied = path.join(profile, 'clipboard-written.txt');
     const exported = path.join(profile, 'task-export.md');
     assert.equal((await main.evaluate(`window.suira.tasks.copyText(${taskId})`)).ok, false);
@@ -276,6 +282,15 @@ async function run() {
       title.value = 'last debounced title';
       title.dispatchEvent(new Event('input', { bubbles: true }));
     }`);
+    await panel.evaluate('window.suira.quick.showMain("settings:data")');
+    const settings=await page(t=>t.url.includes('index.html?tool=settings'));
+    await until(()=>settings.evaluate('document.readyState==="complete"'));
+    await settings.evaluate('document.querySelector("#scene-tools details").open=true');
+    await until(()=>settings.evaluate('document.querySelectorAll("[data-scene]").length===5 && document.querySelector("[data-lesson]").textContent.includes("1/3")'));
+    for (const mode of ['archive','off']) {
+      await settings.evaluate(`document.querySelector("input[name=capture-flow][value=${mode}]").click();document.querySelector("[data-library-action=workflow]").click()`);
+      await until(()=>settings.evaluate(`window.suira.settings.get().then(s=>s.captureWorkflow==="${mode}" && !document.querySelector("[data-library-action=workflow]").disabled)`));
+    }
     await main.evaluate(`window.WorkspaceUI.flush = () => {
       const deadline = performance.now() + 15000;
       while (performance.now() < deadline) { /* Simulate a blocked renderer thread, not just a pending promise. */ }

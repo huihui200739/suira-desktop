@@ -278,7 +278,13 @@ function testResourceCleanup(capture, api, box, interactive) {
     return { gdi: api.guiResources(processHandle, 0), user: api.guiResources(processHandle, 1), handles: handles[0] };
   };
   const stableSnapshot = () => {
-    const samples = Array.from({ length: 5 }, snapshot);
+    // Graphics driver handles can close on a different thread after Release().
+    // Observe both endpoints over the same time window instead of one scheduler tick.
+    const wait = new Int32Array(new SharedArrayBuffer(4));
+    const samples = Array.from({ length: 5 }, () => {
+      Atomics.wait(wait, 0, 0, 20);
+      return snapshot();
+    });
     return Object.fromEntries(Object.keys(samples[0]).map(key => [key,
       Math.min(...samples.map(sample => sample[key]))]));
   };
