@@ -116,7 +116,7 @@ const MOCK = `
   var scenario = params.get('scenario') || 'four';
   if (scenario === 'offline') return;
   var calls = window.__calls = {
-    startDrag: [], openItem: [], removeItem: [], clear: 0, undo:0,
+    startDrag: [], startDragAll: [], packZip: [], openItem: [], removeItem: [], clear: 0, undo:0,
     setPolicy: [], addPaths: [], pathForFile: [], setExpanded: [], setMode: [], ping: 0
   };
   var seq = 0;
@@ -254,6 +254,8 @@ const MOCK = `
       return Promise.resolve({ ok: true });
     },
     startDrag: function(id){ calls.startDrag.push(id); return Promise.resolve(true); },
+    startDragAll: function(ids){ calls.startDragAll.push(ids); return Promise.resolve(true); },
+    packZip: function(ids){ calls.packZip.push(ids); return Promise.resolve({ok:true}); },
     onState: function(callback){
       if (typeof callback === 'function') stateCallbacks.push(callback);
       return function(){ stateCallbacks = stateCallbacks.filter(function(fn){ return fn !== callback; }); };
@@ -442,6 +444,16 @@ const PROBE = `
       output.openErrorToast = metrics();
       window.__forceOpenError = false;
 
+      var choices=document.querySelectorAll('.file-check');
+      choices[1].click();choices[0].click();
+      output.ordered=choices[1].textContent==='1' && choices[0].textContent==='2' &&
+        document.getElementById('clear').disabled && document.getElementById('drag-all').textContent==='拖出所选';
+      var expected = [choices[1],choices[0]].map(btn=>btn.closest('.file-card').dataset.id);
+      choices[0].closest('.file-card').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true}));
+      document.getElementById('bundle-zip').click();
+      output.batchOrder = ['startDragAll','packZip'].every(key =>
+        JSON.stringify(window.__calls[key][0]) === JSON.stringify(expected));
+      document.getElementById('foot-count').click();
       document.querySelector('.file-remove').click();
       await sleep(100);
       output.afterRemove = metrics();
@@ -737,6 +749,8 @@ async function runChecks(send) {
   check('切换策略调用 setPolicy 并更新标记', actions.afterPolicy.calls.setPolicy.includes('move')
     && actions.afterPolicy.activePolicy === 'policy-move' && actions.afterPolicy.railPolicy === '移动',
     actions.afterPolicy.activePolicy + ' / ' + actions.afterPolicy.railPolicy);
+  check('多选顺序与清空保护', actions.ordered===true);
+  check('拖出和打包只提交按勾选顺序排列的 ID', actions.batchOrder===true);
   check('拖出取消 HTML5 拖拽并调用 startDrag', actions.dragPrevented === true && actions.dragCalls.length === 1,
     JSON.stringify(actions.dragCalls));
   check('startDrag 在 dragstart 内同步发起（不推迟到 await 之后）', actions.dragSyncCalls.length === 1,

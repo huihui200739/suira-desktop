@@ -1995,12 +1995,20 @@ function bindTranslateSettings() {
     if (wrap) wrap.hidden = !lanRunning;
     if (lanRunning) {
       if ($('#lan-qr-img') && data.qrDataUrl) $('#lan-qr-img').src = data.qrDataUrl;
-      if ($('#lan-url-text')) $('#lan-url-text').textContent = data.url || '';
-      if ($('#lan-status-text')) $('#lan-status-text').textContent = `局域网直连运行中（已接收 ${data.receivedCount || 0} 次）`;
+      if ($('#lan-url-text')) $('#lan-url-text').textContent = data.url?.split('?')[0] || '';
+      if ($('#lan-status-text')) $('#lan-status-text').textContent = `已接收 ${data.receivedCount || 0} 次，已共享 ${data.sharedCount || 0} 项`;
     }
   };
   window.suira.lanTransfer?.status?.().then(syncLanUi).catch(() => {});
   window.suira.lanTransfer?.onStatus?.(syncLanUi);
+  $('#lan-manage-btn')?.addEventListener('click', async () => {
+    try {
+      const res = await window.suira.lanTransfer.open();
+      if (!res?.ok) throw new Error(res?.error || '无法打开扫码互传');
+    } catch (error) {
+      showGlobalToast(error.message, 'error');
+    }
+  });
   $('#lan-toggle-btn')?.addEventListener('click', async () => {
     const btn = $('#lan-toggle-btn');
     btn.disabled = true;

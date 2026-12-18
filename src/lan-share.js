@@ -41,14 +41,14 @@
     $('lan-qr').hidden = !running || !state.qrDataUrl;
     $('lan-qr-empty').hidden = running && Boolean(state.qrDataUrl);
     if (running && state.qrDataUrl) $('lan-qr').src = state.qrDataUrl;
-    $('lan-url').textContent = running ? (state.url || '—') : '服务未启动';
+    $('lan-url').textContent = running ? (state.url?.split('?')[0] || '—') : '服务未启动';
     $('lan-copy-url').disabled = !running || !state.url;
 
     const items = Array.isArray(state.sharedItems) ? state.sharedItems : [];
     $('lan-shared-count').textContent = String(items.length);
     const list = $('lan-shared-list');
     if (!items.length) {
-      list.innerHTML = '<div class="lan-shared-empty">暂无共享原图或文件，点上方按钮推送给手机</div>';
+      list.innerHTML = '<div class="lan-shared-empty">扫码后，手机可以查看这里的共享内容</div>';
       return;
     }
     const kindLabel = { image: '原图', file: '文件', text: '文本' };
@@ -56,7 +56,7 @@
       <div class="lan-shared-row">
         <span class="lan-shared-tag">${escapeHtml(kindLabel[item.kind] || '文件')}</span>
         <div class="lan-shared-info">
-          <b>${escapeHtml(item.name)}</b>
+          <b>${escapeHtml(item.kind === 'text' ? item.text?.trim() || item.name : item.name)}</b>
           <small>${escapeHtml(formatSize(item.size))}</small>
         </div>
         <button type="button" class="lan-icon-btn" data-remove-id="${escapeHtml(item.id)}" title="移除共享" aria-label="移除共享">
@@ -103,6 +103,22 @@
       showNotice('复制失败', true);
     }
   });
+  const draft=$('lan-text'),send=$('lan-send');
+  draft.oninput=()=>{send.disabled=!draft.value.trim();};
+  draft.onkeydown=event=>{
+    if(event.ctrlKey&&event.key==='Enter'&&!event.isComposing){event.preventDefault();send.click();}
+  };
+  $('lan-compose').onsubmit=async event=>{
+    event.preventDefault();
+    if(send.disabled||draft.readOnly)return;
+    send.disabled=draft.readOnly=true;
+    try{
+      const res=await api.shareText(draft.value);
+      if(!res?.ok)throw Error(res?.error||'文字共享失败');
+      render(res);draft.value='';showNotice('文字已共享，可在手机上复制');
+    }catch(error){showNotice(error.message,true);}
+    finally{draft.readOnly=false;draft.oninput();draft.focus();}
+  };
   $('lan-share-clip')?.addEventListener('click', async () => {
     const btn = $('lan-share-clip');
     btn.disabled = true;

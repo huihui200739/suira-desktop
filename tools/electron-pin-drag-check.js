@@ -66,6 +66,9 @@ async function run() {
       app.whenReady().then(() => {
         const windowIpc = createWindowBoundary({ ipcMain, BrowserWindow, srcDir: ${JSON.stringify(path.join(root, 'src'))} });
         const panelNative = createPanelNative();
+        // CDP presses are local to the test window. A physical click elsewhere
+        // must not cause this gesture to follow the desktop cursor.
+        if (!${nativeMouse}) panelNative.startNativeDrag = () => null;
         const pins = createPinWindows({ windowIpc, BrowserWindow, screen, nativeImage, app, panelNative,
           findImage: () => null, onClosed: () => {}, prepareFloatingSurface: () => {},
           writeClipboardText: async () => {}, recognizePinImage: async () => ({ text: 'OCR-OK', boxes: [] }) });
@@ -75,6 +78,9 @@ async function run() {
         const png = nativeImage.createFromBitmap(Buffer.alloc(320 * 200 * 4, 255), { width: 320, height: 200 });
         const win = pins.create(png.toDataURL(), { width: 320, height: 200 }, null,
           { bounds: { x: x + 80, y: y + 80, width: 320, height: 200 } });
+        // Local CDP input goes directly to the web view. Keep physical mouse
+        // moves from releasing pointer capture between simulated drag steps.
+        if (!${nativeMouse}) win.setIgnoreMouseEvents(true);
         win.webContents.once('did-finish-load', () => {
           win.focus();
           require('node:fs').writeFileSync(${JSON.stringify(origin)}, JSON.stringify(panelNative.windowRect(win)));
@@ -131,7 +137,15 @@ async function run() {
           }
           last = step;
           if (mouse) await wait(80);
-          else if (checkWhileHeld) await checkWhileHeld(last);
+          else if (checkWhileHeld) {
+            await checkWhileHeld(last);
+            // The next CDP step uses coordinates relative to the moved view.
+            // BrowserWindow.getBounds() can update before Chromium's screen origin.
+            await waitFor(() => pin.evaluate(`(() => {
+              const rect = window.pinApi.bounds();
+              return Math.abs(screenX - rect.x) <= 1 && Math.abs(screenY - rect.y) <= 1;
+            })()`), '钉图渲染窗口坐标未同步');
+          }
         }
         if (mouse && checkWhileHeld) await checkWhileHeld(last);
       } finally {
@@ -169,10 +183,14 @@ async function run() {
       assert.ok(Math.abs(beforeZoomDrag.width - original.width) <= 1 && Math.abs(beforeZoomDrag.height - original.height) <= 1,
         `缩放回归开始前钉图应保持展开尺寸：${JSON.stringify(beforeZoomDrag)}`);
       await gesture(beforeZoomDrag, [{ x: 18, y: 12 }, { x: 70, y: 40 }], async last => {
+        let actual;
         await waitFor(async () => {
           const current = await bounds();
-          return Math.abs((current.x - beforeZoomDrag.x) - last.x) <= 1 && Math.abs((current.y - beforeZoomDrag.y) - last.y) <= 1;
-        }, '缩放前拖动未到位');
+          actual = { x: current.x - beforeZoomDrag.x, y: current.y - beforeZoomDrag.y };
+          return Math.abs(actual.x - last.x) <= 1 && Math.abs(actual.y - last.y) <= 1;
+        }, '缩放前拖动未到位').catch(error => {
+          throw Error(`${error.message}，期望 ${JSON.stringify(last)}，实际 ${JSON.stringify(actual)}`);
+        });
         if (last.x === 70) {
           await pin.evaluate('document.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }))');
           await waitFor(async () => {

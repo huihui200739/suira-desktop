@@ -184,3 +184,24 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
   .island.is-drag-magnet .sheet, .island.is-catching .sheet { transform:none !important; }
 }
 }
+
+.file-check {flex:none;width:16px;height:16px;border:1px solid var(--edge-line);border-radius:6px;margin-right:4px;color:var(--edge-faint);font-size:var(--text-1);cursor:pointer}
+.file-check:hover,.file-check:focus-visible,.file-card.is-picked {border-color:var(--edge-accent);background:color-mix(in srgb,var(--edge-accent) 9%,var(--edge-item))}
+.file-check[aria-pressed=true] {background:var(--edge-accent);color:var(--edge-surface)}
+.sheet .file-card {padding-right:5px}
+.sheet .file-card-actions {pointer-events:none;background:var(--edge-item-hover);border-radius:6px}
+.sheet .file-card:is(:hover,:focus-within) .file-card-actions {pointer-events:auto}
+.sheet .foot-count:hover,.sheet .foot-count:focus-visible {color:var(--edge-accent)}
+.sheet .island-drag-all {color:var(--edge-accent);background:color-mix(in srgb,var(--edge-accent) 10%,transparent)}
+
+.island-head {display:flex;gap:6px;align-items:center;color:var(--edge-ink);font-size:var(--text-1)}
+.island[data-empty=true] .island-head {display:none}
+#island-guide {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--edge-faint)}
+.island-head strong {font-size:var(--text-2);padding-right:4px}
+.island-head strong::before {content:'';display:inline-block;width:4px;height:12px;background:var(--edge-accent);border-radius:3px;margin-right:7px;vertical-align:middle}
+.sheet .shelf.is-sparse:has(.file-card:nth-child(1):last-child) {grid-template-columns:minmax(0,1fr)}
+.sheet .shelf.is-sparse:has(.file-card:nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.sheet .shelf.is-sparse:has(.file-card:nth-child(3):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
+.sheet .shelf.is-sparse:not(:has(.file-card:nth-child(4))) .file-kind {display:block;color:var(--edge-faint);font-size:var(--text-0)}
+.sheet .file-check {border-color:color-mix(in srgb,var(--edge-ink) 35%,transparent)}
+.sheet .file-check[aria-pressed=true] {background:var(--edge-ink);color:var(--edge-surface)}

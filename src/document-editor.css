@@ -750,3 +750,9 @@ button.trace-content:hover{border-color:var(--line-strong)}
 
 .trace-flow>span.trace-branch{max-width:180px;overflow:hidden;text-overflow:ellipsis;background:transparent;font-size:var(--text-1)}
 }
+
+.tool-window[data-tool="markdown"] .main-scroll {scrollbar-gutter:auto}
+.md-excerpt {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-muted);font-size:var(--text-1);line-height:1.55;margin-block:3px}
+.mia-shell .md-list-item .mia-row {padding-block:10px}
+.mia-shell .md-list-item .mia-row[aria-current=true] {box-shadow:inset 3px 0 var(--accent);background:var(--accent-soft)}
+.mia-shell .md-list-item .mia-row[aria-current=true] b {color:var(--accent-deep)}

@@ -201,6 +201,8 @@ function createMockElement(id, initial = {}) {
 async function verifyRecorderRendererInteractions(rendererSource) {
   const modeCalls = [];
   const recorderInstances = [];
+  const constraints = [];
+  const profiles = ['light','normal','gif'].map(profile => createMockElement(profile,{dataset:{profile}}));
   let throwOnNextStop = false;
 
   const elements = new Map([
@@ -220,7 +222,9 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     ['rec-live-controls', createMockElement('rec-live-controls', { hidden: false })],
     ['rec-recording-controls', createMockElement('rec-recording-controls', { hidden: true })],
     ['rec-studio-review', createMockElement('rec-studio-review', { hidden: true })],
-    ['rec-start', createMockElement('rec-start', { disabled: false })],
+    ['rec-delay',createMockElement('rec-delay')],
+    ['rec-profiles',createMockElement('rec-profiles',{querySelectorAll:()=>profiles})],
+    ['rec-start', createMockElement('rec-start', { disabled: false,lastElementChild:{textContent:'开始录屏'} })],
     ['rec-stop', createMockElement('rec-stop', { disabled: true })],
     ['rec-pause', createMockElement('rec-pause', { disabled: false, textContent: '暂停' })],
     ['rec-cancel', createMockElement('rec-cancel', { disabled: false })],
@@ -266,6 +270,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
   class FakeMediaRecorder {
     static isTypeSupported() { return true; }
     constructor(_stream, opts) {
+      this.bitrate = opts.videoBitsPerSecond;
       this.mimeType = opts?.mimeType || 'video/webm';
       this.state = 'inactive';
       this.pauseCalls = 0;
@@ -358,7 +363,8 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     },
     navigator: {
       mediaDevices: {
-        async getUserMedia() {
+        async getUserMedia(options) {
+          constraints.push(options.video.mandatory);
           const track = { readyState: 'live', stop() { this.readyState = 'ended'; }, addEventListener() {} };
           return {
             getTracks: () => [track],
@@ -404,12 +410,28 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     const statusEl = elements.get('rec-status');
 
     // 1) Start video recording and verify #rec-pause click toggles pause & resume
+    const delayBtn=elements.get('rec-delay');
+    const selectProfile = index => elements.get('rec-profiles').onclick({target:{closest:()=>profiles[index]}});
+    selectProfile(0);
+    delayBtn.click();
+    startBtn.click();
+    assert.equal(elements.get('rec-source').disabled,true);
+    assert.equal(formatSel.disabled,true);
+    startBtn.click();
+    assert.equal(constraints.length,0);
+    assert.equal(formatSel.disabled,false);
+    assert.equal(elements.get('rec-source').disabled,false);
+    delayBtn.click();delayBtn.click();
     startBtn.click();
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(shell.dataset.stage, 'recording');
     assert.equal(recControls.hidden, false);
     assert.equal(recorderInstances.length, 1);
     const firstRec = recorderInstances[0];
+    assert.equal(firstRec.bitrate, 1_800_000);
+    assert.equal(constraints[0].maxWidth,1280);
+    assert.equal(constraints[0].maxHeight,720);
+    assert.equal(constraints[0].maxFrameRate,15);
     assert.equal(firstRec.state, 'recording');
 
     pauseBtn.click();
@@ -438,7 +460,8 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     assert.equal(shell.dataset.stage, 'setup', 'stale onstop after cancel must be ignored');
 
     // 3) Restart as GIF and stop immediately with 0 frames: must NOT strand stopping=true or recording stage
-    formatSel.value = 'gif';
+    selectProfile(2);
+    assert.equal(formatSel.value,'gif');
     startBtn.click();
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(shell.dataset.stage, 'recording');
@@ -446,6 +469,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
 
     stopBtn.click();
     assert.equal(shell.dataset.stage, 'setup', 'zero-frame GIF stop must reset stage to setup');
+    assert.equal(constraints[1].maxFrameRate,10);
     assert.equal(liveControls.hidden, false, 'zero-frame GIF stop must restore setup controls');
     assert.equal(recControls.hidden, true, 'zero-frame GIF stop must hide recording pill controls');
     assert.equal(startBtn.disabled, false);
@@ -458,11 +482,14 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     // 4) Blink inactive-before-stop race:
     //    - #rec-pause while inactive must NOT flip UI to paused or call pause()
     //    - #rec-stop while inactive must preserve session & chunks for queued dataavailable+stop -> review
-    formatSel.value = 'webm';
+    selectProfile(1);
+    assert.equal(formatSel.value,'webm');
     startBtn.click();
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(shell.dataset.stage, 'recording', 'recorder must be restartable after zero-frame GIF stop');
     const raceRec = recorderInstances.at(-1);
+    assert.equal(constraints[2].maxFrameRate,30);
+    assert.equal(constraints[2].maxHeight,1080);
     raceRec.ondataavailable?.({ data: { size: 128, tag: 'chunk-1' } });
     raceRec.state = 'inactive';
 

@@ -42,3 +42,13 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(
 .lan-notice { position:fixed; left:16px; right:16px; bottom:14px; margin:0; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--paper-raised); color:var(--ink); font-size:12px; text-align:center; box-shadow:var(--shadow-card); }
 .lan-notice.is-error { border-color:var(--danger); color:var(--danger); }
 }
+
+#lan-compose {display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper-raised)}
+#lan-compose:focus-within {border-color:var(--accent)}
+#lan-text {flex:1;min-width:0;resize:none;outline:none;border:0;font:inherit;font-size:var(--text-1);color:var(--ink);background:transparent;line-height:1.6}
+#lan-send:not(:disabled),.lan-shared-tag {color:var(--accent-deep);background:var(--accent-soft)}
+.lan-section-head {flex-wrap:wrap}
+.lan-qr-card {background:linear-gradient(155deg,var(--paper-raised) 45%,color-mix(in srgb,var(--accent-soft) 45%,var(--paper-raised)))}
+@media(max-height:550px){.lan-qr-frame{width:148px;height:148px}.lan-qr-frame img{width:140px;height:140px}.lan-qr-card{gap:6px;padding:8px}}
+
+.lan-qr-frame [hidden] {display:none}

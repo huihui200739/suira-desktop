@@ -4618,8 +4618,16 @@ function registerIpc() {
     broadcastIsland();
     return islandState();
   });
-  windowIpc.handle('island:pack-zip', async () => {
-    const items = store.getIsland().items || [];
+  function islandBatch(ids) {
+    const items=store.getIsland().items || [];
+    if(ids==null)return items;
+    if(!Array.isArray(ids))return [];
+    const byId=new Map(items.map(item=>[item.id,item]));
+    const rows=[...new Set(ids)].map(id=>byId.get(id));
+    return rows.every(Boolean)?rows:[];
+  }
+  windowIpc.handle('island:pack-zip', async (_event,ids) => {
+    const items = islandBatch(ids);
     if (!items.length) return { ok: false, error: '浮引岛为空' };
     const { packFilesToZip } = require('./lib/island-bundle');
     const outPath = path.join(app.getPath('downloads'), `Suira-Bundle-${Date.now()}.zip`);
@@ -4629,8 +4637,8 @@ function registerIpc() {
     shell.showItemInFolder(outPath);
     return res;
   });
-  windowIpc.handle('island:stitch-images', async () => {
-    const items = (store.getIsland().items || []).filter(i => i.kind === 'image' && /\.png$/i.test(i.path || ''));
+  windowIpc.handle('island:stitch-images', async (_event,ids) => {
+    const items = islandBatch(ids).filter(i => i.kind === 'image' && /\.png$/i.test(i.path || ''));
     if (items.length < 2) return { ok: false, error: '需要至少 2 张 PNG 图片才能拼接长图' };
     const { stitchPngsVertically } = require('./lib/island-bundle');
     const outPath = path.join(app.getPath('downloads'), `Suira-Stitch-${Date.now()}.png`);
@@ -4640,8 +4648,8 @@ function registerIpc() {
     shell.showItemInFolder(outPath);
     return res;
   });
-  windowIpc.handle('island:to-note', async () => {
-    const items = store.getIsland().items || [];
+  windowIpc.handle('island:to-note', async (_event,ids) => {
+    const items = islandBatch(ids);
     if (!items.length) return { ok: false, error: '浮引岛为空' };
     const { summarizeBundleToNote } = require('./lib/island-bundle');
     const text = summarizeBundleToNote(items);
@@ -4760,10 +4768,10 @@ function registerIpc() {
   windowIpc.handle('island:open-item', async (_event, id) => openIslandItem(id));
   windowIpc.handle('island:reveal-item', (_event, id) => revealIslandItem(id));
   windowIpc.handle('island:start-drag', (_event, id) => startIslandDrag(id));
-  windowIpc.handle('island:start-drag-all', () => {
+  windowIpc.handle('island:start-drag-all', (_event,ids) => {
     const win = islandWindow;
     if (!win || win.isDestroyed() || !store) return false;
-    const files = store.getIsland().items.map(it => it.path).filter(p => p && fs.existsSync(p));
+    const files = islandBatch(ids).map(it => it.path).filter(p => p && fs.existsSync(p));
     if (!files.length) return false;
     try {
       let icon = nativeImage.createFromPath(assetPath('suira-icon-runtime.png'));
@@ -5308,50 +5316,11 @@ function registerIpc() {
     broadcast('lan:status', payload);
     return payload;
   };
-  const syncLanSharedPool = (server) => {
-    if (!server) return;
-    try {
-      const clipImg = clipboard.readImage();
-      if (clipImg && !clipImg.isEmpty()) {
-        const png = clipImg.toPNG();
-        if (png.length > 0 && png.length <= 25 * 1024 * 1024) {
-          server.shareImage({ id: 'clip-image', name: '剪贴板图片.png', buffer: png, mime: 'image/png', auto: true });
-        }
-      }
-    } catch {}
-    try {
-      const latestImg = store?.listItems({ limit: 10, kinds: ['image'] })?.[0];
-      if (latestImg?.filePath && fs.existsSync(latestImg.filePath)) {
-        server.shareImage({
-          id: `shot-${latestImg.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`,
-          name: `${latestImg.title || '最近截图'}.png`,
-          filePath: latestImg.filePath,
-          auto: true
-        });
-      }
-    } catch {}
-    try {
-      const islandItems = islandStore?.getState?.()?.items || [];
-      for (const entry of islandItems.slice(0, 8)) {
-        const fp = entry?.storedPath || entry?.sourcePath || entry?.filePath || '';
-        if (fp && fs.existsSync(fp)) {
-          server.shareFile({
-            id: `island-${String(entry.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}`,
-            name: entry.name || path.basename(fp),
-            filePath: fp,
-            auto: true
-          });
-        }
-      }
-    } catch {}
-  };
   const ensureLanServer = () => {
     if (!lanTransfer) {
       const { LanTransferServer } = require('./lib/lan-transfer');
       lanTransfer = new LanTransferServer({
         uploadDir: path.join(app.getPath('downloads'), 'Suira-Transfer'),
-        getPcText: () => readClipboardText(),
-        syncSharedItems: (srv) => syncLanSharedPool(srv),
         onReceiveText: async (text) => {
           await writeClipboardText(text);
           store.addItem({ kind: 'text', text, title: actions.safeTitle(text), source: { type: 'lan', appName: '手机随手传' } });
@@ -5372,11 +5341,10 @@ function registerIpc() {
   };
   const openLanShare = async (options = {}, sender) => {
     try {
-      const blocked = await proTrialBlock('lan-transfer', sender);
+      const blocked = await requireLanStartTrial(sender);
       if (blocked) return blocked;
       const server = ensureLanServer();
       if (!server.server) await server.start();
-      syncLanSharedPool(server);
       const LAN_BATCH_LIMIT = 30;
       let uniqueRequestedIds = [];
       if (Array.isArray(options?.itemIds)) {
@@ -5437,7 +5405,6 @@ function registerIpc() {
     if (lanShareWindow && !lanShareWindow.isDestroyed()) lanShareWindow.destroy();
   };
   windowIpc.handle('lan:status', () => {
-    if (lanTransfer?.server) syncLanSharedPool(lanTransfer);
     return { ok: true, ...(lanTransfer ? lanTransfer.status() : { running: false, url: '', qrDataUrl: '', receivedCount: 0, sharedCount: 0, sharedItems: [] }) };
   });
   const requireLanStartTrial = sender => lanTransfer?.server ? null : proTrialBlock('lan-transfer', sender);
@@ -5447,7 +5414,6 @@ function registerIpc() {
       if (blocked) return blocked;
       const server = ensureLanServer();
       await server.start();
-      syncLanSharedPool(server);
       return broadcastLanStatus();
     } catch (error) { return { ok: false, error: error.message || '启动局域网互传失败' }; }
   });
@@ -5456,6 +5422,17 @@ function registerIpc() {
     return broadcastLanStatus();
   });
   windowIpc.handle('lan:open', (event, options) => openLanShare(options || {}, event.sender));
+  windowIpc.handle('lan:share-text', async (event,text) => {
+    if(typeof text!=='string'||!text.trim()||text.length>100000)return {ok:false,error:'请输入 1 至 100000 字'};
+    try {
+      const blocked=await requireLanStartTrial(event.sender);
+      if(blocked)return blocked;
+      const server=ensureLanServer();
+      if(!server.server)await server.start();
+      server.shareText({text,name:'电脑文字 · '+new Date().toLocaleTimeString()});
+      return broadcastLanStatus();
+    } catch {return {ok:false,error:'发送失败，请检查局域网连接'};}
+  });
   windowIpc.handle('lan:share-clipboard-image', async (event) => {
     try {
       const img = clipboard.readImage();

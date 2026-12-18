@@ -1180,8 +1180,13 @@
       visible
         .map((doc) => {
           const active = doc.id === current;
+          const body=doc.text||'';
+          const hit=query?body.toLowerCase().indexOf(query):-1;
+          const offset=Math.max(0,hit-12);
+          const snippet=body.slice(offset,offset+140).replace(/^#+\s+[^\n]*\n(?!$)/,match=>query?match:'').replace(/\s+/g,' ').trim();
+          const description=snippet?(offset?'…':'')+snippet:doc.meta?.externalPath||'空白文档';
           return `<div class="md-list-item"><button type="button" class="document-row mia-row${active ? ' is-active' : ''}" data-document="${esc(doc.id)}" aria-current="${active}" title="${esc(doc.meta?.externalPath || doc.title)}">` +
-            `<b>${esc(doc.title)}</b><time datetime="${new Date(doc.updatedAt).toISOString()}">${documentDate.format(doc.updatedAt)}</time>` +
+            `<b>${esc(doc.title)}</b><span class="md-excerpt">${esc(description)}</span><time datetime="${new Date(doc.updatedAt).toISOString()}">${documentDate.format(doc.updatedAt)}</time>` +
             `</button><button type="button" class="md-row-delete" data-delete-doc="${esc(doc.id)}" aria-label="${esc((doc.meta?.externalPath ? '移除记录：' : '删除：') + doc.title)}" title="${doc.meta?.externalPath ? '移除记录' : '删除文档'}">` +
             `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/>` +
             `</svg></button></div>`;
@@ -1325,7 +1330,21 @@
   }
   editor.oninput = () => dirty();
   $('md-title').oninput = () => dirty(false);
-  $('md-search').oninput = () => docList();
+  const docSearch=$('md-search');
+  docSearch.title='搜索标题或正文 · Ctrl + Shift + K';
+  docSearch.placeholder='搜索标题或正文';
+  docSearch.oninput=()=>{docList();$('md-list').scrollTop=0;};
+  docSearch.onkeydown=event=>{
+    if(event.isComposing)return;
+    if(event.key==='Escape'&&docSearch.value){
+      event.preventDefault();event.stopPropagation();docSearch.value='';docSearch.oninput();return;
+    }
+    const row=$('md-list').querySelector('[data-document]');
+    if(row&&['ArrowDown','Enter'].includes(event.key)){
+      event.preventDefault();event.stopPropagation();
+      if(event.key==='Enter')row.click();else row.focus();
+    }
+  };
   async function openLocalFolder(refresh = false) {
     await flush();
     const refreshDocId = refresh ? current : '';
@@ -1723,7 +1742,7 @@
       editor.setSelectionRange(heading.offset, heading.offset);
       editor.scrollTop = Math.max(0, positionsInEditor()[index] - 24);
       if (view === 'split') {
-        previewPane.scrollTop = previewHeadingPosition(heading);
+        previewPane.scrollTop = Math.max(0, previewHeadingPosition(heading) - 24);
         ignorePreviewScroll = previewPane.scrollTop;
         ignoreEditorScroll = editor.scrollTop;
       }
@@ -2473,6 +2492,16 @@
   document.addEventListener('keydown', (event) => {
     if (event.isComposing || pptActive) return;
     if (!document.querySelector('#page-markdown.is-active')) return;
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+      if (event.defaultPrevented || $('md-delete-dialog').open) return;
+      event.preventDefault();
+      if (focusedWriting) setWritingFocus(false);
+      if (docSearch.hidden) toggleOutline();
+      if (narrowDocumentLayout()) setNarrowNotesOnly(true);
+      docSearch.focus();
+      docSearch.select();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
       const views = { 1: 'edit', 2: 'split', 3: 'preview', 4: 'write' };
       if (views[event.key]) {

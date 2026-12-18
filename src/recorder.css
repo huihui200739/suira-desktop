@@ -105,3 +105,21 @@ button { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) { .rec-live-dot { animation: none !important; } }
 }
+
+#rec-delay {min-width:58px;font-variant-numeric:tabular-nums}
+#rec-delay[aria-pressed=true],#rec-trim-readout:hover {background:var(--accent-soft);color:var(--accent-deep)}
+#rec-trim-readout {cursor:pointer;border:none;border-radius:6px;background:transparent}
+#rec-start {min-width:104px}
+@media(max-width:540px){.rec-refresh-btn span{display:none}}
+
+.rec-brand-mark {--art-unit:.42px;display:grid;place-items:center}
+.rec-brand-mark .suira-art.suira-art {width:28px;height:28px}
+#rec-status {font-size:var(--text-1);color:var(--ink-muted)}
+#rec-profiles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0}
+#rec-profiles button {text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:var(--text-2);background:var(--tier-float-control)}
+#rec-profiles button[aria-pressed=true] {border-color:var(--accent);background:var(--accent-soft)}
+#rec-profiles small {display:block;margin-top:4px;font-size:var(--text-1);color:var(--ink-muted)}
+.rec-controls:has(.rec-settings[open]) #rec-profiles {display:none}
+.rec-shell[data-stage=setup] {overflow-y:auto}
+.rec-shell .rec-settings-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.rec-shell .rec-switches {grid-column:1/-1;display:flex;flex-wrap:wrap}

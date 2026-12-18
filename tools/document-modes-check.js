@@ -14,9 +14,12 @@ async function until(fn){let last;for(let i=0;i<120;i++){try{const value=await f
  const page=async suffix=>{const c=await until(()=>connect(port,t=>t.url.includes(suffix)));sockets.push(c.ws);await until(()=>c.evaluate('Boolean(window.WorkspaceUI)'));return c;};
  const main=await page('/index.html');await until(()=>main.evaluate('document.querySelectorAll(".task-row").length===2'));
  await main.evaluate('document.querySelector("[data-task-filter=done]").click();true');assert.equal(await main.evaluate('document.querySelector(".task-row b").textContent'),'已完成的整理');
- await main.evaluate('document.querySelector("[data-task-filter=all]").click();const input=document.getElementById("task-search");input.value="研究";input.dispatchEvent(new Event("input"));true');assert.equal(await main.evaluate('document.querySelectorAll(".task-row").length'),1);assert.equal(await main.evaluate('document.querySelector("#task-title").textContent'),'进行中的研究');
+ await main.evaluate('document.querySelector("[data-task-filter=all]").click();const input=document.getElementById("task-search");input.value="研究";input.dispatchEvent(new Event("input"));true');
+ await until(()=>main.evaluate('document.querySelectorAll(".task-row").length===1'));
+ await main.evaluate('document.querySelector(".task-row").click();true');
+ await until(()=>main.evaluate('document.querySelector("#task-title").textContent==="进行中的研究"'));
  await main.evaluate('document.getElementById("task-more-toggle").click();true');assert.equal(await main.evaluate('document.getElementById("task-more").matches(":popover-open")'),true);assert.equal(await main.evaluate('(()=>{const r=document.getElementById("task-more").getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()'),true);await main.evaluate('document.getElementById("task-more").hidePopover();true');
- assert.equal(await main.evaluate('Boolean(document.querySelector("[data-collect-clipboard]"))'),true,'Empty collection provides real actions');
+ assert.equal(await main.evaluate('document.getElementById("shelf-import").checkVisibility() && !document.getElementById("shelf-import").disabled'),true,'Empty collection provides real actions');
  await main.evaluate('window.suira.workspace.open("markdown")');const md=await page('tool=markdown');await until(()=>md.evaluate('document.getElementById("md-title").value==="多模式写作"'));
  assert.equal(await md.evaluate('document.getElementById("md-format-bar").hidden'),true,'The writing toolbar is collapsed by default');
  await md.evaluate('document.getElementById("md-format-toggle").click();true');
@@ -54,6 +57,8 @@ async function until(fn){let last;for(let i=0;i<120;i++){try{const value=await f
  })()`);
  await until(()=>md.evaluate('document.querySelectorAll("#md-outline [data-heading]").length === 2'));
  await md.evaluate('document.getElementById("md-outline-toggle").click();true');
+ await md.evaluate(`document.fonts.ready.then(() => Promise.all(document.getAnimations()
+   .filter(a => a.transitionProperty === 'grid-template-columns').map(a => a.finished.catch(()=>{})))).then(()=>true)`);
  const alignment = `(() => {
    const preview = document.getElementById('md-preview');
    const heading = preview.querySelector('[data-md-heading="1"]');

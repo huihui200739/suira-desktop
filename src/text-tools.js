@@ -7,7 +7,18 @@
   let cleared=null;
   const message=(text,error=false,copied=false)=>{$('tool-status').textContent=text;$('tool-status').dataset.error=String(error);if(!error&&copied)window.SuiraUI?.copyFeedback($('tool-status'));};
   function invalidate(){clearTimeout(autoTimer);++revision;busy=false;currentResult=false;}
+  const quick=$('quick-convert');
+  quick.onclick=event=>{
+    const op=event.target.dataset.op;
+    if(!op)return;
+    const select=$('operation');
+    select.value=op;
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  $('live-convert').onchange=schedule;
   function counts(){
+    quick.hidden=mode!=='convert';
+    for(const button of quick.querySelectorAll('[data-op]'))button.setAttribute('aria-pressed',String(button.dataset.op===$('operation').value));
     $('source-count').textContent=$('tool-source').value.length.toLocaleString()+' 字';$('result-count').textContent=$('tool-result').value.length.toLocaleString()+' 字';
     const unavailable=!currentResult||!$('tool-result').value.trim()||busy;
     $('tool-copy').disabled=$('tool-paste').disabled=unavailable;$('tool-next').hidden=unavailable;$('tool-back').hidden=!history.length;
@@ -24,7 +35,11 @@
       $('tool-result').value=result.text||'';currentResult=true;message(selectionPaste?'结果已就绪 · Enter 替换原选区，Shift+Enter 换行':mode==='translate'?'已翻译':'已整理，原文保持不变');
     }catch(error){if(token===revision)message(error.message,true);}finally{if(token===revision){busy=false;counts();}}
   }
-  function schedule(){clearTimeout(autoTimer);if(mode==='translate'&&providerReady&&!composing&&$('tool-source').value.trim())autoTimer=setTimeout(run,500);}
+  function schedule(){
+    clearTimeout(autoTimer);
+    const source=$('tool-source').value;
+    if(mode==='convert'&&!composing&&$('live-convert').checked&&source.trim()&&source.length<=20000)autoTimer=setTimeout(run,280);
+    if(mode==='translate'&&providerReady&&!composing&&$('tool-source').value.trim())autoTimer=setTimeout(run,500);}
   async function setMode(next,process=true){
     cleared=null;
     invalidate();mode=next==='translate'?'translate':'convert';const token=revision,generation=++modeRevision;
@@ -57,11 +72,11 @@
     if(payload.switchOnly){if(requestedTarget)targetChosen=true;await setMode(payload.mode);return;}
     invalidate();history.length=0;targetChosen=Boolean(requestedTarget);$('tool-source').value=payload.text||'';$('operation').value=payload.operation||'compact';const job=setMode(payload.mode);$('tool-source').focus();await job;
   }
-  $('tool-run').onclick=run;$('operation').onchange=()=>{invalidate();run();};
+  $('tool-run').onclick=run;$('operation').onchange=()=>{invalidate();counts();run();};
   for(const id of ['source-language','target-language'])$(id).onchange=()=>{if(id==='target-language')targetChosen=true;invalidate();run();};
-  $('tool-source').oninput=()=>{cleared=null;invalidate();if(!targetChosen&&mode==='translate')$('target-language').value=SuiraTranslateLanguage.defaultTarget($('tool-source').value,preferredTarget);message(mode==='translate'?(providerReady?'输入结束后自动翻译…':'还没有设置翻译服务'):'');counts();schedule();};
+  $('tool-source').oninput=()=>{if(mode==='convert')$('tool-result').value='';cleared=null;invalidate();if(!targetChosen&&mode==='translate')$('target-language').value=SuiraTranslateLanguage.defaultTarget($('tool-source').value,preferredTarget);message(mode==='translate'?(providerReady?'输入结束后自动翻译…':'还没有设置翻译服务'):'');counts();schedule();};
   $('tool-source').addEventListener('compositionstart',()=>{composing=true;invalidate();counts();});$('tool-source').addEventListener('compositionend',()=>{composing=false;$('tool-source').oninput();});
-  $('tool-result').oninput=()=>{cleared=null;currentResult=true;counts();};
+  $('tool-result').oninput=()=>{invalidate();cleared=null;currentResult=true;counts();};
   const sourceMenu=$('tool-image').closest('details');
   $('tool-clear').onclick=()=>{
     cleared={source:$('tool-source').value,result:$('tool-result').value,currentResult};

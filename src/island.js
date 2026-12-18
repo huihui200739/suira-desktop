@@ -349,6 +349,30 @@
     }
   }
 
+  const picked=new Set();
+  const batch=()=>picked.size?[...picked]:undefined;
+  function paintSelection(){
+    for(const card of document.querySelectorAll('.file-card')){
+      const index=[...picked].indexOf(card.dataset.id);
+      const check=card.querySelector('.file-check');
+      if(!check)continue;
+      check.setAttribute('aria-pressed',String(index>=0));
+      check.textContent=index>=0?String(index+1):'';
+      card.classList.toggle('is-picked',index>=0);
+    }
+    const n=picked.size;
+    if($('#island-head')){
+      $('#island-images').hidden=!state.items.some(item=>item.kind==='image');
+      $('#island-select').textContent=n?'取消选择':'全选';
+      $('#island-guide').textContent=n?'已选 '+n+' 项 · 拖动任一选中项即可一起带走':'勾选文件，按顺序拖出或批量处理';
+      $('#island-paths').title=n?'复制所选路径，每行一个':'复制全部路径，每行一个';
+    }
+    $('#foot-count').textContent=n?'已选 '+n+' · 取消':'暂存 '+state.items.length+' / '+state.maxItems+' 个';
+    if($('#drag-all'))$('#drag-all').textContent=n?'拖出所选':'拖出全部';
+    if($('#drag-all'))$('#drag-all').title=n?'按选择顺序拖出，也可拖动已选卡片':'按住拖出全部文件';
+    $('#clear').disabled=!!n||!state.items.length||!state.api;
+    $('#clear').title=n?'请先取消选择再清空全部':'只清空引用，保留原文件';
+  }
   function cardMarkup(item, index = 0) {
     const kind = KIND_TEXT[item.kind] ? item.kind : 'file';
     const name = item.name || item.path;
@@ -365,6 +389,7 @@
       : `<span class="file-mark">${GLYPHS[kind] || GLYPHS.file}</span>`;
     const title = `${name}（${KIND_TEXT[kind]}）· 拖拽可拖出到其他应用，点击打开`;
     return `<div class="file-card" role="listitem" draggable="true" data-id="${escapeHtml(item.id)}" style="--item-idx:${index}" title="${escapeHtml(title)}">
+      <button type="button" class="file-check" aria-label="选择 ${escapeHtml(name)}" title="按顺序选择，可一起拖出、拼图或打包"></button>
       <button class="file-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="打开 ${escapeHtml(name)}">
         ${mark}<span class="file-meta"><span class="file-name" title="${escapeHtml(name)}">${nameHtml}</span><span class="file-kind">${escapeHtml(KIND_TEXT[kind])}</span></span>
       </button>
@@ -429,6 +454,7 @@
   function renderFoot() {
     const offline = !state.api;
     const count = state.items.length;
+    for(const id of picked)if(!state.items.some(item=>item.id===id))picked.delete(id);
     $('#foot-count').textContent = `暂存 ${count} / ${state.maxItems} 个`;
 
     $$('.policy-btn').forEach((button) => {
@@ -455,6 +481,7 @@
     const clear = $('#clear');
     clear.disabled = offline || count === 0;
     clear.title = count === 0 ? '暂存是空的' : '清空暂存';
+    paintSelection();
     $('#undo').disabled = offline || !state.canUndo || typeof state.api.undo !== 'function';
   }
 
@@ -655,7 +682,7 @@
     try {
       // 同步发起：主进程的 webContents.startDrag 必须在鼠标仍按下时调用，
       // 因此这里不在 Promise/await 之后再发（避免拖放时机被推迟）。
-      request = api.startDrag(id);
+      request = picked.has(id)&&picked.size>1 ? api.startDragAll(batch()) : api.startDrag(id);
     } catch (error) {
       card.classList.remove('is-dragging');
       state.draggingOut = false;
@@ -733,7 +760,30 @@
     });
     root.addEventListener('drop', onDrop);
 
+    $('#foot-count').onclick=()=>{
+      if(picked.size)picked.clear();else state.items.forEach(row=>picked.add(row.id));
+      paintSelection();ping();
+    };
+    $('#island-select')?.addEventListener('click',()=>$('#foot-count').click());
+    $('#island-images')?.addEventListener('click',()=>{
+      picked.clear();
+      for(const item of state.items)if(item.kind==='image')picked.add(item.id);
+      paintSelection();ping();
+    });
+    $('#island-paths')?.addEventListener('click',async()=>{
+      const items=picked.size?[...picked].map(id=>state.items.find(item=>item.id===id)):state.items;
+      try {
+        await navigator.clipboard.writeText(items.map(i=>i.path).join('\r\n'));
+        toast('已复制 '+items.length+' 个路径');
+      }catch{toast('无法写入剪贴板，请重试');}
+    });
     shelf.addEventListener('click', (event) => {
+      const card=closestFrom(event.target,'.file-card');
+      if(card&&(closestFrom(event.target,'.file-check')||event.ctrlKey)){
+        const id=card.dataset.id;
+        if(picked.has(id))picked.delete(id);else picked.add(id);
+        paintSelection();ping();return;
+      }
       const reveal = closestFrom(event.target, '[data-reveal]');
       if (reveal) {
         event.preventDefault();
@@ -781,7 +831,7 @@
       event.preventDefault();
       state.draggingOut = true;
       ping();
-      Promise.resolve(state.api.startDragAll())
+      Promise.resolve(state.api.startDragAll(batch()))
         .then(ok => { if (ok === false) toast('没有可拖出的本地文件'); })
         .catch(() => {})
         .finally(() => { state.draggingOut = false; });
@@ -811,7 +861,7 @@
       if (!api || typeof api[method] !== 'function') { toast('当前环境不支持批量处理'); return; }
       ping();
       try {
-        const res = await api[method]();
+        const res = await api[method](batch());
         if (!res?.ok) throw new Error(res?.error || '处理失败');
         toast(successMsg);
       } catch (error) {

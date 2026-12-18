@@ -527,6 +527,7 @@
                 <div class="lan-qr-meta">
                   <code id="lan-url-text"></code>
                   <p id="lan-status-text" role="status">请使用同一 Wi-Fi 下的手机相机或微信扫码</p>
+                  <button id="lan-manage-btn" class="quiet-btn" type="button">发送和管理共享内容</button>
                 </div>
               </div>
             </section>
@@ -589,7 +590,7 @@
             <section class="setting-card">
               <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><b>翻译与 AI 动作</b></span><details class="setting-help-inline"><summary title="查看隐私与计费说明" aria-label="查看翻译与 AI 隐私与计费说明">?</summary><p class="selection-settings-copy">仅在点击总结、改写、解释或写回复时发送选定文字；支持本地 Ollama / LM Studio 零费用离线接入。DeepL 与微软翻译仅提供翻译。</p></details></div>
               <div class="setting-row">
-                <span><b>翻译引擎</b><small>没有内置免费引擎，需要自己提供密钥</small></span>
+                <span><b>翻译引擎</b><small>可连接本地模型，也可以使用自己的服务商账号</small></span>
                 <select id="setting-translate-provider">
                   <option value="none">未配置</option>
                   <option value="openai">OpenAI 兼容接口</option>
@@ -597,6 +598,17 @@
                   <option value="microsoft">微软翻译</option>
                 </select>
               </div>
+              <details class="setting-disclosure">
+                <summary>首次使用，怎么选择翻译服务？</summary>
+                <div class="setting-disclosure-body">
+                  <b>已安装 Ollama 或 LM Studio</b>
+                  <p>先启动本地服务并加载模型，选择「OpenAI 兼容接口」，点击「探测本地 Ollama」，确认模型后测试连接。</p>
+                  <b>已有云服务账号</b>
+                  <p>选择对应引擎，按服务商说明填写地址、模型和 API 密钥。点击「测试连接」会发送一句测试文字。翻译会把原文发给所选服务，费用由服务商收取。</p>
+                  <b>暂时没有服务</b>
+                  <p>保留「未配置」即可。截图提字和文本转换可以直接在本机使用。</p>
+                </div>
+              </details>
               <div class="setting-row" data-translate-row="openai">
                 <span><b>服务地址</b><small>填完整的 https:// 接口地址（本机可用 http://localhost）</small><small id="setting-translate-base-error" class="field-error" role="alert" hidden></small></span>
                 <input class="text-input" type="text" id="setting-translate-base" placeholder="https://api.openai.com/v1" spellcheck="false" aria-describedby="setting-translate-base-error">
@@ -635,7 +647,7 @@
             <section class="setting-card" data-category="voice" aria-labelledby="voice-settings-title">
               <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="orange" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><b id="voice-settings-title">语音输入与 Voice-to-Action</b></span><details class="setting-help-inline"><summary title="查看语音隐私与计费说明" aria-label="查看语音隐私与计费说明">?</summary><p class="selection-settings-copy">停止后会把这段录音发送到已配置的语音识别服务，可能产生服务商费用；录音仅留存内存，最长 120 秒。支持「把这段翻译成英文」「帮我总结这段」等语音指令：优先读取当前选区文字，无选区时读取剪贴板，发往已配置的翻译或 AI 服务（AI 动作会一并发送指令文本）。</p></details></div>
               <div class="setting-row">
-                <span><b>识别接口</b><small>语音转写与聊天接口分开，请按服务商说明选择</small></span>
+                <span><b>识别接口</b><small>请确认服务商支持音频转写。使用云端接口时，录音会发送给该服务商，可能产生费用。</small></span>
                 <select id="setting-voice-provider"><option value="deepseek">DeepSeek ASR</option><option value="openai">OpenAI 兼容转写</option></select>
               </div>
               <label class="setting-row">

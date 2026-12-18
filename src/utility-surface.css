@@ -526,3 +526,15 @@ select:focus-visible {
   }
 }
 }
+
+#quick-convert:not([hidden]) {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 var(--space-5) var(--space-3)}
+#quick-convert button {border:1px solid var(--line);background:var(--paper-raised);color:var(--ink-soft);
+  font-size:var(--text-1);padding:5px 10px;border-radius:9px}
+#quick-convert button:is(:hover,[aria-pressed=true]) {color:var(--accent-deep);background:var(--accent-soft);border-color:transparent}
+#quick-convert label {margin-left:auto;font-size:var(--text-1);color:var(--ink-muted)}
+#quick-convert input {accent-color:var(--accent);vertical-align:middle}
+#operation-label {flex-direction:row;align-items:center}
+#tool-content .text-tool-split section {border-color:var(--line);border-radius:14px}
+#tool-content .text-tool-split section:focus-within {border-color:var(--accent)}
+
+#tool-content .text-tool-split textarea:focus-visible {outline:none;box-shadow:none}

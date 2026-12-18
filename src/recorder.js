@@ -30,6 +30,7 @@
   let pendingVideoFinalize = null;
   let startedAt = 0;
   let lastFrameAt = 0;
+  let profile='normal',captureFps=30;
   let activeFormat = 'webm';
   let activeMime = 'video/webm';
   let unsubHud = null;
@@ -450,6 +451,10 @@
       return;
     }
     const now = performance.now();
+    if(recordingPaused || (lastFrameAt && now-lastFrameAt<1000/captureFps-1)){
+      rafId=requestAnimationFrame(drawFrame);
+      return;
+    }
     const dtSec = lastFrameAt ? (now - lastFrameAt) / 1000 : 0.016;
     lastFrameAt = now;
     const isWindowSource = activeSourceMeta?.kind === 'window';
@@ -934,7 +939,7 @@
       } else if (!list.length) {
         setStatus('未检测到可用屏幕源，请点击「刷新源」重试');
       } else {
-        setStatus('选择画面源与套壳背景后开始录制，录完自动进入成片裁剪微调页');
+        setStatus('选择画面源，录制结束后可裁剪和美化');
       }
     } catch (error) {
       const detail = error?.message ? `${error.message}，` : '';
@@ -964,6 +969,8 @@
     if (activeSourceMeta.bounds) hud.displayBounds = activeSourceMeta.bounds;
     const mySession = ++sessionId;
     activeFormat = $('rec-format')?.value || 'webm';
+    const light=profile==='light'&&activeFormat!=='gif';
+    captureFps=activeFormat==='gif'?10:light?15:30;
     $('rec-start').disabled = true;
     let myStream = null;
     try {
@@ -973,9 +980,9 @@
           mandatory: {
             chromeMediaSource: 'desktop',
             chromeMediaSourceId: sourceId,
-            maxWidth: 1920,
-            maxHeight: 1080,
-            maxFrameRate: 30
+            maxWidth: light?1280:1920,
+            maxHeight: light?720:1080,
+            maxFrameRate: captureFps
           }
         }
       });
@@ -1074,13 +1081,13 @@
         return;
       }
 
-      canvasStream = stageCanvas.captureStream(30);
+      canvasStream = stageCanvas.captureStream(captureFps);
       activeMime = pickMime(activeFormat);
       chunks = [];
       let recordedBytes = 0;
       const SAFE_RECORD_LIMIT = 92 * 1024 * 1024;
       const initialBgKey = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
-      const currentRecorder = new MediaRecorder(canvasStream, { mimeType: activeMime, videoBitsPerSecond: 4_500_000 });
+      const currentRecorder = new MediaRecorder(canvasStream, { mimeType: activeMime, videoBitsPerSecond: light?1_800_000:4_500_000 });
       recorder = currentRecorder;
       let videoFinalized = false;
       const finalizeVideo = () => {
@@ -1296,7 +1303,75 @@
       window.close();
     }
   });
-  $('rec-start').onclick = startRecording;
+  function showProfile(value){
+    profile=value;
+    for(const btn of $('rec-profiles').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.profile===value));
+  }
+  if($('rec-profiles')){
+    $('rec-profiles').onclick=event=>{
+      const value=event.target.closest('button')?.dataset.profile;
+      if(!value||countdown)return;
+      showProfile(value);
+      const format=$('rec-format');
+      if(value==='gif')format.value='gif';
+      else if(format.value==='gif')format.value='webm';
+      refreshGlassSelect('rec-format');
+      setStatus(value==='light'?'适合静态讲解，降低采集帧率和码率':value==='gif'?'适合短步骤，录完可裁剪':'适合动态演示，最高 1080p');
+    };
+    $('rec-format').addEventListener('change',()=>showProfile($('rec-format').value==='gif'?'gif':profile==='light'?'light':'normal'));
+  }
+  const delayButton=$('rec-delay');
+  let delaySeconds=0,countdown=null;
+  function resetCountdown(canceled = true){
+    if(!countdown)return;
+    clearInterval(countdown);
+    countdown=null;
+    for(const id of ['rec-source','rec-refresh','rec-delay','rec-format'])$(id).disabled=false;
+    refreshGlassSelect('rec-source');
+    refreshGlassSelect('rec-format');
+    $('rec-start').lastElementChild.textContent='开始录屏';
+    if(canceled)setStatus('已取消倒计时');
+  }
+  if(delayButton)delayButton.onclick=()=>{
+    delaySeconds=delaySeconds===0?3:delaySeconds===3?5:0;
+    delayButton.textContent=delaySeconds?delaySeconds+' 秒':'立即';
+    delayButton.setAttribute('aria-pressed',String(Boolean(delaySeconds)));
+  };
+  $('rec-start').onclick = ()=>{
+    if(countdown)return resetCountdown();
+    if(!delaySeconds||!$('rec-source').value)return startRecording();
+    const source=$('rec-source').value;
+    for(const id of ['rec-source','rec-refresh','rec-delay','rec-format'])$(id).disabled=true;
+    refreshGlassSelect('rec-source');
+    refreshGlassSelect('rec-format');
+    let left=delaySeconds;
+    const draw=()=>{$('rec-start').lastElementChild.textContent='取消 · '+left;};
+    draw();setStatus('准备录制，按 Esc 取消');
+    countdown=setInterval(()=>{
+      if(--left>0)return draw();
+      resetCountdown(false);
+      if(source===$('rec-source').value)void startRecording();
+      else setStatus('画面源已变化，请重新确认');
+    },1000);
+  };
+  $('rec-win-close')?.addEventListener('click',resetCountdown,true);
+  $('rec-trim-readout')?.addEventListener('click',()=>{
+    if(!reviewState)return;
+    $('rec-trim-start').value='0';
+    $('rec-trim-end').value=$('rec-trim-end').max;
+    syncTrimUi('start');
+    setStatus('已恢复完整片段');
+  });
+  document.addEventListener?.('keydown',event=>{
+    if(event.repeat||event.isComposing||event.defaultPrevented)return;
+    if(event.key==='Escape'&&countdown){event.preventDefault();resetCountdown();return;}
+    if(event.target?.matches?.('input,select,textarea,[contenteditable=true]'))return;
+    if(event.ctrlKey&&event.key==='Enter'&&!recordingLive&&!reviewState&&!countdown){
+      event.preventDefault();$('rec-start').click();
+    }else if(event.code==='Space'&&!event.target?.closest?.('button')&&(recordingLive||reviewState)){
+      event.preventDefault();$(recordingLive?'rec-pause':'rec-play-toggle').click();
+    }
+  });
   $('rec-stop').onclick = stopRecording;
   $('rec-pause')?.addEventListener('click', toggleRecordingPause);
   $('rec-cancel')?.addEventListener('click', cancelRecording);

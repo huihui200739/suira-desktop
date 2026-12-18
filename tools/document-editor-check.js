@@ -35,13 +35,14 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  const main=await page('/index.html');
  const shot=async(c,name)=>{if(process.argv.includes('--no-shots'))return;const r=await c.send('Page.captureScreenshot',{format:'png'});const out=process.env.SUIRA_REVIEW_SHOTS;fs.writeFileSync(path.join(out||path.join(root,'docs/product'),out?`markdown-${name}.png`:`document-${version}-${name}.png`),Buffer.from(r.data,'base64'));};
  await main.send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ await until(()=>main.evaluate('Boolean(document.querySelector(".glass-scene") && document.querySelector("#task-list .task-row"))'));
  assert.equal(await main.evaluate('Boolean(document.querySelector(".titlebar-center,#show-quick,#title-capture"))'),false,'Shortcut hints are removed');
  assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".glass-scene")).backgroundColor'),'rgb(252, 252, 252)','Workbench has the opaque Mist reading canvas');
- assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".sidebar")).backdropFilter'),'none','Sidebar is stable matte');
- await until(()=>main.evaluate('Boolean(document.querySelector(".shelf-card"))'));
+ assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".win-tabs")).backdropFilter'),'none','Workbench navigation is stable matte');
  await main.evaluate('window.suira.workspace.open("markdown")');const md=await page('tool=markdown');await until(()=>md.evaluate('Boolean(window.WorkspaceUI && document.querySelector("#md-preview h1"))'));
  await md.send('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
  const controller='window.WorkspaceUI.documentEditor';
+ await md.send('Emulation.setFocusEmulationEnabled',{enabled:true});
  assert.equal(await md.evaluate('document.getElementById("md-split").dataset.view'),'edit');
  assert.equal(await md.evaluate('document.getElementById("md-list").hidden'),false,'Documents stay reachable while editing');
  assert.equal(await md.evaluate('document.querySelector("#md-list .is-active b").textContent'),'山间拍摄手记');
@@ -49,6 +50,8 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  assert.equal(await md.evaluate('document.getElementById("md-source-highlight").textContent.slice(0,-1) === document.getElementById("md-editor").value'),true,'Source layer preserves every character');
  const checkLayout = async (width, height, scale) => {
    await md.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:scale,mobile:false});
+   await md.evaluate(`document.fonts.ready.then(() => Promise.all(document.getAnimations()
+     .filter(a => a instanceof CSSTransition).map(a=>a.finished.catch(()=>{})))).then(()=>true)`);
    const geometry = await md.evaluate(`(() => {
      const rect = selector => document.querySelector(selector).getBoundingClientRect();
      const library = rect('.mia-library'), notes = rect('.mia-notes'), main = rect('.mia-main');
@@ -59,10 +62,18 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
    assert.ok(library.width > 0 && Math.abs(library.right-notes.left)<1 && Math.abs(notes.right-paper.left)<1 && Math.abs(title.left-source.left-pad)<1 && title.right <= actions.left && actions.right <= paper.right && scroll <= viewport && collapsed, `Three panes, writing alignment and quiet toolbar at ${width}px / ${scale}×: ${JSON.stringify(geometry)}`);
  };
  await checkLayout(1300,820,1);
- await md.evaluate(`Array.from(document.querySelectorAll('.mia-location')).find(button=>button.textContent==='摄影').click();true`);
+ await md.evaluate(`Array.from(document.querySelectorAll('.mia-location')).find(button=>button.querySelector('span').textContent==='摄影').click();true`);
  assert.deepEqual(await md.evaluate(`Array.from(document.querySelectorAll('#md-list b'), title=>title.textContent).sort()`),['山间路线','日落备忘']);
  await md.evaluate(`document.getElementById('md-search').value='溪流';document.getElementById('md-search').dispatchEvent(new Event('input'));true`);
  assert.equal(await md.evaluate(`document.querySelector('#md-list b').textContent`),'山间路线');
+ assert.match(await md.evaluate(`document.querySelector('#md-list .md-excerpt').textContent`), /溪流/);
+ const markdownShortcut = key => md.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'${key}',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}))`);
+ await markdownShortcut('F');
+ assert.equal(await md.evaluate('document.getElementById("md-focus-toggle").getAttribute("aria-pressed")'),'true');
+ await markdownShortcut('K');
+ assert.equal(await md.evaluate('document.activeElement.id'),'md-search');
+ await md.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));true`);
+ assert.equal(await md.evaluate('document.querySelectorAll("#md-list b").length'),2);
  await md.evaluate(`document.getElementById('md-search').value='';document.querySelector('.mia-location').click();true`);
  assert.equal(await md.evaluate(`document.querySelector('.window-actions').getBoundingClientRect().right > innerWidth - 40`),true);
  await md.evaluate('document.activeElement.blur();true');

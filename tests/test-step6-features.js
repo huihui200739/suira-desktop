@@ -80,6 +80,15 @@ async function t(name, fn) {
         await smallServer.stop();
       }
     });
+    await t('主动分享多行文字，停止后清空本次共享',async()=>{
+      const text='会议安排\n周三 10:30';
+      server.shareText({text,name:'会议'});
+      const res=await fetch('http://127.0.0.1:'+server.port+'/api/shared-items?token='+server.token);
+      const {items}=await res.json();
+      assert.ok(items.some(item=>item.kind==='text'&&item.text===text));
+      await server.stop();
+      assert.deepEqual(server.listSharedItems(),[]);
+    });
   } finally {
     await server.stop();
     fs.rmSync(tmpDir, { recursive: true, force: true });
