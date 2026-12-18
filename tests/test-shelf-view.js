@@ -177,6 +177,15 @@ async function runUiTests() {
       { id: 'task-main', title: '设计评审', progress: 'idle', updatedAt: 1733000005000, snapshot: null, itemIds: mainItems.map(i => i.id), items: mainItems },
       { id: 'task-big', title: '超大任务2000', progress: 'idle', updatedAt: 1733000004000, snapshot: { capturedAt: 1733000003000, suspended: true, summary: '1 文档 · 1 钉图 · 1 链接', markdownDoc: { id: 'md1', title: 'GEMINI.md' }, pins: [{ pinId: 'p1', kind: 'image', alwaysOnTop: true, bounds: { x: 900, y: 120, width: 420, height: 320 } }], urls: ['https://sspai.com/post/1'] }, itemIds: largeItems.map(i => i.id), items: largeItems }
     ];
+    const initialTasks = tasks;
+    window.folderFixture = enabled => {
+      mainItems[1].thumbnail = enabled ? '' : '${thumb}';
+      tasks = enabled ? ['A','G','M','S'].map((id, i)=>({
+        id, createdAt:100 + i, updatedAt:Date.now(), title:['小技巧','临时收集','竞品研究','旅行清单'][i],
+        progress:'idle', items:[mainItems[i]], itemIds:[mainItems[i].id]
+      })) : initialTasks;
+      window.updateTasks();
+    };
     const noop = async () => ({ ok: true });
     const on = () => () => {};
     window.suira = {
@@ -188,7 +197,14 @@ async function runUiTests() {
       update: { status: async () => ({ state: 'idle' }), onChanged: on },
       settings: { get: async () => ({ theme: 'light', themePreset: 'mist', accentSource: 'preset', encryptData: true }), update: async (p) => ({ ok: true, settings: p }), onChanged: on },
       shortcuts: { list: async () => ({ bindings: {}, status: {} }), update: noop, reset: noop, onChanged: on },
-      content: { list: async () => mainItems, get: async (id) => mainItems.find(x => x.id === id) || null, addText: noop, remove: noop, undoRemove: noop, togglePin: noop, setTags: noop, onChanged: on },
+      content: { list: async options => {
+        if(!options?.thumbnailsOnly) return mainItems;
+        if(options.thumbnailIds.includes('i2')){
+          mainItems[1].thumbnail=window.coverExample || '${thumb}';
+          window.updateTasks();
+        }
+        return [];
+      }, get: async (id) => mainItems.find(x => x.id === id) || null, addText: noop, remove: noop, undoRemove: noop, togglePin: noop, setTags: noop, onChanged: on },
       executions: { list: async () => [{ id: 'e1', actionId: 'task.add', status: 'succeeded', startedAt: 1733000002500, inputIds: ['i1'] }], retry: noop, onChanged: on },
       tasks: {
         list: async () => tasks,
@@ -198,7 +214,7 @@ async function runUiTests() {
         copyText: async (payload) => { window.__calls.batchCopy.push(payload); return { ok: true, text: 'ok' }; },
         export: async (payload) => { window.__calls.batchExport.push(payload); return { ok: true, filePath: 'C:/tmp/out.md' }; },
         captureContext: noop, suspendContext: noop, restoreContext: noop,
-        onChanged: on
+        onChanged: cb => { window.updateTasks = cb; }
       },
       actions: { list: async () => [], run: async (id, action) => { window.__calls.copy.push({ id, action }); return { ok: true }; } },
       recipes: { list: async () => [], save: noop, remove: noop, test: noop },
@@ -226,6 +242,39 @@ async function runUiTests() {
     try {
       await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
       await until(() => session.evaluate(`document.querySelectorAll('#task-list .task-jewel[data-id]').length === 2`), 8000, 'initial 2 task jewels');
+
+      await test('Task colours survive filtering, and uncached covers load for visible cards', async () => {
+        if (process.env.SUIRA_REVIEW_SHOTS) {
+          const lake = fs.readFileSync(path.join(ROOT,'pay-portal/public/shots/lake.webp')).toString('base64');
+          await session.evaluate('window.coverExample="data:image/webp;base64,' + lake + '";true');
+        }
+        await session.send('Emulation.setDeviceMetricsOverride',{width:1702,height:1028,deviceScaleFactor:1,mobile:false});
+        await session.evaluate('folderFixture(true)');
+        await until(() => session.evaluate('document.querySelectorAll(".task-card").length === 4 && document.querySelector(".file-sheet img")?.naturalWidth > 0'), 4000, 'four cards and an on-demand image');
+        const colors = () => session.evaluate(`[...document.querySelectorAll('.task-card .file-pocket')].map(el=>getComputedStyle(el).backgroundImage)`);
+        await session.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
+        await wait(180);
+        const palette = await colors();
+        assert.equal(new Set(palette).size, 4);
+        assert.ok(await session.evaluate(`document.querySelector('.task-card').getBoundingClientRect().width > 300
+          && new Set([...document.querySelectorAll('.task-card')].map(el=>el.offsetTop)).size===1`));
+        if (process.env.SUIRA_REVIEW_SHOTS) {
+          fs.mkdirSync(process.env.SUIRA_REVIEW_SHOTS,{recursive:true});
+          fs.writeFileSync(path.join(process.env.SUIRA_REVIEW_SHOTS,'task-cards.png'), Buffer.from((await session.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+        }
+        await session.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
+        await wait(180);
+        assert.equal(new Set(await colors()).size, 4);
+        await session.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
+        await wait(180);
+        await session.evaluate(`document.getElementById('task-search').value='竞品研究';
+          document.getElementById('task-search').dispatchEvent(new Event('input'));true`);
+        assert.deepEqual(await colors(), [palette[2]]);
+        await session.evaluate(`document.getElementById('task-search').value='';
+          document.getElementById('task-search').dispatchEvent(new Event('input'));folderFixture(false)`);
+        await session.send('Emulation.setDeviceMetricsOverride',{width:1360,height:860,deviceScaleFactor:1,mobile:false});
+        await until(() => session.evaluate('document.querySelectorAll(".task-card").length===2'),4000,'restore tasks');
+      });
 
       await test('UI: overview jewel grid, suspended filter, and open task detail with single hero primary button', async () => {
         const overview = await session.evaluate(`(() => {

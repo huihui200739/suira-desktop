@@ -14,11 +14,16 @@
   <main class="ocr-win-shell" id="ocr-win-shell">
     <header class="ocr-win-header">
       <div class="ocr-win-brand">
-        <span class="ocr-win-dot" aria-hidden="true"></span>
+        <span class="ocr-mark"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M8 9h8m-8 4h8m-8 4h4"/></svg><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h12M9 3v2m-3 3c1 4 4 6 8 8M13 5c-1 6-4 10-10 12m10 4 4-11 4 11m-6-4h4"/></svg></span>
         <h1 id="ocr-win-title">提取文字结果</h1>
         <span class="ocr-win-meta" id="ocr-win-meta">0 行 · 0 字</span>
+        <span class="ocr-win-status" id="ocr-win-status" role="status" aria-live="polite"></span>
       </div>
       <div class="ocr-win-controls">
+        <button type="button" class="ocr-icon-btn" id="ocr-pin-toggle" aria-pressed="false" title="窗口置顶" aria-label="窗口置顶">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 3 7 7-4 1-4 5-5-5 5-4 1-4ZM8 16l-5 5"/></svg>
+            </button>
+        <span class="ocr-divider"></span>
         <button type="button" class="ocr-win-ctrl" id="ocr-win-min" title="最小化" aria-label="最小化">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5h9"/></svg>
         </button>
@@ -33,6 +38,10 @@
 
     <div class="ocr-win-body">
       <section class="ocr-win-left" id="ocr-win-left" aria-label="原图对照预览">
+        <div class="preview-head">
+          <strong><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M8 8h1"/></svg>图像预览</strong>
+          <button id="ocr-view-mode" type="button" hidden></button>
+        </div>
         <div class="ocr-win-viewport" id="ocr-win-viewport">
           <div class="ocr-win-canvas-wrap" id="ocr-win-canvas-wrap">
             <img id="ocr-win-img" alt="识别原图" draggable="false">
@@ -40,7 +49,6 @@
           </div>
         </div>
         <div class="ocr-win-zoom-bar" role="group" aria-label="缩放控制">
-          <button id="ocr-view-mode" type="button" hidden></button>
           <button type="button" class="ocr-zoom-btn" id="ocr-zoom-out" title="缩小" aria-label="缩小">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M8.5 11h5M16 16l4 4"/></svg>
           </button>
@@ -57,6 +65,7 @@
 
       <aside class="ocr-win-right" aria-label="文本编辑与操作">
         <div class="ocr-right-head">
+          <strong class="ocr-section-name"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M8 9h8m-8 4h8m-8 4h4"/></svg>识别文字</strong>
           <div class="ocr-right-tabs" id="ocr-right-tabs" hidden>
             <button type="button" class="ocr-tab is-active" data-tab="translated" aria-pressed="true">译文</button>
             <button type="button" class="ocr-tab" data-tab="bilingual" aria-pressed="false">对照</button>
@@ -76,42 +85,39 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.86 3.49a2.1 2.1 0 0 1 2.97 2.97L8.5 17.8 4 19l1.2-4.5L16.86 3.49Z"/></svg>
               <span>完成编辑</span>
             </button>
-            <button type="button" class="ocr-icon-btn" id="ocr-pin-toggle" aria-pressed="false" title="窗口置顶" aria-label="窗口置顶">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 3 7 7-4 1-4 5-5-5 5-4 1-4ZM8 16l-5 5"/></svg>
-            </button>
+
           </div>
         </div>
 
         <div class="ocr-editor-wrap" id="ocr-editor-wrap">
           <div class="ocr-split-pane" id="ocr-source-pane" hidden>
-            <span class="ocr-pane-label">原文（可校对后重新翻译）</span>
-            <textarea id="ocr-win-source-editor" class="ocr-win-editor is-secondary" spellcheck="false" maxlength="200000" placeholder="识别原文"></textarea>
+            <span class="ocr-pane-label">原文</span>
+            <textarea id="ocr-win-source-editor" aria-label="校对原文" class="ocr-win-editor is-secondary" spellcheck="false" maxlength="200000" placeholder="识别原文"></textarea>
           </div>
           <div class="ocr-split-pane is-main" id="ocr-main-pane">
             <span class="ocr-pane-label" id="ocr-main-pane-label" hidden>译文</span>
-            <textarea id="ocr-win-editor" class="ocr-win-editor" spellcheck="false" maxlength="200000" placeholder="未识别到文字"></textarea>
+            <textarea id="ocr-win-editor" aria-label="识别文字" class="ocr-win-editor" spellcheck="false" maxlength="200000" placeholder="未识别到文字"></textarea>
           </div>
         </div>
 
         <div class="ocr-right-tools" id="ocr-tools-ocr">
-          <button type="button" class="ocr-tool-chip" id="ocr-merge-btn" title="智能合并断行并规范中英文空格">合并换行</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-table-btn" title="提取为 Excel 真表格（Shift 复制 Markdown）">提取表格</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-translate-btn" title="切换到截图翻译并原地对照">翻译</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-shelf-btn" title="将当前文本加入任务">加入任务</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-merge-btn" title="智能合并断行并规范中英文空格"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h17M3 10h8M3 19h9m8-9v5h-6m3-3-3 3 3 3"/></svg>合并换行</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-table-btn" title="提取为 Excel 真表格（Shift 复制 Markdown）"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 10h18M9 10v10"/></svg>提取表格</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-translate-btn" title="切换到截图翻译并原地对照"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h12M9 3v2m-3 3c1 4 4 6 8 8M13 5c-1 6-4 10-10 12m10 4 4-11 4 11m-6-4h4"/></svg>翻译</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-shelf-btn" title="将当前文本加入任务"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3zM9 14h6m-3-3v6"/></svg>加入任务</button>
         </div>
 
         <div class="ocr-right-tools" id="ocr-tools-translate" hidden>
-          <button type="button" class="ocr-tool-chip" id="ocr-retranslate-btn" title="按当前原文与目标语言重新翻译">重新翻译</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-copy-source-btn" title="复制识别原文">复制原文</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-copy-image-btn" title="复制带原地译文的图片到剪贴板">复制译图</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-trans-shelf-btn" title="将当前译文加入任务">加入任务</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-retranslate-btn" title="按当前原文与目标语言重新翻译"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v6h-6M4 20v-6h6M4 10a8 8 0 0 1 15-2l1 2M4 14l1 2a8 8 0 0 0 15-2"/></svg>重新翻译</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-copy-source-btn" title="复制识别原文"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v12H9zM5 15H3V3h11v2"/></svg>复制原文</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-copy-image-btn" title="复制带原地译文的图片到剪贴板"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M8 8h1"/></svg>复制译图</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-trans-shelf-btn" title="将当前译文加入任务"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3zM9 14h6m-3-3v6"/></svg>加入任务</button>
         </div>
 
         <footer class="ocr-right-foot">
-          <span class="ocr-win-status" id="ocr-win-status" role="status" aria-live="polite"></span>
-          <button type="button" class="ocr-copy-all-btn" id="ocr-copy-all">
+          <button type="button" class="ocr-copy-all-btn" id="ocr-copy-all" aria-keyshortcuts="Control+Shift+C" title="复制当前文字 (Ctrl+Shift+C)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
-            <span id="ocr-copy-all-label">复制全文</span>
+            <span id="ocr-copy-all-label">复制全文</span><kbd>Ctrl + Shift + C</kbd>
           </button>
         </footer>
       </aside>

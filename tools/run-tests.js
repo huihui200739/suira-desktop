@@ -35,6 +35,7 @@ const CHROME_TESTS = new Set([
   'tools/panel-shot.js',
   'tools/island-check.js',
   'tools/notes-check.js',
+  'tools/text-layout-check.js',
   'tools/clipboardbar-check.js',
   'tools/confirm-check.js',
   'tools/overlay-check.js',

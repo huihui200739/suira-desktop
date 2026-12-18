@@ -279,7 +279,7 @@ async function run() {
   assert.notEqual(handoffSrc, unredactedDataUrl, 'ocr-window must never leak unredacted pixels');
   await saveShot(ocrWin, '03-ocr-split-window');
 
-  const toggle = '#ocr-win-live [data-live-action="toggle-live-overlay"]';
+  const toggle = '#ocr-view-mode';
   await ocrWin.evaluate(`document.querySelector('${toggle}').click();true`);
   assert.ok(await ocrWin.evaluate('document.getElementById("ocr-view-mode").textContent==="原图" && !document.querySelector("#ocr-win-live .live-text-box")'));
   await ocrWin.evaluate('document.getElementById("ocr-view-mode").click();true');
@@ -336,8 +336,8 @@ async function run() {
   fs.writeFileSync(translateModePath, 'fail', 'utf8');
   await mouseClick(ocrWin, '#ocr-translate-btn');
   await until(() => ocrWin.evaluate('document.getElementById("ocr-win-status").dataset.tone === "error"'), 'translate error shown');
-  const fabBusyAfterFail = await ocrWin.evaluate('document.querySelector("#ocr-win-live .live-translate-fab").classList.contains("is-busy")');
-  assert.equal(fabBusyAfterFail, false, 'FAB must not remain busy after failed translate');
+  const toggleBusyAfterFail = await ocrWin.evaluate('document.getElementById("ocr-view-mode").disabled');
+  assert.equal(toggleBusyAfterFail, false, 'Preview toggle must not remain busy after failed translate');
 
   // P1-4 回归：延迟翻译结果不能覆盖新截图 + 4K 大图适配窗口不溢出
   const png4k = new PNG({ width: 3840, height: 2160 });

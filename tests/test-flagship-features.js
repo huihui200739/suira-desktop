@@ -198,6 +198,13 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.equal(unpacked.missingCount, 0);
 
     // Partial marker response: ONLY marker 3 returned -> must map to slot 2, NEVER slot 0!
+    const mixed = LiveText.unpackTranslationLines('⟪§1⟫ 设置 « § ２ » 隐私 《§3》 保存', boxes);
+    assert.deepEqual([...mixed], ['设置', '隐私', '保存']);
+    assert.ok(mixed.aligned);
+    const preserved = [{text:'《§1》 示例'}];
+    const packedExample = LiveText.packTranslationLines(preserved);
+    assert.deepEqual([...LiveText.unpackTranslationLines(packedExample,preserved)], ['《§1》 示例']);
+
     const partial = LiveText.unpackTranslationLines('⟪§3⟫ 仅保存', boxes);
     assert.deepEqual([...partial], ['Settings', 'Privacy [2] & Security', '仅保存']);
     assert.equal(partial.aligned, false);
@@ -236,6 +243,16 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     );
     assert.ok(layout.patchX >= 0 && layout.patchX + layout.patchW <= 300);
     assert.ok(layout.patchY >= 0 && layout.patchY + layout.patchH <= 120);
+  });
+
+  await test('截图译文按单词换行，紧邻行和独立列互不覆盖', () => {
+    const boxes = [0.15,0.35,0.55].map(y=>({x:.1,y,w:.4,h:.14,translated:'Quick notes redesign with filters and search'}));
+    boxes.push({...boxes[0], x:.7, y:.2, w:.25});
+    const result = LiveText.translatedLayouts(boxes, {x:0,y:0,w:600,h:140});
+    assert.ok(result[0].patchY+result[0].patchH <= result[1].patchY);
+    assert.ok(result[1].patchY+result[1].patchH <= result[2].patchY);
+    assert.ok(result[3].patchH >= 19);
+    assert.ok(result[0].lines[0].endsWith('redesign') || boxes[0].translated.startsWith(result[0].lines[0]+' '));
   });
 
   console.log('\n== 5. 钉图像素标尺 & 叠图找茬引擎 ==');

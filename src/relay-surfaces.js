@@ -22,7 +22,10 @@
   }
   if(document.getElementById('tool-result')){
     const host=document.createElement('div');host.id='tool-action-strip';document.querySelector('.text-tool-foot').before(host);
-    mount(host,()=>textItem(document.getElementById('tool-result').value),{onResult:result=>{if(result.output){const area=document.getElementById('tool-result');area.value=result.output.text;area.dispatchEvent(new Event('input'));}}});
+    mount(host,()=>document.getElementById('tool-content').dataset.ready==='true'
+      ? textItem(document.getElementById('tool-result').value) : null,{
+      includeAction:action=>action.id!=='output.copy',
+      onResult:result=>{if(result.output){const area=document.getElementById('tool-result');area.value=result.output.text;area.dispatchEvent(new Event('input'));}}});
   }
   const clipboardHost = document.getElementById('bar-action-strip');
   if (clipboardHost && api.actions) {

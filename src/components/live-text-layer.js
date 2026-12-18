@@ -112,7 +112,9 @@
   function pickMarkerSigil(boxes) {
     const joined = (Array.isArray(boxes) ? boxes : []).map((b) => String(b?.text || '')).join('\n');
     let sigil = '§';
-    while (joined.includes(`⟪${sigil}`)) sigil += '§';
+    for (const [run] of joined.replace(/[\s\u200b]/g, '').matchAll(/§+/g)) {
+      if (run.length >= sigil.length) sigil = run + '§';
+    }
     return sigil;
   }
 
@@ -143,19 +145,17 @@
     }
 
     const sigil = pickMarkerSigil(list);
-    const escapedSigil = sigil.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const buildMarkerRe = (prefix) => new RegExp(`⟪${prefix}\\s*(\\d+)\\s*⟫\\s*([\\s\\S]*?)(?=⟪${prefix}\\s*\\d+\\s*⟫|$)`, 'g');
-
-    let markerRe = buildMarkerRe(escapedSigil);
-    let matches = [...source.matchAll(markerRe)];
-    if (!matches.length) {
-      // Allow legacy ⟪N⟫ ONLY if no input box contains ⟪...⟫ to avoid content collision
-      const joined = list.map((b) => String(b?.text || '')).join('\n');
-      if (!/⟪\s*\d+\s*⟫/.test(joined)) {
-        markerRe = buildMarkerRe('');
-        matches = [...source.matchAll(markerRe)];
-      }
-    }
+    // Translators sometimes change the brackets, insert spaces or return full-width IDs.
+    // Canonicalize only the reserved sigil; never rewrite the translated prose.
+    const gap = '[\\s\\u200b]*';
+    const prefix = Array.from(sigil).join(gap);
+    const variant = new RegExp('(?:⟪|《|«|<<|〈|【|\\[|＜＜)' + gap + prefix + gap +
+      '([0-9０-９]+)' + gap + '(?:⟫|》|»|>>|〉|】|\\]|＞＞)', 'gu');
+    const canonical = source.replace(variant, (_, id) => '⟪' + sigil + id.normalize('NFKC') + '⟫');
+    const legacy = !list.some(b => /⟪\s*\d+\s*⟫/.test(b?.text));
+    const token = '⟪' + (legacy ? '(?:' + sigil + ')?' : sigil) + '\\s*(\\d+)\\s*⟫';
+    const markerRe = new RegExp(token + '([\\s\\S]*?)(?=' + token + '|$)', 'g');
+    const matches = [...canonical.matchAll(markerRe)];
 
     if (matches.length > 0) {
       const mapped = new Array(list.length).fill('');
@@ -221,27 +221,33 @@
       ? (str) => measureFn(str, fontSize)
       : (str) => Array.from(str).reduce((acc, ch) => acc + estimateCharWidth(ch, fontSize), 0);
     if (measure(clean) <= maxWidth) return [clean];
-    const chars = Array.from(clean);
     const lines = [];
     let current = '';
-    for (const ch of chars) {
-      const next = current + ch;
-      if (current && measure(next) > maxWidth) {
-        lines.push(current.trimEnd());
-        current = ch === ' ' ? '' : ch;
-      } else {
-        current = next;
+    // Prefer word breaks in Latin text, but allow long URLs and CJK to wrap.
+    for (const word of clean.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|./gu) || []) {
+      if (measure(current + word) <= maxWidth) {
+        current += word;
+        continue;
+      }
+      if (current.trim()) lines.push(current.trimEnd());
+      current = '';
+      for (const ch of word.trimStart()) {
+        if (current && measure(current + ch) > maxWidth) {
+          lines.push(current);
+          current = '';
+        }
+        current += ch;
       }
     }
-    if (current) lines.push(current);
+    if (current.trim()) lines.push(current.trimEnd());
     return lines.length ? lines : [clean];
   }
 
   /** Auto-fits translated text inside a bounding box (maxWidth × maxHeight) cleanly. */
-  function fitTextLines(text, maxWidth, maxHeight, measureFn) {
-    const w = Math.max(24, Number(maxWidth) || 24);
-    const h = Math.max(14, Number(maxHeight) || 14);
-    const maxFont = clamp(Math.floor(h * 0.74), 10, 32);
+  function fitTextLines(text, maxWidth, maxHeight, measureFn, fontLimit = 32) {
+    const w = Math.max(1, Number(maxWidth) || 1);
+    const h = Math.max(1, Number(maxHeight) || 1);
+    const maxFont = clamp(Math.floor(Math.min(h * 0.74, fontLimit)), 10, 32);
     const minFont = 9;
     let best = { fontSize: minFont, lines: [String(text || '').trim()], lineHeight: Math.round(minFont * 1.24) };
 
@@ -249,7 +255,7 @@
       const lineHeight = Math.max(fontSize + 2, Math.round(fontSize * 1.22));
       const lines = wrapLineForWidth(text, w, fontSize, measureFn);
       best = { fontSize, lines, lineHeight };
-      if (lines.length * lineHeight <= h + 3) {
+      if (lines.length * lineHeight <= h) {
         return best;
       }
     }
@@ -326,44 +332,55 @@
     return Math.max(2, Math.min(8, Math.round(base * 0.004)));
   }
 
-  /**
-   * Computes bounded patch geometry and line breaks shared by BOTH DOM preview and Canvas export.
-   * Uses the exact same Canvas 2D measureText function and proportional padding so DOM preview
-   * and Canvas export produce identical line breaks and bounds.
-   */
-  function computeTranslatedPatchLayout(box, destRect, { padding, measureFn } = {}) {
+  // Compute a shared vertical boundary in each gap between neighbouring lines.
+  // Look only at horizontally overlapping boxes so independent columns stay independent.
+  function translatedLayouts(boxes, rect, options = {}) {
+    const rows = boxes.map((box, index) => ({
+      box, index, top: box.y, bottom: box.y + box.h, center: box.y + box.h / 2,
+      start: 0, end: 1
+    })).sort((a,b) => a.center - b.center);
+    const layouts = [];
+    for (let i = 0; i < rows.length; i++) {
+      const a = rows[i];
+      for (let j = i + 1; j < rows.length; j++) {
+        const b = rows[j];
+        if (b.center - a.center > 2 * Math.max(a.box.h, 26 / rect.h) && b.top >= a.bottom) break;
+        if (a.box.x + a.box.w <= b.box.x || b.box.x + b.box.w <= a.box.x || a.center === b.center) continue;
+        const edge = clamp((a.bottom + b.top) / 2, a.center, b.center);
+        a.end = Math.min(a.end, edge);
+        b.start = Math.max(b.start, edge);
+      }
+      if (a.box.translated) layouts[a.index] = computeTranslatedPatchLayout(a.box, rect, {
+        ...options, top: rect.y + a.start * rect.h, bottom: rect.y + a.end * rect.h
+      });
+    }
+    return layouts;
+  }
+
+  function computeTranslatedPatchLayout(box, destRect, { padding, measureFn,
+    top = destRect.y, bottom = destRect.y + destRect.h } = {}) {
     const pad = Number.isFinite(padding) ? Math.max(0, padding) : computePatchPadding(destRect);
     const measure = typeof measureFn === 'function' ? measureFn : getSharedMeasureFn();
     const text = String(box?.translated || '').trim();
     const bx = destRect.x + box.x * destRect.w;
-    const by = destRect.y + box.y * destRect.h;
-    const bw = Math.max(20, box.w * destRect.w);
-    const bh = Math.max(14, box.h * destRect.h);
-    const patchW = Math.min(destRect.w, Math.max(20, bw + pad * 2));
-    const patchX = clamp(bx - pad, destRect.x, Math.max(destRect.x, destRect.x + destRect.w - patchW));
-    const textWidth = Math.max(14, patchW - 6);
-    const fitted = fitTextLines(text, textWidth, Math.min(destRect.h, bh + pad * 2), measure);
-
-    let lines = fitted.lines.slice();
-    const maxLines = Math.max(1, Math.floor(Math.max(fitted.lineHeight, destRect.h - 4) / fitted.lineHeight));
-    if (lines.length > maxLines) {
-      lines = lines.slice(0, maxLines);
-      const last = lines[lines.length - 1];
-      lines[lines.length - 1] = last.length > 1 ? `${last.slice(0, -1)}…` : '…';
+    const by = destRect.y + (box.y + box.h / 2) * destRect.h;
+    const bh = box.h * destRect.h;
+    const patchW = Math.min(destRect.w, Math.max(1, box.w * destRect.w + pad * 2));
+    const patchX = clamp(bx - pad, destRect.x, destRect.x + destRect.w - patchW);
+    const textWidth = Math.max(1, patchW - 6);
+    const height = Math.min(Math.max(0, bottom - top), Math.max(26, bh * 1.7, bh + pad * 2));
+    const fitted = fitTextLines(text, textWidth, height - 2, measure, bh * .88);
+    const maxLines = Math.max(1, Math.floor((height - 2) / fitted.lineHeight));
+    const lines = fitted.lines.slice(0, maxLines);
+    if (fitted.lines.length > maxLines) {
+      const width = str => measure ? measure(str, fitted.fontSize) : Array.from(str).reduce((v,c) => v + estimateCharWidth(c,fitted.fontSize),0);
+      const chars = Array.from(lines[maxLines-1]);
+      while (chars.length && width(chars.join('') + '…') > textWidth) chars.pop();
+      lines[maxLines-1] = chars.join('').trimEnd() + '…';
     }
-
-    const desiredH = Math.max(bh + pad * 2, lines.length * fitted.lineHeight + 4);
-    const patchH = Math.min(destRect.h, desiredH);
-    const patchY = clamp(by - (patchH - bh) / 2, destRect.y, Math.max(destRect.y, destRect.y + destRect.h - patchH));
-    return {
-      patchX,
-      patchY,
-      patchW,
-      patchH,
-      fontSize: fitted.fontSize,
-      lineHeight: fitted.lineHeight,
-      lines
-    };
+    const patchH = Math.min(height, Math.max(bh + pad * 2, lines.length * fitted.lineHeight + 2));
+    const patchY = clamp(by - patchH / 2, top, bottom - patchH);
+    return { patchX, patchY, patchW, patchH, fontSize:fitted.fontSize, lineHeight:fitted.lineHeight, lines };
   }
 
   /**
@@ -376,11 +393,12 @@
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     const measureFn = getSharedMeasureFn(ctx);
-    for (const box of boxes) {
+    const layouts = translatedLayouts(boxes, destRect, {padding, measureFn});
+    for (const [index, box] of boxes.entries()) {
       const text = String(box.translated || '').trim();
       if (!text) continue;
       const colors = box.colors || sampleBoxColors(null, 0, 0, box);
-      const layout = computeTranslatedPatchLayout(box, destRect, { padding, measureFn });
+      const layout = layouts[index];
 
       drawRoundedPatch(ctx, layout.patchX, layout.patchY, layout.patchW, layout.patchH, Math.min(6, layout.patchH * 0.22));
       ctx.fillStyle = colors.bgCss;
@@ -603,6 +621,7 @@
     }
 
     if (showOverlayContent) {
+      const layouts = isTranslate ? translatedLayouts(list, fitRect) : [];
       for (let i = 0; i < list.length; i += 1) {
         const box = list[i];
         const left = fitRect.x + box.x * fitRect.w;
@@ -614,7 +633,15 @@
         span.dataset.index = String(i);
 
         if (isTranslate && box.translated) {
-          const layout = computeTranslatedPatchLayout(box, fitRect);
+          const layout = layouts[i];
+          span.style.fontFamily = PATCH_FONT_FAMILY;
+          span.style.fontWeight = '500';
+          span.style.boxSizing = 'border-box';
+          span.style.padding = '0 3px';
+          span.style.border = 'none';
+          span.style.display = 'flex';
+          span.style.alignItems = 'center';
+          span.style.overflow = 'hidden';
           span.style.left = `${layout.patchX}px`;
           span.style.top = `${layout.patchY}px`;
           span.style.width = `${layout.patchW}px`;
@@ -628,7 +655,7 @@
             span.style.setProperty('--live-border', box.colors.borderCss);
           }
           span.textContent = layout.lines.join('\n');
-          span.title = `原文：${box.text}`;
+          span.title = `${box.translated}\n原文：${box.text}`;
         } else {
           const fontSize = clamp(Math.round(height * 0.76), 10, 30);
           span.style.left = `${left}px`;
@@ -742,6 +769,7 @@
     unpackTranslationLines,
     fitTextLines,
     computeTranslatedPatchLayout,
+    translatedLayouts,
     enrichBoxesWithColors,
     paintTranslatedOverlayToContext,
     bakeTranslatedImage,

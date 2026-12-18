@@ -430,6 +430,33 @@ function renameTask(task) {
   }, { initial: task.title, confirmLabel: '保存' });
 }
 
+// Assign from the whole collection, oldest first. Filtering, renaming and recent
+// activity must not change a card's colour. Exhaust each palette before reuse.
+function taskFolderTones(tasks) {
+  const palette = ['blue', 'amber', 'jade', 'rose', 'violet', 'cyan'];
+  const tones = new Map();
+  const ordered = [...tasks].sort((a,b) => (a.createdAt || 0) - (b.createdAt || 0)
+    || String(a.id).localeCompare(String(b.id)));
+  ordered.forEach((task, i) => tones.set(task.id, palette[i % palette.length]));
+  return tones;
+}
+
+let folderObserver;
+function observeTaskCovers(list) {
+  folderObserver?.disconnect();
+  if (!window.IntersectionObserver || !window.suira.content?.list) return;
+  folderObserver = new IntersectionObserver((entries, observer) => {
+    const ids = new Set();
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting || !target.isConnected) continue;
+      observer.unobserve(target);
+      ids.add(target.dataset.coverId);
+    }
+    if (ids.size) window.suira.content.list({thumbnailsOnly:true, thumbnailIds:[...ids]}).catch(() => {});
+  }, {rootMargin:'100px'});
+  list.querySelectorAll('[data-cover-id]').forEach(card => folderObserver.observe(card));
+}
+
 function renderTaskList() {
   const list = $('#task-list');
   if (!list) return;
@@ -499,6 +526,7 @@ function renderTaskList() {
     emptyMsg.append(reset);
     fragment.append(emptyMsg);
   }
+  const tones = taskFolderTones(state.tasks);
   for (const task of visible) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -514,11 +542,11 @@ function renderTaskList() {
         <span>${escapeHtml(relativeTime(task.updatedAt))}</span></span>`;
     const card = document.createElement('div');
     card.className = 'task-card';
-    // Keep a folder's colour stable across filters, edits and reordering.
-    let hash = 0;
-    for (const char of String(task.id)) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-    card.dataset.tone = ['blue','jade','violet','amber','cyan','rose'][hash % 6];
-
+    card.dataset.tone = tones.get(task.id);
+    const cover = task.items.find(item => item.kind === 'image' && item.filePath && !item.thumbnail && !item.meta?.workspace);
+    const photo = btn.querySelector('.file-sheet img');
+    if (cover && !photo) card.dataset.coverId = cover.id;
+    if (photo) photo.onerror = () => photo.remove();
     card.setAttribute('role','listitem');
     const rename = document.createElement('button');
     rename.type = 'button';
@@ -547,6 +575,7 @@ function renderTaskList() {
   addTile.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建任务</span>';
   fragment.append(addTile);
   list.replaceChildren(fragment);
+  observeTaskCovers(list);
   syncShelfViewMode(state.shelfViewMode);
 }
 
