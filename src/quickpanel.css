@@ -1450,8 +1450,19 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 
 .panel .tool-item { box-shadow:var(--shadow-card); }
 
+.panel-foot #quick-layout {
+  flex:none; display:inline-flex; align-items:center; gap:6px; min-height:30px;
+  margin-inline-start:auto; padding:0 10px; border-radius:9px; border:1px solid transparent;
+  background:transparent; color:var(--ink-soft); font-size:var(--text-1);
+}
+.panel-foot #quick-layout svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.panel-foot #quick-layout:is(:hover,:focus-visible,[aria-pressed="true"]) { color:var(--ink); border-color:var(--tool-edge); background:var(--floating-key); }
+.panel[data-mode="actions"]:not(.is-key-dragging) #quick-layout + .quick-license-chip { margin-inline-start:0; }
+.panel:not([data-mode="actions"]) #quick-layout,.panel.is-key-dragging #quick-layout { display:none; }
+@media (max-width:760px) { #quick-layout span { display:none } }
+
 /* Compact keeps binding authority in the full key map; only its presentation changes. */
-.panel[data-compact="true"] .keyboard { display:grid;grid-template-columns:repeat(auto-fit,var(--key-size));width:min(100%,calc(var(--key-unit) * 8));gap:var(--space-5) var(--key-gap);justify-content:center; }
+.panel[data-compact="true"] .keyboard { display:flex;flex-direction:row;flex-wrap:wrap;align-content:center;width:min(100%,calc(var(--key-unit) * var(--compact-columns,8)));gap:var(--space-5) var(--key-gap);justify-content:center; }
 .compact-empty { grid-column:1/-1;margin:var(--space-6);color:var(--ink-muted);font-size:var(--text-2); }
 .panel .key .key-name { color:var(--ink); }
 .panel .tool-grid { width:100%;grid-template-columns:repeat(auto-fit,minmax(var(--space-6),var(--tool-size,96px)));justify-content:center;gap:var(--space-3);margin:auto; }

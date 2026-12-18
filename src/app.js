@@ -351,75 +351,54 @@ function taskSummarySubtitle(task) {
 }
 
 function buildJewelInner(task) {
-  const items = task.items || [];
-  const snapshot = task.snapshot || null;
-  const hasScene = Boolean(snapshot?.capturedAt);
-  const suspended = Boolean(snapshot?.suspended);
-  const images = items.filter((it) => it.kind === 'image');
-  const links = items.filter((it) => it.kind === 'link');
-  const texts = items.filter((it) => it.kind === 'text');
-  const firstHost = hostFromUrl(snapshot?.urls?.[0] || links[0]?.text || links[0]?.title || '');
-  const firstImgSrc = images[0] ? (images[0].thumbnail || previewImageSource(images[0])) : '';
-
-  if (hasScene && (suspended || snapshot?.markdownDoc)) {
-    const docTag = snapshot?.markdownDoc ? 'MD' : '现场';
-    const pinHtml = firstImgSrc
-      ? `<div class="in-scene-pin"><img src="${escapeHtml(firstImgSrc)}" alt="" loading="lazy"></div>`
-      : '<div class="in-scene-pin"></div>';
-    const linkHtml = firstHost
-      ? `<span class="in-scene-link"><i></i>${escapeHtml(firstHost)}</span>`
-      : (snapshot?.pins?.length ? `<span class="in-scene-link"><i></i>${snapshot.pins.length} 钉图</span>` : '');
-    return `<div class="in-scene-md"><span class="in-md-tag">${docTag}</span><span class="in-line d"></span><span class="in-line w85"></span><span class="in-line w60"></span></div>${pinHtml}${linkHtml}`;
-  }
-
-  if ((hasScene && !suspended) || (images.length > 0 && links.length > 0)) {
-    const uiInner = firstImgSrc
-      ? `<img src="${escapeHtml(firstImgSrc)}" alt="" loading="lazy"><div class="in-ui-dots"><i></i><i></i><i></i></div>`
-      : '<div class="in-ui-dots"><i></i><i></i><i></i></div><div class="in-ui-blocks"><span></span><span></span></div>';
-    const domain = firstHost || 'web';
-    return `<div class="in-comp-ui">${uiInner}</div><div class="in-comp-web"><span class="in-web-pill">${escapeHtml(domain)}</span><span class="in-line d"></span><span class="in-line w85"></span></div>`;
-  }
-
-  if (images.length >= 2 || (images.length === 1 && texts.length === 0)) {
-    const slots = ['g-left', 'g-right', 'g-center'];
-    const ordered = images.length === 1
-      ? [null, null, images[0]]
-      : images.length === 2
-        ? [images[1], null, images[0]]
-        : [images[1], images[2], images[0]];
-    return slots.map((cls, idx) => {
-      const it = ordered[idx];
-      const src = it ? (it.thumbnail || previewImageSource(it)) : '';
-      return src
-        ? `<div class="in-gal-card ${cls} has-img"><img src="${escapeHtml(src)}" alt="" loading="lazy"></div>`
-        : `<div class="in-gal-card ${cls}"></div>`;
-    }).join('');
-  }
-
-  if (texts.length > 0) {
-    const firstText = texts[0];
-    const hasOcr = items.some((it) => it.source?.type === 'ocr' || (taskItemView(it).ocrChildren || []).length > 0);
-    const snippet = String(taskItemView(firstText).text || firstText.text || firstText.title || '').replace(/\s+/g, ' ').trim().slice(0, 28);
-    return `<div class="in-note-p3"></div><div class="in-note-p2"></div><div class="in-note-p1"><div class="in-ocr-head"><span class="in-ocr-stamp">${hasOcr ? 'OCR' : '文字'}</span></div><div class="in-ocr-quote">${escapeHtml(snippet || firstText.title || '文本摘录')}</div></div>`;
-  }
-
-  const isDone = task.progress === 'done';
-  return `<div class="in-check-card"><div class="in-chk-row"><span class="in-chk-dot"></span><span class="in-line d"></span></div><div class="in-chk-row"><span class="in-chk-dot${isDone ? '' : ' off'}"></span><span class="in-line w85"></span></div><div class="in-chk-row"><span class="in-chk-dot${isDone ? '' : ' off'}"></span><span class="in-line w60"></span></div></div><span class="in-key-float k-alt">Alt</span><span class="in-key-float k-c">C</span>`;
+  const latest = task.items.reduce((best, item) => {
+    const stamp = record => Math.max(record?.updatedAt || 0, record?.createdAt || 0);
+    return stamp(item) >= stamp(best) ? item : best;
+  }, null);
+  const kind = task.snapshot?.capturedAt ? 'scene' : latest?.kind;
+  const icons = {
+    scene: 'M3 4h18v13H3zM12 17v3m-4 0h8M7 8h5v5H7z',
+    image: 'M4 4h16v16H4zM4 16l5-5 4 4 2-2 5 5M15 8h1',
+    link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
+    text: 'M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h4',
+    files: 'M3 5h7l3 3h8v11H3z'
+  };
+  const type = Object.hasOwn(icons, kind) ? kind : 'files';
+  return `<span class="task-symbol" data-kind="${type}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[type]}"/></svg></span>`;
 }
 
-function jewelLipBadge(task) {
-  const snapshot = task.snapshot;
-  if (snapshot?.capturedAt && !snapshot.suspended) return { dot: 'is-live', label: '现场在线' };
-  if (snapshot?.suspended) return { dot: 'is-amber', label: '已挂起' };
-  if (task.progress === 'done') return { dot: 'is-pine', label: '已完成' };
-  const items = task.items || [];
-  const imgs = items.filter((it) => it.kind === 'image').length;
-  const texts = items.filter((it) => it.kind === 'text').length;
-  const links = items.filter((it) => it.kind === 'link').length;
-  if (imgs && !texts && !links) return { dot: '', label: '图集' };
-  if (texts && !imgs) return { dot: '', label: '文字' };
-  if (links && !imgs && !texts) return { dot: '', label: '链接' };
-  return { dot: '', label: items.length ? '进行中' : '新任务' };
+function taskStateLabel(task) {
+  if (task.progress === 'done') return '已完成';
+  if (task.snapshot?.suspended) return '已挂起';
+  return task.snapshot?.capturedAt ? '已保存现场' : '进行中';
+}
+
+async function toggleTaskDone(task, button) {
+  if (!task || button.disabled) return;
+  button.disabled = true;
+  try {
+    const done = task.progress !== 'done';
+    const result = await window.suira.tasks.status({id: task.id, done});
+    if (!result?.ok) throw new Error(result?.error || '更新任务状态失败');
+    const fromOverview = state.shelfViewMode === 'overview';
+    await refreshShelf();
+    if (fromOverview && state.shelfViewMode === 'overview') {
+      const row = $$('#task-list .task-row').find(node => node.dataset.id === task.id);
+      (row?.parentElement.querySelector('.task-card-done') || $('#task-search')).focus({ preventScroll:true });
+      showGlobalToast(done ? '任务已完成' : '任务已恢复', 'success');
+    }
+  } catch (error) {
+    showGlobalToast(error.message || '更新任务状态失败', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function setTaskLayout(layout) {
+  $('#task-list').dataset.layout = layout;
+  $$('[data-task-layout]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.taskLayout === layout));
+  });
 }
 
 function ensureTaskListDelegation(list) {
@@ -454,7 +433,7 @@ function renderTaskList() {
   if ($('#nav-task-count')) $('#nav-task-count').textContent = String(state.tasks.length);
   const doneCount = state.tasks.filter((task) => task.progress === 'done').length;
   const suspendedCount = state.tasks.filter((task) => Boolean(task.snapshot?.suspended) && task.progress !== 'done').length;
-  const activeCount = state.tasks.length - doneCount;
+  const activeCount = state.tasks.length - doneCount - suspendedCount;
   $$('[data-task-filter]').forEach((button) => {
     const key = button.dataset.taskFilter;
     const label = { all: '全部', active: '进行中', suspended: '已挂起', done: '已完成' }[key];
@@ -465,19 +444,28 @@ function renderTaskList() {
     else button.innerHTML = `${label} <span class="filter-count">${count}</span>`;
   });
   const q = state.taskQuery.trim().toLowerCase();
+  const excerpts = new Map();
   const visible = state.tasks.filter((task) => {
     const isDone = task.progress === 'done';
     const isSuspended = Boolean(task.snapshot?.suspended) && !isDone;
     const matchFilter = state.taskFilter === 'all'
       || (state.taskFilter === 'done' && isDone)
       || (state.taskFilter === 'suspended' && isSuspended)
-      || (state.taskFilter === 'active' && !isDone);
+      || (state.taskFilter === 'active' && !isDone && !isSuspended);
     if (!matchFilter) return false;
     if (!q) return true;
     if (String(task.title || '').toLowerCase().includes(q)) return true;
-    return (task.items || []).some((it) => (
-      String(it.title || '').toLowerCase().includes(q) || String(it.text || '').toLowerCase().includes(q)
-    ));
+    for (const item of task.items || []) {
+      for (const value of [item.title, item.text]) {
+        const text = String(value || '');
+        const hit = text.toLowerCase().indexOf(q);
+        if (hit < 0) continue;
+        const start = Math.max(0,hit - 12);
+        excerpts.set(task.id, (start ? '…' : '') + text.slice(start,hit+q.length+36));
+        return true;
+      }
+    }
+    return false;
   });
 
   const fragment = document.createDocumentFragment();
@@ -485,20 +473,34 @@ function renderTaskList() {
     const emptyMsg = document.createElement('div');
     emptyMsg.className = 'jewel-empty-state';
     emptyMsg.textContent = '没有匹配的任务，试试更换筛选或关键词';
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.textContent = '查看全部任务';
+    reset.onclick = () => {
+      state.taskQuery = '';
+      $('#task-search').value = '';
+      $('[data-task-filter="all"]').click();
+      $('#task-search').focus();
+    };
+    emptyMsg.append(reset);
     fragment.append(emptyMsg);
   }
   for (const task of visible) {
-    const badge = jewelLipBadge(task);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `task-jewel task-row${task.id === state.selectedTaskId ? ' is-active' : ''}`;
     btn.dataset.id = task.id;
-    btn.setAttribute('role', 'listitem');
-    btn.innerHTML = `<div class="jewel-shell"><div class="jewel-face"><div class="jewel-inner">${buildJewelInner(task)}</div><div class="jewel-glass-lip"><span class="lip-badge"><i class="lip-dot ${badge.dot}"></i>${escapeHtml(badge.label)}</span><span class="lip-cnt">${task.items.length} 项</span></div></div></div><div class="jewel-label"><b>${escapeHtml(task.title)}</b><span>${escapeHtml(taskSummarySubtitle(task))}</span></div>`;
+    const summary = excerpts.get(task.id) || taskSummarySubtitle(task);
+    const done = task.progress === 'done';
+    const stateLabel = taskStateLabel(task);
+    const preview = !task.items.length && !task.snapshot?.capturedAt ? '打开任务，添加文字、截图或文件' : summary.replace(/^最新：/, '');
+    btn.innerHTML = `${buildJewelInner(task)}
+      <span class="jewel-label"><b>${escapeHtml(task.title)}</b><span>${escapeHtml(preview)}</span></span>
+      <span class="task-meta"><span class="task-status">${stateLabel}</span><span>${task.items.length} 项</span>
+        <span>${escapeHtml(relativeTime(task.updatedAt))}</span></span>`;
     const card = document.createElement('div');
     card.className = 'task-card';
     card.setAttribute('role','listitem');
-    btn.removeAttribute('role');
     const rename = document.createElement('button');
     rename.type = 'button';
     rename.className = 'task-card-rename';
@@ -508,14 +510,22 @@ function renderTaskList() {
     rename.onclick = () => renameTask(task);
     btn.onkeydown = event => { if (event.key === 'F2') { event.preventDefault(); renameTask(task); } };
     btn.querySelector('.jewel-label b').title = task.title;
-    card.append(btn, rename);
+    const check = document.createElement('button');
+    check.type = 'button';
+    check.className = 'task-card-done';
+    check.title = done ? '恢复任务' : '标记完成';
+    check.setAttribute('aria-label', check.title + '「' + task.title + '」');
+    check.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
+    check.onclick = () => toggleTaskDone(task, check);
+    card.dataset.status = done ? 'done' : task.snapshot?.suspended ? 'suspended' : 'active';
+    card.append(btn, rename, check);
     fragment.append(card);
   }
   const addTile = document.createElement('button');
   addTile.type = 'button';
   addTile.className = 'task-jewel jewel-add';
   addTile.setAttribute('aria-label', '新建任务');
-  addTile.innerHTML = '<div class="jewel-shell"><div class="jewel-face"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div></div><div class="jewel-label"><b>新建任务</b><span>收纳文字、截图与现场</span></div>';
+  addTile.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建任务</span>';
   fragment.append(addTile);
   list.replaceChildren(fragment);
   syncShelfViewMode(state.shelfViewMode);
@@ -1236,7 +1246,7 @@ function createLibraryCard(item, derivedCount, sig) {
   } else if (item.kind === 'text') {
     const normTitle = String(displayTitle || '').replace(/\s+/g, ' ').trim();
     const prefixLen = Math.min(18, normTitle.length, normBody.length);
-    isAutoExcerpt = !normTitle || (
+    isAutoExcerpt = !normTitle || /^(文字|纯文字|文本|剪贴板)$/.test(normTitle) || (
       prefixLen > 0 && (
         normBody.startsWith(normTitle.slice(0, prefixLen)) ||
         normTitle.startsWith(normBody.slice(0, prefixLen))
@@ -1248,7 +1258,8 @@ function createLibraryCard(item, derivedCount, sig) {
       titleClass = 'lib-card-meta';
     }
   }
-  const isShortSnippet = item.kind === 'text' && normBody.length > 0 && normBody.length <= 22 && !compactBody.includes('\n');
+  const isShortSnippet = item.kind === 'text' && !compactBody.includes('\n')
+    && /^(?=.{4,18}$)(?=.*[0-9])[A-Za-z0-9]+(?:[ -][A-Za-z0-9]+)*$/.test(normBody);
   const cardClasses = [
     'library-card',
     isShortSnippet ? 'is-short-snippet' : '',
@@ -1334,6 +1345,21 @@ function renderLibrary() {
   if (!items.length) {
     closeLibraryMenu();
     grid.innerHTML = `<div class="library-empty">${collectionView==='duplicates' ? '没有找到完全相同的图片' : collectionView==='favorites' ? '当前没有匹配的收藏' : state.query || state.filter !== 'all' ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。'}</div>`;
+    if (state.query || state.filter !== 'all' || collectionView !== 'recent') {
+      const reset = document.createElement('button');
+      reset.className = 'quiet-btn';
+      reset.type = 'button';
+      reset.textContent = '查看全部素材';
+      reset.onclick = () => {
+        const search = $('#library-search');
+        search.value = '';
+        search.dispatchEvent(new Event('input'));
+        $('#library-filters [data-filter="all"]').click();
+        $('.collection-views [data-view="recent"]').click();
+        search.focus();
+      };
+      grid.querySelector('.library-empty').append(reset);
+    }
     if (focusedCard) $('#library-search').focus({ preventScroll: true });
     return;
   }
@@ -2878,6 +2904,16 @@ function installEvents() {
   $('#settings-close-btn')?.addEventListener('click', () => window.suira.window.close());
   $('#shelf-back')?.addEventListener('click', () => closeTaskDetail());
   $('#shelf-first')?.addEventListener('click', () => $('#shelf-new')?.click());
+  let layout = 'grid';
+  try { if (localStorage.getItem('suira.taskLayout') === 'list') layout = 'list'; } catch {}
+  setTaskLayout(layout);
+  $$('[data-task-layout]').forEach(button => button.addEventListener('click', () => {
+    setTaskLayout(button.dataset.taskLayout);
+    try { localStorage.setItem('suira.taskLayout', button.dataset.taskLayout); } catch {}
+  }));
+  $('#task-search')?.addEventListener('keydown', event => {
+    if (!event.isComposing && event.key === 'Enter') $('#task-list .task-row')?.click();
+  });
   $('#task-search')?.addEventListener('input', (event) => { state.taskQuery = event.target.value; renderTaskList(); });
   $$('[data-task-filter]').forEach((button) => {
     button.onclick = () => {
@@ -2975,13 +3011,7 @@ function installEvents() {
     } catch (error) { showGlobalToast(error.message || '加入失败', 'error'); }
     finally { button.disabled = false; }
   });
-  $('#task-done').addEventListener('click',async()=>{
-    const task=selectedTask(),button=$('#task-done');if(!task||button.disabled)return;
-    button.disabled=true;
-    try{const result=await window.suira.tasks.status({id:task.id,done:task.progress!=='done'});if(!result?.ok)throw new Error(result?.error||'更新任务状态失败');await refreshShelf();}
-    catch(error){showGlobalToast(error.message||'更新任务状态失败','error');}
-    finally{button.disabled=false;}
-  });
+  $('#task-done').addEventListener('click', event => toggleTaskDone(selectedTask(), event.currentTarget));
   $('#task-rename').addEventListener('click', () => renameTask(selectedTask()));
   $('#task-copy').addEventListener('click', async () => {
     const task = selectedTask();
@@ -3263,6 +3293,16 @@ function installEvents() {
 
   document.addEventListener('keydown', (event) => {
     if ($('#license-backdrop')?.hidden === false) return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
+        && $('#modal').hidden && $('#preview').hidden && !document.querySelector('.cmd-overlay-backdrop')) {
+      const field = state.page === 'library' ? $('#library-search') : state.page === 'shelf' && state.shelfViewMode === 'overview' ? $('#task-search') : null;
+      if (field?.checkVisibility()) {
+        event.preventDefault();
+        field.focus();
+        field.select();
+        return;
+      }
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       if (!document.querySelector('.cmd-overlay-backdrop') && $('#modal').hidden && $('#preview').hidden) {
         event.preventDefault();

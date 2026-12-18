@@ -43,7 +43,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   const alpha=png.data[(Math.floor(png.height*.5)*png.width+20)*4+3];assert.ok(alpha>0&&alpha<255,'Panel layer remains translucent over the native backdrop, alpha='+alpha);
   console.log('PASS actual rendered panel alpha '+alpha+'/255; permanent hints hidden; first-use guide dismisses and persists');
   assert.equal(await panel.evaluate('document.getElementById("search").placeholder'),'搜索工具、应用、内容');
-  await panel.evaluate('window.suira.settings.update({panelCompact:true})');
+  await panel.evaluate('document.getElementById("quick-layout").click();true');
   await until(()=>panel.evaluate('document.getElementById("panel").dataset.compact==="true"&&document.querySelectorAll(".key").length>0'));
   const compact=await panel.evaluate('({count:document.querySelectorAll(".key").length,onlyBound:[...document.querySelectorAll(".key")].every(k=>["bound","custom"].includes(k.dataset.state)),authority:window.suira.panel.state().then(s=>s.keys.length)})');
   assert.ok(compact.count<38&&compact.onlyBound);assert.equal((await panel.evaluate('window.suira.panel.state()')).keys.length,38,'Compact presentation keeps the full keyboard binding map');

@@ -7,7 +7,7 @@
 .panel .key { perspective:650px; isolation:isolate; --key-lift:2.8px; }
 .panel .key.is-unbound { --key-lift:1.2px; }
 .liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-card { background:transparent;box-shadow:none; }
-.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-face { inset:0;border:1px solid var(--line);background:color-mix(in srgb,var(--floating-key) 76%,transparent);box-shadow:inset 0 1px 2px var(--cap-shadow);opacity:.78;transition:opacity var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out); }
+.liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-face { inset:0;border:1px solid var(--line);background:color-mix(in srgb,var(--floating-key) 25%,transparent);box-shadow:none;opacity:.64;transition:opacity var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out); }
 .liquid-ui .panel[data-presentation]:is(.is-alt-reveal,.is-key-dragging,.is-external-dragging,.is-binding-open,[data-peek="true"]) .key:is(.is-unbound,.is-unimplemented) .key-face { opacity:.94;border-color:var(--line-strong);background:color-mix(in srgb,var(--floating-key) 88%,transparent); }
 .liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented):is(:hover,:focus-visible) .key-face { opacity:1;border-color:var(--line-strong);background:var(--floating-key); }
 .liquid-ui .panel[data-presentation] .key:is(.is-unbound,.is-unimplemented) .key-contact { opacity:0; }
@@ -128,7 +128,7 @@
 .panel .tool-mark { --art-unit:.72px; width:50px; height:50px; background:transparent !important; box-shadow:none; }
 .panel .brand-symbol,.panel .brand-symbol img { width:36px; height:36px; }
 .panel[data-presentation="window"] { background:var(--cap-panel-window-surface); border-color:var(--cap-panel-window-edge); box-shadow:var(--cap-panel-window-shadow); }
-.panel[data-mode="actions"] .keyboard { gap:calc(var(--space-1) * 5); }
+.panel[data-mode="actions"]:not([data-compact="true"]) .keyboard { gap:calc(var(--space-1) * 5); }
 .panel .key-reflection { position:absolute; inset:calc(var(--space-1) * 0.25); overflow:hidden; border-radius:inherit; z-index:3; pointer-events:none; transform:translateZ(10px); }
 .panel .key-reflection::after { content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(145deg,color-mix(in srgb,var(--key-glint) 12%,transparent),transparent 65%); opacity:0; transition:opacity 80ms var(--ease-out); }
 .panel .is-key-near .key-reflection::after { opacity:1; }
@@ -144,7 +144,7 @@
   .panel[data-presentation="fullscreen"] .key.is-custom .key-badge { color:var(--ink-soft); }
 }
 @media(max-width:640px) {
-  .panel[data-mode="actions"] .keyboard { gap:calc(var(--space-1) * 2.5); }
+  .panel[data-mode="actions"]:not([data-compact="true"]) .keyboard { gap:calc(var(--space-1) * 2.5); }
   .panel .key .key-badge { right:calc(var(--space-1) * 0.25); bottom:0; min-width:10px; height:12px; }
   .panel .key-contact { filter:blur(3px); }
 }

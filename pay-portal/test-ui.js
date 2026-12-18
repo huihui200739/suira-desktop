@@ -1,0 +1,142 @@
+'use strict';
+// The page is served on loopback. All checkout requests are intercepted in
+// this disposable browser context. No payment or clipboard write leaves it.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createAppServer } = require('./server');
+const { openPageSession } = require('../tools/cdp-browser');
+
+async function verify() {
+  const server = createAppServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  let browser;
+  try {
+    browser = await openPageSession({width:1440, height:900, deviceScaleFactor:1, colorScheme:'light'});
+    const { send } = browser;
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    const evaluate = async expression => {
+      const {result, exceptionDetails} = await send('Runtime.evaluate', {expression, returnByValue:true, awaitPromise:true});
+      if (exceptionDetails) throw Error(exceptionDetails.exception.description);
+      return result.value;
+    };
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const until = async expression => {
+      for (let i=0; i<100; i++) {
+        if (await evaluate(expression)) return;
+        await wait(50);
+      }
+      throw Error(expression);
+    };
+    const resize = async (width,height) => {
+      await send('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:width<800});
+      await wait(200);
+      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true, 'overflow at '+width);
+    };
+    async function shot(label) {
+      const out = process.env.SUIRA_REVIEW_SHOTS;
+      if (!out) return;
+      const data = await send('Page.captureScreenshot',{format:'png'});
+      fs.writeFileSync(path.join(out,label+'.png'), Buffer.from(data.data,'base64'));
+    }
+    await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      window.fetch = async url => {
+        if (url === '/api/product') return Response.json({ok:true,enabled:true,verified:true,product:{charging_options:[{price:'9.90'}]}});
+        if (!['/api/consult','/api/purchase'].includes(url)) throw Error('Unexpected request');
+        return Response.json({ok:true, allowed:!!window.paid, purchaseQrText:'suira-qr-preview'});
+      };
+      Object.defineProperty(navigator,'clipboard',{value:{write:async items=>{
+        const image = await createImageBitmap(await items[0].getType('image/png'));
+        window.copied = image.width+' × '+image.height;
+      }}});
+      window.findId = id => document.getElementById(id);
+    `});
+    await send('Page.navigate',{url:origin+'/'});
+    await until('findId("lake")?.naturalWidth && !findId("btn-generate-qr").disabled');
+    for (const [width,height] of [[1440,900],[1280,720],[820,860],[320,680],[390,844]]) {
+      await resize(width,height);
+      assert.ok(await evaluate(`(()=>{
+        const box = id => findId(id).getBoundingClientRect();
+        const actions = document.querySelector('.crop-actions').getBoundingClientRect();
+        return box('selection-measure').top > document.querySelector('.intro small').getBoundingClientRect().bottom
+          && actions.left>0 && actions.right<innerWidth && actions.bottom<box('capture-hint').bottom;
+      })()`),'check selection bounds '+width);
+      if (width===1440 || width===390) await shot(width===1440?'site':'phone');
+    }
+    await evaluate('findId("menu-toggle").click();true');
+    assert.equal(await evaluate('findId("menu-toggle").getAttribute("aria-expanded")'),'true');
+    await evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));true');
+    assert.equal(await evaluate('findId("menu-toggle").getAttribute("aria-expanded")'),'false');
+    const key = (id,key,shift=false) => evaluate(`findId("${id}").dispatchEvent(new KeyboardEvent("keydown",{key:"${key}",shiftKey:${shift}}))`);
+    const initial = await evaluate('findId("selection-measure").textContent');
+    await key('demo','ArrowRight',true);
+    assert.notEqual(await evaluate('findId("selection-measure").textContent'),initial);
+    await evaluate('findId("copy").click();true');
+    await until('window.copied===findId("selection-measure").textContent');
+    await key('demo','Escape');
+    assert.equal(await evaluate('findId("selection-measure").textContent'),initial);
+    await resize(1440,900);
+    const scroll = async id => {
+      await evaluate(`findId("${id}").scrollIntoView({behavior:"instant"});true`);
+      await wait(350);
+    };
+    const position = () => evaluate('findId("capture-selection").getBoundingClientRect().toJSON()');
+    async function drag(x,y,dx,dy) {
+      await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,x,y,clickCount:1});
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:x+dx,y:y+dy});
+      await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',x:x+dx,y:y+dy,clickCount:1});
+    }
+    const before = await position();
+    await drag(before.left+40,before.top+40,75,-20);
+    const moved = await position();
+    assert.equal(moved.left-before.left,75);
+    assert.equal(moved.top-before.top,-20);
+    await drag(moved.right-1,moved.bottom-1,12,-18);
+    const resized = await position();
+    assert.equal(resized.width-moved.width,12);
+    assert.equal(resized.height-moved.height,-18);
+    for (const [corner,dx,dy] of [['nw',-13,-8],['ne',13,-8],['sw',-13,8],['se',13,8]]) {
+      await evaluate('findId("reset").click();true');
+      const rect = await position();
+      await drag(dx<0?rect.left:rect.right,dy<0?rect.top:rect.bottom,-dx,-dy);
+      const next = await position();
+      assert.equal(rect.width-next.width,13,corner);
+      assert.equal(rect.height-next.height,8,corner);
+    }
+    await scroll('features');
+    await shot('features');
+    await key('stage-tab-panel','End');
+    await until('findId("stage-img").src.endsWith("markdown.png") && findId("stage-img").naturalWidth');
+    await evaluate('findId("stage-zoom").click();true');
+    assert.ok(await evaluate('findId("shot-dialog").open && findId("shot-dialog-img").src===findId("stage-img").src'));
+    await evaluate('findId("shot-dialog-close").click();true');
+    await scroll('pricing');
+    await shot('pricing');
+    await resize(390,844);
+    await scroll('checkout');
+    await shot('phone-pro');
+    await evaluate('findId("btn-generate-qr").click();true');
+    await wait(350);
+    await until('location.pathname==="/cashier.html" && findId("qr-loading")?.hidden');
+    assert.ok(await evaluate('!location.search && !sessionStorage.getItem("suira_checkout_key_v1")'));
+    await resize(390,844);
+    await shot('phone-pay');
+    await resize(1440,900);
+    await shot('pay');
+    await evaluate('window.paid=true;findId("btn-check-now").click();true');
+    await until('!findId("paid-view").hidden');
+    await shot('paid');
+    await send('Page.navigate',{url:origin+'/#recover'});
+    await wait(350);
+    await until('findId("recover")?.open');
+    await evaluate('window.paid=true;findId("recover-input").value=localStorage.getItem("suira_license_key_v3");findId("btn-recover").click();true');
+    await until('!findId("cert-panel").hidden');
+    assert.ok(await evaluate('findId("cert-key-display").textContent===localStorage.getItem("suira_license_key_v3")'));
+    console.log('PASS responsive layout, crop, PNG copy, navigation, gallery, simulated payment and recovery');
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+  }
+}
+
+verify().catch(error=>{ console.error(error); process.exitCode=1; });

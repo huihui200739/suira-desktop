@@ -330,7 +330,7 @@ async function run() {
   });
 
   // 8. Tactile physical micro-interactions (scene zipper, inline progress pill, token ink bloom, multi-image gather)
-  await test('物理微动效（序匣扇形探头、工作现场拉链、内嵌进度胶囊、短码墨水涟漪与多图堆叠聚合）均已接线', () => {
+  await test('物理微动效（任务卡片聚焦、工作现场拉链、内嵌进度胶囊、短码墨水涟漪与多图堆叠聚合）均已接线', () => {
     const motionJs = read('src/ui-motion.js');
     const motionCss = read('src/ui-motion.css');
     const indexHtml = read('src/index.html');
@@ -343,7 +343,7 @@ async function run() {
     assert.ok(motionJs.includes('function morphProgressButton(') && motionJs.includes('morphProgressButton,'), 'ui-motion.js 需暴露 morphProgressButton 内嵌进度胶囊控制器');
     assert.ok(motionCss.includes('.is-morph-progress') && motionCss.includes('.is-morph-done'), 'ui-motion.css 需定义内嵌进度胶囊与落定微弹样式');
     assert.ok(indexHtml.includes('id="scene-zipper"') && shelfCss.includes('suira-zip-shut') && shelfCss.includes('suira-zip-open'), '任务详情工作现场需具备物理拉链封口/展开动效');
-    assert.ok(shelfCss.includes('rotateX(12deg)'), '任务序匣悬停需具备磨砂前盖 3D 微倾与高光扫过动效');
+    assert.ok(shelfCss.includes('.task-card:hover') && shelfCss.includes('button:focus-visible') && shelfCss.includes('prefers-reduced-motion'), '任务卡片需具备悬停、键盘聚焦和减少动态效果支持');
     assert.ok(appJs.includes('playSceneZipper(') && appJs.includes('morphProgressButton'), 'app.js 需把现场封存、展开、导出与复制接入物理微动效');
     assert.ok(mistCss.includes('.is-tactile-copied') && mistCss.includes('clip-path: circle(135%'), '素材库短码卡需具备圆形墨水涟漪复制反馈');
     assert.ok(barJs.includes('playGatherCheckedCards(') && barCss.includes('suira-card-gather'), '剪贴板多图发送需具备堆叠聚合与按钮内嵌打包进度动效');
@@ -515,22 +515,15 @@ async function run() {
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'preview.cmd')));
   });
 
-  // 12. Jewel card same-style refinement (lip 36% + 12px text, 2-line subtitle, smart latest-item subtitle)
-  await test('任务琉璃卡同风格微雕：唇边 36% + 12px 可读字号、两行副标题与智能最新摘要均生效', () => {
+  // 12. Overview surfaces real task metadata and keeps the latest meaningful subtitle.
+  await test('任务总览提供直接操作、卡片与列表视图、两行摘要和智能最新内容', () => {
     const vm = require('node:vm');
     const shelfCss = read('src/shelf.css');
     const appJs = read('src/app.js');
-
-    const lipRule = shelfCss.match(/#page-shelf \.jewel-glass-lip\s*\{[^}]*\}/)?.[0] || '';
-    assert.ok(lipRule.includes('height: 36%;'), '唇边高度应从 43% 压低为 36% 减少遮挡');
-    const lipBadgeRule = shelfCss.match(/#page-shelf \.lip-badge\s*\{[^}]*\}/)?.[0] || '';
-    const lipCntRule = shelfCss.match(/#page-shelf \.lip-cnt\s*\{[^}]*\}/)?.[0] || '';
-    const lipDotRule = shelfCss.match(/#page-shelf \.lip-dot\s*\{[^}]*\}/)?.[0] || '';
-    const subRule = shelfCss.match(/#page-shelf \.jewel-label span\s*\{[^}]*\}/)?.[0] || '';
-    assert.ok(lipBadgeRule.includes('font-size: var(--text-1);') && lipCntRule.includes('font-size: var(--text-1);'), '唇边文字应提升至 12px (var(--text-1))');
-    assert.ok(lipDotRule.includes('width: 6.5px;') && lipDotRule.includes('height: 6.5px;'), '唇边状态点应提升至 6.5px');
-    assert.ok(subRule.includes('font-size: var(--text-1);') && subRule.includes('-webkit-line-clamp: 2;'), '副标题应为 12px 并支持两行截断');
-
+    assert.ok(shelfCss.includes('-webkit-line-clamp: 2;'));
+    assert.ok(shelfCss.includes('[data-layout="list"] .task-meta'));
+    assert.ok(appJs.includes('card.append(btn, rename, check)'));
+    assert.ok(appJs.includes('taskStateLabel(task)'));
     const startIdx = appJs.indexOf('function hostFromUrl(');
     const endIdx = appJs.indexOf('function buildJewelInner(');
     assert.ok(startIdx > 0 && endIdx > startIdx);

@@ -6,457 +6,68 @@
   <title>支付宝即刻收 · 随序 SUIRA Pro 收银台</title>
   <link rel="icon" type="image/png" href="/icon.png">
   <style>
-    :root {
-      --bg: #f3f4f6;
-      --surface: #ffffff;
-      --surface-soft: #f8f9fb;
-      --border: #e5e7eb;
-      --border-strong: #d1d5db;
-      --ink: #1f2329;
-      --ink-2: #5c6370;
-      --ink-3: #8c93a0;
-      --alipay: #1677ff;
-      --alipay-hover: #0958d9;
-      --price: #ff6a00;
-      --jade: #0f8a65;
-      --jade-bg: #eefaf5;
-      --jade-border: rgba(15, 138, 101, 0.28);
-      --rose: #cf1322;
-      --rose-bg: #fff1f0;
-      --font-sans: "MiSans", "PingFang SC", "Microsoft YaHei UI", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: var(--font-sans);
-      background: var(--bg);
-      color: var(--ink);
-      font-size: 14px;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-      display: flex;
-      flex-direction: column;
-    }
-    a { color: inherit; text-decoration: none; }
-    button { font: inherit; color: inherit; }
-
-    /* Top utility strip (classic trustworthy Alipay cashier rhythm) */
-    .top-strip {
-      background: #6c727f;
-      color: rgba(255, 255, 255, 0.92);
-      font-size: 12px;
-      height: 30px;
-      display: flex;
-      align-items: center;
-    }
-    .wrap {
-      width: 100%;
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
-    .top-strip-inner {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 18px;
-    }
-    .top-strip a:hover { text-decoration: underline; }
-
-    /* Brand Header */
-    .header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-    .header-inner {
-      height: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .cashier-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .alipay-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 19px;
-      font-weight: 700;
-      color: var(--alipay);
-      letter-spacing: -0.02em;
-    }
-    .alipay-mark {
-      width: 30px;
-      height: 30px;
-      border-radius: 7px;
-      background: var(--alipay);
-      color: #ffffff;
-      display: grid;
-      place-items: center;
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .brand-sep {
-      width: 1px;
-      height: 18px;
-      background: var(--border-strong);
-    }
-    .brand-sub {
-      font-size: 16px;
-      color: var(--ink-2);
-      font-weight: 500;
-    }
-    .back-link {
-      font-size: 13px;
-      color: var(--ink-2);
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      transition: background 0.16s ease, color 0.16s ease;
-    }
-    .back-link:hover { background: var(--surface-soft); color: var(--ink); }
-
-    /* Main Content */
-    .main {
-      flex: 1;
-      padding: 26px 0 48px;
-    }
-
-    /* Order Summary Bar */
-    .order-bar {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 16px;
-      padding: 0 4px 18px;
-    }
-    .order-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .order-tip {
-      font-size: 13px;
-      color: var(--ink-2);
-    }
-    .order-tip strong { color: var(--ink); font-weight: 600; }
-    .order-title-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 14px;
-      font-size: 15px;
-    }
-    .order-title-row b { font-size: 16px; color: var(--ink); }
-    .order-payee { font-size: 13px; color: var(--ink-2); }
-    .order-price-box {
-      text-align: right;
-    }
-    .order-amount {
-      font-size: 28px;
-      font-weight: 700;
-      color: var(--price);
-      font-variant-numeric: tabular-nums;
-      line-height: 1.1;
-    }
-    .order-amount small {
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--ink-2);
-      margin-left: 3px;
-    }
-    .order-pill {
-      display: inline-block;
-      margin-top: 6px;
-      padding: 2px 10px;
-      border-radius: 4px;
-      background: #e5e7eb;
-      color: var(--ink-2);
-      font-size: 12px;
-    }
-
-    /* Cashier Card */
-    .cashier-card {
-      background: var(--surface);
-      border-top: 3px solid #b4b9c4;
-      border-bottom: 3px solid #b4b9c4;
-      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 260px;
-      min-height: 460px;
-    }
-    .cashier-left {
-      padding: 40px 36px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-    .cashier-right {
-      background: #f5f6f8;
-      border-left: 1px solid var(--border);
-      padding: 36px 24px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 18px;
-    }
-
-    .scan-label {
-      font-size: 14px;
-      color: var(--ink-2);
-      margin-bottom: 4px;
-    }
-    .scan-price {
-      font-size: 28px;
-      font-weight: 700;
-      color: var(--price);
-      font-variant-numeric: tabular-nums;
-      margin-bottom: 18px;
-    }
-
-    .qr-box {
-      width: 224px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #ffffff;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-      overflow: hidden;
-      margin-bottom: 18px;
-    }
-    .qr-img-wrap {
-      width: 222px;
-      height: 222px;
-      padding: 12px;
-      display: grid;
-      place-items: center;
-      background: #ffffff;
-      position: relative;
-    }
-    .qr-img-wrap img {
-      width: 198px;
-      height: 198px;
-      display: block;
-    }
-    .qr-loading {
-      position: absolute;
-      inset: 0;
-      background: rgba(255, 255, 255, 0.92);
-      display: grid;
-      place-items: center;
-      font-size: 13px;
-      color: var(--ink-2);
-    }
-    .qr-foot {
-      border-top: 1px solid var(--border);
-      background: #fafbfc;
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      font-size: 12.5px;
-      color: var(--ink-2);
-    }
-    .qr-foot svg {
-      width: 18px;
-      height: 18px;
-      stroke: var(--alipay);
-      fill: none;
-      stroke-width: 1.8;
-      flex: none;
-    }
-
-    .live-poll {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 12.5px;
-      color: var(--ink-3);
-      margin-bottom: 18px;
-    }
-    .pulse {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--alipay);
-      animation: pulse 1.6s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(0.8); }
-    }
-
-    .btn-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 40px;
-      padding: 0 20px;
-      border-radius: 6px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      border: 1px solid transparent;
-      transition: background 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
-    }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn--alipay { background: var(--alipay); color: #ffffff; }
-    .btn--alipay:hover:not(:disabled) { background: var(--alipay-hover); }
-    .btn--secondary { background: #ffffff; color: var(--ink); border-color: var(--border-strong); }
-    .btn--secondary:hover:not(:disabled) { background: #f9fafb; }
-
-    .err-banner {
-      margin-top: 14px;
-      padding: 10px 14px;
-      border-radius: 6px;
-      background: var(--rose-bg);
-      color: var(--rose);
-      font-size: 13px;
-      max-width: 420px;
-    }
-
-    /* Right guide column */
-    .guide-card {
-      text-align: center;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-    }
-    .guide-icon {
-      width: 52px;
-      height: 52px;
-      margin: 0 auto 10px;
-      border-radius: 14px;
-      background: #e6f4ff;
-      color: var(--alipay);
-      display: grid;
-      place-items: center;
-    }
-    .guide-icon svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.8; }
-    .guide-card h3 { margin: 0 0 4px; font-size: 14.5px; color: var(--ink); }
-    .guide-card p { margin: 0; font-size: 12.5px; color: var(--ink-2); }
-
-    .steps {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 10px;
-      font-size: 12.5px;
-      color: var(--ink-2);
-    }
-    .steps li { display: flex; gap: 8px; align-items: flex-start; }
-    .step-num {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: #e6f4ff;
-      color: var(--alipay);
-      font-size: 11px;
-      font-weight: 600;
-      display: grid;
-      place-items: center;
-      flex: none;
-      margin-top: 2px;
-    }
-    .self-pay-tip {
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #ffffff;
-      border: 1px solid var(--border);
-      font-size: 12px;
-      line-height: 1.6;
-      color: var(--ink-3);
-    }
-
-    /* Paid Certificate State */
-    .paid-stage {
-      width: 100%;
-      max-width: 480px;
-      padding: 28px;
-      border-radius: 14px;
-      background: var(--jade-bg);
-      border: 1px solid var(--jade-border);
-      text-align: center;
-    }
-    .paid-badge {
-      width: 48px;
-      height: 48px;
-      margin: 0 auto 12px;
-      border-radius: 50%;
-      background: var(--jade);
-      color: #ffffff;
-      font-size: 24px;
-      display: grid;
-      place-items: center;
-    }
-    .paid-stage h2 { margin: 0 0 6px; font-size: 20px; color: var(--jade); }
-    .paid-stage p { margin: 0 0 16px; font-size: 13.5px; color: var(--ink-2); }
-    .paid-key {
-      padding: 14px 16px;
-      border-radius: 8px;
-      background: #ffffff;
-      border: 1px solid var(--jade-border);
-      font-family: var(--font-mono);
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      color: var(--ink);
-      user-select: all;
-      margin-bottom: 18px;
-    }
-
-    .footer {
-      text-align: center;
-      padding: 20px;
-      font-size: 12px;
-      color: var(--ink-3);
-    }
-
-    [hidden] { display: none !important; }
-
-    @media (max-width: 780px) {
-      .cashier-card { grid-template-columns: 1fr; }
-      .cashier-right { border-left: 0; border-top: 1px solid var(--border); }
-      .order-price-box { text-align: left; }
+    * { box-sizing:border-box }
+    :root { --ink-2:#556477; --blue:#155feb; --edge:#dfe5ee }
+    body { margin:0; font:15px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:#f3f6fa; color:#122135 }
+    .wrap { width:min(950px,92%); margin:auto }
+    a { text-decoration:none; color:var(--blue) }
+    .header-inner,.cashier-brand,.order-bar,.qr-foot,.btn-row,.steps li { display:flex; align-items:center; gap:12px }
+    .header-inner,.order-bar { justify-content:space-between; padding:24px 0 }
+    .cashier-brand { font-size:20px; font-weight:700 }
+    .order-bar { border-top:1px solid var(--edge) }
+    .order-title-row b { display:block; font-size:19px }
+    .order-tip,.order-payee,.order-pill,.live-poll,.footer { color:var(--ink-2); font-size:13px }
+    .order-price-box { text-align:right }
+    .order-amount { font-size:28px; font-weight:700; line-height:1.4 }
+    .order-amount small { font-size:14px; margin-left:6px }
+    .cashier-card { display:grid; grid-template-columns:55% 45%; border:1px solid var(--edge); background:white; border-radius:24px; overflow:hidden; box-shadow:0 16px 56px #142a4a0a }
+    .cashier-left,.cashier-right { padding:clamp(22px,3vw,42px); min-width:0 }
+    .cashier-left { text-align:center }
+    .cashier-right { background:linear-gradient(145deg,#f1f6ff,#faf8f5); display:flex; flex-direction:column; justify-content:center }
+    .scan-price { font-size:36px; font-weight:700; line-height:1.4 }
+    .qr-img-wrap { position:relative; width:min(224px,100%); margin:14px auto; aspect-ratio:1; padding:10px; border:1px solid var(--edge); border-radius:14px }
+    #qr-img { display:block; width:100%; height:100% }
+    .qr-loading { position:absolute; inset:1px; padding:36% 10px 0; background:white; border-radius:14px; color:var(--ink-2) }
+    .qr-foot,.btn-row { justify-content:center }
+    svg { width:26px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--blue) }
+    .live-poll { margin:10px auto 18px }
+    .btn-row { flex-wrap:wrap; gap:9px }
+    .btn { padding:11px 15px; border:1px solid var(--edge); border-radius:12px; cursor:pointer; background:white; color:inherit; font:inherit; font-weight:600; flex:auto }
+    .btn:hover { border-color:var(--blue); color:var(--blue) }
+    .btn--alipay { color:white; background:var(--blue); border-color:transparent }
+    .btn--alipay:hover { color:white; background:#004cd2 }
+    .btn:disabled { opacity:.6 }
+    #btn-launch { flex-basis:100% }
+    #btn-mobile-open { display:block; background:var(--blue); color:white }
+    h2,h3,p { margin:0 0 8px }
+    h3 { font-size:23px }
+    .steps { padding:0; list-style:none; margin:0 }
+    .steps li { align-items:flex-start; margin:18px 0 }
+    .step-num { flex:none; text-align:center; border-radius:50%; color:var(--blue); background:white; width:26px; font-weight:650 }
+    .self-pay-tip,.paid-stage p { color:var(--ink-2); font-size:14px }
+    .paid-key,.err-banner,.self-pay-tip { border-radius:12px; padding:16px; background:#ffffffbf; margin-top:16px; overflow-wrap:anywhere }
+    .err-banner { color:#a53127; background:#fff2eb }
+    .paid-key { font:600 18px/1.6 monospace; user-select:all; background:#f4f7fb; margin-bottom:18px }
+    .paid-badge { background:#ddf8ef; color:#117b5c; font-size:26px; border-radius:50%; width:48px; margin:0 auto 14px }
+    .footer { text-align:center; padding:28px 0 }
+    [hidden],body:has(#paid-view:not([hidden])) .order-tip { display:none }
+    @media(max-width:740px) {
+      .cashier-card { display:block }
+      .header-inner,.order-bar { padding:15px 0 }
+      .order-title-row b { font-size:16px }
+      .order-pill { display:none }
+      .cashier-brand { font-size:17px; gap:8px }
+      .order-amount { font-size:22px; white-space:nowrap }
+      .order-tip { margin-bottom:5px }
+      .btn { flex-basis:100% }
     }
   </style>
 </head>
 <body>
-  <div class="top-strip">
-    <div class="wrap top-strip-inner">
-      <span>你好，欢迎使用支付宝即刻收付款！</span>
-      <a href="/#faq">常见问题</a>
-    </div>
-  </div>
-
-  <header class="header">
+  <header>
     <div class="wrap header-inner">
-      <div class="cashier-brand">
-        <span class="alipay-badge">
-          <span class="alipay-mark" aria-hidden="true">支</span>
-          支付宝
-        </span>
-        <span class="brand-sep" aria-hidden="true"></span>
-        <span class="brand-sub">即刻收收银台</span>
-      </div>
-      <a class="back-link" href="/#checkout">‹ 返回随序主页</a>
+      <div class="cashier-brand"><img src="/icon.png" width="32" height="32" alt="">随序 Pro 收银台</div>
+      <a href="/#checkout">返回随序主页</a>
     </div>
   </header>
 
@@ -465,11 +76,11 @@
       <div class="order-bar">
         <div class="order-meta">
           <div class="order-tip">
-            正在使用支付宝即刻收官方直连 · 付款码将在 <strong id="countdown">29 分 59 秒</strong> 后刷新，请及时扫码付款！
+            付款码剩余时间 <strong id="countdown">29 分 59 秒</strong>
           </div>
           <div class="order-title-row">
-            <b>随序 SUIRA Pro · 一次性买断（一份授权可用于 2 台电脑）</b>
-            <span class="order-payee">收款方：随序 SUIRA</span>
+            <b>随序 Pro · 一次买断</b>
+            <span class="order-payee">最多激活 2 台电脑</span>
           </div>
         </div>
         <div class="order-price-box">
@@ -482,7 +93,7 @@
         <div class="cashier-left">
           <!-- Unpaid Scanning View -->
           <div id="scan-view">
-            <div class="scan-label">扫一扫付款（元）</div>
+            <div class="scan-label">支付宝扫码付款（元）</div>
             <div class="scan-price" id="scan-price">9.90</div>
 
             <div class="qr-box">
@@ -498,7 +109,7 @@
 
             <div class="live-poll" id="live-poll">
               <span class="pulse" aria-hidden="true"></span>
-              <span>已开启实时监测，手机付完后自动发放许可证密钥</span>
+              <span>付款后会自动核验并显示许可证</span>
             </div>
 
             <div class="btn-row">
@@ -507,16 +118,16 @@
             </div>
 
             <div id="mobile-open-wrap" style="margin-top:12px;" hidden>
-              <a class="btn btn--secondary" id="btn-mobile-open" href="#">拉起手机支付宝 App 付款</a>
+              <a class="btn btn--secondary" id="btn-mobile-open" href="#">打开支付宝付款</a>
             </div>
 
-            <div id="err-banner" class="err-banner" hidden></div>
+            <div id="err-banner" class="err-banner" role="alert" hidden></div>
           </div>
 
           <!-- Paid Success Certificate View -->
           <div id="paid-view" class="paid-stage" hidden>
             <div class="paid-badge" aria-hidden="true">✓</div>
-            <h2>支付成功，随序 Pro 已生效</h2>
+            <h2>支付成功，领取许可证</h2>
             <p id="paid-email-line">支付核验成功。请立即复制并下载许可证凭证，换机或重装时需要使用此密钥；邮箱找回暂不可用。</p>
             <div id="paid-key-box" class="paid-key">SUIRA-XXXX-XXXX-XXXX</div>
             <div class="btn-row">
@@ -529,20 +140,14 @@
         </div>
 
         <aside class="cashier-right">
-          <div class="guide-card">
-            <div class="guide-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18h4M9 8h6M9 12h6"/></svg>
-            </div>
-            <h3>手机支付宝扫码支付</h3>
-            <p>官方即刻收直连，资金与权益由支付宝托管</p>
-          </div>
+          <h3>支付与激活</h3>
           <ol class="steps">
             <li><span class="step-num">1</span><span>打开手机「支付宝」App，点击右上角「扫一扫」</span></li>
-            <li><span class="step-num">2</span><span>扫描左侧二维码，核对商品名称「随序」与金额 <span id="step-price">¥9.90</span> 后确认支付</span></li>
+            <li><span class="step-num">2</span><span>扫描付款码，核对商品名称「随序」与金额 <span id="step-price">¥9.90</span> 后确认支付</span></li>
             <li><span class="step-num">3</span><span>付款完成后本页面将自动解锁并展示你的正式许可证密钥</span></li>
           </ol>
           <div class="self-pay-tip">
-            <strong>温馨提示：</strong>支付宝安全规则不支持收款方本人账号给自己付款。如果您是商户本人测试支付，请换用另一位亲友的支付宝扫码体验。
+            许可证可用于重装和换机，请下载并保管好凭证。暂不支持通过邮箱找回。
           </div>
         </aside>
       </section>
@@ -550,7 +155,7 @@
   </main>
 
   <footer class="footer">
-    随序 SUIRA · 支付宝 AI 付即刻收直连（商品编号 DIRECT_afb4dc262986303788566930c717598c）
+    随序 SUIRA · <a href="/#recover">查询订单</a> · <a href="/#faq">常见问题</a>
   </footer>
 
   <script src="/qrcode.min.js"></script>
@@ -600,7 +205,13 @@
 
       const tick = setInterval(() => {
         if (isPaid) { clearInterval(tick); return; }
-        if (remainingSec > 0) remainingSec--;
+        if (!remainingSec) {
+          countdownEl.textContent = '请刷新付款码';
+          qrLoading.hidden = false;
+          qrLoading.textContent = '请点击下方「刷新付款码」';
+          return;
+        }
+        remainingSec--;
         const m = Math.floor(remainingSec / 60);
         const s = String(remainingSec % 60).padStart(2, '0');
         countdownEl.textContent = `${m} 分 ${s} 秒`;
@@ -687,7 +298,7 @@
           }
 
           showError('');
-          if (forceRefreshQr || qrLoading.hidden === false) {
+          if (forceRefreshQr || (remainingSec > 0 && !qrLoading.hidden)) {
             showOfficialQr(data.purchaseQrCode || '', data.purchaseQrText || '');
             remainingSec = 29 * 60 + 59;
           }
@@ -708,7 +319,7 @@
         btnCheckNow.disabled = true;
         btnCheckNow.textContent = '正在向支付宝核验…';
         await checkStatus(false);
-        if (!isPaid) {
+        if (!isPaid && errBanner.hidden) {
           showError('尚未查询到支付成功记录：如果您刚刚完成付款，请等待 2~3 秒后再次点击核验。');
         }
         btnCheckNow.disabled = false;
@@ -722,7 +333,7 @@
         const tip = $('launch-tip');
         if (tip) {
           tip.hidden = false;
-          tip.textContent = '已唤起随序客户端并自动复制密钥；请在浏览器上方确认框点击「打开」即可自动完成随序 Pro 激活。';
+          tip.textContent = '请在浏览器中选择「打开」。若未启动随序，可复制密钥到随序设置中激活。';
         }
         window.location.href = `suira://activate?key=${encodeURIComponent(licenseKey)}`;
       });
@@ -732,7 +343,7 @@
           await navigator.clipboard.writeText(licenseKey);
           btnCopy.textContent = '✓ 已复制密钥';
           setTimeout(() => { btnCopy.textContent = '复制许可证密钥'; }, 1600);
-        } catch {}
+        } catch { btnCopy.textContent = '请选中上方密钥手动复制'; }
       });
 
       btnDownload.addEventListener('click', () => {

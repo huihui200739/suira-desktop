@@ -39,6 +39,7 @@
   const verifyBadge = $("verify-badge");
 
   let activeKey = "";
+  let available = false;
   let currentPriceLabel = "¥9.90";
   let consultSeq = 0;
 
@@ -69,6 +70,7 @@
       stageImg.src = nextSrc;
       stageImg.alt = nextAlt;
       stageCaption.textContent = nextCaption;
+      $("tour-description").textContent = tab.querySelector("span").textContent;
       stageImg.classList.remove("is-fading");
       syncShotDialog();
     }, 120);
@@ -78,7 +80,7 @@
 
   function syncShotDialog() {
     if (!shotDialogImg) return;
-    shotDialogImg.src = stageImg.currentSrc || stageImg.src;
+    shotDialogImg.src = stageImg.src;
     shotDialogImg.alt =
       stageImg.alt || "\u968f\u5e8f\u4ea7\u54c1\u754c\u9762\u9884\u89c8";
   }
@@ -102,9 +104,11 @@
       const currentIndex = stageTabs.indexOf(tab);
       let nextIndex;
       switch (event.key) {
+        case "ArrowDown":
         case "ArrowRight":
           nextIndex = (currentIndex + 1) % stageTabs.length;
           break;
+        case "ArrowUp":
         case "ArrowLeft":
           nextIndex = (currentIndex - 1 + stageTabs.length) % stageTabs.length;
           break;
@@ -264,6 +268,7 @@
       }
 
       if (data.allowed) {
+        recoverMsg.hidden = true;
         showPaidState(cleanKey);
         return;
       }
@@ -302,7 +307,7 @@
       setNotice("err", "网络连接失败，请稍后重试。");
     } finally {
       if (seq === consultSeq) {
-        btnGenerateQr.disabled = false;
+        btnGenerateQr.disabled = !available;
         btnVerify.disabled = false;
         btnRefreshQr.disabled = false;
       }
@@ -315,18 +320,20 @@
       const data = await res.json();
       if (data.ok && data.enabled) {
         productDot.className = "dot";
-        productStatusText.textContent = "支付宝即刻收 · 销售中";
+        productStatusText.textContent = "支付宝付款";
         const opt =
           data.product &&
           Array.isArray(data.product.charging_options) &&
           data.product.charging_options[0];
         if (opt && opt.price) {
           const formatted = `¥${opt.price}`;
+          available = true;
           currentPriceLabel = formatted;
+          btnGenerateQr.disabled = false;
           document.querySelectorAll("[data-price]").forEach((el) => {
             el.textContent = formatted;
           });
-          btnGenerateQr.textContent = `前往支付宝收银台付款（${formatted}）`;
+          btnGenerateQr.textContent = `购买 Pro（${formatted}）`;
         }
         verifyBadge.textContent = data.verified
           ? "支付宝 RSA2 验签通过"
@@ -335,7 +342,7 @@
         productDot.className = "dot dot--amber";
         productStatusText.textContent = data.configured
           ? data.capabilityStatus || "状态异常"
-          : "待配置商户密钥";
+          : "暂时无法购买";
       }
     } catch {
       productDot.className = "dot dot--amber";
@@ -369,7 +376,9 @@
       setTimeout(() => {
         btnCertCopy.textContent = "复制许可证密钥";
       }, 1600);
-    } catch {}
+    } catch {
+      btnCertCopy.textContent = "请选中上方密钥手动复制";
+    }
   });
 
   btnCertLaunch.addEventListener("click", async () => {
@@ -381,7 +390,7 @@
     if (tip) {
       tip.hidden = false;
       tip.textContent =
-        "已尝试唤起随序客户端并自动复制密钥；若浏览器弹窗询问，请点击「打开」即可自动完成 Pro 激活。如尚未安装客户端，请先下载安装后再粘贴密钥。";
+        "请在浏览器中选择「打开」。若未启动随序，可复制密钥到随序设置中激活。";
     }
     window.location.href = `suira://activate?key=${encodeURIComponent(activeKey)}`;
   });
@@ -400,7 +409,7 @@
       `保存时间：${new Date().toLocaleString("zh-CN")}`,
       "",
       "激活步骤：",
-      "1. 打开随序 SUIRA 桌面端，进入「设置」或点击左下角「许可证」",
+      "1. 打开随序 SUIRA 桌面端，进入「设置」或点击面板下方的授权状态",
       "2. 粘贴上方许可证密钥并点击「激活」",
       "3. 换机或重装系统时，可在旧电脑解绑后继续使用此密钥恢复",
       "",
@@ -425,7 +434,9 @@
     }
     recoverMsg.textContent = "正在向支付宝核验此订单识别码…";
     await consultKey(key);
-    if (certPanel.hidden) recoverMsg.textContent = "未能核验订单。请确认密钥无误，或在原购买设备的浏览器中继续。";
+    if (!certPanel.hidden) recoverMsg.hidden = true;
+    else if (!qrPanel.hidden) recoverMsg.textContent = "订单待付款，请查看上方付款码。";
+    else recoverMsg.textContent = "未能核验订单。请确认密钥无误，或在原购买设备的浏览器中继续。";
   });
 
   // Retire the previous email flow and scrub credentials from legacy query links.
@@ -434,7 +445,26 @@
   const urlKey = normalizeKey(params.get("key") || params.get("buyerId") || "");
   if (urlKey) history.replaceState(null, "", `${location.pathname}${location.hash}`);
 
-  loadProduct();
+  function openRecovery() {
+    if (location.hash !== "#recover") return;
+    $("recover").open = true;
+    recoverInput.focus({ preventScroll:true });
+    $("recover").scrollIntoView({block:"center"});
+  }
+  window.addEventListener("hashchange", openRecovery);
+  document.querySelectorAll('a[href="#recover"]').forEach(link => link.addEventListener("click", () => {
+    if (location.hash === "#recover") openRecovery();
+  }));
+  recoverInput.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) btnRecover.click();
+  });
+  openRecovery();
+  loadProduct().then(() => {
+    if (btnGenerateQr.disabled && !activeKey) {
+      btnGenerateQr.textContent = "暂时无法购买，请刷新重试";
+      verifyBadge.textContent = "仍可查询已有订单";
+    }
+  });
   if (urlKey) {
     consultKey(urlKey);
   }
@@ -466,90 +496,123 @@
   });
 })();
 
-/* The homepage capture stage is deliberately a demo, not a fake screenshot tool. */
+// The crop tool reads only the local landscape asset.
 (() => {
-  const surface = document.getElementById("stage-frame");
-  const selection = document.getElementById("capture-selection");
-  const measure = document.getElementById("selection-measure");
-  const liveLabel = document.getElementById("capture-live-label");
-  if (!surface || !selection || !measure) return;
+  const byId = id => document.getElementById(id);
+  const surface = byId("demo");
+  const photo = byId("lake");
+  const selection = byId("capture-selection");
+  const controls = surface.querySelector(".crop-actions");
+  const measure = byId("selection-measure");
+  const live = byId("capture-live-label");
+  const hint = live.textContent;
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  let width, height, box, gesture, timer;
 
-  const MIN_WIDTH = 72;
-  const MIN_HEIGHT = 54;
-  let drag = null;
+  function announce(text) {
+    live.textContent = text;
+    clearTimeout(timer);
+    timer = setTimeout(() => { live.textContent = hint; }, 3500);
+  }
 
-  const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
-  const readRect = () => ({
-    left: selection.offsetLeft,
-    top: selection.offsetTop,
-    width: selection.offsetWidth,
-    height: selection.offsetHeight,
-  });
-  const setRect = ({ left, top, width, height }) => {
-    const maxWidth = surface.clientWidth;
-    const maxHeight = surface.clientHeight;
-    const nextWidth = clamp(Math.round(width), MIN_WIDTH, maxWidth);
-    const nextHeight = clamp(Math.round(height), MIN_HEIGHT, maxHeight);
-    const nextLeft = clamp(Math.round(left), 0, maxWidth - nextWidth);
-    const nextTop = clamp(Math.round(top), 0, maxHeight - nextHeight);
-    selection.style.left = `${nextLeft}px`;
-    selection.style.top = `${nextTop}px`;
-    selection.style.width = `${nextWidth}px`;
-    selection.style.height = `${nextHeight}px`;
-    measure.textContent = `${nextWidth} × ${nextHeight}`;
-  };
-  const announce = (message) => {
-    if (liveLabel) liveLabel.textContent = message;
-  };
+  function pixels() {
+    const image = photo.getBoundingClientRect();
+    const rect = selection.getBoundingClientRect();
+    const sx = photo.naturalWidth / image.width;
+    const sy = photo.naturalHeight / image.height;
+    return [Math.round((rect.left-image.left)*sx), Math.round((rect.top-image.top)*sy),
+      Math.round(rect.width*sx), Math.round(rect.height*sy)];
+  }
 
-  surface.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || event.target.closest("button")) return;
-    event.preventDefault();
-    surface.setPointerCapture?.(event.pointerId);
+  function paint({x,y,w,h}) {
+    w = clamp(w, 82, width-24);
+    h = clamp(h, 55, height-132);
+    x = clamp(x, 12, width-w-12);
+    y = clamp(y, 42, height-h-90);
+    box = {x,y,w,h};
+    Object.assign(selection.style, {left:x+"px", top:y+"px", width:w+"px", height:h+"px"});
+    controls.style.left = clamp(x+w-controls.offsetWidth, 8, width-controls.offsetWidth-8)+"px";
+    controls.style.top = y+h+12+"px";
+    const [, , pw, ph] = pixels();
+    measure.textContent = pw ? pw+" × "+ph : "";
+  }
+
+  function reset() {
+    width = surface.clientWidth;
+    height = surface.clientHeight;
+    const w = Math.min(width * .68, photo.clientWidth * .24, 425);
+    const h = Math.min(w * .47, height * .38);
+    paint({x:(width-w)/2, y:height*.646-h/2, w, h});
+  }
+  new ResizeObserver(reset).observe(surface);
+  photo.addEventListener("load", reset);
+  byId("reset").addEventListener("click", reset);
+  reset();
+
+  surface.addEventListener("pointerdown", e => {
+    if (e.button || !e.isPrimary || controls.contains(e.target)) return;
+    const inside = selection.contains(e.target);
+    if (!inside && e.pointerType === "touch") return;
+    surface.focus({preventScroll:true});
+    surface.setPointerCapture(e.pointerId);
     const bounds = surface.getBoundingClientRect();
-    const point = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-    const current = readRect();
-    const inside = point.x >= current.left && point.x <= current.left + current.width && point.y >= current.top && point.y <= current.top + current.height;
-    drag = { pointerId: event.pointerId, origin: point, start: current, mode: inside ? "move" : "draw" };
-    if (!inside) setRect({ left: point.x, top: point.y, width: MIN_WIDTH, height: MIN_HEIGHT });
-    announce(inside ? "正在移动选区 · 松开完成" : "正在框选 · 松开完成");
+    gesture = {id:e.pointerId, startX:e.clientX, startY:e.clientY,
+      action:e.target.dataset.corner || (inside ? "move" : "draw"),
+      origin:inside ? box : {x:clamp(e.clientX-bounds.left,12,width-12), y:clamp(e.clientY-bounds.top,42,height-90),w:0,h:0}};
   });
-
-  surface.addEventListener("pointermove", (event) => {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    const bounds = surface.getBoundingClientRect();
-    const point = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-    if (drag.mode === "move") {
-      setRect({ left: drag.start.left + point.x - drag.origin.x, top: drag.start.top + point.y - drag.origin.y, width: drag.start.width, height: drag.start.height });
-    } else {
-      setRect({ left: Math.min(drag.origin.x, point.x), top: Math.min(drag.origin.y, point.y), width: Math.abs(point.x - drag.origin.x), height: Math.abs(point.y - drag.origin.y) });
+  surface.addEventListener("pointermove", e => {
+    if (e.pointerId !== gesture?.id) return;
+    const {startX,startY,action,origin:{x,y,w,h}} = gesture;
+    const dx=e.clientX-startX, dy=e.clientY-startY;
+    if (action === "move") return paint({x:x+dx,y:y+dy,w,h});
+    if (action === "draw") {
+      const right=clamp(x+dx,12,width-12), bottom=clamp(y+dy,42,height-90);
+      return paint({x:Math.min(x,right),y:Math.min(y,bottom),w:Math.abs(right-x),h:Math.abs(bottom-y)});
     }
+    const left = action.endsWith("w") ? clamp(x+dx,12,x+w-82) : x;
+    const top = action.startsWith("n") ? clamp(y+dy,42,y+h-55) : y;
+    const right = action.endsWith("e") ? clamp(x+w+dx,x+82,width-12) : x+w;
+    const bottom = action.startsWith("s") ? clamp(y+h+dy,y+55,height-90) : y+h;
+    paint({x:left,y:top,w:right-left,h:bottom-top});
+  });
+  surface.addEventListener("lostpointercapture", () => { gesture=null; });
+  surface.addEventListener("keydown", e => {
+    if (e.key === "Escape") return reset();
+    if (e.target !== surface) return;
+    const delta = {ArrowUp:[0,-4],ArrowDown:[0,4],ArrowLeft:[-4,0],ArrowRight:[4,0]}[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    const {x,y,w,h}=box, [dx,dy]=delta;
+    paint(e.shiftKey ? {x,y,w:w+dx,h:h+dy} : {x:x+dx,y:y+dy,w,h});
   });
 
-  const finish = (event) => {
-    if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
-    surface.releasePointerCapture?.(drag.pointerId);
-    drag = null;
-    announce("选区已就绪 · 可接着标注、识字或复制");
-  };
-  surface.addEventListener("pointerup", finish);
-  surface.addEventListener("pointercancel", finish);
-  surface.addEventListener("lostpointercapture", () => { if (drag) finish({ pointerId: drag.pointerId }); });
-
-  surface.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-    event.preventDefault();
-    const rect = readRect();
-    const step = event.shiftKey ? 10 : 6;
-    const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
-    const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
-    if (event.shiftKey) {
-      setRect({ left: rect.left, top: rect.top, width: rect.width + dx, height: rect.height + dy });
-    } else {
-      setRect({ left: rect.left + dx, top: rect.top + dy, width: rect.width, height: rect.height });
+  async function exportCrop(copy) {
+    try {
+      const [x,y,w,h] = pixels();
+      if (!w || !h) return announce("图片尚未载入，请稍后重试");
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d").drawImage(photo,x,y,w,h,0,0,w,h);
+      const data = new Promise(resolve => canvas.toBlob(resolve,"image/png"));
+      if (copy) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({"image/png":data})]);
+          return announce("选区已复制，试试粘贴到聊天窗口");
+        } catch {
+          return announce("浏览器未允许复制，请点下载图标保存");
+        }
+      }
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(await data);
+      a.download="Suira-"+w+"x"+h+".png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      announce("已开始下载选区图片");
+    } catch {
+      announce("图片导出失败，请刷新后重试");
     }
-    announce(event.shiftKey ? "正在调整选区大小 · Shift + 方向键" : "正在移动选区 · 方向键");
-  });
-
-  window.addEventListener("resize", () => setRect(readRect()));
+  }
+  byId("save").onclick = () => exportCrop(false);
+  byId("copy").onclick = () => exportCrop(true);
 })();

@@ -175,12 +175,19 @@ function renderKeys() {
   }
   $('#panel').dataset.compact=String(state.compact);
   grid.setAttribute('aria-label',state.compact?'已绑定的动作':'38 键动作面板');
-  grid.innerHTML = state.compact ? state.keys.filter(key=>['bound','custom'].includes(key.state)).map(keyMarkup).join('') : [...rows.keys()].sort((a, b) => a - b).map((rowIndex) => `
+  const boundKeys = [...rows.values()].flat();
+  if (state.compact) {
+    const count = boundKeys.length;
+    const preferredRows = count <= 7 ? 1 : count <= 14 ? 2 : count <= 24 ? 3 : 4;
+    const columns = Math.ceil(count / preferredRows);
+    grid.style.setProperty('--compact-columns', String(Math.max(1, columns)));
+  }
+  grid.innerHTML = state.compact ? boundKeys.map(keyMarkup).join('') : [...rows.keys()].sort((a, b) => a - b).map((rowIndex) => `
     <div class="key-row" data-row="${rowIndex}">
       ${rows.get(rowIndex).map((key) => keyMarkup(key)).join('')}
     </div>
   `).join('');
-  if (!rows.size) grid.innerHTML='<p class="compact-empty">还没有绑定的键，可在设置中关闭紧凑面板后添加绑定。</p>';
+  if (!rows.size) grid.innerHTML='<p class="compact-empty">尚未绑定动作。点击「显示全部键位」，选择一个空键开始绑定。</p>';
   $$('.key', grid).forEach((button) => {
     button.addEventListener('click', () => {
       if (performance.now() < dragState.suppressClickUntil || bindingState.busy) return;
@@ -1765,10 +1772,22 @@ function installEvents() {
     if(settings?.panelGuideSeen){guideKnownSeen=true;return;}
     if(!guideDismissed&&!guideOpening&&$('#panel-guide')?.hidden&&settings&&!settings.panelGuideSeen)await openGuide();
   };
-  const syncMaterial=settings=>{const value=settings.panelMaterial||'soft';$('#panel').style.setProperty('--panel-opacity',({soft:.94,clear:.87,solid:.98})[value]||.94);$$('[data-material]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.material===value)));const compact=settings.panelCompact===true;if(compact!==state.compact){state.compact=compact;renderKeys();}$('#panel-compact').setAttribute('aria-checked',String(compact));if(settings.panelGuideSeen)guideKnownSeen=true;};
+  const syncMaterial=settings=>{const value=settings.panelMaterial||'soft';$('#panel').style.setProperty('--panel-opacity',({soft:.94,clear:.87,solid:.98})[value]||.94);$$('[data-material]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.material===value)));const compact=settings.panelCompact===true;if(compact!==state.compact){state.compact=compact;renderKeys();}$('#panel-compact').setAttribute('aria-checked',String(compact));
+    const layout = $('#quick-layout');
+    layout.setAttribute('aria-pressed', String(compact));
+    layout.querySelector('span').textContent = compact ? '显示全部键位' : '隐藏空键';
+    layout.title = compact ? '显示全部键位，点击空键可绑定新动作' : '只看已绑定键位';
+    if(settings.panelGuideSeen)guideKnownSeen=true;};
   panelSettingsReady=window.suira.settings?.get?.().then(syncMaterial).catch(()=>{})||Promise.resolve();
   window.suira.settings?.onChanged?.(syncMaterial);
-  listen($('#panel-compact'),'click',async()=>{const result=await window.suira.settings.update({panelCompact:!state.compact});if(!result?.ok)throw Error(result?.error||'保存失败');syncMaterial(result.settings);closeMoreMenu(false);});
+  const toggleCompact = async () => {
+    const result = await window.suira.settings.update({panelCompact:!state.compact});
+    if (!result?.ok) throw Error(result?.error || '保存失败');
+    syncMaterial(result.settings);
+    closeMoreMenu(false);
+  };
+  listen($('#panel-compact'), 'click', toggleCompact);
+  listen($('#quick-layout'), 'click', toggleCompact);
   $$('[data-material]').forEach(button=>listen(button,'click',async()=>{const result=await window.suira.settings.update({panelMaterial:button.dataset.material});if(!result?.ok)throw Error(result?.error||'保存失败');syncMaterial(result.settings);closeMoreMenu(false);}));
   $('#guide-close').onclick=()=>closeGuide(true);
   $('#guide-close-x')?.addEventListener('click',()=>closeGuide(true));

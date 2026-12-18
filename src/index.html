@@ -55,10 +55,14 @@
                 <button type="button" data-task-filter="done" aria-pressed="false">已完成 <span class="filter-count">0</span></button>
               </div>
               <div class="shelf-overview-tools">
+                <div class="task-layout" role="group" aria-label="任务视图">
+                  <button type="button" data-task-layout="grid" aria-pressed="true" aria-label="卡片视图" title="卡片视图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg></button>
+                  <button type="button" data-task-layout="list" aria-pressed="false" aria-label="列表视图" title="列表视图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
+                </div>
                 <label class="compact-search task-search">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
                   <input id="task-search" type="search" placeholder="查找任务或内容" aria-label="查找任务或内容">
-                  <kbd>Ctrl K</kbd>
+                  <kbd>Ctrl F</kbd>
                 </label>
                 <button class="win-btn-primary primary-btn" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建</span></button>
               </div>

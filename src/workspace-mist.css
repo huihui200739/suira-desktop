@@ -661,6 +661,7 @@
     display: none;
   }
 
+  html.workbench #page-library .library-empty button { display:block; margin:14px auto; }
   /* 2) Editorial Paper Note Object */
   html.workbench #page-library .library-card[data-kind="text"]:not(.is-short-snippet) {
     background: linear-gradient(180deg, color-mix(in srgb, var(--kind-blue-bg) 32%, var(--wb-tactile-card-bg)) 0%, var(--wb-tactile-card-bg) 34%);

@@ -1,4 +1,4 @@
-/* 随序 SUIRA · 单窗口任务总览（统一琉璃序匣 × 自由内容物件）与高可读单焦点详情流 */
+/* 随序 SUIRA · 单窗口任务总览（卡片与列表）与高可读单焦点详情流 */
 
 #page-shelf.is-active {
   display: flex;
@@ -24,7 +24,7 @@
   display: flex;
 }
 
-/* ==================== ① 任务总览：统一触感琉璃外壳 + 内部自由内容物件 ==================== */
+/* ==================== ① 任务总览：任务摘要与快捷操作 ==================== */
 
 #page-shelf .shelf-overview {
   flex: 1 1 auto;
@@ -184,712 +184,110 @@
   flex-shrink: 0;
 }
 
+#page-shelf .shelf-overview-tools { max-width:100%; }
+#page-shelf .compact-search { width:clamp(170px,22vw,248px); min-width:0; }
+#page-shelf .task-layout {
+  display:flex; background:var(--tier-paper-sunk,var(--wb-sunk)); border-radius:10px;
+  border:1px solid var(--line); padding:2px; flex:none;
+}
+#page-shelf :is(.task-layout button,.task-card-rename,.task-card-done) {
+  width:30px; height:28px; display:grid; place-items:center; border-radius:7px;
+  background:transparent; color:var(--ink-muted); border:0; padding:0; cursor:pointer;
+}
+#page-shelf .task-layout button[aria-pressed="true"] {
+  background:var(--tier-paper-elevated,var(--wb-surface)); color:var(--ink);
+  box-shadow:var(--tier-paper-control-shadow);
+}
+#page-shelf :is(.task-layout,.task-card,.jewel-add) svg {
+  width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round;
+}
 #page-shelf .jewel-grid {
-  width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
-  gap: 32px 24px;
-  align-content: start;
-  align-items: start;
-  overflow: visible;
-  padding: 6px 0 20px;
+  display:grid; width:100%; max-width:1120px; margin:0 auto; padding:0; gap:16px;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,254px),1fr)); align-content:start;
 }
-
-@media (max-width: 820px) {
-  #page-shelf .jewel-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+#page-shelf .task-card, #page-shelf .jewel-add {
+  background:var(--tier-paper-elevated,var(--wb-surface));
+  position:relative; min-width:0; border-radius:16px; border:1px solid var(--tier-paper-border,var(--line));
+  box-shadow:0 2px 5px -3px var(--jewel-cap-shadow);
+  transition:border-color var(--dur-fast),box-shadow var(--dur-fast);
 }
-
-@media (max-width: 580px) {
-  #page-shelf .jewel-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+#page-shelf .task-card:hover,#page-shelf .jewel-add:hover {
+  border-color:color-mix(in srgb,var(--focus-ring) 50%,var(--line));
+  box-shadow:0 5px 20px -7px var(--jewel-cap-contact);
 }
-
-#page-shelf .task-card { position:relative; min-width:0; container-type:inline-size; }
-#page-shelf .task-card .task-jewel { width:100%; }
-#page-shelf .task-card .jewel-label { padding-inline:14px; }
-#page-shelf .task-card-rename {
-  position:absolute; top:calc(min(156px, 100cqi - 4px) * 0.86 + 10px); right:max(0px, 50% - 92px);
-  display:grid; place-items:center; width:24px; height:24px; padding:0;
-  border:0; border-radius:7px; background:transparent; cursor:pointer; color:var(--ink-muted);
+#page-shelf .task-jewel.task-row {
+  display:grid; grid-template-columns:1fr; width:100%; min-width:0; margin:0; align-items:start;
+  text-align:left; padding:18px; gap:13px; color:var(--ink); background:none; border:none;
+  font:inherit; border-radius:inherit; cursor:pointer; box-shadow:none;
 }
-#page-shelf .task-card-rename svg { stroke:currentColor; fill:none; stroke-width:1.8; stroke-linejoin:round; }
-#page-shelf .task-card-rename:is(:hover,:focus-visible) { color:var(--accent); background:var(--control-selected); }
-
-#page-shelf .task-jewel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: center;
-  padding: 4px 2px;
-  outline: none;
-  perspective: 600px;
-  min-width: 0;
+#page-shelf .task-card :is(.task-card-rename,.task-card-done) { position:absolute; top:19px; right:14px; }
+#page-shelf .task-card .task-card-rename { right:46px; }
+#page-shelf :is(.task-card-rename,.task-card-done,.task-layout button):hover { color:var(--ink); background:var(--accent-soft); }
+#page-shelf :is(.task-card,.task-layout) button:focus-visible, #page-shelf .jewel-add:focus-visible {
+  outline:2px solid var(--focus-ring); outline-offset:2px;
 }
-
-#page-shelf .task-jewel:focus-visible .jewel-shell {
-  outline: 2px solid var(--focus-ring-color, var(--focus-ring));
-  outline-offset: 4px;
+#page-shelf .task-symbol {
+  color:var(--focus-ring-color,var(--focus-ring)); background:color-mix(in srgb,currentColor 10%,transparent);
+  width:36px; height:36px; display:grid; place-items:center; border-radius:11px;
 }
-
-#page-shelf .jewel-shell {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1 / 0.86;
-  max-width: 156px;
-  border-radius: 18px;
-  background: var(--jewel-cap-side);
-  box-shadow: 0 3px 1px var(--jewel-cap-shadow), 0 10px 20px -10px var(--jewel-cap-contact);
-  transition: transform 280ms var(--ease-spring, var(--ease-out)), box-shadow 260ms var(--ease-out);
-}
-
-#page-shelf .task-jewel:hover .jewel-shell {
-  transform: translateY(-4px);
-  box-shadow: 0 6px 3px var(--jewel-cap-shadow), 0 18px 28px -10px var(--jewel-cap-contact);
-}
-
-#page-shelf .task-jewel:active .jewel-shell {
-  transform: translateY(1px) scale(0.98);
-  transition-duration: 70ms;
-}
-
-#page-shelf .jewel-face {
-  position: absolute;
-  inset: 0 0 3px 0;
-  border-radius: 17px;
-  background: linear-gradient(158deg, var(--jewel-cap-top) 0%, var(--jewel-cap-bottom) 100%);
-  border: 1px solid var(--jewel-cap-edge);
-  box-shadow:
-    inset 0 1px 0.5px var(--jewel-cap-edge),
-    inset 0 -1px 1px var(--jewel-cap-shadow),
-    0 0 0 0.5px var(--tier-paper-border, var(--line));
-  overflow: hidden;
-}
-
-#page-shelf .jewel-inner {
-  position: absolute;
-  inset: 6px 8px 6px 8px;
-  pointer-events: none;
-}
-
-#page-shelf .jewel-glass-lip {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 36%;
-  background: var(--jewel-glass-lip-bg);
-  backdrop-filter: blur(7px) saturate(1.55);
-  border-top: 1px solid var(--jewel-glass-lip-rim);
-  box-shadow: inset 0 1px 0 var(--jewel-glass-lip-rim);
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 0 9px 8px;
-  z-index: 4;
-  transform-origin: bottom center;
-  transition: transform 320ms var(--ease-spring, var(--ease-out)), box-shadow 240ms var(--ease-out);
-  overflow: hidden;
-}
-
-#page-shelf .jewel-glass-lip::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 48%, transparent) 50%, transparent 70%);
-  transform: translateX(-115%);
-  transition: transform 520ms var(--ease-out);
-  pointer-events: none;
-}
-
-#page-shelf .task-jewel:hover .jewel-glass-lip {
-  transform: perspective(360px) rotateX(12deg) translateY(1.5px);
-}
-
-#page-shelf .task-jewel:hover .jewel-glass-lip::after {
-  transform: translateX(115%);
-}
-
-#page-shelf .task-jewel:has(.lip-dot.is-amber) .jewel-glass-lip::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 3px;
-  bottom: 24px;
-  width: 6px;
-  transform: translateX(-50%);
-  background-image: repeating-linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--ink) 24%, transparent) 0 2px,
-    transparent 2px 5px
-  );
-  opacity: 0.72;
-  pointer-events: none;
-}
-
-#page-shelf .lip-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-1);
-  font-weight: 600;
-  color: var(--ink-soft);
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#page-shelf .lip-dot {
-  width: 6.5px;
-  height: 6.5px;
-  border-radius: 50%;
-  background: var(--ink-muted);
-  flex-shrink: 0;
-}
-
-#page-shelf .lip-dot.is-live {
-  background: var(--jewel-signal-live);
-  box-shadow: 0 0 6px var(--jewel-signal-live);
-}
-
-#page-shelf .lip-dot.is-amber {
-  background: var(--jewel-signal-amber);
-}
-
-#page-shelf .lip-dot.is-pine {
-  background: var(--jewel-signal-pine);
-}
-
-#page-shelf .lip-cnt {
-  font-size: var(--text-1);
-  font-weight: 600;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-#page-shelf .jewel-label {
-  width: 100%;
-  max-width: 168px;
-}
-
+#page-shelf .task-symbol[data-kind="image"] { color:var(--jewel-signal-pine); }
+#page-shelf .task-symbol[data-kind="files"] { color:var(--jewel-signal-amber); }
+#page-shelf .task-symbol[data-kind="link"] { color:var(--violet-11); }
+#page-shelf .task-symbol svg { width:20px; height:20px; }
+#page-shelf .jewel-label { display:grid; min-width:0; gap:6px; }
 #page-shelf .jewel-label b {
-  display: block;
-  font-size: var(--text-2);
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.32;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size:var(--text-3); font-weight:640; line-height:1.45;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-
 #page-shelf .jewel-label span {
-  font-size: var(--text-1);
-  line-height: 1.45;
-  color: var(--ink-muted);
-  margin-top: 3px;
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
+  font-size:13px; color:var(--ink-muted); line-height:20px; height:40px;
+  display:-webkit-box; -webkit-line-clamp: 2; -webkit-box-orient:vertical;
+  overflow:hidden; overflow-wrap:anywhere; white-space:normal;
 }
-
-/* 新建任务格 */
-#page-shelf .jewel-add .jewel-shell {
-  background: transparent;
-  box-shadow: none;
+#page-shelf .task-meta {
+  display:flex; gap:10px; white-space:nowrap; font-size:var(--text-1); color:var(--ink-muted);
+  padding-top:12px; border-top:1px solid var(--line); align-items:center; line-height:18px;
 }
-
-#page-shelf .jewel-add .jewel-face {
-  inset: 0;
-  background: transparent;
-  border: 1.5px dashed var(--tier-paper-border-strong, var(--line-strong));
-  box-shadow: none;
-  display: grid;
-  place-items: center;
-  color: var(--ink-muted);
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+#page-shelf [data-layout="list"] .task-meta > :last-child { width:72px; text-align:right; }
+#page-shelf .task-status { margin-right:auto; display:flex; align-items:center; gap:6px; }
+#page-shelf .task-status::before {
+  content:""; width:6px; height:6px; background:var(--focus-ring-color,var(--focus-ring)); border-radius:50%;
 }
-
-#page-shelf .jewel-add:hover .jewel-face {
-  background: var(--tier-paper-sunk, var(--wb-sunk));
-  color: var(--ink);
-  border-color: var(--ink-muted);
+#page-shelf [data-status="done"] .task-status::before { background:var(--jewel-signal-pine); }
+#page-shelf [data-status="done"] .task-card-done { color:var(--jewel-signal-pine); background:color-mix(in srgb,currentColor 10%,transparent); }
+#page-shelf [data-status="suspended"] .task-status::before { background:var(--jewel-signal-amber); }
+#page-shelf .jewel-add {
+  display:flex; align-items:center; justify-content:center; gap:8px; color:var(--ink-muted);
+  background:transparent; border:1px dashed var(--line-strong); min-height:96px;
+  font-size:var(--text-2); font-weight:550; cursor:pointer; box-shadow:none;
 }
-
-#page-shelf .jewel-add .jewel-label b {
-  color: var(--ink-muted);
-  font-weight: 500;
+#page-shelf .jewel-add:hover { color:var(--ink); background:var(--tier-paper-elevated,var(--wb-surface)); }
+#page-shelf .jewel-empty-state { grid-column:1/-1; text-align:center; padding:32px 0; color:var(--ink-muted); }
+#page-shelf .jewel-empty-state button { display:block; margin:10px auto; color:var(--ink); text-decoration:underline; }
+#page-shelf .jewel-grid[data-layout="list"] { grid-template-columns:1fr; gap:6px; }
+#page-shelf [data-layout="list"] .task-jewel.task-row {
+  grid-template-columns:36px minmax(0,1fr) 220px; align-items:center; padding:12px 100px 12px 16px;
 }
-
-#page-shelf .jewel-empty-state {
-  grid-column: 1 / -1;
-  padding: 28px 12px 12px;
-  text-align: center;
-  color: var(--ink-muted);
-  font-size: 13px;
+#page-shelf [data-layout="list"] .task-meta { border:0; padding:0; }
+#page-shelf [data-layout="list"] .task-card { border-radius:12px; box-shadow:none; }
+#page-shelf [data-layout="list"] .task-card :is(.task-card-rename,.task-card-done) { top:calc(50% - 14px); }
+#page-shelf [data-layout="list"] .jewel-label { gap:2px; }
+#page-shelf [data-layout="list"] .jewel-label b { font-size:var(--text-2); }
+#page-shelf [data-layout="list"] .jewel-label span { height:20px; -webkit-line-clamp:1; }
+#page-shelf [data-layout="list"] .jewel-add { min-height:46px; }
+@media (max-width: 900px) {
+  #page-shelf .shelf-overview { padding:22px; }
+  #page-shelf .shelf-overview-tools { width:100%; }
+  #page-shelf .compact-search { flex:1; }
+  #page-shelf .shelf-overview-bar { margin-bottom:18px; }
 }
-
-/* ----- 内部自由内容物件：5 组随真实内容自适应的精致微缩组件与悬停物理 ----- */
-
-/* A. 桌面现场（MD 文档卡 + 微型钉图/实拍图 + 域名悬浮药丸） */
-#page-shelf .in-scene-md {
-  position: absolute;
-  left: 3px;
-  top: 8px;
-  width: 64px;
-  height: 74px;
-  border-radius: 9px;
-  background: var(--art-md-bg);
-  border: 1px solid var(--art-md-edge);
-  box-shadow: var(--art-md-shadow);
-  padding: 7px;
-  transform: rotate(-7deg);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  transition: transform 320ms var(--ease-out);
+@media (max-width: 640px) {
+  #page-shelf .text-filters { gap:12px; }
+  #page-shelf .compact-search kbd { display:none; }
+  #page-shelf [data-layout="list"] .task-jewel.task-row { grid-template-columns:36px minmax(0,1fr); gap:4px 12px; }
+  #page-shelf [data-layout="list"] .task-meta { grid-column:2; justify-content:start; }
+  #page-shelf [data-layout="list"] .task-status { margin-right:0; }
 }
-
-#page-shelf .in-md-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 11px;
-  padding: 0 3px;
-  border-radius: 3.5px;
-  background: var(--art-md-tag-bg);
-  color: var(--art-md-tag-ink);
-  font-size: 0.48rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  align-self: flex-start;
-}
-
-#page-shelf .in-line {
-  height: 3px;
-  border-radius: 99px;
-  background: var(--art-line);
-}
-
-#page-shelf .in-line.d {
-  background: var(--art-line-strong);
-  width: 72%;
-  height: 3.5px;
-}
-
-#page-shelf .in-line.w85 { width: 85%; }
-#page-shelf .in-line.w60 { width: 60%; }
-
-#page-shelf .in-scene-pin {
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  width: 58px;
-  height: 58px;
-  border-radius: 10px;
-  background: var(--art-pin-bg);
-  border: 1.5px solid var(--art-pin-edge);
-  box-shadow: var(--art-pin-shadow);
-  transform: rotate(7deg);
-  transition: transform 340ms var(--ease-out);
-  overflow: hidden;
-}
-
-#page-shelf .in-scene-pin::after {
-  content: "";
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--art-pin-glint);
-  top: 7px;
-  right: 7px;
-}
-
-#page-shelf .in-scene-pin img,
-#page-shelf .in-gal-card img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-#page-shelf .in-scene-link {
-  position: absolute;
-  right: 10px;
-  top: 40px;
-  max-width: 82px;
-  height: 18px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--art-link-bg);
-  border: 1px solid var(--art-link-edge);
-  box-shadow: var(--art-link-shadow);
-  color: var(--art-link-ink);
-  font-size: 0.5rem;
-  font-weight: 650;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  transform: rotate(-3deg);
-  z-index: 2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: transform 300ms var(--ease-out);
-}
-
-#page-shelf .in-scene-link i {
-  width: 4.5px;
-  height: 4.5px;
-  border-radius: 50%;
-  background: var(--art-link-dot);
-  flex-shrink: 0;
-}
-
-#page-shelf .task-jewel:hover .in-scene-md { transform: rotate(-15deg) translate(-6px, -8px); transition-timing-function: var(--ease-spring, var(--ease-out)); }
-#page-shelf .task-jewel:hover .in-scene-pin { transform: rotate(15deg) translate(6px, -10px) scale(1.05); transition-timing-function: var(--ease-spring, var(--ease-out)); transition-delay: 28ms; }
-#page-shelf .task-jewel:hover .in-scene-link { transform: rotate(2deg) translateY(-11px) scale(1.06); transition-timing-function: var(--ease-spring, var(--ease-out)); transition-delay: 55ms; }
-
-/* B. 活跃图文与网页研究（深蓝 UI 截图卡 + 青色网页卡） */
-#page-shelf .in-comp-ui {
-  position: absolute;
-  left: 2px;
-  top: 5px;
-  width: 78px;
-  height: 70px;
-  border-radius: 10px;
-  background: var(--art-ui-bg);
-  border: 1px solid var(--art-ui-edge);
-  box-shadow: var(--art-ui-shadow);
-  padding: 6px;
-  transform: rotate(-4deg);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow: hidden;
-  transition: transform 320ms var(--ease-out);
-}
-
-#page-shelf .in-comp-ui img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.9;
-}
-
-#page-shelf .in-ui-dots {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  gap: 2.5px;
-}
-
-#page-shelf .in-ui-dots i {
-  width: 3.5px;
-  height: 3.5px;
-  border-radius: 50%;
-  background: var(--art-ui-dot);
-}
-
-#page-shelf .in-ui-dots i:first-child {
-  background: var(--art-ui-dot-live);
-  box-shadow: 0 0 5px var(--art-ui-dot-live);
-}
-
-#page-shelf .in-ui-blocks {
-  display: grid;
-  grid-template-columns: 1fr 1.4fr;
-  gap: 4px;
-  flex: 1;
-  margin-top: 2px;
-}
-
-#page-shelf .in-ui-blocks span {
-  border-radius: 4px;
-  background: var(--art-ui-block);
-}
-
-#page-shelf .in-ui-blocks span:last-child {
-  background: var(--art-ui-block-strong);
-}
-
-#page-shelf .in-comp-web {
-  position: absolute;
-  right: 2px;
-  top: 14px;
-  width: 58px;
-  height: 64px;
-  border-radius: 10px;
-  background: var(--art-web-bg);
-  border: 1px solid var(--art-web-edge);
-  box-shadow: var(--art-web-shadow);
-  padding: 7px 6px;
-  transform: rotate(9deg);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  transition: transform 340ms var(--ease-out);
-}
-
-#page-shelf .in-web-pill {
-  font-size: 0.48rem;
-  font-weight: 750;
-  color: var(--art-web-pill-ink);
-  background: var(--art-web-pill-bg);
-  padding: 1px 4px;
-  border-radius: 4px;
-  align-self: flex-start;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#page-shelf .task-jewel:hover .in-comp-ui { transform: rotate(-11deg) translate(-6px, -8px); transition-timing-function: var(--ease-spring, var(--ease-out)); }
-#page-shelf .task-jewel:hover .in-comp-web { transform: rotate(17deg) translate(7px, -10px); transition-timing-function: var(--ease-spring, var(--ease-out)); transition-delay: 35ms; }
-
-/* C. 文字 / OCR 活页纸笺（三张错落活页 + 印章 + 真实摘句） */
-#page-shelf .in-note-p3 {
-  position: absolute;
-  right: 6px;
-  top: 10px;
-  width: 62px;
-  height: 68px;
-  border-radius: 9px;
-  background: var(--art-paper-3-bg);
-  border: 1px solid var(--art-paper-edge);
-  transform: rotate(11deg);
-  box-shadow: var(--art-paper-shadow);
-  transition: transform 340ms var(--ease-out);
-}
-
-#page-shelf .in-note-p2 {
-  position: absolute;
-  left: 6px;
-  top: 9px;
-  width: 64px;
-  height: 70px;
-  border-radius: 9px;
-  background: var(--art-paper-2-bg);
-  border: 1px solid var(--art-paper-edge);
-  transform: rotate(-10deg);
-  box-shadow: var(--art-paper-shadow);
-  transition: transform 340ms var(--ease-out);
-}
-
-#page-shelf .in-note-p1 {
-  position: absolute;
-  left: 50%;
-  top: 4px;
-  width: 82px;
-  height: 78px;
-  border-radius: 10px;
-  background: var(--art-paper-1-bg);
-  border: 1px solid var(--art-paper-edge);
-  box-shadow: var(--art-paper-shadow);
-  transform: translateX(-50%) rotate(-1.5deg);
-  padding: 7px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 2;
-  transition: transform 320ms var(--ease-out);
-}
-
-#page-shelf .in-ocr-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1px;
-}
-
-#page-shelf .in-ocr-stamp {
-  font-size: 0.45rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--art-ocr-ink);
-  background: var(--art-ocr-bg);
-  padding: 1px 4.5px;
-  border-radius: 3.5px;
-}
-
-#page-shelf .in-ocr-quote {
-  font-size: 0.5rem;
-  line-height: 1.38;
-  color: var(--art-ocr-quote);
-  text-align: left;
-  font-weight: 500;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-#page-shelf .task-jewel:hover .in-note-p3 { transform: rotate(19deg) translate(9px, -4px); }
-#page-shelf .task-jewel:hover .in-note-p2 { transform: rotate(-18deg) translate(-9px, -5px); }
-#page-shelf .task-jewel:hover .in-note-p1 { transform: translateX(-50%) rotate(1deg) translateY(-8px) scale(1.03); }
-
-/* D. 图集手牌扇开（优先渲染真实缩略图） */
-#page-shelf .in-gal-card {
-  position: absolute;
-  border-radius: 10px;
-  border: 1.5px solid var(--art-gal-edge);
-  box-shadow: var(--art-gal-shadow);
-  transition: transform 360ms var(--ease-out);
-  overflow: hidden;
-}
-
-#page-shelf .in-gal-card.g-left {
-  width: 56px;
-  height: 68px;
-  left: 4px;
-  top: 10px;
-  background: var(--art-gal-left);
-  transform: rotate(-13deg);
-}
-
-#page-shelf .in-gal-card.g-right {
-  width: 56px;
-  height: 68px;
-  right: 4px;
-  top: 10px;
-  background: var(--art-gal-right);
-  transform: rotate(13deg);
-}
-
-#page-shelf .in-gal-card.g-center {
-  width: 64px;
-  height: 74px;
-  left: 50%;
-  top: 3px;
-  background: var(--art-gal-center);
-  transform: translateX(-50%) rotate(1deg);
-  z-index: 2;
-}
-
-#page-shelf .in-gal-card.g-center:not(.has-img)::before {
-  content: "";
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--art-gal-glint);
-  top: 8px;
-  right: 8px;
-}
-
-#page-shelf .in-gal-card.g-center:not(.has-img)::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 16px;
-  bottom: 26px;
-  height: 14px;
-  border-radius: 5px;
-  background: var(--art-gal-chip-bg);
-  border: 0.5px solid var(--art-gal-chip-edge);
-}
-
-#page-shelf .task-jewel:hover .in-gal-card.g-left { transform: rotate(-22deg) translate(-9px, -5px); }
-#page-shelf .task-jewel:hover .in-gal-card.g-right { transform: rotate(22deg) translate(9px, -5px); }
-#page-shelf .task-jewel:hover .in-gal-card.g-center { transform: translateX(-50%) rotate(-1.5deg) translateY(-8px) scale(1.04); }
-
-/* E. 清单 / 混合速查（勾选卡 + 两颗斜浮随序键帽） */
-#page-shelf .in-check-card {
-  position: absolute;
-  left: 6px;
-  top: 6px;
-  width: 78px;
-  height: 72px;
-  border-radius: 10px;
-  background: var(--art-check-bg);
-  border: 1px solid var(--art-paper-edge);
-  box-shadow: var(--art-paper-shadow);
-  padding: 8px;
-  transform: rotate(-4deg);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  transition: transform 320ms var(--ease-out);
-}
-
-#page-shelf .in-chk-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-#page-shelf .in-chk-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--jewel-signal-pine);
-}
-
-#page-shelf .in-chk-dot.off {
-  background: transparent;
-  border: 1.2px solid var(--art-check-dot-off);
-}
-
-#page-shelf .in-key-float {
-  position: absolute;
-  height: 22px;
-  min-width: 22px;
-  padding: 0 6px;
-  border-radius: 7px;
-  font-size: 0.54rem;
-  font-weight: 750;
-  font-family: var(--font-mono);
-  display: grid;
-  place-items: center;
-  z-index: 3;
-  transition: transform 280ms var(--ease-out);
-}
-
-#page-shelf .in-key-float.k-alt {
-  right: 6px;
-  top: 8px;
-  background: var(--art-key-dark-bg);
-  color: var(--art-key-dark-ink);
-  border: 1px solid var(--art-key-dark-edge);
-  box-shadow: var(--art-key-dark-shadow);
-  transform: rotate(9deg);
-}
-
-#page-shelf .in-key-float.k-c {
-  right: 16px;
-  top: 34px;
-  background: var(--art-key-light-bg);
-  color: var(--art-key-light-ink);
-  border: 1px solid var(--art-key-light-edge);
-  box-shadow: var(--art-key-light-shadow);
-  transform: rotate(-8deg);
-}
-
-#page-shelf .task-jewel:hover .in-check-card { transform: rotate(-7deg) translate(-3px, -6px); }
-#page-shelf .task-jewel:hover .in-key-float.k-alt { transform: rotate(15deg) translate(4px, -9px); }
-#page-shelf .task-jewel:hover .in-key-float.k-c { transform: rotate(-14deg) translate(2px, -6px); transition-delay: 45ms; }
 
 /* ==================== ② 点进任务：高可读单焦点工作台 ==================== */
 
@@ -1893,14 +1291,14 @@
 }
 
 @media (forced-colors: active) {
-  #page-shelf .jewel-face,
+  #page-shelf .task-card,
   #page-shelf .scene-deck,
   #page-shelf .shelf-row,
   #page-shelf .entry-ocr-block,
   #page-shelf .shelf-execution {
     border-color: CanvasText;
   }
-  #page-shelf .task-jewel:focus-visible .jewel-shell {
+  #page-shelf .task-jewel:focus-visible {
     outline-color: Highlight;
   }
   #page-shelf mark {

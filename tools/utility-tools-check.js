@@ -47,6 +47,15 @@ async function until(fn){let last;for(let i=0;i<140;i++){try{const value=await f
  await main.evaluate('document.getElementById("modal-input").value="设计研究";document.getElementById("modal-confirm").click();true');
  await until(()=>main.evaluate('document.querySelector(".task-row .jewel-label b")?.textContent==="设计研究" && document.querySelector(".task-row").checkVisibility()'));
  console.log('PASS rename task without leaving overview');
+ await main.evaluate('document.querySelector("[data-task-layout=list]").click();true');
+ assert.equal(await main.evaluate('document.getElementById("task-list").dataset.layout'), 'list');
+ await main.evaluate('document.querySelector(".task-card-done").click();true');
+ await until(()=>main.evaluate('document.querySelector(".task-card")?.dataset.status==="done"'));
+ await main.evaluate('document.querySelector(".task-card-done").click();true');
+ await until(()=>main.evaluate('document.querySelector(".task-card")?.dataset.status==="active"'));
+ await main.evaluate('document.querySelector("[data-task-layout=grid]").click();document.dispatchEvent(new KeyboardEvent("keydown",{key:"f",ctrlKey:true}));true');
+ assert.equal(await main.evaluate('document.activeElement.id'), 'task-search');
+ console.log('PASS list and card views, completion, restore and local task search');
  await main.evaluate('document.querySelector("#task-list .task-row").click();true');
  await until(()=>main.evaluate('document.getElementById("shelf-import").checkVisibility()'));
  assert.equal(await main.evaluate('Boolean(document.querySelector(".suira-companion,[data-buddy]"))'),false);

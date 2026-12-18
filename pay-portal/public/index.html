@@ -1,380 +1,103 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f2eee6" />
-    <meta name="color-scheme" content="light" />
-    <title>随序 SUIRA｜把屏幕上的灵感，顺手留下</title>
-    <meta
-      name="description"
-      content="随序 SUIRA 是为 Windows 打造的本地优先工作台：截图、剪贴板、离线识字、桌面贴图与任务整理。核心功能永久免费，Pro 一次买断。"
-    />
-    <meta property="og:title" content="随序 可以让桌面工作顺手一点" />
-    <meta
-      property="og:description"
-      content="让截图、剪贴板和工作现场自然接上。"
-    />
-    <meta property="og:image" content="/shots/panel-light.png" />
-    <link rel="icon" type="image/png" href="/icon.png" />
-    <link rel="preload" as="image" href="/shots/panel-light.png" />
-    <link rel="stylesheet" href="/site.css" />
-  </head>
-  <body>
-    <a class="skip-link" href="#main">跳到主要内容</a>
-    <header class="site-header">
-      <div class="container nav-shell">
-        <a class="brand" href="#top" aria-label="随序 SUIRA 首页">
-          <img src="/icon.png" alt="" width="34" height="34" />
-          <span class="brand-name">随序 <b>SUIRA</b></span>
-        </a>
-        <button
-          class="menu-toggle"
-          id="menu-toggle"
-          type="button"
-          aria-label="打开导航"
-          aria-expanded="false"
-          aria-controls="primary-nav"
-        >
-          <span></span><span></span>
-        </button>
-        <nav class="nav-links" id="primary-nav" aria-label="主导航">
-          <a href="#features">产品体验</a>
-          <a href="#pricing">免费与 Pro</a>
-          <a href="#faq">常见问题</a>
-        </nav>
-        <div class="nav-actions">
-          <a
-            class="nav-download"
-            href="https://github.com/huihui200739/suira-updates/releases/latest"
-            target="_blank"
-            rel="noopener noreferrer"
-            >免费下载 <span aria-hidden="true">↗</span></a
-          >
-          <a class="button button--nav" href="#checkout"
-            >获取 Pro <span aria-hidden="true">↗</span></a
-          >
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>随序 SUIRA · Windows 截图与工作台</title>
+  <meta name="description" content="截图、提取文字、翻译与整理，随序把散落的图文收进任务。免费下载 Windows 版，了解 Pro 或查询订单。">
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/site.css">
+  <script src="/qrcode.min.js" defer></script>
+  <script src="/site.js" defer></script>
+</head>
+<body id="top">
+  <a href="#main" class="skip-link">跳到主要内容</a>
+  <header class="wrap">
+    <a class="brand" href="#top"><img src="/icon.png" width="34" height="34" alt="">随序 <small>SUIRA</small></a>
+    <nav id="primary-nav" class="nav-links" aria-label="站点导航">
+      <a href="#features">功能体验</a><a href="#pricing">免费与 Pro</a><a href="#faq">常见问题</a>
+      <a href="https://github.com/huihui200739/suira-updates/releases/latest" target="_blank" rel="noopener">更新日志 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+      <a class="mobile-order" href="#recover">查询订单</a>
+    </nav>
+    <div class="actions">
+      <a class="order" href="#recover">查询订单</a>
+      <a class="button" href="#checkout">获取 Pro</a>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="打开导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div class="intro">
+        <h1>随手一截，井然有序<span>。</span></h1>
+        <p>截图、识字、翻译，再把图文收进任务。<br>为 Windows 打造的轻量工作台。</p>
+        <div class="actions">
+          <a class="button button--blue" href="https://github.com/huihui200739/suira-updates/releases/download/v0.2.86/Suira-0.2.86-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>免费下载</a>
+          <a class="button more" href="#features">了解功能 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
+        </div>
+        <small>Windows 11 x64 · v0.2.86</small>
+      </div>
+      <div class="scene">
+        <img id="lake" src="/shots/lake.webp" alt="晨雾中的青山与江面上的小舟" fetchpriority="high">
+        <div class="capture-surface" id="demo" tabindex="0" role="group" aria-label="网页框选演示，拖动或按方向键移动，按住 Shift 键调整大小，Esc 复位" aria-describedby="capture-hint">
+          <div id="capture-selection">
+            <span id="selection-measure"></span>
+            <i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i>
+          </div>
+          <div class="crop-actions" role="group" aria-label="处理选中的风景">
+            <button type="button" aria-label="重置选区" title="重置选区 (Esc)" id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.5 10a8 8 0 1 1 1 7"/></svg></button>
+            <button type="button" aria-label="下载选区图片" title="下载选区图片" id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+            <button type="button" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v12H9zM15 6V3H4v12h2"/></svg>复制选区</button>
+          </div>
         </div>
       </div>
-    </header>
-
-    <main id="main">
-      <section class="hero" id="top">
-        <div class="container hero-inner">
-          <div class="hero-topline">
-            <div class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> WINDOWS 桌面工作台 <span class="eyebrow-divider">/</span> 本地优先</div>
-            <span class="hero-serial">随序工作室 <i>001</i></span>
-          </div>
-
-          <div class="hero-intro">
-            <h1>把屏幕上的灵感，<br /><em>顺手留下。</em></h1>
-            <div class="hero-note">
-              <span class="hero-note-index">CAPTURE / KEEP / USE</span>
-              <p>圈住眼前这一小块。<br /><strong>截图、识字、回贴，接着做。</strong></p>
-              <div class="hero-actions">
-                <a class="button button--blue" href="https://github.com/huihui200739/suira-updates/releases/latest" target="_blank" rel="noopener noreferrer">免费下载 <span aria-hidden="true">↗</span></a>
-                <a class="hero-text-link" href="#features">看看它如何工作 <span aria-hidden="true">↓</span></a>
-              </div>
-            </div>
-          </div>
-
-          <div class="capture-stage" aria-label="随序产品截图演示">
-            <div class="capture-topbar">
-              <div class="capture-app-mark"><img src="/icon.png" width="22" height="22" alt="" /><span>随序工作台</span><i>LIVE DESK</i></div>
-              <div class="capture-top-meta"><span class="live-dot" aria-hidden="true"></span><span>内容只在这台电脑</span><span class="capture-meta-divider"></span><span>Windows 11</span></div>
-            </div>
-
-            <div class="capture-surface" id="stage-frame" role="tabpanel" aria-labelledby="stage-tab-panel" aria-describedby="capture-hint" aria-label="网页演示：拖动框选一个区域，方向键可微调，按住 Shift 调整大小。真实截图在随序桌面端完成。" tabindex="0">
-              <div class="capture-crosshair capture-crosshair--one" aria-hidden="true"></div>
-              <div class="capture-crosshair capture-crosshair--two" aria-hidden="true"></div>
-              <img id="stage-img" class="stage-img" src="/shots/panel-light.png" alt="随序 38 键快捷面板实机界面" fetchpriority="high" />
-              <div class="capture-selection" id="capture-selection" aria-hidden="true"><span class="selection-measure" id="selection-measure">320 × 184</span><i class="selection-handle selection-handle--tl"></i><i class="selection-handle selection-handle--tr"></i><i class="selection-handle selection-handle--bl"></i><i class="selection-handle selection-handle--br"></i></div>
-              <div class="capture-float capture-float--left" aria-hidden="true"><b>01</b><span>框选内容</span></div>
-              <div class="capture-float capture-float--right" aria-hidden="true"><span>屏幕素材</span><b>已就绪 ↗</b></div>
-              <div class="capture-crosshair-cursor" aria-hidden="true"><span>＋</span></div>
-            </div>
-
-            <div class="capture-bottombar">
-              <div class="capture-hint" id="capture-hint" aria-live="polite"><span class="hint-cursor" aria-hidden="true">↖</span><span><b id="capture-live-label">网页演示 · 拖动试着框选一块区域</b><small>真实截图由随序桌面端完成；此处仅演示框选交互</small></span></div>
-              <div class="stage-controls">
-                <div class="stage-caption"><span>产品实机</span><i></i><span id="stage-caption">快捷面板：把高频动作留在指尖。</span><button class="stage-zoom" id="stage-zoom" type="button" aria-label="放大查看产品界面">放大 ↗</button></div>
-                <div class="stage-tabs" role="tablist" aria-label="切换产品实机界面">
-                  <button class="stage-tab" id="stage-tab-workbench" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-shot="/shots/workbench.png" data-dark="0" data-caption="任务匣与内容库：零散资料回到工作现场。" data-alt="随序任务匣与内容库工作台界面">工作现场</button>
-                  <button class="stage-tab is-active" id="stage-tab-panel" type="button" role="tab" aria-selected="true" aria-controls="stage-frame" tabindex="0" data-shot="/shots/panel-light.png" data-dark="0" data-caption="快捷面板：把高频动作留在指尖。" data-alt="随序 38 键快捷面板实机界面">快捷面板</button>
-                  <button class="stage-tab" id="stage-tab-clipboard" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-shot="/shots/clipboard-light.png" data-dark="0" data-caption="本地剪贴板：图文内容快速找回、随时回贴。" data-alt="随序本地剪贴板历史界面">剪贴板</button>
-                  <button class="stage-tab" id="stage-tab-markdown" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-shot="/shots/markdown.png" data-dark="0" data-caption="Markdown：记下思路，留在自己的电脑。" data-alt="随序 Markdown 工作台界面">Markdown</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="hero-bottom"><span>一处收集</span><i></i><span>随时调用</span><i></i><span>本机掌控</span><span class="hero-bottom-aside">核心能力永久免费 <b>·</b> Pro 一次买断</span></div>
+      <div id="capture-hint"><span id="capture-live-label" role="status">拖动选框，试着截下这片风景</span><span class="sr">真实截图由随序桌面端完成</span></div>
+    </section>
+    <section id="features" class="wrap block">
+      <h2>从截图到整理，一气呵成。</h2>
+      <div class="tour">
+        <div class="tabs" role="tablist" aria-label="查看功能">
+          <button class="stage-tab is-active" id="stage-tab-panel" type="button" role="tab" aria-selected="true" aria-controls="stage-frame" tabindex="0"
+            data-shot="/shots/panel-light.png" data-caption="快捷面板 · 新版预览" data-alt="随序快捷面板界面">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h1m3 0h1m3 0h1m2 0h1M7 14h10"/></svg><b>快捷面板</b><span>常用工具放在指尖，按一个键就能截图、录屏或翻译。</span>
+          </button>
+          <button class="stage-tab" id="stage-tab-workbench" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
+            data-shot="/shots/workbench.png" data-caption="任务 · 新版预览" data-alt="随序任务界面">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>任务</b><span>把同一件事的截图、链接和想法放在一起，回来就能接着做。</span>
+          </button>
+          <button class="stage-tab" id="stage-tab-clipboard" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
+            data-shot="/shots/clipboard-light.png" data-caption="剪贴板 · 深色模式" data-alt="随序剪贴板界面">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 3h8v4H8zM8 12h8m-8 4h5"/></svg><b>剪贴板</b><span>找回刚复制的图片或文字，直接贴回正在使用的窗口。</span>
+          </button>
+          <button class="stage-tab" id="stage-tab-markdown" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
+            data-shot="/shots/markdown.png" data-caption="Markdown · 界面预览" data-alt="随序Markdown界面">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h4"/></svg><b>Markdown</b><span>从一条速记开始，在同一个窗口里整理、预览和搜索文档。</span>
+          </button>
         </div>
-      </section>
-
-      <section class="intro-strip" aria-label="随序产品定位">
-        <div class="container intro-strip-inner">
-          <p>
-            不是再装一个工具。<br /><strong
-              >是让已经在做的事，少绕几步。</strong
-            >
-          </p>
-          <div class="intro-tags">
-            <span>截图</span><span>识字</span><span>剪贴板</span
-            ><span>任务匣</span><span>桌面贴图</span>
-          </div>
+        <div id="stage-frame" role="tabpanel" aria-labelledby="stage-tab-panel">
+          <img id="stage-img" src="/shots/panel-light.png" alt="随序快捷面板界面" loading="lazy">
+          <div><span id="stage-caption">快捷面板 · 新版预览</span><button type="button" id="stage-zoom">放大查看 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></svg></button></div>
         </div>
-      </section>
-
-      <section class="section workflow-section" id="features">
-        <div class="container">
-          <div class="section-heading section-heading--split">
-            <div>
-              <span class="section-kicker">01 — HOW IT FITS</span>
-              <h2>从捕捉灵感，<br /><em>到把它用起来。</em></h2>
-            </div>
-            <p>
-              随序把桌面工作中容易断掉的几步接起来：先收住，再整理，最后送到需要它的地方。
-            </p>
+        <p id="tour-description">常用工具放在指尖，按一个键就能截图、录屏或翻译。</p>
+      </div>
+    </section>
+    <section id="pricing" class="block">
+      <div class="wrap">
+        <h2>免费开始，需要时再升级。</h2>
+        <div class="prices">
+          <div class="plan">
+            <h3>随序免费版</h3>
+            <div class="price">¥0 <small>长期免费</small></div>
+            <ul><li>快捷面板、截图标注与钉图</li><li>离线提取文字、剪贴板与素材库</li><li>任务整理、速记与 Markdown</li><li>每组 Pro 功能可试用 3 次</li></ul>
+            <a class="button button--outline" href="https://github.com/huihui200739/suira-updates/releases/download/v0.2.86/Suira-0.2.86-x64.exe">下载 Windows 版</a>
           </div>
-          <div class="workflow-grid">
-            <article class="workflow-card workflow-card--capture">
-              <div class="card-index">A / 捕捉</div>
-              <div class="workflow-visual workflow-visual--capture">
-                <div class="capture-crosshair" aria-hidden="true">+</div>
-                <div class="capture-label">
-                  <span>已复制到剪贴板</span><b>识别文字　→</b>
-                </div>
-                <img
-                  src="/shots/clipboard-light.png"
-                  alt="随序剪贴板历史界面"
-                  loading="lazy"
-                />
-              </div>
-              <div class="workflow-copy">
-                <h3>抓住此刻，不打断思路</h3>
-                <p>
-                  区域截图、基础标注、离线识字。屏幕上看到的内容，马上变成可用的素材。
-                </p>
-              </div>
-            </article>
-            <article class="workflow-card workflow-card--organize">
-              <div class="card-index">B / 整理</div>
-              <div class="workflow-visual workflow-visual--organize">
-                <img
-                  src="/shots/workbench.png"
-                  alt="随序任务匣工作台界面"
-                  loading="lazy"
-                /><span class="workbench-tag">工作现场 · 已保存</span>
-              </div>
-              <div class="workflow-copy">
-                <h3>零散内容，回到工作现场</h3>
-                <p>
-                  任务匣、日历、Markdown
-                  与内容库，让截图、文字和下一步计划待在一起。
-                </p>
-              </div>
-            </article>
-            <article class="workflow-card workflow-card--move">
-              <div class="card-index">C / 调用</div>
-              <div class="workflow-visual workflow-visual--move">
-                <div class="key-stack">
-                  <span>ALT</span><b>F1</b><small>快捷面板</small>
-                </div>
-                <div class="move-chip move-chip--one">贴图　 ↗</div>
-                <div class="move-chip move-chip--two">内容库　＋</div>
-                <div class="move-chip move-chip--three">快捷动作　⌘</div>
-                <div class="move-glow"></div>
-              </div>
-              <div class="workflow-copy">
-                <h3>常用动作，随手就能调用</h3>
-                <p>
-                  38 键面板、应用搜索与快捷动作，把频繁点击收成一次顺手的呼出。
-                </p>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="privacy-band">
-        <div class="container privacy-grid">
-          <div class="privacy-mark" aria-hidden="true">
-            <span></span><span></span><span></span>
-          </div>
-          <div>
-            <span class="section-kicker section-kicker--light"
-              >02 — YOUR DESK, YOUR DATA</span
-            >
-            <h2>你的工作现场，<br /><em>应该由你自己掌控。</em></h2>
-          </div>
-          <p>
-            截图、剪贴板历史、任务与文档都以本地使用为中心设计。无需创建账号，也不必把日常内容交给云端。
-          </p>
-          <a href="#faq" class="text-link text-link--light"
-            >了解隐私与数据 <span aria-hidden="true">↗</span></a
-          >
-        </div>
-      </section>
-
-      <section class="section pricing-section" id="pricing">
-        <div class="container">
-          <div class="section-heading section-heading--center">
-            <span class="section-kicker">03 — SIMPLE PRICING</span>
-            <h2>先免费用。<br /><em>需要更多时，再买断。</em></h2>
-            <p>
-              没有订阅，也没有倒计时。Pro
-              的进阶能力可以先试用，确认适合你的工作流再决定。
-            </p>
-          </div>
-          <div class="plans-grid">
-            <article class="plan-card plan-card--free">
-              <div class="plan-overline">
-                <span>START HERE</span><span class="plan-symbol">○</span>
-              </div>
-              <h3>免费版</h3>
-              <p class="plan-desc">
-                把日常桌面动作收在一处，长期使用也不收费。
-              </p>
-              <div class="plan-price">
-                <strong>¥0</strong><span>永久免费</span>
-              </div>
-              <ul class="plan-list">
-                <li>区域截图与基础标注</li>
-                <li>38 键面板与本地快捷动作</li>
-                <li>剪贴板历史、桌面贴图</li>
-                <li>离线中英文识字</li>
-                <li>任务匣、日历与 Markdown</li>
-              </ul>
-              <a
-                class="button button--outline"
-                href="https://github.com/huihui200739/suira-updates/releases/latest"
-                target="_blank"
-                rel="noopener noreferrer"
-                >下载免费版 <span aria-hidden="true">↗</span></a
-              >
-            </article>
-            <article class="plan-card plan-card--pro">
-              <div class="plan-overline">
-                <span>SUIRA / PRO</span><span class="plan-symbol">✳</span>
-              </div>
-              <h3>随序 Pro</h3>
-              <p class="plan-desc">
-                解锁更完整的工作流。每项进阶功能均可先免费试用 3 次。
-              </p>
-              <div class="plan-price">
-                <strong id="tier-price" data-price>¥9.90</strong
-                ><span>一次买断 · 永久有效</span>
-              </div>
-              <ul class="plan-list">
-                <li>步骤图、录屏与长截图增强</li>
-                <li>工作现场保存与一键恢复</li>
-                <li>局域网快传与更多进阶工具</li>
-                <li>一份授权，可用于 2 台电脑</li>
-                <li>包含后续正式版更新</li>
-              </ul>
-              <a class="button button--blue button--wide" href="#checkout"
-                >查看 Pro 并买断 <span aria-hidden="true">↗</span></a
-              >
-            </article>
-          </div>
-          <details class="comparison">
-            <summary>
-              展开查看功能对比 <span aria-hidden="true">＋</span>
-            </summary>
-            <div class="table-scroll">
-              <table class="matrix" aria-label="免费版与随序 Pro 功能对比">
-                <thead>
-                  <tr>
-                    <th>功能模块</th>
-                    <th>免费版</th>
-                    <th>随序 Pro</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>截图与标注</td>
-                    <td>区域截图、常用标注、隐私打码</td>
-                    <td>原位二次编辑、步骤图与更多标注能力</td>
-                  </tr>
-                  <tr>
-                    <td>桌面贴图与长截图</td>
-                    <td>桌面置顶贴图、基础长截图</td>
-                    <td>多图对照与高清长图拼接</td>
-                  </tr>
-                  <tr>
-                    <td>面板与快捷动作</td>
-                    <td>默认键位、应用搜索与基础动作</td>
-                    <td>键位包、组合动作与场景方案</td>
-                  </tr>
-                  <tr>
-                    <td>剪贴板与文字</td>
-                    <td>本地历史、离线中英文识字</td>
-                    <td>长周期保留、清洗排版、翻译与模型扩展</td>
-                  </tr>
-                  <tr>
-                    <td>工作台</td>
-                    <td>任务匣、日历与 Markdown</td>
-                    <td>工作现场胶囊与局域网快传</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </div>
-      </section>
-
-      <section class="checkout-section" id="checkout">
-        <div class="container checkout-grid">
-          <div class="checkout-copy">
-            <span class="section-kicker section-kicker--light"
-              >04 — GET SUIRA PRO</span
-            >
-            <h2>买一次，<br /><em>把顺手留在桌面。</em></h2>
-            <div class="checkout-price-line">
-              <strong id="checkout-price" data-price>¥9.90</strong
-              ><span>一次买断<br />永久有效</span>
-            </div>
-            <p>
-              继续后会生成本次订单识别码。支付宝确认付款后，许可证密钥会显示在页面上；请立即复制并下载凭证。
-            </p>
-            <ul class="checkout-promises">
-              <li>无订阅、无自动续费</li>
-              <li>每项 Pro 功能先试用 3 次</li>
-              <li>一份授权支持 2 台电脑</li>
-              <li>订单识别码会保存在你的浏览器中</li>
-            </ul>
-            <div class="license-card" aria-hidden="true">
-              <div class="license-card-top">
-                <img src="/icon.png" alt="" width="24" height="24" /><span
-                  >LICENSE / SUIRA PRO</span
-                ><i>VERIFIED</i>
-              </div>
-              <div class="license-card-key">SUIRA · XXXX · XXXX · XXXX</div>
-              <div class="license-card-bottom">
-                <span>ONE-TIME PURCHASE</span><span>2 DEVICES</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="checkout-card">
+          <div class="plan pro" id="checkout" data-product-id="DIRECT_afb4dc262986303788566930c717598c">
             <div class="checkout-card-head">
-              <div>
-                <span class="checkout-step">SECURE CHECKOUT / 01</span>
-                <h3>领取你的许可证</h3>
-              </div>
-              <div class="status-chip">
-                <span class="dot" id="product-dot" aria-hidden="true"></span
-                ><span id="product-status-text">正在连接支付宝…</span>
-              </div>
+              <h3>随序 Pro</h3>
+              <span class="status-chip"><span class="dot" id="product-dot"></span><span id="product-status-text">正在查询价格…</span></span>
             </div>
-            <div class="field license-reminder" id="license-step">
-              <span class="license-reminder-mark" aria-hidden="true">01</span>
-              <div>
-                <strong>先拿到订单识别码</strong>
-                <p>继续后会在此设备生成并保存。付款完成，请下载许可证凭证；目前不提供邮箱找回。</p>
-              </div>
-            </div>
+            <div class="price"><span data-price>¥9.90</span> <small>一次买断 · 最多 2 台电脑</small></div>
+            <ul><li>全部免费功能，另含 7 组 Pro 工具</li><li>长截图、步骤图与轻量录屏</li><li>截图翻译、语音输入与局域网快传</li><li>工作现场胶囊、键位包、快捷短语与窗口排布</li></ul>
+            <p id="license-step">付款后请下载许可证并妥善保存。暂不支持邮箱找回。</p>
             <div
               id="status-notice"
               class="notice"
@@ -387,10 +110,10 @@
             <div class="desk-actions desk-actions--single" id="start-actions">
               <button
                 class="button button--blue button--wide"
-                id="btn-generate-qr"
+                id="btn-generate-qr" disabled
                 type="button"
               >
-                前往支付宝收银台付款（¥9.90） <span aria-hidden="true">↗</span>
+                正在查询价格… <span aria-hidden="true">↗</span>
               </button>
             </div>
             <div id="qr-panel" class="qr-stage" hidden>
@@ -440,7 +163,7 @@
               <div id="cert-key-display" class="cert-key-box">
                 SUIRA-XXXX-XXXX-XXXX
               </div>
-              <div class="cert-actions">
+              <div class="cert-actions desk-actions">
                 <button
                   class="button button--blue"
                   id="btn-cert-copy"
@@ -463,17 +186,17 @@
               </div>
               <p id="cert-launch-tip" class="cert-launch-tip" hidden></p>
             </div>
-            <details class="recover-box">
+            <details id="recover" class="recover-box">
               <summary>
-                已经有订单识别码？重新核验 <span aria-hidden="true">＋</span>
+                查询已有订单 <span aria-hidden="true">＋</span>
               </summary>
               <div class="recover-inner">
                 <div class="field-row">
                   <input
-                    id="recover-input"
+                    id="recover-input" autocomplete="off" aria-label="订单识别码或许可证密钥"
                     class="input"
                     type="text"
-                    placeholder="粘贴本机保存的许可证密钥或买家 ID"
+                    placeholder="订单识别码或许可证密钥"
                   /><button
                     class="button button--outline"
                     id="btn-recover"
@@ -486,116 +209,26 @@
               </div>
             </details>
             <div class="desk-foot">
-              <span>商品编号 DIRECT_afb4dc262986303788566930c717598c</span
-              ><span id="verify-badge">安全连接中</span>
+              <span id="verify-badge">安全连接中</span>
             </div>
           </div>
         </div>
-      </section>
-
-      <section class="section faq-section" id="faq">
-        <div class="container faq-layout">
-          <div class="faq-intro">
-            <span class="section-kicker">05 — GOOD TO KNOW</span>
-            <h2>你可能<br /><em>还想知道。</em></h2>
-            <p>关于免费版、许可证、数据与更新，简单说明。</p>
-          </div>
-          <div class="faq-list">
-            <details class="faq-item" open>
-              <summary>不购买 Pro，免费版会到期吗？</summary>
-              <p>
-                不会。截图、标注、桌面贴图、基础面板、本地剪贴板与离线识字等核心能力可永久免费使用，不含广告，也不设使用期限。
-              </p>
-            </details>
-            <details class="faq-item">
-              <summary>一份 Pro 授权可以在哪些设备使用？</summary>
-              <p>
-                一份授权支持最多 2 台 Windows
-                电脑。更换设备或重装系统时，可先在旧设备解绑，再在新设备激活。
-              </p>
-            </details>
-            <details class="faq-item">
-              <summary>我会不会需要按月续费？</summary>
-              <p>
-                不会。Pro
-                是一次性买断，许可证永久有效，没有自动续费；后续正式版本更新包含在授权内。
-              </p>
-            </details>
-            <details class="faq-item">
-              <summary>我的截图、剪贴板和文档会上传吗？</summary>
-              <p>
-                不会。截图、剪贴板历史、任务和本地文档以本机保存为主。订单通过支付宝核验；请在付款后保存许可证密钥，网站暂不提供邮箱找回。
-              </p>
-            </details>
-            <details class="faq-item">
-              <summary>付款后如何激活？</summary>
-              <p>
-                使用支付宝完成付款并返回本页核验。取得许可证后，可以复制密钥，或点击「打开随序激活」唤起客户端。
-              </p>
-            </details>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <dialog
-      class="shot-dialog"
-      id="shot-dialog"
-      aria-labelledby="shot-dialog-title"
-    >
-      <div class="shot-dialog-shell">
-        <div class="shot-dialog-head">
-          <div>
-            <span class="section-kicker">PRODUCT VIEW</span>
-            <h2 id="shot-dialog-title">产品实机</h2>
-          </div>
-          <button
-            class="shot-dialog-close"
-            id="shot-dialog-close"
-            type="button"
-            aria-label="关闭产品截图"
-          >
-            <span aria-hidden="true">&times;</span>
-          </button>
-        </div>
-        <img
-          id="shot-dialog-img"
-          src="/shots/panel-light.png"
-          alt="随序产品界面放大预览"
-        />
       </div>
-    </dialog>
-
-    <footer class="site-footer">
-      <div class="container footer-top">
-        <a class="brand brand--footer" href="#top"
-          ><img src="/icon.png" alt="" width="30" height="30" /><span
-            class="brand-name"
-            >随序 <b>SUIRA</b></span
-          ></a
-        >
-        <p>把屏幕上的灵感，顺手留下。</p>
-        <a class="footer-back" href="#top">回到顶部 ↑</a>
+    </section>
+    <section id="faq" class="wrap block">
+      <h2>常见问题</h2>
+      <div>
+        <details><summary>如何安装和更新随序？</summary><p>下载 Windows 11 x64 安装包后运行。已有用户可在随手面板的「…」菜单检查更新。若无法下载，请从 <a href="https://github.com/huihui200739/suira-updates/releases/latest">GitHub 发布页</a> 选择最新的 .exe 文件。</p></details>
+        <details><summary>截图和文字会上传吗？</summary><p>截图、任务和剪贴板历史保存在本机。内置离线识字可以在本地完成。使用在线翻译或云端语音等服务时，对应内容会发送给所选服务商。</p></details>
+        <details><summary>买了 Pro，还需要配置模型吗？</summary><p>Pro 解锁桌面工具，不含第三方模型的调用费用。使用需要自备密钥的服务时，请在设置中配置提供商和密钥。</p></details>
+        <details><summary>付款后如何激活？换电脑怎么办？</summary><p>付款成功后点击「打开随序并自动激活」，或在随序设置中粘贴许可证密钥。更换电脑前可先在原设备解绑。已保存识别码的用户可以<a href="#recover">查询订单</a>。</p></details>
       </div>
-      <div class="container footer-bottom">
-        <span>© 2026 随序 SUIRA · Windows 桌面工作台</span>
-        <div>
-          <a
-            href="https://github.com/huihui200739/suira-updates/releases/latest"
-            target="_blank"
-            rel="noopener noreferrer"
-            >下载客户端</a
-          ><a
-            href="https://github.com/huihui200739/suira-updates"
-            target="_blank"
-            rel="noopener noreferrer"
-            >项目主页</a
-          ><a href="#checkout">许可证与支持</a>
-        </div>
-      </div>
-    </footer>
-
-    <script src="/qrcode.min.js" defer></script>
-    <script src="/site.js" defer></script>
-  </body>
+    </section>
+  </main>
+  <dialog id="shot-dialog" aria-label="产品界面大图">
+    <button type="button" id="shot-dialog-close" aria-label="关闭大图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <img id="shot-dialog-img" alt="随序界面">
+  </dialog>
+  <footer class="wrap"><a class="brand" href="#top"><img src="/icon.png" width="34" height="34" alt="">随序 <small>SUIRA</small></a><a href="https://github.com/huihui200739/suira-updates/releases/latest">更新日志</a><a href="#recover">查询订单</a><a href="#top">回到顶部 ↑</a></footer>
+</body>
 </html>
