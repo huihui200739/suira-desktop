@@ -60,6 +60,16 @@ const windowMaterial = createWindowMaterial();
 const {installFramelessMaximize}=require('./lib/frameless-maximize');
 let recoveryCenter, desktopSession, stopEnvironment;
 let updateController;
+let nextUpdateCheck = 0;
+function scheduleUpdateCheck() {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR || Date.now() < nextUpdateCheck) return;
+  nextUpdateCheck = Date.now() + 6 * 3600000;
+  setTimeout(() => {
+    updates().check().then(state => {
+      if (state.phase === 'error') nextUpdateCheck = Date.now() + 15 * 60000;
+    }).catch(error => reportDiagnostic('warn', 'update-check', error));
+  }, 2500).unref();
+}
 let updateInstallPrepared=false;
 function updates(){
   return updateController??=require('./lib/desktop-update').createDesktopUpdate({
@@ -1432,6 +1442,7 @@ function createQuickWindow() {
   prepareFloatingSurface(quickWindow, 12, true);
   quickWindow.__instantTransitions=panelNative.disableTransitions(quickWindow);
   quickWindow.on('will-resize',event=>event.preventDefault());
+  positionQuickPanel(quickWindow);
   quickWindow.__loaded=quickWindow.loadFile(path.join(__dirname, 'src', 'quickpanel.html'));
   quickWindow.__loaded.catch(error=>console.warn('面板加载失败:',error.message));
   quickWindow.setMenuBarVisibility(false);
@@ -1547,6 +1558,13 @@ async function showQuickPanel({ focus = true } = {}) {
     }
     if(revision!==quickShowRevision||win.isDestroyed())return;
     await win.__loaded;
+    if (revision!==quickShowRevision || win.isDestroyed()) return;
+    if (!win.isVisible()) {
+      const before = win.getBounds();
+      positionQuickPanel(win, undefined, { skipClip: true });
+      const after = win.getBounds();
+      if (before.width !== after.width || before.height !== after.height) primeQuickFrame(win);
+    }
     await win.__frameReady;
     // Coalesce a hide/toggle queued in the same input turn without a timed fade.
     await new Promise(resolve=>setImmediate(resolve));
@@ -1555,8 +1573,7 @@ async function showQuickPanel({ focus = true } = {}) {
     win.__showingSync = Boolean(focus);
     try {
       if(!wasVisible){
-        positionQuickPanel(win, undefined, { skipClip: true });
-        win.setAlwaysOnTop(true, 'floating');
+        if (!win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'floating');
         if(focus)win.show();
         else win.showInactive();
       }
@@ -1571,7 +1588,10 @@ async function showQuickPanel({ focus = true } = {}) {
     } finally {
       win.__showingSync = false;
     }
-    if(!wasVisible)win.webContents.send('quick:shown');
+    if(!wasVisible){
+      win.webContents.send('quick:shown');
+      scheduleUpdateCheck();
+    }
     win.webContents.send('quick:selection',panelSelection?{...panelSelection,returnTarget:undefined}:null);
   }catch(error){if(!win.isDestroyed())console.warn('面板显示失败:',error.message);}
   finally{if(!win.isDestroyed()&&revision===quickShowRevision)win.__showRequested=false;}
@@ -4664,7 +4684,7 @@ function registerIpc() {
     return { ok: true, id: created.id };
   });
   const recorderController = registerRecorderIpc({
-    windowIpc,
+    windowIpc, store,
     requireTrial: sender => proTrialBlock('stepshot-recorder', sender),
     desktopCapturer,
     dialog,
@@ -4709,6 +4729,11 @@ function registerIpc() {
   stepShotControllerRef = stepShotController;
   app.once('before-quit', () => stepShotController.cleanup());
   const ocrWindowController = registerOcrWindowIpc({
+    prepareWindow(win) {
+      prepareFloatingSurface(win, 12, false);
+      prepareDesktopWindow(win);
+      panelNative.disableTransitions(win);
+    },
     windowIpc,
     screen,
     nativeImage,
@@ -5031,6 +5056,12 @@ function registerIpc() {
   windowIpc.handle('image-editor:open', async (event, options={}) => {
     try {
       const current=editorWindows.get(event.sender.id);
+      if (current && options.paste === true) {
+        const image = await clipboard.readImage();
+        if (image.isEmpty()) return {ok:false,error:'剪贴板中没有图片'};
+        imageEditor.validateImage(image);
+        options = {dataUrl:image.toDataURL()};
+      }
       let filePath=typeof options.filePath==='string'?options.filePath:'';
       if(options.pick) {
         const owner=current?.win||BrowserWindow.fromWebContents(event.sender);
@@ -6358,6 +6389,7 @@ function registerIpc() {
   windowIpc.handle('settings:get', () => publicSettings());
   windowIpc.handle('settings:update', async (_event, patch) => {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
+    delete incoming.recordingDirectory;
     if (Object.hasOwn(incoming, 'license') || Object.hasOwn(incoming, 'proTrials')) return { ok: false, error: '请通过许可证窗口修改授权' };
     if (typeof incoming.translateBaseUrl === 'string' && incoming.translateBaseUrl.trim()) {
       try { incoming.translateBaseUrl = serviceEndpoint(incoming.translateBaseUrl).href; }

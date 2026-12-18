@@ -1620,6 +1620,10 @@ function deferCloseSubmenu(){
 }
 let updateState={phase:'idle'};
 function renderUpdate(value){
+  const notice = $('#quick-update');
+  notice.hidden = !value.version || !['available','downloading','ready'].includes(value.phase);
+  notice.textContent = value.phase === 'ready' ? '重启更新 ' + value.version
+    : value.phase === 'downloading' ? '下载中 ' + Math.round(value.percent || 0) + '%' : '新版本 ' + value.version;
   updateState=value;$('#update-version').textContent=`当前 ${value.current||''}${value.version?' → '+value.version:''}`;
   $('#update-message').textContent=value.message||'检查是否有新的正式版本。';
   $('#update-progress').hidden=value.phase!=='downloading';$('#update-progress').value=value.percent||0;
@@ -1634,6 +1638,7 @@ function closeUpdates(){$('#update-dialog')._dialogCleanup?.(false);$('#update-d
 async function openUpdates(){
   $('#update-dialog').hidden=false;$('#update-close').focus();
   window.SuiraUI?.openDialog($('#update-dialog'),{surface:$('.update-card'),trigger:$('#panel-more'),close:closeUpdates});
+  if (['available','ready','downloading'].includes(updateState.phase)) return;
   try{renderUpdate(await window.suira.updates.check());}catch{renderUpdate({phase:'error',message:'检查失败，请稍后重试。'});}
 }
 function closeMoreMenu(restore=true){
@@ -2072,6 +2077,8 @@ function installEvents() {
   showGuideIfNeeded().catch(()=>{});
   $('#update-close').onclick=closeUpdates;
   window.suira.updates?.onState(renderUpdate);
+  window.suira.updates?.state?.().then(value => { if (value && updateState.phase === 'idle') renderUpdate(value); }).catch(()=>{});
+  $('#quick-update').onclick = () => openUpdates();
   listen($('#update-calendar'),'click',async()=>{await window.suira.quick.hide();await window.suira.workspace.open('calendar');});
   listen($('#update-action'),'click',async()=>{if($('#update-action').getAttribute('aria-disabled')==='true')return;const api=window.suira.updates;renderUpdate(await (updateState.phase==='available'?api.download():updateState.phase==='ready'?api.install():api.check()));});
   $('#update-dialog').addEventListener('click',event=>{if(event.target===$('#update-dialog'))closeUpdates();});
@@ -2945,7 +2952,6 @@ function installEvents() {
     $('#panel').dataset.peek = 'false';
     if ($('#peek-banner')) $('#peek-banner').hidden = true;
     window.SuiraUI?.dismissHints?.();
-    window.SuiraUI?.resetReveal?.($('#panel'));
     window.SuiraGlassSelect?.close();
     await initialPanelLoad;
     closeMoreMenu(false);
@@ -2965,7 +2971,13 @@ function installEvents() {
     closeTranslate();
     await document.fonts.ready;
     window.SuiraUI?.syncSelections?.();
-    await new Promise(resolve=>requestAnimationFrame(resolve));
+    // A hidden Chromium surface may not receive another animation frame until shown.
+    // Flush the final layout, then yield for paint without waiting on a throttled frame.
+    $('#panel').getBoundingClientRect();
+    await new Promise(resolve => {
+      const fallback = setTimeout(resolve, 40);
+      requestAnimationFrame(() => { clearTimeout(fallback); setTimeout(resolve, 0); });
+    });
     document.documentElement.dataset.panelPrepared=String(token);
     window.suira.quick.prepared(token);
   });
@@ -2979,7 +2991,6 @@ function installEvents() {
     } else {
       renderRecentContext();
     }
-    window.SuiraUI?.reveal($('#panel'));
     showGuideIfNeeded();
   });
 }

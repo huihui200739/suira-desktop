@@ -356,7 +356,16 @@
 .mia-shell .mia-location[data-location^="folder:"] small { margin-left:auto; }
 .mia-shell .mia-location[aria-current="true"] { background:var(--accent-soft); color:var(--accent-deep); }
 .mia-shell .mia-library .mia-list-head { height:56px; gap:8px; }
-.mia-shell .mia-library .mia-list-head #md-search { border-radius:9px; height:34px; font-size:13px; }
+.mia-shell .mia-library .mia-list-head #md-search { border-radius:9px; height:32px; min-height:32px; font-size:13px; }
+#md-rename { margin-inline-end:auto; flex:none; border:0; background:transparent; color:var(--mia-muted); font-size:12px; padding:6px 0; cursor:pointer; }
+#md-rename:hover { color:var(--mia-ink); }
+.mia-shell #md-sidebar-collapse { width:auto; padding-inline:8px; font-size:12px; }
+.mia-shell .mia-library .mia-sections[hidden], .mia-shell #md-rename[hidden], .mia-shell #md-title[hidden] { display:none; }
+.mia-shell .mia-library .mia-sections:not(:has([data-location="local"])) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tool-window[data-tool="markdown"] .mia-list-head #md-new {
+  box-sizing:border-box; flex:0 0 32px; width:32px; height:32px; min-height:32px; max-height:32px;
+  align-self:center; padding:0; border-radius:9px; display:grid; place-items:center; box-shadow:none;
+}
 .mia-shell .mia-notes #md-list { padding:8px; }
 .mia-shell .md-list-item { margin-bottom:3px; }
 .mia-shell .md-list-item .mia-row { border-radius:9px; padding-left:12px; }

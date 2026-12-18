@@ -27,8 +27,19 @@ setInterval(()=>{if(!app.isReady())return;try{
  let id=0;const rpc=async extra=>{const request=++id;fs.writeFileSync(control+'.next',JSON.stringify({id:request,...extra}));fs.renameSync(control+'.next',control);return until(()=>{if(!fs.existsSync(response))return;const data=JSON.parse(fs.readFileSync(response));return data.id===request?data.value:null;});};
  const main=await until(()=>connect(port,t=>t.url.endsWith('/index.html')));sockets.push(main.ws);await until(()=>main.evaluate('Boolean(window.suira)'));
  const measured=[];
- const show=async()=>{const before=await rpc(),start=Date.now();await main.evaluate('window.suira.quick.show()');const result=await until(async()=>{const r=await rpc();return r.visible&&r.frames.length>before.frames.length&&r.frames.at(-1).dom?r:null;});const frame=result.frames.at(-1);assert.equal(frame.dom.keys,38);assert.equal(frame.dom.mode,'actions');assert.ok(frame.dom.prepared);assert.ok(['none','panel-reveal'].includes(frame.dom.animation));assert.equal(frame.native,true);assert.equal(frame.frame,true);const inspectedMs=Date.now()-start;measured.push({nativeMs:frame.at-start,inspectedMs});return inspectedMs;};
+ const show=async()=>{const before=await rpc(),start=Date.now();await main.evaluate('window.suira.quick.show()');const result=await until(async()=>{const r=await rpc();return r.visible&&r.frames.length>before.frames.length&&r.frames.at(-1).dom?r:null;});const frame=result.frames.at(-1);assert.equal(frame.dom.keys,38);assert.equal(frame.dom.mode,'actions');assert.ok(frame.dom.prepared);assert.equal(frame.dom.animation,'none');assert.equal(frame.native,true);assert.equal(frame.frame,true);const inspectedMs=Date.now()-start;measured.push({nativeMs:frame.at-start,inspectedMs});return inspectedMs;};
  const cold=await show();let panel=await until(()=>connect(port,t=>t.url.endsWith('/quickpanel.html')));sockets.push(panel.ws);
+ const notice=await panel.evaluate(`(()=>{
+   const el=document.getElementById('quick-update');
+   const hidden=el.hidden;
+   renderUpdate({current:'1.0.0',version:'1.0.1',phase:'available'});
+   const label=el.textContent,visible=el.checkVisibility();
+   el.click();
+   const action=document.getElementById('update-action').textContent;
+   closeUpdates();renderUpdate({phase:'current'});
+   return {hidden,label,visible,action,cleared:el.hidden};
+ })()`);
+ assert.deepEqual(notice,{hidden:true,label:'新版本 1.0.1',visible:true,action:'下载更新',cleared:true});
  const first=await rpc();
  assert.equal(first.visible,true,'The repeated request starts with the panel open');
  await panel.evaluate('window.suira.quick.show()');

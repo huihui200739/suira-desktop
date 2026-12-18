@@ -15,6 +15,9 @@ const {generateKey}=require('../lib/crypto-store');
 
 async function run() {
   const rows=Array.from({length:10000},(_,i)=>({id:String(i),createdAt:i,title:'文档 '+i,kind:'text',text:'示例'}));
+  const mixed = [...rows, {id:'md',meta:{workspace:'markdown'}}];
+  assert.deepEqual(pageOf(mixed,{countOnly:true}),{total:10000});
+  assert.equal(pageOf(mixed,{query:'文档 0'}).total, pageOf(mixed,{countOnly:true}).total);
   const times=[];
   for(let i=0;i<101;i++){
     const start=performance.now();

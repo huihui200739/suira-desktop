@@ -104,7 +104,8 @@ contextBridge.exposeInMainWorld('suira', {
   },
   recorder: {
     open: () => ipcRenderer.invoke('recorder:open'),
-    sources: () => ipcRenderer.invoke('recorder:sources'),
+    sources: (screensOnly = false) => ipcRenderer.invoke('recorder:sources', screensOnly),
+    directory: (pick = false) => ipcRenderer.invoke('recorder:directory', pick),
     setMode: (mode, options = {}) => ipcRenderer.invoke('recorder:set-mode', { mode, sourceBounds: options?.sourceBounds }),
     save: (payload) => ipcRenderer.invoke('recorder:save', payload),
     startHud: (options) => ipcRenderer.invoke('recorder:start-hud', options),
@@ -432,7 +433,7 @@ contextBridge.exposeInMainWorld('suira', {
 // Frameless Windows surfaces use page-owned resize hit areas. Keeping the system
 // thick frame would reintroduce its rectangular gray backdrop outside CSS corners.
 window.addEventListener('DOMContentLoaded', () => {
-  if(location.pathname.endsWith('/index.html')){
+  if(location.pathname.endsWith('/index.html') || location.pathname.endsWith('/ocr-window.html')){
     const update=state=>{document.documentElement.dataset.windowActive=String(Boolean(state.focused));document.documentElement.dataset.windowMaximized=String(Boolean(state.maximized));};
     ipcRenderer.on('window:state',(_event,state)=>update(state));
     ipcRenderer.invoke('window:state').then(update).catch(()=>{});

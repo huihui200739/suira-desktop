@@ -323,20 +323,32 @@
       host.innerHTML = pills.join('');
     }
 
+    function sessionLine(value) {
+      const text = String(value || '').replace(/(?:request[_ -]?id|trace[_ -]?id)\s*[:=]\s*[\w-]+/ig, '')
+        .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1').replace(/https?:\/\/\S+/g, '')
+        .replace(/[*~\x60#]+/g, ' ').replace(/^\s*[-+>]+\s*/, '').replace(/\s+/g, ' ').trim();
+      if (/402\s+Insufficient Balance/i.test(text)) return '余额不足，请检查账户';
+      if (/^Generate a short git branch name/i.test(text)) return '生成 Git 分支名';
+      return text.split(/\s*\|.*\|/)[0].trim().replace(/[（(]\s*[）)]/g, '');
+    }
+
     function renderSessionRow(item) {
-      const subtitle = item.status === 'waiting'
-        ? (item.waitingPrompt || item.summary || '停下来等你回话')
-        : (item.summary || item.projectName || '点击查看会话详情');
+      const summary = sessionLine(item.status === 'waiting' ? item.waitingPrompt || item.summary : item.summary);
+      const title = sessionLine(item.title);
+      const generic = !title || /^(GPT|Claude|反重力)\s*会话$/i.test(title);
+      const task = (generic && summary ? summary : title) || '未命名会话';
+      const project = item.projectName !== '本地会话' ? item.projectName : '';
+      const detail = summary !== task && !/^(我是\s*Gemini|I am Gemini)/i.test(summary) ? summary : '';
+      const subtitle = [project, detail || (item.status === 'waiting' ? '等待你的确认' : '')].filter(Boolean).join(' · ');
       return `
         <div class="ar-session-row" role="button" tabindex="0" data-status="${safeStatus(item.status)}" data-ar-open-detail="${escapeHtml(item.id)}">
           ${renderAvatar(item)}
           <div class="ar-session-body">
             <div class="ar-session-title-line">
               ${ui.view === 'recent' ? '<span class="ar-source-name">' + escapeHtml(item.providerName || PROVIDER_LABELS[item.provider] || item.provider) + '</span>' : ''}
-              <span class="ar-session-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</span>
-              ${item.projectName ? `<span class="ar-session-proj" title="${escapeHtml(item.cwd || item.projectName)}">${escapeHtml(item.projectName)}</span>` : ''}
+              <span class="ar-session-title" title="${escapeHtml(item.title)}">${escapeHtml(task)}</span>
             </div>
-            <div class="ar-session-summary" title="${escapeHtml(subtitle)}">${escapeHtml(subtitle)}</div>
+            ${subtitle ? '<div class="ar-session-summary" title="' + escapeHtml(subtitle) + '">' + escapeHtml(subtitle) + '</div>' : ''}
           </div>
           <div class="ar-session-right">
             ${renderStatusPill(item)}

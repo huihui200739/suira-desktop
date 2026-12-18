@@ -15,10 +15,29 @@
   shell.className = 'editor-shell';
   shell.innerHTML = `<header class="editor-head">
     <div class="editor-brand"><img src="../assets/suira-icon-runtime.png" alt=""><b>改图</b><span id="editor-name">图片工作台</span></div>
+    <div class="editor-actions">
+      <button type="button" id="editor-compare" title="按住查看原图">按住对比</button>
+      <button type="button" id="editor-reset">恢复全图</button>
+    </div>
     <button type="button" id="editor-open" data-hint="打开图片 (Ctrl+O)">打开图片</button>
     <div class="editor-window-controls"><button type="button" data-window="minimize" aria-label="最小化">−</button><button type="button" data-window="maximize" aria-label="最大化或还原">□</button><button type="button" data-window="close" aria-label="关闭">×</button></div>
     </header>
-    <main class="editor-empty" id="editor-empty"><svg viewBox="0 0 48 48"><rect x="5" y="7" width="38" height="34" rx="7"/><circle cx="17" cy="18" r="3"/><path d="m6 35 11-11 8 8 8-14 10 17"/></svg><h1>把图片放进来</h1><p>拖入图片，或按 Ctrl+V 粘贴</p><button type="button" id="editor-empty-open">打开本地图片</button><small>PNG · JPG · WebP · BMP</small></main>
+    <main class="editor-empty" id="editor-empty">
+      <section class="editor-drop">
+        <svg aria-hidden="true" viewBox="0 0 64 64">
+          <rect class="editor-back" x="12" y="10" width="42" height="36" rx="7" transform="rotate(-12 33 28)"/>
+          <rect x="9" y="17" width="46" height="36" rx="7"/><circle cx="23" cy="29" r="3"/>
+          <path d="m10 46 11-10 9 8 10-14 14 16"/>
+        </svg>
+        <h1>拖入图片开始编辑</h1>
+        <p>裁剪、标注、打码，或为图片添加背景</p>
+        <div class="editor-import">
+          <button type="button" id="editor-empty-open">打开图片 <kbd>Ctrl O</kbd></button>
+          <button type="button" id="editor-paste">粘贴图片 <kbd>Ctrl V</kbd></button>
+        </div>
+        <small>PNG · JPG · WebP · BMP</small>
+      </section>
+    </main>
     <footer class="editor-foot"><span id="editor-status" role="status" aria-live="polite">原图保留，编辑结果保存为新图片</span><span id="editor-size"></span></footer>`;
   document.body.appendChild(shell);
   const status = document.getElementById('editor-status');
@@ -31,6 +50,24 @@
   }
   const pick = () => open({ pick: true });
   document.getElementById('editor-open').onclick = pick;
+  document.getElementById('editor-paste').onclick = () => open({paste:true});
+  document.getElementById('editor-reset').onclick = () => {
+    selectWholeScreen();
+    setTool('select');
+    report('已恢复完整画面，标注已保留');
+  };
+  const compare = document.getElementById('editor-compare');
+  const endCompare = () => document.body.classList.remove('editor-comparing');
+  compare.onpointerdown = event => {
+    if (event.button !== 0) return;
+    compare.setPointerCapture(event.pointerId);
+    document.body.classList.add('editor-comparing');
+  };
+  compare.onlostpointercapture = compare.onblur = compare.onkeyup = endCompare;
+  compare.onkeydown = event => {
+    if (event.key === ' ' || event.key === 'Enter') document.body.classList.add('editor-comparing');
+  };
+  window.addEventListener('blur',endCompare);
   document.getElementById('editor-empty-open').onclick = pick;
   shell.querySelectorAll('[data-window]').forEach(button => { button.onclick = () => api.window(button.dataset.window); });
   document.addEventListener('keydown', event => {
@@ -92,7 +129,7 @@
       document.body.classList.toggle('editor-has-image',Boolean(image));
       document.getElementById('editor-empty').hidden = Boolean(image);
       document.getElementById('editor-name').textContent = payload?.name || '图片工作台';
-      if (image) { this.layout(image); report('原图保留 · A 裁剪选区 · 悬停图标查看快捷键'); }
+      if (image) { this.layout(image); report('A 裁剪　P 画笔　T 文字　M 马赛克　Ctrl + Z 撤销'); }
     }
   };
 })();

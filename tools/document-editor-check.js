@@ -55,7 +55,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
    const geometry = await md.evaluate(`(() => {
      const rect = selector => document.querySelector(selector).getBoundingClientRect();
      const library = rect('.mia-library'), notes = rect('.mia-notes'), main = rect('.mia-main');
-     const title = rect('#md-title'), source = rect('#md-editor'), actions = rect('.mia-actions');
+     const title = rect(document.getElementById('md-title').hidden ? '#md-rename' : '#md-title'), source = rect('#md-editor'), actions = rect('.mia-actions');
      return {library:library.toJSON(), notes:notes.toJSON(), main:main.toJSON(), title:title.toJSON(), source:source.toJSON(), actions:actions.toJSON(), pad:parseFloat(getComputedStyle(document.getElementById('md-editor')).paddingLeft), scroll:document.documentElement.scrollWidth, window:innerWidth, collapsed:document.getElementById('md-format-bar').hidden};
    })()`);
    const {library,notes,main:paper,title,source,actions,pad,scroll,window:viewport,collapsed} = geometry;

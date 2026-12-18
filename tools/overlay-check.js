@@ -240,6 +240,8 @@ const check = (name, cond, detail) => {
       hintHidden: document.getElementById('capture-hint').classList.contains('is-hidden')
     })`);
     const rl = JSON.parse(released);
+    check('框选后停留在截图模式', await evaluate(send,
+      'document.querySelector(".capture-mode").classList.contains("is-active") && !document.querySelector("[data-tool=pen]").classList.contains("is-active")'), released);
     check('松开后 #tool-dock 出现', rl.dockHidden === false, released);
     check('合帧后选区尺寸取最后一帧坐标', rl.selW === 300 && rl.selH === 150, released);
     check('工具栏定位在选区下方（有 left/top，且在视口内）',

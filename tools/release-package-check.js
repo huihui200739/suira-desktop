@@ -116,18 +116,27 @@ const publish=require('../package.json').build.publish[0],sha512=crypto.createHa
 assert.equal(config.provider,publish.provider);assert.equal(config.owner,publish.owner);assert.equal(config.repo,publish.repo);assert.equal(feed.version,version);
 const updateFile=feed.files.find(file=>file.url===path.basename(installer));assert.ok(updateFile);assert.equal(updateFile.sha512,sha512);assert.equal(updateFile.size,fs.statSync(installer).size);assert.ok(fs.existsSync(installer+'.blockmap'));assert.ok(files.includes('node_modules/electron-updater/out/main.js'));
 const executable = path.join(root, 'dist', 'win-unpacked', '随序.exe');
-const profile = fs.mkdtempSync(path.join(scratch, 'package-startup-'));
+// Run outside the build checkout, as an installed application would. Keep
+// Chromium profile files and runtime-generated caches out of the staged bundle.
+const startup = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'suira-package-startup-'));
+const profile = path.join(startup,'profile');
 try {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
-  execFileSync(executable, ['--diag', `--user-data-dir=${profile}`], {
-    cwd: path.dirname(executable), env, encoding: 'utf8', windowsHide: true, timeout: 45000,
+  const isolatedStage = path.join(startup,'app');
+  fs.cpSync(stage, isolatedStage, { recursive:true, errorOnExist:true, force:false });
+  const isolatedExe = path.join(isolatedStage,path.basename(executable));
+  assert.equal(fileHash(isolatedExe),fileHash(executable));
+  assert.equal(fileHash(path.join(isolatedStage,'resources','app.asar')),fileHash(payload));
+  execFileSync(isolatedExe, ['--diag', `--user-data-dir=${profile}`], {
+    cwd: isolatedStage, env, encoding: 'utf8', windowsHide: true, timeout: 45000,
   });
   const report = fs.readFileSync(path.join(profile, 'diag-report.txt'), 'utf8');
   assert.equal(report.match(/^应用版本\s+([^\r\n]+)/m)?.[1]?.trim(), version, 'Packaged startup reported the wrong version');
   console.log('PASS packaged application starts with an isolated profile');
 } finally {
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
+  assert.equal(path.dirname(startup),path.resolve(require('node:os').tmpdir()));
+  fs.rmSync(startup, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
 }
 const requireSignature = process.argv.includes('--require-signature');
 function authenticodeStatus(file) {

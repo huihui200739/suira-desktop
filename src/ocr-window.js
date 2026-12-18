@@ -221,7 +221,7 @@
   function fitToViewport() {
     if (!state.naturalW || !state.naturalH || !viewportEl) return;
     const availW = Math.max(120, viewportEl.clientWidth - 48);
-    const availH = Math.max(120, viewportEl.clientHeight - 92);
+    const availH = Math.max(120, viewportEl.clientHeight - 48);
     state.fitZoom = Math.max(0.05, Math.min(1, availW / state.naturalW, availH / state.naturalH));
     applyZoom(state.fitZoom);
   }
@@ -460,6 +460,16 @@
   $('#ocr-zoom-out')?.addEventListener('click', () => applyZoom(state.zoom / 1.18));
   $('#ocr-zoom-in')?.addEventListener('click', () => applyZoom(state.zoom * 1.18));
   $('#ocr-zoom-reset')?.addEventListener('click', () => applyZoom(1));
+  let lastEditor = editorEl;
+  for (const target of [editorEl, sourceEditorEl]) {
+    target?.addEventListener('focus', () => { lastEditor = target; });
+  }
+  $('#ocr-select-all')?.addEventListener('click', () => {
+    const target = state.activeTab === 'bilingual' && lastEditor === sourceEditorEl ? sourceEditorEl : editorEl;
+    if (!target?.value) return setStatus('暂无可选择的文字');
+    target.focus();
+    target.select();
+  });
   $('#ocr-zoom-fit')?.addEventListener('click', () => fitToViewport());
 
   viewportEl?.addEventListener('wheel', (event) => {

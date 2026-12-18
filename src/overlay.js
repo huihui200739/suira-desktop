@@ -661,7 +661,7 @@ function repeatRegion() {
   state.selectionSnapped=false;
   state.selection=normalizeSelection(rect);
   setMagnifierVisible(false);
-  setTool('pen');
+  setTool('select');
   renderSelection();
   renderAnnotations();
 }
@@ -2901,7 +2901,7 @@ function setupEvents() {
       if (state.selection && state.selection.w >= 4 && state.selection.h >= 4) {
         // 先框选、松开后才出现编辑工具栏
         state.selectionReady = true;
-        setTool('pen');
+        setTool('select');
         renderSelection();
         // 从面板带意图进来的（O 提字 / P 钉图）在这里自动推进，
         // 用户框完就出结果，不必再点工具栏

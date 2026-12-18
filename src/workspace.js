@@ -1086,6 +1086,9 @@
     const url = link.getAttribute('href');
     if (/^(?:https?:\/\/|suira-image:\/\/[-\w]+$)/i.test(url)) safe(() => checked(api.openLink(url)))();
   });
+  function isRecentDoc(doc) {
+    return !doc.meta?.recentHidden && (doc.meta?.openedAt || doc.updatedAt) >= Date.now() - 14 * 86400000;
+  }
   function docList({ revealActive = false } = {}) {
     if (documentLayout) {
       const folders = new Map();
@@ -1099,7 +1102,7 @@
       }
       const countFor = (id) => {
         if (id === 'all') return docs.length;
-        if (id === 'recent') return docs.filter((doc) => !doc.meta?.recentHidden).length;
+        if (id === 'recent') return docs.filter(isRecentDoc).length;
         if (id === 'local') return docs.filter((doc) => !doc.meta?.externalPath).length;
         const target = id.slice(7);
         return docs.filter((doc) => {
@@ -1109,7 +1112,7 @@
       };
       const locations = [
         { id: 'all', label: '全部', icon: 'library', count: countFor('all') },
-        { id: 'recent', label: '最近打开', icon: 'recent', count: countFor('recent') },
+        { id: 'recent', label: '近 14 天打开或编辑', icon: 'recent', count: countFor('recent') },
         { id: 'local', label: '随序文档', icon: 'files', count: countFor('local') },
         ...[...folders]
           .sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'))
@@ -1120,6 +1123,7 @@
             count: countFor('folder:' + key)
           }))
       ];
+      if (!folders.size && !docs.some(doc => doc.meta?.externalPath)) locations.splice(2, 1);
       if (!locations.some((item) => item.id === documentLocation)) documentLocation = 'all';
       const key = JSON.stringify([locations, documentLocation]);
       if (key !== locationsKey) {
@@ -1135,7 +1139,10 @@
           if (!item) return;
           btn.dataset.location = item.id;
           btn.title = (item.title || item.label) + ' · ' + item.count + ' 篇';
-          if (idx < 3) btn.querySelector('span').textContent = ['全部','最近','随序'][idx];
+          if (!item.id.startsWith('folder:')) {
+            btn.querySelector('span').textContent = {all:'全部',recent:'近两周',local:'内置'}[item.id];
+            return;
+          }
           const badge = document.createElement('small');
           badge.className = 'mia-location-count';
           badge.textContent = String(item.count);
@@ -1148,7 +1155,7 @@
     }
     const query = $('md-search').value.trim().toLowerCase();
     const visible = docs.filter((doc) => {
-      if (documentLocation === 'recent' && doc.meta?.recentHidden) return false;
+      if (documentLocation === 'recent' && !isRecentDoc(doc)) return false;
       if (documentLocation === 'local' && doc.meta?.externalPath) return false;
       if (documentLocation.startsWith('folder:')) {
         const target = documentLocation.slice(7);
@@ -1161,12 +1168,18 @@
       visible.sort((a, b) => (b.meta?.openedAt || b.updatedAt || 0) - (a.meta?.openedAt || a.updatedAt || 0));
     }
     const list = $('md-list');
+    const names = new Map();
+    for (const doc of visible) names.set(doc.title, (names.get(doc.title) || 0) + 1);
+    const occurrence = new Map();
     const previousFocus = list.contains(document.activeElement) ? document.activeElement : null;
     const previousScroll = list.scrollTop;
     list.innerHTML =
       visible
         .map((doc) => {
           const active = doc.id === current;
+          const index = (occurrence.get(doc.title) || 0) + 1;
+          occurrence.set(doc.title, index);
+          const label = names.get(doc.title) > 1 ? doc.title + ' · ' + index : doc.title;
           const body=doc.text||'';
           const hit=query?body.toLowerCase().indexOf(query):-1;
           const offset=Math.max(0,hit-12);
@@ -1176,7 +1189,7 @@
             .replace(/[*`_~]{1,3}/g,'').trim();
           const description=snippet?(offset?'…':'')+snippet:doc.meta?.externalPath||'空白文档';
           return `<div class="md-list-item"><button type="button" class="document-row mia-row${active ? ' is-active' : ''}" data-document="${esc(doc.id)}" aria-current="${active}" title="${esc(doc.meta?.externalPath || doc.title)}">` +
-            `<b>${esc(doc.title)}</b><span class="md-excerpt">${esc(description)}</span><time datetime="${new Date(doc.updatedAt).toISOString()}">${documentDate.format(doc.updatedAt)}</time>` +
+            `<b>${esc(label)}</b><span class="md-excerpt">${esc(description)}</span><time datetime="${new Date(doc.updatedAt).toISOString()}">${documentDate.format(doc.updatedAt)}</time>` +
             `</button><button type="button" class="md-row-delete" data-delete-doc="${esc(doc.id)}" aria-label="${esc((doc.meta?.externalPath ? '移除记录：' : '删除：') + doc.title)}" title="${doc.meta?.externalPath ? '移除记录' : '删除文档'}">` +
             `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/>` +
             `</svg></button></div>`;
@@ -1307,7 +1320,17 @@
       { recordOpen: Boolean(opened) }
     );
   }
+  function syncDocumentTitle() {
+    const title = $('md-title');
+    const rename = $('md-rename');
+    if (!rename) return;
+    const first = editor.value.match(/^\s*#\s+([^\n]+)/)?.[1].trim();
+    const duplicate = first && first === title.value.trim() && document.activeElement !== title;
+    title.hidden = Boolean(duplicate);
+    rename.hidden = !duplicate;
+  }
   function dirty(updatePreview = true) {
+    syncDocumentTitle();
     revision++;
     if (updatePreview) sourceHighlight?.schedule();
     $('md-status').textContent = '未保存';
@@ -1397,7 +1420,7 @@
       result = await checked(api.createInFolder({ folder: localDir, title: '未命名文档' }));
       docs = [result.item, ...docs.filter((d) => d.id !== result.item.id)];
     } else {
-      result = await checked(api.save('markdown', { title: '未命名文档', text: '# 新的想法\n\n' }));
+      result = await checked(api.save('markdown', { title: '未命名文档', text: '' }));
       docs.unshift(result.item);
       if (documentLocation.startsWith('folder:')) documentLocation = 'local';
     }
@@ -1647,11 +1670,13 @@
   function syncDocumentNavigation() {
     const isOpen = Boolean(current);
     const showOutline = isOpen && !outlineCollapsed;
+    syncDocumentTitle();
     if ($('md-focus-toggle')) $('md-focus-toggle').disabled = !isOpen;
     $('md-search').hidden = showOutline;
     $('md-list').hidden = showOutline;
     if (documentLayout) {
       documentLayout.listHead.hidden = showOutline;
+      documentLayout.sections.hidden = showOutline;
       $('md-outline-head').hidden = !showOutline;
     }
     $('md-outline').hidden = !showOutline;
@@ -2670,6 +2695,19 @@
       const headingBar = $('md-title').parentElement;
       headingBar.classList.remove('document-heading');
       $('md-title').classList.add('mia-title');
+      const rename = document.createElement('button');
+      rename.type = 'button';
+      rename.id = 'md-rename';
+      rename.hidden = true;
+      rename.textContent = '重命名文档';
+      rename.onclick = () => {
+        rename.hidden = true;
+        $('md-title').hidden = false;
+        $('md-title').focus();
+        $('md-title').select();
+      };
+      $('md-title').after(rename);
+      $('md-title').addEventListener('blur', syncDocumentTitle);
       documentLayout = {
         shell,
         ...mountEditorLayout({
@@ -2938,6 +2976,7 @@
       outlineHead.id = 'md-outline-head';
       outlineHead.hidden = true;
       const collapse = action('md-sidebar-collapse', 'sidebar', '返回文档列表');
+      collapse.textContent = '返回列表';
       collapse.setAttribute('aria-controls', 'md-outline');
       collapse.onclick = () => {
         toggleOutline();

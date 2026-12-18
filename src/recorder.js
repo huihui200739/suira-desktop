@@ -21,8 +21,14 @@
   let video = null;
   let recorder = null;
   let chunks = [];
+  const palette = window.SuiraGifPalette;
+  let gifPixels;
   let gifFrames = [];
-  const SMOOTH_GIF_FPS = 20;
+  const gifProfiles = {
+    gif: { fps:25, width:640, height:480, name:'流畅' },
+    'gif-detail': { fps:20, width:960, height:720, name:'清晰' },
+    'gif-small': { fps:10, width:448, height:336, name:'小巧' }
+  };
   let gifMaxFrames = 0;
   let nextFrameAt = 0;
   let rafId = 0;
@@ -266,6 +272,7 @@
       try { URL.revokeObjectURL(reviewState.objectUrl); } catch {}
     }
     reviewState = null;
+    gifPixels = null;
     $('rec-studio-review').hidden = true;
     $('rec-live-controls').hidden = false;
     $('rec-recording-controls').hidden = true;
@@ -479,8 +486,11 @@
     });
     // Sample the just-rendered frame. Retain pixels directly until export.
     if (gifMaxFrames && recordingLive) {
+      gifCtx.imageSmoothingQuality = 'high';
       gifCtx.drawImage(stageCanvas, 0, 0, gifScratch.width, gifScratch.height);
-      gifFrames.push(gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height));
+      const pixels = gifScratch.width * gifScratch.height;
+      const rgba = gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height).data;
+      gifFrames.push(palette.quantizeRgbaToIndices(rgba, pixels));
       if (gifFrames.length >= gifMaxFrames) { stopRecording(); return; }
     }
     rafId = requestAnimationFrame(drawFrame);
@@ -508,12 +518,14 @@
     reviewRafId = 0;
   }
 
-  function decodeGifFrameToCanvas(imgData, width, height) {
+  function decodeGifFrameToCanvas(indices, width, height) {
     if (gifFrameCanvas.width !== width || gifFrameCanvas.height !== height) {
       gifFrameCanvas.width = width;
       gifFrameCanvas.height = height;
     }
-    gifFrameCtx.putImageData(imgData, 0, 0);
+    if (gifPixels?.width !== width || gifPixels.height !== height) gifPixels = gifFrameCtx.createImageData(width, height);
+    palette.expand(indices, gifPixels.data);
+    gifFrameCtx.putImageData(gifPixels, 0, 0);
     return gifFrameCanvas;
   }
 
@@ -841,6 +853,11 @@
         gifScratch.height = reviewState.height;
         const styledFrames = [];
         for (let i = 0; i < sliced.length; i += 1) {
+          if (i && i % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+          if (bgKey === 'none') {
+            styledFrames.push(bytesToBase64(sliced[i]));
+            continue;
+          }
           const frameSrc = decodeGifFrameToCanvas(sliced[i], reviewState.width, reviewState.height);
           paintCompositeFrame(gifCtx, frameSrc, {
             w: gifScratch.width,
@@ -855,12 +872,12 @@
             now: performance.now()
           });
           const data = gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height).data;
-          styledFrames.push(bytesToBase64(data));
+          styledFrames.push(bytesToBase64(palette.quantizeRgbaToIndices(data, data.length / 4)));
         }
         setStatus(`正在编码 ${styledFrames.length} 帧 GIF 动图…`);
         const saved = await window.suira.recorder.save({
           format: 'gif',
-          gif: { width: gifScratch.width, height: gifScratch.height, delayCs: 100 / reviewState.fps, framesBase64: styledFrames }
+          gif: { width: gifScratch.width, height: gifScratch.height, delayCs: 100 / reviewState.fps, indexed:true, framesBase64: styledFrames }
         });
         if (saved?.ok) {
           setStatus(`已保存并加入浮引岛：${saved.name}`);
@@ -920,11 +937,23 @@
     }
   }
 
-  async function loadSources() {
+  async function chooseDirectory(pick = false) {
+    try {
+      const result = await window.suira.recorder.directory?.(pick);
+      if (result?.path) {
+        $('rec-path').textContent = result.path;
+        $('rec-directory').title = result.path;
+      }
+    } catch { setStatus('保存位置不可用，请重新选择'); }
+  }
+  $('rec-directory')?.addEventListener('click', () => chooseDirectory(true));
+  $('rec-review-directory')?.addEventListener('click', () => chooseDirectory(true));
+
+  async function loadSources(screensOnly = false) {
     const btn = $('rec-refresh');
     if (btn) btn.disabled = true;
     try {
-      const res = await window.suira.recorder.sources();
+      const res = await window.suira.recorder.sources(screensOnly);
       const list = Array.isArray(res) ? res : (res?.sources || []);
       sourceMetaMap.clear();
       for (const s of list) {
@@ -946,15 +975,16 @@
       refreshGlassSelect(sel);
       if (!Array.isArray(res) && res?.ok === false) {
         const detail = res.error ? `${res.error}，` : '';
-        setStatus(`读取屏幕源失败：${detail}请点击「刷新源」重试`);
+        setStatus(`读取屏幕源失败：${detail}请点击「选择窗口」重试`);
       } else if (!list.length) {
-        setStatus('未检测到可用屏幕源，请点击「刷新源」重试');
+        setStatus('未检测到可用屏幕源，请点击「选择窗口」重试');
       } else {
-        setStatus('选择画面源，录制结束后可裁剪和美化');
+        if (!screensOnly && !countdown && !sessionActive && !reviewState) sel.click();
+        setStatus(screensOnly ? '默认录制屏幕，也可以选择单个窗口' : '已刷新来源，请在左侧列表选择屏幕或窗口');
       }
     } catch (error) {
       const detail = error?.message ? `${error.message}，` : '';
-      setStatus(`读取屏幕源失败：${detail}请点击「刷新源」重试`);
+      setStatus(`读取屏幕源失败：${detail}请点击「选择窗口」重试`);
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -980,10 +1010,10 @@
     if (activeSourceMeta.bounds) hud.displayBounds = activeSourceMeta.bounds;
     const mySession = ++sessionId;
     const requestedFormat = $('rec-format')?.value || 'webm';
-    const detailedGif = requestedFormat === 'gif-detail';
-    activeFormat = detailedGif ? 'gif' : requestedFormat;
+    const preset = gifProfiles[requestedFormat];
+    activeFormat = preset ? 'gif' : requestedFormat;
     const light=profile==='light'&&activeFormat!=='gif';
-    captureFps = activeFormat === 'gif' ? (detailedGif ? 10 : SMOOTH_GIF_FPS) : light ? 15 : 30;
+    captureFps = preset ? preset.fps : light ? 15 : 30;
     $('rec-start').disabled = true;
     let myStream = null;
     try {
@@ -1053,6 +1083,8 @@
         return;
       }
 
+      if (!await setRecorderMode('recording')) throw Error('无法切换录屏控制条');
+      if (mySession !== sessionId || !sessionActive) return;
       drawFrame();
       startedAt = Date.now();
       pausedDurationMs = 0;
@@ -1062,12 +1094,10 @@
       timerId = setInterval(updateRecordingTimer, 200);
 
       if (activeFormat === 'gif') {
-        // Double frame rate within the same raw memory and duration budget.
-        const scale = detailedGif ? Math.min(1, 640 / canvas.width, 480 / canvas.height)
-          : Math.min(1, 448 / canvas.width, 336 / canvas.height);
+        const scale = Math.min(1, preset.width / canvas.width, preset.height / canvas.height);
         gifScratch.width = Math.max(16, Math.round(canvas.width * scale));
         gifScratch.height = Math.max(16, Math.round(canvas.height * scale));
-        const frameBytes = gifScratch.width * gifScratch.height * 4;
+        const frameBytes = gifScratch.width * gifScratch.height;
         gifMaxFrames = Math.min(MAX_GIF_FRAMES, Math.max(1, Math.floor(MAX_GIF_RAW_BYTES / frameBytes)));
         const maxSecs = (gifMaxFrames / captureFps).toFixed(1).replace(/\.0$/, '');
         gifFrames = [];
@@ -1079,7 +1109,6 @@
         $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
         $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
         $('rec-recording-controls').hidden = false;
-        void setRecorderMode('recording');
         setStatus(`GIF 动图录制中（${captureFps}fps，最长 ${maxSecs} 秒）… 停止后可裁剪帧区间`);
         return;
       }
@@ -1150,7 +1179,6 @@
       $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
       $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
       $('rec-recording-controls').hidden = false;
-      void setRecorderMode('recording');
       const zooming = activeSourceMeta.kind !== 'window' && $('rec-cursor-zoom')?.checked;
       setStatus('正在录制 ' + activeFormat.toUpperCase() + (zooming ? ' · 点击自动缩放' : '') + ' · 停止后可裁剪');
     } catch (error) {
@@ -1292,7 +1320,7 @@
     setStatus('已丢弃本次录制，随时可以重新开始');
   });
   $('rec-export')?.addEventListener('click', exportFromReview);
-  $('rec-refresh')?.addEventListener('click', loadSources);
+  $('rec-refresh')?.addEventListener('click', () => loadSources());
   $('rec-win-min')?.addEventListener('click', () => {
     window.suira?.window?.minimize?.();
   });
@@ -1308,7 +1336,8 @@
   function showProfile(value){
     profile=value;
     const label = $('rec-gif-label');
-    if (label) label.textContent = $('rec-format').value === 'gif-detail' ? '清晰 / 10 帧' : '流畅 / 20 帧';
+    const preset = gifProfiles[$('rec-format').value] || gifProfiles.gif;
+    if (label) label.textContent = preset.name + ' / ' + preset.fps + ' 帧';
     for(const btn of $('rec-profiles').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.profile===value));
   }
   if($('rec-profiles')){
@@ -1316,7 +1345,7 @@
       const value=event.target.closest('button')?.dataset.profile;
       if(!value||countdown)return;
       const format=$('rec-format');
-      if(value==='gif')format.value='gif';
+      if(value==='gif')format.value=gifProfiles[format.value] ? format.value : 'gif';
       else if(format.value.startsWith('gif'))format.value='webm';
       showProfile(value);
       refreshGlassSelect('rec-format');
@@ -1325,7 +1354,8 @@
     $('rec-format').addEventListener('change', () => {
       const format = $('rec-format').value;
       showProfile(format.startsWith('gif') ? 'gif' : profile === 'light' ? 'light' : 'normal');
-      if (format.startsWith('gif')) setStatus(format === 'gif-detail' ? '适合展示文字细节，最高 640 × 480' : '适合演示点击缩放，最高 448 × 336');
+      const preset = gifProfiles[format];
+      if (preset) setStatus('GIF · 每秒 ' + preset.fps + ' 帧，最高 ' + preset.width + ' × ' + preset.height + '，适合短片段');
     });
   }
   const delayButton=$('rec-delay');
@@ -1397,5 +1427,10 @@
   }
   updateRadiusReadout();
   window.SuiraGlassSelect?.mount?.(document);
-  loadSources();
+  void chooseDirectory();
+  const showSources = () => loadSources(true);
+  if (document.visibilityState) {
+    $('rec-refresh').disabled = true;
+    requestAnimationFrame(() => requestAnimationFrame(showSources));
+  } else showSources();
 })();

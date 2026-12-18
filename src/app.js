@@ -263,16 +263,17 @@ let contentRefreshVersion = 0;
 async function refreshShelf() {
   const version = ++shelfRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
-  const [tasks, items, executions] = await Promise.all([
+  const [tasks, items, executions, library] = await Promise.all([
     window.suira.tasks.list(),
     window.suira.content.list({ limit: 300 }),
-    window.suira.executions.list(200)
+    window.suira.executions.list(200),
+    window.suira.content.page?.({ countOnly: true })
   ]);
   if (version !== shelfRefreshVersion) return;
   state.tasks = tasks || [];
   if (contentVersion === contentRefreshVersion) {
     state.items = items || [];
-    const libCount = state.items.filter((item) => !item.meta?.workspace).length;
+    const libCount = library?.total ?? state.items.filter((item) => !item.meta?.workspace).length;
     if ($('#nav-library-count')) $('#nav-library-count').textContent = String(libCount);
     if (state.page === 'library') renderLibrary();
   }
@@ -1036,8 +1037,7 @@ async function refreshLibrary() {
   collectionResult=result;
   collectionPage=result?.page||0;
   libraryThumbnailRequests.clear();
-  if ($('#nav-library-count')) $('#nav-library-count').textContent = String(state.items.filter((item) => !item.meta?.workspace).length);
-  if (result) $('#nav-library-count').textContent=String(result.total);
+  if ($('#nav-library-count')) $('#nav-library-count').textContent = String(result?.total ?? items.length);
   renderLibrary();
 }
 

@@ -73,10 +73,10 @@ async function main() {
   const opened = await handlers.get('recorder:open')({ sender: {} });
   assert.equal(opened.ok, true);
   const win = windows[0];
-  assert.equal(win.options.width, 600, 'setup opens compact instead of the previous large preview window');
-  assert.equal(win.options.height, 300);
+  assert.equal(win.options.width, 620, 'setup opens compact instead of the previous large preview window');
+  assert.equal(win.options.height, 326);
   assert.equal(win.options.skipTaskbar, true);
-  assert.ok(excludeCalls.some(call => call.win === win && call.exclude));
+  assert.equal(excludeCalls.length, 0, 'setup can be captured');
 
   const sourceResult = await handlers.get('recorder:sources')();
   assert.deepEqual(sourceResult.sources.map(source => source.id), ['screen:2:0', 'screen:1:0', 'window:200:0']);
@@ -105,7 +105,7 @@ async function main() {
     assert.ok(result.bounds.x >= area.x && result.bounds.y >= area.y, `${mode} stays within workArea origin`);
     assert.ok(result.bounds.x + result.bounds.width <= area.x + area.width, `${mode} stays within workArea right edge`);
     assert.ok(result.bounds.y + result.bounds.height <= area.y + area.height, `${mode} stays within workArea bottom edge`);
-    assert.ok(excludeCalls.some(call => call.win === win && call.exclude), 'capture exclusion is re-applied after each transition');
+    assert.equal(excludeCalls.at(-1).exclude, mode === 'recording', 'only the live toolbar is excluded');
   }
   assert.equal(win.alwaysOnTop, false, 'discard returns the window to normal stacking');
 
@@ -120,7 +120,7 @@ async function main() {
   assert.ok(html.includes('id="rec-canvas" width="960" height="540" hidden'), 'compositor canvas is hidden outside review');
   assert.ok(renderer.includes('function toggleRecordingPause') && renderer.includes('recorder.pause()') && renderer.includes('recorder.resume()'));
   assert.ok(renderer.includes('if(recordingPaused || now + 1 < nextFrameAt)') && !renderer.includes('gifTimerId'), 'GIF frame sampling pauses along with the elapsed timer');
-  assert.ok(renderer.includes("void setRecorderMode('recording')") && renderer.includes("void setRecorderMode('review')") && renderer.includes("void setRecorderMode('setup')"));
+  assert.ok(renderer.includes("await setRecorderMode('recording')") && renderer.includes("void setRecorderMode('review')") && renderer.includes("void setRecorderMode('setup')"));
   assert.ok(renderer.includes("$('rec-discard')?.addEventListener('click'") && renderer.includes('clearReviewState()'));
   assert.ok(styles.includes('.rec-shell[data-stage="recording"]') && styles.includes('-webkit-app-region: no-drag'));
 
@@ -189,6 +189,7 @@ function createMockElement(id, initial = {}) {
       beginPath() {}, arc() {}, arcTo() {}, fill() {}, stroke() {}, clip() {}, moveTo() {},
       lineTo() {}, quadraticCurveTo() {}, closePath() {},
       createLinearGradient: () => ({ addColorStop() {} }),
+      createImageData: (width,height) => ({width,height,data:new Uint8ClampedArray(width*height*4)}),
       putImageData() {},
       getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(Math.max(4, w * h * 4)) })
     }),
@@ -399,6 +400,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
   };
 
   try {
+    sandbox.SuiraGifPalette = require('../src/gif-palette');
     vm.runInNewContext(rendererSource, sandbox, { filename: 'src/recorder.js' });
     await new Promise(resolve => setTimeout(resolve, 25));
 
@@ -474,7 +476,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
 
     stopBtn.click();
     assert.equal(shell.dataset.stage, 'setup', 'zero-frame GIF stop must reset stage to setup');
-    assert.equal(constraints[1].maxFrameRate,20);
+    assert.equal(constraints[1].maxFrameRate,25);
     assert.equal(liveControls.hidden, false, 'zero-frame GIF stop must restore setup controls');
     assert.equal(recControls.hidden, true, 'zero-frame GIF stop must hide recording pill controls');
     assert.equal(startBtn.disabled, false);
@@ -545,7 +547,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     cancelBtn.click();
     assert.equal(shell.dataset.stage, 'setup');
 
-    // A 60 Hz paint loop must yield exactly 20 GIF samples per active second.
+    // A 60 Hz paint loop must yield exactly 25 GIF samples per active second.
     selectProfile(2);
     startBtn.click();
     await new Promise(resolve => setTimeout(resolve, 25));
@@ -557,22 +559,27 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     stopBtn.click();
     assert.equal(shell.dataset.stage,'review');
     assert.equal(elements.get('rec-trim-end').value,'1.00');
-    elements.get('rec-export').click();
-    await new Promise(resolve => setTimeout(resolve, 25));
-    assert.equal(savedGif.framesBase64.length,20);
-    assert.equal(savedGif.delayCs,5);
-    assert.equal(savedGif.width,448);
+    const exportGif = async () => {
+      savedGif = null;
+      elements.get('rec-export').click();
+      for (let tick = 0; tick < 200 && !savedGif; tick++) await new Promise(resolve => setTimeout(resolve, 10));
+      assert.ok(savedGif, 'GIF export did not finish');
+    };
+    await exportGif();
+    assert.equal(savedGif.framesBase64.length,25);
+    assert.equal(savedGif.delayCs,4);
+    assert.equal(savedGif.indexed,true);
+    assert.equal(savedGif.width,640);
     formatSel.value='gif-detail';
     startBtn.click();
     await new Promise(resolve => setTimeout(resolve,25));
     for(let i=0;i<60;i++) advance(1000/60);
     stopBtn.click();
-    elements.get('rec-export').click();
-    await new Promise(resolve => setTimeout(resolve,25));
-    assert.equal(savedGif.delayCs,10);
-    assert.equal(savedGif.framesBase64.length,10);
-    assert.equal(savedGif.width,640);
-    assert.equal(Buffer.from(savedGif.framesBase64[0],'base64').length,savedGif.width*savedGif.height*4);
+    await exportGif();
+    assert.equal(savedGif.delayCs,5);
+    assert.equal(savedGif.framesBase64.length,20);
+    assert.equal(savedGif.width,960);
+    assert.equal(Buffer.from(savedGif.framesBase64[0],'base64').length,savedGif.width*savedGif.height);
   } finally {
     clearAllTimers();
   }

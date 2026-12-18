@@ -96,11 +96,11 @@ async function run() {
     assert.equal(openRes.ok, true);
     assert.equal(createdWins.length, 1);
     assert.equal(createdWins[0].opts.webPreferences.backgroundThrottling, false);
-    assert.ok(excludedCalls.length >= 1 && excludedCalls[0].exclude === true);
+    assert.equal(excludedCalls.length, 0);
 
     createdWins[0].emit('ready-to-show');
     createdWins[0].emit('show');
-    assert.ok(excludedCalls.length >= 3);
+    assert.equal(excludedCalls.length, 0, 'setup stays visible to screenshots');
 
     const srcRes = await handlers.get('recorder:sources')();
     assert.equal(srcRes.ok, true);
