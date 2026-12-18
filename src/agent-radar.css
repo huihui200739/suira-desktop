@@ -16,19 +16,21 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
-    padding: 22px 24px 26px;
+    padding: 4px 0 26px;
     border-radius: 22px;
-    background: var(--ar-surface-tint);
-    box-shadow: var(--ar-card-shadow);
+    background:transparent;
   }
 
-  /* ---------- 顶部英雄区：左问候 + 右三枚统计磁贴 ---------- */
+  /* ---------- 顶部英雄区：左问候 + 右四项会话统计 ---------- */
   .ar-hero {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 18px;
     flex-wrap: wrap;
+    padding:20px 22px;
+    background:radial-gradient(circle at 4% 0%,color-mix(in srgb,var(--blue-9) 12%,transparent),transparent 54%),var(--ar-card-bg);
+    border-radius:20px; box-shadow:0 0 0 1px var(--ar-card-ring);
   }
 
   .ar-hero-left {
@@ -47,28 +49,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    background: var(--ar-hero-badge-bg);
-    color: var(--ar-hero-badge-ink);
-    box-shadow: var(--ar-hero-badge-shadow);
-    font: 700 20px/1 var(--font-ui);
-    letter-spacing: -0.02em;
-    user-select: none;
-    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-  }
-
-  .ar-hero-emblem[data-urgent="true"] {
-    background: var(--ar-hero-badge-urgent-bg);
-    box-shadow: var(--ar-hero-badge-urgent-shadow);
-  }
-
-  .ar-hero-emblem[data-urgent="true"]::after {
-    content: "";
-    position: absolute;
-    inset: -3px;
-    border-radius: 17px;
-    border: 2px solid var(--ar-waiting-ring);
-    animation: ar-emblem-pulse 2.4s ease-out infinite;
-    pointer-events: none;
+    background:transparent;
+    color:var(--focus-ring);
   }
 
   .ar-hero-copy {
@@ -177,7 +159,7 @@
     font-weight: 550;
   }
 
-  /* 右侧三枚 KPI 磁贴 */
+  /* 按会话状态筛选 */
   .ar-hero-stats {
     display: flex;
     align-items: stretch;
@@ -186,12 +168,12 @@
   }
 
   .ar-stat-tile {
-    min-width: 82px;
-    padding: 10px 16px 11px;
+    min-width:88px;
+    padding:8px 15px;
     border-radius: 16px;
     border: 0;
-    background: var(--ar-card-bg);
-    box-shadow: var(--ar-card-shadow);
+    background:var(--tier-paper-sunk);
+    box-shadow:none;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -793,20 +775,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .ar-pill-count.is-alert {
-    background: var(--ar-waiting-solid);
-    color: var(--ar-waiting-on-solid);
-  }
-
-  .ar-pill-count.is-running {
-    background: var(--ar-running-pill-bg);
-    color: var(--ar-running-ink);
-  }
-
-  .ar-pill-count.is-total {
-    background: var(--ar-waiting-solid);
-    color: var(--ar-waiting-on-solid);
-  }
+  .ar-filter-pill[aria-pressed="true"] .ar-pill-count { background:var(--accent-soft); color:var(--ink); }
 
   .ar-pill-count.is-neutral {
     background: var(--ar-muted-pill-bg);
@@ -1344,6 +1313,30 @@
     to { transform: rotate(360deg); }
   }
 
+  .ar-views { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:var(--text-1); color:var(--ink-muted); }
+  .ar-view-switch { display:flex; align-items:center; gap:16px; margin-right:auto; }
+  .ar-view-switch button {
+    padding:5px 0 7px; border:none; border-bottom:2px solid transparent;
+    background:none; font-size:var(--text-2); font-weight:560; color:var(--ink-muted); cursor:pointer;
+  }
+  .ar-view-switch button[aria-pressed="true"] { color:var(--ink); border-bottom-color:var(--focus-ring); }
+  .ar-view-switch button:hover { color:var(--ink); }
+  .ar-group-total-btn:disabled { cursor:default; pointer-events:none; }
+  .ar-recent .ar-session-right { flex-direction:column; gap:5px; align-items:flex-end; }
+  .ar-update-time { color:var(--ink-muted); font-size:var(--text-1); font-variant-numeric:tabular-nums; }
+  .ar-source-name { color:var(--ink-muted); font-weight:550; font-size:var(--text-1); flex:none; }
+  .ar-hero-emblem svg { width:44px; height:44px; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; fill:none; }
+  .ar-hero-emblem svg .ar-signal { fill:currentColor; stroke:none; }
+  .ar-hero-emblem circle:first-child { opacity:.55; }
+  .ar-stat-tile[data-metric="result"] .ar-stat-num { color:var(--violet-11); }
+  @media(max-width:680px) {
+    .ar-hero-stats { width:100%; gap:5px; }
+    .ar-stat-tile { min-width:0; flex:1; padding-inline:4px; }
+    .ar-session-row { gap:8px; padding-inline:10px; }
+    .ar-session-proj,.ar-recent .ar-avatar { display:none; }
+    .ar-filter-pills { gap:5px; }
+  }
+
   @media (max-width: 920px) {
     .ar-stage {
       padding: 16px;
@@ -1357,7 +1350,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ar-hero-emblem[data-urgent="true"]::after,
     .ar-stat-tile[data-metric="waiting"][data-has-value="true"]::after,
     .ar-status-pill[data-status="running"] .ar-status-dot,
     .ar-icon-tool.is-spinning svg {

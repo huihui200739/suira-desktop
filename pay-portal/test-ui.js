@@ -80,6 +80,8 @@ async function verify() {
       await evaluate(`findId("${id}").scrollIntoView({behavior:"instant"});true`);
       await wait(350);
     };
+    await scroll('play');
+    await shot('crop');
     const position = () => evaluate('findId("capture-selection").getBoundingClientRect().toJSON()');
     async function drag(x,y,dx,dy) {
       await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,x,y,clickCount:1});
@@ -103,8 +105,16 @@ async function verify() {
       assert.equal(rect.width-next.width,13,corner);
       assert.equal(rect.height-next.height,8,corner);
     }
+    await evaluate('findId("collect").click();true');
+    await until('findId("print-photo").src.startsWith("data:image/png") && findId("print-photo").complete');
+    assert.equal(await evaluate('findId("print-photo").naturalWidth+" × "+findId("print-photo").naturalHeight'),await evaluate('findId("selection-measure").textContent'));
+    await until('scrollY===0');
+    await shot('collected');
     await scroll('features');
     await shot('features');
+    await key('stage-tab-panel','ArrowRight');
+    await until('findId("stage-img").src.endsWith("workbench.png") && findId("stage-img").naturalWidth');
+    await shot('workbench');
     await key('stage-tab-panel','End');
     await until('findId("stage-img").src.endsWith("markdown.png") && findId("stage-img").naturalWidth');
     await evaluate('findId("stage-zoom").click();true');

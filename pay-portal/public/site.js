@@ -542,7 +542,7 @@
     height = surface.clientHeight;
     const w = Math.min(width * .68, photo.clientWidth * .24, 425);
     const h = Math.min(w * .47, height * .38);
-    paint({x:(width-w)/2, y:height*.646-h/2, w, h});
+    paint({x:(width-w)/2, y:height*.71-h/2, w, h});
   }
   new ResizeObserver(reset).observe(surface);
   photo.addEventListener("load", reset);
@@ -586,7 +586,7 @@
     paint(e.shiftKey ? {x,y,w:w+dx,h:h+dy} : {x:x+dx,y:y+dy,w,h});
   });
 
-  async function exportCrop(copy) {
+  async function exportCrop(action) {
     try {
       const [x,y,w,h] = pixels();
       if (!w || !h) return announce("图片尚未载入，请稍后重试");
@@ -594,8 +594,17 @@
       canvas.width = w;
       canvas.height = h;
       canvas.getContext("2d").drawImage(photo,x,y,w,h,0,0,w,h);
+      if (action === "collect") {
+        const print = byId("print-photo");
+        print.src = canvas.toDataURL("image/png");
+        print.classList.add("collected");
+        byId("folder-label").textContent = "已收进「周末取景」 · 再截一张 ↘";
+        print.closest("a").focus({preventScroll:true});
+        byId("top").scrollIntoView();
+        return;
+      }
       const data = new Promise(resolve => canvas.toBlob(resolve,"image/png"));
-      if (copy) {
+      if (action === "copy") {
         try {
           await navigator.clipboard.write([new ClipboardItem({"image/png":data})]);
           return announce("选区已复制，试试粘贴到聊天窗口");
@@ -613,6 +622,7 @@
       announce("图片导出失败，请刷新后重试");
     }
   }
-  byId("save").onclick = () => exportCrop(false);
-  byId("copy").onclick = () => exportCrop(true);
+  for (const action of ["collect", "save", "copy"]) {
+    byId(action).onclick = () => exportCrop(action);
+  }
 })();

@@ -364,7 +364,12 @@ function buildJewelInner(task) {
     files: 'M3 5h7l3 3h8v11H3z'
   };
   const type = Object.hasOwn(icons, kind) ? kind : 'files';
-  return `<span class="task-symbol" data-kind="${type}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[type]}"/></svg></span>`;
+  const symbol = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[type]}"/></svg>`;
+  const photo = task.items.find(item => item.kind === 'image' && /^data:image\/(png|jpeg|webp);base64,/i.test(item.thumbnail));
+  const sheet = photo ? `<img loading="lazy" decoding="async" alt="" src="${escapeHtml(photo.thumbnail)}">` : '';
+  return `<span class="task-symbol" data-kind="${type}" aria-hidden="true">
+    <span class="file-sheet">${sheet}</span><span class="file-pocket">${symbol}</span>
+  </span>`;
 }
 
 function taskStateLabel(task) {
@@ -434,6 +439,15 @@ function renderTaskList() {
   const doneCount = state.tasks.filter((task) => task.progress === 'done').length;
   const suspendedCount = state.tasks.filter((task) => Boolean(task.snapshot?.suspended) && task.progress !== 'done').length;
   const activeCount = state.tasks.length - doneCount - suspendedCount;
+  $('#task-summary').textContent = state.tasks.length
+    ? [activeCount && activeCount + ' 个进行中', suspendedCount && suspendedCount + ' 个已挂起',
+       !activeCount && !suspendedCount && '全部任务已完成'].filter(Boolean).join(' · ')
+    : '把相关的截图、文字和链接放在一起';
+  $('#task-progress').max = state.tasks.length || 1;
+  $('#task-progress').value = doneCount;
+  $('#task-completion').textContent = '已完成 ' + doneCount + ' / ' + state.tasks.length;
+  $('.task-progress').hidden = !state.tasks.length;
+
   $$('[data-task-filter]').forEach((button) => {
     const key = button.dataset.taskFilter;
     const label = { all: '全部', active: '进行中', suspended: '已挂起', done: '已完成' }[key];
@@ -500,6 +514,11 @@ function renderTaskList() {
         <span>${escapeHtml(relativeTime(task.updatedAt))}</span></span>`;
     const card = document.createElement('div');
     card.className = 'task-card';
+    // Keep a folder's colour stable across filters, edits and reordering.
+    let hash = 0;
+    for (const char of String(task.id)) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+    card.dataset.tone = ['blue','jade','violet','amber','cyan','rose'][hash % 6];
+
     card.setAttribute('role','listitem');
     const rename = document.createElement('button');
     rename.type = 'button';
@@ -3295,7 +3314,7 @@ function installEvents() {
     if ($('#license-backdrop')?.hidden === false) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
         && $('#modal').hidden && $('#preview').hidden && !document.querySelector('.cmd-overlay-backdrop')) {
-      const field = state.page === 'library' ? $('#library-search') : state.page === 'shelf' && state.shelfViewMode === 'overview' ? $('#task-search') : null;
+      const field = state.page === 'agents' && $('#ar-detail-backdrop').hidden ? $('#ar-search-input') : state.page === 'library' ? $('#library-search') : state.page === 'shelf' && state.shelfViewMode === 'overview' ? $('#task-search') : null;
       if (field?.checkVisibility()) {
         event.preventDefault();
         field.focus();

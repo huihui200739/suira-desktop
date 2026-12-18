@@ -15,7 +15,7 @@
   <header class="wrap">
     <a class="brand" href="#top"><img src="/icon.png" width="34" height="34" alt="">随序 <small>SUIRA</small></a>
     <nav id="primary-nav" class="nav-links" aria-label="站点导航">
-      <a href="#features">功能体验</a><a href="#pricing">免费与 Pro</a><a href="#faq">常见问题</a>
+      <a href="#play">试试截图</a><a href="#features">功能一览</a><a href="#pricing">免费与 Pro</a><a href="#faq">常见问题</a>
       <a href="https://github.com/huihui200739/suira-updates/releases/latest" target="_blank" rel="noopener">更新日志 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
       <a class="mobile-order" href="#recover">查询订单</a>
     </nav>
@@ -26,16 +26,39 @@
     </div>
   </header>
   <main id="main">
-    <section class="hero">
+    <section class="hero wrap">
       <div class="intro">
-        <h1>随手一截，井然有序<span>。</span></h1>
-        <p>截图、识字、翻译，再把图文收进任务。<br>为 Windows 打造的轻量工作台。</p>
+        <h1>随序 <em>Suira</em></h1>
+        <strong>随手一截，随事归档。</strong>
+        <p>在 Windows 上截图、提取文字、翻译。<br>把用得上的图文和链接，收进同一个任务。</p>
         <div class="actions">
           <a class="button button--blue" href="https://github.com/huihui200739/suira-updates/releases/download/v0.2.86/Suira-0.2.86-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>免费下载</a>
-          <a class="button more" href="#features">了解功能 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
+          <a class="button more" href="#play">试试截图 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
         </div>
         <small>Windows 11 x64 · v0.2.86</small>
       </div>
+      <a class="archive" href="#play" aria-label="打开周末取景，试试截图归档" aria-describedby="folder-label">
+        <span class="folder" aria-hidden="true">
+          <span class="folder-back"></span>
+          <span class="leaf"></span>
+          <span class="memo">
+            <svg viewBox="0 0 24 48"><path d="M5 20V9A8 8 0 0 1 21 9v26a6 6 0 0 1-12 0V11a3 3 0 0 1 6 0v22"/></svg>
+            <strong>周末取景</strong>
+            <span>☑　踩点</span><span>□　日出 06:15</span>
+          </span>
+          <span class="print"><img id="print-photo" src="/shots/lake.webp" alt="" fetchpriority="high"></span>
+          <span class="folder-pocket">
+            <svg class="monogram" viewBox="0 0 64 64"><path d="M8 34Q7 17 20 14L58 4Q58 19 46 22L19 29Q15 30 16 34ZM56 30Q57 47 44 50L6 60Q6 45 18 42L45 35Q49 34 48 30Z"/></svg>
+            <span class="serial">SUIRA &nbsp;—&nbsp; 01</span>
+          </span>
+        </span>
+        <span class="folder-label" id="folder-label" role="status">周末取景 <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></span>
+      </a>
+    </section>
+    <section id="play" class="wrap">
+      <div class="chapter">01 / 截图体验</div>
+      <h2>把眼前这一幕，<wbr>收进「周末取景」。</h2>
+      <p>拖动选框，点「收进任务」，看看首页的照片会变成什么样。演示仅在本页有效。</p>
       <div class="scene">
         <img id="lake" src="/shots/lake.webp" alt="晨雾中的青山与江面上的小舟" fetchpriority="high">
         <div class="capture-surface" id="demo" tabindex="0" role="group" aria-label="网页框选演示，拖动或按方向键移动，按住 Shift 键调整大小，Esc 复位" aria-describedby="capture-hint">
@@ -46,14 +69,16 @@
           <div class="crop-actions" role="group" aria-label="处理选中的风景">
             <button type="button" aria-label="重置选区" title="重置选区 (Esc)" id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.5 10a8 8 0 1 1 1 7"/></svg></button>
             <button type="button" aria-label="下载选区图片" title="下载选区图片" id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+            <button type="button" id="collect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3zM12 11v6m-3-3h6"/></svg>收进任务</button>
             <button type="button" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v12H9zM15 6V3H4v12h2"/></svg>复制选区</button>
           </div>
         </div>
       </div>
-      <div id="capture-hint"><span id="capture-live-label" role="status">拖动选框，试着截下这片风景</span><span class="sr">真实截图由随序桌面端完成</span></div>
+      <div id="capture-hint"><span id="capture-live-label" role="status">拖动四角调整范围，按 Esc 复位</span><span class="sr">真实截图由随序桌面端完成</span></div>
     </section>
     <section id="features" class="wrap block">
-      <h2>从截图到整理，一气呵成。</h2>
+      <div class="chapter">02 / 桌面工作台</div>
+      <h2>下次打开，接着做。</h2>
       <div class="tour">
         <div class="tabs" role="tablist" aria-label="查看功能">
           <button class="stage-tab is-active" id="stage-tab-panel" type="button" role="tab" aria-selected="true" aria-controls="stage-frame" tabindex="0"
@@ -82,6 +107,7 @@
     </section>
     <section id="pricing" class="block">
       <div class="wrap">
+        <div class="chapter">03 / 选择版本</div>
         <h2>免费开始，需要时再升级。</h2>
         <div class="prices">
           <div class="plan">

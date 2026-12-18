@@ -76,7 +76,8 @@
       loading: false,
       snapshot: null,
       providerFilter: 'all',
-      metricFilter: '', // '' | 'waiting' | 'running'
+      view: 'groups',
+      metricFilter: '',
       searchQuery: '',
       expandedProviders: new Set(),
       doneExpanded: false,
@@ -109,6 +110,7 @@
     function matchesMetric(item) {
       if (!ui.metricFilter) return true;
       if (ui.metricFilter === 'waiting') return item.status === 'waiting' && !item.dismissed;
+      if (ui.metricFilter === 'result') return item.status === 'result';
       if (ui.metricFilter === 'running') return item.status === 'running' || item.status === 'background';
       return true;
     }
@@ -122,7 +124,6 @@
       const emblem = $('#ar-hero-emblem');
       if (emblem) {
         emblem.dataset.urgent = String(urgent);
-        emblem.textContent = urgent ? '等' : (running > 0 ? '干' : '等');
       }
       const titleEl = $('#ar-hero-title');
       if (titleEl) titleEl.textContent = snap?.greeting?.headline || 'AI 看板';
@@ -132,6 +133,8 @@
         subEl.dataset.urgent = String(urgent);
       }
 
+      $('#ar-stat-result').textContent = String(snap?.summary?.result || 0);
+      $('[data-ar-stat="result"]').setAttribute('aria-pressed', String(ui.metricFilter === 'result'));
       const statWaiting = $('#ar-stat-waiting');
       const statRunning = $('#ar-stat-running');
       const statDone = $('#ar-stat-done');
@@ -294,31 +297,25 @@
       const host = $('#ar-filter-pills');
       if (!host) return;
       const providers = Array.isArray(snap?.providers) ? snap.providers : [];
-      const activeTotal = Number(snap?.summary?.activeTotal || 0);
       const totalAll = Number(snap?.summary?.totalSessions || 0);
-      const allCount = activeTotal > 0 ? activeTotal : totalAll;
+      const allCount = totalAll || providers.reduce((n,p) => n + (p.counts?.total || 0),0);
 
       const pills = [`
         <button class="ar-filter-pill" type="button" data-ar-filter="all" aria-pressed="${String(ui.providerFilter === 'all')}">
           <span>全部</span>
-          <span class="ar-pill-count ${activeTotal > 0 ? 'is-total' : 'is-neutral'}">${allCount}</span>
+          <span class="ar-pill-count is-neutral">${allCount}</span>
         </button>
       `];
 
       for (const p of providers) {
-        const waiting = Number(p.counts?.waiting || 0);
-        const running = Number(p.counts?.running || 0) + Number(p.counts?.background || 0);
         const total = Number(p.counts?.total || 0);
-        const badges = [];
-        if (waiting > 0) badges.push(`<span class="ar-pill-count is-alert" title="等你回话">${waiting}</span>`);
-        if (running > 0) badges.push(`<span class="ar-pill-count is-running" title="正在进行">${running}</span>`);
-        if (!badges.length) badges.push(`<span class="ar-pill-count is-neutral">${total}</span>`);
+        const count = '<span class="ar-pill-count is-neutral">' + total + '</span>';
 
         pills.push(`
           <button class="ar-filter-pill" type="button" data-ar-filter="${escapeHtml(p.id)}" aria-pressed="${String(ui.providerFilter === p.id)}">
             <span class="ar-provider-dot" data-provider="${escapeHtml(p.id)}" aria-hidden="true"></span>
             <span>${escapeHtml(p.name)}</span>
-            ${badges.join('')}
+            ${count}
           </button>
         `);
       }
@@ -335,6 +332,7 @@
           ${renderAvatar(item)}
           <div class="ar-session-body">
             <div class="ar-session-title-line">
+              ${ui.view === 'recent' ? '<span class="ar-source-name">' + escapeHtml(item.providerName || PROVIDER_LABELS[item.provider] || item.provider) + '</span>' : ''}
               <span class="ar-session-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</span>
               ${item.projectName ? `<span class="ar-session-proj" title="${escapeHtml(item.cwd || item.projectName)}">${escapeHtml(item.projectName)}</span>` : ''}
             </div>
@@ -342,6 +340,7 @@
           </div>
           <div class="ar-session-right">
             ${renderStatusPill(item)}
+            ${ui.view === 'recent' ? '<span class="ar-update-time">' + formatDateTime(item.updatedAt) + '</span>' : ''}
           </div>
         </div>
       `;
@@ -354,15 +353,30 @@
       const q = ui.searchQuery.trim().toLowerCase();
       const filteredProviders = providers.filter((p) => ui.providerFilter === 'all' || p.id === ui.providerFilter);
 
-      if (!filteredProviders.length) {
-        host.innerHTML = '<div class="ar-group-card"><div class="ar-group-empty">暂无可显示的会话分组</div></div>';
+      const filtering = Boolean(q || ui.metricFilter);
+      const matches = filteredProviders.map(provider => ({
+        provider, items:(provider.allItems || []).filter(item => matchesSearch(item,q) && matchesMetric(item))
+      }));
+      const loaded = matches.reduce((n, group) => n + group.items.length,0);
+      const hasFilter = filtering || ui.providerFilter !== 'all';
+      $('#ar-clear').hidden = !hasFilter;
+      const recent = ui.view === 'recent';
+      $('#ar-match-count').textContent = filtering ? '已载入的会话中匹配 ' + loaded + ' 条'
+        : recent ? '已载入 ' + loaded + ' 条' : '';
+      if ((!filteredProviders.length || hasFilter || recent) && !loaded) {
+        host.innerHTML = '<div class="ar-group-card"><div class="ar-group-empty">' +
+          (hasFilter ? '没有符合条件的会话，试试清除筛选' : '还没有会话。打开 AI 工具开始一次对话即可。') + '</div></div>';
         return;
       }
-
-      host.innerHTML = filteredProviders.map((provider) => {
-        const isExpanded = ui.expandedProviders.has(provider.id) || Boolean(q) || Boolean(ui.metricFilter);
-        const sourceList = isExpanded ? (provider.allItems || []) : (provider.visibleItems || []);
-        const rows = sourceList.filter((item) => matchesSearch(item, q) && matchesMetric(item));
+      if (recent) {
+        const ordered = matches.flatMap(group => group.items)
+          .sort((a,b) => (Number(b.updatedAt)||0) - (Number(a.updatedAt)||0));
+        host.innerHTML = '<section class="ar-group-card ar-recent" aria-label="最近更新的会话"><div class="ar-session-list">' +
+          ordered.map(renderSessionRow).join('') + '</div></section>';
+        return;
+      }
+      host.innerHTML = matches.filter(group => !filtering || group.items.length).map(({provider, items}) => {
+        const rows = filtering || ui.expandedProviders.has(provider.id) ? items : (provider.visibleItems || []);
         const total = Number(provider.counts?.total || (provider.allItems || []).length || 0);
         const loadedCount = (provider.allItems || []).length;
         const truncatedCount = Math.max(0, Number(provider.truncatedCount ?? (total - loadedCount)) || 0);
@@ -417,7 +431,7 @@
                 <span class="ar-group-name">${escapeHtml(provider.name)}</span>
                 <span class="ar-group-summary">${escapeHtml(provider.summaryLine || '暂无活跃会话')}</span>
               </div>
-              <button class="ar-group-total-btn" type="button" data-ar-toggle-group="${escapeHtml(provider.id)}" title="${escapeHtml(headerToggleTitle)}">
+              <button class="ar-group-total-btn" type="button" data-ar-toggle-group="${escapeHtml(provider.id)}" ${hasMore || manuallyExpanded && !filtering ? `aria-expanded="${manuallyExpanded}" title="${escapeHtml(headerToggleTitle)}"` : "disabled"}>
                 ${escapeHtml(headerTotalLabel)}
               </button>
             </header>
@@ -496,6 +510,9 @@
 
     function renderSnapshot(snap) {
       if (!snap || snap.ok === false) return;
+      const focused = document.activeElement;
+      const attribute = ['data-ar-open-detail','data-ar-filter','data-ar-toggle-group'].find(name => focused?.hasAttribute(name));
+      const value = attribute && focused.getAttribute(attribute);
       ui.snapshot = snap;
       syncHeader(snap);
       renderWaitingInbox(snap);
@@ -504,6 +521,9 @@
       renderFilterPills(snap);
       renderProviderGroups(snap);
       if (ui.selectedSessionId) renderDetailModal();
+      else if (value && !focused.isConnected) {
+        root.querySelector('['+attribute+'="'+CSS.escape(value)+'"]')?.focus({preventScroll:true});
+      }
     }
 
     async function refresh(force = false) {
@@ -580,7 +600,9 @@
       }
     }
 
-    function openDetail(sessionId) {
+    let detailTrigger;
+    function openDetail(sessionId, trigger) {
+      detailTrigger = trigger;
       if (!sessionId) return;
       ui.selectedSessionId = sessionId;
       renderDetailModal();
@@ -589,9 +611,16 @@
 
     function closeDetail() {
       if (!ui.selectedSessionId) return false;
+      const last = ui.selectedSessionId;
       ui.selectedSessionId = '';
       const backdrop = $('#ar-detail-backdrop');
       if (backdrop) backdrop.hidden = true;
+      if (ui.active) {
+        const trigger = detailTrigger?.isConnected ? detailTrigger
+          : root.querySelector('[data-ar-open-detail="' + CSS.escape(last) + '"]');
+        (trigger || $('#ar-search-input'))?.focus({preventScroll:true});
+      }
+      detailTrigger = null;
       return true;
     }
 
@@ -600,6 +629,26 @@
         const target = event.target;
         if (!(target instanceof Element)) return;
 
+        const view = target.closest('[data-ar-view]');
+        if (view) {
+          ui.view = view.dataset.arView;
+          root.querySelectorAll('[data-ar-view]').forEach(btn => btn.setAttribute('aria-pressed', String(btn === view)));
+          if (ui.snapshot) renderProviderGroups(ui.snapshot);
+          return;
+        }
+        if (target.closest('#ar-clear')) {
+          ui.metricFilter = '';
+          ui.providerFilter = 'all';
+          ui.searchQuery = '';
+          $('#ar-search-input').value = '';
+          if (ui.snapshot) {
+            syncHeader(ui.snapshot);
+            renderFilterPills(ui.snapshot);
+            renderProviderGroups(ui.snapshot);
+          }
+          $('#ar-search-input').focus({preventScroll:true});
+          return;
+        }
         const statBtn = target.closest('[data-ar-stat]');
         if (statBtn) {
           const metric = statBtn.dataset.arStat;
@@ -625,6 +674,7 @@
           if (ui.snapshot) {
             renderFilterPills(ui.snapshot);
             renderProviderGroups(ui.snapshot);
+            root.querySelector('[data-ar-filter="' + CSS.escape(ui.providerFilter) + '"]')?.focus({preventScroll:true});
           }
           return;
         }
@@ -636,6 +686,7 @@
             if (ui.expandedProviders.has(pid)) ui.expandedProviders.delete(pid);
             else ui.expandedProviders.add(pid);
             if (ui.snapshot) renderProviderGroups(ui.snapshot);
+            root.querySelector('[data-ar-toggle-group="' + CSS.escape(pid) + '"]')?.focus({preventScroll:true});
           }
           return;
         }
@@ -644,14 +695,14 @@
         if (actBtn) {
           const act = actBtn.dataset.arAct;
           const sid = actBtn.dataset.sid || '';
-          if (act === 'detail') openDetail(sid);
+          if (act === 'detail') openDetail(sid, actBtn);
           else if (act) runAction(act, sid);
           return;
         }
 
         const openDetailEl = target.closest('[data-ar-open-detail]');
         if (openDetailEl) {
-          openDetail(openDetailEl.dataset.arOpenDetail || '');
+          openDetail(openDetailEl.dataset.arOpenDetail || '', openDetailEl);
           return;
         }
 
@@ -731,7 +782,7 @@
         const row = target.closest('.ar-session-row[data-ar-open-detail]');
         if (row && (event.key === 'Enter' || event.key === ' ')) {
           event.preventDefault();
-          openDetail(row.dataset.arOpenDetail || '');
+          openDetail(row.dataset.arOpenDetail || '', row);
         }
       });
 

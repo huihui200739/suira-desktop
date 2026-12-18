@@ -47,6 +47,10 @@
       <main class="main-scroll" id="main-scroll" tabindex="-1">
         <section class="page is-active" id="page-shelf" data-view="overview" aria-label="任务">
           <div class="shelf-overview" id="shelf-overview">
+            <div class="task-heading">
+              <div><h1>我的任务</h1><span id="task-summary"></span></div>
+              <div class="task-progress"><span id="task-completion"></span><progress id="task-progress" aria-label="任务完成进度" max="1" value="0"></progress></div>
+            </div>
             <div class="shelf-overview-bar">
               <div class="task-filters text-filters" aria-label="任务状态">
                 <button type="button" data-task-filter="all" aria-pressed="true">全部 <span class="filter-count">0</span></button>
@@ -225,7 +229,7 @@
           <div class="ar-stage">
             <header class="ar-hero">
               <div class="ar-hero-left">
-                <div class="ar-hero-emblem" id="ar-hero-emblem" data-urgent="false" aria-hidden="true">等</div>
+                <div class="ar-hero-emblem" id="ar-hero-emblem" data-urgent="false" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="12"/><path d="M24 24 38 10M24 4v4M24 40v4M4 24h4m32 0h4"/><circle class="ar-signal" cx="24" cy="24" r="3"/><circle class="ar-signal" cx="14" cy="30" r="2.5"/><circle class="ar-signal" cx="32" cy="16" r="2.5"/></svg></div>
                 <div class="ar-hero-copy">
                   <div class="ar-greeting-row" id="ar-greeting-row">
                     <h1 class="ar-hero-title" id="ar-hero-title">AI 看板</h1>
@@ -243,15 +247,19 @@
               <div class="ar-hero-stats" role="group" aria-label="实时状态汇总">
                 <button class="ar-stat-tile" type="button" data-ar-stat="waiting" data-metric="waiting" data-has-value="false" aria-pressed="false" title="筛选等待你回话的窗口">
                   <span class="ar-stat-num" id="ar-stat-waiting">0</span>
-                  <span class="ar-stat-label">等你</span>
+                  <span class="ar-stat-label">待回复</span>
                 </button>
                 <button class="ar-stat-tile" type="button" data-ar-stat="running" data-metric="running" aria-pressed="false" title="筛选正在运行的窗口">
                   <span class="ar-stat-num" id="ar-stat-running">0</span>
-                  <span class="ar-stat-label">在干</span>
+                  <span class="ar-stat-label">运行中</span>
+                </button>
+                <button class="ar-stat-tile" type="button" data-ar-stat="result" data-metric="result" aria-pressed="false" title="筛选已有结果的会话">
+                  <span class="ar-stat-num" id="ar-stat-result">0</span>
+                  <span class="ar-stat-label">有结果</span>
                 </button>
                 <button class="ar-stat-tile" type="button" data-ar-stat="done" data-metric="done" aria-pressed="false" title="展开今日办完的记录">
                   <span class="ar-stat-num" id="ar-stat-done">0</span>
-                  <span class="ar-stat-label">今天办完</span>
+                  <span class="ar-stat-label">今日完成</span>
                 </button>
               </div>
             </header>
@@ -259,7 +267,7 @@
             <div class="ar-grid">
               <aside class="ar-col-left" aria-label="待你处理">
                 <div class="ar-section-head">
-                  <h2 class="ar-section-title">等你动手或拍板</h2>
+                  <h2 class="ar-section-title">待处理</h2>
                   <button class="ar-text-link" id="ar-restore-dismissed" type="button" hidden>恢复已处理</button>
                 </div>
 
@@ -291,7 +299,7 @@
 
               <div class="ar-col-right" aria-label="各条线实时状态">
                 <div class="ar-section-head">
-                  <h2 class="ar-section-title">各条线现在</h2>
+                  <h2 class="ar-section-title">会话动态</h2>
                   <div class="ar-section-meta">
                     <span class="ar-live-badge">
                       <span class="ar-live-dot" aria-hidden="true"></span>
@@ -314,6 +322,14 @@
                   </label>
                 </div>
 
+                <div class="ar-views">
+                  <div class="ar-view-switch" role="group" aria-label="会话排列">
+                    <button type="button" data-ar-view="groups" aria-pressed="true">按工具</button>
+                    <button type="button" data-ar-view="recent" aria-pressed="false">最近更新</button>
+                  </div>
+                  <span id="ar-match-count" role="status"></span>
+                  <button type="button" id="ar-clear" class="ar-text-link" hidden>清除筛选</button>
+                </div>
                 <div class="ar-groups" id="ar-groups">
                   <div class="ar-group-card">
                     <div class="ar-skeleton" aria-hidden="true">

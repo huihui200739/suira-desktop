@@ -26,27 +26,60 @@ header.wrap { height:84px; justify-content:space-between; position:absolute; ins
 a:hover,summary:hover,button:hover { color:var(--blue) }
 .button { justify-content:center; gap:10px; min-height:42px; border-radius:30px; background:var(--ink); color:white; font-weight:600; padding:0 22px }
 .button:hover { background:#35465b; color:white }
-.button--blue,#copy { background:var(--blue); color:white; box-shadow:0 5px 14px #125ae324 }
-.button--blue:hover,#copy:hover { background:#004cd2 }
-.hero {
-  height:clamp(760px,98svh,1050px); position:relative; isolation:isolate; text-align:center;
-  background:linear-gradient(#fcf8f2,#f9f2e7 48%,#c3d5d9); overflow:hidden;
-}
-.intro { padding-top:clamp(126px,16svh,200px); position:relative; z-index:2; pointer-events:none }
-.intro a { pointer-events:auto }
-h1 { font-weight:740; line-height:1.26; font-size:clamp(50px,5.7vw,92px); letter-spacing:-.052em; padding-left:.6em }
-h1 span { color:var(--blue) }
-.intro p { margin:18px auto 26px; font-size:clamp(17px,1.4vw,21px); color:#37495b; letter-spacing:.02em }
-.intro p br { display:none }
-.intro .actions { gap:14px }
-.intro .button { height:54px; padding:0 29px; font-size:17px }
+.button--blue,#collect { background:var(--blue); color:white; box-shadow:0 5px 14px #125ae324 }
+.button--blue:hover,#collect:hover { background:#004cd2 }
+body#top { background:#fafbf9 }
+header.wrap { width:min(1160px,90%); border-bottom:1px solid #172d5117 }
+.hero { display:grid; grid-template-columns:46% 54%; align-items:center; padding:clamp(125px,10vw,160px) 0 clamp(55px,6vw,106px) }
+h1 { display:flex; gap:.21em; align-items:baseline; font-weight:760; line-height:1.14; font-size:clamp(64px,7.2vw,103px); letter-spacing:-.07em; margin-left:-.04em }
+h1 em { font:italic 500 1.03em/1 Georgia,serif; color:#235aff; letter-spacing:-.066em }
+.intro strong { display:block; margin-top:29px; font-size:clamp(24px,2.28vw,35px); line-height:1.28; letter-spacing:-.035em }
+.intro p { margin:15px 0 33px; font-size:clamp(15px,1.25vw,19px); line-height:1.85; color:#47566b }
+.intro .actions { justify-content:start; gap:14px }
+.intro .button { height:54px; padding:0 26px; font-size:17px; border-radius:15px }
 .windows { fill:currentColor; stroke:none }
 .more,.button--outline { background:#ffffff8c; color:var(--ink); box-shadow:inset 0 0 0 1px #15283f33 }
 .more:hover,.button--outline:hover { background:white; color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue) }
-.intro small { display:block; margin-top:13px; color:#49596a; font-size:13px }
-.scene { position:absolute; bottom:0; width:100%; height:76% }
-#lake { position:absolute; bottom:0; left:50%; width:auto; min-width:100%; height:100%; transform:translateX(-50%); mask-image:linear-gradient(transparent,#000 37%); pointer-events:none }
-.capture-surface { position:absolute; inset:32% 0 0; cursor:crosshair; user-select:none }
+.intro small { display:block; margin-top:15px; color:var(--muted); font-size:13px; letter-spacing:.035em }
+
+/* The file, print, and field notes scale together with the available column. */
+.archive { display:block; position:relative; aspect-ratio:1.18; container-type:inline-size; isolation:isolate; border-radius:34px }
+.archive::before { content:""; position:absolute; inset:-7% -6%; background:radial-gradient(#89a6d585 1px,transparent 1.2px) center/19px 19px; mask-image:radial-gradient(ellipse,#000 38%,transparent 74%) }
+.folder { position:absolute; inset:4% 15% 12% 12%; transform:rotate(-6deg); filter:drop-shadow(0 3.5cqw 2.6cqw #243f782f) }
+.folder>span { position:absolute }
+.folder-back { inset:31% 0 0; background:linear-gradient(145deg,#2669f8,#0a39a7); border-radius:0 4cqw 4cqw 4cqw; box-shadow:inset 0 2px 1px #ffffff8f }
+.folder-back::before { content:""; position:absolute; bottom:99%; width:45%; height:13%; border-radius:2.8cqw 2.6cqw 0 0; transform:skew(26deg); transform-origin:bottom left; background:#2669f8 }
+.leaf,.memo,.print,.folder-pocket { transition:transform .42s cubic-bezier(.19,1,.28,1) }
+.leaf,.print,.memo { border-radius:1.6cqw; background:white; box-shadow:0 0 0 1px #11295012,0 1cqw 2cqw #142c5b38,0 2px 3px #233f7521 }
+.leaf { inset:11% 8% 12% 16%; transform:rotate(4deg) }
+.memo { right:-3%; top:8%; width:49%; height:56%; transform:rotate(17deg); padding:3.6cqw 1cqw 0 7.5cqw; color:#453921; background:repeating-linear-gradient(transparent 0 5.1cqw,#bc892f42 5.1cqw calc(5.1cqw + 1px)) 0 5cqw,linear-gradient(120deg,#ffdb72,#fff0a0 55%,#ffdf7b); font:2.55cqw/5.1cqw KaiTi,serif }
+.memo svg { position:absolute; top:-2.6cqw; right:3cqw; width:4cqw; height:8cqw; stroke:#64738a; filter:drop-shadow(1px 2px 1px #55431d42) }
+.memo strong { font-size:3.45cqw; letter-spacing:.03em }
+.memo span { display:block }
+.print { width:62%; height:55%; left:1%; top:1%; padding:1.4cqw 1.4cqw 4cqw; transform:rotate(-8deg) }
+.print img { display:block; width:100%; height:100%; object-fit:cover; object-position:center 84%; border-radius:.5cqw }
+.print img.collected { object-fit:contain; background:white }
+.folder-pocket { inset:44% -2% 0 1%; transform:skew(3deg); border-radius:3.6cqw; background:repeating-linear-gradient(90deg,#ffffff07 0 1px,transparent 1px 3px),linear-gradient(158deg,#68baff 0,#337aff 37%,#1855eb 75%,#2341cf); box-shadow:inset 0 2px 2px #dffaffcb,inset 0 -3px 3px #08298a75,0 .7cqw 1.4cqw #071a5c45,0 -1.3cqw 2cqw #001f8921; border:1px solid #317dea }
+.folder-pocket::before { content:""; position:absolute; inset:2cqw; border:1px dashed #e7f4ff66; border-radius:2.35cqw }
+.monogram { position:absolute; width:12cqw; height:12cqw; bottom:5cqw; left:5.2cqw; fill:#e7f6ff; stroke:none; filter:drop-shadow(0 2px 1px #00298973) }
+.serial { position:absolute; bottom:5.4cqw; right:6cqw; font:600 1.65cqw monospace; letter-spacing:.16em; color:#edf6ff }
+.serial::before { content:""; display:block; height:3.4cqw; margin-bottom:.85cqw; background:repeating-linear-gradient(90deg,currentColor 0 .35cqw,transparent .35cqw .62cqw,currentColor .62cqw .78cqw,transparent .78cqw 1.28cqw,currentColor 1.28cqw 2cqw, transparent 2cqw 2.35cqw) }
+.folder-label { position:absolute; bottom:0; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:14px; font-weight:600; letter-spacing:.04em }
+.folder-label svg { width:16px }
+.archive:focus-visible { outline:none }
+.archive:focus-visible .folder-label { outline:2px solid var(--blue); outline-offset:5px; border-radius:4px }
+.archive:is(:focus-visible,:hover) .print { transform:translate(-2%,-9%) rotate(-12deg) }
+.archive:is(:focus-visible,:hover) .memo { transform:translate(6%,-9%) rotate(20deg) }
+.archive:is(:focus-visible,:hover) .folder-pocket { transform:skew(5deg) scaleY(.93); transform-origin:bottom }
+
+.chapter { display:flex; align-items:center; gap:10px; font-weight:650; font-size:14px; color:var(--blue); margin-bottom:17px; letter-spacing:.09em }
+.chapter::before { content:""; width:21px; height:15px; background:currentColor; clip-path:polygon(0 0,40% 0,55% 21%,100% 21%,100% 100%,0 100%); border-radius:3px }
+#play { padding-top:clamp(42px,4vw,65px); border-top:1px solid var(--edge) }
+#play h2 { margin-bottom:16px }
+#play p,#capture-hint { color:var(--muted) }
+.scene { position:relative; height:clamp(420px,43vw,560px); overflow:hidden; border-radius:24px; margin-top:32px; background:#ecf2f9 }
+#lake { position:absolute; bottom:0; left:50%; width:auto; min-width:100%; height:100%; transform:translateX(-50%); pointer-events:none }
+.capture-surface { position:absolute; inset:0; cursor:crosshair; user-select:none }
 .capture-surface:focus-visible { outline:none }
 .capture-surface:focus-visible #capture-selection { box-shadow:0 0 0 5px #ffffffba }
 #capture-selection { position:absolute; cursor:move; touch-action:none; border:2px solid #1671ff; box-shadow:0 0 0 1px #ffffff73,inset 0 0 0 1px #ffffff73 }
@@ -63,15 +96,15 @@ h1 span { color:var(--blue) }
 .crop-actions button { border-radius:9px; height:34px; padding:0 9px; gap:6px; font-size:14px; font-weight:600 }
 .crop-actions button:hover { background:#edf3fc }
 .crop-actions svg { width:18px }
-#copy { padding:0 13px }
-#capture-hint { position:absolute; bottom:24px; left:4%; color:white; text-shadow:0 1px 5px #123246; font-size:14px; pointer-events:none }
+#collect { padding:0 13px }
+#capture-hint { margin-top:13px; text-align:center; font-size:14px }
 .block { padding-block:clamp(72px,8vw,132px) }
 h2 { font-size:clamp(32px,3.3vw,54px); letter-spacing:-.04em; line-height:1.3; margin-bottom:1.25em }
 .tour { display:grid; gap:5%; grid-template-columns:29% 66%; align-items:center }
 .stage-tab { padding:20px 16px; width:100%; text-align:left; border-left:3px solid var(--edge); display:grid; grid-template-columns:32px 1fr; align-items:center; font-size:19px }
 .stage-tab span { grid-column:2; font-size:15px; color:var(--muted); margin-top:6px }
-.stage-tab.is-active { background:linear-gradient(90deg,#f1f6ff,transparent); color:var(--blue); border-color:currentColor }
-#stage-frame { border-radius:24px; padding:5%; padding-bottom:18px; background:linear-gradient(145deg,#d9e5f4,#f4eee5) }
+.stage-tab.is-active { background:linear-gradient(90deg,#e8f0ff,transparent); color:var(--blue); border-color:currentColor }
+#stage-frame { border-radius:24px; padding:5%; padding-bottom:18px; background:radial-gradient(#447db42b 1px,transparent 1.2px) center/16px 16px,linear-gradient(138deg,#c3dbff,#ecf5ff) }
 #stage-img { width:100%; height:auto; aspect-ratio:1.58; display:block; object-fit:contain; cursor:zoom-in; transition:opacity .12s; filter:drop-shadow(0 10px 14px #14396720) }
 #stage-img.is-fading { opacity:.35 }
 #stage-frame>div { margin-top:18px; display:flex; justify-content:space-between; font-size:14px; color:#405068 }
@@ -85,6 +118,7 @@ dialog img { max-width:95vw; max-height:82vh; display:block }
 #pricing { background:#f4f7fb }
 #pricing .wrap { max-width:1000px }
 #pricing h2 { text-align:center }
+#pricing .chapter { justify-content:center }
 .prices,#faq { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start }
 .plan { background:white; padding:clamp(23px,3vw,44px); border-radius:22px; box-shadow:0 1px 4px #213f6e0d; border:1px solid var(--edge); min-width:0 }
 .pro { border-color:#9fbfff; box-shadow:0 16px 48px #1546770f }
@@ -119,7 +153,7 @@ details[open] summary::after { content:"−" }
 footer { gap:24px; padding:34px 0; font-size:14px; border-top:1px solid var(--edge) }
 footer .brand { margin-right:auto }
 @media (max-width: 1000px) {
-  .intro p br { display:block }
+  .intro .button { padding:0 17px }
   .stage-tab { padding:12px }
   .brand small,.order { display:none }
   .nav-links .mobile-order { display:flex }
@@ -134,14 +168,21 @@ footer .brand { margin-right:auto }
   .nav-links { display:none; position:absolute; top:95%; right:0; background:white; padding:12px; border-radius:15px; box-shadow:0 10px 32px #253f5d2e }
   .nav-links.is-open { display:block }
   .nav-links a { padding:11px 26px }
-  .hero { height:clamp(704px,96svh,900px) }
-  .intro { padding-top:clamp(114px,15svh,155px) }
-  h1 { font-size:9vw }
-  .intro p { margin:18px auto 22px; font-size:clamp(14px,4vw,17px); line-height:1.85 }
+  .hero { display:block; padding:110px 0 40px; text-align:center }
+  .intro .actions,h1 { justify-content:center }
+  h1 { font-size:clamp(55px,14.8vw,83px) }
+  .intro strong { margin-top:18px; font-size:clamp(21px,5.9vw,29px); padding-left:1em }
+  .intro p { margin:12px auto 21px; font-size:clamp(13px,3.65vw,17px) }
   .intro .actions { gap:9px }
-  .intro .button { height:48px; padding:0 18px; font-size:15px; gap:7px }
-  .intro small { font-size:12px }
-  #capture-hint { left:0; width:100%; bottom:12px; font-size:12px }
+  .intro .button { height:48px; padding:0 16px; font-size:15px; gap:7px }
+  .intro small,.folder-label { font-size:12px }
+  .archive { max-width:475px; margin:32px auto 0 }
+  .scene { border-radius:16px; margin-top:22px }
+  .crop-actions button,#collect { padding:0 7px; font-size:13px }
+  #collect svg { display:none }
+  .crop-actions button { height:40px }
+  #play h2 { text-wrap:balance }
+  #capture-hint,#play p { font-size:14px }
   .tour,.prices,#faq { display:block }
   .tabs { display:flex; justify-content:space-between }
   .stage-tab { display:block; border:0; width:auto; padding:9px 5px; font-size:clamp(12px,3.5vw,16px); border-bottom:2px solid transparent }

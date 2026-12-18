@@ -511,6 +511,32 @@ function startServer(mockScript) {
       console.log('  SHOT ', shotPath);
     }
 
+    // Include an actual result row so this checks both inclusion and exclusion.
+    const stream = await session.evaluate(`(() => {
+      const provider = window.__radarSnap.providers[0];
+      const result = {...provider.allItems[0], id:'claude:result-test', status:'result', statusLabel:'有结果'};
+      provider.allItems.push(result);
+      const click = selector => document.querySelector(selector).click();
+      click('[data-ar-view="recent"]');
+      const list = () => [...document.querySelectorAll('.ar-recent .ar-session-row')];
+      const input = document.getElementById('ar-search-input');
+      const entries = window.__radarSnap.providers.flatMap(p => p.allItems).sort((a,b)=>b.updatedAt-a.updatedAt);
+      const ids = list().map(r=>r.dataset.arOpenDetail);
+      click('[data-ar-stat="result"]');
+      const filtered = list().map(row=>row.dataset.status);
+      input.value='no-such-session';
+      input.dispatchEvent(new Event('input'));
+      const empty = document.querySelectorAll('#ar-groups .ar-group-empty').length;
+      click('#ar-clear');
+      const reset = input.value === '' && list().length === ids.length;
+      click('[data-ar-view="groups"]');
+      provider.allItems.pop();
+      return {ids,expected:entries.map(item=>item.id),filtered,empty,reset};
+    })()`);
+    assert.deepEqual(stream.ids,stream.expected);
+    assert.deepEqual(stream.filtered, ['result']);
+    assert.equal(stream.empty,1);
+    assert.equal(stream.reset,true);
     // 2. Test provider filter + expand group + detail modal + Esc close
     const filterCheck = await session.evaluate(`(() => {
       const waitingTile = document.querySelector('.ar-stat-tile[data-metric="waiting"][data-has-value="true"]');
