@@ -21,7 +21,25 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-'));let child;
  console.log(current?'PASS current installed version reports latest':'PASS older version discovers public release and downloads matching installer anonymously');app.quit();}).catch(e=>{console.error(e.message);app.exit(1);});`);
  const env={...process.env,APPDATA:path.join(tmp,'roaming'),LOCALAPPDATA:path.join(tmp,'local')};delete env.ELECTRON_RUN_AS_NODE;delete env.GH_TOKEN;delete env.GITHUB_TOKEN;delete env.UPDATE_RELEASE_TOKEN;fs.mkdirSync(env.APPDATA);fs.mkdirSync(env.LOCALAPPDATA);
  const runtime=[process.env.SUIRA_ELECTRON,'C:\\suira-electron\\electron.exe',path.join(root,'node_modules/electron/dist/electron.exe')].filter(Boolean).find(fs.existsSync);assert.ok(runtime);
- for(const current of [false,true])await new Promise((resolve,reject)=>{child=spawn(runtime,[entry,...(current?['--current']:[])],{cwd:tmp,env,windowsHide:true,stdio:['ignore','pipe','pipe']});child.stdout.on('data',data=>process.stdout.write(data));let errors='';child.stderr.on('data',data=>errors+=data);const timer=setTimeout(()=>{child.kill();reject(Error('Public updater check timeout'));},360000);child.on('error',reject);child.on('exit',code=>{clearTimeout(timer);if(code!==0)reject(Error('Public updater check failed: '+errors.slice(-1800)));else resolve();});});
+ // Slow links may take more than six minutes to transfer the full installer.
+ // Keep the stall limit and only extend it when a higher percentage is observed.
+ for(const current of [false,true]) await new Promise((resolve,reject)=>{
+   child=spawn(runtime,[entry,...(current?['--current']:[])],{cwd:tmp,env,windowsHide:true,stdio:['ignore','pipe','pipe']});
+   let errors='', progress=-1;
+   const timer=setTimeout(()=>{child.kill();reject(Error('Public updater check stalled at '+progress+'%'));},360000);
+   child.stdout.on('data',data=>{
+     process.stdout.write(data);
+     const percent=Number(data.toString().match(/Download (\d+)%/)?.[1]);
+     if(percent>progress){progress=percent;timer.refresh();}
+   });
+   child.stderr.on('data',data=>errors+=data);
+   child.on('error',error=>{clearTimeout(timer);reject(error);});
+   child.on('exit',code=>{
+     clearTimeout(timer);
+     if(code!==0)reject(Error('Public updater check failed: '+errors.slice(-1800)));
+     else resolve();
+   });
+ });
  const proof={version:pkg.version,previousVersion:previous,checkedAt:new Date().toISOString(),anonymous:true,productionFeed:true,olderVersionDiscoversRelease:true,downloadSha512:manifest.sha512,currentVersionReportsLatest:true,isolatedDataAndCache:true,installationTriggered:false};
  fs.writeFileSync(path.join(root,'docs',`updater-public-${pkg.version}-verification.json`),JSON.stringify(proof,null,2)+'\n');
  console.log('PASS public updater verification from '+previous+' to '+pkg.version);

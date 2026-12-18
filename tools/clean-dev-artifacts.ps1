@@ -104,10 +104,12 @@ Get-ChildItem -LiteralPath (Join-Path $repoRoot 'src') -File -Filter '__fx_*' | 
 
 # These names are created only by this repository's regression and benchmark tools.
 # In particular, suira-input (the running input helper) is intentionally excluded.
-$testDirectoryPattern = '^suira-(?:(?:clipboardbar|island|notes|island-wake|latency|record-writer|recorder-live|capture-bench|doc-shots|bindings|workspace(?:-ui-fixes)?|ui-polish|image-editor|long-capture|shared-chrome|confirm|shortcut|overlay)-[A-Za-z0-9]+|panel-\d+|core-e2e-\d+|ocr-probe-\d+|clipboardbar-shots|island-shots|probe)$'
+$testDirectoryPattern = '^suira-(?:(?:clipboardbar|island|notes|island-wake|latency|record-writer|recorder-live|recorder-check|capture-bench|doc-shots|bindings|workspace(?:-ui-fixes)?|ui-polish|image-editor|long-capture|shared-chrome|confirm|shortcut|overlay)-[A-Za-z0-9]+|panel-\d+|core-e2e-\d+|ocr-probe-\d+|clipboardbar-shots|island-shots|probe)$'
 Get-ChildItem -LiteralPath $tempRoot -Directory -Filter 'suira-*' | Where-Object { $_.Name -match $testDirectoryPattern } | ForEach-Object {
   Add-Target $_.FullName $tempRoot 'temporary-test-packages'
 }
+# Isolated installer checks and prepackaged output for 0.2.89.
+Add-Target (Join-Path $tempRoot 'suira-0289-nsis-check') $tempRoot 'installer-test-fixtures'
 # Installer probes create only synthetic files here. Match their exact namespace,
 # retaining the real installation, application profile and reusable Electron runtime.
 foreach ($name in @('suira-installer-probe-561cfcfa6a95','suira-installer-probe-be53b72981f3')) {
