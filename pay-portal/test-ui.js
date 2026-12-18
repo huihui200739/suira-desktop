@@ -53,7 +53,7 @@ async function verify() {
     `});
     await send('Page.navigate',{url:origin+'/'});
     await until('findId("lake")?.naturalWidth && !findId("btn-generate-qr").disabled');
-    for (const [width,height] of [[1440,900],[1280,720],[820,860],[320,680],[390,844]]) {
+    for (const [width,height] of [[1440,900],[1280,720],[1101,768],[1001,768],[801,860],[320,680],[390,844]]) {
       await resize(width,height);
       assert.ok(await evaluate(`(()=>{
         const box = id => findId(id).getBoundingClientRect();
@@ -63,6 +63,9 @@ async function verify() {
       })()`),'check selection bounds '+width);
       if (width===1440 || width===390) await shot(width===1440?'site':'phone');
     }
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".folder")).animationName'),'none');
+    await send('Emulation.setEmulatedMedia',{features:[]});
     await evaluate('findId("menu-toggle").click();true');
     assert.equal(await evaluate('findId("menu-toggle").getAttribute("aria-expanded")'),'true');
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));true');
@@ -82,6 +85,8 @@ async function verify() {
     };
     await scroll('play');
     await shot('crop');
+    assert.ok(await evaluate('document.querySelector("header.has-actions") && !document.querySelector(".quick-actions").inert'));
+    assert.ok(await evaluate('findId("play").getBoundingClientRect().top>=document.querySelector("header").getBoundingClientRect().bottom'));
     const position = () => evaluate('findId("capture-selection").getBoundingClientRect().toJSON()');
     async function drag(x,y,dx,dy) {
       await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,x,y,clickCount:1});
@@ -109,6 +114,8 @@ async function verify() {
     await until('findId("print-photo").src.startsWith("data:image/png") && findId("print-photo").complete');
     assert.equal(await evaluate('findId("print-photo").naturalWidth+" × "+findId("print-photo").naturalHeight'),await evaluate('findId("selection-measure").textContent'));
     await until('scrollY===0');
+    await until('document.querySelector(".quick-actions").inert');
+    await wait(850);
     await shot('collected');
     await scroll('features');
     await shot('features');
@@ -120,6 +127,31 @@ async function verify() {
     await evaluate('findId("stage-zoom").click();true');
     assert.ok(await evaluate('findId("shot-dialog").open && findId("shot-dialog-img").src===findId("stage-img").src'));
     await evaluate('findId("shot-dialog-close").click();true');
+    await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
+    await until('document.querySelector(".entries h2")');
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.86" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--blue").href'));
+    await wait(350);
+    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.86"'));
+    await shot('releases');
+    for (const width of [1101,1001,801,320,390,1440]) {
+      await resize(width,820);
+      assert.ok(await evaluate(`(() => {
+        const header = document.querySelector("header");
+        const box = selector => header.querySelector(selector).getBoundingClientRect();
+        return box(".brand").right < box(".quick-actions").left &&
+          box(".quick-actions").right < header.getBoundingClientRect().right &&
+          box(".nav-links").right <= box(".actions").left;
+      })()`),'navbar spacing '+width);
+      if (width===390) await shot('log-mobile');
+    }
+    await evaluate('document.querySelector(".versions").children[2].click();true');
+    await until('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.84"');
+    await until('Math.abs(findId("v0.2.84").getBoundingClientRect().top-104)<2');
+    await resize(320,720);
+    await shot('log-phone');
+    await resize(1440,900);
+    await evaluate('document.querySelector(".brand").click();true');
+    await until('findId("lake")?.naturalWidth && !findId("btn-generate-qr").disabled');
     await scroll('pricing');
     await shot('pricing');
     await resize(390,844);
@@ -142,7 +174,7 @@ async function verify() {
     await evaluate('window.paid=true;findId("recover-input").value=localStorage.getItem("suira_license_key_v3");findId("btn-recover").click();true');
     await until('!findId("cert-panel").hidden');
     assert.ok(await evaluate('findId("cert-key-display").textContent===localStorage.getItem("suira_license_key_v3")'));
-    console.log('PASS responsive layout, crop, PNG copy, navigation, gallery, simulated payment and recovery');
+    console.log('PASS fixed navigation, reduced motion, release links, responsive layout, crop, PNG copy, navigation, gallery, simulated payment and recovery');
   } finally {
     if (browser) await browser.close();
     server.close();

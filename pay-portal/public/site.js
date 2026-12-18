@@ -470,32 +470,6 @@
   }
 })();
 
-(() => {
-  const toggle = document.getElementById("menu-toggle");
-  const nav = document.getElementById("primary-nav");
-  if (!toggle || !nav) return;
-
-  const setOpen = (open) => {
-    nav.classList.toggle("is-open", open);
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.setAttribute("aria-label", open ? "关闭导航" : "打开导航");
-  };
-
-  toggle.addEventListener("click", () => {
-    setOpen(toggle.getAttribute("aria-expanded") !== "true");
-  });
-  nav.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", () => setOpen(false));
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && nav.classList.contains("is-open")) {
-      event.preventDefault();
-      setOpen(false);
-      toggle.focus();
-    }
-  });
-})();
-
 // The crop tool reads only the local landscape asset.
 (() => {
   const byId = id => document.getElementById(id);
@@ -503,6 +477,25 @@
   const photo = byId("lake");
   const selection = byId("capture-selection");
   const controls = surface.querySelector(".crop-actions");
+  const archive = byId("print-photo").closest("a");
+  const motion = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
+  let tiltFrame = 0;
+  function resetTilt() {
+    cancelAnimationFrame(tiltFrame);
+    archive.style.removeProperty("--tilt");
+    archive.style.removeProperty("--lift");
+  }
+  archive.addEventListener("pointermove", event => {
+    if (!motion.matches || event.pointerType !== "mouse") return;
+    cancelAnimationFrame(tiltFrame);
+    tiltFrame = requestAnimationFrame(() => {
+      const bounds = archive.getBoundingClientRect();
+      archive.style.setProperty("--tilt", ((event.clientX - bounds.left) / bounds.width - .5) * 5 + "deg");
+      archive.style.setProperty("--lift", ((event.clientY - bounds.top) / bounds.height - .5) * 10 + "px");
+    });
+  });
+  archive.addEventListener("pointerleave", resetTilt);
+  motion.addEventListener("change", resetTilt);
   const measure = byId("selection-measure");
   const live = byId("capture-live-label");
   const hint = live.textContent;
@@ -599,7 +592,14 @@
         print.src = canvas.toDataURL("image/png");
         print.classList.add("collected");
         byId("folder-label").textContent = "已收进「周末取景」 · 再截一张 ↘";
-        print.closest("a").focus({preventScroll:true});
+        archive.focus({preventScroll:true});
+        const observer = new IntersectionObserver(([entry]) => {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          archive.classList.add("filed");
+          setTimeout(() => archive.classList.remove("filed"), 750);
+        });
+        observer.observe(archive);
         byId("top").scrollIntoView();
         return;
       }

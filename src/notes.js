@@ -11,6 +11,7 @@ const $ = (selector) => document.querySelector(selector);
 const state = {
   id: '',
   pinned: false,
+  todo: false,
   dirty: false,
   source: null
 };
@@ -340,7 +341,36 @@ async function boot() {
     if (focus && token === switchRevision) editor.focusEnd();
     return true;
   }
-  $('#note-search').addEventListener('input', renderIndex);
+  $('#note-search').addEventListener('input', () => { renderIndex(); $('#note-pages').scrollTop = 0; });
+  const search = $('#note-search');
+  search.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    const rows = $('#note-pages').querySelectorAll('button');
+    if (event.key === 'Enter' && rows.length) {
+      event.preventDefault();
+      rows[0].click();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      rows[event.key === 'ArrowDown' ? 0 : rows.length - 1]?.focus();
+    }
+  });
+  $('#note-pages').addEventListener('keydown', event => {
+    if (!['ArrowUp','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const current = event.target.closest('button');
+    const next = event.key === 'ArrowUp' ? current?.previousElementSibling : current?.nextElementSibling;
+    (next || search).focus();
+  });
+  function setFilter(todo) {
+    state.todo = todo;
+    $('#note-all').setAttribute('aria-pressed', String(!todo));
+    $('#note-todo').setAttribute('aria-pressed', String(todo));
+    renderIndex();
+    $('#note-pages').scrollTop = 0;
+  }
+  $('#note-all').addEventListener('click', () => setFilter(false));
+  $('#note-todo').addEventListener('click', () => setFilter(true));
+
   $('#note-pages').addEventListener('click', async event => {
     const button = event.target.closest('[data-id]');
     if (!button) return;
@@ -368,16 +398,32 @@ async function boot() {
     } catch (error) { showError(error.message || '打开失败'); }
   });
 
-  // Esc 逐级返回：先收「全部速记」浮层，再收窗口。
-  // 收窗前会补一次保存，不会丢掉刚敲进去的字。
-  // 挂 document 而不是 textarea：打开「全部速记」后焦点仍在按钮上，
-  // 只监听 textarea 会让 Esc 完全失效。
-  document.addEventListener('keydown', (event) => {
+  document.addEventListener('keydown', async event => {
+    if (event.defaultPrevented || event.isComposing) return;
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+      const key = event.key.toLowerCase();
+      if (!['f','n','s'].includes(key)) return;
+      event.preventDefault();
+      if (event.repeat || !state.id) return;
+      if (key === 'n') return createPage();
+      if (!(await flushBeforeSwitch())) return;
+      if (key === 's') return showNotice('已保存');
+      if ($('#note-index').hidden) await openIndex();
+      search.focus();
+      search.select();
+      return;
+    }
+  });
+  document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     if (event.isComposing) return;
     event.preventDefault();
-    if (!$('#note-index').hidden) closeIndex();
-    else closeWindow();
+    if ($('#note-index').hidden) return closeWindow();
+    if (search.value || state.todo) {
+      search.value = '';
+      setFilter(false);
+      search.focus();
+    } else closeIndex();
   });
 
   $('#note-index-btn').addEventListener('click', () => toggleIndex());
@@ -417,6 +463,9 @@ async function boot() {
             return;
           }
         }
+        search.value = '';
+        setFilter(false);
+        if (innerWidth < 581) closeIndex();
         await switchToNote(created, { token, windowPinned: result.windowPinned });
       }
     } catch (error) {
@@ -499,37 +548,52 @@ function closeIndex() {
 
 function renderIndex() {
   const query = $('#note-search').value.trim().toLocaleLowerCase();
-  const notes = indexNotes.map((note,index) => ({note,page:index+1}))
-    .filter(({note}) => !query || `${note.title} ${note.text}`.toLocaleLowerCase().includes(query));
-  $('#note-index-count').textContent = String(indexNotes.length);
+  const notes = indexNotes.map((note,index) => ({
+    note, page:index+1, pending:note.richText?.match(/<li\b[^>]*\bdata-checked="false"/g)?.length || 0
+  })).filter(({note,pending}) => (!state.todo || pending) && (!query ||
+    [note.customTitle || note.title, note.text].some(value => value?.toLocaleLowerCase().includes(query))));
+  $('#note-index-count').textContent = query || state.todo ? notes.length + ' / ' + indexNotes.length : String(indexNotes.length);
+  function excerpt(value, limit) {
+    const pos = query ? value.toLocaleLowerCase().indexOf(query) : -1;
+    if (pos < 0) return escapeHtml(value.slice(0,limit));
+    const start = Math.max(0, pos - 6);
+    const end = pos + query.length;
+    return (start ? '…' : '') + escapeHtml(value.slice(start,pos)) +
+      '<mark>' + escapeHtml(value.slice(pos,end)) + '</mark>' + escapeHtml(value.slice(end,end+limit));
+  }
   const activeIdx = indexNotes.findIndex((entry) => entry.id === state.id);
-  if (activeIdx >= 0) $('#note-meta-page').textContent = `第 ${activeIdx + 1} 页`;
+  if (activeIdx >= 0) {
+    $('#note-meta-page').textContent = `第 ${activeIdx + 1} 页`;
+    const page = $('#note');
+    if (page) page.dataset.tone = String(noteToneIndex(state.id,activeIdx));
+  }
   const list = $('#note-pages');
   const scroll = list.scrollTop;
   const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.id : '';
-  list.innerHTML = notes.length ? notes.map(({note,page}) => {
+  list.innerHTML = notes.length ? notes.map(({note,page,pending}) => {
     const text = (note.text || '').trim();
     const lines = String(note.text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const customTitle = String(note.customTitle || '').trim();
     const cardTitle = customTitle || lines[0] || (text ? note.title : '新页面') || '新页面';
-    const preview = (customTitle ? lines.join(' ') : lines.slice(1).join(' ')).trim();
+    const preview = query && text.toLocaleLowerCase().includes(query) && !cardTitle.toLocaleLowerCase().includes(query)
+      ? text : (customTitle ? lines.join(' ') : lines.slice(1).join(' ')).trim();
     const timeHint = formatNoteTime(note.updatedAt || note.createdAt);
     const previewLine = preview
-      ? `<span class="note-page-preview">${escapeHtml(preview.slice(0, 100))}</span>`
+      ? `<span class="note-page-preview">${excerpt(preview, 100)}</span>`
       : (!text && !customTitle)
         ? '<span class="note-page-preview">空白页面</span>'
         : (timeHint ? `<span class="note-page-preview is-time">${escapeHtml(timeHint)}</span>` : '');
     const tone = noteToneIndex(note.id, page - 1);
-    const metaLabel = text.length ? `${text.length} 字` : '空白';
+    const metaLabel = pending ? pending + ' 项待办' : text.length ? `${text.length} 字` : customTitle ? '仅标题' : '空白';
     return `<button type="button" data-id="${escapeHtml(note.id)}" data-tone="${tone}" data-pinned="${Boolean(note.pinned)}" aria-current="${note.id === state.id}">
       <div class="note-page-top">
         <span class="note-page-pill">第 ${page} 页${note.pinned ? ' · 置顶' : ''}</span>
         <span class="note-page-chars">${escapeHtml(metaLabel)}</span>
       </div>
-      <b>${escapeHtml(cardTitle)}</b>
+      <b>${excerpt(cardTitle, 120)}</b>
       ${previewLine}
     </button>`;
-  }).join('') : `<p class="note-index-empty">${query ? '没有匹配的速记' : '还没有速记'}</p>`;
+  }).join('') : `<p class="note-index-empty">${query ? '没有匹配的速记' : state.todo ? '没有未完成的清单' : '还没有速记'}</p>`;
   list.scrollTop = scroll;
   if (focusedId) [...list.querySelectorAll('[data-id]')].find(button => button.dataset.id === focusedId)?.focus({preventScroll:true});
 }

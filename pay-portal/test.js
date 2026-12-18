@@ -230,9 +230,18 @@ async function run() {
       assert.equal(script.status, 200);
       assert.match(script.headers.get('content-type') || '', /javascript/);
       const js = await script.text();
-      assert.ok(js.includes('aria-expanded'));
+      const logPage = await (await fetch(appBase + '/releases.html')).text();
+      const installer = html.match(/href="([^"]+Suira-[\d.]+-x64\.exe)"/)[1];
+      const latest = installer.match(/Suira-([\d.]+)-x64/)[1];
+      assert.ok(logPage.includes('href="' + installer + '"'), 'release download must match the homepage');
+      assert.equal(logPage.match(/<article id="v([\d.]+)"/)[1], latest, 'show latest desktop version first');
+      for (const [,id] of logPage.matchAll(/<a href="#(v[\d.]+)">/g)) {
+        assert.ok(logPage.includes('<article id="' + id + '">'), 'missing release ' + id);
+      }
+      const navigation = await (await fetch(appBase + '/navigation.js')).text();
+      assert.ok(navigation.includes('aria-expanded'));
       assert.ok(js.includes('ArrowRight') && js.includes('ArrowLeft') && js.includes('Home') && js.includes('End'), 'product previews must support keyboard tab navigation');
-      assert.ok(js.includes('event.key === \"Escape\"'), 'mobile navigation must close on Escape');
+      assert.ok(navigation.includes('event.key === \"Escape\"'), 'mobile navigation must close on Escape');
       assert.ok(js.includes('certPanel.scrollIntoView'), 'paid verification must reveal the certificate in the viewport');
       assert.ok(js.includes('sessionStorage.setItem(CHECKOUT_KEY'), 'checkout key should not be placed in the URL');
       assert.ok(!js.includes('/api/bind-email') && !js.includes('/api/recover'), 'landing page must not transmit unverified emails');

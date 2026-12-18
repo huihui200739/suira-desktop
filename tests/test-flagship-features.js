@@ -768,13 +768,13 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.ok(wbCss.includes('--selection-ink:var(--ink)') && wbCss.includes('--selection-fill:var(--wb-capsule-active-bg)') && wbCss.includes('--selection-edge:var(--wb-capsule-active-edge)'), 'active navigation uses the current capsule fill, edge, and readable ink tokens');
     assert.ok(motionCss.includes('color:var(--selection-ink, var(--on-accent))'));
 
-    // 2. All 6 Quick Notes tones upgraded to dual-tone radial aurora gradients + high-contrast muted ink
+    // 2. Six small page markers, no gradient surfaces in the writing area or list.
     for (let i = 0; i < 6; i++) {
-      assert.ok(themeCss.includes(`--note-tone-${i}-bg: radial-gradient(`), `note tone ${i} must use dual-tone radial gradient`);
-      assert.ok(themeCss.includes(`--note-tone-${i}-wash: radial-gradient(`), `note tone ${i} must define page wash`);
+      assert.ok(themeCss.includes('--note-tone-' + i + '-accent:'));
     }
     assert.ok(themeCss.includes('--writing-muted: #4b5360;'));
-    assert.ok(notesCss.includes('var(--note-page-wash, none)'));
+    assert.doesNotMatch(notesCss, /gradient\(|--note-page-wash|--note-card-bg/);
+    assert.match(notesCss, /\.note-writing\s*\{[^}]*background:var\(--note-paper\)/);
 
     // 3. Maximized frameless window edge resize: zero-displacement guard, cleanup on crash/blur, and async save guard
     assert.ok(mainJs.includes('win.exitMaximizeInPlace(drag.bounds)'));

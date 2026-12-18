@@ -94,7 +94,7 @@ const MOCK = `
   var scenario = params.get('scenario') || 'default';
   var calls = window.__calls = { update: [], open: [], create: 0, remove: [], pin: [], hide: 0, minimize: 0, workspaceSave: [], workspaceOpen: [] };
   var notes = [
-    { id: 'n1', title: '买牛奶', text: '买牛奶\\n顺便取快递', createdAt: 1, updatedAt: 10, pinned: false, bounds: null }
+    { id: 'n1', title: '买牛奶', richText: '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>买牛奶</p></li></ul>', text: '买牛奶\\n顺便取快递', createdAt: 1, updatedAt: 10, pinned: false, bounds: null }
   ];
   if (scenario !== 'empty') {
     notes.unshift({ id: 'n2', title: '会议要点', text: '会议要点：先做速记', createdAt: 2, updatedAt: 20, pinned: true, bounds: null });
@@ -371,6 +371,20 @@ const PROBE = `
     await sleep(180);
   }
   output.afterIndex = snapshot();
+  var search = document.getElementById('note-search');
+  document.dispatchEvent(new KeyboardEvent('keydown', {key:'f',ctrlKey:true,bubbles:true,cancelable:true}));
+  await sleep(60);
+  output.focusedSearch = document.activeElement === search;
+  document.getElementById('note-todo').click();
+  output.pendingId = Array.from(document.querySelectorAll('#note-pages button')).map(b=>b.dataset.id).join();
+  search.value = '快递';
+  search.dispatchEvent(new Event('input'));
+  output.excerpt = document.querySelector('#note-pages mark')?.textContent;
+  search.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown',bubbles:true,cancelable:true}));
+  output.cursor = document.activeElement.dataset.id;
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  output.resetSearch = !search.value && !document.getElementById('note-index').hidden && !document.querySelector('#note-pages mark');
+
   var first = document.querySelector('#note-pages button');
   if (first) first.click();
   await sleep(120);
@@ -574,6 +588,8 @@ async function runScenario(send, scenario, width, height) {
     check('防抖窗口结束后确实落盘', main.updateCallsAfterDebounce === 1, String(main.updateCallsAfterDebounce));
     check('落盘内容是最新的正文', main.lastUpdateText === '  换个开头\n第二行', JSON.stringify(main.lastUpdateText));
 
+    check('Ctrl+F 搜索、待办筛选和正文高亮',main.focusedSearch && main.pendingId==='n1' && main.excerpt==='快递');
+    check('方向键定位，Esc 清除筛选并保留列表',main.cursor==='n1' && main.resetSearch);
     check('全部速记列出多条', main.afterIndex && main.afterIndex.indexCount >= 2, String(main.afterIndex && main.afterIndex.indexCount));
     check('点一条切过去（走主进程 open）', main.openCalls && main.openCalls.length >= 1, JSON.stringify(main.openCalls));
     check('切换后浮层收起', main.indexClosedAfterPick === true);

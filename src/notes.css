@@ -18,7 +18,7 @@ html.notes-window {
 }
 .note {
   --note-inset: clamp(16px, 3.6vw, 42px);
-  --note-side-w: clamp(192px, 27vw, 244px);
+  --note-side-w: clamp(200px, 27vw, 264px);
   --note-paper: var(--writing-paper);
   --note-ink: var(--writing-ink);
   --note-muted: var(--writing-muted);
@@ -35,39 +35,21 @@ html.notes-window {
 }
 .note[data-tone="0"], .note-pages button[data-tone="0"] {
   --note-tone: var(--note-tone-0-accent); --note-tone-soft: var(--note-tone-0-pill);
-  --note-card-bg: var(--note-tone-0-bg); --note-card-bg-active: var(--note-tone-0-bg-active);
-  --note-card-edge: var(--note-tone-0-edge); --note-card-edge-active: var(--note-tone-0-edge-active);
-  --note-card-glow: var(--note-tone-0-glow); --note-page-wash: var(--note-tone-0-wash);
 }
 .note[data-tone="1"], .note-pages button[data-tone="1"] {
   --note-tone: var(--note-tone-1-accent); --note-tone-soft: var(--note-tone-1-pill);
-  --note-card-bg: var(--note-tone-1-bg); --note-card-bg-active: var(--note-tone-1-bg-active);
-  --note-card-edge: var(--note-tone-1-edge); --note-card-edge-active: var(--note-tone-1-edge-active);
-  --note-card-glow: var(--note-tone-1-glow); --note-page-wash: var(--note-tone-1-wash);
 }
 .note[data-tone="2"], .note-pages button[data-tone="2"] {
   --note-tone: var(--note-tone-2-accent); --note-tone-soft: var(--note-tone-2-pill);
-  --note-card-bg: var(--note-tone-2-bg); --note-card-bg-active: var(--note-tone-2-bg-active);
-  --note-card-edge: var(--note-tone-2-edge); --note-card-edge-active: var(--note-tone-2-edge-active);
-  --note-card-glow: var(--note-tone-2-glow); --note-page-wash: var(--note-tone-2-wash);
 }
 .note[data-tone="3"], .note-pages button[data-tone="3"] {
   --note-tone: var(--note-tone-3-accent); --note-tone-soft: var(--note-tone-3-pill);
-  --note-card-bg: var(--note-tone-3-bg); --note-card-bg-active: var(--note-tone-3-bg-active);
-  --note-card-edge: var(--note-tone-3-edge); --note-card-edge-active: var(--note-tone-3-edge-active);
-  --note-card-glow: var(--note-tone-3-glow); --note-page-wash: var(--note-tone-3-wash);
 }
 .note[data-tone="4"], .note-pages button[data-tone="4"] {
   --note-tone: var(--note-tone-4-accent); --note-tone-soft: var(--note-tone-4-pill);
-  --note-card-bg: var(--note-tone-4-bg); --note-card-bg-active: var(--note-tone-4-bg-active);
-  --note-card-edge: var(--note-tone-4-edge); --note-card-edge-active: var(--note-tone-4-edge-active);
-  --note-card-glow: var(--note-tone-4-glow); --note-page-wash: var(--note-tone-4-wash);
 }
 .note[data-tone="5"], .note-pages button[data-tone="5"] {
   --note-tone: var(--note-tone-5-accent); --note-tone-soft: var(--note-tone-5-pill);
-  --note-card-bg: var(--note-tone-5-bg); --note-card-bg-active: var(--note-tone-5-bg-active);
-  --note-card-edge: var(--note-tone-5-edge); --note-card-edge-active: var(--note-tone-5-edge-active);
-  --note-card-glow: var(--note-tone-5-glow); --note-page-wash: var(--note-tone-5-wash);
 }
 .note :where(button,input,textarea) { font-family:inherit; }
 .note button { border:0; background:transparent; cursor:pointer; }
@@ -98,11 +80,11 @@ html.notes-window {
 .note :is(button,input,summary):focus-visible { outline:2px solid var(--note-accent); outline-offset:-2px; }
 
 /* Editor canvas with subtle stationery page identity */
-.note-writing { grid-area:writing; min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px; padding:18px var(--note-inset) 12px; background-image:var(--note-page-wash, none); background-repeat:no-repeat; }
+.note-writing { grid-area:writing; min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px; padding:18px var(--note-inset) 12px; background:var(--note-paper); }
 .note-page-meta { display:flex; align-items:center; gap:8px; flex:none; font-size:12px; color:var(--note-muted); }
 .note-meta-dot { width:7px; height:7px; border-radius:50%; background:var(--note-tone); flex:none; box-shadow:0 0 0 3px var(--note-tone-soft); }
 .note[data-pinned="true"] .note-meta-dot { background:var(--action-amber); }
-.note-meta-page { padding:1px 8px; border-radius:999px; background:var(--note-tone-soft); color:var(--note-tone); font-weight:600; font-size:11.5px; font-variant-numeric:tabular-nums; }
+.note-meta-page { padding:1px 8px; border-radius:999px; background:var(--note-tint); color:var(--note-ink); font-weight:600; font-size:11.5px; font-variant-numeric:tabular-nums; }
 .note-meta-time { color:var(--note-muted); font-size:12px; font-variant-numeric:tabular-nums; }
 .note-meta-pin { padding:1px 7px; border-radius:999px; background:var(--amber-3); color:var(--action-amber); font-weight:500; font-size:12px; }
 .note-meta-pin[hidden] { display:none; }
@@ -127,7 +109,8 @@ html.notes-window {
 .note-body ul[data-type="taskList"] li { display:flex; align-items:baseline; gap:8px; }
 .note-body ul[data-type="taskList"] li > div { min-width:0; }
 .note-body li[data-checked="true"] > div > p { color:var(--note-muted); text-decoration:line-through; }
-.note-body input[type="checkbox"] { accent-color:var(--note-tone); }
+.note .note-body input[type="checkbox"] { accent-color:var(--note-tone); cursor:pointer; }
+.note .note-body input[type="checkbox"]:checked { background-color:var(--note-tone); border-color:var(--note-tone); }
 .note-body p.is-editor-empty:first-child::before { content:attr(data-placeholder); float:inline-start; height:0; color:var(--note-muted); pointer-events:none; }
 .note .note-file { max-width:100%; padding:1px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; border:1px solid var(--note-line); border-radius:6px; background:var(--note-side); color:var(--note-ink); }
 .note .note-file:hover { background:var(--note-tint); }
@@ -135,7 +118,7 @@ html.notes-window {
 
 /* Footer: centered format pill + bottom-right word count & save status */
 .note .note-foot { grid-area:foot; display:grid; gap:8px; min-width:0; padding:0 var(--note-inset) 12px; color:var(--note-muted); font-size:12px; container-type:inline-size; }
-.note-format { display:flex; flex-wrap:wrap; align-items:center; justify-self:center; gap:3px; width:fit-content; max-width:100%; padding:4px; border:1px solid var(--note-line); border-radius:12px; background:var(--note-side); box-shadow:var(--shadow-card); }
+.note-format { display:flex; flex-wrap:wrap; align-items:center; justify-self:center; gap:3px; width:fit-content; max-width:100%; padding:4px; border:1px solid var(--note-line); border-radius:12px; background:var(--note-paper); box-shadow:0 3px 10px -5px var(--writing-scrim); }
 .note-format-group { display:flex; align-items:center; gap:2px; }
 .note-format-group + .note-format-group { padding-inline-start:3px; border-inline-start:1px solid var(--note-line); }
 .note-format .note-format-group button { color:var(--note-ink); min-width:28px; padding:0 5px; white-space:nowrap; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
@@ -195,54 +178,48 @@ html.notes-window {
 .note-search-wrap:focus-within { border-color:var(--note-accent); color:var(--note-ink); }
 .note-search-wrap svg { width:14px; height:14px; flex:none; }
 .note-index input { min-width:0; width:100%; height:100%; padding:0; border:0; outline:none; background:transparent; color:var(--note-ink); font-size:12.5px; }
-.note-index input:focus-visible { outline:none; }
+
 .note-index input::placeholder { color:var(--note-muted); }
-.note-pages { flex:1; min-height:0; overflow-y:auto; padding:2px 2px 4px 0; scrollbar-width:thin; }
+.note-search-wrap kbd,.note-new-page kbd { margin-left:auto; font:inherit; font-size:11px; color:var(--note-muted); white-space:nowrap }
+.note-search-wrap:focus-within kbd,.note-search-wrap:has(input:not(:placeholder-shown)) kbd { display:none }
+.note-filters { display:flex; gap:3px; flex:none; padding:0 1px }
+.note-filters button { padding:5px 10px; color:var(--note-muted); font-size:12px; border-radius:7px; cursor:pointer }
+.note-filters button:hover { background:var(--note-tint) }
+.note-filters button[aria-pressed=true] { background:var(--note-paper); color:var(--note-ink); font-weight:650; box-shadow:0 0 0 1px var(--note-line) }
+.note-pages { flex:1; min-height:0; overflow-y:auto; padding:2px 3px 4px 1px; scrollbar-width:thin; }
 .note .note-pages button {
-  position:relative; display:grid; gap:4px; min-width:0; width:100%;
-  margin-block-end:7px; padding:10px 11px 10px 14px;
-  border:1px solid var(--note-card-edge, var(--note-line)); border-radius:11px;
-  background:var(--note-card-bg, var(--note-paper));
-  box-shadow:var(--note-card-highlight);
-  color:var(--note-ink); text-align:start;
-  transition:transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
+  display:grid; grid-template-columns:minmax(0,1fr); position:relative; gap:5px; width:100%; padding:11px 12px; margin-bottom:4px;
+  color:var(--note-ink); text-align:start; border-radius:10px; border:1px solid transparent;
+  background:transparent; transition:background-color var(--dur-fast),border-color var(--dur-fast);
 }
-.note .note-pages button::before {
-  content:""; position:absolute; left:5px; top:11px; bottom:11px; width:3px;
-  border-radius:999px; background:var(--note-tone); opacity:.48;
-  transition:opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+
+.note .note-pages button:hover { background:var(--note-tint) }
+.note .note-pages button[aria-current=true] {
+  background:var(--note-paper); border-color:var(--note-line); box-shadow:0 2px 4px -3px var(--note-line);
 }
-.note .note-pages button:hover {
-  border-color:var(--note-card-edge-active, var(--note-line));
-  box-shadow:var(--note-card-highlight), var(--note-card-glow, var(--shadow-card));
-  transform:translateY(-1px);
+.note .note-pages button[aria-current=true]::before {
+  content:""; position:absolute; left:-1px; top:16px; bottom:16px; width:3px;
+  border-radius:3px; background:var(--note-tone)
 }
-.note .note-pages button:hover::before { opacity:.85; }
-.note .note-pages button[aria-current="true"]::before { opacity:1; }
-.note .note-pages button[aria-current="true"] {
-  border-color:var(--note-card-edge-active, var(--note-line));
-  background:var(--note-card-bg-active, var(--note-paper));
-  box-shadow:var(--note-card-highlight), var(--note-card-glow, var(--shadow-card));
-  color:var(--note-ink);
-}
-.note-page-top { display:flex; align-items:center; gap:6px; min-width:0; }
-.note-page-pill {
-  padding:1px 7px; border-radius:999px; background:var(--note-tone-soft);
-  color:var(--note-tone); font-size:11.5px; font-weight:600; font-variant-numeric:tabular-nums; flex:none;
-}
-.note-pages button[aria-current="true"] .note-page-pill { color:var(--note-tone); }
-.note-pages button[data-pinned="true"] .note-page-pill { color:var(--action-amber); }
-.note-page-chars { margin-inline-start:auto; font-size:12px; color:var(--note-muted); font-variant-numeric:tabular-nums; flex:none; }
-.note-pages b { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.note-page-top { display:flex; align-items:center; gap:6px; min-width:0; font-size:12px; color:var(--note-muted); font-variant-numeric:tabular-nums }
+.note-page-pill { display:flex; align-items:center; gap:6px; white-space:nowrap }
+.note-page-pill::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--note-tone); opacity:.74 }
+.note-page-chars { margin-inline-start:auto; white-space:nowrap }
+.note-pages mark { background:color-mix(in srgb,var(--note-tone-5-accent) 19%,var(--note-paper)); color:var(--note-ink); border-radius:2px }
+.note-pages b { font-size:14px; font-weight:630; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .note-pages .note-page-preview { font-size:12px; color:var(--note-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-height:360px) {
+  .note-filters,.note .note-pages .note-page-top { display:none }
+  .note .note-pages button { padding:6px 10px }
+}
 .note-index-empty { color:var(--note-muted); font-size:12px; padding:12px 4px; text-align:center; }
 .note-new-page {
   display:flex; align-items:center; justify-content:center; gap:6px;
-  height:34px; padding:0 10px; border:1px dashed var(--note-line); border-radius:9px;
+  height:34px; padding:0 10px; background:var(--note-paper); border:1px solid var(--note-line); border-radius:9px;
   color:var(--note-ink); font-size:12.5px; font-weight:500;
   transition:background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
-.note-new-page:hover { background:var(--note-paper); border-style:solid; }
+.note-new-page:hover { background:var(--note-tint); border-color:var(--note-accent); }
 .note-error { position:absolute; inset:auto 16px 118px; z-index:4; padding:8px 12px; margin:0; border:1px solid var(--note-line); border-radius:8px; background:var(--note-side); color:var(--note-ink); transition:opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out); @starting-style { opacity:0; translate:0 4px; } }
 @media (prefers-reduced-motion:reduce) { .note .note-index, .note-page, .note-index input, .note .note-pages button, .note-error { transition:none !important; } }
 @media (max-width:580px) {
@@ -291,4 +268,10 @@ html.notes-window {
 }
 
 .note ::selection { background:var(--writing-selected); color:var(--writing-ink); }
+}
+
+@layer overrides {
+  .note-search-wrap:focus-within { outline:2px solid var(--note-accent); outline-offset:-1px }
+  .note-search-wrap input:focus-visible { outline:none; box-shadow:none }
+  .note-pages button:focus-visible { outline-offset:-2px }
 }

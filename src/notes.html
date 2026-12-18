@@ -18,14 +18,19 @@
         <div class="note-index-head">
           <span class="note-index-badge" aria-hidden="true"></span>
           <b class="note-index-title">速记本</b>
-          <span class="note-index-count" id="note-index-count">0</span>
+          <span class="note-index-count" id="note-index-count" aria-live="polite">0</span>
         </div>
         <div class="note-search-wrap">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4 4"/></svg>
-          <input id="note-search" type="search" placeholder="搜索速记" aria-label="搜索速记" autocomplete="off">
+          <input id="note-search" type="search" placeholder="搜索标题或正文" aria-label="搜索速记" aria-keyshortcuts="Control+f" autocomplete="off">
+          <kbd aria-hidden="true">Ctrl F</kbd>
+        </div>
+        <div class="note-filters" role="group" aria-label="筛选速记">
+          <button type="button" id="note-all" aria-pressed="true">全部</button>
+          <button type="button" id="note-todo" aria-pressed="false" title="只看有未勾选清单的页面">有待办</button>
         </div>
         <div class="note-pages" id="note-pages"></div>
-        <button type="button" class="note-new-page" id="note-new-page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8m-4-4v8"/></svg>新建页面</button>
+        <button type="button" class="note-new-page" id="note-new-page" aria-keyshortcuts="Control+n"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8m-4-4v8"/></svg>新建页面<kbd aria-hidden="true">Ctrl N</kbd></button>
       </div>
     </aside>
 
@@ -39,7 +44,7 @@
         </span>
         <h1 class="note-title" id="note-title">速记</h1>
         <div class="note-tools">
-          <button id="note-new" type="button" title="新建页面" aria-label="新建页面"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
+          <button id="note-new" type="button" title="新建页面 (Ctrl+N)" aria-label="新建页面"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
           <button id="note-pin" type="button" title="钉在桌面上" aria-label="钉在桌面上" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m8 3 8 0-1 7 3 4H6l3-4zM12 14v7"/></svg></button>
           <button id="note-delete" type="button" class="note-delete-btn" title="删除当前速记" aria-label="删除当前速记"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M7 7l1 12.5h8L17 7M10.5 11v5M13.5 11v5"/></svg></button>
           <span class="note-tools-sep" aria-hidden="true"></span>
