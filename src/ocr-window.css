@@ -167,7 +167,16 @@ html, body {
   overflow: hidden;
   transition: background var(--dur-quick) var(--ease-out);
 }
-.ocr-win-live-layer .live-text-box:hover { background: var(--live-box-hover); }
+#ocr-view-mode {
+  width:68px; padding:5px 0; border-radius:18px; border:0; background:var(--control-selected);
+  font:500 12px var(--font-ui); color:var(--ink-muted); cursor:pointer;
+}
+#ocr-view-mode[aria-pressed="true"] { color:var(--blue-11); background:var(--blue-3); }
+.ocr-win-live-layer .live-text-box:not(.is-translated) {
+  background:color-mix(in srgb,var(--blue-9) 12%,transparent);
+  box-shadow:inset 0 -1px color-mix(in srgb,var(--blue-9) 50%,transparent);
+}
+.ocr-win-live-layer .live-text-box:not(.is-translated):hover { background:color-mix(in srgb,var(--blue-9) 24%,transparent); }
 .ocr-win-live-layer .live-text-box::selection { background: var(--live-box-selection); color: transparent; }
 .ocr-win-live-layer .live-text-box.is-translated {
   display: block;

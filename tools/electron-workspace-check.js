@@ -12,12 +12,12 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   fs.writeFileSync(entry,`const fs=require('node:fs'),{app,clipboard,globalShortcut,dialog}=require('electron');dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(path.join(tmp,'input.md'))}]});dialog.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(path.join(tmp,'output.md'))}});app.setPath('userData',${JSON.stringify(path.join(tmp,'profile'))});clipboard.read=async()=>[];clipboard.readText=async()=>'';const keys=new Map();globalShortcut.register=(key,fn)=>{if(keys.has(key))return false;keys.set(key,fn);return true;};globalShortcut.unregister=key=>keys.delete(key);globalShortcut.unregisterAll=()=>keys.clear();let seen=0;setInterval(()=>{const c=JSON.parse(fs.readFileSync(${JSON.stringify(control)},'utf8'));if(c.seq&&c.seq!==seen){seen=c.seq;keys.get(c.key)?.();}},40);require(${JSON.stringify(path.join(root,'main.js'))});`);
   const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const log=fs.openSync(path.join(tmp,'app.log'),'w');child=spawn('C:\\suira-electron\\electron.exe',[entry,'--remote-debugging-port='+port],{cwd:root,env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
   main=await until(()=>connect(port,t=>t.url.endsWith('/index.html')));sockets.push(main.ws);
-  await until(()=>main.evaluate('Boolean(window.WorkspaceUI && window.suira?.workspace && document.querySelector(".task-list-empty"))'));
+  await until(()=>main.evaluate('Boolean(window.WorkspaceUI && window.suira?.workspace && document.querySelector("#task-list .jewel-add"))'));
   await main.evaluate('window.suira.settings.update({globalShortcutsEnabled:true})');
   const errors=[];main.ws.addEventListener('message',event=>{const data=JSON.parse(event.data);if(data.method==='Runtime.exceptionThrown')errors.push(data.params.exceptionDetails.text);});await main.send('Runtime.enable');
   await main.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});
   const workbench=main;
-  const go=async page=>{await workbench.evaluate(`document.querySelector('.nav-item[data-page="${page}"]').click()`);if(['calendar','markdown'].includes(page)){main=await until(()=>connect(port,t=>t.url.includes('tool='+page)));sockets.push(main.ws);await until(()=>main.evaluate('Boolean(window.WorkspaceUI)'));}else main=workbench;await wait(200);};
+  const go=async page=>{await workbench.evaluate(['calendar','markdown'].includes(page)?`window.suira.workspace.open("${page}")`:`document.querySelector('.nav-item[data-page="${page}"]').click()`);if(['calendar','markdown'].includes(page)){main=await until(()=>connect(port,t=>t.url.includes('tool='+page)));sockets.push(main.ws);await until(()=>main.evaluate('Boolean(window.WorkspaceUI)'));}else main=workbench;await wait(200);};
   const shot=async name=>{const result=await main.send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(tmp,name),Buffer.from(result.data,'base64'));};
   const task=await main.evaluate(`window.suira.tasks.create('工作台改版')`);assert.ok(task.ok);
   await main.evaluate(`window.suira.tasks.rename({id:${JSON.stringify(task.task.id)},title:'本周工作台计划'})`);
@@ -128,7 +128,7 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
     if(view!=='preview')await main.evaluate('if(document.getElementById("md-format-bar").hidden)document.getElementById("md-format-toggle").click();true');
     assert.equal(await main.evaluate('document.querySelector(".markdown-toolbar").hidden'),view==='preview','Only editing modes show the shared format toolbar');
   }
-  assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".sidebar")).display'),'none');
+  assert.equal(await main.evaluate('Boolean(document.querySelector(".sidebar")?.checkVisibility())'),false);
   const beforeFind=await main.evaluate(`document.getElementById('md-editor').value`);
   await main.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}));document.getElementById('md-find-query').value='| --- | --- |';document.getElementById('md-find-query').dispatchEvent(new Event('input'));true`);
   await until(()=>main.evaluate(`document.getElementById('md-find-count').textContent==='1 / 1'`));
@@ -205,8 +205,12 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   main=workbench;
   const imported=await main.evaluate('window.suira.workspace.import()');assert.ok(imported.ok);assert.equal(imported.item.text,'# Imported\n\nThis is a local file.');
   assert.equal((await main.evaluate(`window.suira.workspace.remove('markdown',${JSON.stringify(imported.item.id)})`)).ok,true);
-  await go('settings');await main.evaluate(`document.querySelector('[data-setting-tab="translation"]').click();true`);await main.evaluate(`document.getElementById('setting-translate-provider').value='openai';document.getElementById('setting-translate-provider').dispatchEvent(new Event('change'));true`);await wait(150);await shot('33-workspace-settings.png');
-  const settingTabs = ['general','translation','voice','tools','shortcuts','storage','about'];
+  await workbench.evaluate('document.getElementById("open-settings-btn").click();true');
+  main = await until(()=>connect(port,t=>t.url.includes('tool=settings')));
+  sockets.push(main.ws);
+  await until(()=>main.evaluate('document.querySelector("[data-setting-tab=ai]")?.checkVisibility()'));
+  await main.evaluate(`document.querySelector('[data-setting-tab="ai"]').click();true`);await main.evaluate(`document.getElementById('setting-translate-provider').value='openai';document.getElementById('setting-translate-provider').dispatchEvent(new Event('change'));true`);await wait(150);await shot('33-workspace-settings.png');
+  const settingTabs = ['general','ai','shortcuts','data'];
   await main.evaluate('window.suira.settings.update({translateProvider:"openai",voiceProvider:"openai"})');
   for (const [width, height, scale] of [[1440,900,1],[1024,760,1.25],[800,600,1.5]]) {
     await main.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:scale,mobile:false});
@@ -233,10 +237,10 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
     }
   }
   await main.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});
-  await main.evaluate('document.querySelector("[data-setting-tab=voice]").click();true');
-  assert.equal(await main.evaluate('document.getElementById("setting-translate-test").checkVisibility()'),false);
+  await main.evaluate('document.querySelector("[data-setting-tab=ai]").click();true');
+  assert.equal(await main.evaluate('document.getElementById("setting-translate-provider").closest(".setting-card").checkVisibility()'),true);
   assert.equal(await main.evaluate('document.getElementById("setting-voice-open").checkVisibility()'),true);
-  console.log('PASS all seven settings categories at three window sizes and device scales, with separate voice actions');
+  console.log('PASS all four settings categories at three window sizes and device scales, with separate voice actions');
   await main.evaluate(`document.querySelector('[data-setting-tab="shortcuts"]').click();true`);await until(()=>main.evaluate(`document.getElementById('setting-key-longCapture').value.includes('G')`));
   assert.equal(await main.evaluate(`document.getElementById('status-longCapture').textContent`),'已生效');
   // Trigger the actual registered global callback without competing for the user's OS keys.
@@ -245,10 +249,20 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   await until(()=>picker.evaluate('window.__longPickerState?.ready'));await picker.evaluate('window.suira.longCapture.cancelPicker()');await wait(100);
   // Repeated entry after cancellation must work, without leaving a stale busy state.
   fs.writeFileSync(control,JSON.stringify({seq:2,key:'Alt+G'}));await until(()=>picker.evaluate('window.__longPickerState?.revision>=3'));await picker.evaluate('window.suira.longCapture.cancelPicker()');
-  await main.evaluate('window.suira.quick.show()');
+  await workbench.evaluate('window.suira.settings.update({panelGuideSeen:true})');
+  for (const [key,host] of [['1','douyin.com'],['5','x.com']]) {
+    const binding={type:'url',target:'https://'+host,name:host};
+    assert.ok((await workbench.evaluate('window.suira.panel.setBinding('+JSON.stringify({key,binding})+')')).ok);
+  }
+  await workbench.evaluate('window.suira.quick.show()');
   const panel=await until(()=>connect(port,t=>t.url.endsWith('/quickpanel.html')));sockets.push(panel.ws);await until(()=>panel.evaluate('document.querySelectorAll(".key").length===38'));
   await until(()=>panel.evaluate('document.visibilityState==="visible"'));await wait(350);
   await panel.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:10,y:400});await wait(350);
+  const marks = await panel.evaluate(`Array.from(document.querySelectorAll('.key-url-mark'), mark=>{
+    const r=mark.getBoundingClientRect(), icon=mark.querySelector('svg').getBoundingClientRect();
+    return icon.width>=12 && icon.right<=r.right && icon.bottom<=r.bottom && Math.abs(icon.x+icon.width/2-r.x-r.width/2)<1;
+  })`);
+  assert.deepEqual(marks,[true,true],'Both chain icons fit within their badges');
   const search=await panel.evaluate(`(() => {
     const field = document.querySelector('.search-field').getBoundingClientRect();
     const neighbors = [...document.querySelectorAll('.panel-brand,.panel-modes,#recent-context-trigger,#presentation-toggle,#toolbox')]

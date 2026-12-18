@@ -5,7 +5,7 @@
  * 1. 打码（马赛克/模糊）后的截图进入聚光模式并交接小窗时，真实像素保留打码、绝不恢复原图；
  * 2. 聚光模式下鼠标停在选区空白处按 Ctrl+C 复制全文而非取色色值；
  * 3. 真实鼠标点击选区右下角蓝色圆钮原地翻译，且翻译后按钮立即解除忙碌、真实鼠标再次点击可切回原图（译文缓存）；
- * 4. 按 Tab 弹出独立「提取文字结果」左图右文对照编辑窗，真实「加入任务匣」落入任务列表；
+ * 4. 按 Tab 弹出独立「提取文字结果」左图右文对照编辑窗，真实「加入任务」落入任务列表；
  * 5. 翻译失败清除忙碌态、迟到旧异步结果不覆盖新截图、4K 大图「适配窗口」不溢出窄视口。
  */
 
@@ -180,6 +180,17 @@ async function run() {
   })()`);
   await until(() => overlay.evaluate('!document.getElementById("tool-dock").hidden'), 'tool dock visible');
 
+  await overlay.evaluate('document.querySelector("#tool-more").click();true');
+  await wait(180);
+  assert.ok(await overlay.evaluate(`(() => {
+    const button = document.getElementById('tool-more').getBoundingClientRect();
+    const menu = document.getElementById('tool-menu').getBoundingClientRect();
+    return button.x >= menu.left && button.right <= menu.right && menu.top >= 0 &&
+      menu.bottom <= innerHeight && document.querySelector('.tool-button[data-action="long"]').checkVisibility() &&
+      document.querySelector('#tool-menu [data-tool="sticker"]').checkVisibility();
+  })()`), '更多菜单对齐按钮，长截图在主栏，贴纸在菜单内');
+  await overlay.evaluate('document.querySelector("#tool-more").click();true');
+
   // 获取未打码时的选区 PNG，再分别施画马赛克与高斯模糊打码（验证两种打码均在小窗像素中真实保留）
   const unredactedDataUrl = await overlay.evaluate('compositeSelection({ withoutAnnotations: true, withoutBeautify: true }).toDataURL("image/png")');
   await overlay.evaluate(`(() => {
@@ -268,12 +279,47 @@ async function run() {
   assert.notEqual(handoffSrc, unredactedDataUrl, 'ocr-window must never leak unredacted pixels');
   await saveShot(ocrWin, '03-ocr-split-window');
 
-  // P1-3 回归：点击「加入任务匣」真正写入任务匣并反馈成功
-  await ocrWin.evaluate('document.getElementById("ocr-shelf-btn").click(); true');
-  await until(() => ocrWin.evaluate('document.getElementById("ocr-win-status").textContent === "已加入任务匣"'), 'shelf status ok');
-  const tasksAfterShelf = await main.evaluate('window.suira.tasks.list()');
-  const totalTaskItems = (Array.isArray(tasksAfterShelf) ? tasksAfterShelf : []).reduce((n, t) => n + (t.itemIds?.length || 0), 0);
-  assert.ok(totalTaskItems >= 1, `item must be added to task shelf, got tasks: ${JSON.stringify(tasksAfterShelf)}`);
+  const toggle = '#ocr-win-live [data-live-action="toggle-live-overlay"]';
+  await ocrWin.evaluate(`document.querySelector('${toggle}').click();true`);
+  assert.ok(await ocrWin.evaluate('document.getElementById("ocr-view-mode").textContent==="原图" && !document.querySelector("#ocr-win-live .live-text-box")'));
+  await ocrWin.evaluate('document.getElementById("ocr-view-mode").click();true');
+  assert.ok(await ocrWin.evaluate('document.getElementById("ocr-view-mode").textContent==="文字圈选" && getComputedStyle(document.querySelector("#ocr-win-live .live-text-box")).backgroundColor!=="rgba(0, 0, 0, 0)"'));
+
+  await main.evaluate('window.suira.tasks.create("产品研究")');
+  await main.evaluate('window.suira.tasks.create("临时收集")');
+  const counts = () => main.evaluate('window.suira.tasks.list().then(tasks=>Object.fromEntries(tasks.map(t=>[t.title,t.itemIds.length])))');
+  const pick = async () => {
+    await ocrWin.evaluate('document.getElementById("ocr-shelf-btn").click();true');
+    const picker = await page(t => t.url.endsWith('/task-picker.html'), 'picker');
+    await until(() => picker.evaluate('document.querySelectorAll("#choices button").length===2'), 'picker ready');
+    return picker;
+  };
+  console.log('PASS menu alignment and OCR selection toggle');
+  const canceled = await pick();
+  await saveShot(canceled, '04-task-picker');
+  await canceled.evaluate('setTimeout(()=>document.getElementById("cancel").click(),50);true');
+  await until(() => ocrWin.evaluate('document.getElementById("ocr-win-status").textContent==="已取消"'), 'cancel');
+  assert.deepEqual(await counts(),{'临时收集':0,'产品研究':0});
+  console.log('PASS cancel leaves tasks unchanged');
+  const chosen = await pick();
+  await chosen.evaluate('document.getElementById("search").value="研究";document.getElementById("search").dispatchEvent(new Event("input"));setTimeout(()=>document.querySelector("#choices button").click(),50);true');
+  await until(() => ocrWin.evaluate('document.getElementById("ocr-win-status").textContent==="已加入「产品研究」"'), 'shelf status ok');
+  assert.deepEqual(await counts(),{'临时收集':0,'产品研究':1});
+
+  const translated = await main.evaluate(`window.suira.ocrWindow.open(${JSON.stringify({
+    dataUrl:redactedDataUrl, width:740, height:480, mode:'translate', text:'第一段',
+    translatedText:'First paragraph', closeOverlay:false
+  })})`);
+  assert.ok(translated.ok);
+  await until(() => ocrWin.evaluate('document.getElementById("ocr-win-editor").value==="First paragraph"'), 'translation ready');
+  await ocrWin.evaluate('document.getElementById("ocr-trans-shelf-btn").click();true');
+  const newTask = await page(t => t.url.endsWith('/task-picker.html'), 'translation picker');
+  await until(() => newTask.evaluate('document.querySelectorAll("#choices button").length===2'), 'translation picker ready');
+  await newTask.evaluate('document.getElementById("search").value="译文收集";document.getElementById("search").dispatchEvent(new Event("input"));setTimeout(()=>document.getElementById("create").click(),50);true');
+  await until(() => ocrWin.evaluate('document.getElementById("ocr-win-status").textContent==="已加入「译文收集」"'), 'translation saved');
+  assert.deepEqual(await counts(),{'临时收集':0,'产品研究':1,'译文收集':1});
+  assert.equal(await main.evaluate('window.suira.tasks.list().then(rows=>rows.find(t=>t.title==="译文收集").items[0].text)'), 'First paragraph');
+  console.log('PASS translation creates a new task with the translated text only');
 
   // P1-2 小窗翻译失败后必须清除忙碌态，真实鼠标仍可点击翻译按钮（交接一份未译载荷以真实触发翻译请求）
   const openUntranslated = await main.evaluate(`window.suira.ocrWindow.open(${JSON.stringify({

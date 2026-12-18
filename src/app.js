@@ -4,7 +4,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
 const KIND_LABELS = { text: '文字', link: '链接', image: '图片', files: '文件', collection: '集合' };
-const SOURCE_LABELS = { screenshot: '截图', clipboard: '剪贴板', ocr: '识别', user: '手动', derived: '整理', shelf: '任务匣' };
+const SOURCE_LABELS = { screenshot: '截图', clipboard: '剪贴板', ocr: '识别', user: '手动', derived: '整理', shelf: '任务' };
 const ACTION_LABELS = {
   'output.copy': '复制',
   'ai.summarize':'AI 总结','ai.rewrite':'AI 改写','ai.explain':'AI 解释','ai.reply':'AI 写回复','qr.open':'打开二维码链接',
@@ -15,7 +15,7 @@ const ACTION_LABELS = {
   'image.pin': '钉在桌面',
   'files.reveal': '定位文件',
   'output.open': '打开',
-  'output.shelf': '加入任务匣'
+  'output.shelf': '加入任务'
 };
 
 const state = {
@@ -437,6 +437,15 @@ function ensureTaskListDelegation(list) {
   });
 }
 
+function renameTask(task) {
+  if (!task) return;
+  openModal('重命名任务', '任务名称', async title => {
+    const result = await window.suira.tasks.rename({ id: task.id, title });
+    if (!result?.ok) throw new Error(result?.error || '重命名失败');
+    await refreshAfterChange(refreshShelf);
+  }, { initial: task.title, confirmLabel: '保存' });
+}
+
 function renderTaskList() {
   const list = $('#task-list');
   if (!list) return;
@@ -486,7 +495,21 @@ function renderTaskList() {
     btn.dataset.id = task.id;
     btn.setAttribute('role', 'listitem');
     btn.innerHTML = `<div class="jewel-shell"><div class="jewel-face"><div class="jewel-inner">${buildJewelInner(task)}</div><div class="jewel-glass-lip"><span class="lip-badge"><i class="lip-dot ${badge.dot}"></i>${escapeHtml(badge.label)}</span><span class="lip-cnt">${task.items.length} 项</span></div></div></div><div class="jewel-label"><b>${escapeHtml(task.title)}</b><span>${escapeHtml(taskSummarySubtitle(task))}</span></div>`;
-    fragment.append(btn);
+    const card = document.createElement('div');
+    card.className = 'task-card';
+    card.setAttribute('role','listitem');
+    btn.removeAttribute('role');
+    const rename = document.createElement('button');
+    rename.type = 'button';
+    rename.className = 'task-card-rename';
+    rename.title = '重命名任务 (F2)';
+    rename.setAttribute('aria-label','重命名「' + task.title + '」');
+    rename.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L21 7l-4-4L5 15z"/></svg>';
+    rename.onclick = () => renameTask(task);
+    btn.onkeydown = event => { if (event.key === 'F2') { event.preventDefault(); renameTask(task); } };
+    btn.querySelector('.jewel-label b').title = task.title;
+    card.append(btn, rename);
+    fragment.append(card);
   }
   const addTile = document.createElement('button');
   addTile.type = 'button';
@@ -1081,7 +1104,8 @@ function ensureLibraryGridDelegation(grid) {
       if (button.dataset.shelf) {
         window.SuiraUI?.deliverPulse?.(button.closest('.shelf-card, .library-card') || button, { direction: 'up' });
         const result = await window.suira.actions.run(button.dataset.shelf, 'output.shelf');
-        if (result?.ok) showGlobalToast('已加入任务匣', 'success');
+        if (result?.canceled) return;
+        if (result?.ok) showGlobalToast(result.message || '已加入任务', 'success');
         else showGlobalToast(result?.error || '加入失败', 'error');
         return;
       }
@@ -1257,7 +1281,7 @@ function createLibraryCard(item, derivedCount, sig) {
         ${item.kind === 'image' ? `<button type="button" data-pin="${escapeHtml(item.id)}">钉住</button>` : ''}
         ${item.kind === 'files' || item.kind === 'link' ? `<button type="button" data-open="${escapeHtml(item.id)}">打开</button>` : ''}
         ${item.kind === 'files' ? `<button type="button" data-reveal="${escapeHtml(item.id)}">所在文件夹</button>` : ''}
-        <button type="button" data-shelf="${escapeHtml(item.id)}">加入任务匣</button>
+        <button type="button" data-shelf="${escapeHtml(item.id)}">加入任务</button>
         <button type="button" data-fix="${escapeHtml(item.id)}">${item.pinned ? '取消固定' : '固定'}</button>
         <button type="button" class="is-danger" data-delete="${escapeHtml(item.id)}">删除</button>
       </footer>
@@ -2755,7 +2779,8 @@ function openModal(title, placeholder, onConfirm, options = {}) {
   $('#modal').hidden = false;
   $('#modal-title').textContent = title;
   const input = $('#modal-input');
-  input.value = '';
+  input.value = options.initial || '';
+  if (options.initial) input.select();
   input.placeholder = placeholder || '';
   if (window.SuiraUI) window.SuiraUI.openDialog($('#modal'), { close: closeModal });
   else input.focus();
@@ -2945,7 +2970,7 @@ function installEvents() {
       const added = await window.suira.tasks.addItem({ taskId, itemId: result.item.id });
       if (!added?.ok) throw new Error(added?.error || '未能加入任务，内容已保留在内容库');
       window.SuiraUI?.deliverPulse?.(button, { direction: 'up' });
-      showGlobalToast('已自动整理并加入任务匣', 'success');
+      showGlobalToast('已自动整理并加入任务', 'success');
       await refreshShelf();
     } catch (error) { showGlobalToast(error.message || '加入失败', 'error'); }
     finally { button.disabled = false; }
@@ -2957,7 +2982,7 @@ function installEvents() {
     catch(error){showGlobalToast(error.message||'更新任务状态失败','error');}
     finally{button.disabled=false;}
   });
-  $('#task-rename').addEventListener('click',()=>{const task=selectedTask();if(!task)return;openModal('重命名任务',task.title,async title=>{const result=await window.suira.tasks.rename({id:task.id,title});if(!result?.ok)throw new Error(result?.error||'重命名失败');await refreshAfterChange(refreshShelf);});});
+  $('#task-rename').addEventListener('click', () => renameTask(selectedTask()));
   $('#task-copy').addEventListener('click', async () => {
     const task = selectedTask();
     if (!task) return;

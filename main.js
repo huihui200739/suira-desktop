@@ -236,6 +236,7 @@ windowIpc.handleSync('theme:initial', () => themeController?.snapshot());
 windowIpc.handle('theme:state', () => themeController?.snapshot() || null);
 let ocr = null;
 let actions = null;
+let chooseTask;
 let captureWorkflow,undoLastDeletion;
 let mainWindow = null;
 let settingsWindow = null;
@@ -781,19 +782,20 @@ function hashBuffer(buffer) {
 
 async function addAgentSessionToShelf(session) {
   if (!store) throw new Error('存储尚未就绪');
+  const task = store.getTask(await chooseTask());
+  if (!task || task.archived) return { ok:false, canceled:true };
   const text = [session.title, session.statusLabel, session.summary, session.cwd]
     .filter(Boolean).join('\n');
   const item = store.addItem({
     kind: 'text', title: `AI 会话 · ${session.title}`, text,
     source: { appName: session.providerName || 'SUIRA AI 看板' }
   });
-  if (!item) throw new Error('无法添加到暂存架');
-  const task = store.listTasks()[0] || store.createTask('AI 会话');
+  if (!item) throw new Error('无法加入任务');
   store.addItemToTask(task.id, item.id);
   await store.save();
   broadcast('content:changed', { itemId: item.id });
   broadcast('tasks:changed', { taskId: task.id });
-  return item;
+  return { ok:true, message:'已加入「' + task.title + '」' };
 }
 
 function broadcast(channel, payload) {
@@ -1439,7 +1441,7 @@ function createQuickWindow() {
     primeQuickFrame(quickWindow);
   });
   quickWindow.on('blur', () => {
-    if (!quickWindow || quickWindow.isDestroyed() || quickWindow.__showingSync || altPeek.isPeekOpen || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
+    if (!quickWindow || quickWindow.isDestroyed() || quickWindow.getChildWindows().length || quickWindow.__showingSync || altPeek.isPeekOpen || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
     const win=quickWindow;
     setImmediate(()=>{if(quickWindow===win&&!win.isDestroyed()&&!win.__showingSync&&!win.isFocused()&&!altPeek.isPeekOpen&&!panelBindingPickerOpen&&!win.__panelDragging&&!isCaptureSurfaceActive())hideQuickPanel();});
   });
@@ -1864,7 +1866,7 @@ function handleIslandPointer(point) {
     islandDragFgStart = null;
     islandWindowDragActive = false;
   }
-  if (pressed && quickWindow?.isVisible() && !panelBindingPickerOpen && !quickWindow.__panelDragging && !isCaptureSurfaceActive() && !quickWindow.webContents.isDevToolsOpened()) {
+  if (pressed && quickWindow?.isVisible() && !quickWindow.getChildWindows().length && !panelBindingPickerOpen && !quickWindow.__panelDragging && !isCaptureSurfaceActive() && !quickWindow.webContents.isDevToolsOpened()) {
     if (!contains(quickWindow.getBounds(), dip)) hideQuickPanel();
   }
   if (pressed && clipboardBarWindow && !clipboardBarWindow.isDestroyed() && clipboardBarWindow.isVisible()
@@ -1873,7 +1875,7 @@ function handleIslandPointer(point) {
     const inBar = contains(clipboardBarWindow.getBounds(), dip);
     const inPreview = Boolean(clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed()
       && clipboardPreviewWindow.isVisible() && contains(clipboardPreviewWindow.getBounds(), dip));
-    if (!inBar && !inPreview) hideClipboardBar();
+    if (!inBar && !inPreview && !clipboardBarWindow.getChildWindows().length && !clipboardPreviewWindow?.getChildWindows().length) hideClipboardBar();
   }
   const receiver = currentIslandReceiver(dipPoint);
   if ((!islandWindow || islandWindow.isDestroyed()) && !receiver) return;
@@ -2056,7 +2058,7 @@ function createClipboardBarWindow() {
     });
   }
   win.on('blur', () => {
-    if (!win.__shelfPinned && !win.__savingImage && !win.__pastingHistory && !win.__previewOpen && !isCaptureSurfaceActive()) hideClipboardBar();
+    if (!win.getChildWindows().length && !win.__shelfPinned && !win.__savingImage && !win.__pastingHistory && !win.__previewOpen && !isCaptureSurfaceActive()) hideClipboardBar();
   });
   win.on('closed', () => {
     clipboardBarWindow = null;
@@ -2301,7 +2303,7 @@ async function openClipboardPreview(payload = {}) {
     created.__loaded.catch(() => {});
     created.setMenuBarVisibility(false);
     created.on('blur', () => {
-      if (clipboardPreviewWindow !== created || created.isDestroyed() || !created.isVisible() || created.__savingImage || created.__contextMenuOpen) return;
+      if (clipboardPreviewWindow !== created || created.isDestroyed() || created.getChildWindows().length || !created.isVisible() || created.__savingImage || created.__contextMenuOpen) return;
       const blurSession = clipboardPreviewSession;
       setTimeout(() => {
         if (clipboardPreviewSession !== blurSession || clipboardPreviewWindow !== created || created.isDestroyed() || !created.isVisible() || created.isFocused() || created.__savingImage || created.__contextMenuOpen) return;
@@ -3416,6 +3418,8 @@ async function reopenCapture(context) {
 }
 
 async function completeCapture(dataUrl, action, session, draft) {
+  const targetId = action === 'shelf' ? await chooseTask() : '';
+  if (action === 'shelf' && (!targetId || session !== capturePayload)) return { ok:false, canceled:true };
   const { image, filePath: writtenPath, png } = await saveDataUrlImage(dataUrl);
   let savedFilePath = '';
   if (action === 'save') {
@@ -3440,9 +3444,8 @@ async function completeCapture(dataUrl, action, session, draft) {
   if (action === 'pin') {
     createPinWindow(pathToFileURL(filePath).href, image.getSize());
   } else if (action === 'shelf') {
-    let task = store.data.tasks.find((entry) => !entry.archived && entry.title === '临时收集');
-    if (!task) task = store.createTask('临时收集');
-    if (item) store.addItemToTask(task.id, item.id);
+    const task = store.getTask(targetId);
+    if (!task || task.archived || !store.addItemToTask(targetId, item.id)) return { ok:false, error:'目标任务已不存在' };
     await store.save();
     broadcast('tasks:changed');
   } else if (action === 'ocr') {
@@ -3479,7 +3482,7 @@ async function completeCapture(dataUrl, action, session, draft) {
   } else if (mainWindow && !mainWindow.isDestroyed()) {
     const messages = {
       pin: '截图已钉在桌面',
-      shelf: '截图已加入任务匣'
+      shelf: '截图已加入「' + store.getTask(targetId)?.title + '」'
     };
     mainWindow.webContents.send('app:toast', { message: messages[action] || '截图已处理', type: 'success' });
   }
@@ -4712,19 +4715,22 @@ function registerIpc() {
     writeClipboardText,
     writeClipboardImage,
     addTextToShelf: async ({ text, title, source }) => {
+      const taskId = await chooseTask();
+      if (!taskId) return { ok:false, canceled:true };
+      const target = store.getTask(taskId);
+      if (!target || target.archived) return { ok:false, error:'目标任务已不存在' };
       const item = store.addItem({
         kind: 'text',
         text,
         title,
         source: { type: 'derived', acquisitionMethod: source || 'ocr' }
       });
-      await store.save();
-      const shelfResult = await actions.execute(item.id, 'output.shelf');
+      const shelfResult = await actions.execute(item.id, 'output.shelf', { taskId });
       broadcast('content:changed');
       if (!shelfResult?.ok) {
-        return { ok: false, id: item.id, error: shelfResult?.error || '加入任务匣失败' };
+        return { ok: false, id: item.id, error: shelfResult?.error || '加入任务失败' };
       }
-      return { ok: true, id: item.id, message: shelfResult.message || '已加入任务匣', shelf: shelfResult };
+      return { ok: true, id: item.id, message: shelfResult.message || '已加入任务', shelf: shelfResult };
     },
     closeCaptureOverlay: () => {
       if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
@@ -5130,11 +5136,16 @@ function registerIpc() {
   });
   windowIpc.handle('actions:run', async (event, payload) => {
     let id=String(payload?.itemId||'');
+    let taskId;
     if(payload?.item&&!id){const value=payload.item,text=String(value.text||'');if(!['text','link'].includes(value.kind)||!text.trim()||text.length>200000)return {ok:false,error:'没有可接力的文字，或正文超过 20 万字符'};
       if(!actions.listForItem(value).includes(payload.actionId))return {ok:false,error:'不支持这个动作'};
+      if (payload.actionId === 'output.shelf') {
+        taskId = await chooseTask();
+        if (!taskId) return { ok:false, canceled:true };
+      }
       const item=store.addItem({kind:value.kind,text,title:actions.safeTitle(text),meta:{qrUrl:String(value.qrUrl||'').slice(0,8192)},source:{type:'derived',acquisitionMethod:'action-strip'},parentIds:(Array.isArray(value.parentIds)?value.parentIds:[]).filter(parent=>store.getItem(parent)).slice(0,10)});id=item.id;await store.save();}
     if(['text.to-calendar','text.pin','image.pin'].includes(payload?.actionId)&&overlayWindow&&!overlayWindow.isDestroyed()&&event.sender.id===overlayWindow.webContents.id)hideOverlayWindow({restoreMain:false});
-    return actions.execute(id,String(payload?.actionId||''));
+    return actions.execute(id,String(payload?.actionId||''),{taskId});
   });
 
   windowIpc.handle('colors:list',()=>store.data.colorHistory||[]);
@@ -6766,7 +6777,9 @@ async function initialize() {
       if (message?.status === 'recognizing text') broadcast('ocr:progress', { progress: message.progress, status: message.status });
     }
   });
+  chooseTask = require('./lib/task-picker').registerTaskPicker({ windowIpc, BrowserWindow, store, root: __dirname });
   actions = createActionRegistry({
+    chooseTask,
     store,
     ocr,
     // 翻译用当前设置里的引擎；未配置时返回可读原因，不产出假译文

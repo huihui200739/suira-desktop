@@ -59,7 +59,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
      return {library:library.toJSON(), notes:notes.toJSON(), main:main.toJSON(), title:title.toJSON(), source:source.toJSON(), actions:actions.toJSON(), pad:parseFloat(getComputedStyle(document.getElementById('md-editor')).paddingLeft), scroll:document.documentElement.scrollWidth, window:innerWidth, collapsed:document.getElementById('md-format-bar').hidden};
    })()`);
    const {library,notes,main:paper,title,source,actions,pad,scroll,window:viewport,collapsed} = geometry;
-   assert.ok(library.width > 0 && Math.abs(library.right-notes.left)<1 && Math.abs(notes.right-paper.left)<1 && Math.abs(title.left-source.left-pad)<1 && title.right <= actions.left && actions.right <= paper.right && scroll <= viewport && collapsed, `Three panes, writing alignment and quiet toolbar at ${width}px / ${scale}×: ${JSON.stringify(geometry)}`);
+   assert.ok(library.width > 0 && Math.abs(library.right-notes.right)<1 && Math.abs(library.bottom-notes.top)<1 && library.width<=290 && Math.abs(notes.right-paper.left)<1 && Math.abs(title.left-source.left-pad)<1 && title.right <= actions.left && actions.right <= paper.right && scroll <= viewport && collapsed, `Unified sidebar, writing alignment and quiet toolbar at ${width}px / ${scale}×: ${JSON.stringify(geometry)}`);
  };
  await checkLayout(1300,820,1);
  await md.evaluate(`Array.from(document.querySelectorAll('.mia-location')).find(button=>button.querySelector('span').textContent==='摄影').click();true`);

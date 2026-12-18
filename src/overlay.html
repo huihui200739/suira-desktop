@@ -63,7 +63,6 @@
         <button class="tool-button" type="button" data-tool="text" data-shortcut="t" title="文字"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M8 19h8"/></svg></button>
         <button class="tool-button" type="button" data-tool="mosaic" data-shortcut="m" title="马赛克 / 智能脱敏"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4"/><rect x="12" y="4" width="4" height="4"/><rect x="8" y="8" width="4" height="4"/><rect x="16" y="8" width="4" height="4"/><rect x="4" y="12" width="4" height="4"/><rect x="12" y="12" width="4" height="4"/><rect x="8" y="16" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/></svg></button>
         <button class="tool-button" type="button" data-tool="steps" data-shortcut="n" title="序号"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m10 10 2-2v8M10 16h4"/></svg></button>
-        <button class="tool-button" type="button" data-tool="sticker" data-shortcut="j" title="贴纸"><svg viewBox="0 0 24 24"><path d="M20 13v-2a8 8 0 1 0-8 9h1l7-7Zm0 0h-4a3 3 0 0 0-3 3v4M9 10h.01M15 10h.01M9 14a4 4 0 0 0 3 1"/></svg></button>
         <span class="tool-separator"></span>
         <button class="tool-button" type="button" data-shortcut="z" data-action="undo" title="撤销" disabled><svg viewBox="0 0 24 24"><path d="M9 7H5v4M5.7 10.2A7 7 0 1 1 7 18"/></svg></button>
         <button class="tool-button" type="button" data-action="redo" data-hint="重做 (Ctrl+Y)" aria-label="重做 (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled><svg viewBox="0 0 24 24"><path d="M15 7h4v4m-.7-.8A7 7 0 1 0 17 18"/></svg></button>
@@ -71,6 +70,7 @@
         <button class="tool-button" id="tool-more" type="button" aria-expanded="false" aria-controls="tool-menu" title="更多"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
         <button class="tool-button" type="button" data-action="expand" title="展开工具栏" hidden><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
         <button class="tool-button" type="button" data-shortcut="q" data-action="pin" title="贴图"><svg viewBox="0 0 24 24"><path d="m14 3 7 7-4 1-4 5-5-5 5-4 1-4Z"/><path d="m8 16-5 5"/></svg></button>
+        <button class="tool-button" type="button" data-action="long" data-shortcut="g" title="滚动长截图"><svg viewBox="0 0 24 24"><path d="M5 9V4h14v5M5 15v5h14v-5M12 7v10m-3-3 3 3 3-3"/></svg></button>
         <button class="tool-button token-button" type="button" data-action="ocr" data-shortcut="o" title="识别文字"><svg viewBox="0 0 24 24"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M8 8h8m-4 0v8m-2 0h4"/></svg></button>
         <button class="tool-button token-button" type="button" data-action="translate" data-shortcut="y" title="翻译"><svg viewBox="0 0 24 24"><path d="M3 5h11M8 3v2m-3 3c1 4 4 7 8 9M12 5c-1 6-4 10-9 13m11 2 4-11 4 11m-6-4h4"/></svg></button>
         <button class="tool-button" type="button" data-shortcut="s" data-action="save" title="保存"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 17v3h14v-3"/></svg></button>
@@ -84,7 +84,7 @@
         <button type="button" data-action="qr">识别二维码</button>
         <button type="button" data-action="lock-size" aria-pressed="false">锁定尺寸<kbd>Ctrl+L</kbd></button>
         <button type="button" data-action="reselect" data-shortcut="delete">重新框选<kbd>Del</kbd></button>
-        <button type="button" data-action="long" data-shortcut="g">滚动长截图<kbd>G</kbd></button>
+        <button type="button" data-tool="sticker" data-shortcut="j" title="贴纸">贴纸<kbd>J</kbd></button>
         <button type="button" data-action="fold">折叠工具栏</button>
       </div>
     </div>
@@ -175,7 +175,7 @@
         <button type="button" class="primary" id="ocr-result-translate" disabled>翻译</button>
         <button type="button" class="quiet" id="ocr-translation-copy" disabled>复制译文</button>
         <button type="button" class="primary" id="ocr-translation-paste" disabled>粘回原处</button>
-        <button type="button" class="quiet" id="ocr-result-shelf" disabled>加入任务匣</button>
+        <button type="button" class="quiet" id="ocr-result-shelf" disabled>加入任务</button>
         <button type="button" class="quiet" id="ocr-extract-table" title="提取为 Excel 真表格（同时写入 HTML+TSV）或按 Shift 复制 Markdown 表格">提取表格</button>
         <button type="button" class="quiet" id="ocr-live-btn" title="在原图上直接划选复制或原地覆盖译文 (Shift+L)">原地实况</button>
         <button type="button" class="quiet" id="ocr-result-original">查看原图</button>

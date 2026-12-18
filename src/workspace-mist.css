@@ -929,12 +929,6 @@
   }
   html:is(.workbench, .tool-window) .tomorrow-row:hover { text-decoration: underline; }
 
-  /* Markdown: let each pane fill its grid track, including narrow and focus modes. */
-  @media (min-width:851px) {
-    html.tool-window .mia-shell:not(.mia-hide-library,.mia-focus) {
-      grid-template-columns: clamp(148px, 14vw, 184px) 210px minmax(0, 1fr);
-    }
-  }
   html:is(.workbench, .tool-window) #page-markdown #md-editor,
   html:is(.workbench, .tool-window) #page-markdown #md-source-highlight {
     white-space: pre-wrap; overflow-wrap: break-word; overflow-x: hidden;

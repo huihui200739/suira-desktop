@@ -40,6 +40,7 @@
           </div>
         </div>
         <div class="ocr-win-zoom-bar" role="group" aria-label="缩放控制">
+          <button id="ocr-view-mode" type="button" hidden></button>
           <button type="button" class="ocr-zoom-btn" id="ocr-zoom-out" title="缩小" aria-label="缩小">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M8.5 11h5M16 16l4 4"/></svg>
           </button>
@@ -73,7 +74,7 @@
             </label>
             <button type="button" class="ocr-pill-btn" id="ocr-edit-toggle" aria-pressed="true" title="编辑校对文本">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.86 3.49a2.1 2.1 0 0 1 2.97 2.97L8.5 17.8 4 19l1.2-4.5L16.86 3.49Z"/></svg>
-              <span>编辑</span>
+              <span>完成编辑</span>
             </button>
             <button type="button" class="ocr-icon-btn" id="ocr-pin-toggle" aria-pressed="false" title="窗口置顶" aria-label="窗口置顶">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 3 7 7-4 1-4 5-5-5 5-4 1-4ZM8 16l-5 5"/></svg>
@@ -96,14 +97,14 @@
           <button type="button" class="ocr-tool-chip" id="ocr-merge-btn" title="智能合并断行并规范中英文空格">合并换行</button>
           <button type="button" class="ocr-tool-chip" id="ocr-table-btn" title="提取为 Excel 真表格（Shift 复制 Markdown）">提取表格</button>
           <button type="button" class="ocr-tool-chip" id="ocr-translate-btn" title="切换到截图翻译并原地对照">翻译</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-shelf-btn" title="将当前文本加入任务匣">加入任务匣</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-shelf-btn" title="将当前文本加入任务">加入任务</button>
         </div>
 
         <div class="ocr-right-tools" id="ocr-tools-translate" hidden>
           <button type="button" class="ocr-tool-chip" id="ocr-retranslate-btn" title="按当前原文与目标语言重新翻译">重新翻译</button>
           <button type="button" class="ocr-tool-chip" id="ocr-copy-source-btn" title="复制识别原文">复制原文</button>
           <button type="button" class="ocr-tool-chip" id="ocr-copy-image-btn" title="复制带原地译文的图片到剪贴板">复制译图</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-trans-shelf-btn" title="将当前译文加入任务匣">加入任务匣</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-trans-shelf-btn" title="将当前译文加入任务">加入任务</button>
         </div>
 
         <footer class="ocr-right-foot">

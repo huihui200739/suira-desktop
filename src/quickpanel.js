@@ -217,7 +217,7 @@ function urlSiteVisual(key) {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) hash = ((hash * 31) + seed.charCodeAt(i)) >>> 0;
   const tone = hash % 6;
-  return `<span class="key-url-monogram" data-tone="${tone}" aria-hidden="true"><span class="key-url-letter">${escapeHtml(letter)}</span><span class="key-url-mark"><svg viewBox="0 0 16 16"><path d="M5 11 11 5M6.5 5H11v4.5"/></svg></span></span>`;
+  return `<span class="key-url-monogram" data-tone="${tone}" aria-hidden="true"><span class="key-url-letter">${escapeHtml(letter)}</span><span class="key-url-mark"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span></span>`;
 }
 
 function keyMarkup(key) {
@@ -1355,7 +1355,7 @@ async function handleActionResult(result) {
     if (result.openClipboardBar) { await openClipboardBar(); return; }
     if (result.message) toast(result.message, result.ok ? '' : 'error');
     else if (result.error) toast(result.error, 'error');
-    // 动作结果在主窗口某页里（内容库 / 任务匣）：带用户过去看，
+    // 动作结果在主窗口某页里（内容库 / 任务）：带用户过去看，
     // 而不是让结果留在看不见的地方
     if (result.openPage) {
       window.suira.quick.showMain(result.openPage);
@@ -2758,12 +2758,11 @@ function installEvents() {
   });
   listen($('#translate-shelf'), 'click', async () => {
     const text = $('#translate-text').value;
-    if (!text.trim()) { toast('没有可加入任务匣的译文', 'error'); return; }
+    if (!text.trim()) { toast('没有可加入任务的译文', 'error'); return; }
     window.SuiraUI?.deliverPulse?.($('#translate-shelf'), { direction: 'up' });
-    const saved = await window.suira.content.addText({ text, title: '译文', source: 'translate' });
-    if (!saved?.ok) { toast(saved?.error || '保存失败', 'error'); return; }
-    const result = await window.suira.actions.run(saved.item.id, 'output.shelf');
-    if (result?.ok) { toast('译文已加入任务匣'); closeTranslate(); }
+    const result = await window.suira.ocrWindow.toShelf({ text, title: '译文', translated: true });
+    if (result?.canceled) return;
+    if (result?.ok) { toast(result.message || '已加入任务'); closeTranslate(); }
     else toast(result?.error || '加入失败', 'error');
   });
   listen($('#translate-original'), 'click', async () => {
@@ -2885,12 +2884,11 @@ function installEvents() {
   }
   listen($('#ocr-shelf'), 'click', async () => {
     const text = $('#ocr-text').value;
-    if (!text.trim()) { toast('没有可加入任务匣的文字', 'error'); return; }
+    if (!text.trim()) { toast('没有可加入任务的文字', 'error'); return; }
     window.SuiraUI?.deliverPulse?.($('#ocr-shelf'), { direction: 'up' });
-    const saved = await window.suira.content.addText({ text, title: '识别文字', source: 'ocr' });
-    if (!saved?.ok) { toast(saved?.error || '保存失败', 'error'); return; }
-    const result = await window.suira.actions.run(saved.item.id, 'output.shelf');
-    if (result?.ok) { toast('已加入任务匣'); closeOcr(); } else toast(result?.error || '加入失败', 'error');
+    const result = await window.suira.ocrWindow.toShelf({ text, title: '识别文字', translated: false });
+    if (result?.canceled) return;
+    if (result?.ok) { toast(result.message || '已加入任务'); closeOcr(); } else toast(result?.error || '加入失败', 'error');
   });
 
   window.suira.content.onChanged(() => {

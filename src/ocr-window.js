@@ -145,6 +145,9 @@
     }
     editToggleBtn.classList.toggle('is-active', state.editable);
     editToggleBtn.setAttribute('aria-pressed', String(state.editable));
+    const label = editToggleBtn.querySelector('span');
+    if (label) label.textContent = state.editable ? '完成编辑' : '编辑';
+    editToggleBtn.title = state.editable ? '结束编辑，切为只读' : '编辑校对文本';
   }
 
   function syncPinState() {
@@ -155,6 +158,13 @@
   }
 
   function renderLiveOverlay() {
+    const mode = $('#ocr-view-mode');
+    if (mode) {
+      mode.hidden = !state.boxes.length || !state.naturalW || state.workspace === 'translate';
+      mode.textContent = state.overlayVisible ? '文字圈选' : '原图';
+      mode.title = state.overlayVisible ? '拖选高亮文字即可复制，点击查看原图' : '点击开启文字圈选';
+      mode.setAttribute('aria-pressed', String(state.overlayVisible));
+    }
     if (!liveLayerEl || !window.SuiraLiveText || !state.boxes.length || !state.naturalW || !state.naturalH) {
       if (liveLayerEl) {
         liveLayerEl.hidden = true;
@@ -290,6 +300,7 @@
     return true;
   }
 
+  $('#ocr-view-mode')?.addEventListener('click', () => handleLiveAction('toggle-live-overlay'));
   function handleLiveAction(action) {
     if (action === 'toggle-live-overlay') {
       state.overlayVisible = !state.overlayVisible;
@@ -321,6 +332,7 @@
     const incomingSeq = Number(data.seq) || 0;
     if (incomingSeq && incomingSeq <= state.seq) return;
     state.seq = incomingSeq;
+    setStatus('');
     state.translateOpRev += 1;
     state.editRev += 1;
     state.translating = false;
@@ -528,6 +540,7 @@
   });
 
   const addToShelf = async () => {
+    const requestSeq = state.seq;
     const isTrans = state.workspace === 'translate' && state.activeTab !== 'source';
     const text = (isTrans ? state.translatedText : state.sourceText).trim();
     if (!text) { setStatus('没有可加入的文字', 'error'); return; }
@@ -537,10 +550,12 @@
         title: isTrans ? '截图译文' : '提取文字',
         translated: isTrans
       });
-      if (res?.ok) setStatus('已加入任务匣', 'ok');
-      else setStatus(res?.error || '加入任务匣失败', 'error');
+      if (state.seq !== requestSeq) return;
+      if (res?.canceled) { setStatus('已取消'); return; }
+      if (res?.ok) setStatus(res.message || '已加入任务', 'ok');
+      else setStatus(res?.error || '加入任务失败', 'error');
     } catch (error) {
-      setStatus(error?.message || '加入任务匣失败', 'error');
+      setStatus(error?.message || '加入任务失败', 'error');
     }
   };
   $('#ocr-shelf-btn')?.addEventListener('click', addToShelf);

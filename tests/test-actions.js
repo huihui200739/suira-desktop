@@ -80,10 +80,24 @@ const registry = createActionRegistry({
   });
 
   await ta('output.shelf 加入临时收集并自动建任务', async () => {
-    const r = await registry.execute(textItem.id, 'output.shelf');
+    const r = await registry.execute(textItem.id, 'output.shelf', {autoCollect:true});
     assert.strictEqual(r.ok, true);
     const task = store.data.tasks.find((x) => x.title === '临时收集');
     assert.ok(task && task.itemIds.includes(textItem.id));
+  });
+
+  await ta('手动加入只写入指定任务，取消和过期选择不回退', async () => {
+    const target = store.createTask('第二个');
+    const first = store.createTask('第一个');
+    let choice = '';
+    const manual = createActionRegistry({store, chooseTask:async()=>choice, makeId:()=> 'pick'});
+    assert.ok((await manual.execute(textItem.id,'output.shelf')).canceled);
+    choice='missing';
+    assert.equal((await manual.execute(textItem.id,'output.shelf')).ok,false);
+    choice=target.id;
+    assert.match((await manual.execute(textItem.id,'output.shelf')).message,/第二个/);
+    assert.deepEqual(target.itemIds,[textItem.id]);
+    assert.deepEqual(first.itemIds,[]);
   });
 
   const imgItem = store.addItem({ kind: 'image', title: '图', filePath: path.join(tmp, 'a.png'), meta: { width: 100, height: 80 } });

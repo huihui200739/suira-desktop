@@ -139,7 +139,7 @@
   });$('recipe-add-step').disabled=steps.length>=12;
  }
  const RECIPE_TPLS = {
-  archive: { name:'截图整理到任务匣',commit:'output.shelf',steps:[
+  archive: { name:'截图整理到任务',commit:'output.shelf',steps:[
     {action:'ocr.local',onError:'stop'}, {action:'text.merge-lines',onError:'stop'}, {action:'text.clean',onError:'continue'}
   ] },
   'ocr-clean': { name: '提字整理并复制', commit: 'output.copy', steps: [{ action: 'ocr.local', onError: 'stop' }, { action: 'text.merge-lines', onError: 'stop' }, { action: 'text.clean', onError: 'continue' }] },

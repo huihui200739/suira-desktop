@@ -10,7 +10,7 @@
     color: var(--ink);
   }
 
-  /* 看板容器轻柔氛围底幕：仅包覆看板自身，不干扰任务匣与素材库 */
+  /* 看板容器轻柔氛围底幕：仅包覆看板自身，不干扰任务与素材库 */
   .ar-stage {
     position: relative;
     display: flex;

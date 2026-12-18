@@ -623,9 +623,9 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   position: absolute;
   top: -4px;
   right: -4px;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
   display: grid;
   place-items: center;
   background: var(--paper-raised);
@@ -633,12 +633,12 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
   box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 18%, transparent);
 }
-.key-url-mark svg {
-  width: 10px;
-  height: 10px;
+.panel .key-url-monogram .key-url-mark > svg {
+  width: 13px;
+  height: 13px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

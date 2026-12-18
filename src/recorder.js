@@ -22,7 +22,9 @@
   let recorder = null;
   let chunks = [];
   let gifFrames = [];
-  let gifTimerId = 0;
+  const SMOOTH_GIF_FPS = 20;
+  let gifMaxFrames = 0;
+  let nextFrameAt = 0;
   let rafId = 0;
   let reviewRafId = 0;
   let timerId = 0;
@@ -156,6 +158,7 @@
   }
 
   function bytesToBase64(bytes) {
+    if (Uint8Array.prototype.toBase64) return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).toBase64();
     let bin = '';
     const step = 0x8000;
     for (let i = 0; i < bytes.length; i += step) {
@@ -236,8 +239,7 @@
     rafId = 0;
     clearInterval(timerId);
     timerId = 0;
-    clearInterval(gifTimerId);
-    gifTimerId = 0;
+    gifMaxFrames = 0;
     if (unsubHud) { try { unsubHud(); } catch {} unsubHud = null; }
     window.suira?.recorder?.stopHud?.().catch?.(() => {});
     stream?.getTracks().forEach(t => t.stop());
@@ -451,11 +453,13 @@
       return;
     }
     const now = performance.now();
-    if(recordingPaused || (lastFrameAt && now-lastFrameAt<1000/captureFps-1)){
+    if(recordingPaused || now + 1 < nextFrameAt){
       rafId=requestAnimationFrame(drawFrame);
       return;
     }
     const dtSec = lastFrameAt ? (now - lastFrameAt) / 1000 : 0.016;
+    const interval = 1000 / captureFps;
+    nextFrameAt = (!nextFrameAt || now - nextFrameAt >= interval ? now : nextFrameAt) + interval;
     lastFrameAt = now;
     const isWindowSource = activeSourceMeta?.kind === 'window';
     const zoomOn = !isWindowSource && Boolean($('rec-cursor-zoom')?.checked);
@@ -473,6 +477,14 @@
       keyHudOn: Boolean($('rec-key-hud')?.checked),
       now
     });
+    // Sample the just-rendered frame. Retain pixels directly until export.
+    if (gifMaxFrames && recordingLive) {
+      gifCtx.drawImage(stageCanvas, 0, 0, gifScratch.width, gifScratch.height);
+      gifFrames.push(gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height));
+      if (gifFrames.length >= gifMaxFrames) { stopRecording(); return; }
+    }
+    rafId = requestAnimationFrame(drawFrame);
+    if (canvas.hidden) return;
     // 2. Preview single-layer Studio card onto visible stage canvas
     const liveBg = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
     paintCompositeFrame(ctx, stageCanvas, {
@@ -487,7 +499,6 @@
       keyHudOn: false,
       now
     });
-    rafId = requestAnimationFrame(drawFrame);
   }
 
   /* ---------- Post-Record Studio Review & Trim ---------- */
@@ -497,13 +508,11 @@
     reviewRafId = 0;
   }
 
-  function decodeGifFrameToCanvas(base64Str, width, height) {
+  function decodeGifFrameToCanvas(imgData, width, height) {
     if (gifFrameCanvas.width !== width || gifFrameCanvas.height !== height) {
       gifFrameCanvas.width = width;
       gifFrameCanvas.height = height;
     }
-    const raw = Uint8Array.from(atob(base64Str), c => c.charCodeAt(0));
-    const imgData = new ImageData(new Uint8ClampedArray(raw.buffer), width, height);
     gifFrameCtx.putImageData(imgData, 0, 0);
     return gifFrameCanvas;
   }
@@ -513,7 +522,7 @@
     const bgKey = $('rec-review-bg')?.value || 'none';
     const radius = parseReviewRadius();
     if (reviewState.kind === 'gif') {
-      const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, 10, reviewState.trimStart, reviewState.trimEnd);
+      const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, reviewState.fps, reviewState.trimStart, reviewState.trimEnd);
       if (!sliced.length) return;
       const idx = Math.max(0, Math.min(sliced.length - 1, reviewState.frameIdx || 0));
       const frameSrc = decodeGifFrameToCanvas(sliced[idx], reviewState.width, reviewState.height);
@@ -554,11 +563,13 @@
       let lastTick = performance.now();
       const renderGifPreview = (now) => {
         if (!reviewState || reviewState.kind !== 'gif' || exporting) return;
-        if (!reviewState.paused && now - lastTick >= 100) {
-          lastTick = now;
-          const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, 10, reviewState.trimStart, reviewState.trimEnd);
+        if (reviewState.paused) lastTick = now;
+        const advance = Math.floor((now - lastTick) * reviewState.fps / 1000);
+        if (advance > 0) {
+          lastTick += advance * 1000 / reviewState.fps;
+          const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, reviewState.fps, reviewState.trimStart, reviewState.trimEnd);
           if (sliced.length) {
-            reviewState.frameIdx = ((reviewState.frameIdx || 0) + 1) % sliced.length;
+            reviewState.frameIdx = ((reviewState.frameIdx || 0) + advance) % sliced.length;
             paintCurrentReviewFrame();
           }
         }
@@ -635,7 +646,7 @@
   }
 
   function enterReviewMode(state) {
-    const dur = Math.round(Math.max(0.3, parseFiniteNumber(state.durationSec, 1)) * 100) / 100;
+    const dur = Math.round(Math.max(state.kind === 'gif' ? 1 / state.fps : 0.3, parseFiniteNumber(state.durationSec, 1)) * 100) / 100;
     reviewState = { ...state, durationSec: dur, trimStart: 0, trimEnd: dur, frameIdx: 0 };
     $('rec-shell').dataset.stage = 'review';
     $('rec-stage').hidden = false;
@@ -825,7 +836,7 @@
     const radius = parseReviewRadius();
     try {
       if (reviewState.kind === 'gif') {
-        const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, 10, reviewState.trimStart, reviewState.trimEnd);
+        const sliced = StudioCam.sliceGifFramesForTrim(reviewState.frames, reviewState.fps, reviewState.trimStart, reviewState.trimEnd);
         gifScratch.width = reviewState.width;
         gifScratch.height = reviewState.height;
         const styledFrames = [];
@@ -849,7 +860,7 @@
         setStatus(`正在编码 ${styledFrames.length} 帧 GIF 动图…`);
         const saved = await window.suira.recorder.save({
           format: 'gif',
-          gif: { width: gifScratch.width, height: gifScratch.height, delayCs: 10, framesBase64: styledFrames }
+          gif: { width: gifScratch.width, height: gifScratch.height, delayCs: 100 / reviewState.fps, framesBase64: styledFrames }
         });
         if (saved?.ok) {
           setStatus(`已保存并加入浮引岛：${saved.name}`);
@@ -968,9 +979,11 @@
     };
     if (activeSourceMeta.bounds) hud.displayBounds = activeSourceMeta.bounds;
     const mySession = ++sessionId;
-    activeFormat = $('rec-format')?.value || 'webm';
+    const requestedFormat = $('rec-format')?.value || 'webm';
+    const detailedGif = requestedFormat === 'gif-detail';
+    activeFormat = detailedGif ? 'gif' : requestedFormat;
     const light=profile==='light'&&activeFormat!=='gif';
-    captureFps=activeFormat==='gif'?10:light?15:30;
+    captureFps = activeFormat === 'gif' ? (detailedGif ? 10 : SMOOTH_GIF_FPS) : light ? 15 : 30;
     $('rec-start').disabled = true;
     let myStream = null;
     try {
@@ -1026,7 +1039,7 @@
       hud.keys = [];
       camera?.reset();
       camera?.setZoomFactor(Number($('rec-zoom-level')?.value) || 1.6);
-      lastFrameAt = 0;
+      nextFrameAt = lastFrameAt = 0;
       stopping = false;
       sessionActive = true;
       await syncHudTelemetry();
@@ -1049,27 +1062,17 @@
       timerId = setInterval(updateRecordingTimer, 200);
 
       if (activeFormat === 'gif') {
-        const scale = Math.min(1, 640 / canvas.width, 480 / canvas.height);
+        // Double frame rate within the same raw memory and duration budget.
+        const scale = detailedGif ? Math.min(1, 640 / canvas.width, 480 / canvas.height)
+          : Math.min(1, 448 / canvas.width, 336 / canvas.height);
         gifScratch.width = Math.max(16, Math.round(canvas.width * scale));
         gifScratch.height = Math.max(16, Math.round(canvas.height * scale));
         const frameBytes = gifScratch.width * gifScratch.height * 4;
-        const gifMaxFrames = Math.min(MAX_GIF_FRAMES, Math.max(1, Math.floor(MAX_GIF_RAW_BYTES / frameBytes)));
-        const maxSecs = (gifMaxFrames / 10).toFixed(1).replace(/\.0$/, '');
+        gifMaxFrames = Math.min(MAX_GIF_FRAMES, Math.max(1, Math.floor(MAX_GIF_RAW_BYTES / frameBytes)));
+        const maxSecs = (gifMaxFrames / captureFps).toFixed(1).replace(/\.0$/, '');
         gifFrames = [];
         recordingLive = true;
         setRecordingVisual(true);
-        gifTimerId = setInterval(() => {
-          if (recordingPaused) return;
-          if (gifFrames.length >= gifMaxFrames) {
-            setStatus(`GIF 已达到 64MB 内存上限（${gifMaxFrames} 帧），进入裁剪页…`);
-            stopRecording();
-            return;
-          }
-          gifCtx.drawImage(stageCanvas, 0, 0, gifScratch.width, gifScratch.height);
-          const data = gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height).data;
-          gifFrames.push(bytesToBase64(data));
-          if (gifFrames.length >= gifMaxFrames) stopRecording();
-        }, 100);
         $('rec-stop').disabled = false;
         $('rec-pause').disabled = false;
         $('rec-pause').textContent = '\u6682\u505c';
@@ -1077,7 +1080,7 @@
         $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
         $('rec-recording-controls').hidden = false;
         void setRecorderMode('recording');
-        setStatus(`GIF 动图录制中（10fps，最长 ${maxSecs} 秒）… 停止后可裁剪帧区间`);
+        setStatus(`GIF 动图录制中（${captureFps}fps，最长 ${maxSecs} 秒）… 停止后可裁剪帧区间`);
         return;
       }
 
@@ -1148,9 +1151,8 @@
       $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
       $('rec-recording-controls').hidden = false;
       void setRecorderMode('recording');
-      setStatus(activeSourceMeta.kind === 'window'
-        ? `录制中（${activeFormat.toUpperCase()}）… 窗口模式已启用按键 HUD，停止后进入成片微调`
-        : `录制中（${activeFormat.toUpperCase()}）… 弹簧跟随与自动缩放已开启`);
+      const zooming = activeSourceMeta.kind !== 'window' && $('rec-cursor-zoom')?.checked;
+      setStatus('正在录制 ' + activeFormat.toUpperCase() + (zooming ? ' · 点击自动缩放' : '') + ' · 停止后可裁剪');
     } catch (error) {
       if (mySession === sessionId) {
         finishReturnToSetup('无法开始录制：' + error.message);
@@ -1197,6 +1199,7 @@
       if (recorder.state !== 'recording') return;
     }
     pausedDurationMs += Math.max(0, now - pausedAt);
+    nextFrameAt = lastFrameAt = 0;
     pausedAt = 0;
     recordingPaused = false;
     $('rec-pause').textContent = '\u6682\u505c';
@@ -1238,9 +1241,8 @@
         frames: captured,
         width: gifScratch.width,
         height: gifScratch.height,
-        durationSec: Math.max(0.2, captured.length / 10),
-        trimStart: 0,
-        trimEnd: captured.length / 10,
+        fps: captureFps,
+        durationSec: captured.length / captureFps,
         paused: false,
         defaultFormat: 'gif',
         initialBgKey
@@ -1305,20 +1307,26 @@
   });
   function showProfile(value){
     profile=value;
+    const label = $('rec-gif-label');
+    if (label) label.textContent = $('rec-format').value === 'gif-detail' ? '清晰 / 10 帧' : '流畅 / 20 帧';
     for(const btn of $('rec-profiles').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.profile===value));
   }
   if($('rec-profiles')){
     $('rec-profiles').onclick=event=>{
       const value=event.target.closest('button')?.dataset.profile;
       if(!value||countdown)return;
-      showProfile(value);
       const format=$('rec-format');
       if(value==='gif')format.value='gif';
-      else if(format.value==='gif')format.value='webm';
+      else if(format.value.startsWith('gif'))format.value='webm';
+      showProfile(value);
       refreshGlassSelect('rec-format');
       setStatus(value==='light'?'适合静态讲解，降低采集帧率和码率':value==='gif'?'适合短步骤，录完可裁剪':'适合动态演示，最高 1080p');
     };
-    $('rec-format').addEventListener('change',()=>showProfile($('rec-format').value==='gif'?'gif':profile==='light'?'light':'normal'));
+    $('rec-format').addEventListener('change', () => {
+      const format = $('rec-format').value;
+      showProfile(format.startsWith('gif') ? 'gif' : profile === 'light' ? 'light' : 'normal');
+      if (format.startsWith('gif')) setStatus(format === 'gif-detail' ? '适合展示文字细节，最高 640 × 480' : '适合演示点击缩放，最高 448 × 336');
+    });
   }
   const delayButton=$('rec-delay');
   let delaySeconds=0,countdown=null;

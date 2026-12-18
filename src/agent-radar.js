@@ -528,13 +528,14 @@
       if (!window.suira?.agents?.action) return;
       try {
         const res = await window.suira.agents.action({ type, sessionId });
+        if (res?.canceled) return;
         if (!res?.ok) {
           onToast(res?.error || '操作未完成', 'error');
           return;
         }
         if (res.snapshot) renderSnapshot(res.snapshot);
         if (type === 'copy-summary') onToast('已复制会话摘要', 'copied');
-        else if (type === 'to-shelf') onToast('已收入当前任务匣', 'success');
+        else if (type === 'to-shelf') onToast(res.message || '已加入任务', 'success');
         else if (type === 'dismiss-waiting') onToast('已标记处理，有新进展时会自动再提醒', 'success');
         else if (type === 'restore-waiting') onToast('已恢复等待提醒', 'success');
       } catch (error) {

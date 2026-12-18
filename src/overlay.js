@@ -471,13 +471,17 @@ function positionSubBars() {
     if (panel.hidden) continue;
     const minTop = 8 - (editorMode ? metrics.top : 0);
     const optionsTop = toolOptions.hidden ? dockTop : parseFloat(toolOptions.style.top);
-    const anchorTop = optionsTop;
+    const trigger = moreButton.getBoundingClientRect();
+    const anchorX = dockLeft + trigger.left - toolDock.getBoundingClientRect().left + trigger.width / 2;
+    const menuLeft = clamp(anchorX - panel.offsetWidth / 2, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - panel.offsetWidth));
+    const overlapsOptions = !toolOptions.hidden && menuLeft < parseFloat(toolOptions.style.left) + toolOptions.offsetWidth + 4;
+    const anchorTop = panel === toolMenu && !overlapsOptions ? dockTop : optionsTop;
     const height = panel.offsetHeight;
     const above = anchorTop - height - 7;
     const top = above >= minTop ? above : clamp(dockTop + dockH + 7, minTop, Math.max(minTop, viewBottom - height));
     const minLeft = viewMinLeft;
     const maxLeft = Math.max(minLeft, viewMaxRight - panel.offsetWidth);
-    const left = clamp(panel === stickerGrid ? dockLeft : dockLeft + dockW - panel.offsetWidth, minLeft, maxLeft);
+    const left = panel === toolMenu ? menuLeft : clamp(panel === stickerGrid ? dockLeft : dockLeft + dockW - panel.offsetWidth, minLeft, maxLeft);
     panel.style.left = `${left - (panel === toolMenu ? dockLeft : 0)}px`;
     panel.style.top = `${top - (panel === toolMenu ? dockTop : 0)}px`;
   }
@@ -696,7 +700,7 @@ function setTool(tool) {
   }
   root.dataset.tool = tool;
   const dockGroup = { spotlight: 'rect', blur: 'mosaic' }[tool] || tool;
-  $$('.tool-button[data-tool]').forEach((button) => button.classList.toggle('is-active', button.dataset.tool === dockGroup));
+  $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => button.classList.toggle('is-active', button.dataset.tool === dockGroup));
   toolDock.querySelector('[data-tool="select"]').classList.toggle('is-active', tool === 'select');
   state.colorPickActive = false;
   if (tool !== 'sticker') setStickerGrid(false);
@@ -2990,9 +2994,10 @@ function setupEvents() {
   });
   syncHistoryButtons();
 
-  $$('.tool-button[data-tool]').forEach((button) => {
+  $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => {
     button.addEventListener('click', () => {
       if (state.folded) setDockFolded(false);
+      setMoreMenu(false);
       setTool(button.dataset.tool);
       if (button.dataset.tool === 'sticker') setStickerGrid(true);
     });
@@ -3160,16 +3165,15 @@ function setupEvents() {
     }
   });
   $('#ocr-result-shelf').addEventListener('click', async () => {
-    if (!assertPrivacyBlurReady('加入任务匣')) return;
+    if (!assertPrivacyBlurReady('加入任务')) return;
     const text = ocrText.value.trim();
     if (!text) { showAction('没有可加入的文字', 'error'); return; }
     window.SuiraUI?.deliverPulse?.($('#ocr-result-shelf'), { direction: 'up' });
     try {
-      const saved = await window.suira.content.addText({ text, title: '识别文字', source: 'ocr' });
-      if (!saved?.ok) throw new Error(saved?.error || '保存失败');
-      const result = await window.suira.actions.run(saved.item.id, 'output.shelf');
+      const result = await window.suira.ocrWindow.toShelf({ text, title:'识别文字' });
+      if (result?.canceled) return;
       if (!result?.ok) throw new Error(result?.error || '加入失败');
-      showAction('已加入任务匣');
+      showAction(result.message || '已加入任务');
       closeOcrResult();
     } catch (error) {
       showAction(error.message || '加入失败', 'error');
@@ -3662,7 +3666,7 @@ function resetOverlay() {
   resetTranslation();
   root.dataset.tool = 'select';
   root.style.cursor = '';
-  $$('.tool-button[data-tool]').forEach((button) => {
+  $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => {
     button.classList.toggle('is-active', button.dataset.tool === 'select');
   });
 

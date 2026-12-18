@@ -119,7 +119,7 @@ async function main() {
   assert.ok(html.includes('id="rec-recording-controls"') && html.includes('id="rec-pause"') && html.includes('id="rec-cancel"'));
   assert.ok(html.includes('id="rec-canvas" width="960" height="540" hidden'), 'compositor canvas is hidden outside review');
   assert.ok(renderer.includes('function toggleRecordingPause') && renderer.includes('recorder.pause()') && renderer.includes('recorder.resume()'));
-  assert.ok(renderer.includes('if (recordingPaused) return'), 'GIF frame sampling pauses along with the elapsed timer');
+  assert.ok(renderer.includes('if(recordingPaused || now + 1 < nextFrameAt)') && !renderer.includes('gifTimerId'), 'GIF frame sampling pauses along with the elapsed timer');
   assert.ok(renderer.includes("void setRecorderMode('recording')") && renderer.includes("void setRecorderMode('review')") && renderer.includes("void setRecorderMode('setup')"));
   assert.ok(renderer.includes("$('rec-discard')?.addEventListener('click'") && renderer.includes('clearReviewState()'));
   assert.ok(styles.includes('.rec-shell[data-stage="recording"]') && styles.includes('-webkit-app-region: no-drag'));
@@ -189,6 +189,7 @@ function createMockElement(id, initial = {}) {
       beginPath() {}, arc() {}, arcTo() {}, fill() {}, stroke() {}, clip() {}, moveTo() {},
       lineTo() {}, quadraticCurveTo() {}, closePath() {},
       createLinearGradient: () => ({ addColorStop() {} }),
+      putImageData() {},
       getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(Math.max(4, w * h * 4)) })
     }),
     captureStream: () => ({
@@ -303,6 +304,8 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     }
   }
 
+  let nextFrame, savedGif, animationClock = 1000;
+  const advance = ms => { animationClock += ms; nextFrame(animationClock); };
   const createdBlobs = [];
   const sandbox = {
     console,
@@ -327,9 +330,10 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     Option: class FakeOption { constructor(text, value) { this.text = text; this.value = value; this.disabled = false; } },
     URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
     btoa: str => Buffer.from(str, 'binary').toString('base64'),
-    performance: { now: () => Date.now() },
+    SuiraStudioCamera: require('../src/components/studio-camera'),
+    performance: { now: () => animationClock },
     MediaRecorder: FakeMediaRecorder,
-    requestAnimationFrame: () => 1,
+    requestAnimationFrame: callback => { nextFrame = callback; return 1; },
     cancelAnimationFrame: () => {},
     setInterval: (fn, ms) => {
       const id = setInterval(fn, Math.max(200, ms));
@@ -386,6 +390,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
         modeCalls.push(mode);
         return { ok: true, mode };
       },
+      async save(data) { savedGif = data.gif; return { ok:true, name:"demo.gif" }; },
       async startHud() { return { ok: true }; },
       async stopHud() { return { ok: true }; },
       onHudEvent: () => () => {}
@@ -469,7 +474,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
 
     stopBtn.click();
     assert.equal(shell.dataset.stage, 'setup', 'zero-frame GIF stop must reset stage to setup');
-    assert.equal(constraints[1].maxFrameRate,10);
+    assert.equal(constraints[1].maxFrameRate,20);
     assert.equal(liveControls.hidden, false, 'zero-frame GIF stop must restore setup controls');
     assert.equal(recControls.hidden, true, 'zero-frame GIF stop must hide recording pill controls');
     assert.equal(startBtn.disabled, false);
@@ -539,6 +544,35 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     assert.equal(pillLabel.textContent, '已暂停');
     cancelBtn.click();
     assert.equal(shell.dataset.stage, 'setup');
+
+    // A 60 Hz paint loop must yield exactly 20 GIF samples per active second.
+    selectProfile(2);
+    startBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    for (let i=0;i<30;i++) advance(1000/60);
+    pauseBtn.click();
+    for (let i=0;i<30;i++) advance(1000/60);
+    pauseBtn.click();
+    for (let i=0;i<30;i++) advance(1000/60);
+    stopBtn.click();
+    assert.equal(shell.dataset.stage,'review');
+    assert.equal(elements.get('rec-trim-end').value,'1.00');
+    elements.get('rec-export').click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(savedGif.framesBase64.length,20);
+    assert.equal(savedGif.delayCs,5);
+    assert.equal(savedGif.width,448);
+    formatSel.value='gif-detail';
+    startBtn.click();
+    await new Promise(resolve => setTimeout(resolve,25));
+    for(let i=0;i<60;i++) advance(1000/60);
+    stopBtn.click();
+    elements.get('rec-export').click();
+    await new Promise(resolve => setTimeout(resolve,25));
+    assert.equal(savedGif.delayCs,10);
+    assert.equal(savedGif.framesBase64.length,10);
+    assert.equal(savedGif.width,640);
+    assert.equal(Buffer.from(savedGif.framesBase64[0],'base64').length,savedGif.width*savedGif.height*4);
   } finally {
     clearAllTimers();
   }

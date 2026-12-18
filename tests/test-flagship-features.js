@@ -573,6 +573,20 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     }
     assert.ok(snap.zoom < 1.08, `expected pull-back near 1.0, got ${snap.zoom}`);
 
+    // Changing the paint rate must not change the zoom curve or move the click.
+    const curves = [10,20,30,60].map(fps => {
+      const c = StudioCam.createStudioCamera();
+      c.onClick(.88,.17,0);
+      for(let i=1;i<=fps/2;i++) {
+        c.step(1/fps,i*1000/fps);
+        const {sx,sy,sw,sh}=c.computeCrop(1920,1080);
+        assert.ok(Math.abs((.88*1920-sx)/sw-.88)<1e-6);
+        assert.ok(Math.abs((.17*1080-sy)/sh-.17)<1e-6);
+      }
+      return c.computeCrop(1920,1080).zoom;
+    });
+    assert.ok(Math.max(...curves)-Math.min(...curves)<1e-6);
+
     const range = StudioCam.normalizeTrimRange(10, 2.5, 6.5);
     assert.deepEqual(range, { start: 2.5, end: 6.5, span: 4 });
     const fakeFrames = Array.from({ length: 100 }, (_, i) => `f${i}`);

@@ -394,6 +394,10 @@ contextBridge.exposeInMainWorld('suira', {
     createInFolder: payload => ipcRenderer.invoke('workspace:create-in-folder',payload),
     pasteImage: payload => ipcRenderer.invoke('workspace:paste-image',payload)
   },
+  taskPicker: {
+    list: () => ipcRenderer.invoke('task-picker:list'),
+    select: choice => ipcRenderer.invoke('task-picker:select', choice)
+  },
   tasks: {
     status: payload => ipcRenderer.invoke('tasks:status',payload),
     list: (options) => ipcRenderer.invoke('tasks:list', options),

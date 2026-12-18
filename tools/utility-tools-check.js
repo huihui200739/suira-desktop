@@ -42,6 +42,11 @@ async function until(fn){let last;for(let i=0;i<140;i++){try{const value=await f
  assert.equal((await main.evaluate('window.suira.lanTransfer.status()')).running,false);
  await lan.evaluate('document.getElementById("lan-close").click();true');
  console.log('PASS explicit LAN sharing, multiline send and stop');
+ await main.evaluate('document.querySelector("#task-list .task-card-rename").click();true');
+ assert.equal(await main.evaluate('document.getElementById("modal-input").value'),'产品研究');
+ await main.evaluate('document.getElementById("modal-input").value="设计研究";document.getElementById("modal-confirm").click();true');
+ await until(()=>main.evaluate('document.querySelector(".task-row .jewel-label b")?.textContent==="设计研究" && document.querySelector(".task-row").checkVisibility()'));
+ console.log('PASS rename task without leaving overview');
  await main.evaluate('document.querySelector("#task-list .task-row").click();true');
  await until(()=>main.evaluate('document.getElementById("shelf-import").checkVisibility()'));
  assert.equal(await main.evaluate('Boolean(document.querySelector(".suira-companion,[data-buddy]"))'),false);

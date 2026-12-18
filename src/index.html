@@ -351,7 +351,7 @@
                 </div>
                 <div class="ar-detail-foot-group">
                   <button class="quiet-btn" id="ar-detail-copy" type="button">复制摘要</button>
-                  <button class="quiet-btn" id="ar-detail-shelf" type="button">收入任务匣</button>
+                  <button class="quiet-btn" id="ar-detail-shelf" type="button">收入任务</button>
                   <button class="primary-btn" id="ar-detail-dismiss" type="button" hidden>标记已处理</button>
                 </div>
               </footer>
@@ -421,7 +421,7 @@
               <details class="setting-disclosure">
                 <summary>截图后自动处理</summary>
                 <div class="setting-disclosure-body">
-                  <p>复制、保存、钉图、加入任务匣及长截图完成后，在后台识字、合并换行、整理文字并加入临时收集。</p>
+                  <p>复制、保存、钉图、加入任务及长截图完成后，在后台识字、合并换行、整理文字并加入临时收集。</p>
                   <label><input type="radio" name="capture-flow" value="off"> 关闭</label>
                   <label><input type="radio" name="capture-flow" value="archive"> 本地整理并归档</label>
                   <label><input type="radio" name="capture-flow" value="translate"> 整理、翻译并归档</label>
@@ -514,8 +514,8 @@
               <details class="setting-accordion">
                 <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h8M5 12h14M5 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="19" cy="17" r="2"/></svg></span><span><b>多步骤组合动作</b><small>把“提字 → 整理 → 复制”等常用流程串成一键动作（可绑到面板空键）</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
                 <div class="setting-accordion-body">
-                  <div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="archive">截图整理到任务匣</button><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">格式整理</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div>
-                  <div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务匣</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>试跑预览</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="3" placeholder="粘贴一段示例文字测试效果…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「试跑」查看输出</pre></div></div>
+                  <div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="archive">截图整理到任务</button><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">格式整理</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div>
+                  <div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>试跑预览</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="3" placeholder="粘贴一段示例文字测试效果…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「试跑」查看输出</pre></div></div>
                 </div>
               </details>
             </section>

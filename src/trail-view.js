@@ -78,7 +78,7 @@
         name = labels[e.actionId] || e.actionId;
       const previous = step.attempts.slice(0, -1).reverse();
       const body = `${recovery(step)}<div class="trace-io"><section><h4>原内容</h4>${step.inputIds.length ? step.inputIds.map(contentCard).join('') : '<p class="trace-muted">这次操作未关联内容</p>'}</section>` +
-        `<section><h4>处理结果</h4>${step.outputIds.length ? step.outputIds.map(contentCard).join('') : `<p class="trace-muted">${h(e.status === 'done' ? (e.actionId === 'output.copy' ? '已复制到剪贴板' : e.actionId === 'output.shelf' ? '已加入任务匣' : '这次操作没有生成新内容') : e.status === 'failed' ? '未生成结果' : e.status === 'cancelled' ? '操作已取消' : '处理完成后会出现在这里')}</p>`}</section>` +
+        `<section><h4>处理结果</h4>${step.outputIds.length ? step.outputIds.map(contentCard).join('') : `<p class="trace-muted">${h(e.status === 'done' ? (e.actionId === 'output.copy' ? '已复制到剪贴板' : e.actionId === 'output.shelf' ? '已加入任务' : '这次操作没有生成新内容') : e.status === 'failed' ? '未生成结果' : e.status === 'cancelled' ? '操作已取消' : '处理完成后会出现在这里')}</p>`}</section>` +
         `</div>${previous.length ? `<details class="trace-attempts"><summary>之前的 ${previous.length} 次尝试</summary>${previous.map((a) => `<div><span class="trace-status ${h(a.status)}">${h(statusText[a.status] || a.status)}</span><time>${h(relativeTime(a.startedAt))}</time><span>${h(a.error || '处理完成')}</span><small class="trace-duration">${h(model.formatDuration(model.duration(a)))}</small></div>`).join('')}</details>` : ''}`;
       return `<details class="trace-step" data-step-id="${h(key)}" ${expanded ? 'open' : ''}><summary>` +
         `<span class="trace-step-dot ${h(e.status)}" aria-hidden="true"></span><b>${h(name)}</b><span class="trace-attempt-count">${step.attempts.length > 1 ? step.attempts.length + ' 次尝试' : ''}</span>` +

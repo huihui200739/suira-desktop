@@ -119,10 +119,10 @@
     const narrow = narrowDocumentLayout();
     const notesOnly = documentLayout.shell.classList.contains('mia-notes-only');
     const hideWideLib = documentLayout.shell.classList.contains('mia-hide-library');
-    const hideLib = focusedWriting || (!narrow && hideWideLib) || (narrow && !notesOnly && hideWideLib);
+    const hideLib = focusedWriting || (narrow ? !notesOnly : hideWideLib);
     documentLayout.library.inert = hideLib;
     const notesPane = documentLayout.shell.querySelector('.mia-notes');
-    if (notesPane) notesPane.inert = focusedWriting || (narrow && !notesOnly);
+    if (notesPane) notesPane.inert = hideLib;
     const panes = $('md-panes');
     if (panes) panes.setAttribute('aria-pressed', String(narrow ? notesOnly : hideWideLib));
   }
@@ -1086,7 +1086,6 @@
     const url = link.getAttribute('href');
     if (/^(?:https?:\/\/|suira-image:\/\/[-\w]+$)/i.test(url)) safe(() => checked(api.openLink(url)))();
   });
-  let compactLocations = null;
   function docList({ revealActive = false } = {}) {
     if (documentLayout) {
       const folders = new Map();
@@ -1134,27 +1133,15 @@
         rendered.forEach((btn, idx) => {
           const item = locations[idx];
           if (!item) return;
+          btn.dataset.location = item.id;
+          btn.title = (item.title || item.label) + ' · ' + item.count + ' 篇';
+          if (idx < 3) btn.querySelector('span').textContent = ['全部','最近','随序'][idx];
           const badge = document.createElement('small');
           badge.className = 'mia-location-count';
           badge.textContent = String(item.count);
           btn.append(badge);
         });
         window.SuiraUI?.attachHoverGroup?.(documentLayout.sections, '.mia-location');
-        if (compactLocations) {
-          compactLocations.replaceChildren(
-            ...locations.map((item) => {
-              const chip = document.createElement('button');
-              chip.type = 'button';
-              chip.className = 'mia-compact-loc';
-              chip.dataset.location = item.id;
-              chip.title = item.title || item.label;
-              chip.setAttribute('aria-pressed', String(item.id === documentLocation));
-              chip.textContent = item.label;
-              chip.onclick = () => switchDocumentLocation(item.id);
-              return chip;
-            })
-          );
-        }
         locationsKey = key;
       }
       syncFolderControls();
@@ -1183,7 +1170,10 @@
           const body=doc.text||'';
           const hit=query?body.toLowerCase().indexOf(query):-1;
           const offset=Math.max(0,hit-12);
-          const snippet=body.slice(offset,offset+140).replace(/^#+\s+[^\n]*\n(?!$)/,match=>query?match:'').replace(/\s+/g,' ').trim();
+          const rawSnippet=body.slice(offset,offset+140).replace(/^#+\s+[^\n]*\n(?!$)/,match=>query?match:'').replace(/\s+/g,' ').trim();
+          const snippet = query ? rawSnippet : rawSnippet.replace(/&nbsp;|<br\s*\/?>/gi,' ')
+            .replace(/^(?:[-*+]\s+)?\[[ xX]\]\s*/, '').replace(/!?(?:\[([^\]]+)\])\([^)]+\)/g, '$1')
+            .replace(/[*`_~]{1,3}/g,'').trim();
           const description=snippet?(offset?'…':'')+snippet:doc.meta?.externalPath||'空白文档';
           return `<div class="md-list-item"><button type="button" class="document-row mia-row${active ? ' is-active' : ''}" data-document="${esc(doc.id)}" aria-current="${active}" title="${esc(doc.meta?.externalPath || doc.title)}">` +
             `<b>${esc(doc.title)}</b><span class="md-excerpt">${esc(description)}</span><time datetime="${new Date(doc.updatedAt).toISOString()}">${documentDate.format(doc.updatedAt)}</time>` +
@@ -1676,6 +1666,10 @@
   function toggleOutline() {
     outlineCollapsed = !outlineCollapsed;
     if (documentLayout && narrowDocumentLayout()) setNarrowNotesOnly(true);
+    else if (documentLayout) {
+      documentLayout.shell.classList.remove('mia-hide-library');
+      syncMarkdownSidebarInert();
+    }
     syncDocumentNavigation();
   }
   function renderOutline(headings) {
@@ -2498,6 +2492,10 @@
       if (focusedWriting) setWritingFocus(false);
       if (docSearch.hidden) toggleOutline();
       if (narrowDocumentLayout()) setNarrowNotesOnly(true);
+      else if (documentLayout) {
+        documentLayout.shell.classList.remove('mia-hide-library');
+        syncMarkdownSidebarInert();
+      }
       docSearch.focus();
       docSearch.select();
       return;
@@ -2746,12 +2744,9 @@
       matchMedia('(max-width: 540px)').addEventListener('change', syncMarkdownSidebarInert);
       syncMarkdownSidebarInert();
       documentLayout.listHead.prepend(back);
-      compactLocations = document.createElement('div');
-      compactLocations.id = 'md-compact-locations';
-      compactLocations.className = 'mia-compact-locations';
-      compactLocations.setAttribute('role', 'group');
-      compactLocations.setAttribute('aria-label', '文档位置筛选');
-      documentLayout.listHead.after(compactLocations);
+      documentLayout.library.querySelector('.mia-library-head')?.remove();
+      documentLayout.library.prepend(documentLayout.listHead);
+      documentLayout.sections.setAttribute('aria-label', '文档位置筛选');
       top.remove();
       const shortTitle = document.querySelector('.brand b');
       shortTitle.textContent = 'Markdown';
