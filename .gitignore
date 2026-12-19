@@ -44,6 +44,11 @@ src/__fx_*
 /docs/ui-fixes-0.2.54.json
 /docs/ui-fixes-0.2.55.json
 
+# 宣传片渲染产物与临时帧（保留在本地，不入库）
+/promo-video/output/
+/promo-video/keyframes/
+/promo-video/assets/
+
 # 编辑器 / 系统
 .vscode/
 .idea/

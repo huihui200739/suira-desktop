@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>随序 SUIRA — Flagship 3D Promo Cinema</title>
+  <link rel="stylesheet" href="/promo-video/engine/hud.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/code-cinema/node_modules/three/build/three.module.js",
+      "three/addons/": "/code-cinema/node_modules/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="gl-canvas" width="1920" height="1080"></canvas>
+    <div id="scrim-bl"></div>
+
+    <div id="top-hud">
+      <div class="brand-pill">
+        <img src="/assets/suira-icon.png" alt="">
+        <span class="b-name">随序 SUIRA</span>
+        <span class="b-ver">v0.2.91</span>
+      </div>
+      <div class="chapter-pill">
+        <span class="c-num" id="ch-num">01</span>
+        <span class="c-sep"></span>
+        <span class="c-label" id="ch-label">一键唤起</span>
+      </div>
+    </div>
+
+    <div id="title-lockup">
+      <div class="tl-eyebrow" id="tl-eyebrow"></div>
+      <div class="tl-mask"><div class="tl-headline" id="tl-headline"></div></div>
+      <div class="tl-sub" id="tl-sub"></div>
+      <div class="tl-chips" id="tl-chips"></div>
+    </div>
+
+    <div id="finale-lockup">
+      <div class="fn-brand" id="fn-brand">随序<span>SUIRA</span></div>
+      <div class="fn-slogan" id="fn-slogan">顺手接住，让工作继续。</div>
+      <div class="fn-meta" id="fn-meta">
+        <span>Windows 11 x64</span><i class="dot"></i>
+        <span>v0.2.91</span><i class="dot"></i>
+        <span>本地优先</span><i class="dot"></i>
+        <span>免费开始</span>
+      </div>
+    </div>
+
+    <div id="progress-track"><div id="progress-fill"></div></div>
+  </div>
+
+  <script type="module">
+    import { initSuiraCinema } from '/promo-video/engine/scene.js';
+    import { createCinemaHUD } from '/promo-video/engine/hud.js';
+
+    window.__PROMO = { ready: false, error: null, seek: null, totalDuration: 63.4 };
+
+    async function boot() {
+      await document.fonts.ready;
+      const canvas = document.getElementById('gl-canvas');
+      const hudUpdate = createCinemaHUD();
+      const cinema = await initSuiraCinema(canvas, hudUpdate);
+      window.__PROMO.seek = cinema.seek;
+      window.__PROMO.totalDuration = cinema.totalDuration;
+      cinema.seek(0);
+      window.__PROMO.ready = true;
+    }
+
+    boot().catch(err => {
+      console.error(err);
+      window.__PROMO.error = err.message || String(err);
+    });
+  </script>
+</body>
+</html>
