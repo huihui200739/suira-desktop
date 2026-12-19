@@ -421,6 +421,7 @@ contextBridge.exposeInMainWorld('suira', {
     onChanged: (callback) => subscribe('executions:changed', callback)
   },
   settings: {
+    painted: () => ipcRenderer.send('settings:painted'),
     maintenance: (action,options) => ipcRenderer.invoke('library:maintenance',action,options),
     get: () => ipcRenderer.invoke('settings:get'),
     update: (patch) => ipcRenderer.invoke('settings:update', patch),

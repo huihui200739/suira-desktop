@@ -347,7 +347,7 @@
     const summary = item.kind === 'image' ? details.split(' · ')[0] : details;
     const metadata = [time, details].filter(Boolean).join(' · ');
     const tagsHtml = item.tags?.length
-      ? `<div class="card-tags" aria-label="分组标签">${item.tags.slice(0, 3).map(t => `<span class="card-tag-chip">#${escapeHtml(t)}</span>`).join('')}${item.tags.length > 3 ? `<span class="card-tag-chip">+${item.tags.length - 3}</span>` : ''}</div>`
+      ? `<div class="card-tags" aria-label="分组标签">${item.tags.slice(0, 3).map(t => `<span class="card-tag-chip">${styledTag(t)}</span>`).join('')}${item.tags.length > 3 ? `<span class="card-tag-chip">+${item.tags.length - 3}</span>` : ''}</div>`
       : '';
     let smartHtml = '';
     if (item.smart) {
@@ -774,22 +774,94 @@
       .map(([tag]) => tag);
   }
 
+  const tagPrefsKey = 'suira.clipboardTagStyles';
+  const tagPrefs = new Map();
+  const cleanTag = raw => window.SuiraClipboardColor?.sanitizeTags?.([raw])?.[0] || '';
+  const designer = $('#tag-designer');
+  function normalizeStyle(raw) {
+    const choice = key => {
+      const options = [...$('#tag-' + key).options];
+      return options.find(o => o.value === raw?.[key])?.value || options[0].value;
+    };
+    return { color: choice('color'), icon: choice('icon'), shape: choice('shape'), pin: !!raw?.pin };
+  }
+  try {
+    for (const [name, value] of JSON.parse(localStorage.getItem(tagPrefsKey) || '[]')) {
+      if (cleanTag(name)) tagPrefs.set(cleanTag(name), normalizeStyle(value));
+    }
+  } catch {}
+  function styledTag(tag, style = tagPrefs.get(tag)) {
+    if (!style) return '#' + escapeHtml(tag);
+    return '<span class="custom-tag" data-tone="' + style.color + '" data-shape="' + style.shape +
+      '">' + escapeHtml(style.icon + ' ' + tag) + '</span>';
+  }
+  const knownTags = () => [...new Set([...tagPrefs.keys(), ...allKnownTags()])];
+
   function renderTagFilters() {
-    const host = $('#bar-tag-filters');
-    if (!host) return;
-    const tags = allKnownTags();
-    host.hidden = tags.length === 0;
-    const activeTag = state.filter.startsWith('tag:') ? state.filter.slice(4) : '';
-    if (activeTag && !tags.includes(activeTag)) {
-      state.filter = 'all';
-    }
-    const key = tags.join('\0');
-    if (host.dataset.renderedTags !== key) {
+    const tags = knownTags();
+    for (const pinned of [true, false]) {
+      const host = $(pinned ? '#bar-pinned-filters' : '#bar-tag-filters');
+      if (!host) continue;
+      const list = tags.filter(tag => !!tagPrefs.get(tag)?.pin === pinned);
+      host.hidden = !list.length;
+      const key = JSON.stringify(list.map(tag => [tag, tagPrefs.get(tag)]));
+      if (host.dataset.renderedTags === key) continue;
       host.dataset.renderedTags = key;
-      host.innerHTML = tags
-        .map(tag => `<button type="button" data-filter="tag:${escapeHtml(tag)}" aria-pressed="false">${escapeHtml(tag)}</button>`)
-        .join('');
+      host.innerHTML = list.map(tag => '<button type="button" data-filter="tag:' + escapeHtml(tag) +
+        '" aria-pressed="false">' + (pinned ? styledTag(tag) : escapeHtml(tag)) + '</button>').join('');
     }
+  }
+
+  function setupDesigner() {
+    if (!designer) return;
+    const name = $('#tag-name'), existing = $('#tag-existing'), assign = $('#tag-assign');
+    let item;
+    const style = () => normalizeStyle({ color: $('#tag-color').value, icon: $('#tag-icon').value,
+      shape: $('#tag-shape').value, pin: $('#tag-pin').checked });
+    const preview = () => { $('#tag-demo').innerHTML = styledTag(cleanTag(name.value) || '标签', style()); };
+    function load() {
+      name.value = existing.value;
+      name.readOnly = !!existing.value;
+      const saved = tagPrefs.get(name.value);
+      for (const key of ['color','icon','shape']) $('#tag-' + key).value = (saved || normalizeStyle())[key];
+      $('#tag-pin').checked = saved?.pin ?? true;
+      $('#tag-reset').disabled = !saved;
+      assign.disabled = !item || !state.contentApi?.setTags || item.tags?.includes(name.value);
+      assign.checked = false;
+      preview();
+    }
+    designer.addEventListener('beforetoggle', event => {
+      if (event.newState !== 'open') return;
+      item = state.items[state.selected];
+      existing.replaceChildren(new Option('新建标签', ''), ...knownTags().map(tag => new Option(tag, tag)));
+      load();
+      const rect = $('#bar-design-tag').getBoundingClientRect();
+      designer.style.left = Math.max(8, Math.min(innerWidth - 326, rect.left)) + 'px';
+    });
+    existing.addEventListener('change', load);
+    designer.addEventListener('input', preview);
+    function save(tag, value) {
+      const next = new Map(tagPrefs);
+      if (value) next.set(tag, value); else next.delete(tag);
+      try { localStorage.setItem(tagPrefsKey, JSON.stringify([...next])); }
+      catch { showNotice('无法保存本机标签偏好', true); return; }
+      if (value) tagPrefs.set(tag, value); else tagPrefs.delete(tag);
+      designer.hidePopover();
+      applyFilters(item?.id, { reset:false });
+      if (value && assign.checked && item) saveItemTags(item.id, [...(item.tags || []), tag]);
+    }
+    $('#tag-reset').addEventListener('click', () => save(existing.value, null));
+    designer.addEventListener('submit', event => {
+      event.preventDefault();
+      const requested = cleanTag(name.value);
+      if (!requested) return name.focus();
+      const tag = knownTags().find(t => t.toLowerCase() === requested.toLowerCase()) || requested;
+      if (assign.checked && item?.tags?.length >= 5 && !item.tags.includes(tag)) {
+        showNotice('每条记录最多设置 5 个标签', true);
+        return;
+      }
+      save(tag, style());
+    });
   }
 
   function syncTrackFades() {
@@ -911,7 +983,7 @@
     const seen=new Set();
     const today=new Date().setHours(0,0,0,0);
     const activeTag = state.filter.startsWith('tag:') ? state.filter.slice(4) : '';
-    if (activeTag && !state.allItems.some(item => (item.tags || []).includes(activeTag))) {
+    if (activeTag && !tagPrefs.has(activeTag) && !state.allItems.some(item => (item.tags || []).includes(activeTag))) {
       state.filter = 'all';
     }
     const nextItems = state.allItems.filter(item => {
@@ -1226,12 +1298,12 @@
   function renderTagPopoverContent(item) {
     if (!tagPanel) return;
     const currentTags = item.tags || [];
-    const candidates = [...new Set([...currentTags, ...PRESET_TAGS, ...allKnownTags()])];
+    const candidates = [...new Set([...currentTags, ...PRESET_TAGS, ...knownTags()])];
     tagPanel.innerHTML = `<div class="bar-tag-popover-head"><span>分组标签</span><small>${currentTags.length} / 5</small></div>
       <form class="bar-tag-form"><input type="text" maxlength="16" placeholder="输入自定义标签后回车" aria-label="新增自定义标签"><button type="submit">添加</button></form>
       <div class="bar-tag-choices">${candidates.map(tag => {
         const active = currentTags.includes(tag);
-        return `<button type="button" class="bar-tag-choice" data-tag-toggle="${escapeHtml(tag)}" aria-pressed="${active}">#${escapeHtml(tag)}</button>`;
+        return `<button type="button" class="bar-tag-choice" data-tag-toggle="${escapeHtml(tag)}" aria-pressed="${active}">${styledTag(tag)}</button>`;
       }).join('')}</div>`;
     const form = tagPanel.querySelector('form');
     const input = tagPanel.querySelector('input');
@@ -1532,6 +1604,7 @@
   }
 
   function onKeyDown(event) {
+    if (designer?.matches(':popover-open')) return;
     if (event.defaultPrevented) return;
     if (event.isComposing || event.keyCode === 229) return;
     const key = event.key;
@@ -1954,6 +2027,7 @@
 
   function bindStaticEvents() {
     const track = $('#bar-track');
+    setupDesigner();
     document.addEventListener('keydown', onKeyDown);
     $('#bar-search')?.addEventListener('input', event => {
       state.interactionRevision++;

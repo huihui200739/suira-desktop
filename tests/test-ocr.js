@@ -288,6 +288,41 @@ async function idleTests() {
     assert.strictEqual(fs.existsSync(models.dictionaryPath), true);
     assert.ok(!/app\.asar[\\/]/i.test(models.detectionPath));
   });
+  t('行末图标只在轮廓匹配时补入，并扩展文字框', () => {
+    const width = 86, height = 32;
+    const png = { width, height, data: Buffer.alloc(width*height*4, 255) };
+    const line = { text: '完成', mean: .96, box: [[4,4],[38,4],[38,21],[4,21]] };
+    const run = () => buildPaddleBoxes({ resizedImageWidth:width, resizedImageHeight:height, texts:[line] },
+      { width, height, origW:width, origH:height, scale:1, pad:0 }, png);
+    assert.equal(run().text, '完成');
+    function paint(rows, color) {
+      png.data.fill(255);
+      rows.forEach((row,y) => [...row].forEach((ch,x) => {
+        if (ch === '#') png.data.set(color, 4*((y+8)*width+x+44));
+      }));
+    }
+    paint(['....##........','.......##.....','....#..##.....','...#...##.....','..###..##.....',
+      '######.#####..','#.#.#.#####.#.','..#.#.#####.#.','#...#...#...#.','.###.....###..'], [20,60,210]);
+    const bike = run();
+    assert.equal(bike.text, '完成 🚲');
+    assert.equal(bike.boxes[0].text, bike.text);
+    assert.ok(bike.boxes[0].w > .58);
+    paint(['..###..###..','.##########.','############','############','############',
+      '.##########.','..########..','...######...','....####....','.....##.....'], [220,30,50]);
+    assert.equal(run().text, '完成 ❤️');
+    paint(['.....##.....','.....##.....','....####....','############','############',
+      '..########..','...######...','..########..','..###..###..','..##....##..'], [250,195,25]);
+    assert.equal(run().text, '完成 ⭐');
+    paint(['..########..','.##########.','############','########..##','#######..###',
+      '#..###..####','##..#..#####','###...######','####.#######','############',
+      '.##########.','..########..'], [12,180,70]);
+    assert.equal(run().text, '完成 ✅');
+    paint(Array(10).fill('############'), [220,30,50]);
+    assert.equal(run().text, '完成');
+    line.text = '(/)测试';
+    assert.equal(run().text, '(/)测试');
+  });
+
   t('buildNormalizedBoxes 精确抵消 fit:contain 留白与 pad/scale 预处理并按阅读顺序排序', () => {
     // 原始 200x50 图像 -> scale=2, pad=16 -> prep 432x132
     // 假设 Detection fit:'contain' 进 432x200 -> containScale=1, containPadX=0, containPadY=34

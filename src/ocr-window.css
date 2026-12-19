@@ -213,15 +213,9 @@ html, body {
 }
 /* 底部居中悬浮磨砂缩放条 */
 .ocr-preview-controls {
-  display:flex; flex:none; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;
+  display:flex; flex:none; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;
   padding:8px 12px 12px;
 }
-.ocr-selection-controls { display:flex; align-items:center; gap:6px; margin-inline-start:auto; }
-#ocr-select-all { display:inline-flex; align-items:center; gap:5px; padding:0 11px; height:34px;
-  font-size:12px; color:var(--tool-color); background:var(--tier-paper-elevated); border-radius:18px;
-  border:1px solid var(--line); box-shadow:var(--shadow-card); cursor:pointer; }
-#ocr-select-all:hover { background:var(--tool-fill); }
-@media(max-width:760px) { #ocr-select-all span { display:none; } #ocr-select-all { padding:0 8px; } }
 .ocr-win-zoom-bar {
   display: inline-flex;
   align-items: center;

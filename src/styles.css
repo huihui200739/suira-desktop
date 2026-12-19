@@ -166,8 +166,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 .main-scroll { min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 26px 30px 40px; }
 .page { display: none; }
-.page.is-active {
-  display: block;
+.page.is-active { display:block; }
+.page.is-active:not(#page-settings) {
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out);
   @starting-style { opacity: 0.72; translate: 0 4px; }
 }

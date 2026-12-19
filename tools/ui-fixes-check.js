@@ -52,6 +52,19 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
  assert.equal(await main.evaluate('document.querySelectorAll("#task-items .derived-card").length'),0,'Auto-cleaned text does not duplicate a derived card');
  console.log('Task preview, copy and auto-clean passed');
  await click(main,'#task-items [data-remove="'+b.item.id+'"]');await until(()=>main.evaluate('!document.querySelector('+JSON.stringify('#task-items [data-remove="'+b.item.id+'"]')+')'));assert.ok((await main.evaluate('window.suira.content.list({limit:100})')).some(item=>item.id===b.item.id),'Removing membership retains original content');
+ await click(main,'#open-settings-btn');
+ const settingsPage=await page('tool=settings');
+ await until(()=>settingsPage.evaluate('document.documentElement.classList.contains("settings-painted") && !document.hidden'));
+ const settingsLayout=()=>settingsPage.evaluate('(()=>{const page=document.getElementById("page-settings"); const r=page.getBoundingClientRect();return [r.x,r.y,r.width,getComputedStyle(page).translate,document.querySelectorAll(".page.is-active").length]})()');
+ const initialLayout=await settingsLayout();
+ assert.deepEqual(initialLayout.slice(3),['none',1]);
+ for(const tab of ['data','general']){
+   await click(settingsPage,'[data-setting-tab="'+tab+'"]');
+   assert.deepEqual(await settingsLayout(),initialLayout);
+   assert.ok(await settingsPage.evaluate('document.querySelector("[data-setting-tab='+tab+']").classList.contains("is-active")'));
+ }
+ await click(settingsPage,'#settings-close-btn');
+ console.log('PASS 设置首屏就绪，切换分类时页面位置稳定');
  const shots=process.argv.includes('--shots'),shot=async(client,name)=>{if(shots){await wait(200);const result=await client.send('Page.captureScreenshot',{format:'png',fromSurface:name==='color-preview'?false:true});if(name==='color-preview'){const png=require('pngjs').PNG.sync.read(Buffer.from(result.data,'base64'));let crosshair=0;for(let i=0;i<png.data.length;i+=4)if(png.data[i]<70&&png.data[i+1]>130&&png.data[i+2]<130&&png.data[i+1]>png.data[i]+70&&png.data[i+1]>png.data[i+2]+50)crosshair++;assert.ok(crosshair>30,'Rendered screenshot contains green WeChat-style crosshair');}fs.writeFileSync(path.join(root,'docs/product','fixes-'+version+'-'+name+'.png'),Buffer.from(result.data,'base64'));}};
  await shot(main,'task-buttons');await click(main,'[data-page="library"]');
  for(const width of [1160,800]){await main.send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});await wait(100);const box=await main.evaluate('(()=>{const e=document.getElementById("library-capture"),r=e.getBoundingClientRect(),s=e.querySelector("svg").getBoundingClientRect();return {width:r.width,height:r.height,icon:s.width,line:e.querySelector("span").getBoundingClientRect().height,right:r.right};})()');assert.ok(box.width>=66&&box.width<110&&Math.abs(box.height-36)<0.01&&box.icon===16&&box.line<25&&box.right<=width,JSON.stringify(box));}

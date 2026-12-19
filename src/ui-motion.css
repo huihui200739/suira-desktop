@@ -260,6 +260,8 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+/* Pointer activation keeps the control's own pressed border. */
+:is(button, [role="button"], [role="tab"]):focus:not(:focus-visible) { outline:none; }
 @media (forced-colors: active) {
   :where(button, [role="button"], a[href], input, textarea, select, summary):focus-visible {
     outline: 2px solid Highlight;

@@ -2618,7 +2618,7 @@
     document
       .querySelectorAll('.settings-grid > [data-category]')
       .forEach((card) => (card.hidden = card.dataset.category !== value));
-    const scrollTarget = document.querySelector('#page-settings .settings-grid') || document.querySelector('.main-scroll');
+    const scrollTarget = document.querySelector('#page-settings .settings-layout') || document.querySelector('.main-scroll');
     scrollTarget?.scrollTo?.(0, 0);
     if (rawValue === 'tools') {
       const details = document.querySelector('#recipe-settings details');
@@ -2645,8 +2645,7 @@
     .querySelectorAll('[data-setting-tab]')
     .forEach((button) => (button.onclick = (event) => {
       const target = button.dataset.settingTab;
-      if (event?.isTrusted && event.detail > 0 && window.SuiraUI?.transition) window.SuiraUI.transition(() => settingTab(target));
-      else settingTab(target);
+      settingTab(target);
     }));
   const initialSettingTab = new URLSearchParams(location.search).get('tab') || 'general';
   settingTab(initialSettingTab);

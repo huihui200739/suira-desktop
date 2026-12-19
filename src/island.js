@@ -383,12 +383,13 @@
     const nameHtml = parts.tail
       ? `<span class="file-name-head">${escapeHtml(parts.head)}</span><span class="file-name-tail">${escapeHtml(parts.tail)}</span>`
       : `<span class="file-name-head">${escapeHtml(parts.head)}</span>`;
+    const tone = /\.(webm|mp4|mov|mkv)$/i.test(name) ? 'video' : /\.(xlsx?|csv)$/i.test(name) ? 'sheet' : kind;
     const thumb = fileUrl(item.path);
     const mark = kind === 'image' && thumb
       ? `<span class="file-mark is-thumb"><img class="file-thumb" src="${escapeHtml(thumb)}" alt="" draggable="false" decoding="async"></span>`
       : `<span class="file-mark">${GLYPHS[kind] || GLYPHS.file}</span>`;
     const title = `${name}（${KIND_TEXT[kind]}）· 拖拽可拖出到其他应用，点击打开`;
-    return `<div class="file-card" role="listitem" draggable="true" data-id="${escapeHtml(item.id)}" style="--item-idx:${index}" title="${escapeHtml(title)}">
+    return `<div class="file-card" role="listitem" data-kind="${tone}" draggable="true" data-id="${escapeHtml(item.id)}" style="--item-idx:${index}" title="${escapeHtml(title)}">
       <button type="button" class="file-check" aria-label="选择 ${escapeHtml(name)}" title="按顺序选择，可一起拖出、拼图或打包"></button>
       <button class="file-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="打开 ${escapeHtml(name)}">
         ${mark}<span class="file-meta"><span class="file-name" title="${escapeHtml(name)}">${nameHtml}</span><span class="file-kind">${escapeHtml(KIND_TEXT[kind])}</span></span>
@@ -917,6 +918,18 @@
   /* ---------- 启动 ---------- */
 
   function init() {
+    const guide = $('#island-guide');
+    const files = $('#shelf');
+    const previewName = event => {
+      const label = closestFrom(event.target, '.file-card')?.querySelector('.file-name');
+      if (guide && label) guide.textContent = label.title;
+    };
+    files?.addEventListener('pointerover', previewName);
+    files?.addEventListener('focusin', previewName);
+    files?.addEventListener('pointerleave', paintSelection);
+    files?.addEventListener('focusout', event => {
+      if (!files.contains(event.relatedTarget)) paintSelection();
+    });
     state.api = detectApi();
     bindStaticEvents();
     render();

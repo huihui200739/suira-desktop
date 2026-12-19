@@ -729,6 +729,9 @@ const check = (name, cond, detail) => {
       const ed = document.getElementById('text-editor');
       const transparentBg = getComputedStyle(ed).backgroundColor === 'rgba(0, 0, 0, 0)';
       const ta = document.getElementById('text-input');
+      ta.focus();
+      const singleFrame = getComputedStyle(ta).outlineStyle === 'none' && getComputedStyle(ta).borderTopWidth === '0px'
+        && getComputedStyle(ed).borderTopStyle === 'dashed';
       ta.value = '这是一段自动换行测试文字用来验证宽边界换行和直接拖拽功能';
       document.getElementById('text-confirm').click();
       await pause();
@@ -753,10 +756,10 @@ const check = (name, cond, detail) => {
       document.querySelector('[data-action="copy"]').click();
       await pause();
       const draftCommittedOnFinish = ed.hidden && state.annotations.some(a => a.type === 'text' && a.text === 'DRAFT') && window.__finish?.action === 'copy';
-      return { noDigits, transparentBg, hasMaxWidth, moved, imeKeptOpen, draftCommittedOnFinish };
+      return { noDigits, singleFrame, transparentBg, hasMaxWidth, moved, imeKeptOpen, draftCommittedOnFinish };
     })()`);
     check('色板圆点去掉丑陋数字、T 文字工具透明内联自动换行、可直接拖拽、IME 安全且完成自动提交草稿',
-      textPolish.noDigits && textPolish.transparentBg && textPolish.hasMaxWidth && textPolish.moved && textPolish.imeKeptOpen && textPolish.draftCommittedOnFinish,
+      textPolish.singleFrame && textPolish.noDigits && textPolish.transparentBg && textPolish.hasMaxWidth && textPolish.moved && textPolish.imeKeptOpen && textPolish.draftCommittedOnFinish,
       JSON.stringify(textPolish));
 
     // 「完成」按钮（.complete-button）点击后应真的提交截图

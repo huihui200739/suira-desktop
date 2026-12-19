@@ -460,16 +460,6 @@
   $('#ocr-zoom-out')?.addEventListener('click', () => applyZoom(state.zoom / 1.18));
   $('#ocr-zoom-in')?.addEventListener('click', () => applyZoom(state.zoom * 1.18));
   $('#ocr-zoom-reset')?.addEventListener('click', () => applyZoom(1));
-  let lastEditor = editorEl;
-  for (const target of [editorEl, sourceEditorEl]) {
-    target?.addEventListener('focus', () => { lastEditor = target; });
-  }
-  $('#ocr-select-all')?.addEventListener('click', () => {
-    const target = state.activeTab === 'bilingual' && lastEditor === sourceEditorEl ? sourceEditorEl : editorEl;
-    if (!target?.value) return setStatus('暂无可选择的文字');
-    target.focus();
-    target.select();
-  });
   $('#ocr-zoom-fit')?.addEventListener('click', () => fitToViewport());
 
   viewportEl?.addEventListener('wheel', (event) => {

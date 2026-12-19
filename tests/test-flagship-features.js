@@ -105,6 +105,18 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
       const dataUrl = await loader.readImagePreviewDataUrl(okFile);
       assert.ok(dataUrl.startsWith('data:image/png;base64,'));
       assert.equal(loader.previewCache.size, 1);
+      const hash = buffer => require('node:crypto').createHash('sha1').update(buffer).digest('hex');
+      const item = { filePath:okFile, meta:{hash:'unknown', width:2, height:2} };
+      assert.equal(await loader.readStoredPng(item, hash), null);
+      const { PNG } = require('pngjs');
+      const png = PNG.sync.write(new PNG({ width:2, height:2 }));
+      fs.writeFileSync(okFile, png);
+      assert.equal(await loader.readStoredPng(item, hash), null);
+      item.meta.hash = hash(png);
+      assert.deepStrictEqual(await loader.readStoredPng(item, hash), png);
+      assert.equal(loader.nativeCache.size, 0);
+      item.meta.width = 3;
+      assert.equal(await loader.readStoredPng(item, hash), null);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

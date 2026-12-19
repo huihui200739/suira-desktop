@@ -226,8 +226,15 @@ function navigate(page) {
     if(standaloneTool!=='settings'){ openStandaloneSettings(tab); return; }
     state.page='settings';
     $$('.page').forEach((el)=>el.classList.toggle('is-active',el.id==='page-settings'));
-    refreshSettings();
     window.SuiraSettingsTab?.(tab);
+    refreshSettings().then(async () => {
+      if (document.documentElement.classList.contains('settings-painted')) return;
+      await document.fonts.ready;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.documentElement.classList.add('settings-painted');
+        window.suira.settings.painted?.();
+      }));
+    }).catch(error => showGlobalToast(error.message || '设置加载失败', 'error'));
     return;
   }
   if(!standaloneTool && ['calendar','markdown'].includes(page)){
@@ -2959,7 +2966,7 @@ function closeModal() {
 function installEvents() {
   $$('.nav-item').forEach((item) => item.addEventListener('click', (event) => {
     const page = item.dataset.page;
-    if (event.isTrusted && event.detail > 0 && !['calendar', 'markdown'].includes(page) && window.SuiraUI?.transition) {
+    if (event.isTrusted && event.detail > 0 && !['calendar', 'markdown', 'settings'].includes(page) && window.SuiraUI?.transition) {
       window.SuiraUI.transition(() => navigate(page));
     } else {
       navigate(page);
@@ -3460,7 +3467,7 @@ function installEvents() {
 /* ---------- init ---------- */
 
 async function init() {
-  shelfView = window.SuiraShelfView?.mount($('#page-shelf'), {
+  if (!standaloneTool) shelfView = window.SuiraShelfView?.mount($('#page-shelf'), {
     onAction: (type, itemId, meta) => performShelfAction(type, itemId, meta).catch((error) => {
       showGlobalToast(error.message || '任务操作失败', 'error');
       return false;
@@ -3468,7 +3475,7 @@ async function init() {
     onSearchChange: refreshShelfPinyinMatches,
     onBack: () => closeTaskDetail()
   }) || null;
-  agentRadar = window.SuiraAgentRadar?.mount($('#page-agents'), {
+  if (!standaloneTool) agentRadar = window.SuiraAgentRadar?.mount($('#page-agents'), {
     onToast: showGlobalToast,
     onBadgeUpdate: syncAgentsNavBadge
   }) || null;

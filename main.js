@@ -2177,7 +2177,7 @@ function resolveClipboardPreviewState(state, step = 0) {
 
 const {
   readImagePreviewDataUrl,
-  loadClipboardNativeImage,
+  loadClipboardNativeImage, readStoredPng,
   stats: clipboardCacheStats, clear: clearClipboardCaches,
   trim: trimClipboardImageCaches
 } = createClipboardImageLoader({ nativeImage });
@@ -2589,8 +2589,9 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
         await writeClipboardText(clean, { beforeWrite });
       }
     } else if (item?.kind === 'image') {
-      const image = await loadClipboardNativeImage(item.filePath);
-      await writeClipboardImage(image, { beforeWrite });
+      const png = await readStoredPng(item, hashBuffer);
+      const image = png ? null : await loadClipboardNativeImage(item.filePath);
+      await writeClipboardImage(image, { beforeWrite: () => barIsCurrent() && (!beforeWrite || beforeWrite()), png });
     } else if ((bar || options.fileClipboardWindow) && item?.kind === 'files') {
       const files = [...new Set(String(item.text || item.filePath || '').split(/\r?\n/).filter(Boolean))];
       if (!files.length || files.some(file => !islandModel.isShelfablePath(file))) throw Error('文件路径无效');
@@ -2974,7 +2975,7 @@ function showSettingsWindow(tab = 'general') {
     const reveal = () => { if (!win.isDestroyed() && win.__settingsReady) { win.show(); win.focus(); } };
     const nav = () => { if (!win.isDestroyed()) win.webContents.send('app:navigate', 'settings:' + targetTab); };
     if (win.webContents.isLoadingMainFrame()) win.webContents.once('did-finish-load', nav); else nav();
-    if (win.__settingsReady) reveal(); else win.once('ready-to-show', reveal);
+    if (win.__settingsReady) reveal();
     return win;
   }
   const cursor = screen.getCursorScreenPoint();
@@ -3001,11 +3002,22 @@ function showSettingsWindow(tab = 'general') {
   settingsWindow = win;
   win.__tool = 'settings';
   win.__settingsReady = false;
+  panelNative.disableTransitions(win);
   prepareFloatingSurface(win, 14, true);
   prepareDesktopWindow(win);
   let revealed = false;
   const reveal = () => { if (revealed || win.isDestroyed()) return; revealed = true; win.__settingsReady = true; win.show(); win.focus(); };
-  win.once('ready-to-show', reveal);
+  let ready = false, painted = false, fallback;
+  win.__settingsPainted = () => {
+    painted = true;
+    if (ready) { clearTimeout(fallback); reveal(); }
+  };
+  win.once('ready-to-show', () => {
+    ready = true;
+    if (painted) reveal();
+    else fallback = setTimeout(reveal, 1100);
+  });
+  win.once('closed', () => clearTimeout(fallback));
   win.on('blur', () => { if (shortcutCaptureActive) queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message)); });
   win.on('closed', () => {
     if (shortcutCaptureActive) queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message));
@@ -6386,6 +6398,11 @@ function registerIpc() {
   });
   undoLastDeletion = require('./lib/library-backup').registerLibraryTools({
     windowIpc,store,recoveryCenter,report:reportDiagnostic,key:keyVault.key,dialog,broadcast,app,clipboardCacheStats,clearClipboardCaches,captureWorkflow,ocr
+  });
+  windowIpc.on('settings:painted', event => {
+    if (settingsWindow && !settingsWindow.isDestroyed() && settingsWindow.webContents === event.sender) {
+      settingsWindow.__settingsPainted?.();
+    }
   });
   windowIpc.handle('settings:get', () => publicSettings());
   windowIpc.handle('settings:update', async (_event, patch) => {

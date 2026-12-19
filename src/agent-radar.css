@@ -1326,9 +1326,8 @@
   .ar-recent .ar-session-right { flex-direction:column; gap:5px; align-items:flex-end; }
   .ar-update-time { color:var(--ink-muted); font-size:var(--text-1); font-variant-numeric:tabular-nums; }
   .ar-source-name { color:var(--ink-muted); font-weight:550; font-size:var(--text-1); flex:none; }
-  .ar-hero-emblem svg { width:44px; height:44px; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; fill:none; }
-  .ar-hero-emblem svg .ar-signal { fill:currentColor; stroke:none; }
-  .ar-hero-emblem circle:first-child { opacity:.55; }
+  .ar-hero-emblem svg { width:46px; height:46px; color:var(--blue-11); }
+  .ar-hero-emblem[data-urgent="true"] svg { color:var(--amber-11); }
   .ar-stat-tile[data-metric="result"] .ar-stat-num { color:var(--violet-11); }
   @media(max-width:680px) {
     .ar-hero-stats { width:100%; gap:5px; }

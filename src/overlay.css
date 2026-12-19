@@ -686,6 +686,10 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   user-select: text;
   text-shadow: 0 1px 2px color-mix(in srgb, var(--slate-12) 22%, transparent);
 }
+/* The annotation frame already supplies the editing outline. */
+#text-editor #text-input:is(:focus, :focus-visible) {
+  border:0 !important; outline:none !important; box-shadow:none !important;
+}
 .text-editor textarea::placeholder { color: color-mix(in srgb, var(--text-editor-color, var(--drawing-red)) 55%, transparent); }
 .text-editor > div {
   position: absolute;

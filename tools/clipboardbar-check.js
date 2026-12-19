@@ -154,6 +154,12 @@ const MOCK = `
   window.suira = window.suira || {};
   window.suira.imageEditor = { open: function(options){ calls.edit=options;return Promise.resolve(window.__editFail?{ok:false,error:'原图已被移动'}:{ok:true}); } };
   window.suira.content = {
+    setTags: async function(id,tags) {
+      const record = ALL.find(row => row.id === id);
+      if (!record) return { ok:false };
+      record.tags = tags;
+      return {ok:true,tags};
+    },
     addText: async function(payload) { calls.editedText = payload.text; return {ok:true}; },
     get: function(id){return Promise.resolve(clone(ALL.find(function(record){ return record.id===id; })||null));},
     togglePin: function(id){
@@ -728,6 +734,19 @@ async function runChecks(send) {
     var query = async function(value){search.value=value;search.dispatchEvent(new Event('input',{bubbles:true}));await wait();};
     var filter = async function(value){document.querySelector('[data-filter="'+value+'"]').click();await wait();};
     var result={};
+    document.querySelector('#bar-design-tag').click(); await wait();
+    const form = document.querySelector('#tag-designer');
+    form.querySelector('#tag-name').value = '骑行计划';
+    form.querySelector('#tag-icon').value = '🚲';
+    form.querySelector('#tag-color').value = 'jade';
+    form.querySelector('#tag-shape').value = 'line';
+    form.querySelector('#tag-assign').checked = true;
+    form.requestSubmit(); await wait();
+    const custom = document.querySelector('#bar-pinned-filters button');
+    result.customPinned = custom?.textContent.includes('🚲') && !!custom.querySelector('[data-tone=jade][data-shape=line]');
+    custom?.click(); await wait();
+    result.customMatch = ids().length === 1 && !!document.querySelector('.bar-card .custom-tag');
+    await filter('all');
     const extra=document.getElementById('bar-more-filters');
     extra.click();await wait();
     const smart=Array.from(document.querySelectorAll('#bar-share button')).find(b=>b.textContent==='今天');

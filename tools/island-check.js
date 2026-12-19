@@ -5,7 +5,7 @@
  * 分两段：
  * 1. 静态约束：文件齐备、不访问网络、不用 eval、ID 对照、设计令牌、滚动条处理。
  * 2. 无头 Chrome 真实加载 src/island.html，注入 mock 的 window.suira.island，
- *    在 176×44（收起）与 520×148（展开）两个真实视口里断言：
+ *    在 176×44（收起）与 600×196（展开）两个真实视口里断言：
  *    DOM 结构、两种尺寸都不溢出、24 个文件时卡片可读且滚动条隐藏、
  *    悬停 180ms 展开/重入取消/收起、拖入 → addPaths、拖出 → startDrag、
  *    点击打开、移除、策略切换、清空、空态、API 不可用时的可读提示。
@@ -92,7 +92,7 @@ check('设计令牌集中在 theme.css（品牌基色 + 语义层）', tokens.ev
 check('页面样式不再写死色值（只消费令牌）', !/#[0-9a-f]{6}\b/i.test(islandCss.replace(/rgba?\([^)]*\)/g, '')),
   (islandCss.match(/#[0-9a-f]{6}\b/i) || [''])[0]);
 check('浮引岛自带 16px 圆角令牌', /--radius-island:\s*16px/.test(islandCss));
-check('卡片网格隐藏滚动条', /scrollbar-width:\s*none/.test(islandCss) && islandCss.includes('::-webkit-scrollbar'));
+check('卡片网格显示细滚动条', /scrollbar-width:\s*thin/.test(islandCss));
 check('根元素裁掉溢出', /\.island\s*\{[^}]*overflow:\s*hidden/.test(islandCss));
 check('三态样式齐备（休眠 / 胶囊 / 卡片）', ['.island[data-mode="sleep"]', '.rail {', '.sheet {'].every((text) => islandCss.includes(text)));
 
@@ -313,6 +313,8 @@ const PROBE = `
       removeButtons: document.querySelectorAll('.file-remove').length,
       cardHeight: cards.length ? Math.round(cards[0].getBoundingClientRect().height) : 0,
       cardOverflow: cards.slice(0, 4).map(function(card){ return Math.max(0, card.scrollWidth - card.clientWidth); }),
+      actionsClear: cards.every(card => card.querySelector('.file-meta').getBoundingClientRect().right <=
+        card.querySelector('.file-card-actions').getBoundingClientRect().left),
       firstRowTops: cards.slice(0, 4).map(function(card){ return Math.round(card.getBoundingClientRect().top); }),
       footCount: document.getElementById('foot-count') ? document.getElementById('foot-count').textContent : '',
       clearDisabled: document.getElementById('clear') ? document.getElementById('clear').disabled : null,
@@ -629,13 +631,13 @@ async function runChecks(send) {
     JSON.stringify({ doc: [collapsed.after.docScrollW, collapsed.after.docClientW, collapsed.after.docScrollH, collapsed.after.docClientH] }));
   check('收起态无脚本错误', collapsed.errors.length === 0, JSON.stringify(collapsed.errors));
 
-  console.log('\n== 展开态 520×148（4 个文件）==');
-  const four = await runScenario(send, 'four', 520, 148);
+  console.log('\n== 展开态 600×196（4 个文件）==');
+  const four = await runScenario(send, 'four', 600, 196);
   const fourView = four.expanded;
-  check('窗口与托盘同尺寸，不再留外圈底板', four.initial.innerW === 520 && four.initial.innerH === 148,
+  check('窗口与托盘同尺寸，不再留外圈底板', four.initial.innerW === 600 && four.initial.innerH === 196,
     four.initial.innerW + '×' + four.initial.innerH);
   check('展开态隐藏细条、显示卡片区', fourView.expanded === 'true' && fourView.railHidden === true && fourView.sheetHidden === false);
-  check('展开卡片尺寸铺满窗口', fourView.sheetRect && fourView.sheetRect.w === 520 && fourView.sheetRect.h === 148,
+  check('展开卡片尺寸铺满窗口', fourView.sheetRect && fourView.sheetRect.w === 600 && fourView.sheetRect.h === 196,
     JSON.stringify(fourView.sheetRect));
   check('渲染 4 张文件卡片', fourView.cards === 4, 'cards=' + fourView.cards);
   check('卡片显示文件名', ['屏幕截图.png', '第三季度产品评审会议纪要与后续行动项清单.pdf', '素材包.zip', '待整理素材']
@@ -643,10 +645,11 @@ async function runChecks(send) {
   check('每张卡片都有移除按钮', fourView.removeButtons === 4, 'removeButtons=' + fourView.removeButtons);
   check('图片卡片渲染出真实缩略图', fourView.thumbLoaded.length === 1 && fourView.thumbLoaded[0] === true,
     JSON.stringify({ thumbs: fourView.thumbLoaded.length, loaded: fourView.thumbLoaded[0] }));
-  check('4 张卡片单行排列（4 列网格）', new Set(fourView.firstRowTops).size === 1, JSON.stringify(fourView.firstRowTops));
+  check('每一张卡片都为操作按钮预留独立位置', fourView.actionsClear);
+  check('四个文件两列两行，给文件名留空间', new Set(fourView.firstRowTops).size === 2, JSON.stringify(fourView.firstRowTops));
   check('超长文件名被截断且不撑破卡片', fourView.names.some((name) => name.length > 20)
     && fourView.cardOverflow.every((value) => value === 0), JSON.stringify(fourView.cardOverflow));
-  check('卡片高度 42px、内容不溢出', fourView.cardHeight === 42 && fourView.cardOverflow.every((value) => value === 0),
+  check('卡片高度 52px、内容不溢出', fourView.cardHeight === 52 && fourView.cardOverflow.every((value) => value === 0),
     'height=' + fourView.cardHeight + ' overflow=' + JSON.stringify(fourView.cardOverflow));
   check('底部显示数量（暂存 4 / 24 个）', fourView.footCount === '暂存 4 / 24 个', fourView.footCount);
   check('清空按钮在有内容时可用', fourView.clearDisabled === false);
@@ -659,8 +662,8 @@ async function runChecks(send) {
     JSON.stringify({ top: fourView.sheetTop, left: fourView.sheetLeft, shadow: fourView.sheetShadow }));
   check('展开态无脚本错误', four.errors.length === 0, JSON.stringify(four.errors));
 
-  console.log('\n== 展开态 520×148（24 个文件，满额）==');
-  const full = await runScenario(send, 'full', 520, 148);
+  console.log('\n== 展开态 600×196（24 个文件，满额）==');
+  const full = await runScenario(send, 'full', 600, 196);
   const fullView = full.expanded;
   check('24 张卡片全部渲染', fullView.cards === 24, 'cards=' + fullView.cards);
   check('底部显示 24 / 24', fullView.footCount === '暂存 24 / 24 个', fullView.footCount);
@@ -673,7 +676,7 @@ async function runChecks(send) {
   check('可以滚到列表底部', full.afterScroll.shelfScrollTop > 0, 'scrollTop=' + full.afterScroll.shelfScrollTop);
   check('滚到底部后仍无页面级滚动条', noOverflow(full.afterScroll));
   check('滚到底部后渐隐提示消失', full.afterScroll.scrollHint === false);
-  check('24 个卡片仍保持 42px 可读高度', fullView.cardHeight === 42, 'height=' + fullView.cardHeight);
+  check('24 个卡片仍保持 52px 可读高度', fullView.cardHeight === 52, 'height=' + fullView.cardHeight);
   check('24 个文件时无脚本错误', full.errors.length === 0, JSON.stringify(full.errors));
 
   console.log('\n== 空态 ==');
@@ -769,7 +772,7 @@ async function runChecks(send) {
   check('操作过程无页面溢出', noOverflow(actions.afterClear));
   check('操作过程无脚本错误', actions.errors.length === 0, JSON.stringify(actions.errors));
 
-  await runScenario(send, 'four', 520, 148);
+  await runScenario(send, 'four', 600, 196);
   for (const value of ['reduce', 'no-preference']) {
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
     const plain = await evaluate(send, `(()=>{const sheet=document.querySelector('.sheet');return getComputedStyle(sheet).opacity==='1'&&sheet.getAnimations().length===0;})()`);
@@ -779,9 +782,9 @@ async function runChecks(send) {
   console.log('\n== 截图（临时目录，不污染仓库）==');
   await runScenario(send, 'collapsed', 200, 68, 2);
   const shotCollapsed = await capture(send, 'island-collapsed.png');
-  await runScenario(send, 'four', 520, 148, 2);
+  await runScenario(send, 'four', 600, 196, 2);
   const shotExpanded = await capture(send, 'island-expanded.png');
-  await runScenario(send, 'full', 520, 148, 2);
+  await runScenario(send, 'full', 600, 196, 2);
   const shotFull = await capture(send, 'island-full.png');
   for (const [label, file] of [['收起态', shotCollapsed], ['展开态', shotExpanded], ['满额 24 个', shotFull]]) {
     const size = fs.existsSync(file) ? fs.statSync(file).size : 0;

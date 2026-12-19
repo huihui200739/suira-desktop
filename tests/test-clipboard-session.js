@@ -57,6 +57,27 @@ async function testBatchPaste() {
   assert.match((await request()).error, /占用/);
   assert.equal(pastes, 1);
   assert.equal(win.__pastingHistory, false);
+  const bytes = Buffer.from('verified fixture');
+  const item = {kind:'image',filePath:file('a')};
+  const single = () => sandbox.tryReturnToTarget(item, 'return-and-paste', {clipboardBar:win, target:a, revision:3});
+  Object.assign(sandbox, {
+    hashBuffer() {},
+    readStoredPng: async () => bytes,
+    loadClipboardNativeImage: async () => { throw Error('should not decode indexed PNG'); },
+    writeClipboardImage: async (image, options) => {
+      if (!options.beforeWrite()) throw Error('stale');
+      assert.equal(image, null);
+      assert.equal(options.png, bytes);
+    }
+  });
+  current = A;
+  assert.equal((await single()).pasted, true);
+  current = B;
+  assert.equal((await single()).canPaste, false);
+  sandbox.readStoredPng = async () => { sandbox.clipboardShowRevision++; return bytes; };
+  assert.equal((await single()).copyFailed, true);
+  assert.equal(pastes, 2);
+  console.log('PASS single image reuses PNG, checks target and rejects stale windows');
   console.log('PASS multi-image IPC handles double click, preserves order and keeps failed paste visible');
 }
 testBatchPaste().catch(error => { console.error(error); process.exitCode=1; });

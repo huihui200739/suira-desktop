@@ -258,9 +258,15 @@ html.tool-window #open-settings-btn { display:none; }
 html.settings-window .app-shell { grid-template-rows:minmax(0,1fr); background:var(--sw-bg); border:1px solid var(--sw-edge); }
 html.settings-window .titlebar { display:none; }
 html.settings-window .main-scroll { padding:0; overflow:hidden; scrollbar-gutter:auto; display:flex; flex-direction:column; }
+html.settings-window .page:not(#page-settings) { display:none !important; }
+html.settings-window:not(.settings-painted) #page-settings *,
+html.settings-window:not(.settings-painted) #page-settings *::before,
+html.settings-window:not(.settings-painted) #page-settings *::after {
+  animation:none !important; transition:none !important;
+}
 html.settings-window #page-settings { display:flex; flex-direction:column; height:100%; max-width:none; width:100%; margin:0; }
 html.settings-window #page-settings .sw-top { flex:0 0 auto; padding:12px 20px 11px; }
-html.settings-window #page-settings .settings-layout { display:block; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-gutter:auto; max-width:none; width:100%; padding:16px 14px 24px 20px; }
+html.settings-window #page-settings .settings-layout { display:block; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-gutter:stable; scroll-behavior:auto; max-width:none; width:100%; padding:16px 14px 24px 20px; }
 html.settings-window #page-settings .settings-grid { width:100%; max-width:100%; margin:0 auto; gap:14px; }
 html.settings-window #page-settings .setting-card { padding:14px 16px; border-radius:12px; }
 html.settings-window #page-settings .setting-title { padding-bottom:8px; margin-bottom:2px; }

@@ -86,13 +86,12 @@ async function run(){
     await until('document.querySelectorAll(".live-text-box.is-translated").length===5');
     assert.ok(await evaluate('!document.querySelector("#ocr-edit-toggle").checkVisibility()'));
     assert.ok(await evaluate('document.querySelector("#ocr-win-editor").value.split("\\n")[2].startsWith("Improved screenshots")'));
-    await evaluate('document.querySelector("#ocr-select-all").click();true');
-    assert.ok(await evaluate('document.activeElement.id==="ocr-win-editor" && document.activeElement.selectionEnd===document.activeElement.value.length'));
+    assert.ok(await evaluate('!document.querySelector("#ocr-select-all")'));
     await evaluate('document.querySelector("#ocr-copy-all").click();true');
     assert.ok(await evaluate('window.copied===document.querySelector("#ocr-win-editor").value'));
     for (const [w,h,dark] of [[980,640,false],[680,420,false],[820,520,true]]){
       await resize(w,h,dark);await inspect();await capture('translation-'+w);
-      assert.ok(await evaluate('document.querySelector("#ocr-select-all").getBoundingClientRect().top>=document.querySelector("#ocr-win-viewport").getBoundingClientRect().bottom'));
+      assert.ok(await evaluate('document.querySelector("#ocr-zoom-fit").getBoundingClientRect().top>=document.querySelector("#ocr-win-viewport").getBoundingClientRect().bottom'));
     }
     assert.ok(await evaluate('Array.from(document.querySelectorAll(".is-translated")).every(el=>!el.textContent.includes("…"))'));
     await evaluate('document.querySelector("[data-tab=bilingual]").click();true');
