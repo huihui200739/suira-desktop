@@ -125,11 +125,14 @@ async function run() {
       ]
     });
 
-    const translateMod = require(${JSON.stringify(path.join(root, 'lib/translate.js'))});
+    const packs = require(${JSON.stringify(path.join(root, 'lib/offline-packs.js'))});
+    const origPacks = packs.createModelPacks;
+    packs.createModelPacks = root => ({ ...origPacks(root), ready: () => true });
+    const tasks = require(${JSON.stringify(path.join(root, 'lib/offline-tasks.js'))});
+    const origTasks = tasks.createLocalTasks;
+    tasks.createLocalTasks = opts => ({ ...origTasks(opts), translate: text => fakeTranslate(text) });
     let tCalls = 0;
-    translateMod.isConfigured = () => true;
-    translateMod.readConfig = () => ({ provider: 'openai', apiKey: 'mock', baseUrl: 'http://127.0.0.1', model: 'mock' });
-    translateMod.translateText = async ({ text }) => {
+    const fakeTranslate = async text => {
       const mode = fs.existsSync(${JSON.stringify(translateModePath)}) ? fs.readFileSync(${JSON.stringify(translateModePath)}, 'utf8').trim() : 'ok';
       if (mode === 'fail') throw new Error('simulated translate failure');
       if (mode === 'slow') await new Promise(r => setTimeout(r, 320));

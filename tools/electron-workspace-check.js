@@ -209,9 +209,8 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   main = await until(()=>connect(port,t=>t.url.includes('tool=settings')));
   sockets.push(main.ws);
   await until(()=>main.evaluate('document.querySelector("[data-setting-tab=ai]")?.checkVisibility()'));
-  await main.evaluate(`document.querySelector('[data-setting-tab="ai"]').click();true`);await main.evaluate(`document.getElementById('setting-translate-provider').value='openai';document.getElementById('setting-translate-provider').dispatchEvent(new Event('change'));true`);await wait(150);await shot('33-workspace-settings.png');
+  await main.evaluate(`document.querySelector('[data-setting-tab="ai"]').click();true`);await wait(150);await shot('33-workspace-settings.png');
   const settingTabs = ['general','ai','shortcuts','data'];
-  await main.evaluate('window.suira.settings.update({translateProvider:"openai",voiceProvider:"openai"})');
   for (const [width, height, scale] of [[1440,900,1],[1024,760,1.25],[800,600,1.5]]) {
     await main.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:scale,mobile:false});
     for (const tab of settingTabs) {
@@ -238,7 +237,7 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   }
   await main.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});
   await main.evaluate('document.querySelector("[data-setting-tab=ai]").click();true');
-  assert.equal(await main.evaluate('document.getElementById("setting-translate-provider").closest(".setting-card").checkVisibility()'),true);
+  assert.equal(await main.evaluate('document.getElementById("offline-packs").closest(".setting-card").checkVisibility()'),true);
   assert.equal(await main.evaluate('document.getElementById("setting-voice-open").checkVisibility()'),true);
   console.log('PASS all four settings categories at three window sizes and device scales, with separate voice actions');
   await main.evaluate(`document.querySelector('[data-setting-tab="shortcuts"]').click();true`);await until(()=>main.evaluate(`document.getElementById('setting-key-longCapture').value.includes('G')`));

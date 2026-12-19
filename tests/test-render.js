@@ -271,7 +271,7 @@ window.addEventListener('load', function () {
       var aiTab = document.querySelector('[data-setting-tab="ai"]');
       if (aiTab) aiTab.click();
       setTimeout(function () {
-        var voiceCard = document.querySelector('#setting-voice-provider') && document.querySelector('#setting-voice-provider').closest('.setting-card');
+        var voiceCard = document.querySelector('#setting-voice-language') && document.querySelector('#setting-voice-language').closest('.setting-card');
         var helpDetails = voiceCard && voiceCard.querySelector('.setting-help-inline');
         var helpSummary = helpDetails && helpDetails.querySelector('summary');
         var titleRow = voiceCard && voiceCard.querySelector('.setting-title-row');
@@ -285,7 +285,7 @@ window.addEventListener('load', function () {
         out.helpOpened = Boolean(helpDetails && helpDetails.open);
         out.helpNoPush = beforeH > 10 && Math.abs(afterH - beforeH) < 2;
         out.helpText = helpP ? helpP.textContent : '';
-        var voiceProviderSel = document.getElementById('setting-voice-provider');
+        var voiceProviderSel = document.getElementById('setting-voice-language');
         if (voiceProviderSel) voiceProviderSel.focus();
         var activeEl = document.activeElement;
         out.helpMovedFocusToCardControl = Boolean(
@@ -776,7 +776,7 @@ try {
   });
 
   const newUi = probe(await runChrome('__fx_main.html', [], '?tool=settings&page=newui'), 'L');
-  t('设置：? 帮助浮层可见且不撑开标题行、Esc 关闭后恢复焦点且完整说明上传/费用/指令发送', () => {
+  t('设置：? 帮助浮层可见且不撑开标题行、Esc 关闭后恢复焦点且完整说明离线处理、时长与指令范围', () => {
     assert.strictEqual(newUi.helpTitleVisible, true);
     assert.strictEqual(newUi.helpPopoverVisible, true);
     assert.strictEqual(newUi.helpOpened, true);
@@ -784,9 +784,9 @@ try {
     assert.strictEqual(newUi.helpMovedFocusToCardControl, true);
     assert.strictEqual(newUi.helpClosedEsc, true);
     assert.strictEqual(newUi.helpFocusRestored, true);
-    assert.match(newUi.helpText, /发送到已配置的语音识别服务/);
-    assert.match(newUi.helpText, /费用/);
-    assert.match(newUi.helpText, /一并发送指令文本/);
+    assert.match(newUi.helpText, /本机内存/);
+    assert.match(newUi.helpText, /120 秒/);
+    assert.match(newUi.helpText, /只交给本机模型/);
   });
   t('工具页：短语与布局控件位于可见工具分类下，试跑按步骤策略传参并逐行标注状态', () => {
     assert.strictEqual(newUi.toolsControlsVisible, true);

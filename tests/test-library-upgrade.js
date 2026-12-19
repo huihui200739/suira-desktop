@@ -57,12 +57,15 @@ async function verify() {
     fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});
   }
   const jobs = require('../lib/job-process');
+  const local = require('../lib/offline-tasks').createLocalTasks({
+    root: dir, models: {verify: async () => false, label: id => id}, runJob: jobs.runJob
+  });
   const pcm=Buffer.alloc(64,3);
-  const invalid=await jobs.transcribeVoice({pcm,format:'openai',model:''});
+  const invalid=await local.transcribe({pcm});
   assert.equal(invalid.ok,false);
   assert.ok(pcm.every(byte=>byte===0));
   const controller=new AbortController();
-  const pending=jobs.transcribeVoice({pcm:Buffer.alloc(64),signal:controller.signal});
+  const pending=local.transcribe({pcm:Buffer.alloc(64),signal:controller.signal});
   controller.abort();
   assert.equal((await pending).cancelled,true);
   const { encodeGifAsync } = require('../lib/recorder-export');

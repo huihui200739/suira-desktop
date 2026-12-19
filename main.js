@@ -91,11 +91,10 @@ const { makeId } = require('./lib/store');
 const { createAgentRadarService } = require('./lib/agent-radar');
 const { registerAgentRadarIpc } = require('./lib/agent-radar-ipc');
 const { createManagedImages, migrateManagedImages, resolveStorageDirectory, verifyWritableDirectory } = require('./lib/managed-images');
-const { serviceEndpoint } = require('./lib/service-endpoint');
 const { OcrService, validatePngBuffer } = require('./lib/ocr');
-const translateLib = require('./lib/translate');
-const { validateEndpoint: validateVoiceEndpoint } = require('./lib/voice-input');
-const { createVoiceWindow, voiceSettingsSummary, VOICE_KEY_AAD } = require('./lib/voice-window');
+const { languages, createLocalTasks } = require('./lib/offline-tasks');
+const { createModelPacks } = require('./lib/offline-packs');
+const { createVoiceWindow } = require('./lib/voice-window');
 const { createActionRegistry, mergeLines, cleanText } = require('./lib/actions');
 const { RECIPES, getRecipe, listRecipes, runRecipe } = require('./lib/recipes');
 const { searchCandidates, searchAppCandidates, COMMANDS } = require('./lib/search');
@@ -121,7 +120,7 @@ const nativeCaptureV2 = require('./lib/native-capture-v2');
 const { ForegroundProbe } = require('./lib/foreground-probe');
 const { DEFAULT_BINDINGS, DEFAULT_MOMENTARY_BINDINGS, ShortcutManager, normalizeAccelerator, validateMomentaryAccelerator, momentaryConflict } = require('./lib/shortcuts');
 const { DEDICATED_LABELS, diagnoseShortcutConflicts } = require('./lib/shortcut-conflicts');
-const { KeyVault, decryptItem, encryptText, decryptText } = require('./lib/crypto-store');
+const { KeyVault, decryptItem } = require('./lib/crypto-store');
 const { unionBounds, maxScaleFactor, tileLayout, sanitizeWindowBounds, QUICK_PANEL_SIZE, quickPanelBounds,
   clampQuickPosition, clipboardShelfBounds, computeClipboardPreviewBounds, roundedWindowShape } = require('./lib/display-geometry');
 const { InputInjector } = require('./lib/input-injector');
@@ -407,23 +406,11 @@ const RETURN_FOCUS_DELAY = 120;
  */
 /* ---------- 翻译引擎（图片取词翻译） ---------- */
 
-const TRANSLATE_KEY_AAD = 'settings:translateApiKey';
-
-/** 密钥明文只在主进程内存里存在，落盘一律走数据密钥加密。 */
-function encryptSecret(plaintext, aad = TRANSLATE_KEY_AAD) {
-  if (!keyVault || !keyVault.isReady()) return null;
-  try { return encryptText(keyVault.key, String(plaintext), aad); } catch { return null; }
-}
-
-function decryptSecret(envelope, aad = TRANSLATE_KEY_AAD) {
-  if (!envelope || !keyVault || !keyVault.isReady()) return '';
-  try { return decryptText(keyVault.key, envelope, aad); } catch { return ''; }
-}
-
-/** 渲染层能看到的设置：密钥换成布尔标记，密文不出主进程。 */
+// Keep old encrypted settings untouched on disk, never pass them into a job.
 function publicSettings() {
   const settings = store ? store.getSettings() : {};
   const { translateApiKeyEnc, voiceApiKeyEnc, launchAtLoginTx, license, proTrials, ...rest } = settings;
+  for (const name of ['translateBaseUrl', 'translateModel', 'translateRegion', 'voiceBaseUrl', 'voiceModel']) delete rest[name];
   const baseAutoLaunch = getAutoLaunch().status({ silent: settings.launchAtLoginSilent !== false });
   const syncError = autoLaunchCoordinator.getLastSyncError();
   const autoLaunchStatus = syncError && (settings.launchAtLogin === true || Boolean(launchAtLoginTx))
@@ -431,50 +418,23 @@ function publicSettings() {
     : baseAutoLaunch;
   return {
     ...rest,
-    translateApiKeySet: Boolean(translateApiKeyEnc),
-    ...voiceSettingsSummary(settings),
+    translateProvider: 'local', voiceProvider: 'local',
     autoLaunchStatus
   };
 }
 
-/** 当前生效的翻译配置（含解密后的密钥）。 */
-function translateConfig(overrides = {}) {
-  const settings = store ? store.getSettings() : {};
-  const config = translateLib.readConfig(settings, decryptSecret(settings.translateApiKeyEnc));
-  return { ...config, ...overrides };
+function runTranslation(text, options = {}) {
+  const { translateSource = 'auto', translateTarget = 'zh' } = store?.getSettings() || {};
+  return localTasks.translate(text, { source: translateSource, target: translateTarget, ...options });
 }
 
-/** 翻译一次：给面板、动作层、设置页的「测试」共用同一条路径。 */
-async function runTranslation(text, overrides = {}) {
-  const config=translateConfig(overrides);
-  const requestedModel=config.model;
-  if(config.provider==='openai'&&/\s/.test(config.model)){
-    const result=await translateLib.listModels(config,electron.net.fetch,{signal:overrides?.signal});
-    if(result.cancelled)return result;
-    if(result.ok)config.model=translateLib.matchModel(config.model,result.models);
-  }
-  const result=await translateLib.translateText({ config, text, fetchImpl:electron.net.fetch, signal: overrides?.signal });
-  if(result.ok&&config.model!==requestedModel&&translateConfig().model===requestedModel){await store.updateSettings({translateModel:config.model});broadcast('settings:changed',publicSettings());}
-  return result;
-}
-
-/** 当前翻译能力概述：设置页与面板据此显示「未配置」而不是假装可用。 */
 function translateStatus() {
-  const settings = store ? store.getSettings() : {};
-  const hasKey = Boolean(settings.translateApiKeyEnc);
-  const config = translateConfig();
+  const { translateSource: source = 'auto', translateTarget: target = 'zh' } = store?.getSettings() || {};
   return {
-    ok: true,
-    provider: config.provider,
-    providerLabel: translateLib.providerLabel(config.provider),
-    configured: translateLib.isConfigured(settings, hasKey),
-    hasKey,
-    source: config.source,
-    target: config.target,
-    sourceLabel: translateLib.langLabel(config.source),
-    targetLabel: translateLib.langLabel(config.target),
-    // 面板的目标语言下拉直接用这份目录，渲染层不重复维护语言表
-    targets: translateLib.TARGET_LANGS.map((code) => ({ code, label: translateLib.langLabel(code) }))
+    ok: true, provider: 'local', providerLabel: '本机离线',
+    configured: modelPacks.ready('ai') || modelPacks.ready('en') || modelPacks.ready('zh'),
+    source, target, sourceLabel: languages[source] || '自动识别', targetLabel: languages[target],
+    targets: Object.entries(languages).map(([code, label]) => ({ code, label }))
   };
 }
 
@@ -650,6 +610,10 @@ async function migrateShortcutDefaults() {
 }
 
 app.setName(APP_NAME);
+const modelRoot = path.join(app.getPath('userData'), 'offline-models');
+const modelPacks = createModelPacks(modelRoot);
+const localTasks = createLocalTasks({ root: modelRoot, models: modelPacks, runJob: require('./lib/job-process').runJob });
+app.once('before-quit', modelPacks.stop);
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 /* ---------- 后台常驻内存：Chromium 启动参数 ----------
@@ -659,7 +623,7 @@ if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
  *   crashpad-handler 子进程（debug.log 里一串 registration_protocol_win
  *   失败就是它），关掉省一个进程；应用级错误仍走 dialog/日志。
  * - disable-background-networking / component-update / domain-reliability：
- *   随序的所有网络请求都是用户显式触发的（翻译），不需要后台预取、组件热更
+ *   模型包由用户主动下载，不需要后台预取、组件热更
  *   与域可靠性上报，关掉能少一批后台定时器。
  * - no-pings：不做超链接 ping 上报。
  */
@@ -4244,7 +4208,7 @@ const noteDomain = createNoteWindows({
 const voice = createVoiceWindow({
   windowIpc, BrowserWindow, screen, session,
   getSettings: () => store?.getSettings(),
-  decryptSecret,
+  voiceReady: () => modelPacks.ready('voice'),
   getMainWindow: () => mainWindow,
   requireTrial: (sender, options) => proTrialBlock('voice', sender, options),
   getPanelWindow: () => quickWindow,
@@ -4263,10 +4227,10 @@ const voice = createVoiceWindow({
     if (opts?.signal?.aborted) return '';
     return String(sel?.text || '').trim();
   },
-  runVoiceAi: (mode, text, opts = {}) => require('./lib/ai-actions').runAi({ mode, text, config: translateConfig(), fetchImpl: electron.net.fetch, signal: opts.signal }),
+  runVoiceAi: localTasks.ai,
   runVoiceTranslate: (text, target, opts = {}) => runTranslation(text, { ...(target ? { target } : {}), ...(opts.signal ? { signal: opts.signal } : {}) }),
   pasteTo: (target, options) => foregroundProbe.pasteTo(target, options),
-  transcribe: require('./lib/job-process').transcribeVoice
+  transcribe: localTasks.transcribe
 });
 const openVoiceInput = voice.open;
 
@@ -4402,13 +4366,23 @@ function registerIpc() {
   pins.registerIpc();
   desktopToast.registerIpc();
   noteDomain.registerIpc();
-  registerTranslationIpc({
-    handle: windowIpc.handle,
-    translateConfig,
-    translateStatus,
-    runTranslation,
-    fetchImpl: (...args) => electron.net.fetch(...args)
+  registerTranslationIpc({ handle: windowIpc.handle, translateStatus, runTranslation });
+  windowIpc.handle('models:status', () => modelPacks.status());
+  windowIpc.handle('models:install', async (_event, id) => {
+    const result = await modelPacks.install(id);
+    broadcast('translate:status', translateStatus());
+    return result;
   });
+  windowIpc.handle('models:import', async () => {
+    const selected = await dialog.showOpenDialog({
+      title: '选择解压后的 offline-models 目录', properties: ['openDirectory']
+    });
+    if (selected.canceled || !selected.filePaths[0]) return { cancelled: true };
+    const result = await modelPacks.importFolder(selected.filePaths[0]);
+    broadcast('translate:status', translateStatus());
+    return result;
+  });
+  windowIpc.handle('models:cancel', (_event, id) => modelPacks.cancel(id));
   const removalUndo = createRemovalUndo({
     store,
     onChange: () => broadcast('content:changed'),
@@ -5508,7 +5482,6 @@ function registerIpc() {
     if (lanTransfer) lanTransfer.removeSharedItem(String(id || ''));
     return broadcastLanStatus();
   });
-  windowIpc.handle('translate:detect-local', () => require('./lib/local-llm-detect').detectLocalLlm({ fetchImpl: (...args) => electron.net.fetch(...args) }));
   const snippetExpander = new SnippetExpanderService({
     getSnippets: () => store?.data?.snippets || [],
     isEnabled: () => Boolean(store?.getSettings()?.snippetExpanderEnabled),
@@ -6387,14 +6360,8 @@ function registerIpc() {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
     delete incoming.recordingDirectory;
     if (Object.hasOwn(incoming, 'license') || Object.hasOwn(incoming, 'proTrials')) return { ok: false, error: '请通过许可证窗口修改授权' };
-    if (typeof incoming.translateBaseUrl === 'string' && incoming.translateBaseUrl.trim()) {
-      try { incoming.translateBaseUrl = serviceEndpoint(incoming.translateBaseUrl).href; }
-      catch (error) { return { ok: false, error: error.message }; }
-    }
-    if (typeof incoming.voiceBaseUrl === 'string' && incoming.voiceBaseUrl.trim()) {
-      const checked = validateVoiceEndpoint(incoming.voiceBaseUrl);
-      if (!checked.ok) return { ok: false, error: checked.error };
-      incoming.voiceBaseUrl = checked.url;
+    if (Object.keys(incoming).some(key => /^(translate|voice)(Provider|ApiKey|ApiKeyEnc|BaseUrl|Model|Region)$/.test(key))) {
+      return { ok: false, error: '此版本仅使用本地模型' };
     }
     if ([...Object.values(SHORTCUT_SETTING_KEYS), 'shortcutMomentary'].some(key => Object.hasOwn(incoming, key))) {
       return { ok: false, error: '请通过快捷键设置修改组合键，以便同步面板键位' };
@@ -6410,37 +6377,6 @@ function registerIpc() {
         broadcast('settings:changed', settings);
         return { ok: true, settings };
       });
-    }
-    // 翻译密钥：界面传明文，主进程加密后落盘；空串表示"不改动"，null 才是清除
-    let keyTouched = false;
-    let voiceKeyTouched = false;
-    if (Object.prototype.hasOwnProperty.call(incoming, 'translateApiKey')) {
-      const raw = incoming.translateApiKey;
-      delete incoming.translateApiKey;
-      if (raw === null) {
-        incoming.translateApiKeyEnc = null;
-        keyTouched = true;
-      } else if (typeof raw === 'string' && raw.trim()) {
-        const envelope = encryptSecret(raw.trim());
-        if (!envelope) {
-          return { ok: false, error: '内容加密不可用，无法安全保存密钥（可在设置里关闭加密后重试）' };
-        }
-        incoming.translateApiKeyEnc = envelope;
-        keyTouched = true;
-      }
-    }
-    if (Object.prototype.hasOwnProperty.call(incoming, 'voiceApiKey')) {
-      const raw = incoming.voiceApiKey;
-      delete incoming.voiceApiKey;
-      if (raw === null) {
-        incoming.voiceApiKeyEnc = null;
-        voiceKeyTouched = true;
-      } else if (typeof raw === 'string' && raw.trim()) {
-        const envelope = encryptSecret(raw.trim(), VOICE_KEY_AAD);
-        if (!envelope) return { ok: false, error: '内容加密不可用，无法安全保存 ASR 密钥' };
-        incoming.voiceApiKeyEnc = envelope;
-        voiceKeyTouched = true;
-      }
     }
     delete incoming.launchAtLoginTx;
     const imageDirTouched = Object.hasOwn(incoming, 'imageStorageDir');
@@ -6489,10 +6425,7 @@ function registerIpc() {
     }
     const safe = publicSettings();
     broadcast('settings:changed', safe);
-    if (keyTouched) broadcast('translate:status', translateStatus());
-    if (keyTouched || voiceKeyTouched || incoming.voiceProvider !== undefined || incoming.voiceBaseUrl !== undefined
-      || incoming.voiceModel !== undefined || incoming.translateBaseUrl !== undefined || incoming.translateProvider !== undefined) {
-    }
+    if (incoming.translateTarget || incoming.translateSource) broadcast('translate:status', translateStatus());
     return { ok: true, settings: safe, ...(imageMigration ? { migration: imageMigration } : {}) };
   });
 
@@ -6812,7 +6745,7 @@ async function initialize() {
     ocr,
     // 翻译用当前设置里的引擎；未配置时返回可读原因，不产出假译文
     translate: (text) => runTranslation(text),
-    ai:(mode,text)=>require('./lib/ai-actions').runAi({mode,text,config:translateConfig(),fetchImpl:electron.net.fetch}),
+    ai: localTasks.ai,
     clipboard: {
       writeText: writeClipboardText,
       writeImage: writeClipboardImage

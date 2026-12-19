@@ -1,0 +1,122 @@
+{
+  "voice": {
+    "model": "Xenova/whisper-base",
+    "revision": "64da57285918e20ea79ea5c88eed7197933abaa8",
+    "files": {
+      "config.json": {
+        "size": 2248,
+        "sha256": "d1d347fdb422e6347c2f843a90d375aa67ea3f4b3e20d2c3075f9a9f6243685b"
+      },
+      "generation_config.json": {
+        "size": 3776,
+        "sha256": "3bba359e33fdd6dc1c10f71846a477d339b0242f462f70ea1dd73274caa38d05"
+      },
+      "onnx/decoder_model_merged_quantized.onnx": {
+        "size": 53707539,
+        "sha256": "a6beb6baabb66f00b6a686d828c95ffca6146d51900cbad0266cad38f64cf861"
+      },
+      "onnx/encoder_model_quantized.onnx": {
+        "size": 23200850,
+        "sha256": "3e345e977b55620a37c0c2b2af0644e019afdfad562dcf71eb929bb7274285f9"
+      },
+      "preprocessor_config.json": {
+        "size": 339,
+        "sha256": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d"
+      },
+      "tokenizer.json": {
+        "size": 2480466,
+        "sha256": "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+      },
+      "tokenizer_config.json": {
+        "size": 282683,
+        "sha256": "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce"
+      }
+    }
+  },
+  "zh": {
+    "model": "Xenova/opus-mt-zh-en",
+    "revision": "39d480d52a9ea3065a1f117adfe4dbc55de10e6f",
+    "files": {
+      "config.json": {
+        "size": 1389,
+        "sha256": "293d318fce41dbf04114eac45037bb88a32d7c4ee21011a75e24a8b98ca45ad1"
+      },
+      "generation_config.json": {
+        "size": 293,
+        "sha256": "8dc29fef0fe82109f94ef3c2e6ea6bded3215d357b226c34cf7b4630726766c9"
+      },
+      "onnx/decoder_model_merged_quantized.onnx": {
+        "size": 60212804,
+        "sha256": "c6b7f04ff1ba0fbd1bf6852599b4c0cad6fe512d57cd887f44ef36cf705424cb"
+      },
+      "onnx/encoder_model_quantized.onnx": {
+        "size": 52899742,
+        "sha256": "84d5e171b626bc8b6b220d022ac58696e9528c25deeacca62b5cbf4364547a99"
+      },
+      "tokenizer.json": {
+        "size": 6381339,
+        "sha256": "b306d0301cf280bfd647d7067b5ade2a97b987e6d678df110703c002433643ff"
+      },
+      "tokenizer_config.json": {
+        "size": 282,
+        "sha256": "08849acc0a539c4749d8665e9d6217735503a97871ccebeea8a762d5fba1acf7"
+      }
+    }
+  },
+  "en": {
+    "model": "Xenova/opus-mt-en-zh",
+    "revision": "046f55aec303cdee3e0318604406d4df20f1e8ea",
+    "files": {
+      "config.json": {
+        "size": 1503,
+        "sha256": "4727d1229a04f95bf6f39abf949d8080615433d99d6ebd85f81c09edd247d5fa"
+      },
+      "generation_config.json": {
+        "size": 293,
+        "sha256": "b743baabb7da4c1a2f19fe558bd6b4c0c7c3b0762fcb5ca7a48fe5a2c2219803"
+      },
+      "onnx/decoder_model_merged_quantized.onnx": {
+        "size": 60212804,
+        "sha256": "023be4f841f4c47cd65fffcbaa81c0d99d7f7e0138f7ba0e03fa220a4e688aff"
+      },
+      "onnx/encoder_model_quantized.onnx": {
+        "size": 52899742,
+        "sha256": "d3b7912bf6a9bd27e4c074c2df91d4ff3d5b4bc5f7f6c8d7cc9c805c98fbafee"
+      },
+      "tokenizer.json": {
+        "size": 6380952,
+        "sha256": "d0c7da27056e8f42adce9e76d8e792e5daa64e15f5acd2e7aabf0121877dd4c1"
+      },
+      "tokenizer_config.json": {
+        "size": 282,
+        "sha256": "a914596e6bff113a8428d4793b586da87cd0b95697a0e72aba90cc1d95858481"
+      }
+    }
+  },
+  "ai": {
+    "model": "onnx-community/Qwen3-0.6B-ONNX",
+    "revision": "79346d370dfae34801d26993fda9ae2372900fd0",
+    "files": {
+      "config.json": {
+        "size": 912,
+        "sha256": "8a04114ba59cc42b47d804d35d1d5c61d746ae4634f41f796768c6e302d39b9e"
+      },
+      "generation_config.json": {
+        "size": 219,
+        "sha256": "9e9e031ae8bca36eefcdcdd0b35d83c61baa01e31d68d5f5a961c9ca1a4b95bf"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 617687575,
+        "sha256": "ccf8734e59fdf7475b2dc0c117005e267a3a08342c1d951e0a79f0bce57bf62a"
+      },
+      "tokenizer.json": {
+        "size": 9117040,
+        "sha256": "e7a95fce95bf5b0946d0ddb3f9d7caa030b7e850bbe92b0edb26bcf563e9f3d5"
+      },
+      "tokenizer_config.json": {
+        "size": 10369,
+        "sha256": "7c5194eecfd95a4dcbd6b4b502af785d2541fd65a388d1cae7ad43693c67b802"
+      }
+    }
+  }
+}

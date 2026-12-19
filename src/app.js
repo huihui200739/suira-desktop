@@ -1993,121 +1993,72 @@ function bindSettings() {
   bindShortcutEditors();
 }
 
-/* ---------- 翻译设置 ---------- */
+/* ---------- 本机模型 ---------- */
 
-/** 只显示当前引擎需要的字段：未配置时不展示无效密钥/测试区，OpenAI 兼容要地址与模型，微软要区域。 */
-function syncTranslateRows(provider) {
-  const active = provider && provider !== 'none';
-  $$('[data-translate-row]').forEach((row) => {
-    row.hidden = row.dataset.translateRow !== provider;
-  });
-  $$('[data-translate-configured]').forEach((node) => {
-    node.hidden = !active;
-  });
-  const keyRow = $('#setting-translate-key');
-  if (keyRow) keyRow.disabled = !active;
+let packPoll;
+async function refreshModelPacks() {
+  const api = window.suira.models;
+  if (!api) return;
+  clearTimeout(packPoll);
+  const notice = $('#model-notice');
+  try {
+    const packs = await api.status();
+    let downloading = false;
+    for (const pack of packs) {
+      const row = document.querySelector('#offline-packs [data-pack="' + pack.id + '"]');
+      if (!row) continue;
+      let button = row.querySelector('button');
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'quiet-btn';
+        row.append(button);
+        button.onclick = async () => {
+          notice.textContent = '';
+          button.disabled = true;
+          try {
+            if (button.dataset.busy === 'true') await api.cancel(pack.id);
+            else {
+              const pending = api.install(pack.id);
+              void refreshModelPacks();
+              const result = await pending;
+              notice.textContent = result.ok ? pack.label + '已校验，可离线使用' : result.error;
+            }
+          } catch { notice.textContent = '模型管理暂不可用，请重试'; }
+          finally { void refreshModelPacks(); }
+        };
+      }
+      downloading ||= pack.downloading;
+      button.disabled = false;
+      button.dataset.busy = String(pack.downloading);
+      button.textContent = pack.downloading ? '暂停 ' + Math.floor(pack.received / pack.size * 100) + '%'
+        : pack.ready ? '已安装，校验' : '下载 ' + Math.ceil(pack.size / 1000000) + ' MB';
+      button.setAttribute('aria-label', pack.label + '，' + button.textContent);
+    }
+    if (downloading && !document.hidden) packPoll = setTimeout(refreshModelPacks, 600);
+  } catch { notice.textContent = '读取本机模型状态失败'; }
 }
 
 function applyTranslateSettings(settings) {
-  const provider = settings.translateProvider || 'none';
-  $('#setting-translate-provider').value = provider;
-  const translateBaseInput = $('#setting-translate-base');
-  if (translateBaseInput && translateBaseInput.getAttribute('aria-invalid') !== 'true') {
-    translateBaseInput.value = settings.translateBaseUrl || '';
-  }
-  $('#setting-translate-model').value = settings.translateModel || '';
-  $('#setting-translate-region').value = settings.translateRegion || '';
   $('#setting-translate-target').value = settings.translateTarget || 'zh';
-  $('#setting-translate-key').value = '';
-  syncTranslateRows(provider);
-  const clearTranslate = $('#setting-translate-clear');
-  if (clearTranslate) {
-    const shouldHide = !settings.translateApiKeySet;
-    const wasFocused = shouldHide && document.activeElement === clearTranslate;
-    clearTranslate.hidden = shouldHide;
-    if (wasFocused) {
-      const keyInput = $('#setting-translate-key');
-      const fallback = keyInput && !keyInput.disabled && !keyInput.closest('[hidden]') ? keyInput : $('#setting-translate-provider');
-      fallback?.focus({ preventScroll: true });
-    }
-  }
-  const hint = $('#setting-translate-keyhint');
-  const status = $('#setting-translate-status');
-  if (settings.translateApiKeySet) {
-    hint.textContent = '已保存（加密存储）；留空表示不修改';
-    status.textContent = provider === 'none' ? '未配置引擎' : '密钥已保存';
-    status.className = 'setting-hint is-ok';
-  } else {
-    hint.textContent = '尚未保存；粘贴后离开输入框即保存';
-    status.textContent = provider === 'none' ? '选择引擎后即可使用翻译与 AI 动作' : '还缺密钥';
-    status.className = 'setting-hint';
-  }
-  $('#setting-voice-provider').value = settings.voiceProvider || 'deepseek';
-  const voiceBaseInput = $('#setting-voice-base');
-  if (voiceBaseInput && voiceBaseInput.getAttribute('aria-invalid') !== 'true') {
-    voiceBaseInput.value = settings.voiceBaseUrl || '';
-  }
-  $('#setting-voice-model').value = settings.voiceModel || '';
-  $('#setting-voice-key').value = '';
-  const voiceProvider = settings.voiceProvider || 'deepseek';
-  $$('[data-voice-row]').forEach(row => { row.hidden = row.dataset.voiceRow !== voiceProvider; });
-  const clearVoice = $('#setting-voice-clear');
-  if (clearVoice) {
-    const shouldHide = !settings.voiceApiKeySet;
-    const wasFocused = shouldHide && document.activeElement === clearVoice;
-    clearVoice.hidden = shouldHide;
-    if (wasFocused) $('#setting-voice-key')?.focus({ preventScroll: true });
-  }
-  if (settings.voiceApiKeySet) {
-    $('#setting-voice-keyhint').textContent = '已单独加密保存；留空表示不修改';
-    $('#setting-voice-status').textContent = 'ASR 密钥已保存';
-    $('#setting-voice-status').className = 'setting-hint is-ok';
-  } else if (settings.voiceCanReuseTranslateKey) {
-    $('#setting-voice-keyhint').textContent = '当前同源 OpenAI 兼容服务可复用已加密的翻译密钥';
-    $('#setting-voice-status').textContent = '可复用同源翻译密钥';
-    $('#setting-voice-status').className = 'setting-hint is-ok';
-  } else {
-    $('#setting-voice-keyhint').textContent = '单独加密保存；只有同源 OpenAI 兼容地址才能复用翻译密钥';
-    $('#setting-voice-status').textContent = '请配置 ASR 服务和密钥';
-    $('#setting-voice-status').className = 'setting-hint';
-  }
+  $('#setting-voice-language').value = settings.voiceLanguage || 'zh';
+  void refreshModelPacks();
 }
 
 function bindTranslateSettings() {
-  $('#setting-detect-local')?.addEventListener('click', async () => {
-    const btn = $('#setting-detect-local');
-    const status = $('#setting-translate-status');
-    btn.disabled = true;
-    delete status.dataset.errorField;
-    status.className = 'setting-hint';
-    status.textContent = '正在扫描本机 Ollama / LM Studio…';
+  $('#import-models').onclick = async event => {
+    const button = event.currentTarget;
+    const notice = $('#model-notice');
+    button.disabled = true;
+    notice.textContent = '正在选择并校验本地模型…';
     try {
-      const res = await window.suira.translate?.detectLocal?.();
-      if (!res?.ok || !res.recommended) throw new Error(res?.error || '未发现本地模型服务');
-      const svc = res.recommended;
-      const firstModel = svc.models[0] || '';
-      const dl = $('#translate-models');
-      if (dl) dl.replaceChildren(...svc.models.map(m => new Option(m, m)));
-      const saved = await window.suira.settings.update({
-        translateProvider: 'openai',
-        translateBaseUrl: svc.baseUrl,
-        translateModel: firstModel,
-        translateApiKey: 'ollama-local'
-      });
-      if (!saved?.ok) throw new Error(saved?.error || '保存本地模型配置失败');
-      $('#setting-translate-base')?.removeAttribute?.('aria-invalid');
-      const baseErr = $('#setting-translate-base-error');
-      if (baseErr) { baseErr.textContent = ''; baseErr.hidden = true; }
-      applyTranslateSettings(saved.settings || await window.suira.settings.get());
-      status.className = 'setting-hint is-ok';
-      status.textContent = `已接入 ${svc.label}（发现 ${svc.models.length} 个模型${firstModel ? '，已选 ' + firstModel : ''}）`;
-      showGlobalToast(`已一键接入 ${svc.label}`, 'success');
-    } catch (error) {
-      status.className = 'setting-hint is-error';
-      status.textContent = error.message;
-    } finally {
-      btn.disabled = false;
-    }
+      const result = await window.suira.models.importFolder();
+      notice.textContent = result.cancelled ? '' : result.ok ? '已校验：' + result.imported.join('、') : result.error;
+    } catch { notice.textContent = '模型导入失败，请重试'; }
+    finally { button.disabled = false; void refreshModelPacks(); }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void refreshModelPacks();
   });
   let lanRunning = false;
   const syncLanUi = (data) => {
@@ -2237,209 +2188,21 @@ function bindTranslateSettings() {
     window.SuiraSettingsTab?.('shortcuts');
     ($('#setting-global-shortcuts').checked ? $('#setting-key-voice').closest('label') : $('#setting-global-shortcuts').closest('label')).scrollIntoView({block:'nearest'});
   });
-  $('#setting-voice-provider').addEventListener('change', async event => {
-    await window.suira.settings.update({ voiceProvider: event.target.value });
-    applyTranslateSettings(await window.suira.settings.get());
-  });
-  const SERVICE_LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
-  const validateServiceUrl = (raw) => {
-    const value = String(raw || '').trim();
-    if (!value) return { ok: true, value: '' };
-    if (value.length > 2048 || !/^https?:\/\//i.test(value)) {
-      return { ok: false, error: '请填写完整的接口地址（需以 https:// 开头）' };
-    }
-    let parsed;
-    try { parsed = new URL(value); }
-    catch { return { ok: false, error: '接口地址无效，请检查地址格式' }; }
-    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && SERVICE_LOOPBACK.has(parsed.hostname))) {
-      return { ok: false, error: '远程接口必须使用 HTTPS，本机接口可使用 HTTP' };
-    }
-    if (parsed.username || parsed.password || /[?#]/.test(value)) {
-      return { ok: false, error: '接口地址不能包含账号、查询参数或锚点' };
-    }
-    return { ok: true, value: parsed.href };
-  };
-  const setFieldError = (input, errorEl, message) => {
-    if (!input) return;
-    if (message) {
-      input.setAttribute?.('aria-invalid', 'true');
-      if (errorEl) { errorEl.textContent = message; errorEl.hidden = false; }
-    } else {
-      input.removeAttribute?.('aria-invalid');
-      if (errorEl) { errorEl.textContent = ''; errorEl.hidden = true; }
-    }
-  };
-  const clearUrlStatusError = (statusEl, inputId) => {
-    if (!statusEl || !statusEl.classList.contains('is-error')) return;
-    if (!inputId || statusEl.dataset.errorField === inputId) {
-      delete statusEl.dataset.errorField;
-      statusEl.className = 'setting-hint';
-      statusEl.textContent = '—';
-    }
-  };
-  const bindServiceUrlField = ({ inputSel, errorSel, statusSel, settingKey, onSaved }) => {
-    const input = $(inputSel);
-    const errorEl = $(errorSel);
-    const statusEl = statusSel ? $(statusSel) : null;
-    if (!input) return;
-    input.addEventListener('input', () => {
-      setFieldError(input, errorEl, '');
-      clearUrlStatusError(statusEl, input.id);
+  for (const [id, key] of [['#setting-translate-target', 'translateTarget'], ['#setting-voice-language', 'voiceLanguage']]) {
+    $(id).addEventListener('change', async event => {
+      const result = await window.suira.settings.update({ [key]: event.target.value });
+      if (!result?.ok) showGlobalToast('设置保存失败', 'error');
     });
-    input.addEventListener('blur', () => {
-      const checked = validateServiceUrl(input.value);
-      if (!checked.ok) setFieldError(input, errorEl, checked.error);
-    });
-    input.addEventListener('change', async () => {
-      const checked = validateServiceUrl(input.value);
-      if (!checked.ok) {
-        setFieldError(input, errorEl, checked.error);
-        return;
-      }
-      try {
-        const result = await window.suira.settings.update({ [settingKey]: input.value.trim() });
-        if (!result?.ok) {
-          setFieldError(input, errorEl, result?.error || '保存接口地址失败');
-          return;
-        }
-        setFieldError(input, errorEl, '');
-        if (statusEl?.classList.contains('is-error') && statusEl.dataset.errorField === input.id) {
-          delete statusEl.dataset.errorField;
-          statusEl.className = 'setting-hint is-ok';
-          statusEl.textContent = '服务地址已保存';
-        }
-        if (onSaved) await onSaved(result.settings);
-      } catch (error) {
-        setFieldError(input, errorEl, error?.message || '保存接口地址失败');
-      }
-    });
-  };
-  bindServiceUrlField({
-    inputSel: '#setting-voice-base',
-    errorSel: '#setting-voice-base-error',
-    statusSel: '#setting-voice-status',
-    settingKey: 'voiceBaseUrl',
-    onSaved: async (savedSettings) => {
-      applyTranslateSettings(savedSettings || await window.suira.settings.get());
-    }
-  });
-  $('#setting-voice-model').addEventListener('change', async event => {
-    const result = await window.suira.settings.update({ voiceModel: event.target.value });
-    if (result?.ok) applyTranslateSettings(result.settings || await window.suira.settings.get());
-    else showGlobalToast(result?.error || '保存转写模型失败', 'error');
-  });
-  $('#setting-voice-key').addEventListener('change', async event => {
-    const value = String(event.target.value || '').trim();
-    if (!value) return;
-    const result = await window.suira.settings.update({ voiceApiKey: value });
-    if (!result?.ok) { showGlobalToast(result?.error || 'ASR 密钥保存失败', 'error'); return; }
-    applyTranslateSettings(result.settings);
-    showGlobalToast('ASR 密钥已加密保存', 'success');
-  });
-  $('#setting-voice-clear').addEventListener('click', async () => {
-    const result = await window.suira.settings.update({ voiceApiKey: null });
-    if (!result?.ok) { showGlobalToast(result?.error || '清除失败', 'error'); return; }
-    applyTranslateSettings(result.settings);
-    showGlobalToast('已清除单独保存的 ASR 密钥', 'success');
-  });
-  $('#setting-translate-models').addEventListener('click',async()=>{
-    const button=$('#setting-translate-models'),status=$('#setting-translate-status');
-    const provider=$('#setting-translate-provider').value;
-    const baseInput=$('#setting-translate-base'),baseErr=$('#setting-translate-base-error');
-    if(provider==='openai'){
-      const checkedUrl=validateServiceUrl(baseInput.value);
-      if(!checkedUrl.ok){
-        setFieldError(baseInput,baseErr,checkedUrl.error);
-        status.dataset.errorField=baseInput.id;
-        status.className='setting-hint is-error';status.textContent=checkedUrl.error;
-        baseInput.focus();return;
-      }
-      setFieldError(baseInput,baseErr,'');
-    }
-    delete status.dataset.errorField;
-    button.disabled=true;status.className='setting-hint';status.textContent='正在获取模型…';
-    try{const patch={translateProvider:provider};if(provider==='openai')patch.translateBaseUrl=baseInput.value.trim();if($('#setting-translate-key').value.trim())patch.translateApiKey=$('#setting-translate-key').value.trim();
-      const saved=await window.suira.settings.update(patch);
-      if(!saved?.ok){if(provider==='openai'){setFieldError(baseInput,baseErr,saved?.error||'保存失败');status.dataset.errorField=baseInput.id;}throw Error(saved?.error||'保存失败');}
-      $('#setting-translate-key').value='';
-      const result=await window.suira.translate.models();if(!result.ok)throw Error(result.error);
-      $('#translate-models').replaceChildren(...result.models.map(model=>{const option=document.createElement('option');option.value=model;return option;}));
-      const input=$('#setting-translate-model'),slug=input.value.trim().replace(/\s+/g,'-').toLowerCase(),match=result.models.find(model=>model.toLowerCase()===slug);
-      if(match&&input.value!==match){input.value=match;await window.suira.settings.update({translateModel:match});}
-      status.className='setting-hint is-ok';status.textContent=`已获取 ${result.models.length} 个模型，请从模型输入框的列表中选择`;input.focus();
-    }catch(error){status.className='setting-hint is-error';status.textContent=error.message;}finally{button.disabled=false;}
-  });
-  $('#setting-translate-provider').addEventListener('change', async (event) => {
-    const provider = event.target.value;
-    syncTranslateRows(provider);
-    if (provider !== 'openai') clearUrlStatusError($('#setting-translate-status'), 'setting-translate-base');
-    await window.suira.settings.update({ translateProvider: provider });
-    const settings = await window.suira.settings.get();
-    applyTranslateSettings(settings);
-  });
-  bindServiceUrlField({
-    inputSel: '#setting-translate-base',
-    errorSel: '#setting-translate-base-error',
-    statusSel: '#setting-translate-status',
-    settingKey: 'translateBaseUrl'
-  });
-  for (const [id, key] of [
-    ['#setting-translate-model', 'translateModel'],
-    ['#setting-translate-region', 'translateRegion']
-  ]) {
-    $(id).addEventListener('change', (event) => window.suira.settings.update({ [key]: event.target.value }));
   }
-  $('#setting-translate-target').addEventListener('change', async (event) => {
-    await window.suira.settings.update({ translateTarget: event.target.value });
-    showGlobalToast('目标语言已更新');
-  });
-  // 密钥：失焦即保存，空值表示不修改；要清除用下面的按钮
-  $('#setting-translate-key').addEventListener('change', async (event) => {
-    const value = String(event.target.value || '').trim();
-    if (!value) return;
-    const result = await window.suira.settings.update({ translateApiKey: value });
-    if (!result?.ok) { showGlobalToast(result?.error || '保存失败', 'error'); return; }
-    event.target.value = '';
-    applyTranslateSettings(result.settings);
-    showGlobalToast('密钥已加密保存', 'success');
-  });
-  $('#setting-translate-clear').addEventListener('click', async () => {
-    const result = await window.suira.settings.update({ translateApiKey: null });
-    if (!result?.ok) { showGlobalToast(result?.error || '清除失败', 'error'); return; }
-    applyTranslateSettings(result.settings);
-    showGlobalToast('已清除密钥', 'success');
-  });
-  $('#setting-translate-test').addEventListener('click', async () => {
+  $('#setting-translate-test').addEventListener('click', async event => {
     const status = $('#setting-translate-status');
-    const provider = $('#setting-translate-provider').value;
-    const baseInput = $('#setting-translate-base');
-    const baseErr = $('#setting-translate-base-error');
-    if (provider === 'openai') {
-      const checkedUrl = validateServiceUrl(baseInput.value);
-      if (!checkedUrl.ok) {
-        setFieldError(baseInput, baseErr, checkedUrl.error);
-        status.dataset.errorField = baseInput.id;
-        status.textContent = checkedUrl.error;
-        status.className = 'setting-hint is-error';
-        baseInput.focus();
-        return;
-      }
-      setFieldError(baseInput, baseErr, '');
-    }
-    delete status.dataset.errorField;
-    status.textContent = '正在测试…';
-    status.className = 'setting-hint';
-    const button=$('#setting-translate-test');button.disabled=true;
+    const button = event.currentTarget;
+    button.disabled = true;
+    status.textContent = '正在本机试译…';
     let result;
-    try {
-      const patch={translateProvider:provider,translateModel:$('#setting-translate-model').value,translateRegion:$('#setting-translate-region').value,translateTarget:$('#setting-translate-target').value};
-      if(provider==='openai')patch.translateBaseUrl=baseInput.value.trim();
-      if($('#setting-translate-key').value.trim())patch.translateApiKey=$('#setting-translate-key').value.trim();
-      const saved=await window.suira.settings.update(patch);
-      if(!saved?.ok){if(provider==='openai'){setFieldError(baseInput,baseErr,saved?.error||'保存失败');status.dataset.errorField=baseInput.id;}throw Error(saved?.error||'保存失败');}
-      $('#setting-translate-key').value='';
-      result=await window.suira.translate.test();
-    }catch(error){result={ok:false,error:error.message};}finally{button.disabled=false;}
+    try { result = await window.suira.translate.test(); }
+    catch (error) { result = { error: error.message }; }
+    finally { button.disabled = false; }
     if (!result?.ok) {
       status.textContent = result?.error || '测试失败';
       status.className = 'setting-hint is-error';

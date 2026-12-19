@@ -1,0 +1,124 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createModelPacks } = require('../lib/offline-packs');
+const { createLocalTasks, prompts, translationLines } = require('../lib/offline-tasks');
+const { runVoiceAction } = require('../lib/voice-action');
+
+test('packs resume, reject corrupt weights, verify on reuse and never fetch during inference', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-packs-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const body = Buffer.from('valid');
+  const spec = { size: body.length, sha256: createHash('sha256').update(body).digest('hex') };
+  const manifest = { ai: { model: 'test/model', revision: 'pinned', files: { 'model.onnx': spec } } };
+  const filename = path.join(root, 'test/model/model.onnx');
+  let requests = 0;
+  const packs = createModelPacks(root, { manifest, fetchImpl: async (url, options) => {
+    requests++;
+    assert.equal(url, 'https://huggingface.co/test/model/resolve/pinned/model.onnx');
+    if (requests === 1) return new Response('wrong');
+    assert.equal(options.headers.Range, 'bytes=2-');
+    return new Response('lid', { status: 206, headers: { 'Content-Range': 'bytes 2-4/5' } });
+  } });
+  assert.equal((await packs.install('../ai')).ok, false);
+  assert.equal((await packs.install('ai')).ok, false);
+  assert.equal(fs.existsSync(filename), false);
+  fs.writeFileSync(filename + '.part', 'va');
+  assert.ok((await packs.install('ai')).ok);
+  assert.ok(await packs.verify('ai'));
+  assert.ok((await packs.install('ai')).ok);
+  assert.equal(requests, 2);
+  fs.writeFileSync(filename, 'wrong');
+  fs.utimesSync(filename, 100, 101);
+  assert.equal(await packs.verify('ai'), false);
+  const tasks = createLocalTasks({ root, models: packs, runJob: () => assert.fail('cannot run unverified model') });
+  assert.equal((await tasks.ai('reply', 'hello')).ok, false);
+  assert.equal(requests, 2);
+});
+
+test('missing models never cause cloud fallback, audio cleared even on cancellation', async () => {
+  const models = createModelPacks(__dirname, { fetchImpl: () => assert.fail('unexpected download') });
+  const tasks = createLocalTasks({ root: __dirname, models, runJob: () => assert.fail('unexpected job') });
+  for (const mode of Object.keys(prompts)) assert.equal((await tasks.ai(mode, 'test')).ok, false);
+  assert.equal((await tasks.translate('hello')).ok, false);
+  const pcm = new Int16Array([10, -20]);
+  assert.ok((await tasks.transcribe({ pcm, signal: AbortSignal.abort() })).cancelled);
+  assert.deepEqual([...pcm], [0, 0]);
+});
+
+test('local jobs route by language and purpose, leave overlay markers intact, and serialize', async () => {
+  const jobs = [];
+  let running = 0, peak = 0;
+  const tasks = createLocalTasks({
+    root: 'fixture', models: { ready: () => true, verify: async () => true },
+    runJob: async (_, payload) => {
+      jobs.push(payload);
+      peak = Math.max(++running, peak);
+      await new Promise(resolve => setImmediate(resolve));
+      running--;
+      return { ok: true, text: 'result' };
+    }
+  });
+  await Promise.all([tasks.translate('Hello'), tasks.translate('文字', { target: 'en' }), tasks.translate('Hello', { target: 'ja' })]);
+  assert.equal(peak, 1);
+  assert.deepEqual(jobs.map(x => x.id), ['en', 'zh', 'ai']);
+  const command = await runVoiceAction({ transcript: '帮我总结这段文字。', contextText: 'test', runAi: tasks.ai });
+  assert.ok(command.handled && command.ok);
+  assert.equal(jobs.at(-1).mode, 'summarize');
+  for (const job of jobs) assert.ok(!('apiKey' in job || 'baseUrl' in job));
+  const results = await translationLines('⟪§1⟫ Hi\n\n⟪§2⟫ 42\n⟪§3⟫ bye', async text => text.toUpperCase());
+  assert.equal(results, '⟪§1⟫ HI\n\n⟪§2⟫ 42\n⟪§3⟫ BYE');
+});
+
+test('local import only copies pinned assets and never tries to repair over the network', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-import-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pack = path.join(dir, 'media/test/model');
+  const root = path.join(dir, 'data');
+  const manifest = { ai: { model: 'test/model', files: { 'weights': {
+    size: 5, sha256: createHash('sha256').update('valid').digest('hex')
+  } } } };
+  const models = createModelPacks(root, { manifest, fetchImpl: () => assert.fail('network') });
+  assert.equal((await models.importFolder(dir)).ok, false);
+  fs.mkdirSync(pack, { recursive: true });
+  fs.writeFileSync(path.join(pack, 'extra'), 'not part of package');
+  for (const content of ['wrong', 'valid']) {
+    fs.writeFileSync(path.join(pack, 'weights'), content);
+    const result = await models.importFolder(path.join(dir, 'media'));
+    assert.equal(result.ok, content === 'valid');
+    assert.equal(await models.verify('ai'), result.ok);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(root, 'test/model')), ['weights']);
+  assert.ok(await createModelPacks(root, { manifest }).verify('ai'));
+});
+
+test('pause a streaming transfer, restart the app and resume at the on-disk offset', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-resume-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const body = Buffer.alloc(131072, 42);
+  const manifest = { voice: { model: 'x/y', files: { weights: {
+    size: body.length, sha256: createHash('sha256').update(body).digest('hex')
+  } } } };
+  const file = path.join(root, 'x/y/weights');
+  const first = createModelPacks(root, { manifest, fetchImpl: async () => new Response(new ReadableStream({
+    start(c) { c.enqueue(body.subarray(0, 65536)); }
+  })) });
+  const pending = first.install('voice');
+  for (let i = 0; i < 200 && !fs.statSync(file + '.part', { throwIfNoEntry: false })?.size; i++) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  first.cancel('voice');
+  assert.ok((await pending).cancelled);
+  assert.equal(first.ready('voice'), false);
+  const next = createModelPacks(root, { manifest, fetchImpl: async (_, { headers }) => {
+    assert.equal(headers.Range, 'bytes=65536-');
+    return new Response(body.subarray(65536), { status: 206, headers: { 'content-range': 'bytes 65536-131071/131072' } });
+  } });
+  assert.ok((await next.install('voice')).ok);
+  assert.ok(await next.verify('voice'));
+  assert.equal(fs.existsSync(file + '.part'), false);
+});

@@ -255,7 +255,7 @@
         const status = await window.suira?.translate?.status?.();
         if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
         if (!status?.configured) {
-          setStatus('请先在设置中配置翻译服务', 'error');
+          setStatus('请先在设置中下载离线翻译包', 'error');
           return false;
         }
         if (useBoxes) {

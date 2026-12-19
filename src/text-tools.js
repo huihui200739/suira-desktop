@@ -66,7 +66,7 @@
           $('target-language').value = SuiraTranslateLanguage.defaultTarget($('tool-source').value, preferredTarget);
         }
         requestedTarget = '';
-        message(providerReady?'输入后自动翻译':'还没有设置翻译服务');
+        message(providerReady?'输入后自动翻译':'请先在设置中下载离线翻译包');
       }catch(error){if(generation!==modeRevision)return;message(error.message,true);}
     }else message('');
     counts();if(process&&generation===modeRevision){if(token===revision)await run();else schedule();}
@@ -84,7 +84,7 @@
   });
   $('tool-run').onclick=run;$('operation').onchange=()=>{invalidate();counts();run();};
   for(const id of ['source-language','target-language'])$(id).onchange=()=>{if(id==='target-language')targetChosen=true;invalidate();run();};
-  $('tool-source').oninput=()=>{if(mode==='convert')$('tool-result').value='';cleared=null;invalidate();if(!targetChosen&&mode==='translate')$('target-language').value=SuiraTranslateLanguage.defaultTarget($('tool-source').value,preferredTarget);message(mode==='translate'?(providerReady?'输入结束后自动翻译…':'还没有设置翻译服务'):'');counts();schedule();};
+  $('tool-source').oninput=()=>{if(mode==='convert')$('tool-result').value='';cleared=null;invalidate();if(!targetChosen&&mode==='translate')$('target-language').value=SuiraTranslateLanguage.defaultTarget($('tool-source').value,preferredTarget);message(mode==='translate'?(providerReady?'输入结束后自动翻译…':'请先在设置中下载离线翻译包'):'');counts();schedule();};
   $('tool-source').addEventListener('compositionstart',()=>{composing=true;invalidate();counts();});$('tool-source').addEventListener('compositionend',()=>{composing=false;$('tool-source').oninput();});
   $('tool-result').oninput=()=>{invalidate();cleared=null;currentResult=true;counts();};
   const sourceMenu=$('tool-image').closest('details');

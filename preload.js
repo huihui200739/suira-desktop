@@ -328,9 +328,13 @@ contextBridge.exposeInMainWorld('suira', {
     onChanged: (callback) => subscribe('shortcuts:changed', callback)
   },
   // 翻译（图片取词翻译）：密钥只在主进程解密，渲染层只看到「是否已配置」
+  models: {
+    status: () => ipcRenderer.invoke('models:status'),
+    importFolder: () => ipcRenderer.invoke('models:import'),
+    install: id => ipcRenderer.invoke('models:install', id),
+    cancel: id => ipcRenderer.invoke('models:cancel', id)
+  },
   translate: {
-    models: () => ipcRenderer.invoke('translate:models'),
-    detectLocal: () => ipcRenderer.invoke('translate:detect-local'),
     status: () => ipcRenderer.invoke('translate:status'),
     run: (payload) => ipcRenderer.invoke('translate:run', payload),
     test: () => ipcRenderer.invoke('translate:test'),

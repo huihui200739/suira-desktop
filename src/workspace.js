@@ -2598,7 +2598,7 @@
       card.dataset.category = normalizeSettingTab(card.dataset.category);
       return;
     }
-    card.dataset.category = card.querySelector('#setting-translate-provider,#setting-voice-provider,#setting-selection')
+    card.dataset.category = card.querySelector('#offline-packs,#setting-voice-language,#setting-selection')
       ? 'ai'
       : card.querySelector('#setting-key-longCapture')
         ? 'shortcuts'
@@ -2625,7 +2625,7 @@
       if (details) details.open = true;
       document.querySelector('#recipe-settings')?.scrollIntoView?.({ block: 'nearest' });
     } else if (rawValue === 'voice') {
-      document.querySelector('#setting-voice-provider')?.closest('.setting-card')?.scrollIntoView?.({ block: 'nearest' });
+      document.querySelector('#setting-voice-language')?.closest('.setting-card')?.scrollIntoView?.({ block: 'nearest' });
     }
   }
   window.SuiraSettingsTab = settingTab;

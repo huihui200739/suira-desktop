@@ -1837,7 +1837,7 @@ async function runOverlayInPlaceTranslate({ force = false, targetLang = '' } = {
       overlayLive.overlayVisible = false;
       overlayLive.busy = false;
       renderOverlayLive();
-      showAction('还没有配置翻译服务，点下方「去配置翻译」即可设置', 'error');
+      showAction('请先在设置中下载离线翻译包', 'error');
       return;
     }
     const activeBoxes = filterRedactedLiveBoxes(overlayLive.boxes);
@@ -2336,7 +2336,7 @@ async function startTranslate({ forceDialog = false } = {}) {
     const status = await window.suira.translate.status();
     if (token !== ocrRevision) return;
     if (!status.configured) {
-      $('#ocr-status').textContent = '还没有设置翻译服务';
+      $('#ocr-status').textContent = '请先在设置中下载离线翻译包';
       $('#ocr-configure').hidden = false;
       return;
     }

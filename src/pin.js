@@ -403,7 +403,7 @@
           ? window.SuiraLiveText.packTranslationLines(liveBoxes)
           : liveBoxes.map(b => b.text).join('\n');
         const tr = await api.translate?.(packed);
-        if (!tr?.ok) throw new Error(tr?.error || '翻译服务未配置或翻译失败');
+        if (!tr?.ok) throw new Error(tr?.error || '请先在设置中下载离线翻译包');
         const unpacked = window.SuiraLiveText
           ? window.SuiraLiveText.unpackTranslationLines(typeof tr.rawText === 'string' ? tr.rawText : tr.text, liveBoxes)
           : String(tr.rawText ?? tr.text ?? '').split(/\r?\n/);

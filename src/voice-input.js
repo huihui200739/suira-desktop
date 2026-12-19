@@ -137,7 +137,7 @@ async function startRecording() {
   try {
     const status = await api.status();
     if (state.closing) return;
-    if (!status?.configured) return notice('configure', '点击配置语音服务');
+    if (!status?.configured) return notice('configure', '下载离线语音包');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
       channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true
     }, video: false });

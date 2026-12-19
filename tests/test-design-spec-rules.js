@@ -211,7 +211,7 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
         theme: 'light', themePreset: 'mist', accentSource: 'preset', panelMaterial: 'liquid',
         recordClipboard: true, sensitiveHint: true, pasteOnSelect: false, encryptLocal: true,
         panelCompact: false, panelRecent: true, selectionEnabled: false, snippetExpanderEnabled: false,
-        translateProvider: 'openai', translateBaseUrl: 'https://api.openai.com/v1', voiceProvider: 'deepseek', voiceBaseUrl: ''
+        translateTarget: 'zh', voiceLanguage: 'zh'
       };
       window.__saveCalls = [];
       const fileItem = {
@@ -230,12 +230,6 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
           get: async () => ({ ...settings }),
           update: async (patch) => {
             window.__saveCalls.push(patch);
-            if (patch.translateBaseUrl && patch.translateBaseUrl.includes('reject.example')) {
-              return { ok: false, error: '主进程拒绝该服务地址' };
-            }
-            if (patch.voiceBaseUrl && patch.voiceBaseUrl.includes('reject.example')) {
-              return { ok: false, error: '主进程拒绝该语音地址' };
-            }
             Object.assign(settings, patch);
             return { ok: true, settings: { ...settings } };
           },
@@ -248,8 +242,12 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
         actions: { list: async () => [], run: noop },
         recipes: { list: async () => [], save: noop, remove: noop, test: noop },
         shortcuts: { list: async () => ({ bindings: {}, status: {} }), update: noop, reset: noop, onChanged: on },
-        translate: { status: async () => ({ ok: true, provider: 'openai', targets: [] }), models: async () => ({ ok: true, models: [] }), test: async () => ({ ok: true, sample: 'Hello' }), clearKey: noop },
-        voice: { status: async () => ({ ok: true, provider: 'deepseek' }), open: noop },
+        models: {
+          status: async () => ['voice','zh','en','ai'].map(id => ({ id, label:id, size:80000000, ready:id==='voice' })),
+          install: async id => { window.__packId = id; return { ok: true }; }
+        },
+        translate: { status: async () => ({ ok: true, provider: 'local', targets: [] }), test: async () => ({ ok: true, sample: 'Hello' }) },
+        voice: { status: async () => ({ ok: true, provider: 'local' }), open: noop },
         snippets: { list: async () => [], save: noop, remove: noop },
         colors: { history: async () => [] },
         lanShare: { status: async () => ({ running: false }), toggle: async () => ({ ok: true, running: false }) },
@@ -367,119 +365,27 @@ async function until(fn, timeoutMs = 8000, label = 'condition') {
           assert.ok(afterEnter.hintText.includes('输入不匹配'), `Expected mismatch hint, got: ${afterEnter.hintText}`);
           await session.evaluate(`document.getElementById('modal-cancel').click()`);
 
-          // C. Service URL change -> blur with invalid URL & main-process reject (preserve draft, isolated field errors)
+          // C. Offline packs replace endpoint and credential forms.
           await session.evaluate(`(async () => {
             document.querySelectorAll('.page').forEach((p) => p.classList.toggle('is-active', p.id === 'page-settings'));
             window.SuiraSettingsTab?.('ai');
             await refreshSettings();
           })()`);
           await wait(120);
-          // 1) Invalid URL lacking scheme -> Tab out triggers change then blur
+          assert.equal(await session.evaluate(`document.querySelectorAll('#offline-packs [data-pack] button').length`), 4);
+          assert.equal(await session.evaluate(`document.querySelectorAll('#setting-translate-key,#setting-voice-key,#setting-translate-base,#setting-voice-base').length`), 0);
           await session.evaluate(`(() => {
-            const input = document.getElementById('setting-translate-base');
-            input.focus();
-            input.value = 'api.example.com/v1';
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-            input.dispatchEvent(new Event('blur', { bubbles: true }));
-          })()`);
-          await wait(60);
-          const badScheme = await session.evaluate(`(() => ({
-            value: document.getElementById('setting-translate-base').value,
-            invalid: document.getElementById('setting-translate-base').getAttribute('aria-invalid'),
-            errText: document.getElementById('setting-translate-base-error').textContent,
-            errHidden: document.getElementById('setting-translate-base-error').hidden,
-            saveCount: window.__saveCalls.length
-          }))()`);
-          assert.equal(badScheme.value, 'api.example.com/v1', 'Draft must be preserved on validation failure');
-          assert.equal(badScheme.invalid, 'true');
-          assert.equal(badScheme.errHidden, false);
-          assert.equal(badScheme.saveCount, 0, 'Client validator must block invalid scheme before IPC update');
-
-          // Editing model input must NOT clear URL field error, and clicking model-list/test with invalid URL must block before IPC
-          await session.evaluate(`(() => {
-            const m = document.getElementById('setting-translate-model');
-            m.value = 'gpt-4o-mini';
-            m.dispatchEvent(new Event('input', { bubbles: true }));
-            document.getElementById('setting-translate-models').click();
+            document.querySelector('[data-pack="ai"] button').click();
+            const language = document.getElementById('setting-voice-language');
+            language.value = 'en';
+            language.dispatchEvent(new Event('change'));
             document.getElementById('setting-translate-test').click();
           })()`);
-          await wait(60);
-          const afterModelAndTest = await session.evaluate(`(() => ({
-            invalid: document.getElementById('setting-translate-base').getAttribute('aria-invalid'),
-            saveCount: window.__saveCalls.length,
-            draft: document.getElementById('setting-translate-base').value
-          }))()`);
-          assert.equal(afterModelAndTest.invalid, 'true', 'Editing model field or clicking models/test must keep URL invalid state');
-          assert.equal(afterModelAndTest.saveCount, 0, 'Models/test actions must validate URL before calling settings.update');
-          assert.equal(afterModelAndTest.draft, 'api.example.com/v1');
-
-          // Switching from OpenAI to DeepL must NOT let hidden invalid OpenAI URL block Test Connection
-          await session.evaluate(`(() => {
-            const p = document.getElementById('setting-translate-provider');
-            p.value = 'deepl';
-            p.dispatchEvent(new Event('change', { bubbles: true }));
-          })()`);
-          await wait(60);
-          await session.evaluate(`document.getElementById('setting-translate-test').click()`);
-          await wait(80);
-          const deeplTest = await session.evaluate(`(() => ({
-            statusClass: document.getElementById('setting-translate-status').className,
-            statusText: document.getElementById('setting-translate-status').textContent,
-            lastPatchHasBaseUrl: Object.prototype.hasOwnProperty.call(window.__saveCalls[window.__saveCalls.length - 1] || {}, 'translateBaseUrl')
-          }))()`);
-          assert.ok(deeplTest.statusClass.includes('is-ok'), `DeepL test should not be blocked by hidden OpenAI URL draft: ${deeplTest.statusText}`);
-          assert.equal(deeplTest.lastPatchHasBaseUrl, false, 'Non-OpenAI test patch should omit hidden translateBaseUrl');
-
-          // Switching back to OpenAI, triggering test URL error, then fixing & saving URL must clear bottom status error
-          await session.evaluate(`(() => {
-            const p = document.getElementById('setting-translate-provider');
-            p.value = 'openai';
-            p.dispatchEvent(new Event('change', { bubbles: true }));
-          })()`);
-          await wait(60);
-          await session.evaluate(`(() => {
-            document.getElementById('setting-translate-test').click();
-            const b = document.getElementById('setting-translate-base');
-            b.value = 'https://api.openai.com/v1';
-            b.dispatchEvent(new Event('input', { bubbles: true }));
-            b.dispatchEvent(new Event('change', { bubbles: true }));
-          })()`);
-          await wait(80);
-          const afterUrlFix = await session.evaluate(`(() => ({
-            invalid: document.getElementById('setting-translate-base').getAttribute('aria-invalid'),
-            statusHasError: document.getElementById('setting-translate-status').classList.contains('is-error')
-          }))()`);
-          assert.equal(afterUrlFix.invalid, null, 'Fixed URL must clear aria-invalid');
-          assert.equal(afterUrlFix.statusHasError, false, 'Fixing & saving URL must clear stale bottom status error');
-
-          // 2) Main-process rejection on voice URL must preserve draft even after an unrelated voice key/model save reloads settings!
-          await session.evaluate(`(() => {
-            window.SuiraSettingsTab?.('ai');
-            const v = document.getElementById('setting-voice-base');
-            v.focus();
-            v.value = 'https://reject.example/v1';
-            v.dispatchEvent(new Event('input', { bubbles: true }));
-            v.dispatchEvent(new Event('change', { bubbles: true }));
-            v.dispatchEvent(new Event('blur', { bubbles: true }));
-          })()`);
           await wait(120);
-          await session.evaluate(`(() => {
-            const vm = document.getElementById('setting-voice-model');
-            vm.value = 'whisper-1';
-            vm.dispatchEvent(new Event('change', { bubbles: true }));
-          })()`);
-          await wait(120);
-          const voiceReject = await session.evaluate(`(() => ({
-            value: document.getElementById('setting-voice-base').value,
-            invalid: document.getElementById('setting-voice-base').getAttribute('aria-invalid'),
-            errText: document.getElementById('setting-voice-base-error').textContent,
-            errHidden: document.getElementById('setting-voice-base-error').hidden
-          }))()`);
-          assert.equal(voiceReject.value, 'https://reject.example/v1', 'Voice URL draft must survive main-process rejection AND unrelated settings reload');
-          assert.equal(voiceReject.invalid, 'true');
-          assert.equal(voiceReject.errHidden, false);
-          assert.ok(voiceReject.errText.includes('主进程拒绝'), `Expected main error, got: ${voiceReject.errText}`);
+          assert.equal(await session.evaluate('window.__packId'), 'ai');
+          assert.ok(await session.evaluate('window.__saveCalls.some(patch => patch.voiceLanguage === "en")'));
+          assert.ok(await session.evaluate('document.getElementById("setting-translate-status").textContent.includes("Hello")'));
+          assert.equal(await session.evaluate('window.__saveCalls.some(patch => Object.keys(patch).some(key => /ApiKey|BaseUrl/.test(key)))'), false);
 
           // D. Calendar subscription URL: https://%/, CGNAT 100.64.0.1, doc range 203.0.113.5, IPv4-mapped IPv6 ::ffff:127.0.0.1 all fail on blur
           await session.evaluate(`(() => {
