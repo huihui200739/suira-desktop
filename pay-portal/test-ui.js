@@ -154,6 +154,13 @@ async function verify() {
     await until('findId("lake")?.naturalWidth && !findId("btn-generate-qr").disabled');
     await scroll('pricing');
     await shot('pricing');
+    const quotas = await evaluate(`Object.fromEntries([...document.querySelectorAll('#allowances [data-quota]')].map(row =>
+      [row.dataset.quota, [...row.cells].map(cell => cell.textContent)]))`);
+    const { PRO_FEATURES } = require('../lib/license-service');
+    assert.deepEqual(quotas, Object.fromEntries(Object.entries(PRO_FEATURES).map(([id, { label, limit }]) =>
+      [id, [label, limit + ' 次', '不限']])));
+    await scroll('allowances');
+    await shot('allowances');
     await resize(390,844);
     await scroll('checkout');
     await shot('phone-pro');

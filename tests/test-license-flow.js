@@ -76,7 +76,7 @@ test('activates, reports the seat limit, and unbinds using the native SQLite set
   assert.equal(license.buildBuyUrl('invalid key'), base + '/#checkout');
   const free = license.getStatus(store, key);
   const expectedTrials = Object.fromEntries(
-    Object.entries(license.PRO_FEATURES).map(([id, label]) => [id, { featureId: id, label, used: 0, limit: 3, remaining: 3 }])
+    Object.entries(license.PRO_FEATURES).map(([id, { label, limit }]) => [id, { featureId: id, label, used: 0, limit, remaining: limit }])
   );
   assert.deepEqual(free, { activated: false, plan: 'free', licenseKey: '', maskedKey: '', deviceHash: free.deviceHash,
     deviceName: os.hostname(), maxDevices: 2, activeDevices: 0, issuedAt: '', buyUrl: base + '/#checkout', pendingKey: key,
@@ -122,7 +122,7 @@ test('Electron surfaces use the same modal and only their IPC roles can manage l
   const modal = html => html.match(/<div id="license-backdrop"[\s\S]+?\n  <\/div>/)?.[0];
   assert.ok(modal(panel));
   assert.equal(modal(panel), modal(main));
-  assert.match(panel, /<footer class="panel-foot">[\s\S]*id="hotkey-status-chip"[\s\S]*id="quick-license-btn"[^>]*>未激活 · 免费版<\/button>\s*<\/footer>/);
+  assert.match(panel, /<footer class="panel-foot">[\s\S]*id="hotkey-status-chip"[\s\S]*id="quick-license-btn"[^>]*>免费版 · 升级 Pro<\/button>\s*<\/footer>/);
   assert.match(source('src/quickpanel.css'), /\.quick-license-chip\s*\{[^}]*margin-inline-start:\s*auto/);
   assert.ok(panel.includes('href="license-modal.css"') && panel.includes('src="license-modal.js"'));
   assert.match(source('src/quickpanel.js'), /if \(\$\('#license-backdrop'\)\?\.hidden === false\) return/);
@@ -165,31 +165,40 @@ test('migrates a legacy library when SQLite already contains the license', async
   }
 });
 
-test('gates all 7 Pro feature groups to 3 free trials, persists across reopen, and unlocks when activated', async t => {
+test('daily allowances persist across reopen, activation unlocks without losing free counts', async t => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-pro-trials-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const store = new SqliteSuiraStore(profile);
   const featureIds = Object.keys(license.PRO_FEATURES);
-  assert.equal(featureIds.length, 7);
+  const limits = { stepshot: 3, voice: 10, 'lan-transfer': 3, 'context-capsule': 3, 'keymap-pro': 3, 'snippets-snap': 10 };
+  assert.deepEqual(featureIds, Object.keys(limits));
 
   try {
     // Unknown / free features are never blocked.
     assert.deepEqual(await license.consumeTrial(store, 'capture'), { allowed: true, pro: false, featureId: 'capture' });
 
-    // Every Pro group allows exactly 3 trials and blocks on the 4th.
+    await store.updateSettings({ proTrials: { 'lan-transfer': 3, 'long-capture': 3, 'translate-voice': 3 } });
+    for (const id of ['long-capture', 'recorder', 'translate', 'translate-voice', 'stepshot-recorder']) {
+      for (let n = 0; n < 5; n++) assert.equal((await license.consumeTrial(store, id)).allowed, true);
+    }
     for (const id of featureIds) {
-      for (let i = 1; i <= 3; i++) {
+      const limit = limits[id];
+      const check = await license.consumeTrial(store, id, { checkOnly: true });
+      assert.equal(check.remaining, limit);
+      assert.equal(license.getTrialSummary(store)[id].used, 0);
+      for (let i = 1; i <= limit; i++) {
         const res = await license.consumeTrial(store, id);
         assert.equal(res.allowed, true, `${id} trial ${i}`);
         assert.equal(res.trial, true);
         assert.equal(res.used, i);
-        assert.equal(res.remaining, 3 - i);
+        assert.equal(res.remaining, limit - i);
       }
       const blocked = await license.consumeTrial(store, id);
-      assert.equal(blocked.allowed, false, `${id} 4th call blocked`);
+      assert.equal(blocked.allowed, false, `${id} over quota`);
       assert.equal(blocked.exhausted, true);
       assert.equal(blocked.code, 'PRO_TRIAL_EXHAUSTED');
-      assert.equal(blocked.used, 3);
+      assert.equal(blocked.used, limit);
+      assert.match(blocked.message, /明天零点恢复/);
       assert.equal(blocked.remaining, 0);
     }
   } finally {
@@ -199,24 +208,65 @@ test('gates all 7 Pro feature groups to 3 free trials, persists across reopen, a
   // Reopen SQLite from disk: exhausted counts persist, Pro unlocks immediately, deactivation restores counts.
   const reopened = new SqliteSuiraStore(profile);
   try {
-    const stillBlocked = await license.consumeTrial(reopened, 'long-capture');
+    const stillBlocked = await license.consumeTrial(reopened, 'stepshot');
     assert.equal(stillBlocked.allowed, false);
     assert.equal(stillBlocked.code, 'PRO_TRIAL_EXHAUSTED');
 
     await reopened.updateSettings({
       license: { plan: 'pro', licenseKey: 'SUIRA-TEST-PRO1-9999', licenseToken: 'SL1.valid-token', deviceHash: '' }
     });
-    const unlocked = await license.consumeTrial(reopened, 'long-capture');
+    const unlocked = await license.consumeTrial(reopened, 'stepshot');
     assert.equal(unlocked.allowed, true);
     assert.equal(unlocked.pro, true);
     assert.equal(unlocked.remaining, null);
 
     await reopened.updateSettings({ license: null });
-    const reblocked = await license.consumeTrial(reopened, 'long-capture');
+    const reblocked = await license.consumeTrial(reopened, 'stepshot');
     assert.equal(reblocked.allowed, false);
     assert.equal(reblocked.code, 'PRO_TRIAL_EXHAUSTED');
+    const tomorrow = new Date();
+    tomorrow.setHours(24, 0, 0, 0);
+    const reset = license.getStatus(reopened, '', { now: tomorrow.getTime() });
+    for (const [id, value] of Object.entries(reset.trials)) assert.equal(value.remaining, limits[id]);
   } finally {
     await reopened.dispose();
+  }
+});
+
+test('StepShot charges only completed outputs across all four actions', async t => {
+  const { registerStepShotIpc } = require('../lib/stepshot-ipc');
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-steps-quota-'));
+  const store = new SqliteSuiraStore(profile);
+  const handles = new Map();
+  let cancel = true;
+  const ipc = registerStepShotIpc({
+    app: { getPath: () => profile },
+    windowIpc: { handle: (id, fn) => handles.set(id, fn) },
+    dialog: { showSaveDialog: async () => cancel ? { canceled: true } : { filePath: path.join(profile, 'result.md') } },
+    shell: { showItemInFolder() {} },
+    requireTrial: async (_, options) => {
+      const result = await license.consumeTrial(store, 'stepshot', options);
+      return result.allowed ? null : { ok: false, exhausted: true };
+    }
+  });
+  t.after(async () => {
+    ipc.cleanup();
+    await store.dispose();
+    fs.rmSync(profile, { recursive: true, force: true });
+  });
+  const invoke = name => handles.get('stepshot:' + name)({ sender: {} });
+  invoke('state');
+  assert.equal((await invoke('copy-long-image')).ok, false);
+  ipc.getSession().steps.push({ annotatedPng: Buffer.from('fixture') });
+  assert.equal((await invoke('export-long-image')).canceled, true);
+  assert.equal(license.getTrialSummary(store).stepshot.used, 0);
+  cancel = false;
+  assert.ok((await invoke('export-markdown')).ok);
+  assert.ok((await invoke('open-in-markdown')).ok);
+  const pair = await Promise.all([invoke('export-markdown'), invoke('open-in-markdown')]);
+  assert.equal(pair.filter(res => res.ok).length, 1);
+  for (const action of ['start', 'export-markdown', 'open-in-markdown', 'copy-long-image', 'export-long-image']) {
+    assert.equal((await invoke(action)).exhausted, true);
   }
 });
 

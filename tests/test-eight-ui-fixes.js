@@ -217,13 +217,12 @@ const QUICKPANEL_MOCK = `
   window.suira = {
     license: {
       status: async () => ({ activated: false, trials: Object.fromEntries([
-        ['long-capture', { label: '长截图', used: 0, remaining: 3 }],
-        ['stepshot-recorder', { label: '步骤图与轻量录屏', used: 1, remaining: 2 }],
-        ['lan-transfer', { label: '局域网快传', used: 3, remaining: 0 }],
-        ['context-capsule', { label: '工作现场胶囊', used: 0, remaining: 3 }],
-        ['keymap-pro', { label: '键位海报名片与键位包', used: 0, remaining: 3 }],
-        ['translate-voice', { label: '截图翻译与语音输入', used: 2, remaining: 1 }],
-        ['snippets-snap', { label: '快捷短语与窗口排布', used: 0, remaining: 3 }]
+        ['stepshot', { label: '步骤图与教程导出', limit: 3, used: 1, remaining: 2 }],
+        ['lan-transfer', { label: '局域网快传', limit: 3, used: 3, remaining: 0 }],
+        ['context-capsule', { label: '工作现场胶囊', limit: 3, used: 0, remaining: 3 }],
+        ['keymap-pro', { label: '键位海报名片与键位包', limit: 3, used: 0, remaining: 3 }],
+        ['voice', { label: '语音输入', limit: 10, used: 2, remaining: 8 }],
+        ['snippets-snap', { label: '快捷短语与窗口排布', limit: 10, used: 0, remaining: 10 }]
       ]) }),
       onUpdated: on('license:updated'),
       activate: async key => {
@@ -299,13 +298,12 @@ const INDEX_MOCK = `
     ocr: { onProgress: on },
     license: {
       status: async () => ({ activated: false, trials: Object.fromEntries([
-        ['long-capture', { label: '长截图', used: 0, remaining: 3 }],
-        ['stepshot-recorder', { label: '步骤图与轻量录屏', used: 1, remaining: 2 }],
-        ['lan-transfer', { label: '局域网快传', used: 3, remaining: 0 }],
-        ['context-capsule', { label: '工作现场胶囊', used: 0, remaining: 3 }],
-        ['keymap-pro', { label: '键位海报名片与键位包', used: 0, remaining: 3 }],
-        ['translate-voice', { label: '截图翻译与语音输入', used: 2, remaining: 1 }],
-        ['snippets-snap', { label: '快捷短语与窗口排布', used: 0, remaining: 3 }]
+        ['stepshot', { label: '步骤图与教程导出', limit: 3, used: 1, remaining: 2 }],
+        ['lan-transfer', { label: '局域网快传', limit: 3, used: 3, remaining: 0 }],
+        ['context-capsule', { label: '工作现场胶囊', limit: 3, used: 0, remaining: 3 }],
+        ['keymap-pro', { label: '键位海报名片与键位包', limit: 3, used: 0, remaining: 3 }],
+        ['voice', { label: '语音输入', limit: 10, used: 2, remaining: 8 }],
+        ['snippets-snap', { label: '快捷短语与窗口排布', limit: 10, used: 0, remaining: 10 }]
       ]) }),
       onUpdated: callback => { window.__updateIndexLicense = callback; }
     },
@@ -738,19 +736,21 @@ const { openPageSession } = require('../tools/cdp-browser');
         return { text: badge.textContent, aligned: Math.abs(left.top - right.top) < 1,
           symmetrical: Math.abs(left.left - (innerWidth - right.right)) < 2, bottom: innerHeight - right.bottom };
       })()`);
-      assert.equal(layout.text, '未激活 · 免费版');
+      assert.equal(layout.text, '免费版 · 升级 Pro');
       assert.ok(layout.aligned && layout.symmetrical && layout.bottom < 30, JSON.stringify(layout));
       const freeSummary = await client.evaluate(`(() => ({
         rows: document.querySelectorAll('#license-trials-list .license-trial-row').length,
         exhausted: [...document.querySelectorAll('#license-trials-list .license-trial-row')].some(row => row.textContent.includes('已用完')),
         core: document.querySelector('.license-core-benefits')?.textContent || ''
       }))()`);
-      assert.equal(freeSummary.rows, 7);
+      assert.equal(freeSummary.rows, 6);
       assert.equal(freeSummary.exhausted, true);
-      assert.ok(freeSummary.core.includes('基础截图') && freeSummary.core.includes('离线识字永久免费'));
+      assert.ok(await client.evaluate('document.getElementById("license-trials-list").textContent.includes("剩余 8/10 次")'));
+      assert.ok(await client.evaluate('document.getElementById("license-buy-btn").textContent.includes("¥9.90")'));
+      assert.ok(freeSummary.core.includes('长截图') && freeSummary.core.includes('录屏'));
       await client.evaluate('document.getElementById("toolbox").click(); true');
       await wait(120);
-      assert.equal(await client.evaluate('document.querySelectorAll("#tool-grid .tool-pro-badge").length'), 6);
+      assert.equal(await client.evaluate('document.querySelectorAll("#tool-grid .tool-pro-badge").length'), 3);
       for (const scheme of ['dark', 'light']) {
         await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
         await client.evaluate('document.getElementById("quick-license-btn").click(); true');
@@ -766,12 +766,13 @@ const { openPageSession } = require('../tools/cdp-browser');
       await until(() => client.evaluate('document.getElementById("quick-license-btn").textContent === "Pro 已激活"'), 2000, 'license activated');
       assert.deepEqual(await client.evaluate('window.__licenseCalls'), ['SUIRA-TEST-FLOW']);
       assert.equal(await client.evaluate('document.getElementById("license-active-box").hidden'), false);
+      assert.equal(await client.evaluate('document.getElementById("license-buy-btn").hidden'), true);
       await client.evaluate('document.getElementById("license-copy-btn").click(); document.getElementById("license-verify-btn").click(); true');
       await until(() => client.evaluate('window.__copiedLicenses.length === 1'), 2000, 'license copied');
       assert.deepEqual(await client.evaluate('window.__copiedLicenses'), ['SUIRA-TEST-KEY']);
       assert.equal(await client.evaluate('document.getElementById("license-active-seats").textContent'), '已激活 1 / 2 台电脑');
       assert.equal(await client.evaluate('document.getElementById("license-seat-fill").style.width'), '50%');
-      assert.equal(await client.evaluate('document.getElementById("license-pro-boundary").textContent'), '全部 7 组进阶能力永久无限解锁');
+      assert.equal(await client.evaluate('document.getElementById("license-pro-boundary").textContent'), '已解锁全部每日额度，进阶工具不限次数。');
       assert.equal(await client.evaluate('document.querySelectorAll("#tool-grid .tool-pro-badge").length'), 0);
       await client.evaluate('document.getElementById("license-deactivate-btn").click(); true');
       assert.equal(await client.evaluate('document.getElementById("license-deactivate-btn").textContent'), '再次点击确认解绑本机');
@@ -787,7 +788,7 @@ const { openPageSession } = require('../tools/cdp-browser');
       await client.evaluate('document.getElementById("license-deactivate-btn").click(); true');
       await until(() => client.evaluate('window.__deactivateCalls === 1'), 2000, 'safe unbind');
       await client.evaluate('window.__handlers["license:updated"][0]({ activated: false, plan: "free" }); true');
-      assert.equal(await client.evaluate('document.getElementById("quick-license-btn").textContent'), '未激活 · 免费版');
+      assert.equal(await client.evaluate('document.getElementById("quick-license-btn").textContent'), '免费版 · 升级 Pro');
     });
 
     await test('独立设置小窗中许可证卡片完整显示且可打开激活弹层', async () => {
@@ -795,8 +796,8 @@ const { openPageSession } = require('../tools/cdp-browser');
       await until(() => client.evaluate('document.documentElement.classList.contains("settings-window") && document.getElementById("page-settings").classList.contains("is-active")'), 4000, 'standalone settings window');
       assert.equal(await client.evaluate('getComputedStyle(document.querySelector(".titlebar")).display'), 'none', 'Standalone settings hides workbench titlebar');
       assert.equal(await client.evaluate('document.querySelectorAll(".sw-tabs [data-setting-tab]").length'), 4, 'Standalone settings shows 4 top pill tabs');
-      assert.equal(await client.evaluate('document.querySelectorAll("#setting-license-trials .license-trial-row").length'), 7);
-      assert.equal(await client.evaluate('document.getElementById("setting-license-boundary").textContent'), '基础截图、贴图、38 键面板、加密剪贴板、离线识字永久免费。');
+      assert.equal(await client.evaluate('document.querySelectorAll("#setting-license-trials .license-trial-row").length'), 6);
+      assert.equal(await client.evaluate('document.getElementById("setting-license-boundary").textContent'), '永久免费工具包括长截图、钉图、录屏、离线识字、翻译和剪贴板。');
       await client.evaluate('document.getElementById("setting-license-open").click(); true');
       assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), false);
       await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });

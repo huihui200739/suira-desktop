@@ -160,6 +160,17 @@ dialog img { max-width:95vw; max-height:82vh; display:block }
 #pricing { background:#f4f7fb }
 #pricing .wrap { max-width:1000px }
 #pricing h2 { text-align:center }
+.quota-link { display:block; color:var(--blue); margin:-10px 0 22px; font-size:14px }
+.quota-link:hover { text-decoration:underline }
+.service-note,#allowances p { font-size:14px; color:var(--muted) }
+#allowances { margin-top:32px; padding:clamp(16px,3vw,36px); border:1px solid var(--edge); border-radius:22px; background:white }
+#allowances table { border-collapse:collapse; width:100%; font-size:clamp(13px,1.5vw,16px) }
+#allowances caption { text-align:left; font-size:20px; font-weight:650; margin-bottom:12px }
+#allowances th,#allowances td { text-align:center; padding:12px 4px; border-bottom:1px solid var(--edge) }
+#allowances th:first-child { text-align:left; width:54% }
+#allowances tbody th { font-weight:400 }
+#allowances tr>:last-child { color:var(--blue); font-weight:600 }
+#allowances p { margin-top:12px }
 #pricing .chapter { justify-content:center }
 .prices,#faq { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start }
 .plan { background:white; padding:clamp(23px,3vw,44px); border-radius:22px; box-shadow:0 1px 4px #213f6e0d; border:1px solid var(--edge); min-width:0 }

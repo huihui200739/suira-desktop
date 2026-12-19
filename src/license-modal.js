@@ -4,16 +4,6 @@
   const api = window.suira?.license || window.suiraLicense;
   if (!api) return;
 
-  const PRO_GROUPS = Object.freeze([
-    ['long-capture', '长截图'],
-    ['stepshot-recorder', '步骤图与轻量录屏'],
-    ['lan-transfer', '局域网快传'],
-    ['context-capsule', '工作现场胶囊'],
-    ['keymap-pro', '键位海报名片与键位包'],
-    ['translate-voice', '截图翻译与语音输入'],
-    ['snippets-snap', '快捷短语与窗口排布']
-  ]);
-
   let state = {
     activated: false,
     plan: 'free',
@@ -67,24 +57,21 @@
   let deactivateTimer = 0;
   let deactivateConfirmAt = 0;
 
-  function trialEntries() {
-    return PRO_GROUPS.map(([id, label]) => {
-      const value = state.trials?.[id] || {};
-      const used = Number.isInteger(value.used) ? value.used : 0;
-      const remaining = Number.isInteger(value.remaining) ? value.remaining : 3;
-      return { label: value.label || label, remaining };
-    });
-  }
-
   function renderTrials(target, isPro) {
     if (!target) return;
-    if (isPro) {
-      target.innerHTML = '<p class="license-trials-unlocked">全部 7 组进阶能力永久无限解锁</p>';
-      return;
+    target.replaceChildren();
+    if (isPro) return;
+    for (const { label, remaining, limit } of Object.values(state.trials || {})) {
+      const row = document.createElement('div');
+      row.className = 'license-trial-row';
+      const name = document.createElement('span');
+      name.textContent = label;
+      const count = document.createElement('b');
+      count.textContent = remaining ? `剩余 ${remaining}/${limit} 次` : '今日已用完';
+      row.dataset.empty = String(remaining === 0);
+      row.append(name, count);
+      target.append(row);
     }
-    target.innerHTML = trialEntries().map(({ label, remaining }) => `
-      <div class="license-trial-row"><span>${label}</span><b>${remaining ? `剩余 ${remaining}/3 次` : '已用完'}</b></div>
-    `).join('');
   }
 
   function resetDeactivateConfirm() {
@@ -118,14 +105,17 @@
     if (navPill) navPill.textContent = isPro ? 'Pro' : '免费';
     if (quickBtn) {
       quickBtn.classList.toggle('is-pro', isPro);
-      quickBtn.textContent = isPro ? 'Pro 已激活' : '未激活 · 免费版';
-      quickBtn.dataset.hint = isPro ? '随序 Pro 已激活' : '未激活 · 免费版';
+      quickBtn.textContent = isPro ? 'Pro 已激活' : '免费版 · 升级 Pro';
+      quickBtn.dataset.hint = isPro ? '随序 Pro 已激活' : '免费版 · 升级 Pro';
     }
 
+    if (settingBuyBtn) settingBuyBtn.hidden = isPro;
+    const title = document.getElementById('license-dialog-title');
+    if (title) title.textContent = isPro ? '管理 Pro 许可证' : '免费版与 Pro';
     if (settingMeta) {
       settingMeta.textContent = isPro
-        ? `随序 Pro 已激活，可用于 ${state.maxDevices || 2} 台电脑。`
-        : '当前为免费版，基础能力永久免费；每组 Pro 能力可免费试用 3 次。';
+        ? (state.offlineUnbound ? '随序 Pro 已激活，不限设备数。' : `随序 Pro 已激活，可用于 ${state.maxDevices || 2} 台电脑。`)
+        : '本机免费额度每天零点恢复，升级 Pro 后不限次数。';
     }
     if (settingKey) {
       settingKey.hidden = !isPro || !state.maskedKey;
@@ -136,8 +126,8 @@
     }
     if (settingBoundary) {
       settingBoundary.textContent = isPro
-        ? '全部 7 组进阶能力永久无限解锁。'
-        : '基础截图、贴图、38 键面板、加密剪贴板、离线识字永久免费。';
+        ? '已解锁全部每日额度，进阶工具不限次数。'
+        : '永久免费工具包括长截图、钉图、录屏、离线识字、翻译和剪贴板。';
     }
     renderTrials(settingTrials, isPro);
     renderTrials(trialsList, isPro);
@@ -150,7 +140,9 @@
     if (deactivateBtn) deactivateBtn.hidden = !isPro;
     if (verifyBtn) verifyBtn.hidden = !isPro;
     if (footSeatsEl) {
-      if (isPro && state.offlineUnbound) {
+      if (!isPro) {
+        footSeatsEl.textContent = '一次买断，最多 2 台电脑';
+      } else if (state.offlineUnbound) {
         footSeatsEl.textContent = '离线通用赠码 · 不限设备数';
       } else if (isPro && state.offlineGrant) {
         footSeatsEl.textContent = `离线授权已绑定 ${state.maxDevices || 1} 台设备`;
@@ -186,7 +178,9 @@
     }
     backdrop.hidden = false;
     render();
-    (state.activated ? closeBtn : inputEl)?.focus();
+    const focusTarget = state.activated || reason ? closeBtn : inputEl;
+    focusTarget?.focus({ preventScroll: true });
+    backdrop.querySelector('.license-sheet').scrollTop = 0;
   }
 
   function closeModal() {
@@ -296,6 +290,7 @@
       state = { ...state, activated: false, plan: 'free', maskedKey: '', licenseKey: '', activeDevices: 0 };
       setStatus('已解绑本机，你可以在其他电脑重新激活该许可证密钥。', '');
       render();
+      void refresh();
     } catch (err) {
       setStatus(err?.message || '解绑失败，请稍后重试。', 'err');
     } finally {
@@ -383,16 +378,16 @@
     return true;
   };
 
-  window.suiraGatePro = async (featureId, fallbackLabel) => {
+  window.suiraGatePro = async (featureId) => {
     try {
       const result = await api.consumeTrial(featureId);
       if (result.allowed) {
-        if (result.trial) notify(`「${result.label || fallbackLabel}」免费试用剩余 ${result.remaining} 次`);
+        if (result.trial && result.remaining <= 1) notify(result.message);
         return true;
       }
       window.suiraShowProBlock(result);
     } catch {
-      notify('无法读取试用次数，请重试。', 'error');
+      notify('无法读取免费额度，请重试。', 'error');
     }
     return false;
   };
@@ -405,6 +400,16 @@
 
   api.onUpdated?.(next => { version++; applyStatus(next); });
   window.addEventListener('focus', () => refresh(false));
+  // Keep an open quota view accurate across local midnight.
+  function refreshAtMidnight() {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    setTimeout(() => {
+      if (!document.hidden) void refresh();
+      refreshAtMidnight();
+    }, Math.max(1000, midnight.getTime() - Date.now() + 100));
+  }
+  refreshAtMidnight();
 
   refresh();
 })();

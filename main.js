@@ -841,13 +841,13 @@ function broadcastLicenseUpdate(pendingKey = '', notice = {}, recipient = null) 
   }
 }
 
-async function consumeProTrial(featureId, sender) {
-  const result = await licenseService.consumeTrial(getLicenseStore(), featureId);
+async function consumeProTrial(featureId, sender, options) {
+  const result = await licenseService.consumeTrial(getLicenseStore(), featureId, options);
   const recipient = [quickWindow, settingsWindow, mainWindow].find(win => win && !win.isDestroyed() && win.webContents === sender);
   if (result.trial) {
-    const trialMessage = `「${result.label}」免费试用剩余 ${result.remaining} 次`;
+    const trialMessage = result.remaining <= 1 ? result.message : '';
     broadcastLicenseUpdate('', { trialMessage }, recipient);
-    if (!recipient) toastToUser(trialMessage);
+    if (!recipient && trialMessage) toastToUser(trialMessage);
   } else if (result.exhausted) {
     let destination = recipient;
     if (!destination) {
@@ -864,8 +864,8 @@ async function consumeProTrial(featureId, sender) {
   return result;
 }
 
-async function proTrialBlock(featureId, sender) {
-  const result = await consumeProTrial(featureId, sender);
+async function proTrialBlock(featureId, sender, options) {
+  const result = await consumeProTrial(featureId, sender, options);
   return result.allowed ? null : { ok: false, proRequired: true, error: result.message, ...result };
 }
 
@@ -2936,10 +2936,6 @@ let textCaptureWindow = null;
 let documentCapture = null;
 async function openTextTools(mode='convert',input,operation='compact',target='',sender){
   if(!['translate','convert'].includes(mode))return {ok:false,error:'未知文字工具'};
-  if (mode === 'translate') {
-    const blocked = await proTrialBlock('translate-voice', sender);
-    if (blocked) return blocked;
-  }
   const safeTarget=['zh','en','ja','ko','fr','de','es','ru'].includes(String(target||'').trim())?String(target).trim():'';
   const request=++textToolRequest;
   const selection=store?.getSettings().selectionEnabled&&typeof input!=='string'&&quickWindow?.isVisible()&&panelSelection&&Date.now()-panelSelection.createdAt<60000?panelSelection:null;
@@ -2951,10 +2947,9 @@ async function openTextTools(mode='convert',input,operation='compact',target='',
     win=windowIpc.create('text',{width:960,height:680,minWidth:640,minHeight:440,show:false,frame:false,thickFrame:SYSTEM_GLASS,transparent:true,backgroundColor:'#00000000',title:mode==='translate'?'随序 · 翻译':'随序 · 文本转换',icon:appWindowIcon(),webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
     textToolWindows.set('text',win);win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};
     prepareFloatingSurface(win,12,false);prepareDesktopWindow(win);panelNative.disableTransitions(win);
-    win.__translationTrial = mode === 'translate';
     win.__loaded=win.loadFile(path.join(__dirname,'src','text-tools.html'),{query:{mode}});win.on('closed',()=>{if(textToolWindows.get('text')===win)textToolWindows.delete('text');});win.setMenuBarVisibility(false);
     await win.__loaded;
-  }else{await win.__loaded;if(win.isDestroyed()||request!==textToolRequest)return {ok:true};win.__translationTrial=mode==='translate';win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};win.webContents.send('text-tools:input',{...win.__textTool,switchOnly:typeof input!=='string'&&!selection});}
+  }else{await win.__loaded;if(win.isDestroyed()||request!==textToolRequest)return {ok:true};win.__textTool={mode,text,operation,target:safeTarget,selectionPaste:Boolean(selection)};win.webContents.send('text-tools:input',{...win.__textTool,switchOnly:typeof input!=='string'&&!selection});}
   if(!win.isDestroyed()&&request===textToolRequest){win.show();win.focus();}return {ok:true};
 }
 
@@ -3219,13 +3214,6 @@ async function beginScreenCapture(source = 'panel', options = {}) {
   // 入口意图：从 38 键面板按 O 进来，框完直接进识别；按 P 进来直接钉图。
   // 意图随 payload 交给覆盖层，覆盖层据此预选工具或自动完成。
   const intent = ['ocr', 'translate', 'ocr-return', 'document-image', 'document-text', 'pin', 'copy', 'save', 'shelf','long'].includes(options?.intent) ? options.intent : 'copy';
-  if (intent === 'long' || intent === 'translate') {
-    captureBusy = true;
-    try {
-      const blocked = await proTrialBlock(intent === 'long' ? 'long-capture' : 'translate-voice', options.sender);
-      if (blocked) return blocked;
-    } finally { captureBusy = false; }
-  }
   if(intent==='long')return beginLongPicker(source);
   const revision = ++regionCaptureRevision;
   const cancelled = { ok: false, canceled: true };
@@ -3303,7 +3291,6 @@ async function beginScreenCapture(source = 'panel', options = {}) {
       snapRects,
       // 入口意图：覆盖层据此处决定框选完成后直接做哪一步
       intent,
-      translationTrial: intent === 'translate',
       source
     };
     // 复用预热窗口：不再新建 BrowserWindow / loadFile
@@ -3749,12 +3736,6 @@ async function startLongCapture(selection,fromPicker=false) {
   let worker=null,win=null,session=null,stage='准备采集组件';
   longCaptureStarting=true;
   try {
-    const blocked = fromPicker ? null : await proTrialBlock('long-capture');
-    if (blocked) {
-      if (fromPicker) cancelLongPicker();
-      else hideOverlayWindow();
-      return blocked;
-    }
     if(process.platform!=='win32')throw Error('长截图目前支持 Windows');
     const executable=await readyCaptureHost(true);if(!executable)throw Error('原生采集组件未就绪'+(captureHostError?'：'+captureHostError:'，请重启后重试'));
     const physical=screen.dipToScreenRect(null,rect);
@@ -4265,7 +4246,7 @@ const voice = createVoiceWindow({
   getSettings: () => store?.getSettings(),
   decryptSecret,
   getMainWindow: () => mainWindow,
-  requireTrial: sender => proTrialBlock('translate-voice', sender),
+  requireTrial: (sender, options) => proTrialBlock('voice', sender, options),
   getPanelWindow: () => quickWindow,
   getForeground: () => quickWindow?.isFocused() ? quickInvocationTarget : panelNative.foreground({ withFocus: true }),
   captureTarget, hideQuickPanel,
@@ -4406,6 +4387,7 @@ function registerIpc() {
   windowIpc.handle('license:activate', (_event, key) => changeLicense(store => licenseService.activate(store, key)));
   windowIpc.handle('license:deactivate', () => changeLicense(licenseService.deactivate));
   windowIpc.handle('license:consume-trial', async (_event, featureId) => {
+    if (featureId !== 'keymap-pro') return { allowed: false, error: '不支持的额度请求' };
     const result = await licenseService.consumeTrial(getLicenseStore(), featureId);
     if (result.trial) broadcastLicenseUpdate();
     return result;
@@ -4425,18 +4407,6 @@ function registerIpc() {
     translateConfig,
     translateStatus,
     runTranslation,
-    requireTrial: event => {
-      if (event.sender === overlayWindow?.webContents && capturePayload?.translationTrial) {
-        capturePayload.translationTrial = false;
-        return null;
-      }
-      const win = BrowserWindow.fromWebContents(event.sender);
-      if (win?.__translationTrial) {
-        win.__translationTrial = false;
-        return null;
-      }
-      return proTrialBlock('translate-voice', event.sender);
-    },
     fetchImpl: (...args) => electron.net.fetch(...args)
   });
   const removalUndo = createRemovalUndo({
@@ -4697,7 +4667,6 @@ function registerIpc() {
   });
   const recorderController = registerRecorderIpc({
     windowIpc, store,
-    requireTrial: sender => proTrialBlock('stepshot-recorder', sender),
     desktopCapturer,
     dialog,
     shell,
@@ -4713,7 +4682,7 @@ function registerIpc() {
   app.once('before-quit', () => recorderController.cleanup());
   const stepShotController = registerStepShotIpc({
     windowIpc,
-    requireTrial: sender => proTrialBlock('stepshot-recorder', sender),
+    requireTrial: (sender, options) => proTrialBlock('stepshot', sender, options),
     desktopCapturer,
     dialog,
     shell,
@@ -5394,12 +5363,30 @@ function registerIpc() {
     }
     return lanTransfer;
   };
+  // One shared server start consumes one allowance, even with overlapping callers.
+  let lanStarting = null;
+  const startLanTransfer = sender => {
+    if (lanStarting) return lanStarting;
+    if (lanTransfer?.server) return { server: lanTransfer };
+    lanStarting = (async () => {
+      const blocked = await proTrialBlock('lan-transfer', sender, { checkOnly: true });
+      if (blocked) return { blocked };
+      const server = ensureLanServer();
+      try {
+        await server.start();
+        await proTrialBlock('lan-transfer', sender);
+        return { server };
+      } catch (error) {
+        await server.stop().catch(() => {});
+        throw error;
+      }
+    })().finally(() => { lanStarting = null; });
+    return lanStarting;
+  };
   const openLanShare = async (options = {}, sender) => {
     try {
-      const blocked = await requireLanStartTrial(sender);
+      const { blocked, server } = await startLanTransfer(sender);
       if (blocked) return blocked;
-      const server = ensureLanServer();
-      if (!server.server) await server.start();
       const LAN_BATCH_LIMIT = 30;
       let uniqueRequestedIds = [];
       if (Array.isArray(options?.itemIds)) {
@@ -5462,17 +5449,14 @@ function registerIpc() {
   windowIpc.handle('lan:status', () => {
     return { ok: true, ...(lanTransfer ? lanTransfer.status() : { running: false, url: '', qrDataUrl: '', receivedCount: 0, sharedCount: 0, sharedItems: [] }) };
   });
-  const requireLanStartTrial = sender => lanTransfer?.server ? null : proTrialBlock('lan-transfer', sender);
   windowIpc.handle('lan:start', async (event) => {
     try {
-      const blocked = await requireLanStartTrial(event.sender);
-      if (blocked) return blocked;
-      const server = ensureLanServer();
-      await server.start();
-      return broadcastLanStatus();
+      const { blocked } = await startLanTransfer(event.sender);
+      return blocked || broadcastLanStatus();
     } catch (error) { return { ok: false, error: error.message || '启动局域网互传失败' }; }
   });
   windowIpc.handle('lan:stop', async () => {
+    if (lanStarting) await lanStarting.catch(() => {});
     if (lanTransfer) await lanTransfer.stop();
     return broadcastLanStatus();
   });
@@ -5480,10 +5464,8 @@ function registerIpc() {
   windowIpc.handle('lan:share-text', async (event,text) => {
     if(typeof text!=='string'||!text.trim()||text.length>100000)return {ok:false,error:'请输入 1 至 100000 字'};
     try {
-      const blocked=await requireLanStartTrial(event.sender);
-      if(blocked)return blocked;
-      const server=ensureLanServer();
-      if(!server.server)await server.start();
+      const { blocked, server } = await startLanTransfer(event.sender);
+      if (blocked) return blocked;
       server.shareText({text,name:'电脑文字 · '+new Date().toLocaleTimeString()});
       return broadcastLanStatus();
     } catch {return {ok:false,error:'发送失败，请检查局域网连接'};}
@@ -5494,10 +5476,8 @@ function registerIpc() {
       if (!img || img.isEmpty()) return { ok: false, error: '当前剪贴板里没有图片' };
       const png = img.toPNG();
       if (!png.length) return { ok: false, error: '无法读取剪贴板图片' };
-      const blocked = await requireLanStartTrial(event.sender);
+      const { blocked, server } = await startLanTransfer(event.sender);
       if (blocked) return blocked;
-      const server = ensureLanServer();
-      if (!server.server) await server.start();
       server.shareImage({ id: `clip-${Date.now().toString(36)}`, name: `剪贴板原图-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.png`, buffer: png, mime: 'image/png' });
       return broadcastLanStatus();
     } catch (error) {
@@ -5512,10 +5492,8 @@ function registerIpc() {
     });
     if (picked.canceled || !picked.filePaths?.length) return { ok: false, canceled: true };
     try {
-      const blocked = await requireLanStartTrial(event.sender);
+      const { blocked, server } = await startLanTransfer(event.sender);
       if (blocked) return blocked;
-      const server = ensureLanServer();
-      if (!server.server) await server.start();
       let added = 0;
       for (const fp of picked.filePaths) {
         server.shareFile({ filePath: fp, name: path.basename(fp) });

@@ -244,16 +244,20 @@
 }
 .license-buy-link {
   border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--jade-11);
-  font-size: 12.5px;
-  font-weight: 500;
+  border-radius: 10px;
+  padding: 10px 16px;
+  background: var(--slate-12);
+  color: var(--slate-1);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
-.license-buy-link:hover {
-  text-decoration: underline;
-}
+.license-buy-link:hover { opacity: .88; }
+.license-activation { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 8px; align-items: center; }
+.license-activation .license-input { min-width: 0; box-sizing: border-box; }
+.license-activation .license-submit { background: var(--surface-soft); color: var(--ink); }
+.license-note { margin: 10px 0 2px; color: var(--ink-muted); font-size: 11px; line-height: 1.6; }
+.license-trial-row[data-empty="true"] b { color: var(--action-amber); }
 .license-danger-link {
   border: 0;
   padding: 0;
@@ -318,7 +322,7 @@
 .license-sheet {
   width: min(448px, 100%);
   padding: 24px;
-  gap: 16px;
+  gap: 12px;
   background: color-mix(in srgb, var(--tier-float-card) 92%, transparent);
   box-shadow: var(--tier-float-highlight), var(--tier-float-shadow);
 }
@@ -356,7 +360,7 @@
   font-size: 11px;
 }
 .license-trial-row b { color: var(--ink); font-size: 11px; font-weight: 600; white-space: nowrap; }
-.license-trials-unlocked, .license-setting-boundary, .license-pro-boundary {
+.license-setting-boundary, .license-pro-boundary {
   margin: 0;
   color: var(--jade-11);
   font-size: 12px;
@@ -417,6 +421,14 @@
 .license-danger-link[data-confirming="true"] { color: var(--action-amber); font-weight: 650; }
 .license-foot { border-top: 1px solid var(--line); padding-top: 12px; }
 
+@media (max-height: 620px) {
+  .license-backdrop { padding: 12px; }
+  .license-sheet { padding: 16px 20px; gap: 8px; }
+  .license-benefits { padding-top: 8px; }
+  .license-trials { gap: 3px; }
+  .license-core-benefits { margin: 6px 0 8px; }
+  .license-foot { margin-top: 0; padding-top: 8px; }
+}
 @media (max-width: 520px) {
   .license-sheet { padding: 20px; }
   #setting-license-trials { grid-template-columns: 1fr; }

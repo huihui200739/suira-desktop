@@ -41,7 +41,7 @@ const GLYPHS = {
 };
 
 const PRO_TOOL_IDS = new Set([
-  'long-capture', 'stepshot', 'lan-share', 'translate', 'voice', 'recorder'
+  'stepshot', 'lan-share', 'voice'
 ]);
 
 // 自定义绑定（应用/文件夹/网页/文件）的键帽图标
@@ -1141,7 +1141,7 @@ function renderTools() {
   $('#tool-grid').innerHTML = state.tools.map((tool) => `
     <button class="tool-item ${tool.implemented ? '' : 'is-todo'}" type="button" data-id="${escapeHtml(tool.id)}" ${tool.implemented ? '' : 'aria-disabled="true"'}>
       <span class="tool-mark" data-tool="${escapeHtml(tool.id)}">${window.SuiraToolArt?.render(tool.id)||GLYPHS[tool.id]||BINDING_GLYPHS.app}</span>
-      <span class="tool-copy"><b>${escapeHtml(tool.label)}${PRO_TOOL_IDS.has(tool.id) && !isPro ? '<span class="tool-pro-badge" aria-label="随序 Pro">Pro</span>' : ''}</b><small>${escapeHtml(tool.implemented ? tool.hint : '尚未实现')}</small></span>
+      <span class="tool-copy"><b>${escapeHtml(tool.label)}${PRO_TOOL_IDS.has(tool.id) && !isPro ? '<span class="tool-pro-badge" aria-label="每日有免费额度，Pro 不限次数" title="每日有免费额度，Pro 不限次数">Pro</span>' : ''}</b><small>${escapeHtml(tool.implemented ? tool.hint : '尚未实现')}</small></span>
     </button>
   `).join('');
   $$('.tool-item').forEach((button) => {
@@ -2853,7 +2853,7 @@ function installEvents() {
       toast('键位名片组件未就绪', 'error');
       return;
     }
-    if (window.suiraGatePro && !await window.suiraGatePro('keymap-pro', '键位海报名片')) return;
+    if (window.suiraGatePro && !await window.suiraGatePro('keymap-pro')) return;
     const recipes = await window.suira.recipes.list().catch(() => []);
     const customRecipes = (Array.isArray(recipes) ? recipes : []).filter((r) => String(r?.id || '').startsWith('user.'));
     const themeName = document.documentElement.dataset.theme || 'mist';

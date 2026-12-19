@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createVoiceWindow } = require('../lib/voice-window');
 
-function fixture({ transcribe = async () => ({ ok: true, text: 'fixture' }) } = {}) {
+function fixture({ requireTrial, transcribe = async () => ({ ok: true, text: 'fixture' }) } = {}) {
   const handlers = new Map();
   const main = {}, panel = { isVisible: () => true }, target = { hwnd: '42', focusHwnd: '43' };
   const calls = [];
@@ -43,7 +43,7 @@ function fixture({ transcribe = async () => ({ ok: true, text: 'fixture' }) } = 
     hideQuickPanel: () => calls.push(['hide']), showSettings: () => calls.push(['settings']),
     writeClipboardText: async text => calls.push(['clipboard', text]),
     pasteTo: async (to, options) => { calls.push(['paste', to, options]); return { ok: true }; },
-    transcribe
+    requireTrial, transcribe
   });
   voice.registerIpc();
   return {
@@ -87,6 +87,26 @@ test('preview only copies; panel dictation pastes without activating another win
   assert.deepEqual(f.calls.filter(([kind]) => kind === 'send'), [['send', 'voice:stop']]);
   assert.deepEqual(await f.invoke('transcribe', f.window()), { ok: true, pasted: true });
   assert.deepEqual(f.calls.slice(-2), [['clipboard', 'fixture'], ['paste', f.target, { stayInForeground: true }]]);
+});
+
+test('voice only debits successful output and checks quota before sending audio', async () => {
+  let used = 0, calls = 0;
+  const f = fixture({
+    requireTrial: async (_, options) => {
+      if (used) return { ok: false, exhausted: true };
+      if (!options?.checkOnly) used++;
+      return null;
+    },
+    transcribe: async () => (++calls === 1 ? { ok: false } : { ok: true, text: 'hello' })
+  });
+  await f.invoke('open', f.panel);
+  assert.equal(used, 0);
+  assert.equal((await f.invoke('transcribe', f.window())).ok, false);
+  assert.equal(used, 0);
+  assert.equal((await f.invoke('transcribe', f.window())).ok, true);
+  assert.equal(used, 1);
+  assert.equal((await f.invoke('transcribe', f.window())).exhausted, true);
+  assert.equal(calls, 2);
 });
 
 test('closing during recognition aborts and ignores any late answer', async () => {

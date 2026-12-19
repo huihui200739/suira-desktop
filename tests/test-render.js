@@ -871,7 +871,7 @@ try {
     for (const file of ['index.html', 'clipboardbar.html', 'quickpanel.html', 'overlay.html']) {
       // Approved PAYATHON 2026 license surface copy is validated separately by test-license-flow/test-eight-ui-fixes.
       const text = fs.readFileSync(path.join(PROJECT_ROOT, 'src', file), 'utf8')
-        .replace(/未激活 · 免费版/g, '')
+        .replace(/免费版 · 升级 Pro/g, '')
         .replace(/随序 Pro · 永久买断已生效/g, '');
       assert.ok(!text.includes('·'), file + ' 仍含中点');
     }
