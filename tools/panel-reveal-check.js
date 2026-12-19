@@ -32,14 +32,16 @@ setInterval(()=>{if(!app.isReady())return;try{
  const notice=await panel.evaluate(`(()=>{
    const el=document.getElementById('quick-update');
    const hidden=el.hidden;
-   renderUpdate({current:'1.0.0',version:'1.0.1',phase:'available'});
+   renderUpdate({current:'1.0.0',version:'1.0.1',phase:'available',notes:'测试更新 <b>说明</b>'});
    const label=el.textContent,visible=el.checkVisibility();
    el.click();
    const action=document.getElementById('update-action').textContent;
+   const notes=document.getElementById('update-notes');
+   const safe=notes.checkVisibility() && notes.textContent==='测试更新 <b>说明</b>' && !notes.children.length;
    closeUpdates();renderUpdate({phase:'current'});
-   return {hidden,label,visible,action,cleared:el.hidden};
+   return {hidden,label,visible,action,safe,cleared:el.hidden && notes.hidden};
  })()`);
- assert.deepEqual(notice,{hidden:true,label:'新版本 1.0.1',visible:true,action:'下载更新',cleared:true});
+ assert.deepEqual(notice,{hidden:true,label:'新版本 1.0.1',visible:true,action:'下载更新',safe:true,cleared:true});
  const first=await rpc();
  assert.equal(first.visible,true,'The repeated request starts with the panel open');
  await panel.evaluate('window.suira.quick.show()');

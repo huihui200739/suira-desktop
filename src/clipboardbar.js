@@ -344,6 +344,7 @@
     const appName = item.appName || SOURCE_LABELS[item.sourceType] || '本机';
     const source = `<span class="card-source-icon"${item.appName ? ` data-source-app="${escapeHtml(item.appName)}"` : ''} role="img" aria-label="来源：${escapeHtml(appName)}" title="${escapeHtml(appName)}"><span>${escapeHtml(appName.slice(0, 1).toUpperCase())}</span></span>`;
     const details = item.color ? item.color.rgb : cardDetails(item);
+    const summary = item.kind === 'image' ? details.split(' · ')[0] : details;
     const metadata = [time, details].filter(Boolean).join(' · ');
     const tagsHtml = item.tags?.length
       ? `<div class="card-tags" aria-label="分组标签">${item.tags.slice(0, 3).map(t => `<span class="card-tag-chip">#${escapeHtml(t)}</span>`).join('')}${item.tags.length > 3 ? `<span class="card-tag-chip">+${item.tags.length - 3}</span>` : ''}</div>`
@@ -377,7 +378,7 @@
       <div class="${visualClass}">${visual}</div>
       ${smartHtml}
       ${tagsHtml}
-      <div class="card-foot">${source}<span class="card-metadata" title="${escapeHtml(metadata)}">${escapeHtml(metadata)}</span>${index < 9 ? `<kbd class="card-hotkey" aria-hidden="true" title="Alt+${index + 1} 快速粘贴">${index + 1}</kbd>` : ''}</div>
+      <div class="card-foot">${source}<span class="card-metadata" title="${escapeHtml(metadata)}">${escapeHtml([time, summary].filter(Boolean).join(' · '))}</span>${index < 9 ? `<kbd class="card-hotkey" aria-hidden="true" title="Alt+${index + 1} 快速粘贴">${index + 1}</kbd>` : ''}</div>
     </article>`;
   }
 
@@ -655,6 +656,10 @@
     }
     renderTagFilters();
     $$('[data-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === state.filter)));
+    const more = $('#bar-more-filters');
+    const extra = $('#bar-extra-filters [aria-pressed="true"]');
+    more.textContent = (extra?.textContent || '更多') + ' ▾';
+    more.classList.toggle('is-active', Boolean(extra));
     configureEmpty();
     syncSelection();
     syncTrackFades();
@@ -1300,6 +1305,7 @@
     const rect = button.getBoundingClientRect();
     sharePanel.style.top = `${rect.bottom + 4}px`;
     sharePanel.style.right = `${Math.max(8, innerWidth - rect.right)}px`;
+    sharePanel.style.maxHeight = Math.max(64, innerHeight - rect.bottom - 12) + 'px';
     sharePanel.showPopover();
     sharePanel.firstElementChild.focus({ preventScroll: true });
   }
@@ -1359,12 +1365,12 @@
       const result = await state.barApi.sendImages(ids);
       if (!result?.ok) throw new Error(result?.error || '批量发送失败');
       const count = result.count || ids.length;
-      morph?.finish(`已发送 ${count} 张`, 800);
+      morph?.finish((result.pasted ? '已粘贴 ' : '已复制 ') + count + ' 张', 800);
       state.batchMode = false;
       state.checkedImages.clear();
       syncSelection();
       if (result.pasted) {
-        showNotice(`已一次发送 ${count} 张图片到当前窗口`, false, true);
+        showNotice(`已粘贴 ${count} 张图片到输入框`, false, true);
       } else {
         showNotice(`已复制 ${count} 张原图到剪贴板，按 Ctrl+V 即可一次发送`, false, true);
       }
@@ -1676,6 +1682,7 @@
     bar.classList.toggle('is-split-view', isSplit);
     pane.hidden = !isSplit;
     $('#bar-view-toggle')?.setAttribute('aria-pressed', String(isSplit));
+    $('#bar-view-toggle').title = isSplit ? '切换到横向画廊' : '切换到双栏预览';
     if (!isSplit) return;
     const item = state.items[state.selected];
     const title = $('#bar-split-title');
@@ -1951,6 +1958,14 @@
     $('#bar-search')?.addEventListener('input', event => {
       state.interactionRevision++;
       state.query = event.target.value; clearNotice(); applyFilters();
+    });
+    $('#bar-more-filters').addEventListener('click', event => {
+      const choices = $$('#bar-extra-filters [data-filter]').map(option => [
+        (option.dataset.filter === state.filter ? '✓ ' : '') +
+          (option.dataset.filter.startsWith('tag:') ? '#' : '') + option.textContent,
+        () => option.click()
+      ]);
+      showShareMenu(event.currentTarget, choices);
     });
     $('.bar-filters')?.addEventListener('click', event => {
       const button = closestFrom(event.target, '[data-filter]');

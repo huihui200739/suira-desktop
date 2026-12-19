@@ -290,6 +290,7 @@ const PROBE = `
       countText: document.getElementById('bar-count') ? document.getElementById('bar-count').textContent : '',
       selectionHidden: selection ? selection.hidden : null,
       selectionPressed: selection?.getAttribute('aria-pressed'),
+      imageHint: cards[0]?.querySelector('.card-metadata')?.dataset.hint || cards[0]?.querySelector('.card-metadata')?.title,
       imageMetadata: cards[0]?.querySelector('.card-metadata')?.textContent || '',
       noticeHidden: notice ? notice.hidden : null,
       noticeText: notice ? notice.textContent : '',
@@ -551,7 +552,7 @@ async function runChecks(send) {
   check('超长文本被截断到 180 字', initial.snippetLengths.includes(180), JSON.stringify(initial.snippetLengths));
   check('默认选中第 1 条', initial.selectedIndex === 0 && initial.selectedId === 'img-1',
     initial.selectedIndex + ' / ' + initial.selectedId);
-  check('当前卡片默认未勾选，原图信息正确', initial.selectionPressed === 'false' && initial.imageMetadata.includes('3158×1974 · 679 KB'), initial.imageMetadata);
+  check('当前卡片默认未勾选，原图信息正确', initial.selectionPressed === 'false' && initial.imageMetadata.includes('3158×1974') && initial.imageHint.includes('3158×1974 · 679 KB'), initial.imageMetadata);
   check('卡片内容不横向溢出', initial.cardOverflow.every((value) => value === 0),
     JSON.stringify(initial.cardOverflow));
   check('页面无整体滚动条 / 溢出', noOverflow(initial),
@@ -727,6 +728,14 @@ async function runChecks(send) {
     var query = async function(value){search.value=value;search.dispatchEvent(new Event('input',{bubbles:true}));await wait();};
     var filter = async function(value){document.querySelector('[data-filter="'+value+'"]').click();await wait();};
     var result={};
+    const extra=document.getElementById('bar-more-filters');
+    extra.click();await wait();
+    const smart=Array.from(document.querySelectorAll('#bar-share button')).find(b=>b.textContent==='今天');
+    result.extraVisible=Boolean(smart?.checkVisibility());
+    smart?.click();await wait();
+    result.smartSelected=extra.textContent.includes('今天') && document.querySelector('[data-filter="smart:今天"]').getAttribute('aria-pressed')==='true';
+    await filter('all');
+    result.extraReset=extra.textContent.includes('更多');
     var filterButton=document.querySelector('[data-filter="text"]');
     var enter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
     var commits=window.__calls.commit.length;

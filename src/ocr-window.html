@@ -40,6 +40,7 @@
       <section class="ocr-win-left" id="ocr-win-left" aria-label="原图对照预览">
         <div class="preview-head">
           <strong><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M8 8h1"/></svg>图像预览</strong>
+          <button id="ocr-view-mode" type="button" hidden></button>
         </div>
         <div class="ocr-win-viewport" id="ocr-win-viewport">
           <div class="ocr-win-canvas-wrap" id="ocr-win-canvas-wrap">
@@ -62,7 +63,6 @@
           </button>
         </div>
         <div class="ocr-selection-controls">
-          <button id="ocr-view-mode" type="button" hidden></button>
           <button id="ocr-select-all" type="button" title="全选当前文字" aria-label="全选当前文字">
             <svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M7 9h10M7 12h10M7 15h7"/></svg>
             <span>全选</span>

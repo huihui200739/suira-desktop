@@ -145,7 +145,9 @@ function makeValidPngBuffer(w = 4, h = 4) {
     { id: 8, type: 'text', x: 600, y: 200, text: '随序标注', width: 4, color: '#000' }
   ];
   assert.equal(tools.hitTestAnnotations(items, { x: 100, y: 140 })?.id, 1);
-  assert.equal(tools.hitTestAnnotations(items, { x: 160, y: 140 }), null);
+  assert.equal(tools.hitTestAnnotations(items, { x: 160, y: 140 })?.id, 1);
+  assert.equal(tools.hitTestAnnotations(items, { x: 195, y: 152 })?.id, 1);
+  assert.equal(tools.hitTestAnnotations(items, { x: 56, y: 140 }), null);
   assert.equal(tools.hitTestAnnotations(items, { x: 350, y: 100 })?.id, 2);
   assert.equal(tools.hitTestAnnotations(items, { x: 100, y: 290 })?.id, 3);
   assert.equal(tools.hitTestAnnotations(items, { x: 280, y: 270 })?.id, 4);

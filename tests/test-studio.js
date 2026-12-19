@@ -16,7 +16,12 @@ const {generateKey}=require('../lib/crypto-store');
 async function run() {
   const rows=Array.from({length:10000},(_,i)=>({id:String(i),createdAt:i,title:'文档 '+i,kind:'text',text:'示例'}));
   const mixed = [...rows, {id:'md',meta:{workspace:'markdown'}}];
-  assert.deepEqual(pageOf(mixed,{countOnly:true}),{total:10000});
+  assert.deepEqual(pageOf(mixed,{countOnly:true}),{total:10000,byKind:{text:10000,files:0,link:0,image:0}});
+  const library = pageOf([...mixed,{kind:'image'},{kind:'image'},{kind:'link'},{kind:'files'}],{filter:'image'});
+  assert.equal(library.count,2);
+  assert.equal(library.total,10004);
+  assert.equal(library.uniqueImages,null);
+  assert.deepEqual(library.byKind,{text:10000,image:2,files:1,link:1});
   assert.equal(pageOf(mixed,{query:'文档 0'}).total, pageOf(mixed,{countOnly:true}).total);
   const times=[];
   for(let i=0;i<101;i++){
@@ -31,6 +36,7 @@ async function run() {
   assert.equal(pageOf(rows,{page:999}).items.length,40);
   assert.equal(pageOf(rows,{query:'文档 0'}).items[0].id,'0');
   const copies=[0,1,2].map(i=>({id:'im'+i,kind:'image',meta:{hash:i?'a':'b'}}));
+  assert.equal(pageOf(copies).uniqueImages,2);
   assert.equal(pageOf(copies,{view:'duplicates'}).count,2);
   const memory=createRegionMemory();
   const session={bounds:{x:-100,width:900,height:600},scaleFactor:1.25};

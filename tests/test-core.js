@@ -12,6 +12,10 @@ function t(name, fn) {
 }
 
 console.log('\n== mergeLines ==');
+t('OCR 合并仅连接软换行，保留标题、项目符号及空行', () => {
+  const input = '本次重点优化\n·悬浮板：优化Alt唤起。\n·轻量录屏：支持10、20、25FPS，记住保存目\n录。\n) Markdown：简化侧栏。\n提取文字：全选。\n\nhello\nworld';
+  assert.equal(mergeLines(input, {ocr:true}), '本次重点优化\n• 悬浮板：优化 Alt 唤起。\n• 轻量录屏：支持 10、20、25 FPS，记住保存目录。\n• Markdown：简化侧栏。\n提取文字：全选。\n\nhello world');
+});
 t('中文断行不加空格', () => assert.strictEqual(mergeLines('第一行\n第二行'), '第一行第二行'));
 t('英文断行加空格', () => assert.strictEqual(mergeLines('hello\nagain'), 'hello again'));
 t('中英混排中文处不加空格', () => assert.strictEqual(mergeLines('测试\ntext'), '测试text'));

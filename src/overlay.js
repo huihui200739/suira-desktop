@@ -2539,7 +2539,7 @@ function startAnnotation(event, p) {
   if (!state.selection) return;
   const s = state.selection;
   const isFreehand = state.tool === 'pen' || state.tool === 'highlighter';
-  if (!isFreehand && tryInteractAnnotation(p, { allowUnselected: state.tool !== 'text' })) {
+  if (!isFreehand && state.tool !== 'text' && !event.altKey && tryInteractAnnotation(p)) {
     return;
   }
   if (state.tool === 'text') {

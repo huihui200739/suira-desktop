@@ -29,12 +29,15 @@
         <button type="button" data-filter="link" aria-pressed="false">链接</button>
         <button type="button" data-filter="files" aria-pressed="false">文件</button>
         <button type="button" data-filter="favorite" aria-pressed="false">收藏</button>
+        <button type="button" id="bar-more-filters" aria-haspopup="dialog" aria-expanded="false" aria-controls="bar-share">更多 ▾</button>
+        <span id="bar-extra-filters" hidden>
         <button type="button" data-filter="smart:去重" aria-pressed="false" title="只显示每组最新的一项，保留原始记录">去重</button>
         <button type="button" data-filter="smart:今天" aria-pressed="false">今天</button>
         <button type="button" data-filter="smart:代码" aria-pressed="false">代码</button>
         <button type="button" data-filter="smart:颜色" aria-pressed="false">颜色</button>
         <button type="button" data-filter="smart:邮箱" aria-pressed="false">邮箱</button>
         <span class="bar-tag-filters" id="bar-tag-filters" hidden></span>
+        </span>
       </nav>
       <div class="bar-tools">
         <button class="bar-retry" id="bar-refresh-retry" type="button" title="刷新失败，重试" aria-label="刷新失败，重试" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/></svg></button>
@@ -47,7 +50,7 @@
           <button id="bar-stack-clear" type="button" title="清空并退出粘贴队列" aria-label="清空粘贴队列">×</button>
         </span>
         <button id="bar-stack-toggle" class="bar-icon-button" type="button" title="顺序粘贴栈（点击多条按序入队）" aria-label="顺序粘贴栈" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h8M17 14l3 3-3 3"/></svg></button>
-        <button id="bar-view-toggle" class="bar-icon-button" type="button" title="切换画廊流 / 极速双栏列表" aria-label="切换画廊流与双栏列表" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg></button>
+        <button id="bar-view-toggle" class="bar-icon-button" type="button" title="切换到双栏预览" aria-label="切换画廊与双栏预览" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg></button>
         <button id="bar-shelf-pin" class="bar-icon-button" type="button" title="置顶剪贴板" aria-label="置顶剪贴板" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 7 3 4H6l3-4zM12 14v7"/></svg></button>
         <button id="bar-lan-share" class="bar-icon-button" type="button" title="局域网扫码互传（推图/文件到手机）" aria-label="局域网扫码互传"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 17.5h6.5m-2.5-2.5 2.5 2.5-2.5 2.5"/></svg></button>
         <button id="bar-library" type="button" title="打开完整内容库" aria-label="打开完整内容库"><span>内容库</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>

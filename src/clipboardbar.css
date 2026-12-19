@@ -18,7 +18,7 @@ kbd {
   --bar-active: color-mix(in srgb, var(--accent-3) 62%, var(--slate-1));
   position: absolute; inset: 0; isolation: isolate; display: grid; grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden; border: 1px solid var(--tier-float-edge, var(--slate-6));
-  background: var(--tier-float-bg, var(--slate-2));
+  background: linear-gradient(114deg,color-mix(in srgb,var(--blue-4) 42%,transparent),transparent 50%,color-mix(in srgb,var(--jade-3) 34%,transparent)),var(--tier-float-bg, var(--slate-2));
   box-shadow: var(--tier-float-highlight);
 }
 .bar-head {
@@ -104,11 +104,11 @@ kbd {
 
 /* 极速双栏列表视图（左列表 + 右完整预览） */
 .bar:is([data-view="split"], .is-split-view) .bar-body {
-  display: grid; grid-template-columns: minmax(280px, 36%) minmax(0, 1fr); gap: 10px; padding: 4px var(--bar-gutter) 12px;
+  display: grid; grid-template-columns: clamp(250px,32%,420px) minmax(0, 1fr); grid-template-rows:minmax(0,1fr); gap: 10px; padding: 4px var(--bar-gutter) 12px;
 }
 .bar:is([data-view="split"], .is-split-view) .bar-track {
   --bar-card-size: 56px; --bar-card-gap: 6px;
-  flex-direction: column; overflow-x: hidden; overflow-y: auto; gap: 6px; padding: 0 4px 0 0; mask-image: none;
+  flex-direction: column; min-height:0; overflow-x: hidden; overflow-y: auto; gap: 6px; padding: 0 4px 0 0; mask-image: none;
 }
 .bar:is([data-view="split"], .is-split-view) .bar-card {
   width: 100%; height: 56px; min-height: 56px; flex-direction: row; align-items: center; padding: 8px 10px; gap: 10px; border-radius: 10px;
@@ -126,7 +126,7 @@ kbd {
   border: 1px solid var(--slate-5); background: var(--slate-2);
 }
 .bar:is([data-view="split"], .is-split-view) .card-image-slot .card-thumb {
-  width: 100%; height: 100%; object-fit: cover; border-radius: 0;
+  width: 100%; height: 100%; object-fit: contain; border-radius: 0;
 }
 .bar:is([data-view="split"], .is-split-view) .card-image-meta {
   display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; flex: 1;
@@ -171,8 +171,8 @@ kbd {
   flex: 1; min-height: 0; overflow: auto; padding: 10px 14px; font-size: var(--text-2); white-space: pre-wrap; word-break: break-word;
 }
 .bar-split-body.is-image-preview {
-  display: grid; place-items: center; padding: 10px; overflow: hidden;
-  background: var(--slate-2);
+  display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); place-items:center; padding:8px; overflow:hidden;
+  background:radial-gradient(circle,var(--slate-5) .7px,transparent 1px) 0 0/14px 14px,var(--slate-2);
 }
 .bar-split-body img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px; box-shadow: var(--shadow-card); }
 .bar-split-decode {
@@ -280,19 +280,31 @@ kbd {
 .card-actions > button[data-card-action="favorite"][aria-pressed="true"] svg path { fill: currentColor; }
 .card-actions:has(.action-strip:not([hidden])) > [data-card-action="more"], .card-more-slot:empty { display: none; }
 .card-head :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.bar-filters button[data-filter]:not(:first-child)::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--filter-dot,var(--slate-9)); }
-.bar-filters [data-filter="text"] { --filter-dot:var(--slate-11); }
-.bar-filters [data-filter="image"] { --filter-dot:var(--jade-9); }
-.bar-filters [data-filter="link"] { --filter-dot:var(--blue-9); }
-.bar-filters [data-filter="files"] { --filter-dot:var(--amber-9); }
-.bar-filters [data-filter="favorite"] { --filter-dot:var(--red-9); }
+#bar-more-filters { max-width:128px; overflow:hidden; text-overflow:ellipsis; display:block; }
+#bar-more-filters.is-active { color:var(--accent-11); background:var(--accent-3); }
 .card-type {
   position: static; transform: none; display: inline-flex; align-items: center; gap: 5px;
   padding: 0 7px; border-radius: var(--radius-pill); color: var(--slate-11); background: var(--slate-3);
   white-space: nowrap; line-height: 20px; font-weight: 500; flex: none;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
-.card-type::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+/* Images identify themselves. Reserve the entire header row for actions on hover. */
+.bar-card[data-kind="image"] .card-type:not(:has(.card-favorite)) { display:none; }
+.bar:not(.is-split-view) .bar-card[data-kind="image"] { padding:7px 7px 9px; gap:6px; }
+.bar:not(.is-split-view) .bar-card[data-kind="image"] .card-head { position:absolute; inset:7px 7px auto; height:26px; z-index:2; }
+.bar:not(.is-split-view) .bar-card[data-kind="image"] .card-foot { padding-inline:4px; }
+.bar:not(.is-split-view) .bar-card[data-kind="image"] .card-select { background:var(--slate-1); }
+.bar:not(.is-split-view) .bar-card[data-kind="image"] .card-actions { border-radius:8px; padding:1px 3px; background:var(--slate-1); box-shadow:var(--shadow-card); }
+.bar:not(.is-split-view) .card-image-slot { border-radius:10px; border:1px solid var(--slate-4); }
+.bar-card[data-kind="text"] { background:linear-gradient(152deg,var(--blue-2),var(--slate-1) 65%); }
+.bar-track:not(.has-checked-images) .bar-card.is-selected, .bar-card.is-checked { border-color:var(--blue-9); box-shadow:inset 0 0 0 1px var(--blue-9); }
+.bar:not(.is-split-view) .bar-card[data-kind="image"].is-checked .card-select, .bar-card.is-checked .card-select { background:var(--blue-9); color:var(--on-accent); }
+.bar-tools #bar-multi-image { background:var(--slate-1); border-color:var(--slate-5); color:var(--slate-12); }
+.bar-tools #bar-multi-image:is(:hover,[aria-pressed="true"]) { color:var(--blue-11); background:var(--blue-3); }
+@media(max-width:620px) {
+  .bar:is([data-view="split"],.is-split-view) .bar-body { grid-template-columns:42% minmax(0,1fr); }
+  .bar-split-head span,.bar.is-split-view .card-foot,.bar-title { display:none; }
+}
 .bar-card[data-kind="image"] .card-type { color: var(--jade-11); background: var(--jade-3); }
 .bar-card[data-kind="link"] .card-type { color: var(--blue-11); background: var(--blue-3); }
 .bar-card[data-kind="files"] .card-type { color: var(--amber-11); background: var(--amber-3); }
@@ -449,7 +461,7 @@ kbd {
   background: var(--slate-2); font: var(--text-2)/1.6 var(--font-ui);
 }
 #bar-share {
-  position: fixed; inset: auto; margin: 0; min-width: 144px; max-width: calc(100vw - 16px);
+  position: fixed; inset: auto; margin: 0; min-width: 144px; overflow:auto; box-shadow:var(--shadow-float); max-width: calc(100vw - 16px);
   padding: 4px; border: 1px solid var(--slate-6); border-radius: 8px;
   color: var(--slate-12); background: var(--slate-1); font: var(--text-2)/1.5 var(--font-ui);
 }

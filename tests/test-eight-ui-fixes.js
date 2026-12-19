@@ -438,6 +438,7 @@ const { openPageSession } = require('../tools/cdp-browser');
         const txtCard = byId('txt-1');
         const countOccurrences = (str, needle) => (String(str || '').match(new RegExp(needle.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&'), 'gi')) || []).length;
         return {
+          imgFull: imgCard.querySelector('.card-metadata')?.dataset.hint || imgCard.querySelector('.card-metadata')?.title,
           imgMeta: imgCard.querySelector('.card-metadata')?.textContent || '',
           linkUtmDomainCount: countOccurrences(linkUtm.textContent, 'github.com'),
           linkUtmCaption: linkUtm.querySelector('.card-caption')?.textContent || '',
@@ -455,7 +456,7 @@ const { openPageSession } = require('../tools/cdp-browser');
         };
       })()`);
 
-      assert.ok(gallery.imgMeta.includes('640×380 · 12.9 KB'), `image meta should keep resolution & KB: ${gallery.imgMeta}`);
+      assert.ok(gallery.imgFull.includes('640×380 · 12.9 KB') && gallery.imgMeta.includes('640×380') && !gallery.imgMeta.includes('KB'), `image meta should keep resolution & KB: ${gallery.imgMeta}`);
       assert.equal(gallery.linkUtmDomainCount, 1, `github.com must appear once on link card, got ${gallery.linkUtmDomainCount}`);
       assert.ok(gallery.linkUtmCaption.startsWith('/huihui200739/'), `link caption should start with path: ${gallery.linkUtmCaption}`);
       assert.doesNotMatch(gallery.linkUtmMeta, /\bB\b|KB|MB/, `link meta must omit UTF-8 byte count: ${gallery.linkUtmMeta}`);
@@ -505,7 +506,7 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.equal(split.hasSplitClass, true);
       assert.equal(split.slotWidth, 48, `split thumbnail slot width should be 48px, got ${split.slotWidth}`);
       assert.equal(split.slotHeight, 36, `split thumbnail slot height should be 36px, got ${split.slotHeight}`);
-      assert.equal(split.thumbObjectFit, 'cover');
+      assert.equal(split.thumbObjectFit, 'contain');
       assert.equal(split.imgMetaDisplay, 'flex');
       for (const c of split.cards) {
         assert.equal(c.height, 56, `split card ${c.id} height should be 56px, got ${c.height}`);
@@ -955,7 +956,7 @@ const { openPageSession } = require('../tools/cdp-browser');
 
     assert.match(css, /\.bar:is\(\[data-view="split"\],\s*\.is-split-view\)\s+\.bar-card\s*\{[^}]*height:\s*56px/);
     assert.match(css, /\.bar:is\(\[data-view="split"\],\s*\.is-split-view\)\s+\.card-image-slot\s*\{[^}]*width:\s*48px;[^}]*height:\s*36px/);
-    assert.match(css, /\.bar:is\(\[data-view="split"\],\s*\.is-split-view\)\s+\.card-image-slot\s+\.card-thumb\s*\{[^}]*object-fit:\s*cover/);
+    assert.match(css, /\.bar:is\(\[data-view="split"\],\s*\.is-split-view\)\s+\.card-image-slot\s+\.card-thumb\s*\{[^}]*object-fit:\s*contain/);
     assert.match(css, /\.bar:is\(\[data-view="split"\],\s*\.is-split-view\)\s+\.card-image-meta\s*\{[^}]*display:\s*flex/);
     assert.match(css, /\.bar:is\(\[data-view="split"\],\s*\.is-split-view\)\s+\.card-snippet\s*\{[^}]*display:\s*block[^}]*text-overflow:\s*ellipsis/);
     assert.match(js, /classList\.toggle\('is-split-view',\s*isSplit\)/);

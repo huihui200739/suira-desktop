@@ -933,7 +933,7 @@ t('性能回归：标注历史层、主题缓存、临时画布与大文本热�
   if (!overlay.includes('function closeOriginalViewer()') || !overlay.includes("removeAttribute('src')")) throw new Error('查看原图关闭后要释放 PNG 位图');
   if (!overlay.includes('function resizeCanvases(force = false)')) throw new Error('尺寸未变时不应整屏重绘');
   if (!overlay.includes('mosaicPaletteColors')) throw new Error('马赛克颜色不能逐格重新拼字符串');
-  if (!actions.includes("return parts.join('');")) throw new Error('mergeLines 不能用 O(n²) 字符串累加');
+  if (!read('src/text-spacing.js').includes("const merged = parts.join('');") || !actions.includes("require('../src/text-spacing')")) throw new Error('mergeLines 不能用 O(n²) 字符串累加');
   if (store.includes('}, null, 2)')) throw new Error('store 整库序列化不应带缩进');
   if (!clipboardHistoryJs.includes('imageBlobFingerprint')) throw new Error('剪贴板轮询要先比对轻量指纹');
   if (!panel.includes("image.getAttribute('src')!==currentContext.thumbnail")) throw new Error('最近内容缩略图不能每秒重新解码');

@@ -1626,6 +1626,10 @@ function renderUpdate(value){
     : value.phase === 'downloading' ? '下载中 ' + Math.round(value.percent || 0) + '%' : '新版本 ' + value.version;
   updateState=value;$('#update-version').textContent=`当前 ${value.current||''}${value.version?' → '+value.version:''}`;
   $('#update-message').textContent=value.message||'检查是否有新的正式版本。';
+  const notes = $('#update-notes');
+  const content = value.version && value.notes || '';
+  if (notes.textContent !== content) notes.textContent = content;
+  notes.hidden = !content;
   $('#update-progress').hidden=value.phase!=='downloading';$('#update-progress').value=value.percent||0;
   $('#update-calendar').hidden=!value.calendarPending;
   const button=$('#update-action');

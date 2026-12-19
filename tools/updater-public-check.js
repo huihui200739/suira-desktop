@@ -17,7 +17,7 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-'));let child;
  const engine=new NsisUpdater();engine.forceDevUpdateConfig=true;engine.disableDifferentialDownload=true;engine.logger=null;engine.updateConfigPath=${JSON.stringify(path.join(tmp,'app-update.yml'))};
  const controller=new UpdateController({version:app.getVersion(),supported:()=>true,factory:()=>engine});controller.on('state',value=>{if(value.phase==='downloading')console.log('Download '+Math.round(value.percent)+'%');});
  await controller.check();assert.equal(controller.snapshot().phase,current?'current':'available',JSON.stringify(controller.snapshot()));
- if(!current){assert.equal(controller.snapshot().version,${JSON.stringify(pkg.version)});await controller.download();assert.equal(controller.snapshot().phase,'ready',JSON.stringify(controller.snapshot()));assert.equal(crypto.createHash('sha512').update(fs.readFileSync(engine.installerPath)).digest('base64'),${JSON.stringify(manifest.sha512)});}
+ if(!current){assert.ok(controller.snapshot().notes?.length>10,'Expected readable release notes');assert.equal(controller.snapshot().version,${JSON.stringify(pkg.version)});await controller.download();assert.equal(controller.snapshot().phase,'ready',JSON.stringify(controller.snapshot()));assert.equal(crypto.createHash('sha512').update(fs.readFileSync(engine.installerPath)).digest('base64'),${JSON.stringify(manifest.sha512)});}
  console.log(current?'PASS current installed version reports latest':'PASS older version discovers public release and downloads matching installer anonymously');app.quit();}).catch(e=>{console.error(e.message);app.exit(1);});`);
  const env={...process.env,APPDATA:path.join(tmp,'roaming'),LOCALAPPDATA:path.join(tmp,'local')};delete env.ELECTRON_RUN_AS_NODE;delete env.GH_TOKEN;delete env.GITHUB_TOKEN;delete env.UPDATE_RELEASE_TOKEN;fs.mkdirSync(env.APPDATA);fs.mkdirSync(env.LOCALAPPDATA);
  const runtime=[process.env.SUIRA_ELECTRON,'C:\\suira-electron\\electron.exe',path.join(root,'node_modules/electron/dist/electron.exe')].filter(Boolean).find(fs.existsSync);assert.ok(runtime);
@@ -40,7 +40,7 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-'));let child;
      else resolve();
    });
  });
- const proof={version:pkg.version,previousVersion:previous,checkedAt:new Date().toISOString(),anonymous:true,productionFeed:true,olderVersionDiscoversRelease:true,downloadSha512:manifest.sha512,currentVersionReportsLatest:true,isolatedDataAndCache:true,installationTriggered:false};
+ const proof={version:pkg.version,previousVersion:previous,checkedAt:new Date().toISOString(),anonymous:true,productionFeed:true,olderVersionDiscoversRelease:true,releaseNotesAvailable:true,downloadSha512:manifest.sha512,currentVersionReportsLatest:true,isolatedDataAndCache:true,installationTriggered:false};
  fs.writeFileSync(path.join(root,'docs',`updater-public-${pkg.version}-verification.json`),JSON.stringify(proof,null,2)+'\n');
  console.log('PASS public updater verification from '+previous+' to '+pkg.version);
 })().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(async()=>{if(child&&child.exitCode===null)child.kill();await new Promise(resolve=>setTimeout(resolve,400));const absolute=path.resolve(tmp);if(path.dirname(absolute)!==path.resolve(os.tmpdir())||!path.basename(absolute).startsWith('suira-workspace-'))throw Error('Unsafe cleanup');fs.rmSync(absolute,{recursive:true,force:true,maxRetries:4,retryDelay:300});});

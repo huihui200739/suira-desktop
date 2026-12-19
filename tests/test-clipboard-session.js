@@ -12,3 +12,51 @@ assert.equal(currentPasteTarget(self,owner,b,true).hwnd,'202','历史条临时�
 assert.equal(currentPasteTarget(self,owner,a,false),null,'过期历史条不能沿用旧目标');
 assert.equal(currentPasteTarget(null,owner,a,true),null);
 console.log('PASS 剪贴板每次绑定当前窗口，面板交接、窗口切换与过期会话不复用旧目标');
+
+// Exercise the actual IPC and paste decision with fake foreground/clipboard boundaries.
+async function testBatchPaste() {
+  const path = require('node:path');
+  const source = require('node:fs').readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  const paste = source.slice(source.indexOf('async function tryReturnToTarget('), source.indexOf('async function focusWindowForReturn('));
+  const ipc = source.slice(source.indexOf("  windowIpc.handle('clipboard-bar:send-images'"), source.indexOf("  windowIpc.handle('clipboard-bar:copy-text'"));
+  let send, written, current = A, busy = false, hides = 0, pastes = 0;
+  const win = { isVisible: () => true, isDestroyed: () => false, webContents: {} };
+  const file = id => path.resolve('test-' + id + '.png');
+  const sandbox = {
+    windowIpc: { handle(channel, fn) { send = fn; } },
+    clipboardBarWindow: win, clipboardShowRevision: 3, clipboardSessionTarget: a, clipboardClickTarget: null,
+    process: { pid: owner }, path, fsp: { stat: async () => ({ isFile: () => true }) },
+    store: { getSettings: () => ({}), getItem: id => ({ kind:'image', filePath:file(id) }) },
+    currentPasteTarget, decideCommit: require('../lib/return-target').decideCommit,
+    queryForeground: async () => self,
+    islandModel: { isShelfablePath: path.isAbsolute },
+    panelNative: { foreground: () => self, allowForeground() {} },
+    foregroundProbe: {
+      start: async () => {}, query: async () => current,
+      pasteTo: async target => { assert.equal(target.hwnd, A.hwnd); pastes++; return { ok:true }; }
+    },
+    writeClipboardFileList(bar, files) {
+      if (busy) throw Error('剪贴板正被占用');
+      written = Array.from(files);
+    },
+    hideClipboardBar: () => hides++
+  };
+  require('node:vm').runInNewContext(paste + '\n' + ipc, sandbox);
+  const request = () => send({sender:win.webContents}, ['b','a','b']);
+  const first = request();
+  assert.equal((await request()).ok, false, 'ignore double click while originals are being checked');
+  assert.equal((await first).pasted, true);
+  assert.deepEqual(written, [file('b'),file('a')]);
+  assert.equal(hides, 1);
+  current = B;
+  const mismatch = await request();
+  assert.equal(mismatch.copied, true);
+  assert.equal(mismatch.canPaste, false);
+  assert.equal(hides, 1, 'keep the manual paste hint visible');
+  busy = true;
+  assert.match((await request()).error, /占用/);
+  assert.equal(pastes, 1);
+  assert.equal(win.__pastingHistory, false);
+  console.log('PASS multi-image IPC handles double click, preserves order and keeps failed paste visible');
+}
+testBatchPaste().catch(error => { console.error(error); process.exitCode=1; });

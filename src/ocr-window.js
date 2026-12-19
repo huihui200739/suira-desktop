@@ -481,21 +481,7 @@
   $('#ocr-merge-btn')?.addEventListener('click', () => {
     const text = currentPrimaryText();
     if (!text.trim()) return;
-    const merged = text
-      .replace(/\r\n/g, '\n')
-      .split(/\n{2,}/)
-      .map((para) => para
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .reduce((acc, line) => {
-          if (!acc) return line;
-          const joiner = /[\u4e00-\u9fff]$/.test(acc) && /^[\u4e00-\u9fff]/.test(line) ? '' : ' ';
-          return acc + joiner + line;
-        }, ''))
-      .filter(Boolean)
-      .join('\n\n');
-    editorEl.value = window.SuiraTextSpacing ? window.SuiraTextSpacing.compactCapture(merged) : merged;
+    editorEl.value = window.SuiraTextSpacing.mergeLines(text, { ocr: true });
     editorEl.dispatchEvent(new Event('input'));
     setStatus('已合并断行', 'ok');
   });

@@ -273,8 +273,7 @@ async function refreshShelf() {
   state.tasks = tasks || [];
   if (contentVersion === contentRefreshVersion) {
     state.items = items || [];
-    const libCount = library?.total ?? state.items.filter((item) => !item.meta?.workspace).length;
-    if ($('#nav-library-count')) $('#nav-library-count').textContent = String(libCount);
+    syncLibraryCount(library, state.items);
     if (state.page === 'library') renderLibrary();
   }
   state.executions = executions || [];
@@ -1025,6 +1024,14 @@ function observeLibraryThumbnails(grid) {
 }
 
 let libraryRefreshVersion = 0;
+function syncLibraryCount(result, items) {
+  const badge = $('#nav-library-count');
+  if (!badge) return;
+  const total = result?.total ?? items.filter(item => !item.meta?.workspace).length;
+  badge.textContent = total + ' 条';
+  badge.title = '全部素材记录（含重复）' + (result?.byKind ? '，其中图片 ' + result.byKind.image + ' 张' : '');
+}
+
 async function refreshLibrary() {
   const version = ++libraryRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
@@ -1037,7 +1044,7 @@ async function refreshLibrary() {
   collectionResult=result;
   collectionPage=result?.page||0;
   libraryThumbnailRequests.clear();
-  if ($('#nav-library-count')) $('#nav-library-count').textContent = String(result?.total ?? items.length);
+  syncLibraryCount(result, items);
   renderLibrary();
 }
 
@@ -1247,21 +1254,17 @@ function formatLibraryImageCaption(item) {
 }
 
 function libraryDateBucket(timestamp, now = Date.now()) {
-  const todayStart = new Date(now);
-  todayStart.setHours(0, 0, 0, 0);
-  const yesterdayStart = new Date(todayStart);
-  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
-  const ts = Number(timestamp || 0);
-  if (ts >= todayStart.getTime()) return 'today';
-  if (ts >= yesterdayStart.getTime()) return 'yesterday';
-  return 'earlier';
+  const date = new Date(Number(timestamp));
+  if (!timestamp || !Number.isFinite(date.getTime())) return '日期未知';
+  if (date.toDateString() === new Date(now).toDateString()) return '今天';
+  return date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日';
 }
 
-const LIBRARY_DATE_GROUP_ORDER = [
-  { key: 'today', label: '今天' },
-  { key: 'yesterday', label: '昨天' },
-  { key: 'earlier', label: '更早' }
-];
+function libraryClock(timestamp) {
+  const date = new Date(Number(timestamp));
+  if (!timestamp || !Number.isFinite(date.getTime())) return '';
+  return [date.getHours(), date.getMinutes()].map(n => String(n).padStart(2, '0')).join(':');
+}
 
 function createLibraryDateGroup(key, label, count) {
   const el = document.createElement('div');
@@ -1269,7 +1272,7 @@ function createLibraryDateGroup(key, label, count) {
   el.dataset.group = key;
   el.setAttribute('role', 'heading');
   el.setAttribute('aria-level', '2');
-  el.innerHTML = `${escapeHtml(label)} <i>${count} 项</i>`;
+  el.innerHTML = `${escapeHtml(label)} <i>本页 ${count} 条</i>`;
   el._suiraSig = `${key}\0${count}`;
   return el;
 }
@@ -1326,7 +1329,7 @@ function createLibraryCard(item, derivedCount, sig) {
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
         <b class="${titleClass}" title="${escapeHtml(displayTitle || rawTitle || '')}">${escapeHtml(displayTitle)}</b>
         ${item.pinned ? '<span class="pin-mark" title="已固定，不会被自动清理">固定</span>' : ''}
-        <time>${relativeTime(item.createdAt)}</time>
+        <time>${libraryClock(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && (item.filePath || item.thumbnail)
         ? `<div class="lib-media">${item.thumbnail ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="" loading="lazy" decoding="async">` : '<span class="shelf-thumb-placeholder" aria-hidden="true"></span>'}</div>`
@@ -1388,7 +1391,18 @@ function renderLibrary() {
   const prevCards = [...grid.querySelectorAll(':scope > .library-card')];
   const focusIndex = focusedCard ? prevCards.findIndex((card) => card.dataset.id === focusedCard) : -1;
   const items = getVisibleItems();
-  $('#page-library .lib-count').textContent = String(collectionResult?.count ?? items.length)+' 项';
+  const count = collectionResult?.count ?? items.length;
+  const kinds = collectionResult?.byKind;
+  const filtered = state.query || state.filter !== 'all' || collectionView !== 'recent';
+  const summary = $('#page-library .lib-count');
+  summary.textContent = filtered || !kinds
+    ? count + (state.filter === 'image' || collectionView === 'duplicates' ? ' 张图片' : ' 条记录')
+    : '共 ' + count + ' 条记录 · 图片 ' + kinds.image + ' 张';
+  const unique = collectionResult?.uniqueImages;
+  if (kinds && !filtered && unique != null && unique < kinds.image) {
+    summary.textContent += '（去重后 ' + unique + ' 张）';
+  }
+  summary.title = kinds ? '图片 ' + kinds.image + ' · 文字 ' + kinds.text + ' · 文件 ' + kinds.files + ' · 链接 ' + kinds.link + '（含重复记录）' : '';
   window.SuiraCollection?.sync(items,collectionResult);
   if (!items.length) {
     closeLibraryMenu();
@@ -1425,12 +1439,16 @@ function renderLibrary() {
     else node.remove();
   }
   const now = Date.now();
-  const buckets = new Map(LIBRARY_DATE_GROUP_ORDER.map((group) => [group.key, []]));
-  for (const item of items) buckets.get(libraryDateBucket(item.createdAt, now)).push(item);
+  const buckets = new Map();
+  for (const item of items) {
+    const day = libraryDateBucket(item.createdAt, now);
+    if (!buckets.has(day)) buckets.set(day, []);
+    buckets.get(day).push(item);
+  }
   const visibleIds = new Set(items.slice(0, libraryVisibleLimit).map(item => item.id));
   const desired = [];
-  for (const group of LIBRARY_DATE_GROUP_ORDER) {
-    const groupItems = buckets.get(group.key);
+  for (const [day, groupItems] of buckets) {
+    const group = { key: day, label: day };
     const visibleGroupItems = groupItems.filter(item => visibleIds.has(item.id));
     if (!visibleGroupItems.length) continue;
     const groupSig = `${group.key}\0${groupItems.length}`;
@@ -1438,14 +1456,14 @@ function renderLibrary() {
     if (groupEl) {
       existingGroups.delete(group.key);
       if (groupEl._suiraSig !== groupSig) {
-        groupEl.innerHTML = `${escapeHtml(group.label)} <i>${groupItems.length} 项</i>`;
+        groupEl.innerHTML = `${escapeHtml(group.label)} <i>本页 ${groupItems.length} 条</i>`;
         groupEl._suiraSig = groupSig;
       }
     } else groupEl = createLibraryDateGroup(group.key, group.label, groupItems.length);
     desired.push(groupEl);
     for (const item of visibleGroupItems) {
       const derivedCount = derivedCounts.get(item.id) || 0;
-      const relTime = relativeTime(item.createdAt);
+      const relTime = libraryClock(item.createdAt);
       const dims = `${Math.round(Number(item.meta?.width || 0))}x${Math.round(Number(item.meta?.height || 0))}`;
       const sig = `${item.kind}\0${item.title}\0${item.pinned ? 1 : 0}\0${relTime}\0${dims}\0${item.thumbnail || ''}\0${item.text || ''}\0${item.filePath || ''}\0${derivedCount}\0${state.ocrBusy.has(item.id) ? 1 : 0}`;
       const prev = existingCards.get(item.id);

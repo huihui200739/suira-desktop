@@ -961,6 +961,12 @@ const check = (name, cond, detail) => {
         rootEl.dispatchEvent(new PointerEvent('pointerup',{clientX:224,clientY:316,bubbles:true,pointerId:85}));
         await pause();
         const resizedByHandle=state.selectedAnnotationId===rectItem.id&&Math.round(rectItem.w-origW)===24&&Math.round(rectItem.h-70)===16;
+        const countBeforeDrag=state.annotations.length;
+        drag(162,273,178,282,95);
+        await pause();
+        const movedFromInside=rectItem.x===116 && rectItem.y===239 && state.annotations.length===countBeforeDrag;
+        drag(178,282,162,273,96);
+        await pause();
         const origX=rectItem.x;
         press('a');
         // Click & drag on rect top border away from mid-edge resize handle (y=230, x=125)
@@ -1017,7 +1023,7 @@ const check = (name, cond, detail) => {
         const beautifyClosed=document.getElementById('beautify-popover').hidden;
 
         return {snapChild,snapChildSoftDimmed,snapWindow,snapWindowSoftDimmed,dragBackNoSnap,snapClicked,snapClickedSoftDimmed,
-          toolsCreated,resizedByHandle,selectedAndMoved,microMoveUndoKeepsRect,recolored,deletedOnlyOne,undoRestored,textOpened,textEdited,beautifyOpened,beautifySized,beautifyClosed};
+          toolsCreated,resizedByHandle,movedFromInside,selectedAndMoved,microMoveUndoKeepsRect,recolored,deletedOnlyOne,undoRestored,textOpened,textEdited,beautifyOpened,beautifySized,beautifyClosed};
       } finally { window.suira.capture.getData=origGetData; }
     })()`);
     for (const [k, ok] of Object.entries(stage1)) check('阶段 1 ' + k, ok, JSON.stringify(stage1));

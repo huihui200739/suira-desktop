@@ -204,10 +204,7 @@
       const b = annotationBounds(item, measureFn);
       const hit = Math.max(tolerance, (item.width || 4) / 2 + 4);
       const inOuter = p.x >= b.x - hit && p.x <= b.x + b.w + hit && p.y >= b.y - hit && p.y <= b.y + b.h + hit;
-      if (!inOuter) return false;
-      if (item.filled || b.w <= hit * 2 || b.h <= hit * 2) return true;
-      const inInner = p.x >= b.x + hit && p.x <= b.x + b.w - hit && p.y >= b.y + hit && p.y <= b.y + b.h - hit;
-      return !inInner;
+      return inOuter;
     }
     if (item.type === 'ellipse') {
       const b = annotationBounds(item, measureFn);

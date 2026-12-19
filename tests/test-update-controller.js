@@ -3,12 +3,12 @@ const assert=require('node:assert/strict'),{EventEmitter}=require('node:events')
 const { flushRendererDrafts } = require('../lib/renderer-flush');
 (async()=>{
  const engine=new EventEmitter();let checks=0,downloads=0,installs=0,saves=0;
- engine.checkForUpdates=async()=>{checks++;engine.emit('update-available',{version:'9.0.0'});};
+ engine.checkForUpdates=async()=>{checks++;engine.emit('update-available',{version:'9.0.0',releaseNotes:'<ul><li>剪贴板</li><li>速记</li></ul>'});};
  engine.downloadUpdate=async()=>{downloads++;engine.emit('download-progress',{percent:45});engine.emit('update-downloaded',{version:'9.0.0'});};
  engine.quitAndInstall=(silent,restart)=>{assert.ok(silent&&restart);assert.equal(saves,1);installs++;};
  const controller=new UpdateController({version:'0.2.12',supported:()=>true,factory:()=>engine,beforeInstall:async()=>{saves++;}});
  await controller.install();assert.equal(installs,0);await controller.check();assert.equal(controller.snapshot().phase,'available');assert.equal(downloads,0);assert.equal(engine.autoInstallOnAppQuit,false);
- await controller.download();assert.equal(controller.snapshot().phase,'ready');await controller.install();assert.equal(installs,1);assert.equal(checks,1);
+ await controller.download();assert.equal(controller.snapshot().phase,'ready');assert.equal(controller.snapshot().notes,'• 剪贴板\n• 速记');await controller.install();assert.equal(installs,1);assert.equal(checks,1);
  const failed=new UpdateController({version:'1',supported:()=>true,factory:()=>engine,beforeInstall:async()=>{throw Error('save failed');}});failed.set({phase:'ready'});await failed.install();assert.equal(failed.snapshot().phase,'ready');assert.equal(installs,1);
  const stalled = { webContents: { executeJavaScript: () => new Promise(() => {}) } };
  const timedOut = new UpdateController({

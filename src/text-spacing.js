@@ -29,6 +29,39 @@
       .replace(LATIN_BEFORE_CJK, '$1 $2');
   }
 
+  // Keep list boundaries even if OCR lost a bullet before a short field label.
+  function mergeLines(text, { ocr = false } = {}) {
+    const source = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!source) return '';
+    const marker = /^(?:[•●▪◦·◆‧]|[-*+]\s+|(?:\d{1,3}|[一二三四五六七八九十]+)[、)）]|[（(]\d+[）)]|\d{1,3}\.(?!\d)|#{1,6}\s)/u;
+    const label = /^[\p{L}\p{N}、与 /]{1,18}[:：]/u;
+    return source.split(/\n[ \t]*\n+/).map(paragraph => {
+      const lines = paragraph.split('\n').map(line => line.trim()).filter(Boolean);
+      const list = lines.some(line => marker.test(line)) ||
+        (ocr && lines.filter(line => label.test(line)).length > 1);
+      const parts = [];
+      let previous = '';
+      for (let line of lines) {
+        if (ocr) {
+          line = compactCapture(line);
+          if (list) line = line.replace(/^[)）]\s*(?=[\p{L}])/u, '• ');
+          line = line.replace(/^[·•●▪◦‧]\s*/, '• ');
+        }
+        if (previous) {
+          const boundary = marker.test(line) || /^#{1,6}\s/.test(previous) ||
+            (ocr && (label.test(line) && list || /[。！？!?：:]$/.test(previous) ||
+              (list && /\.$/.test(previous) && /^[A-Z]/.test(line))));
+          if (boundary) parts.push('\n');
+          else if (/[A-Za-z0-9,.;:!?)]$/.test(previous) && /^[A-Za-z0-9(]/.test(line)) parts.push(' ');
+        }
+        parts.push(line);
+        previous = line;
+      }
+      const merged = parts.join('');
+      return ocr ? spacePlainSegment(merged).replace(/(\d)(fps|Hz|GHz|KB|MB|GB)\b/gi, '$1 $2') : merged;
+    }).filter(Boolean).join('\n\n');
+  }
+
   function findClosingBracket(line, start) {
     let depth = 1;
     let i = start;
@@ -382,5 +415,5 @@
     return prefix + parts.join('');
   }
 
-  return { compactCapture, panguMarkdown };
+  return { compactCapture, mergeLines, panguMarkdown };
 });

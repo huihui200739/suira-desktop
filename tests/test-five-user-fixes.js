@@ -639,13 +639,13 @@ async function run() {
       needsNaturalFallback: false
     });
 
-    // L2: Date bucketing (today / yesterday / earlier) using local midnight boundaries
+    // L2: Date bucketing (today / specific dates) using local midnight boundaries
     const now = new Date(2026, 11, 16, 15, 30, 0).getTime();
-    assert.equal(libraryDateBucket(new Date(2026, 11, 16, 0, 1, 0).getTime(), now), 'today');
-    assert.equal(libraryDateBucket(new Date(2026, 11, 15, 23, 59, 0).getTime(), now), 'yesterday');
-    assert.equal(libraryDateBucket(new Date(2026, 11, 15, 0, 0, 0).getTime(), now), 'yesterday');
-    assert.equal(libraryDateBucket(new Date(2026, 11, 14, 23, 59, 59).getTime(), now), 'earlier');
-    assert.equal(libraryDateBucket(0, now), 'earlier');
+    assert.equal(libraryDateBucket(new Date(2026, 11, 16, 0, 1, 0).getTime(), now), '今天');
+    assert.equal(libraryDateBucket(new Date(2026, 11, 15, 23, 59, 0).getTime(), now), '2026年12月15日');
+    assert.equal(libraryDateBucket(new Date(2026, 11, 15, 0, 0, 0).getTime(), now), '2026年12月15日');
+    assert.equal(libraryDateBucket(new Date(2026, 11, 14, 23, 59, 59).getTime(), now), '2026年12月14日');
+    assert.equal(libraryDateBucket(0, now), '日期未知');
   });
 
   console.log(`\nPASS test-five-user-fixes (${passed} tests)`);

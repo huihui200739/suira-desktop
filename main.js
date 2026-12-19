@@ -4882,20 +4882,19 @@ function registerIpc() {
     if (!Array.isArray(ids) || ids.length < 1 || ids.length > 120 || ids.some(id => typeof id !== 'string' || id.length > 200)) {
       return { ok: false, error: '请选择有效的图片记录' };
     }
-    const items = [...new Set(ids)].map(id => store.getItem(id));
-    if (items.some(item => item?.kind !== 'image' || !item.filePath || !path.isAbsolute(item.filePath))) {
-      return { ok: false, error: '部分图片已不在历史记录中，请重新勾选' };
-    }
-    const paths = [...new Set(items.map(item => item.filePath))];
-    const originals = await Promise.all(paths.map(file => fsp.stat(file).catch(() => null)));
-    if (originals.some(file => !file?.isFile())) return { ok: false, error: '部分原图已被移动或删除' };
-    if (win.isDestroyed() || !win.isVisible()) return { ok: false, error: '剪贴板面板已关闭' };
-
     const revision = clipboardShowRevision;
     win.__pastingHistory = true;
     try {
       const sessionTarget = clipboardSessionTarget;
       const clickTarget = clipboardClickTarget;
+      const items = [...new Set(ids)].map(id => store.getItem(id));
+      if (items.some(item => item?.kind !== 'image' || !item.filePath || !path.isAbsolute(item.filePath))) {
+        return { ok: false, error: '部分图片已不在历史记录中，请重新勾选' };
+      }
+      const paths = [...new Set(items.map(item => item.filePath))];
+      const originals = await Promise.all(paths.map(file => fsp.stat(file).catch(() => null)));
+      if (originals.some(file => !file?.isFile())) return { ok: false, error: '部分原图已被移动或删除' };
+      if (win.isDestroyed() || !win.isVisible()) return { ok: false, error: '剪贴板面板已关闭' };
       const current = await queryForeground();
       const fallback = current?.pid === process.pid && clickTarget ? await clickTarget : sessionTarget;
       if (win.isDestroyed() || !win.isVisible() || revision !== clipboardShowRevision) {
@@ -4911,11 +4910,13 @@ function registerIpc() {
         revision,
         plainText: false
       });
-      if (!decision.copyFailed && !win.isDestroyed() && revision === clipboardShowRevision) {
+      if (decision.pasted && !win.isDestroyed() && revision === clipboardShowRevision) {
         decision.keptOpen = Boolean(win.__shelfPinned);
         if (!decision.keptOpen) hideClipboardBar();
       }
-      return { ok: !decision.copyFailed, count: paths.length, ...decision };
+      return { ok: !decision.copyFailed, error: decision.copyFailed ? decision.message : undefined, count: paths.length, ...decision };
+    } catch {
+      return { ok: false, error: '无法粘贴到原窗口，请重新选择输入框后重试' };
     } finally {
       win.__pastingHistory = false;
     }
