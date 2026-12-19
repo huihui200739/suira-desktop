@@ -1,14 +1,14 @@
 /**
- * SUIRA Flagship Promo — Custom GLSL Cinema Shaders
+ * SUIRA Flagship Promo — Bright Apple-White / Pearl-Porcelain GLSL Cinema Shaders
  */
 import * as THREE from '../../code-cinema/node_modules/three/build/three.module.js';
 
 /**
- * 1. Filmic Cinema Post-Processing ShaderPass
- * - Velocity-driven subtle radial whip blur & chromatic aberration on fast camera moves
- * - Controlled sapphire anamorphic highlight sheen
- * - Subtle optical vignette + anti-banding micro grain
- * - Flash & fade-to-black master envelope
+ * 1. Bright Studio Filmic Post-Processing ShaderPass
+ * - Velocity-driven subtle radial whip blur & micro chromatic aberration during fast cuts
+ * - Gentle sunlit sky-blue anamorphic shimmer on hero peaks
+ * - Soft airy bright-studio vignette (never muddy dark corners!)
+ * - Clean fade to luminous pearl white (#F6F9FE) at intro/outro
  */
 export const CinemaPostShader = {
   uniforms: {
@@ -45,8 +45,8 @@ export const CinemaPostShader = {
 
       // Velocity-driven subtle radial whip blur (strictly zero during crisp hero holds)
       float v = clamp((uVelocity - 10.0) / 36.0, 0.0, 1.0);
-      float blurAmt = v * v * 0.012;
-      float caAmt = (0.00045 + v * v * 0.0042) * smoothstep(0.18, 0.78, dist);
+      float blurAmt = v * v * 0.011;
+      float caAmt = (0.0003 + v * v * 0.0036) * smoothstep(0.20, 0.78, dist);
 
       vec3 col = vec3(0.0);
       if (blurAmt > 0.0002) {
@@ -65,53 +65,91 @@ export const CinemaPostShader = {
         col.b = texture2D(tDiffuse, vUv - center * caAmt).b;
       }
 
-      // Subtle anamorphic horizontal cyan-sapphire flare band during hero peak moments
+      // Subtle radiant sky-blue / pearl anamorphic shimmer band on peak moments
       if (uFlare > 0.001) {
-        float horiz = exp(-abs(vUv.y - 0.5) * 26.0) * exp(-abs(vUv.x - 0.5) * 1.9);
-        float core = exp(-dist * 5.2);
-        col += vec3(0.28, 0.72, 1.0) * (horiz * 0.36 + core * 0.14) * uFlare;
+        float horiz = exp(-abs(vUv.y - 0.5) * 28.0) * exp(-abs(vUv.x - 0.5) * 2.2);
+        col += vec3(0.18, 0.54, 0.96) * horiz * 0.22 * uFlare;
       }
 
-      // Smooth HDR highlight shoulder rolloff (eliminates any clipped specular color inversion!)
-      col = max(col, 0.0);
-      col = col / (1.0 + col * 0.22);
+      col = clamp(col, 0.0, 1.0);
 
-      // Subtle cinematic S-curve strictly on normalized [0,1] range
-      vec3 sc = clamp(col, 0.0, 1.0);
-      col = mix(col, sc * sc * (3.0 - 2.0 * sc), 0.08);
+      // Very gentle airy peripheral polish (soft cool-blue edge breath, zero gloomy darkness)
+      float edgeSoft = smoothstep(0.54, 1.12, dist) * 0.075;
+      col = mix(col, vec3(0.86, 0.91, 0.98), edgeSoft);
 
-      // Gentle optical vignette
-      float vig = 1.0 - smoothstep(0.46, 1.08, dist) * 0.38;
-      col *= vig;
+      // Clean luminous white-sky flash on beat impacts
+      col = mix(col, vec3(0.97, 0.99, 1.0), clamp(uFlash * 0.58, 0.0, 0.85));
 
-      // Controlled impact flash (sapphire-white)
-      col += vec3(0.76, 0.90, 1.0) * uFlash * 0.65;
-
-      // Ultra-fine filmic dither grain (prevents dark banding in H.264)
-      float grain = (hash(vUv * vec2(1920.0, 1080.0) + fract(uTime * 17.3)) - 0.5) * 0.011;
+      // Ultra-fine filmic dither (prevents subtle gradient banding)
+      float grain = (hash(vUv * vec2(1920.0, 1080.0) + fract(uTime * 17.3)) - 0.5) * 0.006;
       col += grain;
 
-      col *= uFade;
+      // Graceful fade to bright pearl-porcelain white (#F5F8FE) at intro/outro
+      vec3 pearlWhite = vec3(0.961, 0.976, 0.996);
+      col = mix(pearlWhite, col, clamp(uFade, 0.0, 1.0));
+
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
   `
 };
 
 /**
- * 2. Rounded Glass UI Screen Shader with Live Dark↔Light Theme Morph & Fluent Light Sweep
+ * 2. Bright Pearl-Porcelain & Sunlit Sky Cyclorama Backdrop Shader
  */
-export function createGlassScreenMaterial(texDark, texLight = null) {
+export function createBrightSkyDomeMaterial() {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 }
+    },
+    vertexShader: /* glsl */`
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      varying vec3 vDir;
+      void main() {
+        float y = clamp(vDir.y * 0.5 + 0.5, 0.0, 1.0);
+        // Pure Apple studio cyclorama: soft ice-blue horizon -> luminous pearl zenith -> airy white floor
+        vec3 colBottom = vec3(0.91, 0.945, 0.99);
+        vec3 colHorizon = vec3(0.955, 0.974, 0.998);
+        vec3 colTop = vec3(0.885, 0.935, 0.995);
+
+        vec3 col = mix(colBottom, colHorizon, smoothstep(0.15, 0.52, y));
+        col = mix(col, colTop, smoothstep(0.52, 0.95, y));
+
+        // Subtle warm-champagne & soft-sky studio softbox light lobes
+        float lobe1 = pow(max(0.0, dot(vDir, normalize(vec3(0.55, 0.45, 0.70)))), 5.0);
+        float lobe2 = pow(max(0.0, dot(vDir, normalize(vec3(-0.65, 0.30, -0.55)))), 4.0);
+        col += vec3(0.04, 0.025, 0.005) * lobe1;  // subtle warm sunlit gleam
+        col += vec3(-0.02, 0.015, 0.05) * lobe2;  // crisp azure softbox tint
+
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }
+    `
+  });
+}
+
+/**
+ * 3. Rounded Glass UI Screen Shader (Light Primary + Optional Live Light↔Dark Prism Morph)
+ */
+export function createGlassScreenMaterial(texPrimary, texSecondary = null) {
   return new THREE.ShaderMaterial({
     transparent: true,
     side: THREE.FrontSide,
     uniforms: {
-      uTexDark: { value: texDark },
-      uTexLight: { value: texLight || texDark },
-      uMorph: { value: 0.0 },       // -0.25 .. 1.25 sweeping prism wipe
-      uHasMorph: { value: texLight ? 1.0 : 0.0 },
+      uTexA: { value: texPrimary },
+      uTexB: { value: texSecondary || texPrimary },
+      uMorph: { value: -0.25 },     // sweeping diagonal prism wipe
+      uHasMorph: { value: texSecondary ? 1.0 : 0.0 },
       uRadius: { value: 0.024 },
       uAspect: { value: 1.87 },
-      uSheenPos: { value: -0.6 },   // diagonal specular sheen sweep
+      uSheenPos: { value: -0.6 },
       uBrightness: { value: 1.0 },
       uOpacity: { value: 1.0 }
     },
@@ -123,8 +161,8 @@ export function createGlassScreenMaterial(texDark, texLight = null) {
       }
     `,
     fragmentShader: /* glsl */`
-      uniform sampler2D uTexDark;
-      uniform sampler2D uTexLight;
+      uniform sampler2D uTexA;
+      uniform sampler2D uTexB;
       uniform float uMorph;
       uniform float uHasMorph;
       uniform float uRadius;
@@ -146,38 +184,38 @@ export function createGlassScreenMaterial(texDark, texLight = null) {
         float mask = 1.0 - smoothstep(-0.0025, 0.0025, d);
         if (mask < 0.005) discard;
 
-        vec4 cDark = texture2D(uTexDark, vUv);
-        vec4 col = cDark;
+        vec4 cA = texture2D(uTexA, vUv);
+        vec4 col = cA;
 
         if (uHasMorph > 0.5) {
-          vec4 cLight = texture2D(uTexLight, vUv);
+          vec4 cB = texture2D(uTexB, vUv);
           float diag = vUv.x * 0.85 + (1.0 - vUv.y) * 0.15;
-          float edge = smoothstep(uMorph - 0.035, uMorph + 0.035, diag);
-          col = mix(cLight, cDark, edge);
+          float edge = smoothstep(uMorph - 0.03, uMorph + 0.03, diag);
+          col = mix(cB, cA, edge);
 
-          // Sleek razor-sharp refractive cyan prism curtain during theme morph
-          float beam = exp(-abs(diag - uMorph) * 58.0) * smoothstep(-0.08, 0.06, uMorph) * (1.0 - smoothstep(0.98, 1.12, uMorph));
-          col.rgb += vec3(0.32, 0.78, 1.0) * beam * 0.55;
+          // Sleek sky-blue refractive glass prism line during theme showcase
+          float beam = exp(-abs(diag - uMorph) * 62.0) * smoothstep(-0.06, 0.05, uMorph) * (1.0 - smoothstep(0.96, 1.08, uMorph));
+          col.rgb = mix(col.rgb, vec3(0.22, 0.62, 1.0), clamp(beam * 0.72, 0.0, 0.8));
         }
 
-        // Subtle diagonal glass specular reflection sheen
+        // Subtle sunlit glass specular reflection sheen
         float sheenCoord = vUv.x * 0.72 + vUv.y * 0.38;
-        float sheen = exp(-pow((sheenCoord - uSheenPos) * 8.5, 2.0)) * 0.14;
-        col.rgb += vec3(0.75, 0.88, 1.0) * sheen;
+        float sheen = exp(-pow((sheenCoord - uSheenPos) * 9.0, 2.0)) * 0.08;
+        col.rgb += vec3(0.92, 0.96, 1.0) * sheen;
 
-        // Crisp 1px inner glass rim highlight
-        float rim = smoothstep(-0.011, -0.001, d) * mask;
-        col.rgb += vec3(0.55, 0.76, 1.0) * rim * 0.24;
+        // Crisp subtle cool-slate edge hairline so bright white screens stay razor-defined!
+        float rim = smoothstep(-0.008, -0.001, d) * mask;
+        col.rgb = mix(col.rgb, vec3(0.76, 0.84, 0.94), rim * 0.45);
 
         col.rgb *= uBrightness;
-        gl_FragColor = vec4(col.rgb, mask * uOpacity);
+        gl_FragColor = vec4(clamp(col.rgb, 0.0, 1.0), mask * uOpacity);
       }
     `
   });
 }
 
 /**
- * 3. Live Region Capture + WinRT Offline OCR Scan + In-Place Translation Shader
+ * 4. Bright Live Region Capture + WinRT Offline OCR Scan + In-Place Translation Shader
  */
 export function createCaptureStageMaterial(texOrig, texTrans) {
   return new THREE.ShaderMaterial({
@@ -191,7 +229,7 @@ export function createCaptureStageMaterial(texOrig, texTrans) {
       uBorderAlpha: { value: 0.0 },
       uScanY: { value: 1.25 },
       uScanActive: { value: 0.0 },
-      uTransProgress: { value: 0.0 }, // sweeps top-to-bottom revealing in-place Chinese translation
+      uTransProgress: { value: 0.0 },
       uAspect: { value: 1.777 },
       uRadius: { value: 0.025 }
     },
@@ -227,66 +265,56 @@ export function createCaptureStageMaterial(texOrig, texTrans) {
         float mask = 1.0 - smoothstep(-0.0025, 0.0025, d);
         if (mask < 0.005) discard;
 
-        // Inside/outside selection region
         bool inside = vUv.x >= uSelMin.x && vUv.x <= uSelMax.x && vUv.y >= uSelMin.y && vUv.y <= uSelMax.y;
         float topDown = 1.0 - vUv.y;
 
         vec4 origCol = texture2D(uTexOrig, vUv);
         vec4 transCol = texture2D(uTexTrans, vUv);
 
-        // Smooth top-to-bottom in-place translation wipe strictly inside selection
-        float tMix = inside ? smoothstep(uTransProgress + 0.04, uTransProgress - 0.04, topDown) : 0.0;
+        float tMix = inside ? smoothstep(uTransProgress + 0.035, uTransProgress - 0.035, topDown) : 0.0;
         vec3 col = mix(origCol.rgb, transCol.rgb, tMix);
 
-        // Dim exterior softly while keeping interior 100% original crispness (Suira signature!)
+        // Light-mode signature: exterior gently dims to cool slate mist, interior stays 100% pure crisp!
         if (!inside) {
-          col *= mix(1.0, 0.34, uDimAmount);
+          col = mix(col, col * 0.58 + vec3(0.06, 0.09, 0.14), uDimAmount);
         } else {
-          // WinRT Offline OCR sleek electric-cyan scan curtain
           if (uScanActive > 0.01) {
             float dy = vUv.y - uScanY;
-            float line = exp(-abs(dy) * 120.0);
-            float trail = smoothstep(0.14, 0.0, dy) * step(0.0, dy) * 0.18;
-            col = mix(col, vec3(0.14, 0.78, 1.0), clamp(line * 0.78 + trail, 0.0, 0.85) * uScanActive);
+            float line = exp(-abs(dy) * 125.0);
+            float trail = smoothstep(0.14, 0.0, dy) * step(0.0, dy) * 0.16;
+            col = mix(col, vec3(0.06, 0.52, 0.96), clamp(line * 0.82 + trail, 0.0, 0.85) * uScanActive);
           }
-          // Subtle crisp translation wipe line
           if (uTransProgress > 0.02 && uTransProgress < 1.08) {
-            float tLine = exp(-abs(topDown - uTransProgress) * 95.0);
-            col = mix(col, vec3(0.22, 0.76, 1.0), clamp(tLine * 0.75, 0.0, 0.85));
+            float tLine = exp(-abs(topDown - uTransProgress) * 100.0);
+            col = mix(col, vec3(0.14, 0.58, 0.98), clamp(tLine * 0.78, 0.0, 0.85));
           }
         }
 
-        // Crisp high-contrast Suira blue selection frame + corner handles
+        // High-contrast Suira royal-blue selection border
         vec2 bDist = max(uSelMin - vUv, vUv - uSelMax);
         float rectDist = max(bDist.x * uAspect, bDist.y);
-        float border = (1.0 - smoothstep(0.0022, 0.0046, abs(rectDist))) * uBorderAlpha;
-        // Glowing outer halo on selection frame
-        float halo = exp(-abs(rectDist) * 75.0) * 0.35 * uBorderAlpha;
-        col = mix(col, vec3(0.24, 0.62, 1.0), clamp(border, 0.0, 1.0));
-        col += vec3(0.18, 0.56, 1.0) * halo;
+        float border = (1.0 - smoothstep(0.0024, 0.0050, abs(rectDist))) * uBorderAlpha;
+        float halo = exp(-abs(rectDist) * 70.0) * 0.24 * uBorderAlpha;
+        col = mix(col, vec3(0.14, 0.45, 0.96), clamp(border, 0.0, 1.0));
+        col = mix(col, vec3(0.22, 0.62, 1.0), clamp(halo, 0.0, 0.35));
 
-        // Crisp outer slab bevel highlight
-        float rim = smoothstep(-0.01, -0.001, d) * mask;
-        col += vec3(0.55, 0.75, 1.0) * rim * 0.22;
-
-        gl_FragColor = vec4(col, mask);
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), mask);
       }
     `
   });
 }
 
 /**
- * 4. Reflective Obsidian Studio Floor Shader with Expanding Alt-Press Shockwave
+ * 5. Luminous Porcelain-Glass Studio Floor Shader with Vibrant Azure-Cyan Alt Shockwave
  */
-export function createObsidianFloorMaterial() {
+export function createPorcelainFloorMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: {
       uTime: { value: 0 },
       uRippleRadius: { value: -1.0 },
-      uRippleAlpha: { value: 0.0 },
-      uAccentIntensity: { value: 1.0 }
+      uRippleAlpha: { value: 0.0 }
     },
     vertexShader: /* glsl */`
       varying vec3 vWorldPos;
@@ -300,35 +328,37 @@ export function createObsidianFloorMaterial() {
       uniform float uTime;
       uniform float uRippleRadius;
       uniform float uRippleAlpha;
-      uniform float uAccentIntensity;
       varying vec3 vWorldPos;
 
       void main() {
         vec2 p = vWorldPos.xz;
         float r = length(p);
 
-        // Subtle architectural micro-grid
+        // Crisp architectural silver-blue micro-grid on bright porcelain studio floor
         vec2 g = abs(fract(p * 0.5 - 0.5) - 0.5) / fwidth(p * 0.5);
         float line = 1.0 - min(min(g.x, g.y), 1.0);
         vec2 gMajor = abs(fract(p * 0.125 - 0.5) - 0.5) / fwidth(p * 0.125);
         float major = 1.0 - min(min(gMajor.x, gMajor.y), 1.0);
 
-        float distFade = exp(-r * 0.055);
-        vec3 base = vec3(0.025, 0.04, 0.085) * distFade;
-        vec3 gridCol = vec3(0.18, 0.44, 0.85) * (line * 0.085 + major * 0.18) * distFade * uAccentIntensity;
+        float distFade = exp(-r * 0.048);
+        vec3 base = vec3(0.955, 0.972, 0.996);
+        vec3 gridTint = vec3(0.62, 0.74, 0.90);
+        vec3 col = mix(base, gridTint, (line * 0.14 + major * 0.28) * distFade);
 
-        // Expanding radial shockwave triggered by Alt key impact!
-        vec3 rippleCol = vec3(0.0);
+        float alpha = (0.28 + line * 0.18 + major * 0.26) * distFade;
+
+        // Vibrant azure-cyan shockwave expanding across bright porcelain floor!
         if (uRippleAlpha > 0.001 && uRippleRadius > 0.0) {
           float dr = abs(r - uRippleRadius);
-          float ring = exp(-dr * 2.2) * 1.35 + exp(-dr * 0.55) * 0.35;
-          float innerGlow = smoothstep(uRippleRadius, 0.0, r) * 0.16;
-          rippleCol = vec3(0.22, 0.72, 1.0) * (ring + innerGlow) * uRippleAlpha;
+          float ring = exp(-dr * 2.1) * 1.0 + exp(-dr * 0.52) * 0.35;
+          float innerWash = smoothstep(uRippleRadius, 0.0, r) * 0.18;
+          vec3 waveCol = mix(vec3(0.14, 0.45, 0.96), vec3(0.06, 0.72, 0.96), smoothstep(0.0, 12.0, r));
+          float waveMask = clamp((ring + innerWash) * uRippleAlpha, 0.0, 0.92);
+          col = mix(col, waveCol, waveMask);
+          alpha = max(alpha, waveMask * 0.85);
         }
 
-        vec3 finalCol = base + gridCol + rippleCol;
-        float alpha = clamp((0.35 + line * 0.2 + major * 0.3) * distFade + length(rippleCol) * 0.6, 0.0, 0.92);
-        gl_FragColor = vec4(finalCol, alpha);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
       }
     `
   });

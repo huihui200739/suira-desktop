@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Captures polished dark-glass panel (with dark acrylic backing),
- * rendered-preview Markdown dark mode, and privacy-safe demo AI 看板 (Agent Radar).
+ * Captures ultra-clean Light Mode v0.2.91 screenshots:
+ * panel-light.png, toolbox-light.png, agents-light.png (sanitized demo), markdown-light.png (preview mode).
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,7 +25,7 @@ async function until(fn, tries = 180) {
 
 async function run() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-promo-polish-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-promo-light-'));
   const sockets = [];
   let child;
 
@@ -74,29 +74,16 @@ require(${JSON.stringify(path.join(ROOT, 'main.js'))});
 
     const main = await openPage(t => t.url.endsWith('/index.html'));
     await until(() => main.evaluate('Boolean(window.WorkspaceUI)'));
-    await main.evaluate('window.suira.settings.update({ theme: "dark" })');
-    await until(() => main.evaluate('matchMedia("(prefers-color-scheme: dark)").matches === true'));
-    await wait(300);
+    await main.evaluate('window.suira.settings.update({ theme: "light" })');
+    await until(() => main.evaluate('matchMedia("(prefers-color-scheme: dark)").matches === false'));
+    await wait(280);
 
-    // 1. Panel Dark with realistic deep dark Windows 11 Acrylic backing
+    // 1. Light Quick Panel & Light Toolbox with active Alt shortcut status
     await main.evaluate('window.suira.quick.show()');
     const panel = await openPage(t => t.url.endsWith('/quickpanel.html'));
     await until(() => panel.evaluate('document.querySelectorAll(".key").length === 38'));
     await panel.evaluate(`const g = document.getElementById('guide-close'); if (g) g.click(); true;`);
     await panel.evaluate(`(() => {
-      const style = document.createElement('style');
-      style.textContent = \`
-        html, body { background: #0e131e !important; }
-        #panel, .panel, .panel-shell, .glass-scene {
-          background: radial-gradient(circle at 22% 16%, rgba(34, 48, 78, 0.94) 0%, rgba(20, 26, 38, 0.96) 52%, rgba(14, 18, 28, 0.98) 100%) !important;
-        }
-        .key:not(.is-bound):not(.has-action) {
-          background: rgba(255, 255, 255, 0.04) !important;
-          border-color: rgba(255, 255, 255, 0.08) !important;
-        }
-        .key-letter, .key-cap { color: rgba(255, 255, 255, 0.34) !important; }
-      \`;
-      document.head.appendChild(style);
       document.querySelectorAll('button, span, div').forEach(el => {
         if (el.childNodes.length === 1 && el.textContent && el.textContent.includes('全局热键未开启')) {
           el.textContent = '全局 Alt 快捷键已就绪';
@@ -104,29 +91,25 @@ require(${JSON.stringify(path.join(ROOT, 'main.js'))});
       });
       return true;
     })()`);
-    await wait(350);
+    await wait(320);
     await panel.evaluate('document.fonts.ready');
     let shot = await panel.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(path.join(OUT_DIR, 'panel-dark.png'), Buffer.from(shot.data, 'base64'));
-    console.log('[Shot] panel-dark.png (dark acrylic)');
+    fs.writeFileSync(path.join(OUT_DIR, 'panel-light.png'), Buffer.from(shot.data, 'base64'));
+    console.log('[Shot] panel-light.png');
 
-    // Toolbox Dark with same rich dark acrylic backing
     await panel.evaluate(`const tb = document.getElementById('toolbox'); if (tb) tb.click(); true;`);
-    await wait(350);
+    await wait(320);
     shot = await panel.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(path.join(OUT_DIR, 'toolbox-dark.png'), Buffer.from(shot.data, 'base64'));
-    console.log('[Shot] toolbox-dark.png (dark acrylic)');
+    fs.writeFileSync(path.join(OUT_DIR, 'toolbox-light.png'), Buffer.from(shot.data, 'base64'));
+    console.log('[Shot] toolbox-light.png');
     await panel.evaluate('window.suira.quick.hide()');
 
-    // 2. Privacy-safe Demo AI 看板 (Agent Radar) in dark mode
+    // 2. Privacy-safe Light AI 看板 (Agent Radar)
     await main.evaluate(`document.querySelector('[data-page="agents"]').click(); true;`);
-    await wait(600);
+    await wait(550);
     await main.evaluate(`(() => {
-      const greeting = document.querySelector('#page-agents h1, #page-agents .radar-greeting, #page-agents [class*="greet"]');
-      if (greeting) greeting.textContent = greeting.textContent.replace(/huihui/gi, 'Suira Studio');
-      // Replace any text node containing personal info or local session titles with clean product-demo titles
       const demoSessions = [
-        ['设计系统令牌与玻璃材质规范', 'suira-desktop · 正在校验深浅色对比度与高光反射层'],
+        ['设计系统令牌与柔光玻璃规范', 'suira-desktop · 正在校验浅色对比度与高光反射层'],
         ['DXGI 区域截图与实时取色放大镜', 'suira-native · SIMD 拼接流水线延迟降至 4.2ms'],
         ['剪贴板自定义分组与多选发图', 'suira-ui · 支持 5 套配色、8 个图标与原图直贴'],
         ['WinRT 离线识字与原地覆盖翻译', 'suira-ocr · 中英混排自动还原列表与标点'],
@@ -142,14 +125,13 @@ require(${JSON.stringify(path.join(ROOT, 'main.js'))});
           idx++;
         }
       });
-      // Walk text nodes for any remaining personal string
       const walker = document.createTreeWalker(document.getElementById('page-agents'), NodeFilter.SHOW_TEXT);
       let n;
       while ((n = walker.nextNode())) {
         if (/huihui|鹦鹉|鹈鹕|自行车|HarmonyOS|宣传视频|appcreat|recursing|sprat/i.test(n.nodeValue)) {
           n.nodeValue = n.nodeValue
-            .replace(/huihui/gi, 'Suira')
-            .replace(/做一个html.*|做一个鹦鹉.*|做一个鹈鹕.*/g, 'v0.2.91 跨窗口动效与视觉规范验收完成')
+            .replace(/huihui/gi, 'Suira Studio')
+            .replace(/做一个html.*|做一个鹦鹉.*|做一个鹈鹕.*/g, 'v0.2.91 跨窗口动效与浅色视觉验收完成')
             .replace(/Review HarmonyOS.*/g, 'Suira 玻璃材质与圆角视觉规范检查')
             .replace(/给我们这个产品.*/g, 'v0.2.91 跨窗口动效与高帧率渲染优化')
             .replace(/Use only the public.*/g, '离线 OCR 段落还原与图标识别增强')
@@ -159,12 +141,12 @@ require(${JSON.stringify(path.join(ROOT, 'main.js'))});
       }
       return true;
     })()`);
-    await wait(250);
+    await wait(240);
     shot = await main.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(path.join(OUT_DIR, 'agents-dark.png'), Buffer.from(shot.data, 'base64'));
-    console.log('[Shot] agents-dark.png (sanitized demo)');
+    fs.writeFileSync(path.join(OUT_DIR, 'agents-light.png'), Buffer.from(shot.data, 'base64'));
+    console.log('[Shot] agents-light.png (sanitized light)');
 
-    // 3. Markdown Dark in Rendered Preview Mode
+    // 3. Rendered Preview Light Markdown
     await main.evaluate(`window.suira.workspace.save('markdown', ${JSON.stringify({
       title: '山间拍摄手记',
       text: '# 山间拍摄手记\n\n在山里把一个周末放慢。带上相机，也给想法留点空间。\n\n## 出发之前\n\n- [x] 检查相机与备用电池\n- [x] 收集晨雾取景与路线参考\n- [ ] 确认日落黄金时段\n\n> 比赶路更重要的，是看见沿途的光。\n\n## 装备清单\n\n| 物品 | 数量 | 备注 |\n| --- | --- | --- |\n| 相机 | 1 | 24-70mm f/2.8 |\n| 电池 | 2 | 充满电 |\n| 三脚架 | 1 | 碳纤维轻便款 |\n'
@@ -172,16 +154,15 @@ require(${JSON.stringify(path.join(ROOT, 'main.js'))});
     await main.evaluate(`window.suira.workspace.open('markdown')`);
     const md = await openPage(t => t.url.includes('tool=markdown'));
     await until(() => md.evaluate('Boolean(document.querySelector("#md-preview h1"))'));
-    // Click preview mode button (eye icon)
     await md.evaluate(`(() => {
       const btn = document.querySelector('[data-mode="preview"], button[title*="预览"], button[aria-label*="预览"]');
       if (btn) btn.click();
       return true;
     })()`);
-    await wait(350);
+    await wait(320);
     shot = await md.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(path.join(OUT_DIR, 'markdown-dark.png'), Buffer.from(shot.data, 'base64'));
-    console.log('[Shot] markdown-dark.png (preview mode)');
+    fs.writeFileSync(path.join(OUT_DIR, 'markdown-light.png'), Buffer.from(shot.data, 'base64'));
+    console.log('[Shot] markdown-light.png (preview mode)');
   } finally {
     for (const ws of sockets) { try { ws.close(); } catch {} }
     if (child && child.exitCode === null) {
