@@ -323,6 +323,46 @@ async function idleTests() {
     assert.equal(run().text, '(/)测试');
   });
 
+  // Render independent vector fixtures through the same raster boundary as
+  // screenshots. The OCR model may combine two distant cells into one line.
+  const sharp = require('sharp');
+  const check = '<path d="M2 9l5 5L16 3" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+  const bike = '<g fill="none" stroke="#376ABB" stroke-width="1.8"><circle cx="6" cy="14" r="5"/><circle cx="22" cy="14" r="5"/></g>' +
+    '<path d="M6 14l6-9 4 9H6l12-8 4 8M12 5l-1-3H8m8 1h5" stroke="#DE4456" stroke-width="1.6" fill="none"/>';
+  async function raster(content, scale) {
+    const width=240*scale, height=32*scale;
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 240 32"><rect width="240" height="32" fill="white"/>'+content+'</svg>';
+    return PNG.sync.read(await sharp(Buffer.from(svg)).png().toBuffer());
+  }
+  function scan(png, text, x1=224) {
+    const {width,height}=png, s=height/32;
+    const line={text,mean:.98,box:[[6,4],[x1,4],[x1,28],[6,28]].map(([x,y])=>[x*s,y*s])};
+    return buildPaddleBoxes({resizedImageWidth:width,resizedImageHeight:height,texts:[line]},
+      {width,height,origW:width,origH:height,scale:1,pad:0},png);
+  }
+  const cells='<path fill="#242528" d="M10 8h15v16H10zM28 8h15v16H28zM185 8h15v16h-15zM203 8h15v16h-15z"/>';
+  for (const scale of [1,2,3]) {
+    const badge=await raster(cells+'<g transform="translate(160 7)" stroke="white"><rect width="18" height="18" rx="2" stroke="none" fill="#26BE72"/>'+check+'</g>',scale);
+    const tick=await raster(cells+'<g transform="translate(160 7)" stroke="#26BE72">'+check+'</g>',scale);
+    const plain=await raster(cells+'<rect x="160" y="7" width="18" height="18" fill="#26BE72"/>',scale);
+    const bicycle=await raster('<rect x="10" y="8" width="36" height="16"/><path d="M52 7h3v11h-3zM52 21h3v3h-3z"/><g transform="translate(66 6)">'+bike+'</g>',scale);
+    t('表格内嵌 SVG 对勾、行尾自行车与标点，倍率 '+scale, () => {
+      const result=scan(badge,'版本 通过');
+      assert.equal(result.text,'版本 ✅ 通过');
+      assert.equal(result.boxes[0].text,result.text);
+      assert.equal(result.blocks[0].text,result.text);
+      assert.equal(scan(badge,'版本 ✅ 通过').text,'版本 ✅ 通过');
+      assert.equal(scan(badge,'版本 < 通过').text,'版本 ✅ 通过');
+      assert.equal(scan(tick,'版本 通过').text,'版本 ✓ 通过');
+      assert.equal(scan(plain,'a < b').text,'a < b');
+      assert.equal(scan(plain,'版本 通过').text,'版本通过');
+      assert.equal(scan(bicycle,'完成 g',96).text,'完成！ 🚲');
+      assert.equal(scan(bicycle,'完成！',59).text,'完成！ 🚲');
+      assert.equal(scan(bicycle,'Plan A',96).text,'Plan A! 🚲');
+      assert.equal(scan(bicycle,'Step 2',96).text,'Step 2! 🚲');
+    });
+  }
+
   t('buildNormalizedBoxes 精确抵消 fit:contain 留白与 pad/scale 预处理并按阅读顺序排序', () => {
     // 原始 200x50 图像 -> scale=2, pad=16 -> prep 432x132
     // 假设 Detection fit:'contain' 进 432x200 -> containScale=1, containPadX=0, containPadY=34
