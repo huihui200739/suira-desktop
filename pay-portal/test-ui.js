@@ -129,9 +129,9 @@ async function verify() {
     await evaluate('findId("shot-dialog-close").click();true');
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
-    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.90" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--blue").href'));
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.91" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--blue").href'));
     await wait(350);
-    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.90"'));
+    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.91"'));
     await shot('releases');
     for (const width of [1101,1001,801,320,390,1440]) {
       await resize(width,820);
@@ -145,8 +145,8 @@ async function verify() {
       if (width===390) await shot('log-mobile');
     }
     await evaluate('document.querySelector(".versions").children[2].click();true');
-    await until('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.88"');
-    await until('Math.abs(findId("v0.2.88").getBoundingClientRect().top-104)<2');
+    await until('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.89"');
+    await until('Math.abs(findId("v0.2.89").getBoundingClientRect().top-104)<2');
     await resize(320,720);
     await shot('log-phone');
     await resize(1440,900);

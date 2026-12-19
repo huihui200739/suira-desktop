@@ -1,0 +1,96 @@
+{
+  "version": "0.2.91",
+  "motion": {
+    "name": "panel-reveal",
+    "duration": "0.13s",
+    "tokenMs": 130
+  },
+  "paired": {
+    "enabled": [
+      7,
+      6,
+      6,
+      6
+    ],
+    "disabled": [
+      4,
+      6,
+      6,
+      4
+    ]
+  },
+  "pairedMedians": {
+    "enabled": 6,
+    "disabled": 5
+  },
+  "measured": [
+    {
+      "nativeMs": 818,
+      "inspectedMs": 928
+    },
+    {
+      "nativeMs": 7,
+      "inspectedMs": 47
+    },
+    {
+      "nativeMs": 6,
+      "inspectedMs": 45
+    },
+    {
+      "nativeMs": 6,
+      "inspectedMs": 137
+    },
+    {
+      "nativeMs": 524,
+      "inspectedMs": 588
+    },
+    {
+      "nativeMs": 4,
+      "inspectedMs": 48
+    },
+    {
+      "nativeMs": 7,
+      "inspectedMs": 46
+    },
+    {
+      "nativeMs": 6,
+      "inspectedMs": 63
+    },
+    {
+      "nativeMs": 6,
+      "inspectedMs": 140
+    },
+    {
+      "nativeMs": 6,
+      "inspectedMs": 62
+    },
+    {
+      "nativeMs": 6,
+      "inspectedMs": 61
+    },
+    {
+      "nativeMs": 6,
+      "inspectedMs": 62
+    },
+    {
+      "nativeMs": 4,
+      "inspectedMs": 61
+    }
+  ],
+  "coldReadyBeforeShow": true,
+  "warmReadyBeforeShow": true,
+  "oneShownEvent": true,
+  "cancelledRevealSuppressed": true,
+  "recreatedReadyBeforeShow": true,
+  "keys": 38,
+  "nativeBlur": true,
+  "nativeCorners": true,
+  "nonBlockingRevealMilliseconds": 130,
+  "coldMilliseconds": 928,
+  "warmMilliseconds": [
+    47,
+    45,
+    137
+  ],
+  "recreatedMilliseconds": 588
+}
