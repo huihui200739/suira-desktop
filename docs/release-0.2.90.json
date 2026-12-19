@@ -1,0 +1,32 @@
+{
+  "version": "0.2.90",
+  "artifact": "Suira-0.2.90-x64.exe",
+  "bytes": 167121862,
+  "sha256": "B188C80270A4F1CC6DB4068C44D775F80E41E39AFAD65A8D8219B76DA2D37752",
+  "sha512": "ZGOdR79KIbeYGpwXSkJmEcTiix6mrr83TDFsgJkjpvu3ZDzyd+KHDGlByYejOVStmvR8EMdNx9Vabn5K/zSftg==",
+  "platform": "win32",
+  "arch": "x64",
+  "electron": "45.0.0",
+  "checkedSourceFiles": 289,
+  "checks": [
+    "source-payload-byte-match",
+    "no-test-profile-or-obsolete-key-hook",
+    "installer-archive-crc",
+    "updater-feed-and-sha512-match",
+    "original-font-and-license-sha256-in-nsis-payload",
+    "required-production-dependency-closure",
+    "windows-locales-and-offline-ocr-payload",
+    "native-dll-nsis-byte-match",
+    "isolated-packaged-startup",
+    "authenticode-verified-status"
+  ],
+  "fontSha256": "0ddef90648998900175cfdca9a6f087a2544c182f130b0ad4f7e94a03a115e79",
+  "signature": "unsigned",
+  "published": true,
+  "payloadSha256": "EDF8B429F12D0AC388BF53FB07A439605031A000CAC61830A61AA2AB8528DF61",
+  "executableSha256": "EF3CE38785302EABC5C1B4CB0DFE6561AAB430D183F16EABB02F9DD6E5D944E5",
+  "publishedAt": "2026-12-19T10:40:55Z",
+  "releaseUrl": "https://github.com/huihui200739/suira-updates/releases/tag/v0.2.90",
+  "sourceCommit": "ffd9d76b4d7ecaf0d9e19e218b18063b7037268f",
+  "buildEnvironment": "local-windows-x64"
+}

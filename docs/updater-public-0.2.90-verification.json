@@ -1,0 +1,13 @@
+{
+  "version": "0.2.90",
+  "previousVersion": "0.2.89",
+  "checkedAt": "2026-12-19T10:41:29.858Z",
+  "anonymous": true,
+  "productionFeed": true,
+  "olderVersionDiscoversRelease": true,
+  "releaseNotesAvailable": true,
+  "downloadSha512": "ZGOdR79KIbeYGpwXSkJmEcTiix6mrr83TDFsgJkjpvu3ZDzyd+KHDGlByYejOVStmvR8EMdNx9Vabn5K/zSftg==",
+  "currentVersionReportsLatest": true,
+  "isolatedDataAndCache": true,
+  "installationTriggered": false
+}
