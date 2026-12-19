@@ -1,0 +1,26 @@
+{
+  "version": "0.2.91",
+  "previousVersion": "0.2.90",
+  "checkedAt": "2026-12-19T11:45:04.488Z",
+  "anonymous": true,
+  "productionFeed": true,
+  "olderVersionDiscoversRelease": true,
+  "releaseNotesAvailable": true,
+  "downloadSha512": "2AN8MqDWRmZVkF98b9n82E7+b5vcASlDzcKYCSEkKGtyBagWWOE44+PvRBu70nlG8OQdZhvyny9OVN8EI0R+dQ==",
+  "currentVersionReportsLatest": true,
+  "isolatedDataAndCache": true,
+  "installationTriggered": false,
+  "archivedControllers": [
+    {
+      "version": "0.2.89",
+      "revision": "242d462",
+      "available": "0.2.91"
+    },
+    {
+      "version": "0.2.90",
+      "revision": "9b302dc",
+      "available": "0.2.91",
+      "notesVerified": true
+    }
+  ]
+}
