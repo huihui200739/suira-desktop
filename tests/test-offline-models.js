@@ -41,6 +41,32 @@ test('clean install uses only verified bundled speech and can repair a damaged c
   assert.equal(fs.readFileSync(filename, 'utf8'), 'wrong');
 });
 
+test('a packaged dictation graph and its upstream repair file have independent digests', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-voice-graph-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const bundledRoot = path.join(root, 'resources');
+  const profile = path.join(root, 'user');
+  const file = 'encoder.onnx';
+  const digest = s => ({ size: s.length, sha256: createHash('sha256').update(s).digest('hex') });
+  const manifest = { voice: { model: 'voice',
+    files: { [file]: digest('upstream') }, bundledFiles: { [file]: digest('lean') } } };
+  for (const base of [profile, bundledRoot]) fs.mkdirSync(path.join(base, 'voice'), { recursive: true });
+  const bundled = path.join(bundledRoot, 'voice', file);
+  const local = path.join(profile, 'voice', file);
+  fs.writeFileSync(bundled, 'lean');
+  const packs = createModelPacks(profile, { manifest, bundledRoot });
+  assert.equal(packs.status()[0].size, 4);
+  assert.ok(await packs.verify('voice'));
+  fs.writeFileSync(bundled, 'fake');
+  fs.utimesSync(bundled, 100, 101);
+  fs.writeFileSync(local, 'lean');
+  assert.equal(await packs.verify('voice'), false);
+  fs.writeFileSync(local, 'upstream');
+  assert.ok(await packs.verify('voice'));
+  assert.equal(packs.rootFor('voice'), profile);
+  assert.equal(packs.status()[0].size, 8);
+});
+
 test('packs resume, reject corrupt weights, verify on reuse and never fetch during inference', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-packs-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

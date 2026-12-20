@@ -642,6 +642,12 @@ app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-domain-reliability');
 app.commandLine.appendSwitch('no-pings');
+// Windows transparent windows otherwise retain a large compositor allocation
+// after the last renderer closes. Leave canvas, video encode/decode and WebGL
+// acceleration available. Retain a hardware composition override for drivers.
+if (process.platform === 'win32' && !app.commandLine.hasSwitch('enable-gpu-compositing')) {
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+}
 
 /*
  * 数据目录的回落。

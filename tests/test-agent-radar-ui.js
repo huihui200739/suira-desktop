@@ -397,7 +397,7 @@ function startServer(mockScript) {
 
   const initialSnap = buildMockSnapshot();
   const mockScript = `
-    window.__radarLog = { watch: [], actions: [], settings: [] };
+    window.__radarLog = { snapshots: 0, watch: [], actions: [], settings: [] };
     window.__radarSnap = ${JSON.stringify(initialSnap)};
     const noopUnsub = () => () => {};
     window.suira = {
@@ -414,7 +414,7 @@ function startServer(mockScript) {
       workspace: { onFileOpened: noopUnsub, onClosing: noopUnsub, onCalendarDraft: noopUnsub },
       license: { status: async () => ({ licensed: true }), onUpdated: noopUnsub },
       agents: {
-        snapshot: async () => window.__radarSnap,
+        snapshot: async () => { window.__radarLog.snapshots++; return window.__radarSnap; },
         watch: async (active) => { window.__radarLog.watch.push(Boolean(active)); return { ok: true }; },
         action: async (payload) => {
           window.__radarLog.actions.push(payload);
@@ -465,6 +465,9 @@ function startServer(mockScript) {
     await Promise.race([loaded, new Promise((r) => setTimeout(r, 5000))]);
     await session.evaluate(`new Promise((r) => setTimeout(r, 250))`);
 
+    assert.equal(await session.evaluate('window.__radarLog.snapshots'), 0, 'startup must not scan session logs');
+    assert.equal(await session.evaluate("document.getElementById('nav-agents-count').hidden"), true);
+
     // 1. Click AI 看板 tab
     const navRes = await session.evaluate(`(() => {
       const tab = document.querySelector('.nav-item[data-page="agents"]');
@@ -498,6 +501,7 @@ function startServer(mockScript) {
     assert.equal(stateCheck.waitingCards, 1);
     assert.equal(stateCheck.watchCalls[stateCheck.watchCalls.length - 1], true);
     assert.equal(stateCheck.navBadge, '1');
+    assert.equal(await session.evaluate("document.getElementById('nav-agents-count').hidden"), false);
     assert.equal(stateCheck.navUrgent, 'true');
     assert.equal(stateCheck.overflowX, false, 'Must have zero horizontal overflow at 1280px');
     console.log('  PASS  主看板渲染、统计磁贴、三组供应商卡片与顶栏徽章正常');

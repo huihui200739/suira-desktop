@@ -48,7 +48,13 @@
 | OPUS-MT | 中译英、英译中分别下载 | 每方向约 120 MB |
 | Qwen3 0.6B | 总结、改写、解释、回复与多语翻译 | 约 627 MB |
 
-四个包文件合计约 946 MB。安装版仅内置约 80 MB 的 Whisper，放在程序资源目录下。其余模型和语音修复包保存在 Electron 用户数据目录的 `offline-models/` 下。构建时可通过 `SUIRA_MODEL_SOURCE` 指定含 Xenova 子目录的模型根目录，缺省时按固定版本下载并校验。每次推理按需启动一个独立 CPU Worker，结束后退出。也可在另一台机器下载后复制整个 offline-models 目录，在目标机「设置 → AI 与语音 → 本地导入」选择这个目录。导入只校验并复制清单中的文件，不联网。主程序自带基础离线 OCR。未安装模型时 AI 会提示补装，不会切换到云端。模型来源与许可见 [模型说明](assets/licenses/offline-models.txt)。语音窗口在录音期间加载 Whisper，关闭时释放。部分中文短通知直接提取原文要点，常用短语和明确的会议时间使用本地规则，其他文本仍交给模型处理。
+四个包文件合计约 946 MB。安装版仅内置约 80 MB 的 Whisper，放在程序资源目录下。其余模型和语音修复包保存在 Electron 用户数据目录的 `offline-models/` 下。构建时可通过 `SUIRA_MODEL_SOURCE` 指定含 Xenova 子目录的模型根目录，缺省时按固定版本下载并校验。每次推理按需启动一个独立 CPU Worker，结束后退出。也可在另一台机器下载后复制整个 offline-models 目录，在目标机「设置 → AI 与语音 → 本地导入」选择这个目录。导入只校验并复制清单中的文件，不联网。主程序自带基础离线 OCR。未安装模型时 AI 会提示补装，不会切换到云端。模型来源与许可见 [模型说明](assets/licenses/offline-models.txt)。语音窗口在录音期间加载 Whisper，关闭时释放。
+
+Windows 打包时只从已校验的 Whisper 编码器去掉六个听写不用的注意力输出声明，保留全部权重和计算节点。原始下载、导入与修复包仍沿用上游哈希。可运行 `node tools/verify-voice-encoder.js <上游模型根目录> <安装版模型根目录>` 校验两个目录，逐字节比较编码结果。构建输入应使用上游版本。
+
+AI 看板在首次打开时读取会话目录并更新角标，离开时释放扫描缓存。Windows 默认使用软件合成透明窗口，保留硬件视频编解码和画布加速。如需排查特定显卡的滚动或窗口绘制问题，可在完全退出后带 `--enable-gpu-compositing` 启动以恢复默认硬件合成策略。
+
+部分中文短通知直接提取原文要点，常用短语和明确的会议时间使用本地规则，其他文本仍交给模型处理。
 
 <table><tr><td width="50%"><img src="docs/product/recipes.png" alt="组合动作编辑器"></td><td><img src="docs/product/color-picker.png" alt="微信式截图取色放大镜：绿色十字线与坐标、色值"></td></tr></table>
 

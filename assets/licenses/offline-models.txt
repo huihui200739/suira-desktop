@@ -9,6 +9,9 @@ https://huggingface.co/Xenova/whisper-base
 https://github.com/openai/whisper/blob/main/LICENSE
 https://huggingface.co/openai/whisper-base
 Original code and weights: MIT. ONNX model card: Apache License 2.0.
+Modified by Suira for the Windows bundle: removed the six encoder_attentions
+output declarations from the encoder graph. Weights and computation nodes are unchanged.
+Downloaded or imported replacement files retain the upstream graph.
 
 Helsinki-NLP OPUS-MT, ONNX conversions by Xenova
 Chinese to English, CC BY 4.0

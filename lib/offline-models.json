@@ -1,6 +1,12 @@
 {
   "voice": {
     "model": "Xenova/whisper-base",
+    "bundledFiles": {
+      "onnx/encoder_model_quantized.onnx": {
+        "size": 23200490,
+        "sha256": "c3ad6777f650b3b2a873518070ac366e9865589d74d3e164c86f02b16da3028e"
+      }
+    },
     "revision": "64da57285918e20ea79ea5c88eed7197933abaa8",
     "files": {
       "config.json": {

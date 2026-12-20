@@ -214,6 +214,7 @@ function closeTaskDetail() {
 function syncAgentsNavBadge({ waiting = 0, running = 0, activeTotal = 0 } = {}) {
   const badge = $('#nav-agents-count');
   if (!badge) return;
+  badge.hidden = false;
   const count = waiting > 0 ? waiting : (running > 0 ? running : activeTotal);
   badge.textContent = String(count);
   badge.dataset.urgent = String(waiting > 0);
@@ -3254,16 +3255,8 @@ async function init() {
     $('#app-version').textContent = `版本 ${info.version}`;
   }
   state.executions = (await window.suira.executions.list(200)) || [];
+  // Agent logs are indexed on first opening the dashboard, never for a startup badge.
   navigate('shelf');
-  window.suira.agents?.snapshot?.({ force: false })?.then?.((snap) => {
-    if (snap?.ok) {
-      syncAgentsNavBadge({
-        waiting: Number(snap.summary?.waiting || 0),
-        running: Number(snap.summary?.running || 0),
-        activeTotal: Number(snap.summary?.activeTotal || 0)
-      });
-    }
-  })?.catch?.(() => {});
 }
 
 init().catch((error) => {
