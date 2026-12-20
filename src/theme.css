@@ -1,5 +1,30 @@
 @layer tokens, reset, layout, surfaces, components, motion, overrides;
 
+/* Floating voice controls keep a dark surface over any desktop. */
+@layer tokens {
+  :root {
+    --voice-mint: #6ff3d0;
+    --voice-ice: #97c7ff;
+    --voice-text: #f8fbff;
+    --voice-edge: rgb(227 241 255 / 25%);
+    --voice-start: #13243a;
+    --voice-base: #132033;
+    --voice-end: #1a293e;
+    --voice-highlight: rgb(255 255 255 / 8%);
+    --voice-shadow: rgb(6 18 40 / 18%);
+    --voice-recording: #ff767e;
+    --voice-pulse: rgb(255 118 126 / 15%);
+    --voice-cyan: #73e2f0;
+    --voice-control: rgb(240 250 255 / 15%);
+    --voice-stop: #eefbff;
+    --voice-hover: rgb(240 250 255 / 30%);
+    --voice-muted: #c3d0e2;
+    --voice-focus: rgb(240 250 255 / 12%);
+    --voice-track: rgb(111 243 208 / 25%);
+    --voice-warning: #ffb486;
+  }
+}
+
 /*
  * 随序 SUIRA · 共享视觉层（单一事实来源）
  *

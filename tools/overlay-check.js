@@ -577,7 +577,7 @@ const check = (name, cond, detail) => {
         const wide=labels[0].getBoundingClientRect().top===labels[1].getBoundingClientRect().top&&labels[1].getBoundingClientRect().left>labels[0].getBoundingClientRect().left;
         const noOverflow=ocrResult.scrollWidth<=ocrResult.clientWidth&&ocrResult.getBoundingClientRect().right<=innerWidth;
         window.__configured=false;document.getElementById('ocr-result-translate').click();await pause();
-        const unconfigured=document.getElementById('ocr-status').textContent==='还没有设置翻译服务'&&!document.getElementById('ocr-configure').hidden&&ocrText.value==='Hello world'&&!document.getElementById('ocr-result-copy').disabled&&document.getElementById('ocr-translation-copy').disabled;
+        const unconfigured=document.getElementById('ocr-status').textContent==='请先在设置中下载离线翻译包'&&!document.getElementById('ocr-configure').hidden&&ocrText.value==='Hello world'&&!document.getElementById('ocr-result-copy').disabled&&document.getElementById('ocr-translation-copy').disabled;
         document.getElementById('ocr-result-copy').click();await pause();const sourceCopy=window.__added?.text==='Hello world';
         window.__configured=true;ocrText.value='中文原文';ocrText.dispatchEvent(new Event('input'));document.getElementById('ocr-result-translate').click();await pause();
         const chineseTarget=window.__translated?.target==='en'&&document.getElementById('ocr-languages').textContent==='自动 → 英文';

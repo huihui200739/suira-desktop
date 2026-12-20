@@ -330,6 +330,48 @@ async function readInput(request, url) {
   return { ...query, ...body };
 }
 
+// The namespace is addressed by an opaque per-day device digest. Only a
+// random installation identifier is retained, with automatic expiry.
+export class DailyGrant {
+  constructor(state) { this.state = state; }
+  async fetch(request) {
+    const installation = await request.text();
+    return this.state.blockConcurrencyWhile(async () => {
+      const storage = this.state.storage;
+      const owner = await storage.get('owner');
+      if (owner && owner !== installation) return new Response(null, { status: 409 });
+      if (!owner) {
+        await storage.setAlarm(Date.now() + 26 * 3600000);
+        await storage.put('owner', installation);
+      }
+      return new Response(null, { status: 204 });
+    });
+  }
+  async alarm() { await this.state.storage.deleteAll(); }
+}
+
+async function dailyGrant(request, env) {
+  if (request.method !== 'POST') return jsonResponse({ ok: false }, 405);
+  if (!env.DAILY_GRANTS || !env.DAILY_SIGNING_KEY) return jsonResponse({ ok: false }, 503);
+  if (Number(request.headers.get('Content-Length')) > 512) return jsonResponse({ ok: false }, 413);
+  const body = await request.json().catch(() => null);
+  if (!body || Object.keys(body).length !== 2 || typeof body.subject !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(body.subject) || typeof body.installation !== 'string' ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.installation)) {
+    return jsonResponse({ ok: false }, 400);
+  }
+  const { subject, installation } = body;
+  const time = Date.now();
+  const day = Math.floor((time + 8 * 3600000) / 86400000);
+  const key = await crypto.subtle.importKey('pkcs8', stripPemToBytes(env.DAILY_SIGNING_KEY), 'Ed25519', false, ['sign']);
+  const id = env.DAILY_GRANTS.idFromName(day + ':' + subject);
+  const grant = await env.DAILY_GRANTS.get(id).fetch('https://internal/claim', { method: 'POST', body: installation });
+  if (!grant.ok) return jsonResponse({ ok: false }, grant.status === 409 ? 409 : 503);
+  const message = new TextEncoder().encode('suira-daily-v1:' + subject + ':' + installation + ':' + time);
+  const signature = bytesToBase64(await crypto.subtle.sign('Ed25519', key, message));
+  return jsonResponse({ time, signature });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -340,6 +382,11 @@ export default {
     }
 
     const cfg = getEnvConfig(env);
+
+    if (pathname === '/api/daily-grant') {
+      try { return await dailyGrant(request, env); }
+      catch { return jsonResponse({ ok: false }, 503); }
+    }
 
     if (pathname === '/api/health') {
       return jsonResponse({

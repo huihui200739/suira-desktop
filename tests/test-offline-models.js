@@ -9,6 +9,38 @@ const { createModelPacks } = require('../lib/offline-packs');
 const { createLocalTasks, prompts, translationLines } = require('../lib/offline-tasks');
 const { runVoiceAction } = require('../lib/voice-action');
 
+test('clean install uses only verified bundled speech and can repair a damaged copy offline', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-builtin-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const profile = path.join(root, 'profile');
+  const bundledRoot = path.join(root, 'resources');
+  const filename = path.join(bundledRoot, 'speech/model.onnx');
+  const spec = { size: 5, sha256: createHash('sha256').update('valid').digest('hex') };
+  const manifest = { voice: { model: 'speech', files: { 'model.onnx': spec } } };
+  fs.mkdirSync(path.dirname(filename), { recursive: true });
+  fs.writeFileSync(filename, 'valid');
+  const models = createModelPacks(profile, { bundledRoot, manifest, fetchImpl: () => assert.fail('download') });
+  const events = [];
+  const tasks = createLocalTasks({ root: profile, models, beforeLoad: () => events.push('trim'),
+    runJob: async (_, task) => { events.push(task.root); return { ok: true }; } });
+  assert.ok(models.status()[0].bundled);
+  assert.ok((await tasks.transcribe({ pcm: new ArrayBuffer(12) })).ok);
+  assert.deepEqual(events, ['trim', bundledRoot]);
+  assert.equal(tasks.busy(), false);
+  assert.ok((await models.install('voice')).ok);
+  assert.equal(fs.existsSync(profile), false);
+  fs.writeFileSync(filename, 'wrong');
+  fs.utimesSync(filename, 100, 101);
+  assert.equal(await models.verify('voice'), false);
+  assert.equal(models.status()[0].bundled, false);
+  fs.mkdirSync(path.join(root, 'speech'));
+  fs.writeFileSync(path.join(root, 'speech/model.onnx'), 'valid');
+  await models.importFolder(root);
+  assert.ok(await models.verify('voice'));
+  assert.equal(models.rootFor('voice'), profile);
+  assert.equal(fs.readFileSync(filename, 'utf8'), 'wrong');
+});
+
 test('packs resume, reject corrupt weights, verify on reuse and never fetch during inference', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-packs-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

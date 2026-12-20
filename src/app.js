@@ -2032,7 +2032,7 @@ async function refreshModelPacks() {
       button.disabled = false;
       button.dataset.busy = String(pack.downloading);
       button.textContent = pack.downloading ? '暂停 ' + Math.floor(pack.received / pack.size * 100) + '%'
-        : pack.ready ? '已安装，校验' : '下载 ' + Math.ceil(pack.size / 1000000) + ' MB';
+        : pack.bundled ? '已内置，校验' : pack.ready ? '已安装，校验' : '下载 ' + Math.ceil(pack.size / 1000000) + ' MB';
       button.setAttribute('aria-label', pack.label + '，' + button.textContent);
     }
     if (downloading && !document.hidden) packPoll = setTimeout(refreshModelPacks, 600);

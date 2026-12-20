@@ -617,7 +617,7 @@
             </section>
             <section class="setting-card">
               <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><b>离线模型</b></span><span>本机运行</span></div>
-              <p class="selection-settings-copy">按需从 Hugging Face 下载模型，安装后可断网使用。录音、文字和截图不会发给模型服务商。模型仅在处理时加载，完成后退出。</p>
+              <p class="selection-settings-copy">安装版内置中英文听写。翻译和写作模型可按需下载或本地导入。录音、文字和截图不会发给模型服务商。模型仅在处理时加载，完成后退出。</p>
               <p class="setting-hint"><span id="local-ai-allowance">免费版每天可用 10 次语音、10 次 AI 写作。</span>总结、改写、解释、写回复共用写作额度。语音指令只计语音，直接翻译不限次数。</p>
               <div id="offline-packs">
                 <div class="setting-row" data-pack="voice"><span><b>语音输入</b><small>Whisper Base，中文或英文</small></span></div>
@@ -630,7 +630,7 @@
               <details class="setting-disclosure">
                 <summary>如何选择模型？</summary>
                 <div class="setting-disclosure-body">
-                  <p>仅听写请下载语音包。中英互译优先使用对应的 OPUS-MT 包。其他语种或 AI 写作使用 Qwen3，生成结果请核对。</p>
+                  <p>安装版可直接听写。中英互译优先使用对应的 OPUS-MT 包。其他语种或 AI 写作使用 Qwen3，生成结果请核对。</p>
                   <p>语音指令需要同时安装语音包和对应的文字处理包。下载中断后可点下载继续。点击已安装模型的校验按钮可检查文件并在线修复损坏的部分。</p>
                   <p>模型由 OpenAI、Helsinki-NLP 和 Qwen 提供，使用 Xenova 与 ONNX Community 发布的量化版本。详情见 assets/licenses/offline-models.txt。</p>
                 </div>
@@ -863,7 +863,7 @@
           <summary>本机免费额度，每天零点恢复</summary>
           <p class="license-core-benefits">永久免费工具包括长截图、钉图、录屏、离线识字、翻译和剪贴板。</p>
           <div id="license-trials-list" class="license-trials" aria-label="本机今日免费额度"></div>
-          <p class="license-note">Pro 解除每日次数限制。语音、翻译和写作需先下载或导入对应的离线模型。</p>
+          <p class="license-note">Pro 解除每日次数限制。安装版内置听写，翻译和写作可按需安装模型。</p>
         </details>
         <div class="license-activation">
           <input id="license-key-input" class="license-input" type="text" autocomplete="off" spellcheck="false" placeholder="已有 Pro？粘贴许可证密钥" aria-label="许可证密钥">

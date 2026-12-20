@@ -4,7 +4,10 @@ const $ = selector => document.querySelector(selector);
 const api = window.suiraVoice;
 const SAMPLE_RATE = 16000;
 const MAX_SAMPLES = SAMPLE_RATE * 120;
-const SILENCE_MS = 1800;
+const SILENCE_MS = 1350;
+const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const timerLabel = $('#duration');
+let lastSecond = -1;
 const WAIT_FOR_SPEECH_MS = 12000;
 const state = {
   stream: null, context: null, source: null, analyser: null, processor: null, mute: null,
@@ -46,8 +49,17 @@ function tickWave(now) {
     state.waveRaf = 0;
     return;
   }
+  if (now - state.lastFrameAt < (motion.matches ? 200 : 32)) {
+    state.waveRaf = requestAnimationFrame(tickWave);
+    return;
+  }
   const dtSec = state.lastFrameAt ? (now - state.lastFrameAt) / 1000 : 0.016;
   state.lastFrameAt = now;
+  if (motion.matches) {
+    applyBarRatios(bars.map(() => 0.18 + Math.min(0.6, state.latestRms * 4)));
+    state.waveRaf = requestAnimationFrame(tickWave);
+    return;
+  }
   if (state.analyser && state.freqBins) {
     state.analyser.getByteFrequencyData(state.freqBins);
   }
@@ -67,6 +79,9 @@ function phase(name, message = '') {
   state.phase = name;
   const shell = $('.dictation');
   shell.dataset.phase = name;
+  if (name === 'opening' || name === 'transcribing') {
+    $('#voice-progress').textContent = name === 'opening' ? '准备中' : '本地识别中';
+  }
   shell.classList.remove('is-fading-out');
   const showMorphVisual = name === 'recording' || name === 'transcribing' || name === 'opening';
   $('#record').disabled = name !== 'recording';
@@ -168,6 +183,11 @@ async function startRecording() {
       state.latestRms = rms;
       const ms = input.length * 1000 / context.sampleRate;
       elapsedMs += ms;
+      const seconds = Math.floor(elapsedMs / 1000);
+      if (seconds !== lastSecond) {
+        lastSecond = seconds;
+        timerLabel.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      }
       if (rms >= .012) { voicedMs += ms; silenceMs = 0; }
       else silenceMs += ms;
       appendAudio(input, context.sampleRate);
@@ -186,6 +206,7 @@ async function startRecording() {
     state.processor.connect(state.mute);
     state.mute.connect(context.destination);
     phase('recording');
+    $('#voice-progress').textContent = '正在录音';
   } catch (error) {
     releaseMicrophone();
     if (!state.closing) notice('error', error?.name === 'NotAllowedError' ? '请允许麦克风访问' : '麦克风不可用', 5000);
@@ -204,16 +225,20 @@ async function stopRecording() {
   for (const chunk of state.chunks) { pcm.set(chunk, offset); offset += chunk.length; }
   clearAudioBuffers();
   try {
-    const result = await api.transcribe(pcm.buffer);
+    const request = api.transcribe(pcm.buffer);
+    pcm.fill(0);
+    const result = await request;
     if (state.closing) return;
     if (result?.pasted) {
       const preview = String(result.text || '').trim().replace(/\s+/g, ' ').slice(0, 14);
       notice('done', preview ? `已输入 · ${preview}` : '已输入', 680);
     } else if (result?.ok) {
-      notice('copied', '已复制 · Ctrl+V 粘贴', 2800);
+      notice('copied', '已复制 · Ctrl+V', 2800);
     } else {
       $('#notice').title = result?.error || '语音识别失败';
-      notice('configure', '识别失败 · 点此检查设置', 6000);
+      if (result?.proRequired || result?.code === 'GRANT_REQUIRED') return notice('error', result?.proRequired ? '今日额度已用完' : '请联网刷新额度', 3000);
+      if (result?.error?.includes('模型') || result?.error?.includes('语音包')) return notice('configure', '点此检查本地模型', 6000);
+      notice('error', result?.error || '识别失败，请重试', 4800);
     }
   } catch {
     if (!state.closing) notice('error', '语音识别失败', 5000);

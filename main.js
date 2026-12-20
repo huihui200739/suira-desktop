@@ -237,6 +237,7 @@ let store = null;
 let agentRadarService = null;
 const {write:withImageStorageWrite,migrate:switchImageDirectory}=require('./lib/image-write-coordinator').createImageWriteCoordinator();
 let licenseStore = null;
+let dailyGrants;
 let pendingLicenseKey = licenseService.extractProtocolKey(process.argv);
 let licenseIpcReady = false;
 let licenseMutation = Promise.resolve();
@@ -611,9 +612,17 @@ async function migrateShortcutDefaults() {
 
 app.setName(APP_NAME);
 const modelRoot = path.join(app.getPath('userData'), 'offline-models');
-const modelPacks = createModelPacks(modelRoot);
+const modelPacks = createModelPacks(modelRoot, {
+  bundledRoot: path.join(process.resourcesPath, 'offline-models')
+});
 const localTasks = createLocalTasks({ root: modelRoot, models: modelPacks, runJob: require('./lib/job-process').runJob,
-  startJob: require('./lib/job-process').startJob });
+  startJob: require('./lib/job-process').startJob,
+  beforeLoad: () => {
+    if ([mainWindow, clipboardBarWindow].some(win => win && !win.isDestroyed() && win.isVisible())) return;
+    store?.previews?.release();
+    trimClipboardImageCaches();
+  }
+});
 app.once('before-quit', modelPacks.stop);
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
@@ -813,6 +822,8 @@ async function consumeProTrial(featureId, sender, options) {
     const trialMessage = result.remaining <= 1 ? result.message : '';
     broadcastLicenseUpdate('', { trialMessage }, recipient);
     if (!recipient && trialMessage) toastToUser(trialMessage);
+  } else if (result.code === 'GRANT_REQUIRED') {
+    toastToUser(result.message);
   } else if (result.exhausted) {
     let destination = recipient;
     if (!destination) {
@@ -831,7 +842,7 @@ async function consumeProTrial(featureId, sender, options) {
 
 async function proTrialBlock(featureId, sender, options) {
   const result = await consumeProTrial(featureId, sender, options);
-  return result.allowed ? null : { ok: false, proRequired: true, error: result.message, ...result };
+  return result.allowed ? null : { ok: false, proRequired: !!result.exhausted, error: result.message, ...result };
 }
 
 function revealPendingLicense() {
@@ -1472,11 +1483,16 @@ function scheduleIdleTeardown(win, label, delay = HOT_WINDOW_IDLE_MS) {
     }
     console.log(`[窗口] ${label} 闲置超时，释放渲染进程`);
     // closed listeners can null out the window references synchronously.
+    const lastMain = mainWindow;
     const releaseImages = win === clipboardBarWindow || win === mainWindow;
     win.destroy();
     if (releaseImages) {
       if (![mainWindow,clipboardBarWindow].some(w=>w && !w.isDestroyed() && w.isVisible())) store?.previews?.release();
       trimClipboardImageCaches({ previewMaxBytes: 0, nativeMaxBytes: 8 * 1024 * 1024 });
+      if (win === lastMain) require('./lib/desktop-lifecycle').releaseStartupPages(
+        () => !isQuitting && !captureBusy && !longCapture && !localTasks.busy() && !BrowserWindow.getAllWindows().length,
+        reportDiagnostic
+      );
     }
   }, delay);
   if (win.__teardownTimer.unref) win.__teardownTimer.unref();
@@ -4338,6 +4354,7 @@ function registerIpc() {
   const changeLicense = operation => {
     const update = licenseMutation.catch(() => {}).then(async () => {
       const result = await operation(getLicenseStore());
+      if (result.ok) dailyGrants?.changed();
       broadcastLicenseUpdate();
       return result;
     });
@@ -6790,6 +6807,19 @@ async function initialize() {
   recoveryCenter=require('./lib/recovery-center').createRecoveryCenter({
     store,key:keyVault.key,report:reportDiagnostic,version:app.getVersion(),interrupted:desktopSession.interrupted
   });
+  const dailyKeyPath = path.join(process.resourcesPath, 'daily-public.pem');
+  const dailyKey = app.isPackaged
+    ? (fs.existsSync(dailyKeyPath) ? fs.readFileSync(dailyKeyPath, 'utf8') : '')
+    : process.env.SUIRA_DAILY_PUBLIC_KEY;
+  if (dailyKey) {
+    dailyGrants = require('./lib/daily-grant').attachDailyGrant(getLicenseStore(), {
+      publicKey: dailyKey, device: licenseService.getDeviceHash(), base: licenseService.portalBases()[0],
+      isPro: s => licenseService.isActivated(s.license, s),
+      onUpdate: () => broadcastLicenseUpdate()
+    });
+    dailyGrants.start();
+    require('electron').powerMonitor.on('resume', () => dailyGrants.refresh(true));
+  }
   registerIpc();
   windowIpc.assertCoverage();
   const startHidden = getAutoLaunch().shouldStartHidden(process.argv);
@@ -7143,6 +7173,7 @@ app.on('will-quit', event => {
     const args = process.argv.slice(1).filter(arg => !/^--(?:remote-debugging-|inspect)/.test(arg));
     app.relaunch({ args });
   }
+  dailyGrants?.stop();
   licenseStore?.close();
   licenseStore = null;
   longPickerWorker?.stop();

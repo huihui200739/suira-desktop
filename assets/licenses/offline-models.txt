@@ -1,7 +1,7 @@
-Suira optional offline models
+Suira offline models
 
-Models are downloaded or imported separately on request. The application does not modify the
-downloaded weights. The upstream conversions use quantized ONNX weights.
+The Windows installer bundles Whisper Base. Translation and writing models are downloaded
+or imported separately on request. The application does not modify the weights. The upstream conversions use quantized ONNX weights.
 lib/offline-models.json lists the exact revisions and SHA-256 digests.
 
 OpenAI Whisper Base, ONNX conversion by Xenova
