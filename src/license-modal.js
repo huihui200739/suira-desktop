@@ -109,13 +109,19 @@
       quickBtn.dataset.hint = isPro ? '随序 Pro 已激活' : '免费版 · 升级 Pro';
     }
 
+    const starter = !isPro && state.quotaMode === 'starter';
+    const signed = !isPro && state.quotaMode === 'signed';
+    const quotaTitle = starter ? '首次离线额度，联网后同步剩余次数'
+      : signed ? '每日免费额度，北京时间零点联网刷新' : '本机免费额度，每天零点恢复';
+    const heading = document.getElementById('license-quota-title');
+    if (heading) heading.textContent = quotaTitle;
     if (settingBuyBtn) settingBuyBtn.hidden = isPro;
     const title = document.getElementById('license-dialog-title');
     if (title) title.textContent = isPro ? '管理 Pro 许可证' : '免费版与 Pro';
     if (settingMeta) {
       settingMeta.textContent = isPro
         ? (state.offlineUnbound ? '随序 Pro 已激活，不限设备数。' : `随序 Pro 已激活，可用于 ${state.maxDevices || 2} 台电脑。`)
-        : '本机免费额度每天零点恢复，升级 Pro 后不限次数。';
+        : quotaTitle + '。升级 Pro 后不限次数。';
     }
     if (settingKey) {
       settingKey.hidden = !isPro || !state.maskedKey;
@@ -127,13 +133,13 @@
     if (settingBoundary) {
       settingBoundary.textContent = isPro
         ? '已解锁全部每日额度，进阶工具不限次数。'
-        : '永久免费工具包括长截图、钉图、录屏、离线识字、翻译和剪贴板。';
+        : starter ? '首次离线可试用 24 小时。已用次数会计入首次同步的额度。' : '只有语音和 AI 写作计次。截图、识字、翻译等工具免费不限次数。';
     }
     const allowance = document.getElementById('local-ai-allowance');
     const { voice, writing } = state.trials || {};
     if (allowance && voice && writing) {
       allowance.textContent = isPro ? 'Pro 已解锁语音和写作次数。'
-        : `今天语音剩余 ${voice.remaining}/${voice.limit} 次，AI 写作剩余 ${writing.remaining}/${writing.limit} 次。`;
+        : `${starter ? '首次离线' : '今天'}语音剩余 ${voice.remaining}/${voice.limit} 次，AI 写作剩余 ${writing.remaining}/${writing.limit} 次。`;
     }
     renderTrials(settingTrials, isPro);
     renderTrials(trialsList, isPro);

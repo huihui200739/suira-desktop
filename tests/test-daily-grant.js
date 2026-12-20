@@ -115,3 +115,91 @@ test('standalone date rollback after crossing midnight does not refill the same 
   Date.now = () => new Date(2026,11,19,13).getTime();
   assert.equal((await license.consumeTrial(store, 'writing')).remaining, 8);
 });
+
+test('offline first launch is finite across restarts, then reconciles without doubling either allowance', async t => {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519', {
+    publicKeyEncoding: { format: 'pem', type: 'spki' }
+  });
+  const original = Date.now;
+  let now = original(), online = false, duplicate = false;
+  Date.now = () => now;
+  t.after(() => { Date.now = original; });
+  const config = {}, calls = [];
+  const store = {
+    getSettings: () => config,
+    mutateLicenseSettings: fn => fn(config, patch => Object.assign(config, patch))
+  };
+  function start() {
+    const grant = attachDailyGrant(store, {
+      publicKey, device: 'trial', bases: ['https://first.invalid', 'https://second.invalid'],
+      isPro: () => false,
+      request: async (url, options) => {
+        calls.push(url);
+        if (duplicate) return { status: 409 };
+        if (!online || url.startsWith('https://first.')) throw Error('network');
+        const { subject, installation } = JSON.parse(options.body);
+        const message = ['suira-daily-v1', subject, installation, now].join(':');
+        const signature = require('node:crypto').sign(null, Buffer.from(message), privateKey).toString('base64');
+        return { ok: true, status: 200, json: async () => ({ time: now, signature }) };
+      }
+    });
+    t.after(() => grant.stop());
+    return grant;
+  }
+  const g = start();
+  assert.equal((await license.consumeTrial(store, 'voice', { checkOnly: true })).remaining, 10);
+  assert.equal(license.getStatus(store).quotaMode, 'starter');
+  assert.equal((await license.consumeTrial(store, 'voice')).remaining, 9);
+  g.stop();
+  const second = start();
+  for (let i = 0; i < 10; i++) assert.ok((await license.consumeTrial(store, 'writing')).allowed);
+  assert.equal((await license.consumeTrial(store, 'writing')).allowed, false);
+  now += 86400001;
+  await second.refresh(true);
+  assert.equal((await license.consumeTrial(store, 'voice')).allowed, false);
+  const saved = structuredClone(config.proTrials);
+  online = true;
+  await second.refresh(true);
+  assert.ok(calls.at(-1).startsWith('https://second.'));
+  assert.equal(license.getStatus(store).quotaMode, 'signed');
+  assert.equal(license.getTrialSummary(store).voice.remaining, 9);
+  assert.equal(license.getTrialSummary(store).writing.remaining, 0);
+  now += 86400000;
+  await second.refresh(true);
+  assert.equal(license.getTrialSummary(store).voice.remaining, 10);
+  assert.equal(license.getTrialSummary(store).writing.remaining, 10);
+  config.proTrials = saved;
+  now = saved.starterAt + 1;
+  duplicate = true;
+  const n = calls.length;
+  await second.refresh(true);
+  assert.equal(calls.length, n + 1);
+  assert.equal((await license.consumeTrial(store, 'voice')).allowed, false);
+  duplicate = online = false;
+  await second.refresh(true);
+  assert.equal((await license.consumeTrial(store, 'voice')).allowed, false);
+});
+
+test('checkout fails over using only a public probe without sending the key', async t => {
+  const old = process.env.SUIRA_LICENSE_API_BASES;
+  const single = process.env.SUIRA_LICENSE_API_BASE;
+  t.after(() => {
+    if (single == null) delete process.env.SUIRA_LICENSE_API_BASE;
+    else process.env.SUIRA_LICENSE_API_BASE = single;
+    if (old == null) delete process.env.SUIRA_LICENSE_API_BASES;
+    else process.env.SUIRA_LICENSE_API_BASES = old;
+  });
+  delete process.env.SUIRA_LICENSE_API_BASE;
+  delete process.env.SUIRA_LICENSE_API_BASES;
+  const visits = [];
+  const result = await license.reachableBuyUrl('demo123', async (url, opts) => {
+    assert.equal(opts.redirect, 'error');
+    visits.push(url);
+    if (visits.length === 1) throw Error('unreachable');
+    return Response.json({ ok: true });
+  });
+  assert.equal(visits.length, 2);
+  assert.equal(visits[0], 'https://suira.me/api/health');
+  assert.ok(visits.every(url => url.endsWith('/api/health')));
+  assert.equal(result, new URL(visits[1]).origin + '/?key=demo123#checkout');
+});

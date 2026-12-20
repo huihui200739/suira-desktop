@@ -103,7 +103,7 @@ const { captureTarget, validateTarget, decideCommit, normalizeHwnd, ClipboardWri
 const { AppIndex, sortAppsByUsage } = require('./lib/app-index');
 const { findNextUpcomingEvent } = require('./lib/ics-parser');
 const { detectContextScene } = require('./lib/context-row');
-const { runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode, isFocusModeActive } = require('./lib/snippets-scripts');
+const { runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode } = require('./lib/snippets-scripts');
 const { SnippetExpanderService } = require('./lib/snippet-expander');
 const { registerRecorderIpc } = require('./lib/recorder-ipc');
 const { registerStepShotIpc } = require('./lib/stepshot-ipc');
@@ -4377,12 +4377,11 @@ function registerIpc() {
   windowIpc.handle('license:deactivate', () => changeLicense(licenseService.deactivate));
   windowIpc.handle('license:consume-trial', async (_event, featureId) => {
     if (featureId !== 'keymap-pro') return { allowed: false, error: '不支持的额度请求' };
-    const result = await licenseService.consumeTrial(getLicenseStore(), featureId);
-    if (result.trial) broadcastLicenseUpdate();
-    return result;
+    // Compatibility with older panels. Keymap actions are now free.
+    return { allowed: true, featureId };
   });
   windowIpc.handle('license:open-buy', async (_event, hintKey) => {
-    const url = licenseService.buildBuyUrl(hintKey);
+    const url = await licenseService.reachableBuyUrl(hintKey);
     await shell.openExternal(url);
     return { ok: true, url };
   });
@@ -4681,7 +4680,6 @@ function registerIpc() {
   app.once('before-quit', () => recorderController.cleanup());
   const stepShotController = registerStepShotIpc({
     windowIpc,
-    requireTrial: (sender, options) => proTrialBlock('stepshot', sender, options),
     desktopCapturer,
     dialog,
     shell,
@@ -5364,16 +5362,13 @@ function registerIpc() {
   };
   // One shared server start consumes one allowance, even with overlapping callers.
   let lanStarting = null;
-  const startLanTransfer = sender => {
+  const startLanTransfer = () => {
     if (lanStarting) return lanStarting;
     if (lanTransfer?.server) return { server: lanTransfer };
     lanStarting = (async () => {
-      const blocked = await proTrialBlock('lan-transfer', sender, { checkOnly: true });
-      if (blocked) return { blocked };
       const server = ensureLanServer();
       try {
         await server.start();
-        await proTrialBlock('lan-transfer', sender);
         return { server };
       } catch (error) {
         await server.stop().catch(() => {});
@@ -5384,8 +5379,7 @@ function registerIpc() {
   };
   const openLanShare = async (options = {}, sender) => {
     try {
-      const { blocked, server } = await startLanTransfer(sender);
-      if (blocked) return blocked;
+      const { server } = await startLanTransfer();
       const LAN_BATCH_LIMIT = 30;
       let uniqueRequestedIds = [];
       if (Array.isArray(options?.itemIds)) {
@@ -5450,8 +5444,8 @@ function registerIpc() {
   });
   windowIpc.handle('lan:start', async (event) => {
     try {
-      const { blocked } = await startLanTransfer(event.sender);
-      return blocked || broadcastLanStatus();
+      await startLanTransfer();
+      return broadcastLanStatus();
     } catch (error) { return { ok: false, error: error.message || '启动局域网互传失败' }; }
   });
   windowIpc.handle('lan:stop', async () => {
@@ -5463,8 +5457,7 @@ function registerIpc() {
   windowIpc.handle('lan:share-text', async (event,text) => {
     if(typeof text!=='string'||!text.trim()||text.length>100000)return {ok:false,error:'请输入 1 至 100000 字'};
     try {
-      const { blocked, server } = await startLanTransfer(event.sender);
-      if (blocked) return blocked;
+      const { server } = await startLanTransfer();
       server.shareText({text,name:'电脑文字 · '+new Date().toLocaleTimeString()});
       return broadcastLanStatus();
     } catch {return {ok:false,error:'发送失败，请检查局域网连接'};}
@@ -5475,8 +5468,7 @@ function registerIpc() {
       if (!img || img.isEmpty()) return { ok: false, error: '当前剪贴板里没有图片' };
       const png = img.toPNG();
       if (!png.length) return { ok: false, error: '无法读取剪贴板图片' };
-      const { blocked, server } = await startLanTransfer(event.sender);
-      if (blocked) return blocked;
+      const { server } = await startLanTransfer();
       server.shareImage({ id: `clip-${Date.now().toString(36)}`, name: `剪贴板原图-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.png`, buffer: png, mime: 'image/png' });
       return broadcastLanStatus();
     } catch (error) {
@@ -5491,8 +5483,7 @@ function registerIpc() {
     });
     if (picked.canceled || !picked.filePaths?.length) return { ok: false, canceled: true };
     try {
-      const { blocked, server } = await startLanTransfer(event.sender);
-      if (blocked) return blocked;
+      const { server } = await startLanTransfer();
       let added = 0;
       for (const fp of picked.filePaths) {
         server.shareFile({ filePath: fp, name: path.basename(fp) });
@@ -5527,7 +5518,6 @@ function registerIpc() {
       return Boolean(res?.excluded);
     },
     readClipboard: () => readClipboardText().catch(() => ''),
-    allowExpansion: async () => !(await proTrialBlock('snippets-snap')),
     writeClipboard: (text) => writeClipboardText(text),
     userDataDir: app.getPath('userData'),
     resolveHost: () => nativeHost('input-hud-host'),
@@ -5537,7 +5527,7 @@ function registerIpc() {
   snippetExpander.sync().catch(() => {});
 
   require('./lib/snippet-ipc').registerSnippetIpc({
-    windowIpc,store,proTrialBlock,snippetExpander,readClipboardText,writeClipboardText
+    windowIpc,store,snippetExpander,readClipboardText,writeClipboardText
   });
   const approvedScriptPaths = new Set();
   const normalizeApprovedScript = (rawPath) => {
@@ -5586,8 +5576,6 @@ function registerIpc() {
   });
   windowIpc.handle('window:snap', async (_event, payload) => {
     const mode = String(payload?.mode || '');
-    const blocked = await proTrialBlock('snippets-snap', _event.sender);
-    if (blocked) return blocked;
     hideQuickPanel();
     await new Promise(r => setTimeout(r, 90));
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -5595,18 +5583,12 @@ function registerIpc() {
   });
   windowIpc.handle('window:layout', async (_event, payload) => {
     const layoutId = String(payload?.layoutId || 'ide-browser-60-40');
-    const blocked = await proTrialBlock('snippets-snap', _event.sender);
-    if (blocked) return blocked;
     hideQuickPanel();
     await new Promise(r => setTimeout(r, 90));
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     return applyWorkspaceLayout(layoutId, display.workArea, { excludePid: process.pid });
   });
   windowIpc.handle('window:focus-mode', async (event) => {
-    if (!isFocusModeActive()) {
-      const blocked = await proTrialBlock('snippets-snap', event.sender);
-      if (blocked) return blocked;
-    }
     const keepHwnd = returnTarget?.hwnd || quickInvocationTarget?.hwnd || '';
     hideQuickPanel();
     await new Promise(r => setTimeout(r, 90));
@@ -5736,8 +5718,6 @@ function registerIpc() {
       });
       if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
       const outPath = picked.filePath.endsWith('.json') ? picked.filePath : `${picked.filePath}.suira-keymap.json`;
-      const blocked = await proTrialBlock('keymap-pro', event.sender);
-      if (blocked) return blocked;
       await fsp.writeFile(outPath, JSON.stringify(pkg, null, 2), 'utf8');
       shell.showItemInFolder(outPath);
       return { ok: true, filePath: outPath, stats: pkg.stats };
@@ -5781,8 +5761,6 @@ function registerIpc() {
       ].filter(Boolean).join('\n')
     });
     if (confirm.response !== 1) return { ok: false, canceled: true };
-    const blocked = await proTrialBlock('keymap-pro', event.sender);
-    if (blocked) return blocked;
     const saved = await commitPanelConfiguration(merged.bindings, {}, { recipes: merged.recipes });
     if (!saved.ok) return saved;
     broadcast('panel:changed');
@@ -6307,7 +6285,6 @@ function registerIpc() {
     handle: windowIpc.handle,
     store,
     taskSnapshot: taskSnapshotService,
-    requireContextTrial: sender => proTrialBlock('context-capsule', sender),
     isMainSender: (sender) => windowIpc.roleOf(sender) === 'main',
     onChange: () => { broadcast('tasks:changed'); refreshTrayMenu(); },
     copyText: writeClipboardText,
@@ -6512,7 +6489,6 @@ function buildTrayMenu() {
         {
           label: `挂起清屏 · ${scenes[0].title}`,
           click: async () => {
-            if (await proTrialBlock('context-capsule')) return;
             const res = await taskSnapshotServiceRef?.suspendContext?.(scenes[0].id);
             if (res?.ok) toastToUser(`已挂起「${scenes[0].title}」并清屏`, 'success');
             else toastToUser(res?.error || '挂起现场失败', 'error');
@@ -6826,7 +6802,7 @@ async function initialize() {
     : process.env.SUIRA_DAILY_PUBLIC_KEY;
   if (dailyKey) {
     dailyGrants = require('./lib/daily-grant').attachDailyGrant(getLicenseStore(), {
-      publicKey: dailyKey, device: licenseService.getDeviceHash(), base: licenseService.portalBases()[0],
+      publicKey: dailyKey, device: licenseService.getDeviceHash(), bases: licenseService.portalBases(),
       isPro: s => licenseService.isActivated(s.license, s),
       onUpdate: () => broadcastLicenseUpdate()
     });

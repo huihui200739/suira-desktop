@@ -1,5 +1,11 @@
 name = "suira-pay"
 main = "worker.js"
+# Keep the endpoint used by already-installed versions.
+workers_dev = true
+routes = [
+  { pattern = "suira.me", custom_domain = true },
+  { pattern = "www.suira.me", custom_domain = true }
+]
 compatibility_date = "2026-01-01"
 
 [[durable_objects.bindings]]

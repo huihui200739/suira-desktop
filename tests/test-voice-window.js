@@ -144,6 +144,8 @@ test('voice summary uses the voice budget even when typed writing is exhausted',
     runVoiceAi: async (mode, input) => ({ ok: mode === 'summarize' && input === '会议通知', text: '摘要' })
   });
   await f.invoke('open', f.panel);
+  assert.equal(prepared, 1);
+  await f.invoke('status', f.window());
   await f.invoke('status', f.window());
   assert.equal(prepared, 1);
   const out = await f.invoke('transcribe', f.window());

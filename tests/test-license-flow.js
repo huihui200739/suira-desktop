@@ -170,7 +170,7 @@ test('daily allowances persist across reopen, activation unlocks without losing 
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const store = new SqliteSuiraStore(profile);
   const featureIds = Object.keys(license.PRO_FEATURES);
-  const limits = { stepshot: 3, voice: 10, writing: 10, 'lan-transfer': 3, 'context-capsule': 3, 'keymap-pro': 3, 'snippets-snap': 10 };
+  const limits = { voice: 10, writing: 10 };
   assert.deepEqual(featureIds, Object.keys(limits));
 
   try {
@@ -178,8 +178,8 @@ test('daily allowances persist across reopen, activation unlocks without losing 
     assert.deepEqual(await license.consumeTrial(store, 'capture'), { allowed: true, pro: false, featureId: 'capture' });
 
     await store.updateSettings({ proTrials: { 'lan-transfer': 3, 'long-capture': 3, 'translate-voice': 3 } });
-    for (const id of ['long-capture', 'recorder', 'translate', 'translate-voice', 'stepshot-recorder']) {
-      for (let n = 0; n < 5; n++) assert.equal((await license.consumeTrial(store, id)).allowed, true);
+    for (const id of ['stepshot', 'lan-transfer', 'keymap-pro', 'snippets-snap', 'context-capsule', 'long-capture', 'recorder', 'translate', 'translate-voice', 'stepshot-recorder']) {
+      for (let n = 0; n < 12; n++) assert.equal((await license.consumeTrial(store, id)).allowed, true);
     }
     for (const id of featureIds) {
       const limit = limits[id];
@@ -208,7 +208,7 @@ test('daily allowances persist across reopen, activation unlocks without losing 
   // Reopen SQLite from disk: exhausted counts persist, Pro unlocks immediately, deactivation restores counts.
   const reopened = new SqliteSuiraStore(profile);
   try {
-    const stillBlocked = await license.consumeTrial(reopened, 'stepshot');
+    const stillBlocked = await license.consumeTrial(reopened, 'voice');
     assert.equal(stillBlocked.allowed, false);
     for (const id of ['writing', 'voice']) assert.equal((await license.consumeTrial(reopened, id)).allowed, false);
     assert.equal(stillBlocked.code, 'PRO_TRIAL_EXHAUSTED');
@@ -216,14 +216,14 @@ test('daily allowances persist across reopen, activation unlocks without losing 
     await reopened.updateSettings({
       license: { plan: 'pro', licenseKey: 'SUIRA-TEST-PRO1-9999', licenseToken: 'SL1.valid-token', deviceHash: '' }
     });
-    const unlocked = await license.consumeTrial(reopened, 'stepshot');
+    const unlocked = await license.consumeTrial(reopened, 'voice');
     assert.equal(unlocked.allowed, true);
     assert.equal(unlocked.pro, true);
     assert.equal(unlocked.remaining, null);
     for (const id of ['writing', 'voice']) assert.equal((await license.consumeTrial(reopened, id)).remaining, null);
 
     await reopened.updateSettings({ license: null });
-    const reblocked = await license.consumeTrial(reopened, 'stepshot');
+    const reblocked = await license.consumeTrial(reopened, 'voice');
     assert.equal(reblocked.allowed, false);
     for (const id of ['writing', 'voice']) assert.equal((await license.consumeTrial(reopened, id)).allowed, false);
     assert.equal(reblocked.code, 'PRO_TRIAL_EXHAUSTED');
@@ -236,7 +236,7 @@ test('daily allowances persist across reopen, activation unlocks without losing 
   }
 });
 
-test('StepShot charges only completed outputs across all four actions', async t => {
+test('StepShot remains free across cancellation and repeated outputs', async t => {
   const { registerStepShotIpc } = require('../lib/stepshot-ipc');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-steps-quota-'));
   const store = new SqliteSuiraStore(profile);
@@ -247,10 +247,6 @@ test('StepShot charges only completed outputs across all four actions', async t 
     windowIpc: { handle: (id, fn) => handles.set(id, fn) },
     dialog: { showSaveDialog: async () => cancel ? { canceled: true } : { filePath: path.join(profile, 'result.md') } },
     shell: { showItemInFolder() {} },
-    requireTrial: async (_, options) => {
-      const result = await license.consumeTrial(store, 'stepshot', options);
-      return result.allowed ? null : { ok: false, exhausted: true };
-    }
   });
   t.after(async () => {
     ipc.cleanup();
@@ -262,15 +258,15 @@ test('StepShot charges only completed outputs across all four actions', async t 
   assert.equal((await invoke('copy-long-image')).ok, false);
   ipc.getSession().steps.push({ annotatedPng: Buffer.from('fixture') });
   assert.equal((await invoke('export-long-image')).canceled, true);
-  assert.equal(license.getTrialSummary(store).stepshot.used, 0);
+  assert.equal(license.getTrialSummary(store).stepshot, undefined);
   cancel = false;
   assert.ok((await invoke('export-markdown')).ok);
   assert.ok((await invoke('open-in-markdown')).ok);
   const pair = await Promise.all([invoke('export-markdown'), invoke('open-in-markdown')]);
   assert.equal(pair.filter(res => res.ok).length, 1);
-  for (const action of ['start', 'export-markdown', 'open-in-markdown', 'copy-long-image', 'export-long-image']) {
-    assert.equal((await invoke(action)).exhausted, true);
-  }
+  for (let i = 0; i < 5; i++) assert.equal((await invoke('export-markdown')).ok, true);
+  assert.equal(license.getTrialSummary(store).voice.used, 0);
+  assert.equal(license.getTrialSummary(store).writing.used, 0);
 });
 
 test('manual verification never downgrades a valid offline SL1 credential', async t => {

@@ -234,6 +234,7 @@
     "koffi": "3.3.6",
     "lunar-javascript": "1.7.7",
     "marked": "^18.1.2",
+    "onnxruntime-node": "1.31.1",
     "opencc-js": "1.4.2",
     "pinyin-pro": "^3.29.5",
     "pngjs": "^7.0.0",

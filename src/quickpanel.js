@@ -2853,7 +2853,6 @@ function installEvents() {
       toast('键位名片组件未就绪', 'error');
       return;
     }
-    if (window.suiraGatePro && !await window.suiraGatePro('keymap-pro')) return;
     const recipes = await window.suira.recipes.list().catch(() => []);
     const customRecipes = (Array.isArray(recipes) ? recipes : []).filter((r) => String(r?.id || '').startsWith('user.'));
     const themeName = document.documentElement.dataset.theme || 'mist';

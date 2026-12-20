@@ -1,0 +1,30 @@
+import { strict as assert } from 'node:assert';
+
+// Read-only production checks. Never submit a device, order, key or payment.
+const failures = new Set();
+async function endpoint(url) {
+  return fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+}
+async function checkPortal(host) {
+  const origin = 'https://' + host;
+  const redirect = await endpoint('http://' + host + '/');
+  assert.ok([301, 308].includes(redirect.status) && redirect.headers.get('location') === origin + '/', 'HTTPS redirect missing');
+  const page = await endpoint(origin);
+  assert.ok(page.ok && (await page.text()).includes('随序'), 'Unexpected portal homepage');
+  const health = await (await endpoint(origin + '/api/health')).json();
+  assert.ok(health.ok && health.service === 'suira-pay-portal-cf' && health.configured, 'Portal setup incomplete');
+  const product = await (await endpoint(origin + '/api/product')).json();
+  assert.ok(product.enabled && product.verified && product.billingMode === 'ONE_TIME', 'Check one-time product status');
+  const price = product.product?.charging_options?.[0]?.price;
+  assert.equal(Number(price), 9.90, 'Verify price against the current offer');
+  const grant = await endpoint(origin + '/api/daily-grant');
+  console.log(host, 'HTTP', redirect.status, 'HTTPS', page.status, 'ONE_TIME', price, 'KV', health.hasLicenseKv, 'daily GET', grant.status);
+  if (health.maxDevices !== 2 || !health.hasLicenseKv) failures.add('Check SUIRA_LICENSES binding and two-device configuration');
+  if (grant.status !== 405 || !health.dailyGrantsConfigured) failures.add('Check DAILY_GRANTS, DAILY_SIGNING_KEY and route deployment');
+}
+for (const host of ['suira.me', 'www.suira.me']) {
+  try { await checkPortal(host); }
+  catch (error) { failures.add(host + ' ' + (error.cause?.code || error.message)); }
+}
+for (const failure of failures) console.error('BLOCKED', failure);
+if (failures.size) process.exitCode = 1;

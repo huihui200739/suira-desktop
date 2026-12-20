@@ -217,12 +217,8 @@ const QUICKPANEL_MOCK = `
   window.suira = {
     license: {
       status: async () => ({ activated: false, trials: Object.fromEntries([
-        ['stepshot', { label: '步骤图与教程导出', limit: 3, used: 1, remaining: 2 }],
-        ['lan-transfer', { label: '局域网快传', limit: 3, used: 3, remaining: 0 }],
-        ['context-capsule', { label: '工作现场胶囊', limit: 3, used: 0, remaining: 3 }],
-        ['keymap-pro', { label: '键位海报名片与键位包', limit: 3, used: 0, remaining: 3 }],
         ['voice', { label: '语音输入', limit: 10, used: 2, remaining: 8 }],
-        ['snippets-snap', { label: '快捷短语与窗口排布', limit: 10, used: 0, remaining: 10 }]
+        ['writing', { label: 'AI 写作', limit: 10, used: 10, remaining: 0 }]
       ]) }),
       onUpdated: on('license:updated'),
       activate: async key => {
@@ -298,12 +294,8 @@ const INDEX_MOCK = `
     ocr: { onProgress: on },
     license: {
       status: async () => ({ activated: false, trials: Object.fromEntries([
-        ['stepshot', { label: '步骤图与教程导出', limit: 3, used: 1, remaining: 2 }],
-        ['lan-transfer', { label: '局域网快传', limit: 3, used: 3, remaining: 0 }],
-        ['context-capsule', { label: '工作现场胶囊', limit: 3, used: 0, remaining: 3 }],
-        ['keymap-pro', { label: '键位海报名片与键位包', limit: 3, used: 0, remaining: 3 }],
         ['voice', { label: '语音输入', limit: 10, used: 2, remaining: 8 }],
-        ['snippets-snap', { label: '快捷短语与窗口排布', limit: 10, used: 0, remaining: 10 }]
+        ['writing', { label: 'AI 写作', limit: 10, used: 10, remaining: 0 }]
       ]) }),
       onUpdated: callback => { window.__updateIndexLicense = callback; }
     },
@@ -743,7 +735,7 @@ const { openPageSession } = require('../tools/cdp-browser');
         exhausted: [...document.querySelectorAll('#license-trials-list .license-trial-row')].some(row => row.textContent.includes('已用完')),
         core: document.querySelector('.license-core-benefits')?.textContent || ''
       }))()`);
-      assert.equal(freeSummary.rows, 6);
+      assert.equal(freeSummary.rows, 2);
       assert.equal(freeSummary.exhausted, true);
       assert.ok(await client.evaluate('document.getElementById("license-trials-list").textContent.includes("剩余 8/10 次")'));
       assert.ok(await client.evaluate('document.getElementById("license-buy-btn").textContent.includes("¥9.90")'));
@@ -796,8 +788,8 @@ const { openPageSession } = require('../tools/cdp-browser');
       await until(() => client.evaluate('document.documentElement.classList.contains("settings-window") && document.getElementById("page-settings").classList.contains("is-active")'), 4000, 'standalone settings window');
       assert.equal(await client.evaluate('getComputedStyle(document.querySelector(".titlebar")).display'), 'none', 'Standalone settings hides workbench titlebar');
       assert.equal(await client.evaluate('document.querySelectorAll(".sw-tabs [data-setting-tab]").length'), 4, 'Standalone settings shows 4 top pill tabs');
-      assert.equal(await client.evaluate('document.querySelectorAll("#setting-license-trials .license-trial-row").length'), 6);
-      assert.equal(await client.evaluate('document.getElementById("setting-license-boundary").textContent'), '永久免费工具包括长截图、钉图、录屏、离线识字、翻译和剪贴板。');
+      assert.equal(await client.evaluate('document.querySelectorAll("#setting-license-trials .license-trial-row").length'), 2);
+      assert.equal(await client.evaluate('document.getElementById("setting-license-boundary").textContent'), '只有语音和 AI 写作计次。截图、识字、翻译等工具免费不限次数。');
       await client.evaluate('document.getElementById("setting-license-open").click(); true');
       assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), false);
       await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });

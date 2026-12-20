@@ -106,9 +106,13 @@ test('staged dictation preserves PCM values and releases the encoder before deco
   assert.equal(stageDictation({ processor, model: { sessions: {} } }, 1), false);
   const long = { processor, model: { sessions: { model: encoder } } };
   assert.equal(stageDictation(long, 480001), true);
-  assert.equal(long.model.sessions.model, encoder);
-  await long.processor(3);
-  assert.deepEqual(calls, [1, 2, 'release', 'release']);
+  assert.notEqual(long.model.sessions.model, encoder);
+  const a = await long.processor(3), b = await long.processor(4);
+  const get = f => long.model.sessions.model.run({ input_features: f.input_features.ort_tensor });
+  assert.equal((await get(a)).last_hidden_state, 3);
+  assert.equal((await get(b)).last_hidden_state, 4);
+  assert.deepEqual(calls, [1, 2, 'release', 'release', 3, 4, 'release']);
+  assert.equal(stageDictation({ processor, model: { sessions: { model: encoder } } }, 120 * 16000 + 1), false);
 });
 
 test('packs resume, reject corrupt weights, verify on reuse and never fetch during inference', async t => {

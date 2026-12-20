@@ -397,6 +397,7 @@ export default {
         hasPrivateKey: Boolean(cfg.privateKey),
         hasAlipayPublicKey: Boolean(cfg.publicKey),
         hasLicenseKv: Boolean(env.SUIRA_LICENSES),
+        dailyGrantsConfigured: Boolean(env.DAILY_GRANTS && env.DAILY_SIGNING_KEY),
         hasPromoKeys: parsePromoLicenseKeys(env.PROMO_LICENSE_KEYS).length > 0,
         maxDevices: MAX_DEVICES,
         outProductId: cfg.outProductId,
