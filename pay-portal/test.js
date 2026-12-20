@@ -216,7 +216,12 @@ async function run() {
       for (const match of html.matchAll(/\b(?:src|href)="(\/[^\"]+)"/g)) {
         const localPath = match[1].split(/[?#]/, 1)[0];
         if (localPath !== '/') {
-          const resource = await fetch(appBase + localPath);
+          const resource = await fetch(appBase + localPath, {redirect:'manual'});
+          if (localPath.startsWith('/download/')) {
+            assert.equal(resource.status, 302);
+            assert.equal(resource.headers.get('location'), 'https://suira.me' + localPath);
+            continue;
+          }
           assert.equal(resource.status, 200, 'landing-page asset unavailable: ' + localPath);
         }
       }
@@ -433,31 +438,35 @@ async function run() {
       await new Promise((resolve) => appServer.close(resolve));
     }
 
-    // 3. Cloudflare Worker (worker.js) promo key + KV seat enforcement test
-    const { default: worker } = await import('./worker.js');
-    const kvData = new Map();
-    const mockKv = {
-      async get(key, type) {
-        if (!kvData.has(key)) return null;
-        const value = kvData.get(key);
-        return type === 'json' ? JSON.parse(value) : value;
-      },
-      async put(key, value) {
-        kvData.set(key, String(value));
+    // 3. Cloudflare Worker (worker.js) promo key + durable seat enforcement test
+    const { default: worker, LicenseSeats } = await import('./worker.js');
+    const objects = new Map();
+    const seats = {
+      idFromName: key => key,
+      get(id) {
+        if (!objects.has(id)) {
+          const storage = new Map();
+          let queue = Promise.resolve();
+          objects.set(id, new LicenseSeats({
+            storage: { get: k => structuredClone(storage.get(k)), put: (k,v) => storage.set(k, structuredClone(v)) },
+            blockConcurrencyWhile(fn) { return queue = queue.then(fn); }
+          }));
+        }
+        return { fetch: (url, init) => objects.get(id).fetch(new Request(url, init)) };
       }
     };
     const workerEnv = {
       ALIPAY_OUT_PRODUCT_ID: DEFAULT_OUT_PRODUCT_ID,
       LICENSE_SIGNING_SECRET: 'worker-test-signing-secret',
       PROMO_LICENSE_KEYS: '["SUIRA-WRKR-AAAA-1111", "suira-wrkr-bbbb-2222"]',
-      SUIRA_LICENSES: mockKv
+      LICENSE_SEATS: seats
     };
 
     const workerHealthRes = await worker.fetch(new Request('https://suira-pay.example/api/health'), workerEnv);
     const workerHealth = await workerHealthRes.json();
     assert.equal(workerHealth.ok, true);
     assert.equal(workerHealth.hasPromoKeys, true);
-    assert.equal(workerHealth.hasLicenseKv, true);
+    assert.equal(workerHealth.seatsConfigured, true);
     assert.ok(!JSON.stringify(workerHealth).includes('SUIRA-WRKR'));
 
     const workerConsultRes = await worker.fetch(new Request('https://suira-pay.example/api/consult', {
@@ -516,6 +525,20 @@ async function run() {
     assert.equal(workerNonPromo.status, 503);
     assert.equal((await workerNonPromo.json()).code, 'ALIPAY_NOT_CONFIGURED');
 
+    const paidEnv = { ...workerEnv, ALIPAY_GATEWAY: gatewayUrl, ALIPAY_APP_ID: '2026000000000001',
+      ALIPAY_PRIVATE_KEY: rawAppPrivate, ALIPAY_PUBLIC_KEY: rawAlipayPublic };
+    const activateDevice = (licenseKey, deviceHash, env = paidEnv) => worker.fetch(new Request(
+      'https://suira-pay.example/api/activate', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({licenseKey, deviceHash})}), env);
+    assert.equal((await activateDevice('suira_paid_user', '')).status, 400);
+    assert.equal((await activateDevice('suira_paid_user', 'device_001', {...paidEnv, LICENSE_SEATS:null})).status, 503);
+    const [first, second, third] = await Promise.all(['device_001','device_002','device_003'].map(async hash =>
+      (await activateDevice('suira_paid_user', hash)).json()));
+    const results = [first,second,third];
+    assert.equal(results.filter(r => r.activated && r.verified && r.seatEnforced).length, 2, JSON.stringify(results.map(r=>r.code)));
+    assert.equal(results.filter(r => r.code === 'DEVICE_LIMIT_REACHED').length, 1);
+    const invalid = await (await activateDevice('suira_bad_signature_paid', 'device_001')).json();
+    assert.ok(!invalid.activated && !invalid.licenseToken);
     assert.ok(consultCalls >= 4);
     assert.ok(createCalls >= 2);
     console.log('PASS pay-portal RSA2 signing, verification, charge.query, purchase.consult, purchase.create, promo keys, Worker, and HTTP APIs');

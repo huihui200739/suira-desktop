@@ -138,17 +138,6 @@ function sanitizeDeviceHash(raw) {
   return cleaned;
 }
 
-function sanitizeEmail(raw) {
-  const cleaned = String(raw || '').trim().toLowerCase();
-  if (!cleaned) return '';
-  if (cleaned.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
-    const err = new Error('邮箱格式无效');
-    err.code = 'INVALID_EMAIL';
-    throw err;
-  }
-  return cleaned;
-}
-
 function toBase64Url(bytes) {
   return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
@@ -330,6 +319,36 @@ async function readInput(request, url) {
   return { ...query, ...body };
 }
 
+// One serialized record per license. Never persist the raw license key.
+export class LicenseSeats {
+  constructor(state) { this.state = state; }
+  async fetch(request) {
+    const { remove, hash, name } = await request.json();
+    return this.state.blockConcurrencyWhile(async () => {
+      const storage = this.state.storage;
+      let devices = await storage.get('devices') || [];
+      const found = devices.find(d => d.hash === hash);
+      let allowed = true;
+      if (remove) devices = devices.filter(d => d.hash !== hash);
+      else if (found) found.name = name;
+      else if (devices.length >= MAX_DEVICES) allowed = false;
+      else devices.push({ hash, name, activatedAt: new Date().toISOString() });
+      if (allowed && (!remove || found)) await storage.put('devices', devices);
+      return Response.json({ allowed, devices: devices.map(({name, activatedAt}) => ({name, activatedAt})) });
+    });
+  }
+}
+
+async function updateSeats(env, key, hash, name, remove = false) {
+  const seats = env.LICENSE_SEATS;
+  const id = seats.idFromName(await sha256Hex('seat-v1:' + key));
+  const res = await seats.get(id).fetch('https://internal/seats', {
+    method: 'POST', body: JSON.stringify({hash, name, remove})
+  });
+  if (!res.ok) throw Error('设备授权服务暂不可用');
+  return res.json();
+}
+
 // The namespace is addressed by an opaque per-day device digest. Only a
 // random installation identifier is retained, with automatic expiry.
 export class DailyGrant {
@@ -372,10 +391,51 @@ async function dailyGrant(request, env) {
   return jsonResponse({ time, signature });
 }
 
+// Serve a single reviewed release. No caller-controlled upstream, query or credentials.
+const installer = 'Suira-0.2.92-x64.exe';
+async function downloadInstaller(request, pathname) {
+  if (pathname !== '/download/' + installer) return new Response(null, {status:404});
+  if (!['HEAD','GET'].includes(request.method)) return new Response(null, {status:405});
+  const range = request.headers.get('Range');
+  if (range && !/^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$/.test(range)) return new Response(null, {status:416});
+  const headers = new Headers({'Accept-Encoding':'identity', 'User-Agent':'Suira-download'});
+  if (range) headers.set('Range', range);
+  try {
+    let target = 'https://github.com/huihui200739/suira-updates/releases/download/v0.2.92/' + installer;
+    for (let hop = 0; hop < 3; hop++) {
+      const src = await fetch(target, { method: request.method, headers, redirect:'manual' });
+      if ([301,302,303,307,308].includes(src.status)) {
+        await src.body?.cancel();
+        const redirect = new URL(src.headers.get('location'));
+        if (redirect.origin !== 'https://release-assets.githubusercontent.com' || redirect.username || redirect.password) break;
+        target = redirect.href;
+        continue;
+      }
+      if (src.status === 416) return new Response(null, {status:416});
+      const length = Number(src.headers.get('content-length'));
+      const part = /^bytes (\d+)-(\d+)\/216301870$/.exec(src.headers.get('content-range'));
+      if (!(src.status === 200 && length === 216301870 || src.status === 206 && range && part && length === +part[2] - +part[1] + 1)) {
+        await src.body?.cancel();
+        break;
+      }
+      const out = new Headers({
+        'Content-Type':'application/octet-stream', 'Content-Disposition':'attachment; filename="' + installer + '"',
+        'Cache-Control':'public, max-age=86400, immutable', 'X-Content-Type-Options':'nosniff', 'Accept-Ranges':'bytes'
+      });
+      for (const k of ['Content-Length','Content-Range','ETag','Last-Modified']) {
+        if (src.headers.has(k)) out.set(k, src.headers.get(k));
+      }
+      return new Response(src.body, {status:src.status, headers:out});
+    }
+  } catch { /* Do not forward upstream error pages or temporary signed URLs. */ }
+  return new Response('下载暂时不可用，请稍后重试。', {status:502, headers:{'Cache-Control':'no-store'}});
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
+    if (pathname.startsWith('/download/')) return downloadInstaller(request, pathname);
 
     if (request.method === 'OPTIONS' && pathname.startsWith('/api/')) {
       return new Response(null, { status: 204, headers: corsHeaders() });
@@ -396,7 +456,7 @@ export default {
         hasAppId: Boolean(cfg.appId),
         hasPrivateKey: Boolean(cfg.privateKey),
         hasAlipayPublicKey: Boolean(cfg.publicKey),
-        hasLicenseKv: Boolean(env.SUIRA_LICENSES),
+        seatsConfigured: Boolean(env.LICENSE_SEATS),
         dailyGrantsConfigured: Boolean(env.DAILY_GRANTS && env.DAILY_SIGNING_KEY),
         hasPromoKeys: parsePromoLicenseKeys(env.PROMO_LICENSE_KEYS).length > 0,
         maxDevices: MAX_DEVICES,
@@ -556,12 +616,14 @@ export default {
     }
 
     if (pathname === '/api/activate') {
+      if (request.method !== 'POST') return jsonResponse({ok:false}, 405);
+      if (!env.LICENSE_SEATS) return jsonResponse({ok:false, code:'SEATS_UNAVAILABLE'}, 503);
       try {
         const input = await readInput(request, url);
         const licenseKey = sanitizeBuyerId(input.licenseKey || input.externalBuyerId || input.buyerId || '');
         const deviceHash = sanitizeDeviceHash(input.deviceHash || '');
+        if (!deviceHash) return jsonResponse({ok:false, code:'INVALID_DEVICE_HASH'}, 400);
         const deviceName = String(input.deviceName || 'Windows PC').trim().slice(0, 64) || 'Windows PC';
-        const email = sanitizeEmail(input.email || '');
         const promo = await isPromoLicenseKey(licenseKey, env.PROMO_LICENSE_KEYS);
         const signingSecret = env.LICENSE_SIGNING_SECRET || cfg.privateKey;
         let verified = true;
@@ -595,53 +657,23 @@ export default {
           verified = res.verified;
         }
 
-        const kv = env.SUIRA_LICENSES;
+        if (!verified) return jsonResponse({ok:false, code:'UNVERIFIED_ORDER'}, 502);
         const nowIso = new Date().toISOString();
-        let activeDevices = deviceHash ? 1 : 0;
-        let seatEnforced = false;
-        let boundDevices = [];
-
-        if (kv && deviceHash) {
-          seatEnforced = true;
-          const recordKey = `lic:${licenseKey}`;
-          const existing = (await kv.get(recordKey, 'json')) || { devices: [], email: '' };
-          const devices = Array.isArray(existing.devices) ? existing.devices : [];
-          const found = devices.find((d) => d && d.hash === deviceHash);
-          if (found) {
-            found.lastSeenAt = nowIso;
-            if (deviceName) found.name = deviceName;
-          } else if (devices.length >= MAX_DEVICES) {
-            return jsonResponse({
-              ok: true,
-              activated: false,
-              code: 'DEVICE_LIMIT_REACHED',
-              decision: 'ALLOW',
-              licenseKey,
-              maskedKey: maskLicenseKey(licenseKey),
-              maxDevices: MAX_DEVICES,
-              activeDevices: devices.length,
-              seatEnforced: true,
-              devices: devices.map((d) => ({ name: d.name || 'Windows PC', activatedAt: d.activatedAt || '' })),
-              message: `一份授权最多可用于 ${MAX_DEVICES} 台电脑，当前已达上限。请先在旧设备解绑后再激活。`
-            });
-          } else {
-            devices.push({ hash: deviceHash, name: deviceName, activatedAt: nowIso, lastSeenAt: nowIso });
-          }
-          const nextEmail = email || existing.email || '';
-          await kv.put(recordKey, JSON.stringify({ devices, email: nextEmail, updatedAt: nowIso }));
-          if (nextEmail) {
-            const emailHash = await sha256Hex(nextEmail);
-            await kv.put(`email:${emailHash}`, JSON.stringify({ licenseKey, updatedAt: nowIso }));
-          }
-          activeDevices = devices.length;
-          boundDevices = devices.map((d) => ({ name: d.name || 'Windows PC', activatedAt: d.activatedAt || '' }));
-        }
+        const { allowed, devices: boundDevices } = await updateSeats(env, licenseKey, deviceHash, deviceName);
+        const activeDevices = boundDevices.length;
+        const seatEnforced = true;
+        if (!allowed) return jsonResponse({
+          ok: true, activated: false, code: 'DEVICE_LIMIT_REACHED', decision: 'ALLOW',
+          licenseKey, maskedKey: maskLicenseKey(licenseKey), maxDevices: MAX_DEVICES,
+          activeDevices, seatEnforced, devices: boundDevices,
+          message: '一份授权最多可用于两台电脑，请先在旧设备解绑后再激活。'
+        });
 
         const tokenPayload = {
           v: 1,
           plan: 'pro',
           key: licenseKey,
-          deviceHash: deviceHash || 'web',
+          deviceHash,
           maxDevices: MAX_DEVICES,
           issuedAt: nowIso
         };
@@ -670,25 +702,15 @@ export default {
     }
 
     if (pathname === '/api/deactivate') {
+      if (request.method !== 'POST') return jsonResponse({ok:false}, 405);
+      if (!env.LICENSE_SEATS) return jsonResponse({ok:false, code:'SEATS_UNAVAILABLE'}, 503);
       try {
         const input = await readInput(request, url);
         const licenseKey = sanitizeBuyerId(input.licenseKey || input.externalBuyerId || '');
         const deviceHash = sanitizeDeviceHash(input.deviceHash || '');
-        const kv = env.SUIRA_LICENSES;
-        let activeDevices = 0;
-        if (kv && deviceHash) {
-          const recordKey = `lic:${licenseKey}`;
-          const existing = await kv.get(recordKey, 'json');
-          if (existing && Array.isArray(existing.devices)) {
-            const nextDevices = existing.devices.filter((d) => d && d.hash !== deviceHash);
-            activeDevices = nextDevices.length;
-            await kv.put(recordKey, JSON.stringify({
-              devices: nextDevices,
-              email: existing.email || '',
-              updatedAt: new Date().toISOString()
-            }));
-          }
-        }
+        if (!deviceHash) return jsonResponse({ok:false, code:'INVALID_DEVICE_HASH'}, 400);
+        const { devices } = await updateSeats(env, licenseKey, deviceHash, '', true);
+        const activeDevices = devices.length;
         return jsonResponse({ ok: true, deactivated: true, licenseKey, activeDevices, maxDevices: MAX_DEVICES });
       } catch (err) {
         const status = err.code && err.code.startsWith('INVALID_') ? 400 : 500;

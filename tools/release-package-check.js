@@ -45,6 +45,17 @@ function checkProductionDependencies(manifestPath) {
   const manifest = JSON.parse(asar.extractFile(payload, path.normalize(manifestPath)));
   for (const name of Object.keys(manifest.dependencies || {})) {
     if (Object.hasOwn(manifest.optionalDependencies || {}, name)) continue;
+    // Electron uses the Node export, with the browser-only ONNX backend excluded by package.json.
+    if (manifestPath === 'node_modules/@huggingface/transformers/package.json' && name === 'onnxruntime-web') {
+      execFileSync(path.join(stage, '随序.exe'), ['-e', `
+        const load = require('node:module').createRequire(process.argv[1]);
+        for (const [pkg, api] of [['@huggingface/transformers','pipeline'], ['onnxruntime-node','Tensor']]) {
+          if (!load.resolve(pkg).startsWith(process.argv[2]) || typeof load(pkg)[api] !== 'function') throw Error(pkg);
+        }
+      `, path.join(payload, 'lib', 'offline-worker.js'), payload + path.sep],
+      { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true, timeout: 30000 });
+      continue;
+    }
     let directory = path.posix.dirname(manifestPath);
     while (true) {
       if (path.posix.basename(directory) !== 'node_modules') {

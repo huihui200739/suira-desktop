@@ -18,8 +18,8 @@ async function checkPortal(host) {
   const price = product.product?.charging_options?.[0]?.price;
   assert.equal(Number(price), 9.90, 'Verify price against the current offer');
   const grant = await endpoint(origin + '/api/daily-grant');
-  console.log(host, 'HTTP', redirect.status, 'HTTPS', page.status, 'ONE_TIME', price, 'KV', health.hasLicenseKv, 'daily GET', grant.status);
-  if (health.maxDevices !== 2 || !health.hasLicenseKv) failures.add('Check SUIRA_LICENSES binding and two-device configuration');
+  console.log(host, 'HTTP', redirect.status, 'HTTPS', page.status, 'ONE_TIME', price, 'seats', health.seatsConfigured, 'daily GET', grant.status);
+  if (health.maxDevices !== 2 || !health.seatsConfigured) failures.add('Check LICENSE_SEATS binding and two-device configuration');
   if (grant.status !== 405 || !health.dailyGrantsConfigured) failures.add('Check DAILY_GRANTS, DAILY_SIGNING_KEY and route deployment');
 }
 for (const host of ['suira.me', 'www.suira.me']) {
