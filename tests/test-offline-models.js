@@ -67,6 +67,50 @@ test('a packaged dictation graph and its upstream repair file have independent d
   assert.equal(packs.status()[0].size, 8);
 });
 
+test('staged dictation preserves PCM values and releases the encoder before decoding', async () => {
+  const { stageDictation, toSamples } = require('../lib/whisper-stages');
+  const pcm = Int16Array.from({ length: 65536 }, (_, i) => i - 32768);
+  const expected = Float32Array.from(pcm, value => value / 32768);
+  assert.deepEqual(toSamples(pcm.buffer), expected);
+  assert.ok(pcm.every(n => n === 0));
+
+  const calls = [];
+  const processor = async id => ({ input_features: { ort_tensor: { id } } });
+  processor.feature_extractor = {};
+  const encoder = {
+    inputNames: ['input_features'], outputNames: ['last_hidden_state', 'encoder_attentions.0'],
+    async run({ input_features }, outputs) {
+      assert.deepEqual(outputs, ['last_hidden_state']);
+      calls.push(input_features.id);
+      return { last_hidden_state: input_features.id };
+    },
+    async release() { calls.push('release'); }
+  };
+  const pipe = { processor, model: { sessions: { model: encoder } } };
+  assert.equal(stageDictation(pipe, 480000), true);
+  assert.equal(pipe.processor.feature_extractor, processor.feature_extractor);
+  const first = await pipe.processor(1), second = await pipe.processor(2);
+  const session = pipe.model.sessions.model;
+  const read = features => session.run({ input_features: features.input_features.ort_tensor });
+  assert.deepEqual(calls, [1, 2]);
+  assert.equal((await read(second)).last_hidden_state, 2);
+  assert.deepEqual(calls, [1, 2, 'release']);
+  assert.equal((await read(first)).last_hidden_state, 1);
+  await assert.rejects(read(first), /Missing Whisper chunk/);
+  await session.handler.dispose();
+  assert.deepEqual(calls, [1, 2, 'release']);
+  const cancelled = { processor, model: { sessions: { model: encoder } } };
+  stageDictation(cancelled, 1);
+  await cancelled.model.sessions.model.handler.dispose();
+  assert.deepEqual(calls, [1, 2, 'release', 'release']);
+  assert.equal(stageDictation({ processor, model: { sessions: {} } }, 1), false);
+  const long = { processor, model: { sessions: { model: encoder } } };
+  assert.equal(stageDictation(long, 480001), true);
+  assert.equal(long.model.sessions.model, encoder);
+  await long.processor(3);
+  assert.deepEqual(calls, [1, 2, 'release', 'release']);
+});
+
 test('packs resume, reject corrupt weights, verify on reuse and never fetch during inference', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-packs-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

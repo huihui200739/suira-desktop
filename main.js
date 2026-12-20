@@ -6684,7 +6684,14 @@ async function initialize() {
   if (dataRootNotice) {
     console.warn(`[数据目录] 默认位置不可写，已回落到${dataRootNotice}：${dataRoot}`);
   }
-  const dirs = await ensureDirs();
+  // On Windows libuv commits a large stack per I/O thread when the pool is
+  // initialized. This process schedules desktop I/O, not inference or encoding.
+  // Scope the default to startup so jobs and launched apps keep their own pools.
+  const ownPool = process.platform === 'win32' && process.env.UV_THREADPOOL_SIZE === undefined;
+  if (ownPool) process.env.UV_THREADPOOL_SIZE = '2';
+  let dirs;
+  try { dirs = await ensureDirs(); }
+  finally { if (ownPool) delete process.env.UV_THREADPOOL_SIZE; }
   if (!dirs.ok) {
     throw new Error(`数据目录无法写入：${dirs.error}\n目录：${dataRoot}`);
   }
