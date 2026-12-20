@@ -1849,7 +1849,6 @@ function installEvents() {
     const moveAllBtn = $('#conflict-move-all');
     if (!list) return;
     const conflicts = Array.isArray(payload?.conflicts) ? payload.conflicts : [];
-    const fallbackApps = Array.isArray(payload?.runningHotkeyApps) ? payload.runningHotkeyApps : [];
     const autoPlan = Array.isArray(payload?.autoMovePlan)
       ? payload.autoMovePlan
       : (() => {
@@ -1878,7 +1877,9 @@ function installEvents() {
       return;
     }
     if (note) {
-      note.textContent = '点空闲键一键换位，或在下方改绑组合键。';
+      note.textContent = conflicts.some(item => /\+F\d+$/i.test(item.accelerator))
+        ? 'Windows 按组合键全局注册，即使键盘没有独立 F 键也会冲突。下列软件仅供排查。'
+        : '请更换占用的组合键。下列软件仅供排查，无法确定占用者。';
     }
     list.innerHTML = conflicts.map((item) => {
       const accelText = String(item.accelerator || '').replace(/\+/g, ' + ');
@@ -1893,13 +1894,13 @@ function installEvents() {
         const chips = item.suspectedApps.map((app) => (
           `<span class="conflict-app-chip"${app.detail ? ` title="${escapeHtml(app.detail)}"` : ''}>${escapeHtml(app.name)}</span>`
         )).join('');
-        sourceHtml = `<div class="conflict-source"><span class="conflict-source-label">疑似占用</span><div class="conflict-app-chips">${chips}</div></div>`;
+        sourceHtml = `<div class="conflict-source"><span class="conflict-source-label">可能相关</span><div class="conflict-app-chips">${chips}</div></div>`;
       } else {
-        const candidates = (item.runningHotkeyApps?.length ? item.runningHotkeyApps : fallbackApps);
-        const appHint = candidates.length
-          ? `<span class="conflict-source-label">疑似占用</span><div class="conflict-app-chips">${candidates.map((name) => `<span class="conflict-app-chip">${escapeHtml(name)}</span>`).join('')}</div>`
-          : `<span>${escapeHtml(item.reason || '已被其他程序占用')}</span>`;
-        sourceHtml = `<div class="conflict-source">${appHint}</div>`;
+        sourceHtml = '<div class="conflict-source">' + escapeHtml(item.reason || 'Windows 注册失败，无法确定占用者') + '</div>';
+      }
+      if (!item.internalConflictWith && (item.name === 'quick' || item.name === 'panelCycle')) {
+        const suggestion = item.name === 'quick' ? 'Alt + ,（逗号）' : 'Alt + .（句号）';
+        sourceHtml += '<div class="conflict-source">紧凑键盘可在快捷键设置中改用 ' + suggestion + '</div>';
       }
       const choices = Array.isArray(item.suggestedKeys) ? item.suggestedKeys.slice(0, 3) : [];
       const actions = [];

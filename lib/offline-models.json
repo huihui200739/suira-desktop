@@ -3,8 +3,12 @@
     "model": "Xenova/whisper-base",
     "bundledFiles": {
       "onnx/encoder_model_quantized.onnx": {
-        "size": 23200490,
-        "sha256": "c3ad6777f650b3b2a873518070ac366e9865589d74d3e164c86f02b16da3028e"
+        "size": 23211457,
+        "sha256": "f4c5dd1bd755431552b07c536cbb87b2fab498e9a6fe94c1db9c5ffb61f4a5c7"
+      },
+      "onnx/decoder_model_merged_quantized.onnx": {
+        "size": 53716590,
+        "sha256": "30f17c8a5294949ad426fc2a7d0195a5613d4933c028fb9623a0290e41375ca3"
       }
     },
     "revision": "64da57285918e20ea79ea5c88eed7197933abaa8",

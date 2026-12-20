@@ -40,6 +40,7 @@ bool isDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 }
 
 struct SuiraInput {
+    std::atomic<HANDLE> wake{nullptr};
     WinHandle ready{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
     std::array<SuiraInputEvent, queueSize> queue{};
     std::atomic<unsigned> write{0};
@@ -51,6 +52,7 @@ struct SuiraInput {
     unsigned remaining = 0;
     unsigned excluded = 0;
     bool keys = false;
+    bool tap = false;
     bool needsKeyboard = false;
     bool needsMouse = false;
     bool pointer = false;
@@ -68,10 +70,12 @@ struct SuiraInput {
         if (used == queueSize) {
             overflow.store(true, std::memory_order_release);
         } else {
+            if (event.type != SUIRA_POINTER) event.flags = GetTickCount();
             queue[index % queueSize] = event;
             write.store(index + 1, std::memory_order_release);
         }
-        SetEvent(ready.get());
+        if (auto shared = wake.load(std::memory_order_acquire)) SetEvent(shared);
+        else SetEvent(ready.get());
     }
 
     void keyEdge() {
@@ -161,6 +165,16 @@ LRESULT CALLBACK mouseProc(int code, WPARAM message, LPARAM data) {
     if (code == HC_ACTION) {
         const auto& mouse = *reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
         switch (message) {
+        case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
+            // Ctrl+wheel is a zoom gesture, not a standalone tap.
+            for (auto watch = watchers; watch; watch = watch->next) {
+                if (watch->held && watch->tap) {
+                    watch->tainted = true;
+                    watch->held = false;
+                    watch->push({SUIRA_UP_TAINT, 0, 0, 0});
+                }
+            }
+            break;
         case WM_MOUSEMOVE:
             if (pointerDown()) {
                 pendingPoint = mouse.pt;
@@ -223,6 +237,8 @@ void addWatch(SuiraInput& watch) {
     }
     watch.next = watchers;
     watchers = &watch;
+    // A Ctrl key already down when settings were applied is not a fresh tap.
+    if (watch.tap && !watch.remaining) watch.tainted = true;
     if (watch.keys) watch.keyEdge();
 }
 
@@ -307,12 +323,14 @@ SuiraInput* suira_input_start(uint32_t watches, const uint32_t* codes, uint32_t 
         return nullptr;
     };
     const bool keys = (watches & SUIRA_WATCH_KEYS) != 0;
-    if (!watches || (watches & ~(SUIRA_WATCH_KEYS | SUIRA_WATCH_POINTER)) ||
+    if (!watches || (watches & ~(SUIRA_WATCH_KEYS | SUIRA_WATCH_POINTER | SUIRA_WATCH_TAP)) ||
+        ((watches & SUIRA_WATCH_TAP) && !keys) ||
         (keys && (!count || !codes || (excludeCount && !excluded)))) return fail(ERROR_INVALID_PARAMETER);
     auto watch = std::unique_ptr<SuiraInput>(new (std::nothrow) SuiraInput);
     if (!watch) return fail(ERROR_NOT_ENOUGH_MEMORY);
     if (!watch->ready) return fail(GetLastError());
     watch->keys = keys;
+    watch->tap = (watches & SUIRA_WATCH_TAP) != 0;
     watch->pointer = (watches & SUIRA_WATCH_POINTER) != 0;
     watch->needsMouse = watch->pointer;
     const auto addKeys = [&](auto& mask, const uint32_t* values, uint32_t length) {
@@ -337,6 +355,12 @@ SuiraInput* suira_input_start(uint32_t watches, const uint32_t* codes, uint32_t 
     ++subscriptions;
     if (win32Error) *win32Error = 0;
     return watch.release();
+}
+
+void suira_input_set_wake(SuiraInput* handle, void* event) {
+    if (!handle || !event) return;
+    handle->wake.store(event, std::memory_order_release);
+    SetEvent(event); // Includes events queued before attachment.
 }
 
 void suira_input_interrupt(SuiraInput* handle) {

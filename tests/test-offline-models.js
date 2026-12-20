@@ -305,3 +305,73 @@ test('verified mirror resumes at the same offset if the primary model host is un
   assert.ok(await packs.verify('ai'));
   assert.deepEqual(requests,[['huggingface.co','bytes=2-','omit'],['hf-mirror.com','bytes=2-','omit']]);
 });
+
+test('voice precompute reuses only identical complete audio within this recording', async () => {
+  const { primeWindow, stageDictation } = require('../lib/whisper-stages');
+  let runs = 0;
+  function make() {
+    const processor = async samples => ({input_features:{ort_tensor:{v:samples[0]}}});
+    processor.feature_extractor = {};
+    const encoder = { inputNames:['input_features'], outputNames:['last_hidden_state'],
+      async release() {}, async run({input_features}) {
+        runs++;
+        return {last_hidden_state:input_features.v};
+      } };
+    return {processor, model:{sessions:{model:encoder}}};
+  }
+  const pipe = make(), samples = new Float32Array(480000);
+  samples[0] = 0.5;
+  await primeWindow(pipe, samples.subarray(0,479999));
+  assert.equal(runs,0);
+  await primeWindow(pipe,samples);
+  await primeWindow(pipe,samples.slice());
+  assert.equal(runs,1);
+  stageDictation(pipe, 800000);
+  const a = await pipe.processor(samples.slice());
+  assert.equal(runs,1);
+  samples[0] = 0.75;
+  const b = await pipe.processor(samples);
+  assert.equal(runs,2);
+  for (const [part,expected] of [[a,0.5],[b,0.75]]) {
+    const result = await pipe.model.sessions.model.run({input_features:part.input_features.ort_tensor});
+    assert.equal(result.last_hidden_state,expected);
+  }
+  const another = make();
+  stageDictation(another, 480000);
+  samples[0] = 0.5;
+  await another.processor(samples);
+  assert.equal(runs,3);
+});
+
+test('window warmup stays inside a verified recording and cannot bypass normal transcription', async () => {
+  const { EventEmitter } = require('node:events');
+  const sent = [];
+  let terminated = 0;
+  const worker = Object.assign(new EventEmitter(), {
+    postMessage(m) { sent.push(m.prepare); },
+    terminate() { terminated++; }
+  });
+  const tasks = createLocalTasks({
+    root: __dirname,
+    models: {ready: () => true, verify: async () => true},
+    startJob: () => worker,
+    runJob: () => assert.fail('warmup must not request a transcript')
+  });
+  const window = () => new ArrayBuffer(960000);
+  assert.equal(tasks.primeVoice(window()), false);
+  tasks.prepareVoice('zh');
+  assert.equal(tasks.primeVoice(window()), false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(tasks.primeVoice(new ArrayBuffer(16)), false);
+  const frame = window();
+  new Uint8Array(frame).fill(1);
+  assert.equal(tasks.primeVoice(frame), true);
+  assert.ok(new Uint8Array(frame).every(x => !x));
+  for (let i=1;i<5;i++) assert.equal(tasks.primeVoice(window()), true);
+  assert.equal(tasks.primeVoice(window()), false);
+  assert.deepEqual(sent, ['voice', ...Array(5).fill('window')]);
+  await tasks.cancelRecording();
+  assert.equal(terminated,1);
+  assert.equal(tasks.primeVoice(window()), false);
+  assert.equal(tasks.busy(), false);
+});

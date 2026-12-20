@@ -140,12 +140,25 @@ function clearAudioBuffers() {
   for (const chunk of state.chunks) chunk.fill(0);
   state.chunks = [];
   state.sampleCount = 0;
+  state.nextWindow = 30 * SAMPLE_RATE;
   state.resampler = window.SuiraPcm.create(SAMPLE_RATE);
 }
 
 function appendAudio(input, inputRate) {
   const chunk = state.resampler.process(input, inputRate, MAX_SAMPLES - state.sampleCount);
   if (chunk.length) { state.chunks.push(chunk); state.sampleCount += chunk.length; }
+  if (state.sampleCount < state.nextWindow) return;
+  // Whisper advances 20 seconds per complete 30-second window.
+  const frame = new Int16Array(30 * SAMPLE_RATE);
+  const begin = state.nextWindow - frame.length;
+  let offset = 0;
+  for (const block of state.chunks) {
+    const left = Math.max(begin, offset), right = Math.min(state.nextWindow, offset + block.length);
+    if (right > left) frame.set(block.subarray(left - offset, right - offset), left - begin);
+    offset += block.length;
+  }
+  state.nextWindow += 20 * SAMPLE_RATE;
+  void api.prime(frame.buffer).catch(() => {}).finally(() => frame.fill(0));
 }
 
 async function startRecording() {

@@ -15,7 +15,7 @@ extern "C" {
 
 typedef struct SuiraInput SuiraInput;
 
-enum SuiraInputWatch { SUIRA_WATCH_KEYS = 1, SUIRA_WATCH_POINTER = 2 };
+enum SuiraInputWatch { SUIRA_WATCH_KEYS = 1, SUIRA_WATCH_POINTER = 2, SUIRA_WATCH_TAP = 4 };
 enum SuiraInputType { SUIRA_DOWN = 1, SUIRA_UP = 2, SUIRA_UP_TAINT = 3, SUIRA_POINTER = 4 };
 enum SuiraPointerFlags { SUIRA_POINTER_DOWN = 1, SUIRA_POINTER_MOVE = 2 };
 enum SuiraPollResult { SUIRA_EVENT = 1, SUIRA_TIMEOUT = 0, SUIRA_STOPPED = -1, SUIRA_EVENT_ERROR = -2 };
@@ -32,6 +32,9 @@ typedef struct SuiraInputEvent {
 SUIRA_INPUT_API SuiraInput* suira_input_start(uint32_t watches,
     const uint32_t* vkCodes, uint32_t count, const uint32_t* excludeVkCodes,
     uint32_t excludeCount, uint32_t* win32Error);
+// Optional shared auto-reset event. The caller owns it until stop returns.
+// Key records carry the monotonic edge time in flags (milliseconds modulo 2^32).
+SUIRA_INPUT_API void suira_input_set_wake(SuiraInput* handle, void* event);
 // Call interrupt from any thread to wake an infinite poll (timeoutMs == UINT32_MAX).
 // After the polling caller has returned, call stop once to remove and free the subscription.
 SUIRA_INPUT_API void suira_input_interrupt(SuiraInput* handle);

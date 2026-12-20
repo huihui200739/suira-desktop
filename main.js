@@ -4228,7 +4228,7 @@ const voice = createVoiceWindow({
   windowIpc, BrowserWindow, screen, session,
   getSettings: () => store?.getSettings(),
   voiceReady: () => modelPacks.ready('voice'),
-  prepareVoice: localTasks.prepareVoice, cancelRecording: localTasks.cancelRecording,
+  prepareVoice: localTasks.prepareVoice, primeVoice: localTasks.primeVoice, cancelRecording: localTasks.cancelRecording,
   getMainWindow: () => mainWindow,
   requireTrial: (sender, options) => proTrialBlock('voice', sender, options),
   getPanelWindow: () => quickWindow,
@@ -6572,7 +6572,7 @@ function currentShortcutReport() {
   const bindings = shortcutManager?.bindings || shortcutBindings();
   const entries = shortcutCaptureActive
     ? Object.entries(bindings).filter(([,accelerator])=>accelerator).map(([name,accelerator])=>({name,accelerator,state:'paused',reason:'正在录制组合键'}))
-    : shortcutReport(globalShortcut, bindings);
+    : shortcutReport(globalShortcut, bindings, globalShortcutsEnabled() ? shortcutManager?.globalShortcut : globalShortcut);
   const accelerator = momentaryAccelerator();
   if (accelerator) {
     const entry = shortcutCaptureActive
@@ -6597,7 +6597,11 @@ function registerShortcuts() {
   shortcutManager?.dispose();
   const enabled=globalShortcutsEnabled() && !shortcutCaptureActive;
   shortcutManager = new ShortcutManager({
-    globalShortcut:shortcutAdapter(globalShortcut,enabled),
+    globalShortcut:shortcutAdapter(globalShortcut,enabled,(key,error)=>{
+      if (shortcutManager?.bindings.voice !== key) return;
+      shortcutManager.status.voice = {ok:false,accelerator:key,error};
+      broadcast('shortcuts:changed',shortcutStatus(shortcutManager.snapshot().status));
+    }),
     legacyBindings:false,
     handlers: {
       ...Object.fromEntries(KEY_ROWS.flat().map(key=>[panelShortcutName(key),()=>runGlobalPanelKey(key)])),
@@ -6609,7 +6613,7 @@ function registerShortcuts() {
       clipboardBar: toggleClipboardBar,
       voice: async () => {
         const key = shortcutManager?.bindings.voice?.split('+').pop()?.toUpperCase();
-        const vk = /^F(?:[1-9]|1[01])$/.test(key) ? 111 + Number(key.slice(1))
+        const vk = /^F(?:[1-9]|1[01]|1[3-9]|2[0-4])$/.test(key) ? 111 + Number(key.slice(1))
           : /^[A-Z0-9]$/.test(key) ? key.charCodeAt(0) : 0;
         const result = await openVoiceInput({ toggle: true, held: vk ? () => panelNative.isVirtualKeyDown(vk) : null });
         if (!result.ok) {

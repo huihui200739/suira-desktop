@@ -88,3 +88,5 @@
 .liquid-ui.workbench .setting-card :is(.number-input,.shortcut-input,.glass-density output) { font-variant-numeric:tabular-nums; }
 @media(max-width:680px) { .theme-presets { grid-template-columns:repeat(2,minmax(0,1fr)); } .liquid-ui.workbench .shortcut-check-issues { grid-template-columns:1fr; } }
 }
+
+.liquid-ui.workbench [data-compact-binding] { align-self:flex-start; margin-top:3px; font-size:var(--text-1); }

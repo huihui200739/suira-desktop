@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createVoiceWindow } = require('../lib/voice-window');
 
-function fixture({ requireTrial, runVoiceAi, readClipboardText, prepareVoice, cancelRecording, transcribe = async () => ({ ok: true, text: 'fixture' }) } = {}) {
+function fixture({ requireTrial, runVoiceAi, readClipboardText, prepareVoice, primeVoice, cancelRecording, transcribe = async () => ({ ok: true, text: 'fixture' }) } = {}) {
   const handlers = new Map();
   const main = {}, panel = { isVisible: () => true }, target = { hwnd: '42', focusHwnd: '43' };
   const calls = [];
@@ -43,7 +43,7 @@ function fixture({ requireTrial, runVoiceAi, readClipboardText, prepareVoice, ca
     hideQuickPanel: () => calls.push(['hide']), showSettings: () => calls.push(['settings']),
     writeClipboardText: async text => calls.push(['clipboard', text]),
     pasteTo: async (to, options) => { calls.push(['paste', to, options]); return { ok: true }; },
-    requireTrial, runVoiceAi, readClipboardText, prepareVoice, cancelRecording, transcribe
+    requireTrial, runVoiceAi, readClipboardText, prepareVoice, primeVoice, cancelRecording, transcribe
   });
   voice.registerIpc();
   return {
@@ -190,5 +190,16 @@ test('changing clipboard contents after recognition prevents pasting someone els
   const result = await f.invoke('transcribe', f.window());
   assert.equal(result.pasted,false);
   assert.ok(!f.calls.some(([kind]) => kind === 'paste'));
+  f.invoke('close', f.window());
+});
+
+test('only active voice overlay can prime local audio and cannot receive a transcript', async () => {
+  const received = [];
+  const f = fixture({primeVoice(pcm){ received.push(pcm); return true; }});
+  await f.open({toggle:true});
+  const pcm = new ArrayBuffer(960000);
+  assert.equal(f.invoke('prime',{}, {pcm}), false);
+  assert.equal(f.invoke('prime',f.window(), {pcm}), true);
+  assert.deepEqual(received,[pcm]);
   f.invoke('close', f.window());
 });

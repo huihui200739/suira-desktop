@@ -2191,15 +2191,61 @@ function bindTranslateSettings() {
     target.scrollIntoView({block:'center'});
     target.focus({preventScroll:true});
   });
-  $('#setting-voice-f8')?.addEventListener('click', async () => {
+  async function chooseVoiceKey(accelerator) {
     if (!$('#setting-global-shortcuts').checked) {
       $('#setting-voice-shortcuts').click();
-      showGlobalToast('请先启用全局快捷键，再为语音输入设置 F8');
+      showGlobalToast('请先启用全局快捷键，再选择听写键');
       return;
     }
-    const result = await window.suira.shortcuts.set({ name:'voice', accelerator:'F8' });
+    const result = await window.suira.shortcuts.set({name:'voice',accelerator});
     await refreshShortcuts();
-    showGlobalToast(result?.ok ? '按 F8 开始听写，再按一次填入原输入框' : result?.error || 'F8 已被占用，请选择其他功能键');
+    showGlobalToast(result?.ok ? '单独轻点一次开始，再点一次填入原输入框' : result?.error || '无法启用听写键');
+  }
+  for (const button of $$('[data-voice-tap]')) {
+    button.addEventListener('click', () => chooseVoiceKey(button.dataset.voiceTap));
+  }
+  for (const button of $$('[data-compact-binding]')) {
+    button.addEventListener('click', async event => {
+      event.preventDefault();
+      const name = button.dataset.compactBinding;
+      const accelerator = name === 'quick' ? 'Alt+,' : 'Alt+.';
+      const result = await window.suira.shortcuts.set({name,accelerator});
+      await refreshShortcuts();
+      showGlobalToast(result?.ok ? '已改为 ' + prettyAccelerator(accelerator) : result?.error || '注册失败，已保留原键位');
+    });
+  }
+  // Focused, time-limited test only. Never save or display normal typed characters.
+  const testFn = $('#voice-test-fn'), fnResult = $('#voice-fn-result');
+  testFn?.addEventListener('click', () => {
+    if (testFn.dataset.testing) return;
+    testFn.dataset.testing = '1';
+    testFn.focus();
+    fnResult.textContent = '请在 5 秒内单独按一下 Fn，保持此窗口在前台。';
+    // Suspend our own accelerators just as in the shortcut recorder.
+    const paused = window.suira.shortcuts.capture(true).catch(() => null);
+    const done = text => {
+      clearTimeout(timer);
+      delete testFn.dataset.testing;
+      void paused.then(result => result?.ok && window.suira.shortcuts.capture(false)).catch(() => {});
+      testFn.removeEventListener('keydown', detect);
+      testFn.removeEventListener('blur', cancel);
+      fnResult.textContent = text;
+    };
+    const cancel = () => done('检测已取消。');
+    const detect = event => {
+      if (event.repeat || event.isComposing) return;
+      event.preventDefault();
+      const key = event.key;
+      if (key === 'Escape') return cancel();
+      if (/^F(?:[1-9]|10|11|1[3-9]|2[0-4])$/.test(key)) {
+        done('检测到 ' + key + '，可以在快捷键设置中录入此键。');
+      } else if (key === 'Control') {
+        done('检测到' + (event.location === 2 ? '右' : '左') + ' Ctrl，可选上方对应按钮。');
+      } else done('收到按键事件，但无法直接用作单键听写。建议轻点 Ctrl。');
+    };
+    const timer = setTimeout(() => done('未收到独立按键。若已按 Fn，可能由键盘内部处理。可选轻点 Ctrl，或在键盘驱动支持时将 Fn 映射为 F13。'),5000);
+    testFn.addEventListener('keydown', detect);
+    testFn.addEventListener('blur', cancel);
   });
   for (const [id, key] of [['#setting-translate-target', 'translateTarget'], ['#setting-voice-language', 'voiceLanguage']]) {
     $(id).addEventListener('change', async event => {
@@ -2246,12 +2292,14 @@ function toAccelerator(event, name) {
   if (['control', 'alt', 'shift', 'meta'].includes(lower)) return ''; // 只按了修饰键
   const main = KEY_LABELS[lower] || (raw.length === 1 ? raw.toUpperCase() : raw);
   if (!main) return '';
-  if (!modifiers.length) return name === 'voice' && /^F(?:[1-9]|10|11)$/.test(main) ? main : '';
+  if (!modifiers.length) return name === 'voice' && /^F(?:[1-9]|10|11|1[3-9]|2[0-4])$/.test(main) ? main : '';
   return [...modifiers, main].join('+');
 }
 
 /** 把加速键字符串渲染成更易读的形式。 */
 function prettyAccelerator(accelerator) {
+  if (accelerator === 'RightCtrl') return '轻点右 Ctrl';
+  if (accelerator === 'LeftCtrl') return '轻点左 Ctrl';
   return String(accelerator || '')
     .replace(/CommandOrControl/gi, 'Ctrl')
     .replace(/Control/gi, 'Ctrl')
@@ -2325,7 +2373,7 @@ function bindShortcutEditors() {
       if (event.key === 'Escape') { input.blur(); return; }
       const accelerator = toAccelerator(event, editor.name);
       if (!accelerator) {
-        editor.status.textContent = editor.name === 'voice' ? '可直接按 F1–F11，或使用组合键' : '请按下「修饰键 + 主键」的组合';
+        editor.status.textContent = editor.name === 'voice' ? '可用 F1–F11、F13–F24 或组合键' : '请按下「修饰键 + 主键」的组合';
         editor.status.className = 'shortcut-status is-warn';
         return;
       }
@@ -2355,7 +2403,7 @@ function bindShortcutEditors() {
       valueBeforeCapture = input.value;
       captureSaved = false;
       input.value = '';
-      input.placeholder = editor.name === 'voice' ? '按 F8 或组合键…' : '请按下组合键…';
+      input.placeholder = editor.name === 'voice' ? '按功能键或组合键…' : '请按下组合键…';
       editor.status.textContent = '录入期间会暂时暂停其他快捷键';
       editor.status.className = 'shortcut-status is-warn';
     });
@@ -2565,8 +2613,8 @@ async function refreshShortcuts() {
     const voiceChord = prettyAccelerator(snapshot.bindings?.voice || '');
     const voiceEntry = snapshot.status?.voice;
     if ($('#voice-shortcut-summary')) $('#voice-shortcut-summary').textContent = !voiceChord ? '语音输入未绑定组合键。'
-      : !snapshot.globalEnabled ? voiceChord + ' 仅在悬浮板内使用。开启全局快捷键后才能从其他窗口唤起。'
-        : voiceEntry?.ok ? voiceChord + ' 已注册为全局快捷键。'
+      : !snapshot.globalEnabled ? '已保存' + voiceChord + '。开启全局快捷键后可从其他窗口唤起。'
+        : voiceEntry?.ok ? voiceChord + ' 开始，再按一次结束。组合键、长按不触发轻点听写。'
           : voiceChord + ' 无法全局使用。' + (voiceEntry?.error || '请检查快捷键设置。');
     render('clipboardBar', '#setting-key-clipboardBar', '#status-clipboardBar');
 
