@@ -21,6 +21,8 @@ const routes = {
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
@@ -40,7 +42,7 @@ function createAppServer() {
     const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
     const pathname = url.pathname;
 
-    if (['/download/Suira-0.2.92-x64.exe','/download/Suira-0.2.93-x64.exe','/download/Suira-0.2.94-x64.exe'].includes(pathname) && ['GET','HEAD'].includes(req.method)) {
+    if (['/download/Suira-0.2.92-x64.exe','/download/Suira-0.2.93-x64.exe','/download/Suira-0.2.94-x64.exe','/download/Suira-0.2.95-x64.exe'].includes(pathname) && ['GET','HEAD'].includes(req.method)) {
       res.writeHead(302, {Location:'https://suira.me' + pathname});
       return res.end();
     }

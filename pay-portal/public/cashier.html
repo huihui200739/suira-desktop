@@ -128,7 +128,7 @@
           <div id="paid-view" class="paid-stage" hidden>
             <div class="paid-badge" aria-hidden="true">✓</div>
             <h2>支付成功，领取许可证</h2>
-            <p id="paid-email-line">支付核验成功。请立即复制并下载许可证凭证，换机或重装时需要使用此密钥；邮箱找回暂不可用。</p>
+            <p id="paid-email-line">支付核验成功。请立即复制并下载许可证凭证，换机或重装时需要使用此密钥。</p>
             <div id="paid-key-box" class="paid-key">SUIRA-XXXX-XXXX-XXXX</div>
             <div class="btn-row">
               <button class="btn btn--alipay" id="btn-launch" type="button">打开随序并自动激活</button>
@@ -147,7 +147,7 @@
             <li><span class="step-num">3</span><span>付款完成后本页面将自动解锁并展示你的正式许可证密钥</span></li>
           </ol>
           <div class="self-pay-tip">
-            许可证可用于重装和换机，请下载并保管好凭证。暂不支持通过邮箱找回。
+            换机前请先解绑。重装后用许可证密钥激活，也可在原浏览器查询订单。
           </div>
         </aside>
       </section>
@@ -260,7 +260,7 @@
         scanView.hidden = true;
         paidView.hidden = false;
         paidKeyBox.textContent = licenseKey;
-        paidEmailLine.textContent = '支付宝核验成功。请立即下载许可证凭证并妥善保存；邮箱找回暂不可用。';
+        paidEmailLine.textContent = '支付宝核验成功。请立即下载许可证凭证并妥善保存。';
       }
 
       async function checkStatus(forceRefreshQr) {

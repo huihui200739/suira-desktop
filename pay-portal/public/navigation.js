@@ -25,22 +25,13 @@
 
   const header = document.querySelector("header.wrap");
   const heroActions = document.querySelector(".intro .actions");
-  const quick = header.querySelector(".quick-actions");
-  const links = [...document.querySelectorAll('.nav-links a[href^="#"],.versions a[href^="#"]')];
+  const links = [...document.querySelectorAll('.nav-links a[href^="#"]:not([href="#recover"]),.versions a[href^="#"]')];
   const sections = links.map(link => document.getElementById(link.hash.slice(1)));
   let frame = 0;
   function syncNavigation() {
     frame = 0;
     const edge = header.getBoundingClientRect().bottom + 16;
-    const show = !heroActions || heroActions.getBoundingClientRect().bottom <= edge;
     header.classList.toggle("scrolled", scrollY > 12);
-    if (show !== header.classList.contains("has-actions")) {
-      header.classList.toggle("has-actions", show);
-      if (!show && quick.contains(document.activeElement)) {
-        heroActions.querySelector("a").focus({preventScroll:true});
-      }
-      quick.inert = !show;
-    }
     let current = sections.findLastIndex(el => el && el.getBoundingClientRect().top <= edge + 52);
     if (!heroActions) {
       current = Math.max(0,current);

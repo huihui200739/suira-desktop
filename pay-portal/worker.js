@@ -395,7 +395,8 @@ async function dailyGrant(request, env) {
 const downloads = new Map([
   ['/download/Suira-0.2.92-x64.exe', {version:'0.2.92', bytes:216301870}],
   ['/download/Suira-0.2.93-x64.exe', {version:'0.2.93', bytes:216304134}],
-  ['/download/Suira-0.2.94-x64.exe', {version:'0.2.94', bytes:216320475}]
+  ['/download/Suira-0.2.94-x64.exe', {version:'0.2.94', bytes:216320475}],
+  ['/download/Suira-0.2.95-x64.exe', {version:'0.2.95', bytes:216322381}]
 ]);
 async function downloadInstaller(request, pathname) {
   if (!downloads.has(pathname)) return new Response(null, {status:404});

@@ -14,6 +14,7 @@
   const shotDialog = $("shot-dialog");
   const shotDialogImg = $("shot-dialog-img");
   const shotDialogClose = $("shot-dialog-close");
+  const sheet = $("pay-sheet");
   const statusNotice = $("status-notice");
   const startActions = $("start-actions");
   const btnGenerateQr = $("btn-generate-qr");
@@ -224,7 +225,7 @@
     certEmailDisplay.textContent = "已通过支付宝官方核验 · 请立即保存许可证凭证";
     setNotice(
       "ok",
-      "支付宝官方核验通过！下方就是你的正式随序 Pro 许可证密钥，点「打开随序激活」或粘贴进客户端「许可证」弹窗即可激活。",
+      "付款已确认。打开随序激活，或复制密钥到随序设置里激活。",
     );
     requestAnimationFrame(() => {
       if (certPanel.hidden) return;
@@ -233,17 +234,24 @@
     });
   }
 
-  async function consultKey(key) {
+  async function consultKey(key, createLinkIfNeeded = true) {
     const cleanKey = normalizeKey(key);
     if (!cleanKey) return;
-    activeKey = cleanKey;
-    localStorage.setItem(STORAGE_KEY, cleanKey);
+    if (createLinkIfNeeded) {
+      activeKey = cleanKey;
+      localStorage.setItem(STORAGE_KEY, cleanKey);
+    }
+    certPanel.hidden = qrPanel.hidden = mobilePayWrap.hidden = true;
+    unpaidActions.hidden = true;
+    startActions.hidden = !createLinkIfNeeded;
+    recoverMsg.hidden = createLinkIfNeeded;
+    btnRecover.disabled = true;
 
     const seq = ++consultSeq;
     btnGenerateQr.disabled = true;
     btnVerify.disabled = true;
     btnRefreshQr.disabled = true;
-    setNotice("amber", "正在向支付宝即刻收请求实时核验与付款二维码…");
+    setNotice("amber", "正在核验订单…");
 
     try {
       const res = await fetch("/api/consult", {
@@ -251,7 +259,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           externalBuyerId: cleanKey,
-          createLinkIfNeeded: true,
+          createLinkIfNeeded,
         }),
       });
       const data = await res.json();
@@ -273,11 +281,15 @@
         return;
       }
 
+      if (!createLinkIfNeeded) {
+        setNotice("amber", "暂未确认付款，请检查识别码或稍后再试。");
+        return;
+      }
+
       // Unpaid: show crisp QR code bound to the current order key
       certPanel.hidden = true;
-      startActions.hidden = true;
       unpaidActions.hidden = false;
-      qrBindMeta.textContent = `订单识别码：${cleanKey.slice(0, 10)}••••`;
+      qrBindMeta.textContent = `订单识别码：${cleanKey}`;
 
       const qrTarget = data.purchaseQrCode || "";
       const qrPayText = data.purchaseQrText || data.purchaseUrl || "";
@@ -285,7 +297,7 @@
         renderQr(qrTarget, qrPayText);
         setNotice(
           "amber",
-          `请使用手机支付宝扫描下方二维码完成 ${currentPriceLabel} 付款；支付完成后点击「我已完成支付，领取许可证密钥」。`,
+          `请用支付宝扫码支付 ${currentPriceLabel}，再点击「我已完成支付，领取密钥」。`,
         );
       } else {
         qrPanel.hidden = true;
@@ -308,6 +320,7 @@
     } finally {
       if (seq === consultSeq) {
         btnGenerateQr.disabled = !available;
+        btnRecover.disabled = false;
         btnVerify.disabled = false;
         btnRefreshQr.disabled = false;
       }
@@ -352,13 +365,30 @@
 
   function validateAndStart() {
     const savedKey = normalizeKey(localStorage.getItem(STORAGE_KEY) || "");
-    const keyToUse = savedKey || generateLicenseKey();
+    const keyToUse = activeKey || savedKey || generateLicenseKey();
     localStorage.setItem(STORAGE_KEY, keyToUse);
     sessionStorage.setItem(CHECKOUT_KEY, keyToUse);
     location.href = "/cashier.html";
   }
 
-  btnGenerateQr.addEventListener("click", validateAndStart);
+  $("open-cashier").addEventListener("click", validateAndStart);
+  $("close-pay").addEventListener("click", () => sheet.close());
+  sheet.addEventListener("close", () => {
+    ++consultSeq;
+    activeKey = "";
+    qrPanel.hidden = certPanel.hidden = mobilePayWrap.hidden = true;
+    unpaidActions.hidden = startActions.hidden = statusNotice.hidden = recoverMsg.hidden = true;
+    $("recover").open = false;
+    recoverInput.value = "";
+    btnGenerateQr.disabled = !available;
+    btnRecover.disabled = false;
+    if (location.hash === "#recover") history.replaceState(null, "", location.pathname + location.search);
+  });
+  btnGenerateQr.addEventListener("click", () => {
+    sheet.showModal();
+    sheet.scrollTop = 0;
+    consultKey(normalizeKey(localStorage.getItem(STORAGE_KEY) || "") || generateLicenseKey());
+  });
   btnVerify.addEventListener("click", () => {
     if (!activeKey) return validateAndStart();
     consultKey(activeKey);
@@ -429,13 +459,12 @@
     const key = normalizeKey(recoverInput.value);
     recoverMsg.hidden = false;
     if (!key) {
-      recoverMsg.textContent = "请输入许可证文件中的订单识别码或许可证密钥。邮箱找回暂不可用。";
+      recoverMsg.textContent = "请输入许可证文件中的订单识别码或许可证密钥。";
       return;
     }
     recoverMsg.textContent = "正在向支付宝核验此订单识别码…";
-    await consultKey(key);
-    if (!certPanel.hidden) recoverMsg.hidden = true;
-    else if (!qrPanel.hidden) recoverMsg.textContent = "订单待付款，请查看上方付款码。";
+    await consultKey(key, false);
+    if (!sheet.open || !certPanel.hidden) recoverMsg.hidden = true;
     else recoverMsg.textContent = "未能核验订单。请确认密钥无误，或在原购买设备的浏览器中继续。";
   });
 
@@ -447,7 +476,9 @@
 
   function openRecovery() {
     if (location.hash !== "#recover") return;
+    if (!sheet.open) sheet.showModal();
     $("recover").open = true;
+    recoverInput.value = normalizeKey(localStorage.getItem(STORAGE_KEY) || "");
     recoverInput.focus({ preventScroll:true });
     $("recover").scrollIntoView({block:"center"});
   }
@@ -466,36 +497,18 @@
     }
   });
   if (urlKey) {
-    consultKey(urlKey);
+    if (!sheet.open) sheet.showModal();
+    consultKey(urlKey, false);
   }
 })();
 
-// The crop tool reads only the local landscape asset.
+// The crop tool reads only the built-in message example.
 (() => {
   const byId = id => document.getElementById(id);
   const surface = byId("demo");
-  const photo = byId("lake");
+  const photo = byId("sample");
   const selection = byId("capture-selection");
   const controls = surface.querySelector(".crop-actions");
-  const archive = byId("print-photo").closest("a");
-  const motion = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
-  let tiltFrame = 0;
-  function resetTilt() {
-    cancelAnimationFrame(tiltFrame);
-    archive.style.removeProperty("--tilt");
-    archive.style.removeProperty("--lift");
-  }
-  archive.addEventListener("pointermove", event => {
-    if (!motion.matches || event.pointerType !== "mouse") return;
-    cancelAnimationFrame(tiltFrame);
-    tiltFrame = requestAnimationFrame(() => {
-      const bounds = archive.getBoundingClientRect();
-      archive.style.setProperty("--tilt", ((event.clientX - bounds.left) / bounds.width - .5) * 5 + "deg");
-      archive.style.setProperty("--lift", ((event.clientY - bounds.top) / bounds.height - .5) * 10 + "px");
-    });
-  });
-  archive.addEventListener("pointerleave", resetTilt);
-  motion.addEventListener("change", resetTilt);
   const measure = byId("selection-measure");
   const live = byId("capture-live-label");
   const hint = live.textContent;
@@ -511,34 +524,100 @@
   function pixels() {
     const image = photo.getBoundingClientRect();
     const rect = selection.getBoundingClientRect();
-    const sx = photo.naturalWidth / image.width;
-    const sy = photo.naturalHeight / image.height;
+    const sx = photo.width / image.width;
+    const sy = photo.height / image.height;
     return [Math.round((rect.left-image.left)*sx), Math.round((rect.top-image.top)*sy),
       Math.round(rect.width*sx), Math.round(rect.height*sy)];
   }
 
   function paint({x,y,w,h}) {
     w = clamp(w, 82, width-24);
-    h = clamp(h, 55, height-132);
+    // Leave room to flip the toolbar above the selection near the bottom.
+    h = clamp(h, 55, height - 2 * controls.offsetHeight - 72);
     x = clamp(x, 12, width-w-12);
-    y = clamp(y, 42, height-h-90);
+    y = clamp(y, 42, height-h-12);
     box = {x,y,w,h};
     Object.assign(selection.style, {left:x+"px", top:y+"px", width:w+"px", height:h+"px"});
     controls.style.left = clamp(x+w-controls.offsetWidth, 8, width-controls.offsetWidth-8)+"px";
-    controls.style.top = y+h+12+"px";
+    const below = y+h+12;
+    controls.style.top = (below+controls.offsetHeight <= height-8 ? below : y-controls.offsetHeight-44)+"px";
     const [, , pw, ph] = pixels();
     measure.textContent = pw ? pw+" × "+ph : "";
   }
 
+  const result = byId("result-copy");
+  const copyText = byId("copy-text");
+  const question = "Has my order shipped yet?";
+  const snippets = [
+    {y:143, text:question, translation:"我的订单发货了吗？", reply:"Thanks for checking in! Your order #1028 is scheduled to ship tomorrow."},
+    {y:269, text:"Ships tomorrow", translation:"预计明天发货。", reply:"Your order will ship tomorrow. Thank you for your patience!"}
+  ];
+  function display(label, text, lang) {
+    byId("result-type").textContent = label;
+    result.textContent = text;
+    result.lang = lang;
+    copyText.textContent = "复制" + label;
+    copyText.disabled = !text;
+  }
+  function preview(write) {
+    const item = snippets.find(s => box.y <= s.y && box.y + box.h >= s.y &&
+      box.x < width/2 + 90 && box.x + box.w > width/2 - 90);
+    if (!item) {
+      display("请框住英文消息或发货时间", "", "zh-CN");
+      return;
+    }
+    if (write) display("回复草稿", item.reply, "en");
+    else display("译文", item.translation, "zh-CN");
+  }
+  byId("translate").onclick = () => preview(false);
+  byId("write").onclick = () => preview(true);
+  copyText.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(result.textContent);
+      announce("文字已复制");
+    } catch {
+      getSelection().selectAllChildren(result);
+      announce("文字已选中，请手动复制");
+    }
+  };
+
   function reset() {
+    clearTimeout(timer);
+    live.textContent = hint;
     width = surface.clientWidth;
     height = surface.clientHeight;
-    const w = Math.min(width * .68, photo.clientWidth * .24, 425);
-    const h = Math.min(w * .47, height * .38);
-    paint({x:(width-w)/2, y:height*.71-h/2, w, h});
+    photo.width = width * 2;
+    photo.height = height * 2;
+    const ctx = photo.getContext("2d");
+    ctx.scale(2,2);
+    ctx.fillStyle = "#ece8df";
+    ctx.fillRect(0,0,width,height);
+    const w = Math.min(width - 40, 430);
+    const left = (width - w)/2;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.roundRect(left,26,w,height-52,15);
+    ctx.fill();
+    ctx.fillStyle = "#5e5b55";
+    ctx.font = "bold 14px Arial";
+    ctx.fillText("Alex Morgan",left+20,62);
+    ctx.textAlign = "right";
+    ctx.fillText("#1028",left+w-20,62);
+    ctx.fillStyle = "#e6e1d6";
+    ctx.fillRect(left+20,82,w-40,1);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#1f1e1b";
+    ctx.font = "bold " + Math.min(23, (w-32)/13.5) + "px Arial";
+    ctx.fillText(question,width/2,snippets[0].y);
+    ctx.font = "15px Arial";
+    ctx.fillStyle = "#5e5b55";
+    ctx.fillText(snippets[1].text,width/2,snippets[1].y);
+    const size = Math.min(356,w-12);
+    paint({x:(width-size)/2, y:105, w:size, h:76});
+    display("客户原文", question, "en");
   }
   new ResizeObserver(reset).observe(surface);
-  photo.addEventListener("load", reset);
   byId("reset").addEventListener("click", reset);
   reset();
 
@@ -551,7 +630,7 @@
     const bounds = surface.getBoundingClientRect();
     gesture = {id:e.pointerId, startX:e.clientX, startY:e.clientY,
       action:e.target.dataset.corner || (inside ? "move" : "draw"),
-      origin:inside ? box : {x:clamp(e.clientX-bounds.left,12,width-12), y:clamp(e.clientY-bounds.top,42,height-90),w:0,h:0}};
+      origin:inside ? box : {x:clamp(e.clientX-bounds.left,12,width-12), y:clamp(e.clientY-bounds.top,42,height-12),w:0,h:0}};
   });
   surface.addEventListener("pointermove", e => {
     if (e.pointerId !== gesture?.id) return;
@@ -559,13 +638,13 @@
     const dx=e.clientX-startX, dy=e.clientY-startY;
     if (action === "move") return paint({x:x+dx,y:y+dy,w,h});
     if (action === "draw") {
-      const right=clamp(x+dx,12,width-12), bottom=clamp(y+dy,42,height-90);
+      const right=clamp(x+dx,12,width-12), bottom=clamp(y+dy,42,height-12);
       return paint({x:Math.min(x,right),y:Math.min(y,bottom),w:Math.abs(right-x),h:Math.abs(bottom-y)});
     }
     const left = action.endsWith("w") ? clamp(x+dx,12,x+w-82) : x;
     const top = action.startsWith("n") ? clamp(y+dy,42,y+h-55) : y;
     const right = action.endsWith("e") ? clamp(x+w+dx,x+82,width-12) : x+w;
-    const bottom = action.startsWith("s") ? clamp(y+h+dy,y+55,height-90) : y+h;
+    const bottom = action.startsWith("s") ? clamp(y+h+dy,y+55,height-12) : y+h;
     paint({x:left,y:top,w:right-left,h:bottom-top});
   });
   surface.addEventListener("lostpointercapture", () => { gesture=null; });
@@ -587,22 +666,6 @@
       canvas.width = w;
       canvas.height = h;
       canvas.getContext("2d").drawImage(photo,x,y,w,h,0,0,w,h);
-      if (action === "collect") {
-        const print = byId("print-photo");
-        print.src = canvas.toDataURL("image/png");
-        print.classList.add("collected");
-        byId("folder-label").textContent = "已收进「周末取景」 · 再截一张 ↘";
-        archive.focus({preventScroll:true});
-        const observer = new IntersectionObserver(([entry]) => {
-          if (!entry.isIntersecting) return;
-          observer.disconnect();
-          archive.classList.add("filed");
-          setTimeout(() => archive.classList.remove("filed"), 750);
-        });
-        observer.observe(archive);
-        byId("top").scrollIntoView();
-        return;
-      }
       const data = new Promise(resolve => canvas.toBlob(resolve,"image/png"));
       if (action === "copy") {
         try {
@@ -622,7 +685,7 @@
       announce("图片导出失败，请刷新后重试");
     }
   }
-  for (const action of ["collect", "save", "copy"]) {
+  for (const action of ["save", "copy"]) {
     byId(action).onclick = () => exportCrop(action);
   }
 })();
