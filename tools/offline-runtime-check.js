@@ -29,7 +29,7 @@ async function check() {
   const root = path.resolve(folder);
   const models = createModelPacks(root, { fetchImpl: denyNetwork });
   for (const pack of models.status()) assert(await models.verify(pack.id), pack.label);
-  const tasks = createLocalTasks({ root, models, runJob: jobs.runJob });
+  const tasks = createLocalTasks({ root, models, runJob: jobs.runJob, startJob: jobs.startJob });
   const wav = fs.readFileSync(audio);
   assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
   const fmt = wav.indexOf('fmt ') + 8;
@@ -48,7 +48,9 @@ async function check() {
     console.log(name, Date.now() - start + ' ms', output.text);
     return output;
   }
-  const voice = await result('voice', tasks.transcribe({ pcm, language: 'zh' }));
+  tasks.prepareVoice();
+  await new Promise(resolve => setTimeout(resolve, pcm.byteLength / 32));
+  const voice = await result('voice (after recording)', tasks.transcribe({ pcm, language: 'zh' }));
   assert(pcm.every(value => value === 0));
   const command = await result('command', runVoiceAction({ transcript: voice.text, contextText, runAi: tasks.ai }));
   assert.equal(command.mode, 'summarize');
@@ -56,7 +58,11 @@ async function check() {
   assert.match(zh.text, /翻译/);
   const en = await result('zh-en', tasks.translate('⟪§1⟫ 你好，世界！', { target: 'en' }));
   assert.match(en.text, /^⟪§1⟫ .*world/i);
-  await result('summarize', tasks.ai('summarize', contextText));
+  assert.match(command.text, /周五下午三点.*新品发布计划.*进度报告/);
+  await result('summarize', tasks.ai('summarize', '新版本增加了离线听写、翻译和写作。用户可选择单独下载需要的模型。下载完成以后，即使没有网络也可以继续使用。'));
+  assert.equal((await tasks.translate('Hello.')).text, '你好。');
+  assert.equal((await tasks.translate('早上好。', { target: 'ja' })).text, 'おはようございます。');
+  assert.equal((await tasks.translate('明天下午三点开会。', { target: 'ja' })).text, '明日15:00から会議です。');
   await result('rewrite', tasks.ai('rewrite', '明天别忘了把会议纪要发我。'));
   await result('explain', tasks.ai('explain', '什么是离线使用？'));
   await result('reply', tasks.ai('reply', '明天能把文件发给我吗？'));

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createVoiceWindow } = require('../lib/voice-window');
 
-function fixture({ requireTrial, transcribe = async () => ({ ok: true, text: 'fixture' }) } = {}) {
+function fixture({ requireTrial, runVoiceAi, readClipboardText, prepareVoice, cancelRecording, transcribe = async () => ({ ok: true, text: 'fixture' }) } = {}) {
   const handlers = new Map();
   const main = {}, panel = { isVisible: () => true }, target = { hwnd: '42', focusHwnd: '43' };
   const calls = [];
@@ -43,7 +43,7 @@ function fixture({ requireTrial, transcribe = async () => ({ ok: true, text: 'fi
     hideQuickPanel: () => calls.push(['hide']), showSettings: () => calls.push(['settings']),
     writeClipboardText: async text => calls.push(['clipboard', text]),
     pasteTo: async (to, options) => { calls.push(['paste', to, options]); return { ok: true }; },
-    requireTrial, transcribe
+    requireTrial, runVoiceAi, readClipboardText, prepareVoice, cancelRecording, transcribe
   });
   voice.registerIpc();
   return {
@@ -124,4 +124,33 @@ test('closing during recognition aborts and ignores any late answer', async () =
   finish({ ok: true, text: 'late' });
   assert.deepEqual(await pending, { ok: false, cancelled: true });
   assert.ok(!f.calls.some(([kind]) => kind === 'clipboard' || kind === 'paste'));
+});
+
+test('voice summary uses the voice budget even when typed writing is exhausted', async () => {
+  const license = require('../lib/license-service');
+  const settings = {};
+  const store = { getSettings: () => settings, updateSettings: patch => Object.assign(settings, patch) };
+  for (let i = 0; i < 10; i++) await license.consumeTrial(store, 'writing');
+  let prepared = 0;
+  const f = fixture({
+    prepareVoice: () => prepared++,
+    cancelRecording: () => prepared--,
+    requireTrial: async (_, options) => {
+      const trial = await license.consumeTrial(store, 'voice', options);
+      return trial.allowed ? null : { ok: false, exhausted: true };
+    },
+    readClipboardText: async () => '会议通知',
+    transcribe: async () => ({ ok: true, text: '帮我总结这段文字。' }),
+    runVoiceAi: async (mode, input) => ({ ok: mode === 'summarize' && input === '会议通知', text: '摘要' })
+  });
+  await f.invoke('open', f.panel);
+  await f.invoke('status', f.window());
+  assert.equal(prepared, 1);
+  const out = await f.invoke('transcribe', f.window());
+  assert.equal(out.voiceActionMode, 'summarize');
+  f.invoke('close', f.window());
+  assert.equal(prepared, 0);
+  const counts = license.getTrialSummary(store);
+  assert.equal(counts.voice.used, 1);
+  assert.equal(counts.writing.used, 10);
 });

@@ -63,7 +63,7 @@ test('local jobs route by language and purpose, leave overlay markers intact, an
       return { ok: true, text: 'result' };
     }
   });
-  await Promise.all([tasks.translate('Hello'), tasks.translate('文字', { target: 'en' }), tasks.translate('Hello', { target: 'ja' })]);
+  await Promise.all([tasks.translate('A longer sentence'), tasks.translate('文字', { target: 'en' }), tasks.translate('A longer sentence', { target: 'ja' })]);
   assert.equal(peak, 1);
   assert.deepEqual(jobs.map(x => x.id), ['en', 'zh', 'ai']);
   const command = await runVoiceAction({ transcript: '帮我总结这段文字。', contextText: 'test', runAi: tasks.ai });
@@ -121,4 +121,63 @@ test('pause a streaming transfer, restart the app and resume at the on-disk offs
   assert.ok((await next.install('voice')).ok);
   assert.ok(await next.verify('voice'));
   assert.equal(fs.existsSync(file + '.part'), false);
+});
+
+test('typed writing shares one atomic allowance, ignores failures and never double spends the last use', async () => {
+  const { createMeteredWriter } = require('../lib/offline-tasks');
+  const license = require('../lib/license-service');
+  const settings = {};
+  const store = { getSettings: () => settings, updateSettings: patch => Object.assign(settings, patch) };
+  const calls = [];
+  const writer = createMeteredWriter(async (mode, text) => {
+    calls.push(mode);
+    if (text === 'error') return { ok: false };
+    if (text === 'cancel') return { ok: false, cancelled: true };
+    return { ok: true, text: mode };
+  }, async options => {
+    const r = await license.consumeTrial(store, 'writing', options);
+    return r.allowed ? null : { ok: false, exhausted: true };
+  });
+  for (const text of ['error', 'cancel']) assert.equal((await writer('summarize', text)).ok, false);
+  assert.equal(license.getTrialSummary(store).writing.used, 0);
+  for (let i = 0; i < 9; i++) assert.ok((await writer(Object.keys(prompts)[i % 4], 'x')).ok);
+  const last = await Promise.all([writer('rewrite', 'x'), writer('explain', 'x')]);
+  assert.equal(last.filter(r => r.ok).length, 1);
+  assert.equal(license.getTrialSummary(store).writing.used, 10);
+  assert.equal(license.getTrialSummary(store).voice.used, 0);
+  const n = calls.length;
+  assert.ok((await writer('reply', 'x')).exhausted);
+  assert.equal(calls.length, n);
+  assert.ok((await license.consumeTrial(store, 'translate')).allowed);
+});
+
+test('short phrases and notices use only verified local files and preserve constraints', async () => {
+  const { compactNotice, translatePhrase, brokenTranslation, preservesFacts } = require('../lib/offline-text');
+  const text = '周五下午三点召开项目会议，讨论新品发布计划。请各组提前准备进度报告。';
+  const summary = compactNotice(text);
+  assert.match(summary, /周五下午三点.*新品发布.*各组提前准备进度报告/);
+  assert.equal(compactNotice('是不是下周再开会？'), '');
+  assert.equal(translatePhrase('Hello, world!', 'zh'), '');
+  assert.equal(translatePhrase('Hello.', 'zh'), '你好。');
+  assert.equal(translatePhrase('早上好。', 'ja'), 'おはようございます。');
+  assert.equal(translatePhrase('谢谢！', 'ko'), '감사합니다!');
+  assert.equal(translatePhrase('明天上午十点半开会。', 'ja'), '明日10:30から会議です。');
+  assert.equal(translatePhrase('会议将在下午三点开始。', 'fr'), 'La réunion aura lieu à 15 h 00.');
+  assert.equal(translatePhrase('昨天取消了下午三点的会。', 'fr'), '');
+  assert.equal(translatePhrase('请在周四前回复。', 'ko'), '목요일 전에 답변해 주세요.');
+  assert.equal(translatePhrase('请把这份文件发给我。', 'de'), 'Bitte senden Sie mir diese Datei.');
+  assert.ok(brokenTranslation('Hello.', '你好。。。。。你好。', 'zh'));
+  assert.ok(brokenTranslation('请回复。', '请回复。', 'ko'));
+  assert.ok(!preservesFacts('今天不得支出 300 元', '今天支出 300 元'));
+  assert.ok(!preservesFacts('明天 15:30 前提交', '明天 15:00 前提交'));
+  assert.ok(!preservesFacts('周二前发货', '请在周三前发货'));
+  let verified = 0;
+  const tasks = createLocalTasks({
+    root: 'fixture', models: { ready: () => true, verify: async () => ++verified > 1 },
+    runJob: () => assert.fail('unnecessary inference')
+  });
+  assert.equal((await tasks.ai('summarize', text)).ok, false);
+  assert.equal((await tasks.ai('summarize', text)).text, summary);
+  assert.equal((await tasks.translate('Hello.')).text, '你好。');
+  assert.equal(verified, 3);
 });

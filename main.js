@@ -92,7 +92,7 @@ const { createAgentRadarService } = require('./lib/agent-radar');
 const { registerAgentRadarIpc } = require('./lib/agent-radar-ipc');
 const { createManagedImages, migrateManagedImages, resolveStorageDirectory, verifyWritableDirectory } = require('./lib/managed-images');
 const { OcrService, validatePngBuffer } = require('./lib/ocr');
-const { languages, createLocalTasks } = require('./lib/offline-tasks');
+const { languages, createLocalTasks, createMeteredWriter } = require('./lib/offline-tasks');
 const { createModelPacks } = require('./lib/offline-packs');
 const { createVoiceWindow } = require('./lib/voice-window');
 const { createActionRegistry, mergeLines, cleanText } = require('./lib/actions');
@@ -612,7 +612,8 @@ async function migrateShortcutDefaults() {
 app.setName(APP_NAME);
 const modelRoot = path.join(app.getPath('userData'), 'offline-models');
 const modelPacks = createModelPacks(modelRoot);
-const localTasks = createLocalTasks({ root: modelRoot, models: modelPacks, runJob: require('./lib/job-process').runJob });
+const localTasks = createLocalTasks({ root: modelRoot, models: modelPacks, runJob: require('./lib/job-process').runJob,
+  startJob: require('./lib/job-process').startJob });
 app.once('before-quit', modelPacks.stop);
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
@@ -4209,6 +4210,7 @@ const voice = createVoiceWindow({
   windowIpc, BrowserWindow, screen, session,
   getSettings: () => store?.getSettings(),
   voiceReady: () => modelPacks.ready('voice'),
+  prepareVoice: localTasks.prepareVoice, cancelRecording: localTasks.cancelRecording,
   getMainWindow: () => mainWindow,
   requireTrial: (sender, options) => proTrialBlock('voice', sender, options),
   getPanelWindow: () => quickWindow,
@@ -6745,7 +6747,7 @@ async function initialize() {
     ocr,
     // 翻译用当前设置里的引擎；未配置时返回可读原因，不产出假译文
     translate: (text) => runTranslation(text),
-    ai: localTasks.ai,
+    ai: createMeteredWriter(localTasks.ai, options => proTrialBlock('writing', null, options)),
     clipboard: {
       writeText: writeClipboardText,
       writeImage: writeClipboardImage

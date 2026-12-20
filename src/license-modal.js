@@ -129,6 +129,12 @@
         ? '已解锁全部每日额度，进阶工具不限次数。'
         : '永久免费工具包括长截图、钉图、录屏、离线识字、翻译和剪贴板。';
     }
+    const allowance = document.getElementById('local-ai-allowance');
+    const { voice, writing } = state.trials || {};
+    if (allowance && voice && writing) {
+      allowance.textContent = isPro ? 'Pro 已解锁语音和写作次数。'
+        : `今天语音剩余 ${voice.remaining}/${voice.limit} 次，AI 写作剩余 ${writing.remaining}/${writing.limit} 次。`;
+    }
     renderTrials(settingTrials, isPro);
     renderTrials(trialsList, isPro);
 

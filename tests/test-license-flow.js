@@ -170,7 +170,7 @@ test('daily allowances persist across reopen, activation unlocks without losing 
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const store = new SqliteSuiraStore(profile);
   const featureIds = Object.keys(license.PRO_FEATURES);
-  const limits = { stepshot: 3, voice: 10, 'lan-transfer': 3, 'context-capsule': 3, 'keymap-pro': 3, 'snippets-snap': 10 };
+  const limits = { stepshot: 3, voice: 10, writing: 10, 'lan-transfer': 3, 'context-capsule': 3, 'keymap-pro': 3, 'snippets-snap': 10 };
   assert.deepEqual(featureIds, Object.keys(limits));
 
   try {
@@ -210,6 +210,7 @@ test('daily allowances persist across reopen, activation unlocks without losing 
   try {
     const stillBlocked = await license.consumeTrial(reopened, 'stepshot');
     assert.equal(stillBlocked.allowed, false);
+    for (const id of ['writing', 'voice']) assert.equal((await license.consumeTrial(reopened, id)).allowed, false);
     assert.equal(stillBlocked.code, 'PRO_TRIAL_EXHAUSTED');
 
     await reopened.updateSettings({
@@ -219,10 +220,12 @@ test('daily allowances persist across reopen, activation unlocks without losing 
     assert.equal(unlocked.allowed, true);
     assert.equal(unlocked.pro, true);
     assert.equal(unlocked.remaining, null);
+    for (const id of ['writing', 'voice']) assert.equal((await license.consumeTrial(reopened, id)).remaining, null);
 
     await reopened.updateSettings({ license: null });
     const reblocked = await license.consumeTrial(reopened, 'stepshot');
     assert.equal(reblocked.allowed, false);
+    for (const id of ['writing', 'voice']) assert.equal((await license.consumeTrial(reopened, id)).allowed, false);
     assert.equal(reblocked.code, 'PRO_TRIAL_EXHAUSTED');
     const tomorrow = new Date();
     tomorrow.setHours(24, 0, 0, 0);
