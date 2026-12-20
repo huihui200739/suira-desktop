@@ -19,8 +19,11 @@
   <link rel="stylesheet" href="agent-radar.css">
   <link rel="stylesheet" href="license-modal.css">
   <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="first-run.css">
 </head>
 <body>
+  <dialog id="panel-guide" class="panel-guide" aria-labelledby="guide-title" aria-describedby="tour-caption" hidden></dialog>
+  <script src="first-run.js"></script>
   <div class="app-shell">
     <header class="titlebar">
       <div class="brand">
@@ -468,6 +471,7 @@
             </section>
             <section class="setting-card" id="scene-tools" data-category="general">
               <div class="setting-title"><b>使用场景与入门</b></div>
+              <button type="button" class="quiet-btn" id="tour-replay">重新体验新手引导</button>
               <svg viewBox="0 0 126 84" aria-hidden="true" class="scene-art">
                 <g fill="none" stroke="currentColor" stroke-width="1.2">
                   <path opacity=".3" d="M7 57 56 31Q60 29 64 31L116 58M11 66l38 17M83 8l38 18" stroke-dasharray="2 4"/>

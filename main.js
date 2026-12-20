@@ -4976,6 +4976,7 @@ function registerIpc() {
     version: app.getVersion(),
     userData: userRoot(),
     dataPath: store.dbPath,
+    showFirstRun: store.newLibrary === true && !store.getSettings().panelGuideSeen && !pendingLicenseKey,
     dataRootNotice,
     shortcuts: shortcutBindings(),
     nativeBlur: Boolean(senderWindow(event)?.__nativeBlur),

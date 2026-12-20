@@ -3304,6 +3304,10 @@ async function init() {
     onBadgeUpdate: syncAgentsNavBadge
   }) || null;
   installEvents();
+  $('#tour-replay')?.addEventListener('click', event => {
+    window.SuiraTour.open({trigger:event.currentTarget,finish:refreshShortcuts})
+      .catch(error=>showGlobalToast(error.message,'error'));
+  });
   if (standaloneTool === 'settings') {
     const initialTab = new URLSearchParams(location.search).get('tab') || 'general';
     navigate(`settings:${initialTab}`);
@@ -3317,6 +3321,8 @@ async function init() {
   state.executions = (await window.suira.executions.list(200)) || [];
   // Agent logs are indexed on first opening the dashboard, never for a startup badge.
   navigate('shelf');
+  if (info?.showFirstRun) window.SuiraTour.open({automatic:true,finish:refreshShortcuts})
+    .catch(error=>showGlobalToast(error.message,'error'));
 }
 
 init().catch((error) => {

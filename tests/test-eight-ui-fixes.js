@@ -518,6 +518,13 @@ const { openPageSession } = require('../tools/cdp-browser');
       await until(() => client.evaluate('!document.getElementById("panel-guide").hidden && document.querySelectorAll("#guide-presets .guide-preset-card").length >= 4'), 5000, 'onboarding guide');
       await wait(120);
 
+      assert.ok(await client.evaluate(`(() => {
+        const style = getComputedStyle(document.querySelector('dialog.panel-guide'));
+        const current = document.querySelector('#tour-progress .current');
+        return ['tone', 'sub', 'line', 'soft', 'blue', 'active'].every(name =>
+          style.getPropertyValue('--tour-' + name).trim()) &&
+          current && getComputedStyle(current).backgroundColor !== 'rgba(0, 0, 0, 0)';
+      })()`), 'The guide theme and current step indicator must be visible');
       const guide = await client.evaluate(`(() => {
         const card = document.querySelector('.guide-card');
         const rect = card.getBoundingClientRect();
@@ -560,6 +567,24 @@ const { openPageSession } = require('../tools/cdp-browser');
       });
       await wait(80);
 
+      // Walk the shared modal in a short window. Exercise pointer capture,
+      // back navigation and preserving the selected preset without applying it.
+      const tourClick = id => client.evaluate(`document.getElementById("${id}").click();true`);
+      await tourClick('guide-apply');
+      await wait(470);
+      const area=await client.evaluate('document.getElementById("tour-practice").getBoundingClientRect().toJSON()');
+      for (const [type,fx,fy] of [['mousePressed',.2,.35],['mouseMoved',.64,.8],['mouseReleased',.64,.8]]) {
+        await client.send('Input.dispatchMouseEvent',{type,x:area.x+area.width*fx,y:area.y+area.height*fy,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
+      }
+      assert.equal(await client.evaluate('document.getElementById("tour-practice").dataset.phase'),'done');
+      await tourClick('guide-apply');
+      await client.evaluate('document.querySelector("[data-preset-id=developer]").click();true');
+      await tourClick('guide-apply');
+      await tourClick('tour-back');
+      assert.equal(await client.evaluate('document.querySelector("[data-preset-id=developer]").getAttribute("aria-pressed")'),'true');
+      await tourClick('guide-apply');
+      await wait(480);
+      assert.equal(await client.evaluate('document.getElementById("panel-guide").dataset.step'),'3');
       // Dismiss onboarding
       await client.evaluate('document.getElementById("guide-close").click(); true');
       await until(() => client.evaluate('document.getElementById("panel-guide").hidden'), 3000, 'guide closed');
@@ -1050,15 +1075,13 @@ const { openPageSession } = require('../tools/cdp-browser');
 
   // 4. 首次冷启动引导弹窗去滚动条与 0.32 秒文案对齐
   await test('硬伤 4：首次冷启动引导弹窗紧凑布局与 0.32 秒文案对齐', () => {
-    const html = read('src/quickpanel.html');
-    const css = read('src/quickpanel.css');
-
-    assert.match(html, /按住 Alt 0\.32 秒/);
-    assert.doesNotMatch(html, /0\.45\s*秒/, 'stale 0.45 秒 copy must be removed');
-    assert.match(css, /\.panel-guide\s*\{[^}]*padding:\s*10px/);
-    assert.match(css, /\.guide-card\s*\{[^}]*gap:\s*8px;[^}]*padding:\s*14px 18px/);
-    assert.match(css, /\.guide-preset-card\s*\{[^}]*padding:\s*8px 10px/);
-    assert.match(css, /@media\s*\(max-height:\s*520px\)\s*\{[\s\S]*?\.panel-guide\s*\{/);
+    const guide = read('src/first-run.js');
+    const css = read('src/first-run.css');
+    assert.match(guide, /按住 Alt 0\.32 秒/);
+    assert.doesNotMatch(guide, /0\.45\s*秒/);
+    assert.match(guide, /dialog\.showModal/);
+    assert.match(css, /@media\(max-height:520px\)/);
+    assert.match(css, /prefers-reduced-motion:reduce/);
   });
 
   // 5. 设置页孤字折行修复与短语 / 窗口排布卡片拆分

@@ -1711,82 +1711,21 @@ function focusSearch() {
 }
 
 function installEvents() {
-  let guideDismissed=false;
-  let guideKnownSeen=false;
-  let guideSelectedPreset='balanced';
-  let guidePresetsLoaded=false;
-  let recentDirty=true;
-  const loadGuidePresets = async () => {
-    const host = $('#guide-presets');
-    if (!host) return;
-    if (guidePresetsLoaded && host.children.length) return;
-    try {
-      const response = await window.suira.onboarding?.presets?.();
-      const presets = Array.isArray(response) ? response : response?.presets;
-      if (!Array.isArray(presets) || !presets.length) return;
-      guidePresetsLoaded = true;
-      host.innerHTML = presets.map(preset => `
-        <button class="guide-preset-card" type="button" role="radio" data-preset-id="${escapeHtml(preset.id)}" aria-checked="${String(preset.id === guideSelectedPreset)}">
-          <div class="guide-preset-top"><b>${escapeHtml(preset.name)}</b><span class="guide-preset-badge">${escapeHtml(preset.badge)}</span></div>
-          <p>${escapeHtml(preset.summary)}</p>
-          <div class="guide-preset-tags">${(preset.highlights || []).slice(0, 2).map(tag => `<span>${escapeHtml(tag)}</span>`).join('')}</div>
-        </button>
-      `).join('');
-      $$('.guide-preset-card', host).forEach(card => {
-        card.addEventListener('click', () => {
-          guideSelectedPreset = card.dataset.presetId || 'balanced';
-          $$('.guide-preset-card', host).forEach(item => item.setAttribute('aria-checked', String(item === card)));
-        });
-      });
-    } catch {}
-  };
-  let guideReturnFocus = null;
-  let guideOpening = false;
-  const openGuide = async (returnFocusEl = null) => {
-    const guide = $('#panel-guide');
-    if (!guide || guideOpening || !guide.hidden) return;
-    guideOpening = true;
-    guideReturnFocus = (returnFocusEl instanceof HTMLElement)
-      ? returnFocusEl
-      : (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    try {
-      await loadGuidePresets();
-      try {
-        const settings = await window.suira.settings?.get?.();
-        if (settings?.onboardingPreset) {
-          guideSelectedPreset = settings.onboardingPreset;
-          $$('#guide-presets .guide-preset-card').forEach(card => card.setAttribute('aria-checked', String(card.dataset.presetId === guideSelectedPreset)));
-        }
-        if ($('#guide-global-toggle')) $('#guide-global-toggle').checked = settings?.panelGuideSeen ? settings.globalShortcutsEnabled === true : true;
-        if ($('#guide-peek-toggle')) $('#guide-peek-toggle').checked = settings?.altHoldPeek !== false;
-      } catch {}
-      guide.hidden = false;
-      $('#guide-apply')?.focus?.();
-    } finally {
-      guideOpening = false;
+  let recentDirty = true;
+  const openGuide = (trigger, automatic = false) => window.SuiraTour?.open({
+    trigger, automatic,
+    async finish(result) {
+      await loadState();
+      const count = result.state?.conflictCount;
+      toast(count ? '已保存，' + count + ' 个冲突键可在底栏调整' : '设置已保存');
     }
-  };
-  const closeGuide = async (markSeen = true) => {
-    guideDismissed = true;
-    $('#panel-guide').hidden = true;
-    if (guideReturnFocus && typeof guideReturnFocus.focus === 'function' && guideReturnFocus.isConnected) {
-      guideReturnFocus.focus();
-    }
-    guideReturnFocus = null;
-    if (markSeen) await window.suira.settings?.update?.({ panelGuideSeen: true }).catch(() => {});
-  };
-  const showGuideIfNeeded=async()=>{
-    if(guideDismissed||guideKnownSeen||guideOpening||!$('#panel-guide')?.hidden)return;
-    const settings=await window.suira.settings?.get?.();
-    if(settings?.panelGuideSeen){guideKnownSeen=true;return;}
-    if(!guideDismissed&&!guideOpening&&$('#panel-guide')?.hidden&&settings&&!settings.panelGuideSeen)await openGuide();
-  };
+  });
   const syncMaterial=settings=>{const value=settings.panelMaterial||'soft';$('#panel').style.setProperty('--panel-opacity',({soft:.94,clear:.87,solid:.98})[value]||.94);$$('[data-material]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.material===value)));const compact=settings.panelCompact===true;if(compact!==state.compact){state.compact=compact;renderKeys();}$('#panel-compact').setAttribute('aria-checked',String(compact));
     const layout = $('#quick-layout');
     layout.setAttribute('aria-pressed', String(compact));
     layout.querySelector('span').textContent = compact ? '显示全部键位' : '隐藏空键';
     layout.title = compact ? '显示全部键位，点击空键可绑定新动作' : '只看已绑定键位';
-    if(settings.panelGuideSeen)guideKnownSeen=true;};
+  };
   panelSettingsReady=window.suira.settings?.get?.().then(syncMaterial).catch(()=>{})||Promise.resolve();
   window.suira.settings?.onChanged?.(syncMaterial);
   const toggleCompact = async () => {
@@ -1798,36 +1737,6 @@ function installEvents() {
   listen($('#panel-compact'), 'click', toggleCompact);
   listen($('#quick-layout'), 'click', toggleCompact);
   $$('[data-material]').forEach(button=>listen(button,'click',async()=>{const result=await window.suira.settings.update({panelMaterial:button.dataset.material});if(!result?.ok)throw Error(result?.error||'保存失败');syncMaterial(result.settings);closeMoreMenu(false);}));
-  $('#guide-close').onclick=()=>closeGuide(true);
-  $('#guide-close-x')?.addEventListener('click',()=>closeGuide(true));
-  listen($('#guide-apply'), 'click', async () => {
-    const button = $('#guide-apply');
-    button.disabled = true;
-    try {
-      const enableGlobalShortcuts = Boolean($('#guide-global-toggle')?.checked);
-      const altHoldPeek = Boolean($('#guide-peek-toggle')?.checked);
-      const result = await window.suira.onboarding?.apply?.({
-        presetId: guideSelectedPreset,
-        enableGlobalShortcuts,
-        altHoldPeek
-      });
-      if (!result?.ok) throw Error(result?.error || '应用冷启动配置失败');
-      guideDismissed = true;
-      guideKnownSeen = true;
-      closeGuide(false);
-      await loadState();
-      if (result.state?.conflictCount > 0) {
-        toast(`已应用方案；检测到 ${result.state.conflictCount} 个全局键冲突，可点底栏换位`);
-      } else {
-        toast(enableGlobalShortcuts ? '已就绪：随时 Alt+字母全局直达，长按 Alt 备忘' : '已应用预设方案');
-      }
-    } catch (error) {
-      toast(error?.message || '应用配置失败', 'error');
-    } finally {
-      button.disabled = false;
-    }
-  });
-  // Guide keyboard lock (Escape + Tab focus-trap) is handled centrally in the document keydown listener.
   listen($('#next-event-chip'), 'click', async () => {
     await window.suira.quick.hide();
     await window.suira.workspace?.open?.('calendar');
@@ -2079,7 +1988,7 @@ function installEvents() {
   });
   // The first shown IPC can precede renderer event installation. Initialize the
   // guide independently, while retaining the dismissal guard for late replies.
-  showGuideIfNeeded().catch(()=>{});
+  openGuide(null,true)?.catch(()=>{});
   $('#update-close').onclick=closeUpdates;
   window.suira.updates?.onState(renderUpdate);
   window.suira.updates?.state?.().then(value => { if (value && updateState.phase === 'idle') renderUpdate(value); }).catch(()=>{});
@@ -2318,30 +2227,7 @@ function installEvents() {
       return;
     }
     if(!$('#update-dialog').hidden || !$('#conflict-dialog')?.hidden || !$('#poster-dialog')?.hidden)return;
-    const guide = $('#panel-guide');
-    if (guide && !guide.hidden) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeGuide(true);
-        return;
-      }
-      if (event.key === 'Tab') {
-        const focusables = $$('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])', guide)
-          .filter(el => el.getClientRects().length);
-        if (focusables.length) {
-          const first = focusables[0];
-          const last = focusables[focusables.length - 1];
-          if (event.shiftKey && (document.activeElement === first || !guide.contains(document.activeElement))) {
-            event.preventDefault();
-            last.focus();
-          } else if (!event.shiftKey && (document.activeElement === last || !guide.contains(document.activeElement))) {
-            event.preventDefault();
-            first.focus();
-          }
-        }
-      }
-      return;
-    }
+    if ($('#panel-guide')?.open) return;
     if(event.key==='F11'){event.preventDefault();changePresentation();return;}
     if (dragState.source) {
       if (event.key === 'Escape') { event.preventDefault(); cancelKeyDrag(); }
@@ -2995,7 +2881,7 @@ function installEvents() {
     } else {
       renderRecentContext();
     }
-    showGuideIfNeeded();
+    openGuide(null,true)?.catch(()=>{});
   });
 }
 

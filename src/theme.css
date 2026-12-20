@@ -2783,3 +2783,59 @@ html,body {
 }
 /* END GENERATED THEME SCALES */
 }
+
+/* First-run illustration, controls and surfaces. */
+dialog.panel-guide {
+  --tour-paper:#fdfefe;
+  --tour-tone:#142640;
+  --tour-sub:#596d86;
+  --tour-line:#dbe5ef;
+  --tour-soft:#f2f6fb;
+  --tour-blue:#1762ce;
+  --tour-active:#eaf3ff;
+  --tour-rim: #ffffff70;
+  --tour-shadow: #08224c35;
+  --tour-soft-shadow: #09225210;
+  --tour-backdrop: rgba(16,35,66,.28);
+  --tour-focus: #509ffc;
+  --tour-brand: #15395c;
+  --tour-skip-ink: #214264;
+  --tour-skip-fill: #ffffff78;
+  --tour-white: #fff;
+  --tour-sky: #c1defa;
+  --tour-logo-shadow: #10468640;
+  --tour-key-ink: #285c94;
+  --tour-key-fill: #e6f4ffb8;
+  --tour-key-inset: #a9c6e266;
+  --tour-key-edge: #b7d1e8;
+  --tour-key-shadow: #17498233;
+  --tour-scrim: #11294445;
+  --tour-grip-shadow: #09285666;
+  --tour-result: #15304cd9;
+  --tour-picked-shadow: #3279ef12;
+  --tour-switch: #99a7b8;
+  --tour-thumb-shadow: #15284944;
+  --tour-on: #206ddb;
+  --tour-error: #d24944;
+  --tour-button: #1764d9;
+  --tour-highlight: #ffffff29;
+  --tour-button-shadow: #1764d92b;
+  --tour-pressed: #0e54c4;
+  --tour-dim-rim: #ffffff22;
+  --tour-shade-start: #21376f66;
+  --tour-shade-end: #152f5e33;
+  --tour-brand-shadow: #0b315399;
+  --tour-skip-dark: #132a4ba6;
+  --tour-skip-hover: #183d68;
+}
+@media (prefers-color-scheme: dark) {
+  dialog.panel-guide {
+    --tour-paper:#142133;
+    --tour-tone:#f5f9ff;
+    --tour-sub:#b8cae1;
+    --tour-line:#37485c;
+    --tour-blue:#87bcff;
+    --tour-soft:#1d3049;
+    --tour-active:#234572;
+  }
+}
