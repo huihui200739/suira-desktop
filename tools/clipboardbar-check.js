@@ -786,6 +786,12 @@ async function runChecks(send) {
     const pinnedCard=document.querySelector('[data-id="img-1"]');pinnedCard.focus();
     key(pinnedCard,'k',true);await wait();
     const open=menu.matches(':popover-open') && document.activeElement===menu.querySelector('input');
+    const track=document.getElementById('bar-track');
+    const scrollBefore=track.scrollLeft;
+    const scrollMenu=new WheelEvent('wheel',{deltaY:40,bubbles:true,cancelable:true});
+    menu.querySelector('button').dispatchEvent(scrollMenu);
+    const menuWheel=!scrollMenu.defaultPrevented && track.scrollLeft===scrollBefore &&
+      getComputedStyle(menu).overscrollBehaviorY==='contain' && track.contains(menu);
     const bounds=menu.getBoundingClientRect();const onScreen=bounds.left>=0 && bounds.right<=innerWidth && bounds.top>=0 && bounds.bottom<=innerHeight;
     const pinIsOnlyOnCard=!menu.querySelector('[data-action-id="image.pin"]') && !!pinnedCard.querySelector('[data-card-action="pin"]');
     const flatRows=[...menu.querySelectorAll('button')].every(row=>getComputedStyle(row).borderTopWidth==='0px');
@@ -803,7 +809,7 @@ async function runChecks(send) {
     const backgroundKeepsMenu=menu.matches(':popover-open') && window.__calls.actionLists.length===beforeCount;
     document.querySelector('[data-filter="image"]').click();await wait();
     const filterClosesMenu=!menu.matches(':popover-open');
-    return {open,onScreen,noPaste,returnsFocus,selectedAction,backgroundKeepsMenu,filterClosesMenu,pinIsOnlyOnCard,flatRows,headerIsClear};
+    return {open,menuWheel,onScreen,noPaste,returnsFocus,selectedAction,backgroundKeepsMenu,filterClosesMenu,pinIsOnlyOnCard,flatRows,headerIsClear};
   })()`);
   for (const [name, ok] of Object.entries(moreMenu)) check('剪贴板更多动作：'+name, ok);
   await send('Emulation.setDeviceMetricsOverride', { width: 720, height: 310, deviceScaleFactor: 1, mobile: false });

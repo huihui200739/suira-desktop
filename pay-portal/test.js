@@ -462,6 +462,33 @@ async function run() {
       LICENSE_SEATS: seats
     };
 
+    const packagePath = '/download/Suira-0.2.93-x64.exe';
+    const download = (path, init) => worker.fetch(new Request('https://suira.me'+path, init), workerEnv);
+    const oldFetch = global.fetch;
+    try {
+      let fetches = 0;
+      global.fetch = async (url, init) => {
+        fetches++;
+        assert.equal(init.redirect, 'manual');
+        assert.equal(init.headers.get('Cookie'), null);
+        assert.equal(init.headers.get('Authorization'), null);
+        assert.equal(init.headers.get('Range'), 'bytes=1-3');
+        if (fetches === 1) return Response.redirect('https://release-assets.githubusercontent.com/example');
+        return new Response('abc',{status:206, headers:{
+          'Content-Range':'bytes 1-3/216304134','Content-Length':'3','Set-Cookie':'private=test'
+        }});
+      };
+      assert.equal((await download('/download/other.exe')).status,404);
+      assert.equal((await download(packagePath, {method:'POST'})).status,405);
+      assert.equal((await download(packagePath, {headers:{Range:'bytes=0-2,5-6'}})).status,416);
+      assert.equal(fetches,0);
+      const part = await download(packagePath,{headers:{Range:'bytes=1-3',Cookie:'ignore',Authorization:'ignore'}});
+      assert.equal(part.status,206);
+      assert.equal(part.headers.get('Set-Cookie'),null);
+      assert.equal(await part.text(),'abc');
+      global.fetch = async () => Response.redirect('https://example.org/other.exe');
+      assert.equal((await download(packagePath)).status,502);
+    } finally { global.fetch = oldFetch; }
     const workerHealthRes = await worker.fetch(new Request('https://suira-pay.example/api/health'), workerEnv);
     const workerHealth = await workerHealthRes.json();
     assert.equal(workerHealth.ok, true);

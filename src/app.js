@@ -2187,7 +2187,19 @@ function bindTranslateSettings() {
   });
   $('#setting-voice-shortcuts').addEventListener('click', () => {
     window.SuiraSettingsTab?.('shortcuts');
-    ($('#setting-global-shortcuts').checked ? $('#setting-key-voice').closest('label') : $('#setting-global-shortcuts').closest('label')).scrollIntoView({block:'nearest'});
+    const target = $('#setting-global-shortcuts').checked ? $('#setting-key-voice') : $('#setting-global-shortcuts');
+    target.scrollIntoView({block:'center'});
+    target.focus({preventScroll:true});
+  });
+  $('#setting-voice-f8')?.addEventListener('click', async () => {
+    if (!$('#setting-global-shortcuts').checked) {
+      $('#setting-voice-shortcuts').click();
+      showGlobalToast('请先启用全局快捷键，再为语音输入设置 F8');
+      return;
+    }
+    const result = await window.suira.shortcuts.set({ name:'voice', accelerator:'F8' });
+    await refreshShortcuts();
+    showGlobalToast(result?.ok ? '按 F8 开始听写，再按一次填入原输入框' : result?.error || 'F8 已被占用，请选择其他功能键');
   });
   for (const [id, key] of [['#setting-translate-target', 'translateTarget'], ['#setting-voice-language', 'voiceLanguage']]) {
     $(id).addEventListener('change', async event => {
@@ -2222,7 +2234,7 @@ const KEY_LABELS = {
 };
 
 /** 把键盘事件转成 Electron 加速键字符串。 */
-function toAccelerator(event) {
+function toAccelerator(event, name) {
   const modifiers = [];
   if (event.ctrlKey) modifiers.push('Control');
   if (event.altKey) modifiers.push('Alt');
@@ -2234,7 +2246,7 @@ function toAccelerator(event) {
   if (['control', 'alt', 'shift', 'meta'].includes(lower)) return ''; // 只按了修饰键
   const main = KEY_LABELS[lower] || (raw.length === 1 ? raw.toUpperCase() : raw);
   if (!main) return '';
-  if (!modifiers.length) return ''; // 至少需要一个修饰键
+  if (!modifiers.length) return name === 'voice' && /^F(?:[1-9]|10|11)$/.test(main) ? main : '';
   return [...modifiers, main].join('+');
 }
 
@@ -2311,9 +2323,9 @@ function bindShortcutEditors() {
       event.preventDefault();
       if (event.repeat || event.isComposing) return;
       if (event.key === 'Escape') { input.blur(); return; }
-      const accelerator = toAccelerator(event);
+      const accelerator = toAccelerator(event, editor.name);
       if (!accelerator) {
-        editor.status.textContent = '请按下「修饰键 + 主键」的组合';
+        editor.status.textContent = editor.name === 'voice' ? '可直接按 F1–F11，或使用组合键' : '请按下「修饰键 + 主键」的组合';
         editor.status.className = 'shortcut-status is-warn';
         return;
       }
@@ -2343,7 +2355,7 @@ function bindShortcutEditors() {
       valueBeforeCapture = input.value;
       captureSaved = false;
       input.value = '';
-      input.placeholder = '请按下组合键…';
+      input.placeholder = editor.name === 'voice' ? '按 F8 或组合键…' : '请按下组合键…';
       editor.status.textContent = '录入期间会暂时暂停其他快捷键';
       editor.status.className = 'shortcut-status is-warn';
     });

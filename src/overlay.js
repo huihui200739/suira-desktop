@@ -230,10 +230,10 @@ function setDimBox(name, x, y, w, h) {
   const el = dimEls[name];
   if (!el) return;
   const last = lastDimBoxes[name];
-  if (last.x !== x) { el.style.left = `${x}px`; last.x = x; }
-  if (last.y !== y) { el.style.top = `${y}px`; last.y = y; }
-  if (last.w !== w) { el.style.width = `${w}px`; last.w = w; }
-  if (last.h !== h) { el.style.height = `${h}px`; last.h = h; }
+  if (last.x === x && last.y === y && last.w === w && last.h === h) return;
+  // Scale a uniform swatch. No layout or full-screen bitmap changes while dragging.
+  el.style.transform = `translate3d(${x}px,${y}px,0) scale(${w},${h})`;
+  Object.assign(last, { x, y, w, h });
 }
 
 /**
@@ -308,6 +308,8 @@ function renderSelection() {
   const showDock = state.selectionReady && !isDraggingOverlay;
   setHintHidden(showDock);
   if (!showDock) {
+    if (isDraggingOverlay && toolDock.hidden && toolOptions.hidden && beautifyPopover.hidden &&
+        (!ocrLiveDock || ocrLiveDock.hidden) && toolMenu.hidden && stickerGrid.hidden && watermarkPanel.hidden && qrPanel.hidden) return;
     setHidden(toolDock, true);
     if (ocrLiveDock) ocrLiveDock.hidden = true;
     setHidden(toolOptions, true);
@@ -945,8 +947,11 @@ function drawMagnifier(p) {
   if (top + box.height > metrics.height - edge) top = p.y - box.height - offset;
   left = clamp(left, edge, Math.max(edge, metrics.width - box.width - edge));
   top = clamp(top, edge, Math.max(edge, metrics.height - box.height - edge));
-  if (lastMagnifierPos.left !== left) { magnifier.style.left = `${left}px`; lastMagnifierPos.left = left; }
-  if (lastMagnifierPos.top !== top) { magnifier.style.top = `${top}px`; lastMagnifierPos.top = top; }
+  if (lastMagnifierPos.left !== left || lastMagnifierPos.top !== top) {
+    magnifier.style.transform = `translate3d(${left}px,${top}px,0)`;
+    lastMagnifierPos.left = left;
+    lastMagnifierPos.top = top;
+  }
 }
 
 /* 拖拽时每帧重画全部历史标注（画笔所有点、马赛克几万格）是最重的热路径。

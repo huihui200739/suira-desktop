@@ -166,7 +166,7 @@ async function startRecording() {
     state.analyser.fftSize = 256;
     state.analyser.smoothingTimeConstant = 0.65;
     state.freqBins = new Uint8Array(state.analyser.frequencyBinCount);
-    state.processor = context.createScriptProcessor(4096, 1, 1);
+    state.processor = context.createScriptProcessor(1024, 1, 1);
     state.mute = context.createGain();
     state.mute.gain.value = 0;
     clearAudioBuffers();
@@ -191,7 +191,7 @@ async function startRecording() {
       if (rms >= .012) { voicedMs += ms; silenceMs = 0; }
       else silenceMs += ms;
       appendAudio(input, context.sampleRate);
-      if (state.sampleCount >= MAX_SAMPLES || (voicedMs >= 170 && silenceMs >= SILENCE_MS)) stopRecording();
+      if (state.sampleCount >= MAX_SAMPLES || (!status.toggle && voicedMs >= 170 && silenceMs >= SILENCE_MS)) stopRecording();
       else if (voicedMs < 170 && elapsedMs >= WAIT_FOR_SPEECH_MS) {
         releaseMicrophone(); clearAudioBuffers(); notice('error', '没有听到声音', 3200);
       }
@@ -206,7 +206,7 @@ async function startRecording() {
     state.processor.connect(state.mute);
     state.mute.connect(context.destination);
     phase('recording');
-    $('#voice-progress').textContent = '正在录音';
+    $('#voice-progress').textContent = status.toggle ? '再按一次快捷键结束' : '正在录音';
   } catch (error) {
     releaseMicrophone();
     if (!state.closing) notice('error', error?.name === 'NotAllowedError' ? '请允许麦克风访问' : '麦克风不可用', 5000);
@@ -233,7 +233,7 @@ async function stopRecording() {
       const preview = String(result.text || '').trim().replace(/\s+/g, ' ').slice(0, 14);
       notice('done', preview ? `已输入 · ${preview}` : '已输入', 680);
     } else if (result?.ok) {
-      notice('copied', '已复制 · Ctrl+V', 2800);
+      notice('copied', '已复制 · Ctrl+V 粘贴', 2800);
     } else {
       $('#notice').title = result?.error || '语音识别失败';
       if (result?.proRequired || result?.code === 'GRANT_REQUIRED') return notice('error', result?.proRequired ? '今日额度已用完' : '请联网刷新额度', 3000);

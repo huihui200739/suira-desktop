@@ -55,6 +55,8 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8">
     <input class="shortcut-input" type="text" id="setting-key-capture" readonly>
   </label>
   <p class="shortcut-status" id="status-capture"></p>
+  <input class="shortcut-input" type="text" id="setting-key-voice" readonly>
+  <p class="shortcut-status" id="status-voice"></p>
   <div class="shortcut-actions">
     <button class="quiet-btn" data-shortcut-clear="capture" type="button">清除绑定</button>
     <button class="quiet-btn" id="shortcut-restore" type="button">恢复默认</button>
@@ -255,6 +257,16 @@ const check = (name, cond, detail) => {
     check('失败时用错误样式', view.cls.includes('is-error'), view.cls);
 
     console.log('\n== 组合键冲突后恢复原值 ==');
+    await evaluate(send, `document.getElementById('setting-key-voice').dispatchEvent(new Event('focus'));true`);
+    await sleep(120);
+    await evaluate(send, `(() => {
+      const input = document.getElementById('setting-key-voice');
+      for (const key of ['a', 'F12', 'F8']) input.dispatchEvent(new KeyboardEvent('keydown',{key, bubbles:true}));
+      input.dispatchEvent(new KeyboardEvent('keydown',{key:'F8', repeat:true, bubbles:true}));
+    })();true`);
+    await sleep(150);
+    const voiceKeys = await evaluate(send, `JSON.stringify(window.__calls.filter(c=>c[0]==='set'&&c[1]==='voice').map(c=>c[2]))`);
+    check('语音录入仅接受一次 F8，忽略按住重复、普通字母和 F12', voiceKeys === '["F8"]', voiceKeys);
     await evaluate(send, `window.__setFailure='组合键已被占用';document.getElementById('setting-key-capture').dispatchEvent(new Event('focus'));true`);
     await sleep(80);
     await evaluate(send, `(function(){const input=document.getElementById('setting-key-capture');input.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',altKey:true,bubbles:true,cancelable:true}));})()`);

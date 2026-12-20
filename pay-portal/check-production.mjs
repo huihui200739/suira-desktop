@@ -10,7 +10,16 @@ async function checkPortal(host) {
   const redirect = await endpoint('http://' + host + '/');
   assert.ok([301, 308].includes(redirect.status) && redirect.headers.get('location') === origin + '/', 'HTTPS redirect missing');
   const page = await endpoint(origin);
-  assert.ok(page.ok && (await page.text()).includes('随序'), 'Unexpected portal homepage');
+  const html = await page.text();
+  assert.ok(page.ok && html.includes('随序'), 'Unexpected portal homepage');
+  const download = html.match(/href="(\/download\/Suira-[\d.]+-x64\.exe)"/)?.[1];
+  assert.ok(download, 'No first-party Windows download');
+  const bytes = await fetch(origin + download, {headers:{Range:'bytes=0-15'}, redirect:'manual', signal:AbortSignal.timeout(20000)});
+  assert.equal(bytes.status,206,'Windows download does not support partial requests');
+  assert.match(bytes.headers.get('content-range') || '', /^bytes 0-15\/\d+$/);
+  const prefix = Buffer.from(await bytes.arrayBuffer());
+  assert.equal(prefix.length, 16);
+  assert.equal(prefix.toString('ascii',0,2),'MZ');
   const health = await (await endpoint(origin + '/api/health')).json();
   assert.ok(health.ok && health.service === 'suira-pay-portal-cf' && health.configured, 'Portal setup incomplete');
   const product = await (await endpoint(origin + '/api/product')).json();

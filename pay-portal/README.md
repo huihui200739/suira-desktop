@@ -24,7 +24,7 @@
 
 ## 赠码 / 永久体验码（`PROMO_LICENSE_KEYS`）
 - 可通过服务端 Secret 环境变量 `PROMO_LICENSE_KEYS` 配置永久有效的体验/赠予许可证密钥（多个密钥用逗号、空格或换行分隔，或使用 JSON 字符串数组；**切勿写入 Git 仓库**）。
-- 命中 `PROMO_LICENSE_KEYS` 的密钥在 `/api/activate` 与 `/api/consult` 中会直接核验通过并签发标准 `SL1.` 凭证，仍受每码最多 `2` 台设备的名额约束（配置 `SUIRA_LICENSES` KV 时跨实例持久化）。
+- 命中 `PROMO_LICENSE_KEYS` 的密钥在 `/api/activate` 与 `/api/consult` 中会直接核验通过并签发标准 `SL1.` 凭证，仍受每码最多 `2` 台设备的名额约束（通过 LICENSE_SEATS 持久化）。
 - Cloudflare Workers 部署与配置 Secret：
   ```powershell
   cd pay-portal
@@ -52,5 +52,6 @@ npm start
 
 - 主域名为 https://suira.me，www.suira.me 同样指向 suira-pay，保留 workers.dev 兼容旧客户端。Cloudflare 区域设置中启用始终使用 HTTPS。
 - 在仓库根目录执行 node pay-portal/check-production.mjs。只读检查首页、HTTPS 跳转、商品、名额存储与签发接口，不提交用户数据。当前首批价格为 ¥9.90，确认新价格后再调整检查值。检查不通过时不要宣称名额控制或联网发放已生效。
-- 生产环境需要在 wrangler.toml 中以 SUIRA_LICENSES 绑定正式专用的 KV 命名空间。当前线上没有该绑定。已激活的离线设备不会自动计入未来新增的名额库。KV 仅适合作为常规名额记录，并发激活仍需另测。
+- LICENSE_SEATS 为每把授权分配独立的 SQLite Durable Object，串行登记和解绑，缺失绑定时停止发放。已在历史版本激活且离线的设备要等再次激活后才会计入，离线凭证无法远程撤销。
 - GET /api/daily-grant 应返回 405。绑定检查无法证明签名配对正确，还应在隔离环境用同一组公私钥完成签发、跨日、重装与 Pro 断网回归。
+- /download/ 下仅代理登记过的安装包，更新下载清单时核对版本、字节数和发布页 SHA-256，保留上一版本。

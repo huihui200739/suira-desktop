@@ -642,12 +642,8 @@ app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-domain-reliability');
 app.commandLine.appendSwitch('no-pings');
-// Windows transparent windows otherwise retain a large compositor allocation
-// after the last renderer closes. Leave canvas, video encode/decode and WebGL
-// acceleration available. Retain a hardware composition override for drivers.
-if (process.platform === 'win32' && !app.commandLine.hasSwitch('enable-gpu-compositing')) {
-  app.commandLine.appendSwitch('disable-gpu-compositing');
-}
+// Keep GPU composition available for full-screen drag selection and live previews.
+// The Chromium --disable-gpu-compositing switch remains available for driver troubleshooting.
 
 /*
  * 数据目录的回落。
@@ -6612,7 +6608,10 @@ function registerShortcuts() {
       pinnedToggle: togglePinnedVisibility,
       clipboardBar: toggleClipboardBar,
       voice: async () => {
-        const result = await openVoiceInput();
+        const key = shortcutManager?.bindings.voice?.split('+').pop()?.toUpperCase();
+        const vk = /^F(?:[1-9]|1[01])$/.test(key) ? 111 + Number(key.slice(1))
+          : /^[A-Z0-9]$/.test(key) ? key.charCodeAt(0) : 0;
+        const result = await openVoiceInput({ toggle: true, held: vk ? () => panelNative.isVirtualKeyDown(vk) : null });
         if (!result.ok) {
           await showQuickPanel();
           await quickWindow?.__loaded;

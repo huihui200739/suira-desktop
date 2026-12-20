@@ -619,6 +619,7 @@
               <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><b>离线模型</b></span><span>本机运行</span></div>
               <p class="selection-settings-copy">安装版内置中英文听写。翻译和写作模型可按需下载或本地导入。录音、文字和截图不会发给模型服务商。模型仅在处理时加载，完成后退出。</p>
               <p class="setting-hint"><span id="local-ai-allowance">免费版每天可用 10 次语音、10 次 AI 写作。</span>总结、改写、解释、写回复共用写作额度。语音指令只计语音，直接翻译不限次数。</p>
+              <p class="setting-hint">模型从 Hugging Face 下载，连接失败时尝试 hf-mirror.com，校验通过后才启用。也可从本地导入。</p>
               <div id="offline-packs">
                 <div class="setting-row" data-pack="voice"><span><b>语音输入</b><small>Whisper Base，中文或英文</small></span></div>
                 <div class="setting-row" data-pack="en"><span><b>英文译中文</b><small>OPUS-MT，含截图翻译</small></span></div>
@@ -661,6 +662,7 @@
               </label>
               <div class="setting-actions">
                 <button class="quiet-btn" id="setting-voice-open" type="button">试录（结果复制到剪贴板）</button>
+                <button class="quiet-btn" id="setting-voice-f8" type="button">用 F8 听写</button>
                 <button class="quiet-btn" id="setting-voice-shortcuts" type="button">设置快捷键</button>
                 <span class="setting-hint" id="voice-shortcut-summary" role="status"></span>
                 <span class="setting-hint" id="setting-voice-status">—</span>
@@ -762,7 +764,7 @@
                 <div class="setting-row shortcut-edit">
                   <label class="shortcut-edit-copy" for="setting-key-voice">
                     <span class="shortcut-edit-head"><b>语音输入</b><span class="shortcut-status" id="status-voice"></span></span>
-                    <small>启用全局快捷键后可在其他应用唤起</small>
+                    <small>支持单键 F1–F11 或组合键。按一下开始，再按一下填入原输入框。</small>
                   </label>
                   <div class="shortcut-edit-controls">
                     <input class="shortcut-input" type="text" id="setting-key-voice" readonly placeholder="点击录入">

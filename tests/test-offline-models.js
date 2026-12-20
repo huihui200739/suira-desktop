@@ -287,3 +287,21 @@ test('short phrases and notices use only verified local files and preserve const
   assert.equal((await tasks.translate('Hello.')).text, '你好。');
   assert.equal(verified, 3);
 });
+
+test('verified mirror resumes at the same offset if the primary model host is unreachable', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(),'suira-mirror-'));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  const sha256 = createHash('sha256').update('valid').digest('hex');
+  const manifest = {ai:{model:'test/model', revision:'pinned', files:{'model.onnx':{size:5,sha256}}}};
+  fs.mkdirSync(path.join(root,'test/model'),{recursive:true});
+  fs.writeFileSync(path.join(root,'test/model/model.onnx.part'),'va');
+  const requests = [];
+  const packs = createModelPacks(root,{manifest,fetchImpl: async (url, opts) => {
+    requests.push([new URL(url).host,opts.headers.Range,opts.credentials]);
+    if (requests.length === 1) throw Error('offline');
+    return new Response('lid',{status:206,headers:{'content-range':'bytes 2-4/5'}});
+  }});
+  assert.ok((await packs.install('ai')).ok);
+  assert.ok(await packs.verify('ai'));
+  assert.deepEqual(requests,[['huggingface.co','bytes=2-','omit'],['hf-mirror.com','bytes=2-','omit']]);
+});

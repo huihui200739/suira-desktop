@@ -391,17 +391,22 @@ async function dailyGrant(request, env) {
   return jsonResponse({ time, signature });
 }
 
-// Serve a single reviewed release. No caller-controlled upstream, query or credentials.
-const installer = 'Suira-0.2.92-x64.exe';
+// Serve only reviewed releases. No caller-controlled upstream, query or credentials.
+const downloads = new Map([
+  ['/download/Suira-0.2.92-x64.exe', {version:'0.2.92', bytes:216301870}],
+  ['/download/Suira-0.2.93-x64.exe', {version:'0.2.93', bytes:216304134}]
+]);
 async function downloadInstaller(request, pathname) {
-  if (pathname !== '/download/' + installer) return new Response(null, {status:404});
+  if (!downloads.has(pathname)) return new Response(null, {status:404});
+  const {version, bytes} = downloads.get(pathname);
+  const installer = 'Suira-' + version + '-x64.exe';
   if (!['HEAD','GET'].includes(request.method)) return new Response(null, {status:405});
   const range = request.headers.get('Range');
   if (range && !/^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$/.test(range)) return new Response(null, {status:416});
   const headers = new Headers({'Accept-Encoding':'identity', 'User-Agent':'Suira-download'});
   if (range) headers.set('Range', range);
   try {
-    let target = 'https://github.com/huihui200739/suira-updates/releases/download/v0.2.92/' + installer;
+    let target = 'https://github.com/huihui200739/suira-updates/releases/download/v' + version + '/' + installer;
     for (let hop = 0; hop < 3; hop++) {
       const src = await fetch(target, { method: request.method, headers, redirect:'manual' });
       if ([301,302,303,307,308].includes(src.status)) {
@@ -413,8 +418,8 @@ async function downloadInstaller(request, pathname) {
       }
       if (src.status === 416) return new Response(null, {status:416});
       const length = Number(src.headers.get('content-length'));
-      const part = /^bytes (\d+)-(\d+)\/216301870$/.exec(src.headers.get('content-range'));
-      if (!(src.status === 200 && length === 216301870 || src.status === 206 && range && part && length === +part[2] - +part[1] + 1)) {
+      const part = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(src.headers.get('content-range'));
+      if (!(src.status === 200 && length === bytes || src.status === 206 && range && part && +part[3] === bytes && length === +part[2] - +part[1] + 1)) {
         await src.body?.cancel();
         break;
       }

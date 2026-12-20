@@ -442,6 +442,7 @@ kbd {
 .bar-notice.is-error { color: var(--red-11); }
 .bar .action-strip { padding: 0; border: 0; background: none; }
 .bar .action-strip-menu[popover] {
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
   width: min(210px, calc(100vw - 16px)); max-height: calc(100vh - 16px);
   padding: 5px; border: 1px solid var(--slate-6); border-radius: 12px;
   background: var(--slate-1); color: var(--slate-12); backdrop-filter: none;

@@ -1698,8 +1698,17 @@
   }
 
   function onWheel(event) {
+    // A top-layer popover still bubbles through the original card and track.
+    if (closestFrom(event.target, '.action-strip-menu, [popover], [role="menu"]')) return;
     const track = $('#bar-track');
     if (!track) return;
+    const menu = track.querySelector('.action-strip-menu:popover-open');
+    if (menu) {
+      const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? menu.clientHeight : 1;
+      menu.scrollTop += (event.deltaY || event.deltaX) * unit;
+      event.preventDefault();
+      return;
+    }
     // 双栏模式左侧为纵向列表，保留原生纵向滚动，不转为横向位移。
     if (state.viewMode === 'split') return;
     const deltaX = Number(event.deltaX) || 0;

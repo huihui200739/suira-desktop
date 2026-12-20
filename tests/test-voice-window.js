@@ -47,7 +47,7 @@ function fixture({ requireTrial, runVoiceAi, readClipboardText, prepareVoice, ca
   });
   voice.registerIpc();
   return {
-    main, panel, target, calls, window: () => win,
+    main, panel, target, calls, open: voice.open, window: () => win,
     invoke: (channel, owner, payload) => handlers.get(`voice:${channel}`)({ sender: { owner } }, payload),
     check: (...args) => checkPermission(...args),
     request: (contents, permission, details) => new Promise(resolve => requestPermission(contents, permission, resolve, details))
@@ -155,4 +155,40 @@ test('voice summary uses the voice budget even when typed writing is exhausted',
   const counts = license.getTrialSummary(store);
   assert.equal(counts.voice.used, 1);
   assert.equal(counts.writing.used, 10);
+});
+
+test('a held dictation key starts once, then a second physical press stops', async () => {
+  const f = fixture();
+  let pressed = true;
+  const press = () => f.open({ toggle:true, held:() => pressed });
+  await press();
+  assert.equal((await f.invoke('status', f.window())).toggle, true);
+  f.window().__openedAt = 0;
+  await press();
+  assert.ok(!f.calls.some(([kind]) => kind === 'send'));
+  pressed = false;
+  await new Promise(resolve => setTimeout(resolve, 60));
+  await press();
+  await press();
+  assert.deepEqual(f.calls.filter(([kind]) => kind === 'send'), [['send','voice:stop']]);
+  f.invoke('close', f.window());
+});
+
+test('function keys are opt-in for voice only, regular typing stays available', () => {
+  const {validateAccelerator} = require('../lib/shortcuts');
+  for (const key of ['F1','F8','F11']) {
+    assert.ok(validateAccelerator(key, 'voice').ok);
+    assert.ok(!validateAccelerator(key, 'capture').ok);
+  }
+  for (const key of ['Control','Shift','a','1','Space','F12']) assert.ok(!validateAccelerator(key, 'voice').ok);
+  assert.ok(validateAccelerator('Alt+H','voice').ok);
+});
+
+test('changing clipboard contents after recognition prevents pasting someone else’s text', async () => {
+  const f = fixture({ readClipboardText:async () => 'changed' });
+  await f.open({toggle:true});
+  const result = await f.invoke('transcribe', f.window());
+  assert.equal(result.pasted,false);
+  assert.ok(!f.calls.some(([kind]) => kind === 'paste'));
+  f.invoke('close', f.window());
 });
