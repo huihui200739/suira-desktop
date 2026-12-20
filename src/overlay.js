@@ -231,8 +231,12 @@ function setDimBox(name, x, y, w, h) {
   if (!el) return;
   const last = lastDimBoxes[name];
   if (last.x === x && last.y === y && last.w === w && last.h === h) return;
-  // Scale a uniform swatch. No layout or full-screen bitmap changes while dragging.
-  el.style.transform = `translate3d(${x}px,${y}px,0) scale(${w},${h})`;
+  // At 150% DPI a 1px swatch rounds to 2 device pixels before transform.
+  // Paint adjacent boxes at their actual size so they share the same snapped edge.
+  if (last.x !== x) el.style.left = x + 'px';
+  if (last.y !== y) el.style.top = y + 'px';
+  if (last.w !== w) el.style.width = w + 'px';
+  if (last.h !== h) el.style.height = h + 'px';
   Object.assign(last, { x, y, w, h });
 }
 

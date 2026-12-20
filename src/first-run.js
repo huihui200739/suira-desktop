@@ -50,7 +50,7 @@
           </section>
           <section id="tour-options" hidden>
             <label><span class="tour-symbol">${glyph('M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M8 15h8')}</span><span><b>全局快捷键</b><small id="tour-chord"></small></span><input id="guide-global-toggle" type="checkbox" role="switch"></label>
-            <label><span class="tour-symbol">${glyph('M2 12q10-15 20 0-10 15-20 0zm7 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}</span><span><b>键位速览</b><small>按住 Alt 0.32 秒查看键位，松开收起。</small></span><input id="guide-peek-toggle" type="checkbox" role="switch"></label>
+            <label><span class="tour-symbol">${glyph('M2 12q10-15 20 0-10 15-20 0zm7 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}</span><span><b>键位速览</b><small>轻点 Alt 打开面板，按住预览键位。</small></span><input id="guide-peek-toggle" type="checkbox" role="switch"></label>
             <p id="tour-note" role="status"></p>
           </section>
           <p id="tour-error" role="alert" hidden></p>

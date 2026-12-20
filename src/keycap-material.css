@@ -69,6 +69,16 @@
   font-size:var(--text-1); font-weight:600; letter-spacing:.02em; line-height:1;
   transform:translateZ(1px); pointer-events:none;
 }
+.panel[data-presentation] .key .key-face:has(.key-trigger) .key-glyph {
+  transform:translate3d(0,-14%,6px) scale(.78);
+}
+.panel[data-presentation] .key.is-bound .key-badge.key-trigger {
+  right:50%; bottom:2px; transform:translateX(50%) translateZ(8px);
+  max-width:100%; min-width:0; width:max-content; height:auto; padding:1px 5px;
+  font-size:clamp(9px,calc(var(--key-size) * .15),11px); font-weight:600; line-height:1.15; letter-spacing:0; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; background:var(--floating-surface); color:var(--ink);
+  box-shadow:0 0 0 1px var(--line); border-radius:5px; opacity:1;
+}
 .panel .key .key-name { color:var(--ink); font-weight:400; }
 .panel .key.is-key-trail .key-card,
 .panel[data-presentation] .key.is-key-trail .key-card { transform:translateY(-.6px); transition-duration:90ms; }

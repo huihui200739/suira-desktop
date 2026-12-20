@@ -54,6 +54,19 @@ check('创建钉图与钉图显隐、唤起面板与布局轮换不会错误地�
   assert.deepEqual(shortcutPatchForPanel({},moved.bindings,DEFAULT_BINDINGS),{});
 });
 
+check('独立听写键不再注册原位置 Alt 键，移动和清除听写键不丢失本地入口',()=>{
+  const slots=movePanelBinding({},'U','H').bindings;
+  for (const voice of ['LeftCtrl','RightCtrl','F8','Control+Shift+F10']) {
+    const keys=panelGlobalBindings(slots,{...DEFAULT_BINDINGS,pinnedToggle:'Alt+F8',voice});
+    assert.equal(keys.voice,voice);
+    assert.equal(keys['panelKey:H'],'');
+    assert.equal(keys['panelKey:U'],'');
+    assert.deepEqual(shortcutPatchForPanel(slots,movePanelBinding(slots,'H','Q').bindings,keys),{});
+  }
+  const local=clearShortcutPanelAction(slots,'voice');
+  assert.equal(actionKey(local.bindings,'voice'),'H');
+  assert.equal(panelGlobalBindings(local.bindings,{...DEFAULT_BINDINGS,voice:''})['panelKey:H'],'');
+});
 const active=new Map(), blocked=new Set();
 const api={register:(key,fn)=>{if(blocked.has(key)||active.has(key))return false;active.set(key,fn);return true;},unregister:key=>active.delete(key)};
 check('所有已实现键位与自定义内容都派生 Alt 直达，未绑定和未实现不抢键',()=>{

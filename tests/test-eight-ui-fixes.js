@@ -540,7 +540,7 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.ok(guide.scrollHeight <= guide.clientHeight + 1,
         `onboarding .guide-card must fit on one screen without scrollbar (scrollHeight=${guide.scrollHeight}, clientHeight=${guide.clientHeight})`);
       assert.ok(guide.bottom <= guide.innerHeight, `guide-card bottom (${guide.bottom}) must fit viewport (${guide.innerHeight})`);
-      assert.ok(guide.peekText.includes('0.32 秒') && !guide.peekText.includes('0.45 秒'), `peek copy mismatch: ${guide.peekText}`);
+      assert.ok(guide.peekText.includes('轻点 Alt') && guide.peekText.includes('按住预览'), `peek copy mismatch: ${guide.peekText}`);
 
       // Short viewport (961x480) check: .guide-card must also fit with zero vertical scrollbar overflow
       await client.send('Emulation.setDeviceMetricsOverride', {
@@ -617,6 +617,22 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.equal(toolboxState.sliderHidden, false, 'shared slider must stay visible on #toolbox');
       assert.ok(toolboxState.leftDelta <= 2 && toolboxState.widthDelta <= 2,
         `shared slider must align onto #toolbox (leftDelta=${toolboxState.leftDelta}, widthDelta=${toolboxState.widthDelta})`);
+
+      // Cycle from the tab selected with the mouse. Rebind while the panel stays open.
+      await client.evaluate("(window.__handlers['quick:mode']||[]).forEach(f=>f('next'));true");
+      assert.equal(await client.evaluate("document.querySelector('#panel').dataset.mode"), 'actions');
+      await client.evaluate(`(async()=>{
+        const panel = window.suira.panel;
+        window.__keyTest = await panel.state();
+        window.__keyTest.globalEnabled = true;
+        panel.state = async () => window.__keyTest;
+      })()`);
+      for (const [accel, badge] of [['RightCtrl','右 Ctrl'], ['LeftCtrl','左 Ctrl'], ['F8','F8'], ['Alt+U','U']]) {
+        await client.evaluate(`(()=>{const voice=window.__keyTest.keys.find(k=>k.actionId==='voice');
+          voice.accelerator='${accel}';voice.shortcutStatus={ok:true};
+          (window.__handlers['panel:changed']||[]).forEach(f=>f());return true;})()`);
+        await until(()=>client.evaluate(`document.querySelector('[data-action=voice] .key-badge')?.textContent==='${badge}'`),2000,'live shortcut badge '+badge);
+      }
 
       // Defect 6: Apps mode MRU boost + system utility demotion + 1..9/0/-/= badges & Alt+0/-/= launch + monogram
       await client.evaluate('document.getElementById("mode-apps").click(); true');
@@ -1073,11 +1089,11 @@ const { openPageSession } = require('../tools/cdp-browser');
     assert.match(css, /\.panel\[data-presentation="window"\]\s+\.panel-modes\s+\.toolbox-btn\s*\{[^}]*background:\s*transparent/);
   });
 
-  // 4. 首次冷启动引导弹窗去滚动条与 0.32 秒文案对齐
-  await test('硬伤 4：首次冷启动引导弹窗紧凑布局与 0.32 秒文案对齐', () => {
+  // 4. 首次冷启动引导弹窗去滚动条与 Alt 轻点与按住说明
+  await test('硬伤 4：首次冷启动引导弹窗紧凑布局与 Alt 轻点与按住说明', () => {
     const guide = read('src/first-run.js');
     const css = read('src/first-run.css');
-    assert.match(guide, /按住 Alt 0\.32 秒/);
+    assert.match(guide, /轻点 Alt 打开面板，按住预览键位/);
     assert.doesNotMatch(guide, /0\.45\s*秒/);
     assert.match(guide, /dialog\.showModal/);
     assert.match(css, /@media\(max-height:520px\)/);

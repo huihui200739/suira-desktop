@@ -45,13 +45,12 @@ button { color: inherit; }
 /* 选区外压暗（4 块矩形）：拖动时只重绘边缘条带，避免 100vmax 阴影整屏重绘 */
 .dim {
   position: absolute;
-  left: 0; top: 0; width: 1px; height: 1px;
-  transform-origin: 0 0;
+  left: 0; top: 0; width: 0; height: 0;
   z-index: 3;
   display: none;
   pointer-events: none;
   background:var(--overlay-dim-surface);
-  contain: layout style;
+  contain: strict;
   transition: background var(--dur-quick) var(--ease-out);
 }
 

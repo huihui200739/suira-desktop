@@ -197,6 +197,19 @@ async function run() {
     assert.ok(mainSrc.includes('ensureAsciiIconPath'));
   });
 
+  await test('独立听写键冲突不会误导用户移动面板字母', async () => {
+    for (const accelerator of ['RightCtrl', 'LeftCtrl', 'F8']) {
+      const result = await diagnoseShortcutConflicts({
+        panelKeys: [{key:'H', state:'bound', label:'语音输入', shortcutName:'voice'}, {key:'Q',state:'unbound'}],
+        shortcutStatus: {voice:{ok:false, accelerator, error:'侦测失败'}},
+        listProcesses: async () => []
+      });
+      assert.equal(result.conflicts[0].scope,'global');
+      assert.equal(result.conflicts[0].key,'');
+      assert.deepEqual(result.conflicts[0].suggestedKeys,[]);
+    }
+  });
+
   // 4. Hotkey Conflict Details & Running-Software Detection
   await test('shortcut-conflicts 准确解析运行进程并匹配冲突软件、内部重复与空闲推荐键', async () => {
     const csv = '"LZTray.exe","1234","Console","1","12,000 K"\r\n"NVIDIA Overlay.exe","4567","Console","1","45,000 K"\r\n"Weixin.exe","7890","Console","1","120,000 K"\r\n';

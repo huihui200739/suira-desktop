@@ -1843,7 +1843,7 @@ async function refreshSettings() {
 
 function bindSettings() {
   document.addEventListener('suira:settings-tab', event => {
-    if (event.detail === 'shortcuts') refreshShortcuts().catch(() => {});
+    if (event.detail === 'shortcuts' || event.detail === 'ai') refreshShortcuts().catch(() => {});
   });
   $('#setting-panel-recent').onchange=event=>window.suira.settings.update({panelRecent:event.target.checked});
   $('#setting-selection').onchange=event=>window.suira.settings.update({selectionEnabled:event.target.checked});
@@ -1945,6 +1945,7 @@ function bindSettings() {
   });
   $('#setting-alt-hold-peek')?.addEventListener('change', async event => {
     const result = await window.suira.settings.update({ altHoldPeek: event.target.checked });
+    if (result?.ok) await refreshShortcuts();
     if (!result?.ok) { event.target.checked = !event.target.checked; showGlobalToast(result?.error || '设置失败', 'error'); }
   });
   $('#setting-snippet-expander')?.addEventListener('change', async event => {
@@ -2204,6 +2205,21 @@ function bindTranslateSettings() {
   for (const button of $$('[data-voice-tap]')) {
     button.addEventListener('click', () => chooseVoiceKey(button.dataset.voiceTap));
   }
+  $('#voice-panel-slot').addEventListener('change', async event => {
+    const select = event.currentTarget;
+    if (!select.value) return;
+    select.disabled = true;
+    try {
+      const result = await window.suira.shortcuts.set({name:'voice', panelKey:select.value});
+      if (!result?.ok) throw new Error(result?.error || '无法移动面板位置');
+      showGlobalToast('听写位置已更新');
+    } catch(error) {
+      showGlobalToast(error.message, 'error');
+    } finally {
+      select.disabled = false;
+      await refreshShortcuts();
+    }
+  });
   for (const button of $$('[data-compact-binding]')) {
     button.addEventListener('click', async event => {
       event.preventDefault();
@@ -2521,11 +2537,11 @@ function renderShortcutCheck(entries) {
     ? `<div class="shortcut-check-summary"><span class="is-ok">已生效 ${okCount} 项</span><span class="is-error">${issues.length} 项需处理</span></div>`
     : `<div class="shortcut-check-summary"><span class="is-ok">已生效 ${okCount} / ${entries.length} 项</span></div>`;
   const issuesHtml = issues.length
-    ? `<div class="shortcut-check-issues">${issues.map((entry) => `<div><kbd>${escapeHtml(entry.accelerator)}</kbd><small title="${escapeHtml(entry.reason || '')}">${escapeHtml(labels[entry.state] || '未生效')}</small></div>`).join('')}</div>`
+    ? `<div class="shortcut-check-issues">${issues.map((entry) => `<div><kbd>${escapeHtml(prettyAccelerator(entry.accelerator))}</kbd><small title="${escapeHtml(entry.reason || '')}">${escapeHtml(labels[entry.state] || '未生效')}</small></div>`).join('')}</div>`
     : '';
   const allRowsHtml = entries.map((entry) => {
     const cls = isIssue(entry) ? 'is-error' : ['registered','watching'].includes(entry.state) ? 'is-ok' : '';
-    return `<div><kbd>${escapeHtml(entry.accelerator)}</kbd><small class="${cls}" title="${escapeHtml(entry.reason || '')}">${escapeHtml(labels[entry.state] || '未知')}</small></div>`;
+    return `<div><kbd>${escapeHtml(prettyAccelerator(entry.accelerator))}</kbd><small class="${cls}" title="${escapeHtml(entry.reason || '')}">${escapeHtml(labels[entry.state] || '未知')}</small></div>`;
   }).join('');
   target.innerHTML = `${summaryHtml}${issuesHtml}<details class="setting-disclosure shortcut-all-details"><summary>查看全部 ${entries.length} 项检测详情</summary><div class="setting-disclosure-body"><div class="shortcut-matrix">${allRowsHtml}</div></div></details>`;
 }
@@ -2565,6 +2581,10 @@ async function refreshShortcuts() {
       if (!input || !status) return;
       const accelerator = snapshot?.bindings?.[name] || '';
       const entry = snapshot?.status?.[name];
+      const compact = document.querySelector('[data-compact-binding="' + name + '"]');
+      if (compact) compact.hidden = !accelerator || accelerator === (name === 'quick' ? 'Alt+,' : 'Alt+.') ||
+        (entry?.ok !== false && !/^Alt\+F(?:1|9)$/i.test(accelerator));
+      status.removeAttribute('title');
       input.value = prettyAccelerator(accelerator);
       input.placeholder = '点击录入';
       const clearBtn = document.querySelector(`[data-shortcut-clear="${name}"]`);
@@ -2586,7 +2606,7 @@ async function refreshShortcuts() {
         status.textContent='仅面板内';status.className='shortcut-status is-warn';
       } else if (entry && !entry.ok) {
         const rawErr = String(entry.error || '').trim();
-        status.textContent = !rawErr || /占用|冲突|无法注册/.test(rawErr) ? '已被占用，点击右侧改绑' : `${rawErr}，点击右侧改绑`;
+        status.textContent = !rawErr || /占用|冲突|无法注册/.test(rawErr) ? '已被占用' : '注册失败';
         status.title = rawErr || '注册失败';
         status.className = 'shortcut-status is-error';
       } else if (entry?.fallback && entry?.ok) {
@@ -2610,12 +2630,35 @@ async function refreshShortcuts() {
     render('panelCycle', '#setting-key-panelCycle', '#status-panelCycle');
     render('pinnedToggle', '#setting-key-pinnedToggle', '#status-pinnedToggle');
     render('voice', '#setting-key-voice', '#status-voice');
-    const voiceChord = prettyAccelerator(snapshot.bindings?.voice || '');
+    const peek = snapshot.globalEnabled && snapshot.altHoldPeek !== false;
+    if ($('#panel-open-label')) $('#panel-open-label').textContent = peek ? '备用唤起键' : '打开面板';
+    if ($('#panel-open-help')) $('#panel-open-help').textContent = peek ? '轻点 Alt 也能打开，可清除备用键' : '打开或收起随手面板';
+    const voiceKey = snapshot.bindings?.voice || '';
+    const voiceChord = prettyAccelerator(voiceKey);
     const voiceEntry = snapshot.status?.voice;
-    if ($('#voice-shortcut-summary')) $('#voice-shortcut-summary').textContent = !voiceChord ? '语音输入未绑定组合键。'
-      : !snapshot.globalEnabled ? '已保存' + voiceChord + '。开启全局快捷键后可从其他窗口唤起。'
-        : voiceEntry?.ok ? voiceChord + ' 开始，再按一次结束。组合键、长按不触发轻点听写。'
-          : voiceChord + ' 无法全局使用。' + (voiceEntry?.error || '请检查快捷键设置。');
+    const tap = ['LeftCtrl','RightCtrl'].includes(voiceKey);
+    const custom = !!voiceKey && !tap;
+    const slot = snapshot.voicePanelKey || '';
+    document.querySelectorAll('[data-voice-tap]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.voiceTap === voiceKey)));
+    $('#setting-voice-shortcuts')?.classList.toggle('is-selected', custom);
+    if ($('#voice-combo-label')) $('#voice-combo-label').textContent = custom ? voiceChord : '自定义';
+    if ($('#voice-shortcut-summary')) $('#voice-shortcut-summary').textContent = !voiceChord ? '选择一个按键开始听写'
+      : !snapshot.globalEnabled ? '已保存，开启全局快捷键后生效'
+        : voiceEntry?.recording ? '正在录入快捷键'
+          : voiceEntry?.ok ? '按一次开始，再按一次填入输入框'
+            : voiceEntry?.error || '请检查按键冲突';
+    if ($('#voice-key-help')) $('#voice-key-help').textContent = slot ? '面板内按 ' + slot + ' · 在「AI 与语音」更换位置' : '在「AI 与语音」选择单键或面板位置';
+    const slotSelect = $('#voice-panel-slot');
+    if (slotSelect) {
+      const current = new Option(slot ? '按键 ' + slot : '选择空位',slot,true,true);
+      current.disabled = !slot;
+      slotSelect.replaceChildren(current, ...(snapshot.freePanelKeys || []).map(key=>new Option('按键 ' + key,key)));
+      slotSelect.disabled = !snapshot.freePanelKeys?.length;
+      window.SuiraGlassSelect?.refresh?.(slotSelect);
+      $('#voice-slot-hint').textContent = custom && /\+[A-Z0-9=\-]$/i.test(voiceKey)
+        ? '换位会同步更改组合键的主键' : '仅在面板内使用，换位不影响全局听写键';
+    }
     render('clipboardBar', '#setting-key-clipboardBar', '#status-clipboardBar');
 
     // 按住型：状态来自 snapshot.status.momentary，除了注册结果还多一个 watching
@@ -2626,6 +2669,7 @@ async function refreshShortcuts() {
       const accelerator = snapshot?.bindings?.momentary || '';
       const entry = snapshot?.status?.momentary;
       momentaryInput.value = prettyAccelerator(accelerator);
+      momentaryInput.removeAttribute('title');
       momentaryInput.placeholder = '点击后按下组合键';
       const clearMomentary = document.querySelector('[data-shortcut-clear="momentary"]');
       if (clearMomentary) {
@@ -2638,7 +2682,8 @@ async function refreshShortcuts() {
         }
       }
       if (!accelerator && entry?.cleared) {
-        momentaryStatus.textContent = '未绑定，点击输入框可重新设置';
+        momentaryStatus.textContent = '未绑定';
+        momentaryInput.title = '未绑定，点击输入框可重新设置';
         momentaryStatus.className = 'shortcut-status is-warn';
       } else if(entry?.recording){
         momentaryStatus.textContent='快捷键录入中，按住型侦测暂时暂停';momentaryStatus.className='shortcut-status is-warn';

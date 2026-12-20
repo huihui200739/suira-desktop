@@ -90,3 +90,36 @@
 }
 
 .liquid-ui.workbench [data-compact-binding] { align-self:flex-start; margin-top:3px; font-size:var(--text-1); }
+.liquid-ui.workbench [data-compact-binding][hidden] { display:none; }
+.voice-launch { display:grid;gap:12px;padding-top:12px; }
+.voice-launch-title,.voice-position { display:flex;align-items:center;justify-content:space-between;gap:10px; }
+.voice-launch b { font-size:var(--text-2);font-weight:560;color:var(--ink); }
+.voice-launch small,.voice-launch-title span { color:var(--ink-muted);font-size:var(--text-1);line-height:1.45; }
+.voice-launch-title span { text-align:right; }
+.voice-triggers { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px; }
+.voice-triggers button {
+  position:relative;display:grid;place-items:center;gap:4px;min-height:74px;min-width:0;padding:12px 5px;
+  background:var(--tier-paper-elevated);border:1px solid var(--tier-paper-border);border-radius:14px;
+  transition:background-color var(--dur-fast),border-color var(--dur-fast);
+}
+.voice-triggers button:hover { border-color:var(--ink-muted); }
+.voice-triggers button:is([aria-pressed="true"],.is-selected) {
+  border-color:var(--wb-action-bg);background:color-mix(in srgb,var(--wb-action-bg) 9%,var(--tier-paper-elevated));
+}
+.voice-triggers button:is([aria-pressed="true"],.is-selected) b { color:var(--ink); }
+.voice-triggers button:is([aria-pressed="true"],.is-selected)::after {
+  content:"✓";position:absolute;top:7px;right:7px;background:var(--wb-action-bg);color:var(--wb-action-ink);font-weight:650;border-radius:50%;width:14px;line-height:14px;font-size:10px;
+}
+.voice-triggers b { max-width:100%;overflow-wrap:anywhere; }
+.voice-position label { display:grid;gap:3px; }
+.voice-launch .setting-actions { margin:0;padding-top:10px;border-top:1px solid var(--tier-paper-border); }
+.liquid-ui.workbench .shortcut-edit .shortcut-status.is-ok { font-size:0; }
+.liquid-ui.workbench .shortcut-edit .shortcut-status.is-ok::before {
+  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;vertical-align:middle;
+}
+@media(max-width:480px) {
+  .voice-launch-title { align-items:flex-start;flex-direction:column;gap:4px; }
+  .voice-launch-title span { text-align:left; }
+  .voice-triggers { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .voice-triggers button:last-child { grid-column:1/-1; }
+}

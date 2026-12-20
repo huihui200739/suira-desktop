@@ -122,6 +122,11 @@ function fitFullscreenKeys(){
 }
 const contextSizeObserver=new ResizeObserver(fitFullscreenKeys);
 contextSizeObserver.observe($('#panel-body'));
+function adjacentMode(backward = false) {
+  const modes = ['actions', 'apps', 'toolbox'];
+  return modes[(modes.indexOf(state.mode) + (backward ? 2 : 1)) % modes.length];
+}
+
 function setMode(mode) {
   keyMotion?.clear();
   $('#mode-actions')?.setAttribute('aria-pressed', String(mode === 'actions'));
@@ -227,6 +232,12 @@ function urlSiteVisual(key) {
   return `<span class="key-url-monogram" data-tone="${tone}" aria-hidden="true"><span class="key-url-letter">${escapeHtml(letter)}</span><span class="key-url-mark"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span></span>`;
 }
 
+function triggerLabel(accelerator) {
+  if (accelerator === 'RightCtrl') return '右 Ctrl';
+  if (accelerator === 'LeftCtrl') return '左 Ctrl';
+  return String(accelerator || '').replace(/CommandOrControl|Control/gi,'Ctrl').replace(/Super/gi,'Win');
+}
+
 function keyMarkup(key) {
   const bound = key.state === 'bound';
   const custom = key.state === 'custom';
@@ -241,21 +252,29 @@ function keyMarkup(key) {
   }
   // 功能名放在键面下，键面只承载图标与直达键。
   const conflictDot = hasConflict ? '<span class="key-conflict-dot" aria-hidden="true"></span>' : '';
+  // The slot remains the local keyboard target. Show the configured global
+  // trigger when it cannot be inferred from the slot (e.g. a Ctrl tap).
+  const globalKey = key.accelerator || '';
+  const tap = globalKey === 'RightCtrl' || globalKey === 'LeftCtrl';
+  const display = triggerLabel(globalKey);
+  const special = state.globalEnabled && !key.shortcutStatus?.localOnly && !key.shortcutStatus?.recording &&
+    display && !['Alt+' + key.key, key.key === '-' ? 'Alt+Minus' : key.key === '=' ? 'Alt+Plus' : ''].includes(globalKey);
+  const badge = special ? display : key.key;
   const inner = bound || custom
-    ? `${conflictDot}<span class="key-glyph">${key.appPath?`<span class="key-app-icon" data-icon-path="${escapeHtml(key.appPath)}">${appIconMarkup(key.appPath,'',key.label)}</span>`:glyph}</span><i class="key-badge">${escapeHtml(key.key)}</i>`
+    ? `${conflictDot}<span class="key-glyph">${key.appPath?`<span class="key-app-icon" data-icon-path="${escapeHtml(key.appPath)}">${appIconMarkup(key.appPath,'',key.label)}</span>`:glyph}</span><i class="key-badge${special ? ' key-trigger' : ''}">${escapeHtml(badge)}</i>`
     : key.state === 'unimplemented'
       ? `<span class="key-letter">${escapeHtml(key.key)}</span>`
       : `<span class="key-letter">${escapeHtml(key.key)}</span>`;
-  const shortcutHint = !key.accelerator ? '' : key.shortcutStatus?.recording ? '（全局键录入中）'
+  const shortcutHint = !key.accelerator ? `（面板内按 ${key.key}）` : key.shortcutStatus?.recording ? '（全局键录入中）'
     : key.shortcutStatus?.localOnly ? `（面板内按 ${key.key}，全局快捷键未开启）`
-      : `（${key.accelerator.replace(/\+/g, ' + ')}）${key.shortcutStatus?.ok === false ? ' 全局键冲突：' + key.shortcutStatus.error + '（右键可换位）' : ''}`;
+      : `（面板内按 ${key.key}，全局${tap ? '轻点' : '按 '}${display}）${key.shortcutStatus?.ok === false ? ' 全局键冲突：' + key.shortcutStatus.error + '（请在设置中调整）' : ''}`;
   const title = bound ? `${key.label}${key.hint ? `：${key.hint}` : ''}${shortcutHint}`
     : custom ? `${key.label}：${key.hint}${shortcutHint}（右键可改绑）`
     : key.state === 'unimplemented' ? `${key.label}：尚未实现` : '这个键还没有绑定动作，点击或右键可绑定';
   const aria = bound ? `${key.key}：${key.label}${hasConflict ? '（全局键冲突）' : ''}`
     : custom ? `${key.key}：${key.label}${hasConflict ? '（全局键冲突）' : ''}`
     : key.state === 'unimplemented' ? `${key.key}：${key.label}（尚未实现）` : `${key.key}：未绑定`;
-  return `<button class="${classes.join(' ')}" type="button" data-key="${escapeHtml(key.key)}" data-action="${escapeHtml(key.actionId)}" data-state="${escapeHtml(key.state)}" aria-label="${escapeHtml(aria)}" data-hint="${escapeHtml(title)}">
+  return `<button class="${classes.join(' ')}" type="button" data-key="${escapeHtml(key.key)}" data-action="${escapeHtml(key.actionId)}" data-state="${escapeHtml(key.state)}" aria-label="${escapeHtml(aria + (special ? '，全局快捷键 ' + display : ''))}" data-hint="${escapeHtml(title)}">
     <span class="key-contact" aria-hidden="true"></span><span class="key-card"><span class="key-face">${inner}<span class="key-reflection" aria-hidden="true"><span class="key-sheen"></span></span></span></span>
     ${bound || custom || key.state === 'unimplemented' ? `<span class="key-name">${escapeHtml(key.label)}</span>` : ''}
   </button>`;
@@ -281,7 +300,7 @@ function renderHotkeyStatusChip() {
     chip.classList.add('is-conflict');
     const preview = Array.isArray(state.conflictPreview) ? state.conflictPreview : [];
     const detailLines = preview.map((item) => {
-      const accel = String(item.accelerator || '').replace(/\+/g, ' + ');
+      const accel = triggerLabel(item.accelerator).replace(/\+/g, ' + ');
       const kind = item.scope === 'panel' ? `面板 ${item.key} 键` : '全局热键';
       return `${kind} · ${item.label}${accel ? ` (${accel})` : ''}`;
     });
@@ -374,6 +393,7 @@ function closeBindingEditor(restore = true) {
   else { window.SuiraUI?.cancelConceal?.(editor); editor.hidden = true; }
   $('#panel')?.classList.remove('is-binding-open');
   bindingState.key = '';
+  if (panelDirty) setTimeout(syncPanelKeys, 100);
   bindingAppRevision++;clearTimeout(bindingAppTimer);
   bindingFolderRevision++;clearTimeout(bindingFolderTimer);
   if (restore) $$('.key').find(button => button.dataset.key === key)?.focus({ preventScroll: true });
@@ -733,6 +753,7 @@ function cancelKeyDrag() {
   if (drag.active) drag.suppressClickUntil = performance.now() + 250;
   const source = drag.source, pointerId = drag.pointerId;
   drag.source = null;
+  if (panelDirty) queueMicrotask(syncPanelKeys);
   drag.active = false;
   drag.ghost?.remove();
   drag.ghost = null;
@@ -1533,9 +1554,17 @@ async function loadRecent() {
 
 /* ---------- 初始化 ---------- */
 
+let panelRevision = 0, panelDirty = false;
+function syncPanelKeys() {
+  if (!panelDirty || bindingState.busy || dragState.source || bindingEditorOpen()) return;
+  loadState();
+}
 async function loadState() {
+  const revision = ++panelRevision;
+  panelDirty = false;
   try {
     const snapshot = await window.suira.panel.state();
+    if (revision !== panelRevision) return;
     state.rows = snapshot?.rows || [];
     state.keys = snapshot?.keys || [];
     state.count = snapshot?.count || state.keys.length;
@@ -1548,6 +1577,7 @@ async function loadState() {
     state.nextEvent = snapshot?.nextEvent || null;
     state.contextScene = snapshot?.contextScene || null;
   } catch (error) {
+    if (revision !== panelRevision) return;
     state.keys = [];
     toast(error?.message || '面板加载失败，请重新打开', 'error');
   }
@@ -1791,7 +1821,7 @@ function installEvents() {
         : '请更换占用的组合键。下列软件仅供排查，无法确定占用者。';
     }
     list.innerHTML = conflicts.map((item) => {
-      const accelText = String(item.accelerator || '').replace(/\+/g, ' + ');
+      const accelText = triggerLabel(item.accelerator).replace(/\+/g, ' + ');
       const isPanelScope = item.scope === 'panel' || Boolean(item.key);
       const scopeTag = isPanelScope
         ? '<span class="conflict-scope-badge is-panel">面板</span>'
@@ -1809,7 +1839,9 @@ function installEvents() {
       }
       if (!item.internalConflictWith && (item.name === 'quick' || item.name === 'panelCycle')) {
         const suggestion = item.name === 'quick' ? 'Alt + ,（逗号）' : 'Alt + .（句号）';
-        sourceHtml += '<div class="conflict-source">紧凑键盘可在快捷键设置中改用 ' + suggestion + '</div>';
+        if (item.accelerator !== (item.name === 'quick' ? 'Alt+,' : 'Alt+.')) {
+          sourceHtml += '<div class="conflict-source">可在设置中改用 ' + suggestion + '</div>';
+        }
       }
       const choices = Array.isArray(item.suggestedKeys) ? item.suggestedKeys.slice(0, 3) : [];
       const actions = [];
@@ -2275,8 +2307,7 @@ function installEvents() {
       event.preventDefault();
       closeMoreMenu(false);
       closeRecentContext();
-      const modes = ['actions', 'apps', 'toolbox'];
-      const next = modes[(modes.indexOf(state.mode) + (event.shiftKey ? 2 : 1)) % modes.length];
+      const next = adjacentMode(event.shiftKey);
       clearSearch();
       setMode(next);
       return;
@@ -2815,11 +2846,13 @@ function installEvents() {
     }
   });
   window.suira.panel.onChanged?.(() => {
-    if (!bindingState.busy && !dragState.source && !bindingEditorOpen()) loadState();
+    panelDirty = true;
+    syncPanelKeys();
   });
   // 主进程的「面板布局轮换」快捷键：动作 / 应用 / 工具箱 之间切换
   window.suira.quick.onMode((mode) => {
-    if (typeof mode !== 'string' || !mode) return;
+    if (mode === 'next') mode = adjacentMode();
+    if (!['actions','apps','toolbox'].includes(mode)) return;
     cancelKeyDrag();
     closeBindingEditor(false);
     clearSearch();
@@ -2872,6 +2905,7 @@ function installEvents() {
     window.suira.quick.prepared(token);
   });
   window.suira.quick.onShown(() => {
+    syncPanelKeys();
     closeRecentContext();
     selectionContext = null;
     derivedContext = null;

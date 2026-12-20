@@ -217,8 +217,6 @@ const ISLAND_UI_REVISION = 'edge-shelf-20261203.1';
 const ISLAND_MAX_ITEMS = 24;
 // 岛在没有任何交互后回到休眠的等待时间（拖入后留足时间浏览/拖出）
 const ISLAND_REST_MS = 5500;
-// 面板布局轮换的顺序（对应原产品 onPanelCycleLayout）
-const PANEL_MODES = ['actions', 'apps', 'toolbox'];
 const TEXT_HISTORY_LIMIT = 2000;
 // 应用图标缓存：开始菜单路径 → data URL。图标是静态资源，随进程生命周期复用。
 let appIconLoader = null;
@@ -346,7 +344,6 @@ let shortcutCaptureActive = false;
 let shortcutCaptureTimer = null;
 /** 按住型侦测的启动 Promise：自检要等它落定，否则会把「正在启动」误报成「未运行」。 */
 let momentaryReady = Promise.resolve({ ok: true });
-let panelModeIndex = 0;
 
 // 放回子系统：唤起前的目标窗口，以及剪贴板自写回环账本
 let returnTarget = null;
@@ -530,7 +527,7 @@ function panelState() {
   for (const key of layout.keys) {
     if (key.state === 'bound' || key.state === 'custom') {
       const derived = panelShortcutName(key.key);
-      const name = shortcuts[derived] ? derived : dedicatedKeys.get(key.key) || derived;
+      const name = dedicatedKeys.get(key.key) || derived;
       key.shortcutName = name;
       key.accelerator = shortcuts[name] || '';
       key.shortcutStatus = statusMap[name] || null;
@@ -2372,18 +2369,11 @@ function toastToUser(message, type = 'info') {
  * 面板布局轮换（原产品 onPanelCycleLayout）：动作 → 应用 → 工具箱 → 动作。
  * 面板没显示时先显示，并停在第一个布局，避免「按一下只换了个看不见的东西」。
  */
-function cyclePanelMode() {
-  if (!quickWindow || quickWindow.isDestroyed()) createQuickWindow();
-  if (!quickWindow.isVisible()) {
-    panelModeIndex = 0;
-    showQuickPanel();
-    quickWindow.webContents.send('quick:mode', PANEL_MODES[panelModeIndex]);
-    return { ok: true, mode: PANEL_MODES[panelModeIndex] };
-  }
-  panelModeIndex = (panelModeIndex + 1) % PANEL_MODES.length;
-  const mode = PANEL_MODES[panelModeIndex];
-  quickWindow.webContents.send('quick:mode', mode);
-  return { ok: true, mode };
+async function cyclePanelMode() {
+  const visible = quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible();
+  if (!visible) await showQuickPanel();
+  // The renderer owns the current tab, including changes made by mouse or Ctrl+Tab.
+  if (quickWindow && !quickWindow.isDestroyed()) quickWindow.webContents.send('quick:mode', visible ? 'next' : 'actions');
 }
 
 /**
@@ -5907,10 +5897,14 @@ function registerIpc() {
   windowIpc.handle('shortcuts:get', () => {
     const snapshot = shortcutManager ? shortcutManager.snapshot() : { bindings: {}, status: {} };
     const momentary = momentaryStatus();
+    const slots = store.getPanelBindings();
     return {
       bindings: { ...snapshot.bindings, momentary: momentary.accelerator },
       globalEnabled: globalShortcutsEnabled(),
       startupCheck:shortcutStartupReport,
+      voicePanelKey: actionKey(slots, 'voice'),
+      freePanelKeys: KEY_ROWS.flat().filter(key => effectiveBinding(slots, key).type === 'none'),
+      altHoldPeek: store.getSettings().altHoldPeek !== false,
       status: { ...shortcutStatus(snapshot.status), momentary }
     };
   });
@@ -5930,6 +5924,18 @@ function registerIpc() {
     if (!shortcutManager) return { ok: false, error: '快捷键尚未初始化' };
     const name = String(payload?.name || '');
     const accelerator = String(payload?.accelerator || '').trim();
+
+    // Settings only needs permission to move the voice action into an empty slot.
+    // Recheck availability inside the same queue as all other key changes.
+    if (name === 'voice' && payload.panelKey !== undefined) return queuePanelConfiguration(async () => {
+      const key = normalizeKey(payload.panelKey);
+      const bindings = store.getPanelBindings();
+      if (!KEY_ROWS.flat().includes(key) || effectiveBinding(bindings, key).type !== 'none') {
+        return { ok:false, error:'此位置不可用，请重新选择' };
+      }
+      const moved = assignPanelBinding(bindings, key, {type:'action',id:'voice'});
+      return moved.ok ? commitPanelConfiguration(moved.bindings) : moved;
+    });
 
     // 按住型由后台轮询侦测，不注册同一全局组合键；其他随序动作仍参与重复校验。
     if (name === 'momentary') return queuePanelConfiguration(async () => {
@@ -6461,13 +6467,7 @@ function registerIpc() {
   });
 }
 
-/** 加速键转托盘/界面展示文案。 */
-function prettyAcceleratorLabel(accelerator) {
-  return String(accelerator || '').replace(/CommandOrControl/gi, 'Ctrl') || '未绑定';
-}
-
 function buildTrayMenu() {
-  const bindings = shortcutBindings();
   const scenes = listRecentTaskScenes(5);
   const sceneEntries = [];
   if (scenes.length) {
@@ -6495,36 +6495,36 @@ function buildTrayMenu() {
       ]
     });
   }
-  const longCaptureLabel = bindings.longCapture
-    ? `滚动长截图  ${prettyAcceleratorLabel(bindings.longCapture)}`
-    : '滚动长截图';
   return Menu.buildFromTemplate([
-    { label: `开始截图  ${prettyAcceleratorLabel(bindings.capture)}`, click: () => beginScreenCapture('tray') },
-    { label: longCaptureLabel, click: () => beginScreenCapture('tray', { intent: 'long' }) },
-    { label: `剪贴板历史  ${prettyAcceleratorLabel(bindings.clipboardBar)}`, click: () => toggleClipboardBar() },
-    { label: `随手面板  ${prettyAcceleratorLabel(bindings.quick)}`, click: showQuickPanel },
+    { label: '打开随序', click: () => showMain('shelf') },
+    { label: '随手面板', click: () => showQuickPanel() },
+    { label: '设置', click: () => showMain('settings') },
+    { type: 'separator' },
+    { label: '截图', click: () => beginScreenCapture('tray') },
+    { label: '长截图', click: () => beginScreenCapture('tray', { intent: 'long' }) },
+    { label: '录屏', click: () => recorderControllerRef?.open?.() },
+    { label: '剪贴板', click: () => toggleClipboardBar() },
+    { label: '速记', click: noteDomain.openLatest },
     { type: 'separator' },
     ...sceneEntries,
     require('./lib/pin-groups').pinGroupMenu({
       store,pins,toggle:togglePinnedVisibility,service:taskSnapshotServiceRef,notify:toastToUser,
       changed:()=>{broadcast('tasks:changed');refreshTrayMenu();}
     }),
-    { label: '浮引岛 · 文件暂存（临时打开）', click: () => toggleIsland() },
-    { label: '轻量录屏（导出 GIF / 视频）', click: () => recorderControllerRef?.open?.() },
-    { label: '局域网扫码互传（手机双向传图/文件）', click: () => openLanShareRef?.() },
-    { label: '步骤捕手 StepShot（自动生成图文教程）', click: () => stepShotControllerRef?.open?.() },
-    { label: '速记（接着上一条写）', click: noteDomain.openLatest },
-    { label: '重启并应用更新', click: () => restartApplication() },
-    { type: 'separator' },
-    { label: '随序主窗口', click: () => showMain('shelf') },
-    { label: '素材库', click: () => showMain('library') },
-    { label: '撤销最近删除', click: async () => {
+    { label: '更多工具', submenu: [
+      { label: '素材库', click: () => showMain('library') },
+      { label: '浮引岛', click: () => toggleIsland() },
+      { label: '扫码互传', click: () => openLanShareRef?.() },
+      { label: '步骤捕手', click: () => stepShotControllerRef?.open?.() }
+    ] },
+    { label: '撤销删除', click: async () => {
       const result=await undoLastDeletion();
       toastToUser(result.ok?'已恢复最近删除的记录':result.error,result.ok?'success':'warn');
     } },
-    { label: '设置', click: () => showMain('settings') },
+    { type: 'separator' },
+    { label: '重启随序', click: () => restartApplication() },
     {
-      label: '开机自动启动',
+      label: '开机启动',
       type: 'checkbox',
       checked: Boolean(store?.getSettings()?.launchAtLogin),
       enabled: getAutoLaunch().supported,
@@ -6601,7 +6601,8 @@ function registerShortcuts() {
     globalShortcut:shortcutAdapter(globalShortcut,enabled,(key,error)=>{
       if (shortcutManager?.bindings.voice !== key) return;
       shortcutManager.status.voice = {ok:false,accelerator:key,error};
-      broadcast('shortcuts:changed',shortcutStatus(shortcutManager.snapshot().status));
+      publishShortcutStatus();
+      broadcast('panel:changed');
     }),
     legacyBindings:false,
     handlers: {

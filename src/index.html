@@ -664,15 +664,23 @@
                 <span><b>听写语言</b><small>Windows 安装版已内置语音包，识别在本机完成</small></span>
                 <select id="setting-voice-language"><option value="zh">中文</option><option value="en">英语</option></select>
               </label>
-              <div class="setting-actions">
-                <button class="quiet-btn" id="setting-voice-open" type="button">试录（结果复制到剪贴板）</button>
-                <button class="quiet-btn" data-voice-tap="RightCtrl" type="button">用右 Ctrl 听写</button>
-                <button class="quiet-btn" data-voice-tap="LeftCtrl" type="button">用左 Ctrl 听写</button>
-                <button class="quiet-btn" id="voice-test-fn" type="button">检测 Fn</button>
-                <button class="quiet-btn" id="setting-voice-shortcuts" type="button">设置快捷键</button>
-                <span class="setting-hint" id="voice-shortcut-summary" role="status"></span>
-                <span class="setting-hint" id="voice-fn-result" role="status"></span>
-                <span class="setting-hint" id="setting-voice-status">—</span>
+              <div class="voice-launch">
+                <div class="voice-launch-title"><b>全局听写键</b><span id="voice-shortcut-summary" role="status"></span></div>
+                <div class="voice-triggers" role="group" aria-label="选择听写快捷键">
+                  <button type="button" data-voice-tap="LeftCtrl" aria-pressed="false"><b>左 Ctrl</b><small>轻点</small></button>
+                  <button type="button" data-voice-tap="RightCtrl" aria-pressed="false"><b>右 Ctrl</b><small>轻点</small></button>
+                  <button type="button" id="setting-voice-shortcuts"><b id="voice-combo-label">自定义</b><small>组合键或功能键</small></button>
+                </div>
+                <div class="voice-position">
+                  <label for="voice-panel-slot"><b>面板位置</b><small id="voice-slot-hint">在随手面板内按这个键启动听写</small></label>
+                  <select id="voice-panel-slot" aria-describedby="voice-slot-hint"></select>
+                </div>
+                <div class="setting-actions">
+                  <button class="quiet-btn" id="setting-voice-open" type="button" title="识别结果复制到剪贴板">试录并复制</button>
+                  <button class="quiet-btn" id="voice-test-fn" type="button">检测 Fn</button>
+                  <span class="setting-hint" id="voice-fn-result" role="status"></span>
+                  <span class="setting-hint" id="setting-voice-status"></span>
+                </div>
               </div>
             </section>
             <section class="setting-card">
@@ -682,9 +690,9 @@
               <div class="setting-row"><span><b>OCR 语言</b><small>离线语言包已随应用提供</small></span><select id="setting-langs"><option value="chi_sim+eng">简体中文 + 英文</option><option value="chi_sim">简体中文</option><option value="eng">英文</option></select></div>
             </section>
             <section class="setting-card">
-              <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M8 14h8"/></svg></span><b>快捷键响应范围</b></span><span>面板内输入框与输入法优先；Ctrl+A/C/V 等编辑按键不注册为全局快捷键。</span></div>
-              <label class="setting-row"><span><b>启用全局快捷键</b><small>开启后无需先开面板，随时随地按 Alt+字母全局直达；冲突键自动跳过不强抢。</small></span><span class="suira-switch"><input type="checkbox" id="setting-global-shortcuts"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-              <label class="setting-row"><span><b>单按 / 长按 Alt 唤起随手面板</b><small>全局快捷键开启后生效：点按 Alt 唤出或收起面板；长按 Alt（0.32 秒）预览键位地图，松手即隐。</small></span><span class="suira-switch"><input type="checkbox" id="setting-alt-hold-peek"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M8 14h8"/></svg></span><b>快捷键</b></span><span>输入框与输入法优先</span></div>
+              <label class="setting-row"><span><b>启用全局快捷键</b><small>在其他应用里也能使用，冲突时自动跳过。</small></span><span class="suira-switch"><input type="checkbox" id="setting-global-shortcuts"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>轻点 Alt 打开面板</b><small>再点收起，按住预览键位，松开隐藏。</small></span><span class="suira-switch"><input type="checkbox" id="setting-alt-hold-peek"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
               <div class="shortcut-check-bar">
                 <p id="shortcut-policy-status" class="setting-hint"></p>
                 <button class="quiet-btn" id="shortcut-check" type="button">检查快捷键</button>
@@ -701,7 +709,7 @@
                 <div class="setting-row shortcut-edit">
                   <label class="shortcut-edit-copy" for="setting-key-longCapture">
                     <span class="shortcut-edit-head"><b>长截图</b><span class="shortcut-status" id="status-longCapture"></span></span>
-                    <small>选区后滚动拼接，回车完成并复制</small>
+                    <small>滚动拼接，回车复制</small>
                   </label>
                   <div class="shortcut-edit-controls">
                     <input class="shortcut-input" type="text" id="setting-key-longCapture" readonly placeholder="点击录入">
@@ -710,9 +718,9 @@
                 </div>
                 <div class="setting-row shortcut-edit">
                   <div class="shortcut-edit-copy">
-                    <label for="setting-key-quick" class="shortcut-edit-head"><b>随手面板</b><span class="shortcut-status" id="status-quick"></span></label>
-                    <small>打开搜索与当前内容动作</small>
-                    <button type="button" class="quiet-btn" data-compact-binding="quick">改用 Alt + ,（逗号）</button>
+                    <label for="setting-key-quick" class="shortcut-edit-head"><b id="panel-open-label">打开面板</b><span class="shortcut-status" id="status-quick"></span></label>
+                    <small><span id="panel-open-help">打开或收起随手面板</span></small>
+                    <button type="button" hidden class="quiet-btn" data-compact-binding="quick">改用 Alt + ,（逗号）</button>
                   </div>
                   <div class="shortcut-edit-controls">
                     <input class="shortcut-input" type="text" id="setting-key-quick" readonly placeholder="点击录入">
@@ -731,7 +739,7 @@
                 </div>
                 <div class="setting-row shortcut-edit">
                   <label class="shortcut-edit-copy" for="setting-key-momentary">
-                    <span class="shortcut-edit-head"><b>按住型唤起</b><span class="shortcut-status" id="status-momentary"></span></span>
+                    <span class="shortcut-edit-head"><b>按住预览</b><span class="shortcut-status" id="status-momentary"></span></span>
                     <small>按住显示，松手收起</small>
                   </label>
                   <div class="shortcut-edit-controls">
@@ -741,9 +749,9 @@
                 </div>
                 <div class="setting-row shortcut-edit">
                   <div class="shortcut-edit-copy">
-                    <label for="setting-key-panelCycle" class="shortcut-edit-head"><b>面板布局轮换</b><span class="shortcut-status" id="status-panelCycle"></span></label>
-                    <small>在 动作 / 应用 / 工具箱 之间轮换</small>
-                    <button type="button" class="quiet-btn" data-compact-binding="panelCycle">改用 Alt + .（句号）</button>
+                    <label for="setting-key-panelCycle" class="shortcut-edit-head"><b>切换面板视图</b><span class="shortcut-status" id="status-panelCycle"></span></label>
+                    <small>在动作、应用和工具箱之间轮换</small>
+                    <button type="button" hidden class="quiet-btn" data-compact-binding="panelCycle">改用 Alt + .（句号）</button>
                   </div>
                   <div class="shortcut-edit-controls">
                     <input class="shortcut-input" type="text" id="setting-key-panelCycle" readonly placeholder="点击录入">
@@ -753,7 +761,7 @@
                 <div class="setting-row shortcut-edit">
                   <label class="shortcut-edit-copy" for="setting-key-pinnedToggle">
                     <span class="shortcut-edit-head"><b>钉图显隐</b><span class="shortcut-status" id="status-pinnedToggle"></span></span>
-                    <small>显示或隐藏钉在桌面上的图片</small>
+                    <small>显示或隐藏桌面钉图</small>
                   </label>
                   <div class="shortcut-edit-controls">
                     <input class="shortcut-input" type="text" id="setting-key-pinnedToggle" readonly placeholder="点击录入">
@@ -763,7 +771,7 @@
                 <div class="setting-row shortcut-edit">
                   <label class="shortcut-edit-copy" for="setting-key-clipboardBar">
                     <span class="shortcut-edit-head"><b>剪贴板历史条</b><span class="shortcut-status" id="status-clipboardBar"></span></span>
-                    <small>屏幕底部横向浏览历史内容</small>
+                    <small>查看最近复制的内容</small>
                   </label>
                   <div class="shortcut-edit-controls">
                     <input class="shortcut-input" type="text" id="setting-key-clipboardBar" readonly placeholder="点击录入">
@@ -773,7 +781,7 @@
                 <div class="setting-row shortcut-edit">
                   <label class="shortcut-edit-copy" for="setting-key-voice">
                     <span class="shortcut-edit-head"><b>语音输入</b><span class="shortcut-status" id="status-voice"></span></span>
-                    <small>可在语音设置里选左或右 Ctrl，或在这里录入功能键、组合键。</small>
+                    <small><span id="voice-key-help">在「AI 与语音」选择单键或面板位置</span></small>
                   </label>
                   <div class="shortcut-edit-controls">
                     <input class="shortcut-input" type="text" id="setting-key-voice" readonly placeholder="点击录入">

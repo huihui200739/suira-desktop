@@ -249,6 +249,23 @@ const check = (name, cond, detail) => {
       released);
     check('松开后顶部提示条收起', rl.hintHidden === true, released);
 
+    // A 1 CSS pixel quad can rasterize to 2 physical pixels at 150%.
+    // Verify the composited pixels, not only the DOM's ideal bounding boxes.
+    check('蒙层使用实际尺寸，避免 Windows 把 1px 纹理取整后再放大', await evaluate(send,
+      "document.querySelector('#dim-left').offsetWidth===100 && document.querySelector('#dim-top').offsetHeight===100"));
+    for (const dpr of [1.25, 1.5, 1.75, 2, 1]) {
+      await send('Emulation.setDeviceMetricsOverride', { width:800, height:600, deviceScaleFactor:dpr, mobile:false });
+      await sleep(100);
+      const shot = await send('Page.captureScreenshot', { format:'png', fromSurface:true });
+      const {data,info} = await require('sharp')(Buffer.from(shot.data,'base64')).removeAlpha().raw().toBuffer({resolveWithObject:true});
+      const red = (x,y) => data[(Math.floor(y*dpr)*info.width+Math.floor(x*dpr))*info.channels];
+      const inside = [red(120,120),red(120,180),red(240,120),red(240,180)];
+      const outside = [red(45,180),red(680,180),red(650,55),red(650,530)];
+      check('蒙层不越界且四侧只压暗一次 ×'+dpr, info.width === 800*dpr &&
+        inside.every(v => Math.abs(v-232)<=2) && outside.every(v => v<220 && Math.abs(v-outside[0])<=2),
+        JSON.stringify({inside,outside,width:info.width}));
+    }
+
     // 留存纯测试画面的单排工具栏，检查浅色与深色下的紧凑布局。
     for (const scheme of ['light', 'dark']) {
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
