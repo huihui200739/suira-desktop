@@ -24,7 +24,7 @@
       <a class="order" href="/#recover">查询订单</a>
       <div class="quick-actions">
         <a class="button button--blue" href="/#checkout">购买</a>
-        <a class="button button--outline" href="/download/Suira-0.2.99-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
+        <a class="button button--outline" href="/download/Suira-0.2.100-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
       </div>
       <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="打开导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
     </div>
@@ -35,6 +35,7 @@
     <p>已安装随序？打开随手面板，点击右上角「…」，选择「检查更新」。</p>
     <div class="log-layout">
       <nav class="versions" aria-label="版本导航">
+        <a href="#v0.2.100">v0.2.100</a>
         <a href="#v0.2.99">v0.2.99</a>
         <a href="#v0.2.98">v0.2.98</a>
         <a href="#v0.2.97">v0.2.97</a>
@@ -58,10 +59,22 @@
         <a href="#v0.2.79">v0.2.79</a>
       </nav>
       <div class="entries">
+      <article id="v0.2.100">
+        <div class="release-head"><h2><a href="#v0.2.100">v0.2.100</a></h2>
+          <time datetime="2026-12-21">2026-12-21</time>
+          <a class="button button--blue" href="/download/Suira-0.2.100-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载最新版</a>
+        </div>
+        <ol>
+          <li>修复部分电脑更新后打开 Electron 欢迎页的问题。选择「保存草稿并重启更新」后，安装程序会直接启动新版随序，无需再双击桌面图标。</li>
+          <li>修复更新后桌面和开始菜单快捷方式可能提示「目标已移动或找不到」的问题。更新会刷新随序创建的现有快捷方式，主动删除的快捷方式不会重新出现。</li>
+          <li>启动新版前，安装程序会检查主程序和应用资源是否齐全。文件缺失时会停止启动，避免打开空白窗口。</li>
+          <li>安装包 216.1 MB，尚未进行 Windows 代码签名。SHA-256 <code style="overflow-wrap:anywhere">CB50A8F44DF2E46431C33FA132FDD7948127112899186AA649B7D3691D4BF2E1</code></li>
+        </ol>
+      </article>
       <article id="v0.2.99">
         <div class="release-head"><h2><a href="#v0.2.99">v0.2.99</a></h2>
           <time datetime="2026-12-21">2026-12-21</time>
-          <a class="button button--blue" href="/download/Suira-0.2.99-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载最新版</a>
+          <a class="button button--blue" href="/download/Suira-0.2.99-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载此版本</a>
         </div>
         <ol>
           <li>素材库支持按日期、多个关键词和已提取的图片文字查找。相同图片默认只显示一张，原记录可在「重复图片」中查看。收藏入口和翻页操作更清晰。</li>

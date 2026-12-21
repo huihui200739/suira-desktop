@@ -1,5 +1,5 @@
 {
-  "version": "0.2.99",
+  "version": "0.2.100",
   "checks": [
     "direct-updated-relaunch",
     "retained-link-repair",
