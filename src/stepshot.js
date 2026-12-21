@@ -39,6 +39,7 @@
     $('#ss-clear').disabled = rec || !hasSteps;
     $('#ss-copy-long').disabled = rec || !hasSteps;
     $('#ss-save-long').disabled = rec || !hasSteps;
+    $('#ss-pdf').disabled = rec || !hasSteps;
     $('#ss-export-md').disabled = rec || !hasSteps;
     $('#ss-open-md').disabled = rec || !hasSteps;
   }
@@ -212,6 +213,32 @@
       const res = await api.exportLongImage({ title: currentTitle() });
       if (res?.ok) showToast(`已保存步骤长图到 ${res.filePath}`, 'ok');
       else if (!res?.canceled) showToast(res?.error || '保存长图失败', 'error');
+    });
+
+    $('#ss-pdf').addEventListener('click', async () => {
+      if (!state.steps.length || document.getElementById('ss-paper')) return;
+      const paper=document.createElement('div');
+      paper.id='ss-paper';
+      paper.className=$('#ss-template').value;
+      const heading=document.createElement('h1');
+      heading.textContent=currentTitle() || '操作指南';
+      paper.append(heading);
+      for (const [pos,step] of state.steps.entries()) {
+        const section=document.createElement('section');
+        const caption=document.createElement('h2');
+        caption.textContent=String(step.index).padStart(2,'0')+'　'+($('#ss-list').querySelectorAll('textarea')[pos]?.value || step.caption || '操作步骤');
+        const image=document.createElement('img');
+        image.src=step.previewDataUrl;
+        section.append(caption,image);
+        paper.append(section);
+      }
+      document.body.append(paper);
+      try {
+        await Promise.all(Array.from(paper.querySelectorAll('img'),image=>image.decode()));
+        const result=await api.exportPdf();
+        if (!result?.canceled) showToast(result?.ok?'PDF 已保存':result?.error || '导出失败',result?.ok?'ok':'error');
+      } catch { showToast('无法生成 PDF，请重试','error'); }
+      finally { paper.remove(); }
     });
 
     $('#ss-export-md').addEventListener('click', async () => {

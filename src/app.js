@@ -2043,6 +2043,7 @@ async function refreshModelPacks() {
 
 function applyTranslateSettings(settings) {
   $('#setting-translate-target').value = settings.translateTarget || 'zh';
+  $('#setting-voice-mic').value=settings.voiceMic==='soft'?'soft':'near';
   $('#setting-voice-language').value = settings.voiceLanguage || 'zh';
   void refreshModelPacks();
 }
@@ -2263,7 +2264,7 @@ function bindTranslateSettings() {
     testFn.addEventListener('keydown', detect);
     testFn.addEventListener('blur', cancel);
   });
-  for (const [id, key] of [['#setting-translate-target', 'translateTarget'], ['#setting-voice-language', 'voiceLanguage']]) {
+  for (const [id, key] of [['#setting-translate-target', 'translateTarget'], ['#setting-voice-language', 'voiceLanguage'], ['#setting-voice-mic','voiceMic']]) {
     $(id).addEventListener('change', async event => {
       const result = await window.suira.settings.update({ [key]: event.target.value });
       if (!result?.ok) showGlobalToast('设置保存失败', 'error');

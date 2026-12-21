@@ -31,3 +31,13 @@ CREATE TABLE IF NOT EXISTS inbox_email_codes (
   used INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS inbox_email_issued ON inbox_email_codes(issued);
+
+CREATE TABLE IF NOT EXISTS inbox_replies (
+  nonce TEXT PRIMARY KEY,
+  feedback_id TEXT NOT NULL REFERENCES feedback(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  body TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('pending','accepted','failed','unknown'))
+);
+CREATE INDEX IF NOT EXISTS replies_thread ON inbox_replies(feedback_id,created_at);
+CREATE INDEX IF NOT EXISTS replies_time ON inbox_replies(created_at);

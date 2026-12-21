@@ -2106,7 +2106,7 @@ async function showClipboardBar({ fromPanel = false } = {}) {
   }
   win.show();
   win.focus();
-  win.webContents.send('clipboard-bar:shown', { pinned: win.__shelfPinned, revision: contentRevision });
+  win.webContents.send('clipboard-bar:shown', { pro:hasProAccess(), pinned: win.__shelfPinned, revision: contentRevision });
   return { ok: true, visible: true };
 }
 
@@ -3673,7 +3673,9 @@ function sendLongPreview(session,force=false) {
   }catch(error){console.warn('长图预览生成失败:',error.message);}
 }
 
-function canAutoScrollLongCapture() {
+function canAutoScrollLongCapture() { return hasProAccess(); }
+
+function hasProAccess() {
   // A license read failure must never prevent a manual capture.
   try { return licenseService.getStatus(getLicenseStore()).activated === true; }
   catch { return false; }
@@ -4414,6 +4416,7 @@ function registerIpc() {
   });
   registerContentIpc({
     handle: windowIpc.handle, store, removalUndo, broadcast,
+    shelfAccess:event=>clipboardBarWindow && event.sender===clipboardBarWindow.webContents ? hasProAccess() : null,
     classifyText, thumbnailFor, nativeImage, shell, dialog, senderWindow: event=>BrowserWindow.fromWebContents(event.sender)
   });
   const senderWindow = event => BrowserWindow.fromWebContents(event.sender);
@@ -4664,6 +4667,7 @@ function registerIpc() {
     return { ok: true, id: created.id };
   });
   const recorderController = registerRecorderIpc({
+    isPro:hasProAccess, transcribe:localTasks.transcribe, voiceReady:()=>modelPacks.ready('voice'),
     windowIpc, store,
     desktopCapturer,
     dialog,
@@ -4679,6 +4683,7 @@ function registerIpc() {
   recorderControllerRef = recorderController;
   app.once('before-quit', () => recorderController.cleanup());
   const stepShotController = registerStepShotIpc({
+    isPro:hasProAccess,
     windowIpc,
     desktopCapturer,
     dialog,
@@ -4827,6 +4832,10 @@ function registerIpc() {
     }
     win.__shelfPinned = pinned;
     return { ok: true, pinned };
+  });
+  require('./lib/clipboard-batch').registerBatch({
+    handle:windowIpc.handle,isPro:hasProAccess,store,dialog,shell,ocr,
+    windowFor:event=>clipboardBarWindow && event.sender===clipboardBarWindow.webContents ? clipboardBarWindow : null
   });
   windowIpc.handle('clipboard-bar:copy-images', async (event, ids) => {
     const win = clipboardBarWindow;
@@ -6240,6 +6249,7 @@ function registerIpc() {
     exportPage: path.join(__dirname, 'src', 'export.html')
   });
   const taskSnapshotService = createTaskSnapshotService({
+    isPro:hasProAccess,
     store,
     getPinSnapshots: () => pins.getSnapshots(),
     closePinWindows: ids => pins.closeSnapshots(ids),

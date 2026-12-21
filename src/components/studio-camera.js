@@ -38,7 +38,7 @@
     return state.value;
   }
 
-  function createStudioCamera({ zoomFactor = 1.6, holdMs = 2000 } = {}) {
+  function createStudioCamera({ zoomFactor = 1.22, holdMs = 2500 } = {}) {
     const state = {
       zoomFactor: clamp(Number(zoomFactor) || 1.6, 1.15, 2.5),
       holdMs: Math.max(600, Number(holdMs) || 2000),
@@ -74,7 +74,7 @@
       state.targetCursorY = y;
       // Gently pan zoomed camera when cursor moves outside inner dead-zone
       if (state.targetZoom > 1.02) {
-        const margin = 0.16 / state.targetZoom;
+        const margin = 0.29 / state.targetZoom;
         const nextX = clamp(state.targetCamX, x - margin, x + margin);
         const nextY = clamp(state.targetCamY, y - margin, y + margin);
         if (nextX !== state.targetCamX || nextY !== state.targetCamY) {
@@ -96,8 +96,8 @@
           state.camX = { value:x, velocity:0 };
           state.camY = { value:y, velocity:0 };
         }
-        state.targetCamX = x;
-        state.targetCamY = y;
+        if (state.zoom.value < 1.005 || Math.abs(x-state.targetCamX)>.23) state.targetCamX=x;
+        if (state.zoom.value < 1.005 || Math.abs(y-state.targetCamY)>.23) state.targetCamY=y;
         state.targetZoom = state.zoomFactor;
         state.zoomUntil = nowMs + state.holdMs;
       }
@@ -110,9 +110,9 @@
       }
       const cx = stepSpring(state.cursorX, state.targetCursorX, dtSec, { stiffness: 210 });
       const cy = stepSpring(state.cursorY, state.targetCursorY, dtSec, { stiffness: 210 });
-      const camX = stepSpring(state.camX, state.targetCamX, dtSec, { stiffness: 110 });
-      const camY = stepSpring(state.camY, state.targetCamY, dtSec, { stiffness: 110 });
-      const z = clamp(stepSpring(state.zoom, state.targetZoom, dtSec, { stiffness: 64 }), 1, 2.6);
+      const camX = stepSpring(state.camX, state.targetCamX, dtSec, { stiffness: 46 });
+      const camY = stepSpring(state.camY, state.targetCamY, dtSec, { stiffness: 46 });
+      const z = clamp(stepSpring(state.zoom, state.targetZoom, dtSec, { stiffness: 45 }), 1, 2.6);
 
       if (state.hasCursor) {
         const last = state.trail[state.trail.length - 1];

@@ -1,3 +1,4 @@
+import {mailbox,submitMail} from './smtp.mjs';
 // The insert trigger makes the outbox durable even if waitUntil is interrupted.
 export async function notify(env, id) {
   if (!env.FEEDBACK_TO || !env.FEEDBACK_MAIL) return;
@@ -200,10 +201,31 @@ export async function inbox(request, env, hash, ctx) {
       ' ORDER BY created_at DESC,f.rowid DESC LIMIT 20 OFFSET ?').bind(...args,page*20).all();
     const count = await db.prepare('SELECT COUNT(*) AS total'+filter).bind(...args).first();
     const totals = await db.prepare('SELECT status,COUNT(*) AS n FROM feedback_work GROUP BY status').all();
-    return response(200,{mailConfigured:Boolean(env.FEEDBACK_TO && env.FEEDBACK_MAIL),items:rows.results,total:count.total,counts:Object.fromEntries(totals.results.map(r=>[r.status,r.n]))});
+    return response(200,{smtp:Boolean(env.QQ_SMTP_AUTH && env.INBOX_OWNER),mailConfigured:Boolean(env.FEEDBACK_TO && env.FEEDBACK_MAIL),items:rows.results,total:count.total,counts:Object.fromEntries(totals.results.map(r=>[r.status,r.n]))});
   }
   const {id, status, note, revision} = body;
   if (typeof id !== 'string' || id.length!==36) return response(400);
+  if (action === 'history') {
+    const rows=await db.prepare('SELECT created_at,body,state FROM inbox_replies WHERE feedback_id=? ORDER BY rowid DESC LIMIT 30').bind(id).all();
+    return response(200,{items:rows.results});
+  }
+  if (action === 'reply') {
+    if (!env.QQ_SMTP_AUTH || !env.INBOX_OWNER) return response(503);
+    const {text,nonce}=body;
+    if (typeof text!=='string' || !text.trim() || text.length>3000 || !/^[a-f0-9-]{36}$/.test(nonce) ||
+        typeof nonce!=='string' || !/^[a-f0-9-]{36}$/.test(id)) return response(400);
+    const item=await db.prepare('SELECT email FROM feedback WHERE id=?').bind(id).first();
+    if (!mailbox(item?.email)) return response(422);
+    const claim=await db.prepare(
+      "INSERT OR IGNORE INTO inbox_replies(nonce,feedback_id,body,state) SELECT ?,?,?,'pending' " +
+      "WHERE NOT EXISTS(SELECT 1 FROM inbox_replies WHERE feedback_id=? AND created_at>datetime('now','-30 seconds')) " +
+      "AND (SELECT count(*) FROM inbox_replies WHERE created_at>datetime('now','-1 hour'))<60 RETURNING nonce"
+    ).bind(nonce,id,text.trim(),id).first();
+    if (!claim) return response(429);
+    const state=await submitMail({from:env.INBOX_OWNER,auth:env.QQ_SMTP_AUTH,to:item.email,id,text:text.trim()});
+    await db.prepare('UPDATE inbox_replies SET state=? WHERE nonce=?').bind(state,nonce).run();
+    return response(200,{state});
+  }
   if (action === 'save') {
     if (!statuses.includes(status) || typeof note !== 'string' || note.length>2000 || !Number.isInteger(revision)) return response(400);
     const row = await db.prepare('UPDATE feedback_work SET status=?,note=?,revision=revision+1 WHERE id=? AND revision=? RETURNING revision')
@@ -225,7 +247,7 @@ function shell(content) {
   return `<!doctype html><html lang="zh-CN"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>反馈管理 · 随序</title><link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/inbox.css?v=2"><script defer src="/inbox.js?v=2"></script></head>
+  <link rel="stylesheet" href="/inbox.css?v=3"><script defer src="/inbox.js?v=3"></script></head>
   <body><header><a href="/"><img src="/icon.png" width="32" height="32" alt="">随序</a>
   <span>反馈管理</span>${content === form ? '' : '<button id="logout">退出登录</button>'}</header>
   <main>${content}</main></body></html>`;
@@ -269,10 +291,17 @@ export const view = shell(`<div class="title"><h1>反馈收件箱</h1><button id
     <article>
       <p id="empty">选择左侧反馈，查看详情与处理记录。</p>
       <form id="detail" hidden>
-        <div class="line"><strong id="type"></strong><time id="date"></time></div>
+        <button type="button" id="back">‹　反馈列表</button><div class="line"><strong id="type"></strong><time id="date"></time></div>
         <p id="message"></p>
         <dl><dt>联系邮箱</dt><dd id="address"></dd><dt>随序版本</dt><dd id="version"></dd>
           <dt>反馈编号</dt><dd id="id"></dd><dt>邮件通知</dt><dd><span id="delivery"></span> <button type="button" id="retry" hidden>重新通知</button></dd></dl>
+        <div id="reply-box" hidden>
+          <label for="reply">回复用户</label>
+          <textarea id="reply" rows="4" maxlength="3000" placeholder="写下回复，仅发送这里的内容"></textarea>
+          <div class="line"><a id="mail-app">用邮件应用打开 ↗</a><button type="button" class="primary" id="send">发送邮件</button></div>
+          <p id="result" role="status"></p>
+          <div id="thread"></div>
+        </div>
         <label for="note">内部备注</label><textarea maxlength="2000" rows="4" placeholder="记录复现步骤或跟进结果，仅团队可见" id="note"></textarea>
         <div class="line"><select id="status" aria-label="处理状态"><option value="new">待处理</option><option value="active">处理中</option><option value="done">已解决</option></select>
           <button class="primary" id="save">保存处理结果</button></div>

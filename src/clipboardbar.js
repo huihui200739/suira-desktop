@@ -979,6 +979,11 @@
   function applyFilters(keepId = '', { reset = true, animate = false, anchorId = '', afterRender = null } = {}) {
     const raw=state.query.trim().toLocaleLowerCase();
     const flag=raw.match(/^#(去重|代码|颜色|邮箱|今天)(?:\s+|$)/);
+    if (!state.pro && flag && ['代码','邮箱','颜色'].includes(flag[1])) {
+      state.items=[];
+      render();
+      return showNotice('智能分类需要 Pro',true);
+    }
     const query=flag?raw.slice(flag[0].length):raw;
     const seen=new Set();
     const today=new Date().setHours(0,0,0,0);
@@ -1061,7 +1066,9 @@
 
     const changeCounterAtStart = state.changeCounter || 0;
     try {
-      const payload = await api.list({ limit: 120, cardDetails: true });
+      const shelf=await api.list({limit:120,cardDetails:true,shelf:true,extended:state.extended===true});
+      const payload=Array.isArray(shelf)?shelf:shelf.items;
+      if (token===loadToken) state.pro=shelf?.pro===true;
       if (token !== loadToken) return;
       const interacted = state.interactionRevision !== interactionAtStart;
       const keepId = interacted ? currentSelectedId() : options.keepItemId || '';
@@ -1404,6 +1411,34 @@
       state.sharingImages = false;
       updateShareButton();
     }
+  }
+
+  async function processImages(mode,mark) {
+    if (!state.pro) return showNotice('批量识别与图片处理需要 Pro',true);
+    if (state.sharingImages || !state.checkedImages.size) return;
+    const ids=[...state.checkedImages];
+    state.sharingImages=true;
+    updateShareButton();
+    try {
+      showNotice('按勾选顺序处理图片，原图会保留',false);
+      const result=await state.barApi.batch({ids,mode,mark});
+      if (result?.canceled) return clearNotice();
+      if (!result?.ok) throw Error(result?.error || '处理失败');
+      showNotice('已导出 '+result.count+' 项'+(result.failed?'，跳过 '+result.failed+' 项':''),!!result.failed);
+    } catch (error) { showNotice(errorText(error,'处理失败'),true); }
+    finally { state.sharingImages=false;updateShareButton(); }
+  }
+  function batchOptions() {
+    const dialog=$('#bar-process');
+    if (!state.pro) return showNotice('批量识别与图片处理需要 Pro',true);
+    const mode=$('#bar-process-mode'),mark=$('#bar-mark');
+    mode.onchange=()=>{mark.hidden=mode.value!=='watermark';mark.required=!mark.hidden;};
+    mode.onchange();
+    dialog.showModal();
+    dialog.onclose=()=>{
+      if (dialog.returnValue==='export') processImages(mode.value,mark.value);
+      dialog.returnValue='';
+    };
   }
 
   function playGatherCheckedCards() {
@@ -1981,7 +2016,15 @@
     const barApi = state.barApi;
     if (barApi && typeof barApi.onShown === 'function') {
       try {
-        const off = barApi.onShown(({ pinned = false, revision } = {}) => {
+        const off = barApi.onShown(({ pinned = false, revision, pro } = {}) => {
+          if (typeof pro==='boolean' && pro!==state.pro) {
+            state.pro=pro;
+            state.dirty=true;
+            state.loaded=false;
+            state.extended=false;
+            state.items=[];
+            state.allItems=[];
+          }
           syncShelfPin(pinned);
           closeShare();
           closeTagPopover();
@@ -2048,11 +2091,17 @@
           (option.dataset.filter.startsWith('tag:') ? '#' : '') + option.textContent,
         () => option.click()
       ]);
+      choices.push([state.extended?'返回近期记录':'更多历史 (Pro)',()=>{
+        if (!state.pro) return showNotice('免费版显示最近 100 条，Pro 可浏览最近 500 条',true);
+        state.extended=!state.extended;
+        void load({resetSelection:true});
+      }]);
       showShareMenu(event.currentTarget, choices);
     });
     $('.bar-filters')?.addEventListener('click', event => {
       const button = closestFrom(event.target, '[data-filter]');
       if (!button) return;
+      if (!state.pro && /^smart:(代码|邮箱|颜色)$/.test(button.dataset.filter)) return showNotice('智能分类需要 Pro',true);
       const changed = button.dataset.filter !== state.filter;
       state.interactionRevision++;
       state.filter = button.dataset.filter; clearNotice(); applyFilters('', { reset: true, animate: changed });
@@ -2144,6 +2193,7 @@
       if (typeof window.suira?.lanTransfer?.open === 'function') {
         choices.push([`扫码传给手机（${state.checkedImages.size} 张）`, shareCheckedImagesToLan]);
       }
+      choices.push(['批量识别与图片处理 (Pro)',batchOptions]);
       choices.push(['取消全部勾选', () => {
         state.checkedImages.clear();
         syncSelection();

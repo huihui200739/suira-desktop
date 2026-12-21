@@ -12,7 +12,7 @@
   const gifFrameCanvas = document.createElement('canvas');
   const gifFrameCtx = gifFrameCanvas.getContext('2d');
   const StudioCam = window.SuiraStudioCamera;
-  const camera = StudioCam ? StudioCam.createStudioCamera({ zoomFactor: 1.6, holdMs: 2000 }) : null;
+  const camera = StudioCam ? StudioCam.createStudioCamera({ zoomFactor: 1.22, holdMs: 2500 }) : null;
   const sourceMetaMap = new Map();
   let activeSourceMeta = { kind: 'screen', bounds: null };
 
@@ -26,6 +26,8 @@
   let gifFrames = [];
   const gifProfiles = {
     gif: { fps:25, width:640, height:480, name:'流畅' },
+    'gif-fast': { fps:50, width:640, height:480, name:'高帧' },
+    'gif-fast-small': { fps:50, width:448, height:312, name:'高帧小巧' },
     'gif-detail': { fps:20, width:960, height:720, name:'清晰' },
     'gif-small': { fps:10, width:448, height:336, name:'小巧' }
   };
@@ -233,7 +235,48 @@
     }
   }
 
+  let mic=null;
+  async function startCaptions(session) {
+    const source=await navigator.mediaDevices.getUserMedia({video:false,audio:{
+      channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:false
+    }});
+    if (session!==sessionId || !sessionActive) {source.getTracks().forEach(t=>t.stop());return;}
+    const capture=mic={source,chunks:[],length:0};
+    const context=capture.context=new AudioContext();
+    await context.resume();
+    if (mic!==capture) return;
+    const node=capture.node=context.createScriptProcessor(2048,1,1);
+    const converter=window.SuiraPcm.create(16000);
+    node.onaudioprocess=event=>{
+      if (!recordingLive || recordingPaused || stopping || mic!==capture) return;
+      const data=converter.process(event.inputBuffer.getChannelData(0),context.sampleRate,600*16000-capture.length);
+      if (data.length) {capture.chunks.push(data);capture.length+=data.length;}
+      if (capture.length>=600*16000) stopRecording();
+    };
+    context.createMediaStreamSource(source).connect(node);
+    const mute=context.createGain();
+    mute.gain.value=0;
+    node.connect(mute).connect(context.destination);
+  }
+  function endCaptions(keep=false) {
+    if (!mic) return null;
+    const capture=mic;
+    mic=null;
+    capture.source.getTracks().forEach(t=>t.stop());
+    if (capture.node) {capture.node.onaudioprocess=null;capture.node.disconnect();}
+    void capture.context?.close();
+    const speech=keep ? new Int16Array(capture.length) : null;
+    let offset=0;
+    for (const block of capture.chunks) {
+      speech?.set(block,offset);
+      offset+=block.length;
+      block.fill(0);
+    }
+    return speech;
+  }
+
   function cleanupStreams() {
+    endCaptions();
     clearStopFallbackTimer();
     sessionActive = false;
     recordingLive = false;
@@ -259,6 +302,7 @@
   }
 
   function clearReviewState() {
+    reviewState?.speech?.fill(0);
     cancelAnimationFrame(reviewRafId);
     resetRecordingClock();
     reviewRafId = 0;
@@ -327,7 +371,7 @@
     } else if (ev.type === 'click') {
       const nx = Math.max(0.04, Math.min(0.96, (ev.x - b.x) / Math.max(1, b.width)));
       const ny = Math.max(0.04, Math.min(0.96, (ev.y - b.y) / Math.max(1, b.height)));
-      camera?.setZoomFactor(Number($('rec-zoom-level')?.value) || 1.6);
+      camera?.setZoomFactor(Number($('rec-zoom-level')?.value) || 1.22);
       camera?.onClick(nx, ny, now, { autoZoom: Boolean($('rec-cursor-zoom')?.checked) });
     } else if (ev.type === 'key' && ev.label) {
       if (!$('rec-key-hud')?.checked) return;
@@ -336,9 +380,15 @@
     }
   }
 
-  function paintCompositeFrame(targetCtx, sourceMedia, { w, h, bgKey, beautify, radius, shadowOn, camSnapshot, zoomOn, keyHudOn, now }) {
+  function paintCompositeFrame(targetCtx, sourceMedia, { w, h, bgKey, beautify, radius, shadowOn, zoomOn, keyHudOn, now }) {
+    if (!beautify && !keyHudOn && bgKey==='none') {
+      const vw=sourceMedia.videoWidth || sourceMedia.width || w;
+      const vh=sourceMedia.videoHeight || sourceMedia.height || h;
+      const crop=zoomOn && camera ? camera.computeCrop(vw,vh) : {sx:0,sy:0,sw:vw,sh:vh};
+      targetCtx.drawImage(sourceMedia,crop.sx,crop.sy,crop.sw,crop.sh,0,0,w,h);
+      return;
+    }
     const styles = getComputedStyle(document.documentElement);
-    const accent = styles.getPropertyValue('--accent-9').trim() || styles.getPropertyValue('--ink').trim();
     const hudBg = styles.getPropertyValue('--paper-raised').trim() || styles.getPropertyValue('--paper').trim();
     const hudInk = styles.getPropertyValue('--ink').trim();
     const hudLine = styles.getPropertyValue('--line-strong').trim();
@@ -372,55 +422,7 @@
     const crop = (zoomOn && camera) ? camera.computeCrop(vw, vh) : { sx: 0, sy: 0, sw: vw, sh: vh, zoom: 1 };
     targetCtx.drawImage(sourceMedia, crop.sx, crop.sy, crop.sw, crop.sh, pad, pad, dw, dh);
 
-    // Silky damped cursor trail, spotlight halo & click ripples
-    if (zoomOn && camSnapshot) {
-      const toStageX = (nx) => pad + ((nx * vw - crop.sx) / crop.sw) * dw;
-      const toStageY = (ny) => pad + ((ny * vh - crop.sy) / crop.sh) * dh;
-
-      if (camSnapshot.trail?.length > 1) {
-        for (let i = 0; i < camSnapshot.trail.length; i += 1) {
-          const pt = camSnapshot.trail[i];
-          const age = Math.max(0, Math.min(1, (now - pt.ts) / 220));
-          targetCtx.save();
-          targetCtx.globalAlpha = (1 - age) * 0.22;
-          targetCtx.fillStyle = accent;
-          targetCtx.beginPath();
-          targetCtx.arc(toStageX(pt.x), toStageY(pt.y), 4 + (1 - age) * 4, 0, Math.PI * 2);
-          targetCtx.fill();
-          targetCtx.restore();
-        }
-      }
-      if (camSnapshot.hasCursor) {
-        const cx = toStageX(camSnapshot.cursorX);
-        const cy = toStageY(camSnapshot.cursorY);
-        targetCtx.save();
-        targetCtx.globalAlpha = 0.28;
-        targetCtx.fillStyle = accent;
-        targetCtx.beginPath();
-        targetCtx.arc(cx, cy, 15, 0, Math.PI * 2);
-        targetCtx.fill();
-        targetCtx.globalAlpha = 0.85;
-        targetCtx.strokeStyle = accent;
-        targetCtx.lineWidth = 1.8;
-        targetCtx.beginPath();
-        targetCtx.arc(cx, cy, 15, 0, Math.PI * 2);
-        targetCtx.stroke();
-        targetCtx.restore();
-      }
-      for (const r of camSnapshot.ripples || []) {
-        const t = (now - r.start) / r.duration;
-        const rx = toStageX(r.nx);
-        const ry = toStageY(r.ny);
-        targetCtx.save();
-        targetCtx.globalAlpha = (1 - t) * 0.85;
-        targetCtx.strokeStyle = accent;
-        targetCtx.lineWidth = Math.max(2, 4 * (1 - t));
-        targetCtx.beginPath();
-        targetCtx.arc(rx, ry, 10 + t * 40, 0, Math.PI * 2);
-        targetCtx.stroke();
-        targetCtx.restore();
-      }
-    }
+    // Desktop capture already contains the system cursor.
     targetCtx.restore();
 
     // Floating Keystroke HUD pill
@@ -470,7 +472,7 @@
     lastFrameAt = now;
     const isWindowSource = activeSourceMeta?.kind === 'window';
     const zoomOn = !isWindowSource && Boolean($('rec-cursor-zoom')?.checked);
-    const camSnapshot = camera && zoomOn ? camera.step(dtSec, now, { autoZoom: zoomOn }) : null;
+    if (camera && zoomOn) camera.step(dtSec, now, { autoZoom: zoomOn });
     // 1. Render un-framed camera/zoom/cursor/HUD onto offscreen stageCanvas (recorded source — avoids double framing!)
     paintCompositeFrame(stageCtx, video, {
       w: stageCanvas.width,
@@ -479,7 +481,6 @@
       beautify: false,
       radius: 0,
       shadowOn: false,
-      camSnapshot,
       zoomOn,
       keyHudOn: Boolean($('rec-key-hud')?.checked),
       now
@@ -504,7 +505,6 @@
       beautify: liveBg !== 'none',
       radius: 16,
       shadowOn: Boolean($('rec-cursor-ripple')?.checked),
-      camSnapshot: null,
       zoomOn: false,
       keyHudOn: false,
       now
@@ -545,7 +545,6 @@
         beautify: bgKey !== 'none',
         radius,
         shadowOn: true,
-        camSnapshot: null,
         zoomOn: false,
         keyHudOn: false,
         now: performance.now()
@@ -560,7 +559,6 @@
         beautify: bgKey !== 'none',
         radius,
         shadowOn: true,
-        camSnapshot: null,
         zoomOn: false,
         keyHudOn: false,
         now: performance.now()
@@ -741,7 +739,6 @@
         beautify: bgKey !== 'none',
         radius,
         shadowOn: true,
-        camSnapshot: null,
         zoomOn: false,
         keyHudOn: false,
         now: performance.now()
@@ -756,11 +753,11 @@
 
   async function renderTrimmedVideoBuffer(startSec, endSec, format, bgKey, radius) {
     const mime = pickMime(format);
-    const outStream = canvas.captureStream(30);
+    const outStream = canvas.captureStream(reviewState.advanced?60:30);
     const outChunks = [];
     let rec = null;
     try {
-      rec = new MediaRecorder(outStream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
+      rec = new MediaRecorder(outStream, { mimeType: mime, videoBitsPerSecond: reviewState.advanced?9_000_000:4_500_000 });
       rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) outChunks.push(e.data); };
       let settleStopped = null;
       const stopped = new Promise((resolve, reject) => {
@@ -797,7 +794,6 @@
             beautify: bgKey !== 'none',
             radius,
             shadowOn: true,
-            camSnapshot: null,
             zoomOn: false,
             keyHudOn: false,
             now: performance.now()
@@ -866,7 +862,6 @@
             beautify: bgKey !== 'none',
             radius,
             shadowOn: true,
-            camSnapshot: null,
             zoomOn: false,
             keyHudOn: false,
             now: performance.now()
@@ -919,9 +914,14 @@
         const rendered = await renderTrimmedVideoBuffer(reviewState.trimStart, reviewState.trimEnd, targetFormat, bgKey, radius);
         payload = { base64: rendered.base64, format: targetFormat, sourceFormat: rendered.sourceFormat };
       }
+      payload.advanced=reviewState.advanced;
+      if (reviewState.speech) {
+        setStatus('正在本地生成讲解字幕，视频与 SRT 会保存在一起…');
+        payload.speech=reviewState.speech.slice(Math.round(reviewState.trimStart*16000),Math.round(reviewState.trimEnd*16000)).buffer;
+      }
       const saved = await window.suira.recorder.save(payload);
       if (saved?.ok) {
-        setStatus(`已保存并加入浮引岛：${saved.name}`);
+        setStatus(saved.subtitle || `已保存并加入浮引岛：${saved.name}`);
         clearReviewState();
         void setRecorderMode('setup');
       } else {
@@ -1012,8 +1012,18 @@
     const requestedFormat = $('rec-format')?.value || 'webm';
     const preset = gifProfiles[requestedFormat];
     activeFormat = preset ? 'gif' : requestedFormat;
-    const light=profile==='light'&&activeFormat!=='gif';
-    captureFps = preset ? preset.fps : light ? 15 : 30;
+    const advanced=!preset && !!$('rec-hq')?.checked;
+    const subtitles=!preset && !!$('rec-srt')?.checked;
+    if (advanced || subtitles || preset?.fps===50) {
+      $('rec-start').disabled=true;
+      const access=await window.suira.recorder.access().catch(()=>null);
+      if (mySession!==sessionId) return;
+      $('rec-start').disabled=false;
+      if (!access?.pro) return setStatus('高帧率和麦克风自动字幕需要 Pro');
+      if (subtitles && !access.voice) return setStatus('请先在设置中下载离线语音包');
+    }
+    const light=!advanced&&profile==='light'&&activeFormat!=='gif';
+    captureFps = preset ? preset.fps : advanced ? 60 : light ? 15 : 30;
     $('rec-start').disabled = true;
     let myStream = null;
     try {
@@ -1068,10 +1078,11 @@
 
       hud.keys = [];
       camera?.reset();
-      camera?.setZoomFactor(Number($('rec-zoom-level')?.value) || 1.6);
+      camera?.setZoomFactor(Number($('rec-zoom-level')?.value) || 1.22);
       nextFrameAt = lastFrameAt = 0;
       stopping = false;
       sessionActive = true;
+      if (subtitles) await startCaptions(mySession);
       await syncHudTelemetry();
 
       if (mySession !== sessionId) {
@@ -1098,7 +1109,7 @@
         gifScratch.width = Math.max(16, Math.round(canvas.width * scale));
         gifScratch.height = Math.max(16, Math.round(canvas.height * scale));
         const frameBytes = gifScratch.width * gifScratch.height;
-        gifMaxFrames = Math.min(MAX_GIF_FRAMES, Math.max(1, Math.floor(MAX_GIF_RAW_BYTES / frameBytes)));
+        gifMaxFrames = Math.min(captureFps===50?480:MAX_GIF_FRAMES, Math.max(1, Math.floor(MAX_GIF_RAW_BYTES / frameBytes)));
         const maxSecs = (gifMaxFrames / captureFps).toFixed(1).replace(/\.0$/, '');
         gifFrames = [];
         recordingLive = true;
@@ -1119,7 +1130,7 @@
       let recordedBytes = 0;
       const SAFE_RECORD_LIMIT = 92 * 1024 * 1024;
       const initialBgKey = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
-      const currentRecorder = new MediaRecorder(canvasStream, { mimeType: activeMime, videoBitsPerSecond: light?1_800_000:4_500_000 });
+      const currentRecorder = new MediaRecorder(canvasStream, { mimeType: activeMime, videoBitsPerSecond: advanced?9_000_000:light?1_800_000:4_500_000 });
       recorder = currentRecorder;
       let videoFinalized = false;
       const finalizeVideo = () => {
@@ -1130,6 +1141,7 @@
         clearStopFallbackTimer();
         if (mySession !== sessionId) return;
         const durationSec = Math.max(0.4, elapsedRecordingMs() / 1000);
+        const speech=endCaptions(!discardingRecording);
         cleanupStreams();
         if (discardingRecording) {
           finishReturnToSetup('\u5df2\u53d6\u6d88\u672c\u6b21\u5f55\u5236\uff0c\u53ef\u91cd\u65b0\u5f00\u59cb');
@@ -1141,7 +1153,7 @@
         const blob = new Blob(recordedChunks, { type: activeMime });
         const objectUrl = URL.createObjectURL(blob);
         enterReviewMode({
-          kind: 'video',
+          kind: 'video',advanced,speech,
           blob,
           objectUrl,
           durationSec,
@@ -1297,7 +1309,7 @@
 
   $('rec-key-hud')?.addEventListener('change', () => { syncHudTelemetry(); });
   $('rec-cursor-zoom')?.addEventListener('change', () => { syncHudTelemetry(); });
-  $('rec-zoom-level')?.addEventListener('change', () => { camera?.setZoomFactor(Number($('rec-zoom-level').value) || 1.6); });
+  $('rec-zoom-level')?.addEventListener('change', () => { camera?.setZoomFactor(Number($('rec-zoom-level').value) || 1.22); });
   $('rec-trim-start')?.addEventListener('input', () => syncTrimUi('start'));
   $('rec-trim-start')?.addEventListener('change', () => syncTrimUi('start'));
   $('rec-trim-end')?.addEventListener('input', () => syncTrimUi('end'));
@@ -1345,6 +1357,7 @@
       const value=event.target.closest('button')?.dataset.profile;
       if(!value||countdown)return;
       const format=$('rec-format');
+      if (value==='light' && $('rec-hq')) $('rec-hq').checked=false;
       if(value==='gif')format.value=gifProfiles[format.value] ? format.value : 'gif';
       else if(format.value.startsWith('gif'))format.value='webm';
       showProfile(value);
@@ -1358,6 +1371,12 @@
       if (preset) setStatus('GIF · 每秒 ' + preset.fps + ' 帧，最高 ' + preset.width + ' × ' + preset.height + '，适合短片段');
     });
   }
+  $('rec-srt')?.addEventListener('change',()=>{
+    if ($('rec-srt').checked) setStatus('仅视频可用。麦克风讲解仅生成 SRT 字幕，最长 10 分钟，不写入视频音轨。');
+  });
+  $('rec-hq')?.addEventListener('change',()=>{
+    if ($('rec-hq').checked) setStatus('视频最高 1080p / 60 帧，画质优先，文件会更大');
+  });
   const delayButton=$('rec-delay');
   let delaySeconds=0,countdown=null;
   function resetCountdown(canceled = true){

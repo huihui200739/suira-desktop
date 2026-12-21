@@ -622,3 +622,9 @@ kbd {
 .smart-card-chip:hover { border-color: var(--accent-9); color: var(--accent-deep); }
 .smart-card-chip.is-primary { background: var(--accent-9); border-color: transparent; color: var(--on-accent); }
 }
+
+#bar-process{border:1px solid var(--slate-6);border-radius:16px;color:var(--slate-12);background:var(--slate-1);padding:18px}
+#bar-process form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#bar-process :is(strong,input,select){grid-column:1/-1}
+#bar-process :is(button,select,input){background:var(--slate-3);border:0;border-radius:8px;color:inherit;font:inherit;padding:9px}
+#bar-process button:last-child{color:var(--blue-11);background:var(--blue-3)}

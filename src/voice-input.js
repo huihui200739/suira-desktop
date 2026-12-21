@@ -80,7 +80,7 @@ function phase(name, message = '') {
   const shell = $('.dictation');
   shell.dataset.phase = name;
   if (name === 'opening' || name === 'transcribing') {
-    $('#voice-progress').textContent = name === 'opening' ? '准备中' : '本地识别中';
+    $('#voice-progress').textContent = name === 'opening' ? '正在连接麦克风' : '本地识别中';
   }
   shell.classList.remove('is-fading-out');
   const showMorphVisual = name === 'recording' || name === 'transcribing' || name === 'opening';
@@ -111,6 +111,7 @@ function smoothClose(delayMs = 0) {
 }
 
 function notice(name, message, timeout) {
+  if (state.phase==='opening') void api.ready().catch(()=>{});
   phase(name, message);
   if (timeout) smoothClose(timeout);
 }
@@ -163,28 +164,24 @@ function appendAudio(input, inputRate) {
 
 async function startRecording() {
   try {
-    const status = await api.status();
-    if (state.closing) return;
+    const {status,context,stream,error}=await window.voiceStart;
+    window.voiceStart=null;
+    if (error) throw error;
     if (!status?.configured) return notice('configure', '下载离线语音包');
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
-      channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true
-    }, video: false });
-    if (state.closing) { stream.getTracks().forEach(track => track.stop()); return; }
-    state.stream = stream;
-    const context = state.context = new AudioContext();
-    await context.resume();
-    if (state.closing) return;
+    state.stream=stream;
+    state.context=context;
+    if (state.closing) return releaseMicrophone();
     state.source = context.createMediaStreamSource(stream);
     state.analyser = context.createAnalyser();
     state.analyser.fftSize = 256;
     state.analyser.smoothingTimeConstant = 0.65;
     state.freqBins = new Uint8Array(state.analyser.frequencyBinCount);
-    state.processor = context.createScriptProcessor(1024, 1, 1);
+    state.processor = context.createScriptProcessor(512, 1, 1);
     state.mute = context.createGain();
     state.mute.gain.value = 0;
     clearAudioBuffers();
     waveEngine?.reset();
-    let voicedMs = 0;
+    const gate=window.speechGate(status.soft);
     let silenceMs = 0;
     let elapsedMs = 0;
     state.processor.onaudioprocess = event => {
@@ -201,17 +198,18 @@ async function startRecording() {
         lastSecond = seconds;
         timerLabel.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
       }
-      if (rms >= .012) { voicedMs += ms; silenceMs = 0; }
-      else silenceMs += ms;
+      const {active,detected}=gate(rms,ms);
+      state.detected=detected;
+      silenceMs=active ? 0 : silenceMs+ms;
       appendAudio(input, context.sampleRate);
-      if (state.sampleCount >= MAX_SAMPLES || (!status.toggle && voicedMs >= 170 && silenceMs >= SILENCE_MS)) stopRecording();
-      else if (voicedMs < 170 && elapsedMs >= WAIT_FOR_SPEECH_MS) {
+      if (state.sampleCount >= MAX_SAMPLES || (!status.toggle && state.detected && silenceMs >= SILENCE_MS)) stopRecording();
+      else if (!state.detected && elapsedMs >= WAIT_FOR_SPEECH_MS) {
         releaseMicrophone(); clearAudioBuffers(); notice('error', '没有听到声音', 3200);
       }
     };
     for (const track of stream.getAudioTracks()) track.addEventListener('ended', () => {
       if (state.stream !== stream) return;
-      if (voicedMs >= 170) stopRecording();
+      if (state.detected) stopRecording();
       else { releaseMicrophone(); clearAudioBuffers(); notice('error', '麦克风已断开', 4000); }
     });
     state.source.connect(state.analyser);
@@ -219,6 +217,7 @@ async function startRecording() {
     state.processor.connect(state.mute);
     state.mute.connect(context.destination);
     phase('recording');
+    void api.ready().catch(()=>{});
     $('#voice-progress').textContent = status.toggle ? '再按一次快捷键结束' : '正在录音';
   } catch (error) {
     releaseMicrophone();
@@ -229,6 +228,10 @@ async function startRecording() {
 async function stopRecording() {
   if (state.phase === 'opening') return close();
   if (state.phase !== 'recording') return;
+  if (!state.detected) {
+    releaseMicrophone(); clearAudioBuffers();
+    return notice('error','没有听清，请靠近麦克风',2200);
+  }
   // In-place morph: waveform bars converge smoothly into the rotating breathing capsule
   phase('transcribing', '正在识别…');
   releaseMicrophone();

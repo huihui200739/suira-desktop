@@ -35,9 +35,9 @@
         <span id="bar-extra-filters" hidden>
         <button type="button" data-filter="smart:去重" aria-pressed="false" title="只显示每组最新的一项，保留原始记录">去重</button>
         <button type="button" data-filter="smart:今天" aria-pressed="false">今天</button>
-        <button type="button" data-filter="smart:代码" aria-pressed="false">代码</button>
-        <button type="button" data-filter="smart:颜色" aria-pressed="false">颜色</button>
-        <button type="button" data-filter="smart:邮箱" aria-pressed="false">邮箱</button>
+        <button type="button" data-filter="smart:代码" aria-pressed="false">代码 (Pro)</button>
+        <button type="button" data-filter="smart:颜色" aria-pressed="false">颜色 (Pro)</button>
+        <button type="button" data-filter="smart:邮箱" aria-pressed="false">邮箱 (Pro)</button>
         <span class="bar-tag-filters" id="bar-tag-filters" hidden></span>
         </span>
       </nav>
@@ -98,6 +98,19 @@
   <div id="bar-tag-popover" class="bar-tag-popover" role="dialog" aria-label="管理分组标签" popover></div>
   <script src="liquid-glass.js"></script>
   <script src="ui-motion.js"></script>
+  <dialog id="bar-process" aria-label="批量导出">
+    <form method="dialog">
+      <strong>批量导出 (Pro)</strong>
+      <select id="bar-process-mode" aria-label="处理方式">
+        <option value="ocr">提取文字并合并为 TXT</option>
+        <option value="jpeg">压缩为 JPG</option>
+        <option value="png">转换为 PNG</option>
+        <option value="watermark">添加文字水印</option>
+      </select>
+      <input id="bar-mark" maxlength="48" placeholder="右下角水印文字" aria-label="水印文字" hidden>
+      <button value="cancel" formnovalidate>取消</button><button value="export">选择目录</button>
+    </form>
+  </dialog>
   <script src="tool-art.js"></script>
   <script src="clipboard-color.js"></script>
   <script src="components/filename-format.js"></script>

@@ -98,8 +98,8 @@
   const title = item => item.category === 'bug' ? '问题反馈' : '功能建议';
   const date = item => new Date(item.created_at.replace(' ','T')+'Z').toLocaleString('zh-CN',{hour12:false});
   let current, status='', page=0, requestNo=0, timer, saving=false;
-  const dirty = () => current && (current.note !== $('note').value || current.status !== $('status').value);
-  const leave = () => !saving && (!dirty() || confirm('放弃还没有保存的处理记录？'));
+  const dirty = () => current && ($('reply').value.trim() || current.note !== $('note').value || current.status !== $('status').value);
+  const leave = () => !saving && (!dirty() || confirm('放弃未发送的回复和未保存的备注？'));
   window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue=true; } });
   function node(tag, text, style) {
     const el=document.createElement(tag);
@@ -107,12 +107,71 @@
     if (style) el.className=style;
     return el;
   }
+  let smtp=false, nonce, threadSeq=0, listTop=0;
+  function compose() {
+    if (!current?.email) return;
+    $('mail-app').href='mailto:'+encodeURIComponent(current.email).replace('%40','@')+
+      '?subject='+encodeURIComponent('随序 · 反馈回复 #'+current.id.slice(0,8))+'&body='+encodeURIComponent($('reply').value);
+    $('send').disabled=!smtp || saving || !$('reply').value.trim();
+  }
+  const states={accepted:'QQ 邮箱已接收',failed:'发送失败',unknown:'结果未知，请核实后再发',pending:'等待确认，请勿重复发送'};
+  async function historyFor(item) {
+    const seq=++threadSeq;
+    try {
+      const data=await api('history',{id:item.id});
+      if (seq!==threadSeq || item!==current) return;
+      $('thread').replaceChildren(...data.items.map(row=>{
+        const section=node('details','');
+        section.append(node('summary',states[row.state]+' · '+date(row)),node('p',row.body));
+        return section;
+      }));
+    } catch { if (seq===threadSeq && item===current) $('thread').textContent='回复记录暂时无法加载'; }
+  }
+  $('reply').oninput=()=>{nonce=crypto.randomUUID();compose();};
+  $('send').onclick=async()=>{
+    if (saving || !smtp || !current?.email || !$('reply').value.trim()) return;
+    if (!confirm('确认用管理员 QQ 邮箱发送给 '+current.email+'？\n\n'+$('reply').value.trim())) return;
+    saving=true;
+    clearTimeout(timer);
+    ++requestNo;
+    for (const el of $('detail').elements) el.disabled=true;
+    $('result').textContent='正在发送…';
+    try {
+      const {state}=await api('reply',{id:current.id,text:$('reply').value.trim(),nonce});
+      $('result').textContent=states[state];
+      if (state==='accepted') $('reply').value='';
+      if (state!=='unknown') nonce=crypto.randomUUID();
+    } catch (e) { $('result').textContent=e.message+' 请先核对回复记录。'; }
+    finally {
+      saving=false;
+      for (const el of $('detail').elements) el.disabled=false;
+      compose();
+      historyFor(current);
+    }
+  };
+  $('back').onclick=()=>{
+    if (!leave()) return;
+    document.body.classList.remove('reading');
+    show(null);
+    window.scrollTo(0,listTop);
+  };
   function show(item, scroll=false) {
     current=item;
     $('empty').hidden=!!item;
     $('detail').hidden=!item;
     for (const b of $('items').children) b.setAttribute('aria-pressed',String(b.dataset.id===item?.id));
-    if (!item) return;
+    if (!item) { document.body.classList.remove('reading'); return; }
+    if (scroll) {
+      listTop=window.scrollY;
+      document.body.classList.add('reading');
+      if (innerWidth<=760) window.scrollTo(0,0);
+    }
+    nonce=crypto.randomUUID();
+    $('thread').replaceChildren();
+    $('reply').value='';
+    $('reply-box').hidden=!item.email;
+    $('result').textContent=smtp?'':'尚未配置 QQ 邮箱授权码，可用邮件应用发送。';
+    if (item.email) { compose(); historyFor(item); }
     $('type').textContent=title(item);
     $('type').className=item.category;
     $('date').textContent=date(item);
@@ -129,7 +188,6 @@
     $('note').value=item.note;
     $('status').value=item.status;
     $('saved').textContent='';
-    if (scroll && innerWidth<=760) $('detail').scrollIntoView({block:'start'});
   }
   async function load(preferred, saved=false) {
     clearTimeout(timer);
@@ -152,7 +210,7 @@
         const line=node('div','','line');
         line.append(node('span',title(item),item.category),node('small',labels[item.status]));
         button.append(line,node('strong',item.message),node('time',date(item)));
-        button.onclick=()=>{ if (current?.id!==item.id && leave()) show(item,true); };
+        button.onclick=()=>{ if ((current?.id!==item.id || !document.body.classList.contains("reading")) && leave()) show(item,true); };
         $('items').append(button);
       }
       if (!data.items.length) $('items').append(node('p',q || status || $('category').value ? '没有匹配的反馈' : '暂时没有新反馈'));
@@ -161,7 +219,9 @@
       $('total').textContent='共 '+data.total+' 条 · 第 '+(page+1)+' 页';
       $('prev').disabled=!page;
       $('next').disabled=(page+1)*20>=data.total;
-      show(data.items.find(item=>item.id===preferred) || data.items[0]);
+      smtp=!!data.smtp;
+      const selected=data.items.find(item=>item.id===preferred);
+      show(selected || data.items[0],!!selected && !document.body.classList.contains('reading') && !!preferred);
     } catch(err) { if (seq===requestNo) error(err.message); }
   }
   function reset() { current=null; $('detail').hidden=true; page=0; load(); }
@@ -189,10 +249,14 @@
     try {
       const result=await api(action,{id,status:$('status').value,note:$('note').value,revision:current.revision});
       if (action==='save') Object.assign(current,{revision:result.revision,note:$('note').value,status:$('status').value});
-      await load(id,action==='save');
+      const draft=$('reply').value;
+      if (draft && action==='save') {
+        const button=Array.from($('items').children).find(b=>b.dataset.id===id);
+        if (button) button.querySelector('small').textContent=labels[current.status];
+      } else await load(id,action==='save');
       if (current?.id===id) $('saved').textContent=action==='save'?'已保存':'已重新请求发送';
     } catch(e) { $('saved').className='error'; $('saved').textContent=e.message; }
-    finally { saving=false; for (const el of $('detail').elements) el.disabled=false; }
+    finally { saving=false; for (const el of $('detail').elements) el.disabled=false; compose(); }
   }
   $('detail').onsubmit=e=>{e.preventDefault();change('save');};
   $('retry').onclick=()=>change('retry');

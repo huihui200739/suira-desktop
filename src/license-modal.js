@@ -132,8 +132,8 @@
     }
     if (settingBoundary) {
       settingBoundary.textContent = isPro
-        ? '长截图可自动滚动，语音和 AI 写作不限次数。'
-        : starter ? '首次离线可试用 24 小时。已用次数会计入首次同步的额度。' : '手动长截图、识字、翻译不限。Pro 解锁自动滚动。';
+        ? '已解锁自动滚动、智能分类、批量处理、步骤 PDF、高帧录制和讲解字幕。语音、写作和工作现场不限。'
+        : starter ? '首次离线可试用 24 小时。已用次数会计入首次同步的额度。' : '手动长截图、单张识字和翻译不限。免费版显示最近 100 条剪贴板历史，可保存 3 个工作现场。';
     }
     const allowance = document.getElementById('local-ai-allowance');
     const { voice, writing } = state.trials || {};

@@ -519,6 +519,28 @@ async function run() {
     assert.equal((await call('login',{key})).status,401);
     assert.equal((await call('list',{},session,'https://evil.example')).status,403);
     assert.ok((await visit(session)).includes('id="detail"'));
+    const {submitMail,mailbox}=await import('./smtp.mjs');
+    assert.equal(mailbox('a@example.com\r\nBcc: x@y.com'),false);
+    const commands=[];
+    const open=async()=>({
+      close:async()=>{},
+      readable:new ReadableStream({start(c){
+        c.enqueue(new TextEncoder().encode('220 OK\r\n250-mx\r\n250 AUTH LOGIN\r\n334 user\r\n334 pass\r\n235 OK\r\n250 OK\r\n250 OK\r\n354 enter data\r\n250 accepted\r\n'));c.close();
+      }}),
+      writable:new WritableStream({write(b){commands.push(new TextDecoder().decode(b));}})
+    });
+    assert.equal(await submitMail({from:'test@qq.com',to:sample.email,auth:'fixture',id:sample.id,text:'收到'},open),'accepted');
+    assert.ok(commands.at(-1).includes(Buffer.from('收到').toString('base64')));
+    const reply={id:sample.id,text:'收到',nonce:crypto.randomUUID()};
+    assert.equal((await call('reply',reply)).status,401);
+    assert.equal((await call('reply',reply,session)).status,503);
+    feedbackEnv.QQ_SMTP_AUTH='fixture';
+    feedbackEnv.INBOX_OWNER='invalid';
+    assert.equal((await call('reply',{...reply,id:nextId},session)).status,422);
+    assert.equal((await (await call('reply',reply,session)).json()).state,'failed');
+    assert.equal((await call('reply',reply,session)).status,429);
+    assert.equal((await (await call('history',reply,session)).json()).items[0].body,'收到');
+    delete feedbackEnv.QQ_SMTP_AUTH;
     const patch={id:sample.id,note:'checked',status:'active',revision:0};
     assert.equal((await call('save',patch,session)).status,200);
     assert.equal((await call('save',patch,session)).status,409);

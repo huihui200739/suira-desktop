@@ -103,6 +103,7 @@ contextBridge.exposeInMainWorld('suira', {
     focusMode: () => ipcRenderer.invoke('window:focus-mode')
   },
   recorder: {
+    access: () => ipcRenderer.invoke('recorder:access'),
     open: () => ipcRenderer.invoke('recorder:open'),
     sources: (screensOnly = false) => ipcRenderer.invoke('recorder:sources', screensOnly),
     directory: (pick = false) => ipcRenderer.invoke('recorder:directory', pick),
@@ -121,6 +122,7 @@ contextBridge.exposeInMainWorld('suira', {
     deleteStep: (payload) => ipcRenderer.invoke('stepshot:delete-step', payload),
     moveStep: (payload) => ipcRenderer.invoke('stepshot:move-step', payload),
     clear: () => ipcRenderer.invoke('stepshot:clear'),
+    exportPdf: () => ipcRenderer.invoke('stepshot:pdf'),
     exportMarkdown: (payload) => ipcRenderer.invoke('stepshot:export-markdown', payload),
     openInMarkdown: (payload) => ipcRenderer.invoke('stepshot:open-in-markdown', payload),
     copyLongImage: (payload) => ipcRenderer.invoke('stepshot:copy-long-image', payload),
@@ -250,6 +252,7 @@ contextBridge.exposeInMainWorld('suira', {
   },
   // 剪贴板历史条（屏幕底部浮层）
   clipboardBar: {
+    batch: payload => ipcRenderer.invoke('clipboard-bar:batch',payload),
     sourceIcons: names => ipcRenderer.invoke('clipboardbar:source-icons', names),
     show: () => ipcRenderer.invoke('clipboard-bar:show'),
     hide: () => ipcRenderer.invoke('clipboard-bar:hide'),

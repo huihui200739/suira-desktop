@@ -55,11 +55,13 @@ async function verify() {
           document.cookie='mockSession=1; Path=/';
           return Response.json({ok:true});
         }
+        if (url === '/api/inbox/history') return Response.json({items:[]});
+        if (url === '/api/inbox/reply') {window.reply=JSON.parse(options.body);return Response.json({state:'accepted'});}
         if (url === '/api/inbox/list') {
           const record = {id:'00000000-0000-4000-8000-000000000000',created_at:'2026-12-21 01:05:12',category:'idea',status:'new',
             version:'0.2.97',message:'希望长截图支持保存为 PDF，这样整理课堂资料时就可以直接打印了。',email:'demo@example.com',
             sent_at:'2026-12-21 01:05:13',note:'',revision:0,...window.patch};
-          return Response.json({items:[record,{...record,id:'test2',category:'bug',message:'切换到深色模式后工具栏的颜色没有变化。',status:'active'}],total:2,counts:{new:1,active:1}});
+          return Response.json({smtp:true,items:[record,{...record,id:'test2',category:'bug',message:'切换到深色模式后工具栏的颜色没有变化。',status:'active'}],total:2,counts:{new:1,active:1}});
         }
         if (url === '/api/inbox/save') { window.patch=JSON.parse(options.body); return Response.json({revision:1}); }
         if (url === '/api/feedback') {
@@ -287,7 +289,12 @@ async function verify() {
     await evaluate('findId("note").value="本地测试";findId("status").value="done";findId("save").click();true');
     await until('window.patch?.status==="done" && findId("saved").textContent==="已保存"');
     await resize(390,844);
+    await evaluate('findId("back").click();true');
     await shot('inbox-phone');
+    await evaluate('findId("items").firstChild.click();findId("reply").value="收到，感谢建议！";findId("reply").dispatchEvent(new Event("input"));true');
+    await shot('inbox-reply');
+    await evaluate('window.confirm=()=>true;findId("send").click();true');
+    await until('window.reply?.text==="收到，感谢建议！" && !findId("reply").value');
     await resize(320,710);
     console.log('PASS private inbox desktop and mobile');
     console.log('PASS feedback retry and receipt');

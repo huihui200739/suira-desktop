@@ -74,7 +74,7 @@ async function main() {
   assert.equal(opened.ok, true);
   const win = windows[0];
   assert.equal(win.options.width, 620, 'setup opens compact instead of the previous large preview window');
-  assert.equal(win.options.height, 326);
+  assert.equal(win.options.height, 382, 'show both microphone and high frame rate options without clipping');
   assert.equal(win.options.skipTaskbar, true);
   assert.equal(excludeCalls.length, 0, 'setup can be captured');
 
@@ -391,6 +391,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
         modeCalls.push(mode);
         return { ok: true, mode };
       },
+      async access(){return {pro:true,voice:true};},
       async save(data) { savedGif = data.gif; return { ok:true, name:"demo.gif" }; },
       async startHud() { return { ok: true }; },
       async stopHud() { return { ok: true }; },
@@ -570,6 +571,14 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     assert.equal(savedGif.delayCs,4);
     assert.equal(savedGif.indexed,true);
     assert.equal(savedGif.width,640);
+    formatSel.value='gif-fast';
+    startBtn.click();
+    await new Promise(resolve => setTimeout(resolve,25));
+    for(let i=0;i<60;i++) advance(1000/60);
+    stopBtn.click();
+    await exportGif();
+    assert.equal(savedGif.delayCs,2);
+    assert.equal(savedGif.framesBase64.length,50);
     formatSel.value='gif-detail';
     startBtn.click();
     await new Promise(resolve => setTimeout(resolve,25));
