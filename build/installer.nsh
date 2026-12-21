@@ -2,6 +2,7 @@
 ; Prompt for a normal tray exit so document close/save handlers can finish.
 !include "${BUILD_RESOURCES_DIR}\installer-context.nsh"
 !include "${BUILD_RESOURCES_DIR}\runtime-removal.nsh"
+!include "${BUILD_RESOURCES_DIR}\update-launch.nsh"
 
 !macro customInit
   !insertmacro suiraCheckInstallerContext
@@ -40,6 +41,7 @@
 !macroend
 
 !macro customInstall
+  !insertmacro suiraPrepareLaunch
   WriteRegStr HKCU "Software\Classes\suira" "" "URL:Suira"
   WriteRegStr HKCU "Software\Classes\suira" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\suira\shell\open\command" "" '$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" $\"%1$\"'

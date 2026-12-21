@@ -5,13 +5,17 @@ const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir()
 const cache=path.join(process.env.LOCALAPPDATA,'electron-builder/Cache/nsis-3.0.4.1');
 const compiler=process.env.SUIRA_MAKENSIS||fs.readdirSync(cache).map(n=>path.join(cache,n,'Bin/makensis.exe')).find(fs.existsSync);
 assert.ok(compiler,'Build an installer first to prepare NSIS');
-function run(exe,args=[]){const result=spawnSync(exe,args,{windowsHide:true,encoding:'utf8',timeout:30000});if(result.error)throw result.error;return result;}
+function run(exe,args=[],env=process.env){const result=spawnSync(exe,args,{env,windowsHide:true,encoding:'utf8',timeout:30000});if(result.error)throw result.error;return result;}
 function compile(name,source){const input=path.join(tmp,name+'.nsi');fs.writeFileSync(input,'\ufeff'+source);const result=run(compiler,['/V2',input]);assert.equal(result.status,0,result.stdout+result.stderr);return path.join(tmp,name+'.exe');}
 const nsis=fs.readFileSync(path.join(root,'node_modules/app-builder-lib/templates/nsis/uninstaller.nsh'),'utf8');
 const functions=nsis.slice(nsis.indexOf('Function un.atomicRMDir'),nsis.indexOf('!ifndef UNINSTALL_SECTION_NAME'));
 const report={version:require('../package.json').version,checks:[]};
-const workspaceProbe=path.join(root,'.workbuddy','installer-context-fixture.exe');
+fs.mkdirSync(path.join(root,'.workbuddy'),{recursive:true});
+const workspaceScratch=fs.mkdtempSync(path.join(root,'.workbuddy','installer-context-'));
+const workspaceProbe=path.join(workspaceScratch,'installer-context-fixture.exe');
 try{
+  require('./update-launch-check')({root,tmp,run,compile});
+  report.checks.push('direct-updated-relaunch','retained-link-repair','deleted-and-unrelated-links-preserved');
   const context=compile('context',`Unicode true
 !include LogicLib.nsh
 !include "${path.join(root,'build/installer-context.nsh')}"
@@ -31,8 +35,10 @@ SectionEnd
   // This execution host may apply a different integrity policy to workspace
   // executables. Probe it without touching the installed app or registry.
   fs.copyFileSync(context,workspaceProbe);
-  report.workspaceContextExit=run(workspaceProbe).status;
-  assert.ok([0,740].includes(report.workspaceContextExit));
+  // NSIS extracts its System plugin before the context guard can run.
+  // Give just this process a writable scratch folder at the same integrity.
+  report.workspaceContextExit=run(workspaceProbe,[],{...process.env,TEMP:workspaceScratch,TMP:workspaceScratch}).status;
+  assert.ok([0,740].includes(report.workspaceContextExit),'Unexpected workspace context exit: '+report.workspaceContextExit);
   report.checks.push(report.workspaceContextExit===740?'restricted-workspace-context-rejected-before-mutation':'workspace-context-accepted');
   for(const lockTarget of ['', 'resources\\z-locked', 'Fixture.exe']){
     const locked=Boolean(lockTarget);
@@ -96,7 +102,8 @@ SectionEnd
   fs.writeFileSync(path.join(root,'docs/installer-safety-verification.json'),JSON.stringify(report,null,2)+'\n');
   console.log('PASS NSIS context check, owned-file removal, user-data preservation and busy-file rollback',JSON.stringify(report));
 }finally{
-  fs.rmSync(workspaceProbe,{force:true});
+  assert.equal(path.dirname(path.resolve(workspaceScratch)),path.resolve(root,'.workbuddy'));
+  fs.rmSync(workspaceScratch,{recursive:true,force:true,maxRetries:3,retryDelay:200});
   assert.equal(path.dirname(path.resolve(tmp)),path.resolve(os.tmpdir()));
   fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3,retryDelay:200});
 }
