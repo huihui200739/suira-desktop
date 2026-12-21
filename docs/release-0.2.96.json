@@ -22,7 +22,11 @@
   ],
   "fontSha256": "0ddef90648998900175cfdca9a6f087a2544c182f130b0ad4f7e94a03a115e79",
   "signature": "unsigned",
-  "published": false,
+  "published": true,
   "payloadSha256": "0C6EDA847F6FD45D7F612FE1BF369467C2761A273E7BD66F183068D411B69FFC",
-  "executableSha256": "7C222945DBE40DF99A115FBAE3841EE2A92AE0F92135EEA6B49B9CD703C5ABD4"
+  "executableSha256": "7C222945DBE40DF99A115FBAE3841EE2A92AE0F92135EEA6B49B9CD703C5ABD4",
+  "publishedAt": "2026-12-21T03:23:58Z",
+  "releaseUrl": "https://github.com/huihui200739/suira-updates/releases/tag/v0.2.96",
+  "sourceCommit": "b7d162a06ebb050bf3dad3848f948b79191abde3",
+  "buildEnvironment": "local-windows-x64"
 }
