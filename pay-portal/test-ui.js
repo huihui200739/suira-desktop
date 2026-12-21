@@ -171,9 +171,9 @@ async function verify() {
     await evaluate('findId("shot-dialog-close").click();true');
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
-    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.97" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--outline").href'));
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.98" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--outline").href'));
     await wait(350);
-    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.97"'));
+    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.98"'));
     await shot('releases');
     for (const width of [1101,1001,801,320,390,1440]) {
       await resize(width,820);
@@ -207,7 +207,21 @@ async function verify() {
     await evaluate('document.querySelector(".sub-action[href=\\"#allowances\\"]").click();true');
     await until('findId("allowances").open');
     await scroll('allowances');
+    const features = await evaluate("Array.from(findId('allowances').querySelectorAll('tbody tr'),r=>Array.from(r.cells,c=>c.innerText))");
+    assert.deepEqual(features.slice(0,6), [
+      ['步骤捕手','基础教程','高级模板、PDF 导出'],
+      ['剪贴板','最近 100 条','更多历史、智能分类'],
+      ['OCR 识字','单张识别','批量识别与导出'],
+      ['录屏','1080p 30 帧\nGIF 25 帧','1080p 60 帧\nGIF 50 帧\n本地 SRT 字幕'],
+      ['图片处理','单张编辑','批量压缩、转换、加水印'],
+      ['工作现场','保存 3 个','不限数量']
+    ]);
+    assert.ok(await evaluate("document.querySelector('#allowances table').getBoundingClientRect().right <= innerWidth"));
     await shot('allowances');
+    await resize(320,800);
+    await scroll('allowances');
+    assert.ok(await evaluate("document.querySelector('#allowances table').getBoundingClientRect().right <= innerWidth"),'narrow benefits table');
+    await shot('benefits-phone');
     await resize(390,844);
     await evaluate('findId("plan-pro").click();true');
     assert.ok(await evaluate('!findId("plan-plus").hidden && findId("plan-basic").hidden && !window.consult'));

@@ -24,7 +24,7 @@
   <meta name="twitter:title" content="随序 SUIRA · 框选客户消息，开口写回复">
   <meta name="twitter:description" content="本地截图翻译、语音输入与 AI 写作，适用于 Windows 11 x64。">
   <meta name="twitter:image" content="https://suira.me/share-96.png">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"随序 SUIRA","url":"https://suira.me/","image":"https://suira.me/share-96.png","operatingSystem":"Windows 11 x64","applicationCategory":"UtilitiesApplication","softwareVersion":"0.2.97","downloadUrl":"https://suira.me/download/Suira-0.2.97-x64.exe","offers":[{"@type":"Offer","name":"随序免费版","price":"0","priceCurrency":"CNY"},{"@type":"Offer","name":"随序 Pro","price":"9.90","priceCurrency":"CNY","url":"https://suira.me/#pricing"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"随序 SUIRA","url":"https://suira.me/","image":"https://suira.me/share-96.png","operatingSystem":"Windows 11 x64","applicationCategory":"UtilitiesApplication","softwareVersion":"0.2.98","downloadUrl":"https://suira.me/download/Suira-0.2.98-x64.exe","offers":[{"@type":"Offer","name":"随序免费版","price":"0","priceCurrency":"CNY"},{"@type":"Offer","name":"随序 Pro","price":"9.90","priceCurrency":"CNY","url":"https://suira.me/#pricing"}]}</script>
   <link rel="stylesheet" href="/site.css">
   <script src="/navigation.js" defer></script>
   <script src="/qrcode.min.js" defer></script>
@@ -45,7 +45,7 @@
       <a class="order" href="#recover">查询订单</a>
       <div class="quick-actions" inert>
         <a class="button button--blue" href="#checkout">购买</a>
-        <a class="button button--outline" href="/download/Suira-0.2.97-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
+        <a class="button button--outline" href="/download/Suira-0.2.98-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
       </div>
       <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="打开导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
     </div>
@@ -57,10 +57,10 @@
         <strong>随手一截，随事归档。</strong>
         <p>框选屏幕，提取文字，随手翻译。<br>把截图、链接和笔记收进同一个任务，随时接着做。</p>
         <div class="actions">
-          <a class="button button--blue" href="/download/Suira-0.2.97-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>免费下载</a>
+          <a class="button button--blue" href="/download/Suira-0.2.98-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>免费下载</a>
           <a class="button more" href="#play">试试截图 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
         </div>
-        <small>Windows 11 x64 · <a href="/releases.html">v0.2.97 更新日志</a> · <a href="#pricing">Pro <span data-price>¥9.90</span> 买断</a></small>
+        <small>Windows 11 x64 · <a href="/releases.html">v0.2.98 更新日志</a> · <a href="#pricing">Pro <span data-price>¥9.90</span> 买断</a></small>
       </div>
       <a class="archive" href="#play" aria-label="打开周末取景，试试截图归档" aria-describedby="folder-label">
         <span class="folder" aria-hidden="true">
@@ -155,7 +155,7 @@
     <section id="pricing" class="wrap block">
       <div class="chapter">03 / 免费与 Pro</div>
       <h2>一次买断，安心常用。</h2>
-      <p class="summary">随序可以一直免费用。需要自动滚动长截图，或经常用语音和 AI 写作，可以升级 Pro。</p>
+      <p class="summary">日常截图、识字和编辑一直免费。需要批量处理图片、制作教程或录制高清演示时，选择 Pro。</p>
       <div class="pass" id="checkout" data-product-id="DIRECT_afb4dc262986303788566930c717598c">
         <div class="pass-art" aria-hidden="true"></div>
         <div class="plan-switch" role="group" aria-label="查看版本权益">
@@ -170,41 +170,52 @@
           <a class="sub-action" href="#recover">已购买？查询订单与密钥 ↗</a>
           <ul>
             <li>长截图自动滚动，连续拼接</li>
-            <li>语音输入、语音指令不限次数</li>
-            <li>总结、改写、解释、写回复不限次数</li>
-            <li>永久激活后免联网刷新额度</li>
-            <li>包含免费版的全部工具</li>
-            <li>支持解绑，换电脑可重新激活</li>
+            <li>语音输入、指令和 AI 写作不限次数</li>
+            <li>步骤捕手高级模板与 PDF 导出</li>
+            <li>更长的剪贴板历史与智能分类</li>
+            <li>批量识字，一次导出多张图片的文字</li>
+            <li>批量压缩、转换格式和添加水印</li>
+            <li>60 帧视频、50 帧 GIF 与本地字幕</li>
+            <li>工作现场不限数量</li>
           </ul>
         </div>
         <div class="plan" id="plan-basic" aria-labelledby="plan-free" hidden>
           <div class="amount"><span>¥0</span></div>
           <p>无需注册，日常工具长期免费</p>
-          <a class="button button--blue plan-action" href="/download/Suira-0.2.97-x64.exe">免费下载 Windows 版</a>
-          <a class="sub-action" href="#allowances">查看每日免费额度 ↓</a>
+          <a class="button button--blue plan-action" href="/download/Suira-0.2.98-x64.exe">免费下载 Windows 版</a>
+          <a class="sub-action" href="#allowances">对比全部权益 ↓</a>
           <ul>
             <li>手动滚动长截图，不限次数</li>
-            <li>语音输入和指令每天共 10 次</li>
-            <li>四项 AI 写作每天另有 10 次</li>
-            <li>截图识字和直接翻译不限次数</li>
-            <li>截图、标注、钉图与录屏</li>
-            <li>剪贴板、任务和 Markdown 笔记</li>
+            <li>语音和 AI 写作每天各 10 次</li>
+            <li>步骤捕手制作基础教程</li>
+            <li>查看最近 100 条剪贴板历史</li>
+            <li>单张图片识字、直接翻译不限次数</li>
+            <li>单张图片编辑、标注与钉图</li>
+            <li>30 帧视频与 25 帧 GIF</li>
+            <li>保存 3 个工作现场</li>
           </ul>
         </div>
-        <p class="policy">从 v0.2.97 起，自动滚动仅限 Pro。手动滚动拼接仍然免费。<br>没有订阅，不会自动续费。</p>
+        <p class="policy">以上为 v0.2.98 权益，已有 Pro 用户无需再次购买。<br>支持换机解绑，不会自动续费。</p>
       </div>
       <details id="allowances">
-        <summary>免费额度与离线规则</summary>
+        <summary>免费版与 Pro 权益对比 · 离线规则</summary>
         <table>
-            <caption>每天各有 10 次免费额度</caption>
+            <caption>随序 v0.2.98</caption>
             <thead><tr><th scope="col">功能</th><th scope="col">免费版</th><th scope="col">Pro</th></tr></thead>
             <tbody>
+              <tr><th scope="row">步骤捕手</th><td>基础教程</td><td>高级模板、PDF 导出</td></tr>
+              <tr><th scope="row">剪贴板</th><td>最近 100 条</td><td>更多历史、智能分类</td></tr>
+              <tr><th scope="row">OCR 识字</th><td>单张识别</td><td>批量识别与导出</td></tr>
+              <tr><th scope="row">录屏</th><td>1080p 30 帧<br>GIF 25 帧</td><td>1080p 60 帧<br>GIF 50 帧<br>本地 SRT 字幕</td></tr>
+              <tr><th scope="row">图片处理</th><td>单张编辑</td><td><span class="keep">批量压缩、</span><wbr><span class="keep">转换、加水印</span></td></tr>
+              <tr><th scope="row">工作现场</th><td>保存 3 个</td><td>不限数量</td></tr>
+              <tr><th scope="row">长截图</th><td>手动滚动</td><td>自动滚动</td></tr>
               <tr data-quota="voice"><th scope="row">语音输入</th><td>10 次</td><td>不限</td></tr>
               <tr data-quota="writing"><th scope="row">AI 写作</th><td>10 次</td><td>不限</td></tr>
             </tbody>
           </table>
-          <p>总结、改写、解释、写回复共用 AI 写作额度。语音指令只计一次语音输入。直接翻译不限次数。北京时间每天零点自动联网刷新，未用次数不累积。首次连接失败可离线试用 24 小时，恢复联网后合并已用次数。离线时可用完已领额度，重连后自动更新。</p>
-          <p>步骤教程、局域网快传、工作现场、键位包、快捷短语和窗口排布均不限次数。语音和写作只在本机处理。</p>
+          <p>语音和 AI 写作每天各有 10 次免费额度。总结、改写、解释、写回复共用 AI 写作额度。语音指令只计一次语音输入。直接翻译不限次数。北京时间每天零点自动联网刷新，未用次数不累积。首次连接失败可离线试用 24 小时，恢复联网后合并已用次数。离线时可用完已领额度，重连后自动更新。</p>
+          <p>升级不会删除已有剪贴板记录或工作现场。录屏字幕需手动开启麦克风，讲解在本机转为独立的 SRT 文件。</p>
       </details>
     </section>
     <section id="faq" class="wrap block">
@@ -213,7 +224,8 @@
       <div class="questions">
         <details><summary>我的电脑能用吗？</summary><p>目前提供 Windows 11 x64 安装包，建议至少 8 GB 内存。模型运行速度和占用取决于电脑配置。暂未提供 macOS 版。</p></details>
         <details><summary>有了系统截图，为什么还要用随序？</summary><p>偶尔截图可以直接用系统工具。需要反复翻译图片、把参考资料钉在屏幕上、边看边听写时，随序能把这些动作放在同一个面板里。</p></details>
-        <details><summary>长截图还能免费用吗？</summary><p>可以。选好区域，自己滚动鼠标就会连续拼接，回车完成并复制。从 0.2.97 开始，让随序代你滚动页面需要 Pro。已安装的旧版本保持原规则。</p></details>
+        <details><summary>升级到 0.2.98 后，以前的记录还在吗？</summary><p>升级不会删除原有记录。免费版剪贴板显示最近 100 条，工作现场达到 3 个后无法新增。已激活的 Pro 自动享有新增权益。</p></details>
+        <details><summary>长截图还能免费用吗？</summary><p>可以。选好区域，自己滚动鼠标就会连续拼接，回车完成并复制。从 0.2.96 开始，让随序代你滚动页面需要 Pro。已安装的旧版本保持原规则。</p></details>
         <details><summary>怎么开始语音输入？</summary><p>打开「设置 → AI 与语音」确认听写键。在输入框放好光标，轻点一次开始说话，再点一次结束。可以改成左 Ctrl、右 Ctrl 或组合键。</p></details>
         <details><summary>截图、录音和文字会上传吗？</summary><p>本地识字、听写、翻译和写作都在电脑上运行。购买、激活、刷新免费额度和下载更新需要联网。<a href="/privacy.html">查看隐私说明</a></p></details>
         <details><summary>需要自己下载模型或填写 API 密钥吗？</summary><p>基础识字和语音输入可直接用。翻译和写作模型需要在设置里下载或导入，安装后在本机运行，无需另付 API 费用。</p></details>
@@ -224,12 +236,12 @@
         <details><summary>付款后怎么激活？换电脑怎么办？</summary><p>付款后在收银台打开随序激活，或复制密钥到随序设置里激活。一份许可最多同时用于两台电脑。换电脑前先在原设备解绑。</p></details>
         <details><summary>关掉付款页后怎么找回密钥？</summary><p>请在原浏览器<a href="#recover">查询订单</a>，也可输入保存的订单识别码或许可证密钥。支付宝交易号不能直接用于自助查询。付款后请立即下载并备份许可证。</p></details>
         <details><summary>可以退款或开发票吗？</summary><p>当前页面不提供自助退款和开票入口。如有相关需求，请在付款前确认，建议先用免费版验证常用功能。</p></details>
-        <details><summary>为什么 Windows 显示未知发布者？</summary><p>当前安装包尚未进行 Windows 代码签名。请从官网下载，参照<a href="/releases.html#v0.2.97">更新日志</a>核对 SHA-256。文件不一致时请勿运行。</p></details>
+        <details><summary>为什么 Windows 显示未知发布者？</summary><p>当前安装包尚未进行 Windows 代码签名。请从官网下载，参照<a href="/releases.html#v0.2.98">更新日志</a>核对 SHA-256。文件不一致时请勿运行。</p></details>
       </div>
     </section>
     <section class="wrap final-cta">
       <h2>从下一张截图开始。</h2>
-      <a class="button button--blue" href="/download/Suira-0.2.97-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>免费下载 Windows 版</a>
+      <a class="button button--blue" href="/download/Suira-0.2.98-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>免费下载 Windows 版</a>
     </section>
   </main>
   <dialog id="pay-sheet" aria-labelledby="purchase-title">

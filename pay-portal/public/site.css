@@ -156,7 +156,10 @@ dialog img { max-width:95vw; max-height:82vh; display:block }
 #allowances table { border-collapse:collapse; width:100%; font-size:clamp(13px,1.5vw,16px) }
 #allowances caption { text-align:left; font-size:20px; font-weight:650; margin-bottom:12px }
 #allowances th,#allowances td { text-align:center; padding:12px 4px; border-bottom:1px solid var(--edge) }
-#allowances th:first-child { text-align:left; width:54% }
+#allowances th:first-child { text-align:left; width:26% }
+#allowances th:nth-child(2) { width:31% }
+#allowances td { text-wrap:balance; line-height:1.6 }
+#allowances .keep { white-space:nowrap }
 #allowances tbody th { font-weight:400 }
 #allowances tr>:last-child { color:var(--blue); font-weight:600 }
 #allowances p { margin-top:12px }
@@ -415,7 +418,8 @@ h2 { font-size:clamp(30px,3vw,44px); font-weight:670; letter-spacing:-.035em; ma
   .plan ul { max-width:330px; font-size:14px; gap:13px; padding-top:20px; margin-top:24px }
   .plan li { padding-left:23px }
   .policy { font-size:12px; text-wrap:balance }
-  #allowances { padding:16px }
+  #allowances { padding:16px 12px }
+  #allowances th,#allowances td { padding:11px 2px }
   .final-cta { gap:18px; align-items:flex-start; flex-direction:column; padding-bottom:46px }
   #pay-sheet { border-radius:0 }
   #pay-sheet .price small { margin:0 0 10px }
