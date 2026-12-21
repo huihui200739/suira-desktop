@@ -450,10 +450,17 @@ async function run() {
     const { DatabaseSync } = require('node:sqlite');
     const feedbackDb = new DatabaseSync(':memory:');
     feedbackDb.exec(require('node:fs').readFileSync(require.resolve('./feedback.sql'),'utf8'));
+    feedbackDb.exec(require('node:fs').readFileSync(require.resolve('./inbox.sql'),'utf8'));
+    const wrap = statement => {
+      const bound = (...args) => ({
+        run:()=>statement.run(...args), first:()=>statement.get(...args), all:()=>({results:statement.all(...args)})
+      });
+      return {...bound(),bind:bound};
+    };
     let allowed = true;
     const feedbackEnv = {
       FEEDBACK_LIMIT: { limit: async () => ({success:allowed}) },
-      FEEDBACK_DB: { prepare: sql => ({ bind: (...params) => ({ first: () => feedbackDb.prepare(sql).get(...params) }) }) }
+      FEEDBACK_DB: { prepare: sql => wrap(feedbackDb.prepare(sql)) }
     };
     const sample = { id:crypto.randomUUID(), category:'idea', message:"I’d like a 'save' option", email:'test@example.com', version:'0.2.97' };
     const sendFeedback = (patch={}, origin='https://suira.me', method='POST') => worker.fetch(new Request('https://suira.me/api/feedback', {
@@ -476,6 +483,51 @@ async function run() {
     assert.equal(feedbackDb.prepare('SELECT count(*) AS total FROM feedback').get().total,1);
     assert.equal(feedbackDb.prepare('SELECT message FROM feedback').get().message,sample.message);
     assert.equal((await sendFeedback({id:crypto.randomUUID(),category:'bug',email:'',version:''})).status,201);
+    const {notify,retryInbox} = await import('./inbox.mjs');
+    const messages = [];
+    const owner = 'admin@example.org';
+    feedbackEnv.FEEDBACK_TO=owner;
+    feedbackEnv.INBOX_LIMIT=feedbackEnv.FEEDBACK_LIMIT;
+    feedbackEnv.FEEDBACK_MAIL={send:async mail=>{ messages.push(mail);return {messageId:'test'}; }};
+    await Promise.all([notify(feedbackEnv,sample.id),notify(feedbackEnv,sample.id)]);
+    assert.equal(messages.length,1);
+    assert.equal(messages[0].to,owner);
+    assert.ok(messages[0].text.includes(sample.message));
+    const nextId=feedbackDb.prepare('SELECT id FROM feedback WHERE id<>?').get(sample.id).id;
+    feedbackEnv.FEEDBACK_MAIL.send=async()=>{throw Error('test failure');};
+    await retryInbox(feedbackEnv);
+    assert.equal(feedbackDb.prepare('SELECT attempts FROM feedback_work WHERE id=?').get(nextId).attempts,1);
+    feedbackDb.prepare('UPDATE feedback_work SET next_attempt=0 WHERE id=?').run(nextId);
+    feedbackEnv.FEEDBACK_MAIL.send=async mail=>{messages.push(mail);return {messageId:'second'};};
+    await retryInbox(feedbackEnv);
+    assert.equal(messages.length,2);
+    const origin='https://suira.me';
+    const call=(action,body={},cookie='',source=origin)=>worker.fetch(new Request(origin+'/api/inbox/'+action,{
+      method:'POST',headers:{origin:source,cookie,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.2'},
+      body:JSON.stringify(body)
+    }),feedbackEnv);
+    assert.equal((await call('list')).status,401);
+    assert.equal((await call('save')).status,401);
+    const visit=async cookie=>(await worker.fetch(new Request(origin+'/inbox',{headers:{cookie}}),feedbackEnv)).text();
+    assert.ok(!(await visit('')).includes('id="detail"'));
+    const key=crypto.randomBytes(32).toString('hex');
+    feedbackDb.prepare('INSERT INTO inbox_codes VALUES(?,unixepoch()+300)').run(crypto.createHash('sha256').update(key).digest('hex'));
+    const signed=await call('login',{key});
+    assert.equal(signed.status,200);
+    const session=signed.headers.get('set-cookie').split(';')[0];
+    assert.match(signed.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Lax/);
+    assert.equal((await call('login',{key})).status,401);
+    assert.equal((await call('list',{},session,'https://evil.example')).status,403);
+    assert.ok((await visit(session)).includes('id="detail"'));
+    const patch={id:sample.id,note:'checked',status:'active',revision:0};
+    assert.equal((await call('save',patch,session)).status,200);
+    assert.equal((await call('save',patch,session)).status,409);
+    const found=await (await call('list',{status:'active',q:'checked',category:'idea'},session)).json();
+    assert.equal(found.total,1);
+    assert.equal(found.items[0].id,sample.id);
+    assert.equal((await call('logout',{},session)).status,200);
+    assert.equal((await call('list',{},session)).status,401);
+    console.log('PASS private inbox, status, conflict detection, mail delivery, retries and deduplication');
     feedbackDb.close();
     assert.equal((await sendFeedback()).status,503);
     const objects = new Map();

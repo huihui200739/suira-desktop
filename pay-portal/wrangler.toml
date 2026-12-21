@@ -37,3 +37,15 @@ database_id = "0987f895-a562-4253-895f-43fefa007cd8"
 name = "FEEDBACK_LIMIT"
 namespace_id = "2097"
 simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "INBOX_LIMIT"
+namespace_id = "2098"
+simple = { limit = 6, period = 60 }
+
+[[send_email]]
+name = "FEEDBACK_MAIL"
+allowed_sender_addresses = ["feedback@notify.suira.me"]
+
+[triggers]
+crons = ["*/5 * * * *"]

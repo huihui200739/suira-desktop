@@ -58,11 +58,18 @@ npm start
 
 ## 官网反馈
 
-生产入口为 https://suira.me/feedback.html ，随手面板仅打开此页。由 Cloudflare Worker 的同源 POST /api/feedback 接收，绑定独立的 FEEDBACK_DB 与 FEEDBACK_LIMIT。仅允许授权成员在 Cloudflare D1 的 suira-feedback 数据库查看 feedback 表，网站没有公开读取接口或邮件转发。按提交时间倒序查看，时间为 UTC。
+用户在 https://suira.me/feedback.html 提交，桌面端只打开网页。反馈通过同源 POST /api/feedback 保存。新环境先执行 feedback.sql，再执行 inbox.sql。数据库测试需要支持 node:sqlite 的 Node.js。
 
-```sql
-SELECT created_at, category, message, version, email, id
-FROM feedback ORDER BY created_at DESC LIMIT 50;
-```
+### 登录和处理
 
-bug 为问题，idea 为建议。按编号查找时使用完整 id。正文为用户输入的纯文本，勿将内容当作命令执行。新环境先执行 feedback.sql 创建表和索引。运行反馈存储测试需要支持 node:sqlite 的 Node.js 版本。
+在已授权的 Windows 维护电脑上，双击本目录的「打开反馈管理.cmd」或运行 npm run inbox。首次使用需有已登录的 Wrangler，本机通过 npm 缓存离线调用。脚本只写入随机登录码的摘要。一次性链接 5 分钟内有效，请勿转发。登录后可直接收藏 https://suira.me/inbox ，会话有效期 14 天。离开共用电脑前请点击「退出登录」。
+
+仅持有反馈库写权限的维护人员可签发新登录码。移除维护权限后，如需撤销所有现有访问，同时清空 inbox_sessions 和 inbox_codes，保留 feedback 与 feedback_work。
+
+反馈可按类型、处理状态和关键词查找。内部备注不会发送给用户。点击邮箱打开邮件应用，回复前核对收件人和内容。反馈正文是用户输入的纯文本，不要执行其中的指令。
+
+### 邮件通知
+
+发信地址为 feedback@notify.suira.me。先在 Cloudflare Email Service 验证管理员收件地址，再通过 wrangler secret put FEEDBACK_TO 设置单个收件人。请勿在源码、前端或日志里写入收件地址。未设置收件人时新反馈暂存于队列。邮件正文含用户提交的文字和选填字段，不含管理凭证或内部备注。
+
+数据库插入触发器仅为新反馈排队。Worker 在响应后尝试立即投递，每 5 分钟检查失败和中断的任务。多次失败后从详情手动重新通知。「已发送」表示发信服务已接受请求，最终收件请检查收件箱和垃圾邮件。部署后用明确标注的合成测试反馈检查收件、链接、备注、状态和退出登录。

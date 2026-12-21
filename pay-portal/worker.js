@@ -1,3 +1,4 @@
+import { inbox, notify, retryInbox } from './inbox.mjs';
 const DEFAULT_OUT_PRODUCT_ID = 'DIRECT_afb4dc262986303788566930c717598c';
 const DEFAULT_GATEWAY = 'https://openapi.alipay.com/gateway.do';
 const MAX_DEVICES = 2;
@@ -440,7 +441,7 @@ async function downloadInstaller(request, pathname) {
   return new Response('下载暂时不可用，请稍后重试。', {status:502, headers:{'Cache-Control':'no-store'}});
 }
 
-async function submitFeedback(request, env) {
+async function submitFeedback(request, env, ctx) {
   const reply = (status, data = { ok: false }) =>
     Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
   if (request.method !== 'POST') return reply(405);
@@ -483,15 +484,21 @@ async function submitFeedback(request, env) {
     'ON CONFLICT(id) DO UPDATE SET id=excluded.id WHERE category=excluded.category ' +
     'AND message=excluded.message AND email IS excluded.email AND version IS excluded.version RETURNING id'
   ).bind(id, category, message.trim(), email || null, version || null).first();
+  if (saved?.id === id && ctx) ctx.waitUntil(notify(env,id).catch(() => {}));
   return saved?.id === id ? reply(201, { ok: true, id }) : reply(409);
 }
 
 export default {
-  async fetch(request, env) {
+  async scheduled(_event, env) { await retryInbox(env); },
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
+    if (pathname === '/inbox' || pathname.startsWith('/api/inbox/')) {
+      try { return await inbox(request,env,sha256Hex); }
+      catch { return Response.json({}, {status:503,headers:{'Cache-Control':'no-store'}}); }
+    }
     if (pathname === '/api/feedback') {
-      try { return await submitFeedback(request, env); }
+      try { return await submitFeedback(request, env, ctx); }
       catch { return Response.json({ ok: false }, { status: 503 }); }
     }
     if (pathname.startsWith('/download/')) return downloadInstaller(request, pathname);

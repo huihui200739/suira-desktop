@@ -9,6 +9,14 @@ const { openPageSession } = require('../tools/cdp-browser');
 
 async function verify() {
   const server = createAppServer();
+  const {view} = await import('./inbox.mjs');
+  const [serve] = server.listeners('request');
+  server.removeListener('request',serve);
+  server.on('request',(req,res)=> {
+    if (req.url!=='/inbox') return serve(req,res);
+    res.writeHead(200,{'content-type':'text/html; charset=utf-8'});
+    res.end(view);
+  });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
@@ -41,6 +49,13 @@ async function verify() {
     }
     await send('Page.addScriptToEvaluateOnNewDocument',{source:`
       window.fetch = async (url, options) => {
+        if (url === '/api/inbox/list') {
+          const record = {id:'00000000-0000-4000-8000-000000000000',created_at:'2026-12-21 01:05:12',category:'idea',status:'new',
+            version:'0.2.97',message:'希望长截图支持保存为 PDF，这样整理课堂资料时就可以直接打印了。',email:'demo@example.com',
+            sent_at:'2026-12-21 01:05:13',note:'',revision:0,...window.patch};
+          return Response.json({items:[record,{...record,id:'test2',category:'bug',message:'切换到深色模式后工具栏的颜色没有变化。',status:'active'}],total:2,counts:{new:1,active:1}});
+        }
+        if (url === '/api/inbox/save') { window.patch=JSON.parse(options.body); return Response.json({revision:1}); }
         if (url === '/api/feedback') {
           const payload = JSON.parse(options.body);
           if (!window.retryId) { window.retryId = payload.id; return Response.json({ok:false},{status:503}); }
@@ -243,6 +258,16 @@ async function verify() {
     await evaluate('findId("feedback-form").requestSubmit();true');
     await until('!findId("feedback-sent").hidden && findId("receipt").textContent===window.retryId');
     await shot('sent');
+    await send('Page.navigate',{url:origin+'/inbox'});
+    await until('findId("items")?.children.length===2');
+    await resize(1360,860);
+    await shot('inbox');
+    await evaluate('findId("note").value="本地测试";findId("status").value="done";findId("save").click();true');
+    await until('window.patch?.status==="done" && findId("saved").textContent==="已保存"');
+    await resize(390,844);
+    await shot('inbox-phone');
+    await resize(320,710);
+    console.log('PASS private inbox desktop and mobile');
     console.log('PASS feedback retry and receipt');
     console.log('PASS fixed navigation, reduced motion, release links, responsive layout, crop, PNG copy, navigation, gallery, simulated payment and recovery');
   } finally {
