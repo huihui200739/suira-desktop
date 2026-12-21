@@ -24,7 +24,7 @@
           </span>
           <b id="image-storage-settings-title">图片存储位置</b>
         </span>
-        <span>更换目录或恢复默认时，自动迁移随序管理的历史图片</span>
+        <span>更改目录时自动迁移历史图片</span>
       </div>
       <div class="setting-row">
         <span><b>保存目录</b><small id="image-storage-path">默认数据目录/images</small></span>

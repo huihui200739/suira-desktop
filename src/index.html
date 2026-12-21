@@ -417,27 +417,27 @@
         </section>
         <section class="page" id="page-settings" aria-label="设置">
           <div class="sw-top">
-            <div class="sw-brand"><img src="../assets/suira-icon-runtime.png" alt="">随序设置</div>
+            <div class="sw-brand"><img src="../assets/suira-icon-runtime.png" alt=""><span><b>随序设置</b><small>偏好与配置</small></span></div>
             <button class="sw-find" id="settings-find" title="搜索设置 (Ctrl + F)" aria-label="搜索设置" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><span>搜索设置</span><kbd>Ctrl F</kbd></button>
-            <nav class="settings-nav sw-tabs" aria-label="设置分类">
+            <nav class="settings-nav sw-tabs" data-selection-group aria-label="设置分类">
               <button type="button" data-setting-tab="general" class="is-active" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m4 0h8M4 17h9m4 0h3M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>通用</button>
               <button type="button" data-setting-tab="ai" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v2m4-6v10m4-14v18m4-14v10m4-6v2"/></svg>AI 与语音</button>
               <button type="button" data-setting-tab="shortcuts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h.5m3 0h.5m3 0h.5m3 0h.5M6 12h.5m3 0h.5m3 0h.5m3 0h.5M9 15h6"/></svg>快捷键</button>
               <button type="button" data-setting-tab="data" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a8 3 0 1 1 16 0 8 3 0 1 1-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></svg>数据</button>
             </nav>
-            <button type="button" class="sw-close" id="settings-close-btn" aria-label="关闭设置窗口" title="关闭设置">×</button>
           </div>
-          <div class="sw-heading"><h2 id="sw-title">通用</h2></div>
+          <div class="sw-heading"><div class="sw-heading-drag"><h2 id="sw-title">通用</h2></div></div>
+          <button type="button" class="sw-close" id="settings-close-btn" aria-label="关闭设置窗口" title="关闭设置"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.25 4.25 7.5 7.5m0-7.5-7.5 7.5"/></svg></button>
           <div class="settings-layout"><div class="settings-grid">
             <section class="setting-card">
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4h6v3H9z"/></svg></span><b>剪贴板记录</b></span></div>
-              <label class="setting-row"><span><b>记录剪贴板历史</b><small>复制文字或图片后自动接住</small></span><span class="suira-switch"><input type="checkbox" id="setting-record"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-              <label class="setting-row"><span><b>敏感来源提示</b><small>密码管理器等来源建议暂停记录</small></span><span class="suira-switch"><input type="checkbox" id="setting-sensitive"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-              <label class="setting-row"><span><b>复制后返回粘贴</b><small>仅在明确操作时尝试粘贴</small></span><span class="suira-switch"><input type="checkbox" id="setting-paste"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-              <label class="setting-row"><span><b>加密本地内容</b><small>正文用当前用户密钥保护，换用户无法读取</small></span><span class="suira-switch"><input type="checkbox" id="setting-encrypt"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>记录剪贴板历史</b><small>自动保存复制的文字与图片</small></span><span class="suira-switch"><input type="checkbox" id="setting-record"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>敏感来源提示</b><small>遇到密码管理器等来源时提示暂停</small></span><span class="suira-switch"><input type="checkbox" id="setting-sensitive"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>复制后返回粘贴</b><small>选中历史项后自动粘回原窗口</small></span><span class="suira-switch"><input type="checkbox" id="setting-paste"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>加密本地内容</b><small>使用当前账户密钥加密，换账户无法读取</small></span><span class="suira-switch"><input type="checkbox" id="setting-encrypt"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
             </section>
             <section id="library-tools" class="setting-card" data-category="data">
-              <div class="setting-title setting-title-row"><b>数据与隐私</b><button type="button" class="quiet-btn" data-library-action="status">刷新</button></div>
+              <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="slate" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3.5v5c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9v-5L12 3z"/><path d="M9.5 12h5M12 9.5v5"/></svg></span><b>数据与隐私</b></span><button type="button" class="quiet-btn" data-library-action="status">刷新</button></div>
               <p class="selection-settings-copy" data-recovery-notice hidden></p>
               <p class="selection-settings-copy" data-library-metrics></p>
               <p class="selection-settings-copy" data-legacy-warning hidden>检测到旧版 JSON 已变化。请保留两份数据，核对后再合并。</p>
@@ -456,7 +456,7 @@
                   <p>使用当前密钥加密，附件只保存路径。恢复只补回缺失记录。</p>
                   <div class="recipe-buttons"><button type="button" class="quiet-btn" data-library-action="backup">创建本机备份</button><button type="button" class="quiet-btn" data-library-action="restore">本机恢复</button></div>
                   <b>本机恢复点</b>
-                  <p>开启后立即检查，此后每 24 小时备份一次，休眠或退出期间的备份将在唤醒或下次启动时补做。保留最近 7 份，关闭后保留已有备份。升级前的恢复点单独保留最近 2 份。附件仅保存路径。</p>
+                  <p>每 24 小时自动备份（休眠或退出期间将在下次启动时补做），保留最近 7 份及 2 份升级前快照。附件仅记录路径。</p>
                   <div class="recipe-buttons"><button type="button" class="quiet-btn" data-library-action="daily-on">开启每日备份</button><button type="button" class="quiet-btn" data-library-action="daily-off" hidden>关闭每日备份</button></div>
                   <div data-recovery-list></div>
                   <b>跨设备口令备份</b>
@@ -470,7 +470,7 @@
               <details class="setting-disclosure">
                 <summary>截图后自动处理</summary>
                 <div class="setting-disclosure-body">
-                  <p>复制、保存、钉图、加入任务及长截图完成后，在后台识字、合并换行、整理文字并加入临时收集。</p>
+                  <p>截图完成后在后台自动提字、整理段落并归入「临时收集」。</p>
                   <label><input type="radio" name="capture-flow" value="off"> 关闭</label>
                   <label><input type="radio" name="capture-flow" value="archive"> 本地整理并归档</label>
                   <label><input type="radio" name="capture-flow" value="translate"> 整理、翻译并归档</label>
@@ -489,35 +489,47 @@
             </section>
             <section class="setting-card" id="scene-tools" data-category="general">
               <div class="setting-title"><b>随序入门</b></div>
-              <p class="scene-tip">选择常用工具，设置快捷键，下载离线模型。</p>
+              <p class="scene-tip">挑好常用工具、配齐快捷键与离线模型，马上顺手。</p>
               <button type="button" id="tour-replay">重新体验新手引导 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-              <svg viewBox="0 0 310 152" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" class="scene-art">
+              <svg viewBox="0 0 320 168" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" class="scene-art">
                 <defs>
-                  <linearGradient id="hill"><stop stop-color="var(--blue-9)" stop-opacity="0"/><stop offset="1" stop-color="var(--wb-action-bg)"/></linearGradient>
-                  <linearGradient id="wing" x2=".4" y2="1"><stop stop-color="var(--cyan-9)"/><stop offset="1" stop-color="var(--wb-action-bg)"/></linearGradient>
+                  <radialGradient id="studio-glow" cx="74%" cy="46%" r="54%">
+                    <stop offset="0%" stop-color="var(--jade-9)" stop-opacity=".16"/>
+                    <stop offset="55%" stop-color="var(--slate-9)" stop-opacity=".06"/>
+                    <stop offset="100%" stop-color="var(--slate-9)" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="studio-card" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="var(--tier-paper-elevated)" stop-opacity=".95"/>
+                    <stop offset="100%" stop-color="var(--slate-3)" stop-opacity=".55"/>
+                  </linearGradient>
                 </defs>
-                <circle cx="235" cy="79" r="58" fill="var(--amber-9)" opacity=".12"/>
-                <circle cx="235" cy="79" r="43" fill="var(--amber-9)" opacity=".25"/>
-                <path fill="url(#hill)" opacity=".18" d="M0 133 82 95l26 9 55-28 42 22 43-21 18 5 44-34v105H0Z"/>
-                <path fill="url(#hill)" opacity=".4" d="M0 146Q65 107 128 118T310 72v81H0Z"/>
-                <path fill="url(#hill)" opacity=".67" d="M72 153q40-28 118-30t120-23v53Z"/>
-                <path d="M14 115C69 100 121 37 132 73S75 91 168 61" stroke="currentColor" stroke-width="1.6" fill="none" stroke-dasharray="3 5" stroke-linecap="round"/>
-                <g transform="translate(155 15) rotate(-8 51 39)">
-                  <path d="m0 28 106-20-76 36Z" fill="url(#wing)"/>
-                  <path d="M30 44 106 8 40 71Z" fill="var(--blue-12)"/>
-                  <path d="M40 71 106 8 44 50Z" fill="var(--blue-9)"/>
-                  <path d="M44 50 106 8 73 70Z" fill="url(#wing)"/>
-                  <path d="M0 28 106 8 44 50 30 44 106 8Z" fill="var(--tier-paper-sheet)" opacity=".92"/>
+                <rect x="0" y="0" width="320" height="168" fill="url(#studio-glow)" stroke="none"/>
+                <circle cx="242" cy="84" r="68" fill="none" stroke="var(--slate-7)" stroke-opacity=".35" stroke-width="1"/>
+                <circle cx="242" cy="84" r="46" fill="none" stroke="var(--slate-7)" stroke-opacity=".42" stroke-width="1" stroke-dasharray="3 4"/>
+                <g transform="translate(154 22) rotate(-4)">
+                  <rect x="0" y="0" width="126" height="84" rx="14" fill="url(#studio-card)" stroke="var(--slate-7)" stroke-opacity=".55" stroke-width="1"/>
+                  <rect x="14" y="14" width="28" height="28" rx="8" fill="var(--tier-paper-elevated)" stroke="var(--slate-7)" stroke-opacity=".6" stroke-width="1"/>
+                  <rect x="49" y="14" width="28" height="28" rx="8" fill="var(--tier-paper-elevated)" stroke="var(--slate-7)" stroke-opacity=".6" stroke-width="1"/>
+                  <rect x="84" y="14" width="28" height="28" rx="8" fill="var(--jade-3)" stroke="var(--jade-9)" stroke-opacity=".4" stroke-width="1"/>
+                  <circle cx="98" cy="28" r="4" fill="var(--jade-9)" stroke="none" opacity=".85"/>
+                  <rect x="14" y="50" width="46" height="20" rx="6" fill="var(--tier-paper-elevated)" stroke="var(--slate-7)" stroke-opacity=".5" stroke-width="1"/>
+                  <rect x="66" y="50" width="46" height="20" rx="6" fill="var(--slate-3)" stroke="var(--slate-7)" stroke-opacity=".45" stroke-width="1"/>
+                </g>
+                <g transform="translate(210 84) rotate(5)">
+                  <rect x="0" y="0" width="76" height="46" rx="11" fill="var(--tier-paper-elevated)" stroke="var(--slate-7)" stroke-opacity=".65" stroke-width="1"/>
+                  <path d="M16 23h22M16 31h14" stroke="var(--slate-9)" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="56" cy="23" r="8" fill="var(--jade-9)" fill-opacity=".16" stroke="none"/>
+                  <path d="m52.5 23 2.4 2.4 4.6-4.8" fill="none" stroke="var(--jade-11)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </g>
               </svg>
               <details class="setting-disclosure">
                 <summary>切换场景与练习快捷键</summary>
                 <div class="setting-disclosure-body">
-                  <p>按场景补充组合动作，保留自定义键位。可随时重新选择。</p>
+                  <p>按使用场景补充组合动作，完整保留你的自定义键位。</p>
                   <div class="recipe-buttons" data-scenes></div>
                   <p data-scene-description></p>
                   <button class="quiet-btn" type="button" data-apply-scene>应用场景</button>
-                  <b>从这三步开始</b>
+                  <b>三步上手</b>
                   <p data-lesson></p>
                   <button class="quiet-btn" type="button" data-next-lesson>下一步</button>
                   <p role="status"></p>
@@ -526,12 +538,12 @@
             </section>
             <section class="setting-card" id="startup-settings" data-category="general">
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7.05 6.05a7 7 0 1 0 9.9 0"/></svg></span><b>启动与驻留</b></span></div>
-              <label class="setting-row"><span><b>开机自动启动</b><small>登录系统后自动启动随序，随时响应截图与快捷键</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-              <label class="setting-row"><span><b>开机静默驻留托盘</b><small>开机自启时不弹出主工作台窗口，静默驻留系统托盘</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch-silent" checked><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>开机自动启动</b><small>登录后自动运行，随时响应截图与快捷键</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>开机静默驻留托盘</b><small>自启时不弹出主窗口，静默驻留托盘</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch-silent" checked><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
               <p id="auto-launch-status" role="status" class="selection-settings-copy" hidden></p>
             </section>
             <section class="setting-card">
-              <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 5v14M5 12h14"/></svg></span><b>外观与面板材质</b></span><details class="setting-help-inline"><summary title="查看外观同步说明" aria-label="查看外观同步说明">?</summary><p class="selection-settings-copy">所有主题预设、明暗模式与材质调整实时同步到随手面板、浮引岛、剪贴板条与主工作台。</p></details></div>
+              <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 5v14M5 12h14"/></svg></span><b>外观与面板材质</b></span><details class="setting-help-inline"><summary title="查看外观同步说明" aria-label="查看外观同步说明">?</summary><p class="selection-settings-copy">主题、明暗与材质调整将实时同步到所有窗口。</p></details></div>
               <div class="appearance-studio">
                 <div class="appearance-controls">
                   <div class="setting-row"><span><b>明暗模式</b><small>全窗口同步切换</small></span><select id="setting-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>
@@ -572,7 +584,7 @@
             </section>
             <section class="setting-card" id="recipe-settings">
               <details class="setting-accordion">
-                <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h8M5 12h14M5 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="19" cy="17" r="2"/></svg></span><span><b>多步骤组合动作</b><small>把“提字 → 整理 → 复制”等常用流程串成一键动作（可绑到面板空键）</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
+                <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h8M5 12h14M5 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="19" cy="17" r="2"/></svg></span><span><b>多步骤组合动作</b><small>将提字、整理、复制等步骤串成一键动作，可绑定到空键</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
                 <div class="setting-accordion-body">
                   <div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="archive">截图整理到任务</button><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">格式整理</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div>
                   <div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>试跑预览</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="3" placeholder="粘贴一段示例文字测试效果…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「试跑」查看输出</pre></div></div>
@@ -593,7 +605,7 @@
             </section>
             <section class="setting-card" id="snippets-card" data-category="tools">
               <details class="setting-accordion">
-                <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 7 4 12l4 5M16 7l4 5-4 5M13 5l-2 14"/></svg></span><span><b>全局短语自动展开（Snippets）</b><small>输入 ;email 等短触发词，在任意输入框自动替换为常用地址、邮箱或模板正文</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
+                <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 7 4 12l4 5M16 7l4 5-4 5M13 5l-2 14"/></svg></span><span><b>全局短语自动展开（Snippets）</b><small>输入如 ;email 等触发词，在任意应用自动展开为常用正文</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
                 <div class="setting-accordion-body">
                   <label class="setting-row"><span><b>开启全局短语展开</b><small>输入触发词后自动展开为完整正文，仅在本地匹配</small></span><span class="suira-switch"><input id="setting-snippet-expander" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
                   <div class="snippet-form">
@@ -607,7 +619,7 @@
             </section>
             <section class="setting-card" id="window-layout-card" data-category="tools">
               <details class="setting-accordion">
-                <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="orange" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></span><span><b>桌面窗口排布与本地脚本</b><small>一键整理当前桌面窗口分屏比例、切换专注模式，或快速运行自定义本地脚本</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
+                <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="orange" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></span><span><b>桌面窗口排布与本地脚本</b><small>一键分屏排布窗口、切换专注模式，或运行本地脚本</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
                 <div class="setting-accordion-body">
                   <div class="workspace-layout-bar">
                     <span class="setting-hint">一键排布桌面窗口：</span>
@@ -649,7 +661,7 @@
             </section>
             <section class="setting-card">
               <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><b>离线模型</b></span><span>本机运行</span></div>
-              <p class="selection-settings-copy">安装版内置中英文听写。翻译与写作模型按需下载，录音、文字和截图都在本机处理。</p>
+              <p class="selection-settings-copy">已内置中英听写；翻译与写作模型按需下载，全程本机离线处理。</p>
               <p class="setting-hint"><span id="local-ai-allowance">免费版每天可用 10 次语音、10 次 AI 写作。</span>总结、改写、解释、写回复共用写作额度。语音指令只计语音，直接翻译不限次数。</p>
               <p class="setting-hint">模型从 Hugging Face 下载，连接失败时尝试 hf-mirror.com，校验通过后才启用。也可从本地导入。</p>
               <div class="setting-row" id="model-batch" hidden><span><b>补齐离线模型</b><small></small></span><button class="quiet-btn" type="button">一键下载</button></div>
@@ -694,7 +706,7 @@
                 <select id="setting-voice-language"><option value="zh">中文</option><option value="en">英语</option></select>
               </label>
               <label class="setting-row">
-                <span><b>拾音模式</b><small>近讲优先可减少远处声音干扰。说话较轻时可改用灵敏模式。</small></span>
+                <span><b>拾音模式</b><small>近讲模式减少环境杂音；轻声说话可选灵敏模式</small></span>
                 <select id="setting-voice-mic"><option value="near">近讲优先</option><option value="soft">灵敏模式</option></select>
               </label>
               <div class="voice-launch">
@@ -734,7 +746,7 @@
               <details class="setting-disclosure">
                 <summary>查看优先级与冲突处理说明</summary>
                 <div class="setting-disclosure-body">
-                  <p class="setting-hint">面板内：输入框与输入法优先，其次是面板按键。全局：面板唤起等专用组合键优先，派生的 Alt+字母遇到重复就停用，不会偷偷更换唤起键。仅能检查运行中全局热键的注册占用，不能扫描所有软件的内部快捷键；冲突时不会强制抢占，请换键或在另一软件中取消绑定。</p>
+                  <p class="setting-hint">面板内以输入框与输入法优先；全局热键遇冲突自动跳过，绝不强占其他软件快捷键，请换键或在对应软件中解除占用。</p>
                 </div>
               </details>
               <div class="setting-title setting-title-row"><b>常用快捷键</b><span>点击输入框录制组合键</span></div>

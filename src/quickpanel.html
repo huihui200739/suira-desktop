@@ -22,7 +22,7 @@
     <div id="launchpad-backdrop" class="launchpad-backdrop" aria-hidden="true"></div>
     <div id="peek-banner" class="peek-banner" role="status" hidden>
       <span class="peek-dot" aria-hidden="true"></span>
-      <span>长按 <kbd>Alt</kbd> 备忘模式，直接按对应字母立即触发，松开 <kbd>Alt</kbd> 自动收起</span>
+      <span>长按 <kbd>Alt</kbd> 预览键位，按对应键直达，松开即收起</span>
     </div>
     <header class="panel-head">
       <div class="panel-brand" aria-label="随序 随手工作台"><span class="brand-symbol" aria-hidden="true"><img src="../assets/suira-icon-runtime.png" alt="" width="44" height="44"></span><span><b>随序</b><small>随手工作台</small></span></div>
@@ -78,8 +78,8 @@
         </div>
         <div class="apps-grid" id="apps-grid"></div>
         <div class="empty-state" id="empty-state" hidden role="status">
-          <b id="empty-title">应用索引还没有准备好</b>
-          <p id="empty-description">首次启动会扫描开始菜单，稍后再按空格查看应用。</p>
+          <b id="empty-title">应用索引尚未就绪</b>
+          <p id="empty-description">正在建立应用索引，稍后按空格即可查看。</p>
           <button id="apps-retry" class="pager-btn" type="button" hidden>重试</button>
         </div>
         <div class="apps-foot">
@@ -214,7 +214,7 @@
             <button type="button" class="quicklink-chip" data-quicklink-var="{selection}">+ {selection}</button>
             <button type="button" class="quicklink-chip" data-quicklink-var="{query}">+ {query}</button>
           </div>
-          <p class="binding-section-title">支持 http / https，触发时自动用剪贴板或选区安全替换变量</p>
+          <p class="binding-section-title">支持 http / https，触发时自动替换剪贴板或选区变量</p>
           <button type="button" id="binding-url-save">绑定网页</button>
         </div>
         <footer class="binding-foot">

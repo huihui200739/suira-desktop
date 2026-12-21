@@ -61,14 +61,26 @@ const {installFramelessMaximize}=require('./lib/frameless-maximize');
 let recoveryCenter, desktopSession, stopEnvironment;
 let updateController;
 let nextUpdateCheck = 0;
-function scheduleUpdateCheck() {
+let updateCheckInterval = null;
+function scheduleUpdateCheck(delayMs = 2500) {
   if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR || Date.now() < nextUpdateCheck) return;
-  nextUpdateCheck = Date.now() + 6 * 3600000;
+  const currentPhase = updateController?.snapshot?.().phase;
+  if (['checking', 'available', 'downloading', 'ready', 'preparing', 'installing'].includes(currentPhase)) return;
+  nextUpdateCheck = Date.now() + 30 * 60000;
   setTimeout(() => {
+    if (isQuitting) return;
     updates().check().then(state => {
-      if (state.phase === 'error') nextUpdateCheck = Date.now() + 15 * 60000;
+      if (state.phase === 'error') nextUpdateCheck = Date.now() + 10 * 60000;
     }).catch(error => reportDiagnostic('warn', 'update-check', error));
-  }, 2500).unref();
+  }, delayMs).unref();
+}
+function startBackgroundUpdateChecks() {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR || updateCheckInterval) return;
+  scheduleUpdateCheck(12000);
+  updateCheckInterval = setInterval(() => {
+    if (!isQuitting) scheduleUpdateCheck(0);
+  }, 30 * 60000);
+  updateCheckInterval.unref();
 }
 let updateInstallPrepared=false;
 function updates(){
@@ -7028,6 +7040,8 @@ app.whenReady().then(async()=>{
     app.quit();
     const bail = setTimeout(() => app.exit(exitCode), 1500);
     if (bail.unref) bail.unref();
+  } else {
+    startBackgroundUpdateChecks();
   }
 }).catch((error) => {
   reportDiagnostic('fatal','startup-failed',error);

@@ -43,7 +43,7 @@ setInterval(()=>{if(!app.isReady())return;try{
    closeUpdates();renderUpdate({phase:'current'});
    return {hidden,label,visible,action,safe,cleared:el.hidden && notes.hidden};
  })()`);
- assert.deepEqual(notice,{hidden:true,label:'更新 1.0.1',visible:true,action:'下载更新',safe:true,cleared:true});
+ assert.deepEqual(notice,{hidden:true,label:'新版本 v1.0.1',visible:true,action:'下载更新',safe:true,cleared:true});
  const first=await rpc();
  assert.equal(first.visible,true,'The repeated request starts with the panel open');
  await panel.evaluate('window.suira.quick.show()');

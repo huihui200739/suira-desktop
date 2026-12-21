@@ -77,25 +77,48 @@ html.workbench #page-library .library-card:not([data-kind="image"]) .derived-not
   html.workbench #page-library .toolbar .filter-chips {margin-left:0;margin-right:auto}
 }
 
+html.settings-window #page-settings {
+  --wb-action-bg: var(--slate-12);
+  --wb-action-hover: var(--slate-11);
+  --wb-action-ink: var(--slate-1);
+  --wb-action-glow: color-mix(in srgb, var(--slate-12) 18%, transparent);
+  --primitive-switch-track-on: var(--jade-9);
+  --primitive-switch-thumb-on: var(--primitive-switch-thumb);
+  --primitive-range-fill: var(--jade-9);
+  --studio-wash: color-mix(in srgb, var(--ink) 5%, transparent);
+  --studio-ring: color-mix(in srgb, var(--jade-9) 42%, transparent);
+}
 html.settings-window #page-settings #scene-tools {
   position:relative;isolation:isolate;overflow:hidden;
-  background:linear-gradient(115deg,var(--tier-paper-elevated) 20%,color-mix(in srgb,var(--wb-action-bg) 9%,var(--tier-paper-elevated)));
+  background:linear-gradient(132deg,var(--tier-paper-elevated) 0%,color-mix(in srgb,var(--tier-paper-sunk) 72%,var(--tier-paper-elevated)) 100%);
+  box-shadow:0 0 0 1px var(--wb-tactile-card-edge),var(--tier-paper-card-shadow);
 }
-#scene-tools .scene-art {position:absolute;right:0;bottom:0;width:49%;height:100%;pointer-events:none;color:var(--wb-action-bg);z-index:-1;mask-image:linear-gradient(to right,transparent,var(--ink) 29%)}
-#scene-tools:has(details[open]) .scene-art {top:0;height:150px;mask-image:linear-gradient(to top,transparent,var(--ink) 30%),linear-gradient(to right,transparent,var(--ink) 29%);mask-composite:intersect}
-#page-settings #scene-tools .setting-title {border:none;padding-bottom:0;margin-bottom:3px}
-#page-settings #scene-tools .setting-title b {font-size:19px;font-weight:760;letter-spacing:.02em}
-#scene-tools .scene-tip {font-size:13px;color:var(--ink-soft);margin:0 0 13px;line-height:1.6;max-width:60%}
-#page-settings #scene-tools #tour-replay {display:inline-flex;gap:10px;align-items:center;background:var(--wb-action-bg);color:var(--wb-action-ink);border:0;border-radius:10px;padding:8px 14px;box-shadow:0 4px 10px color-mix(in srgb,var(--wb-action-bg) 18%,transparent);font-size:13px;font-weight:620;margin-bottom:6px}
-#tour-replay svg {width:14px;height:14px}
-#tour-replay:hover {filter:brightness(1.08)}
+#scene-tools .scene-art {position:absolute;right:0;bottom:0;width:52%;height:100%;pointer-events:none;z-index:-1;transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out)}
+#scene-tools:hover .scene-art {transform:translateY(-2px)}
+#scene-tools:has(details[open]) .scene-art {top:0;height:152px;opacity:.45}
+#page-settings #scene-tools .setting-title {border:none;padding-bottom:0;margin-bottom:4px}
+#page-settings #scene-tools .setting-title b {font-size:18px;font-weight:680;letter-spacing:-.015em;color:var(--ink)}
+#scene-tools .scene-tip {font-size:13px;color:var(--ink-soft);margin:0 0 14px;line-height:1.6;max-width:58%}
+#page-settings #scene-tools #tour-replay {
+  display:inline-flex;gap:8px;align-items:center;
+  background:var(--slate-12);color:var(--slate-1);border:1px solid color-mix(in srgb,var(--slate-1) 14%,transparent);
+  border-radius:10px;padding:8px 15px;
+  box-shadow:0 6px 16px -8px color-mix(in srgb,var(--slate-12) 44%,transparent),inset 0 1px 0 color-mix(in srgb,var(--slate-1) 18%,transparent);
+  font-size:13px;font-weight:580;margin-bottom:6px;
+  transition:transform var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out);
+}
+#tour-replay svg {width:14px;height:14px;transition:transform var(--dur-fast) var(--ease-out)}
+#tour-replay:hover {background:var(--slate-11);transform:translateY(-1px);box-shadow:0 8px 20px -8px color-mix(in srgb,var(--slate-12) 52%,transparent)}
+#tour-replay:hover svg {transform:translateX(3px)}
+#tour-replay:active {transform:scale(.97)}
 @media(max-width:540px){#scene-tools .scene-art {display:none} #scene-tools .scene-tip {max-width:none}}
 #page-settings #scene-tools details {border:0;background:none;margin:0;padding:0}
 #page-settings #scene-tools summary {padding:4px 0 6px;min-height:28px;width:fit-content;color:var(--ink-soft);background:none}
-#page-settings #scene-tools details[open] .setting-disclosure-body {padding:12px 0 0;margin-top:10px;border-top:1px solid var(--line)}
+#page-settings #scene-tools summary:hover {color:var(--ink);background:none}
+#page-settings #scene-tools details[open] .setting-disclosure-body {padding:12px 0 0;margin-top:10px;border-top:1px solid var(--tier-paper-border)}
 #page-settings #scene-tools [data-scenes] {display:grid;grid-template-columns:repeat(auto-fit,minmax(77px,1fr));gap:6px}
 #page-settings #scene-tools [data-scene] {padding:5px 3px;white-space:nowrap;font-size:12px}
-#page-settings #scene-tools [data-scene][aria-pressed=true] {background:var(--wb-action-bg);color:var(--wb-action-ink)}
+#page-settings #scene-tools [data-scene][aria-pressed=true] {background:var(--slate-12);color:var(--slate-1);border-color:transparent}
 html.workbench #page-library .collection-views {background:none;border:none;padding:0;gap:16px}
 html.workbench #page-library .collection-strip [data-view] {padding:0 1px;border-radius:0;box-shadow:none;background:none;border-bottom:2px solid transparent;color:var(--ink-muted)}
 html.workbench #page-library .collection-strip [data-view][aria-pressed=true] {color:var(--ink);border-color:var(--wb-action-bg);font-weight:650}
@@ -107,49 +130,119 @@ html.workbench #page-library .shelf-thumb-placeholder::before {content:"预览�
 /* A compact header stays available on small screens and in the workbench. */
 .sw-brand, .sw-heading, .sw-tabs svg, .sw-find :is(span,kbd),
 #page-settings :is(.voice-position,#model-batch)[hidden] { display:none }
-#page-settings #model-batch:not([hidden]) {padding:12px 14px;background:var(--studio-wash);border:1px solid var(--line);border-radius:12px}
+#page-settings #model-batch:not([hidden]) {padding:12px 14px;background:var(--studio-wash);border:1px solid var(--tier-paper-border);border-radius:12px}
+html.settings-window #page-settings {position:relative}
+html.settings-window #page-settings .sw-close {
+  position:absolute;right:14px;top:12px;z-index:12;
+  width:30px;height:30px;padding:0;border-radius:999px;
+  border:1px solid var(--tier-paper-border);
+  background:var(--tier-paper-elevated);color:var(--ink-soft);
+  display:grid;place-items:center;-webkit-app-region:no-drag;
+  box-shadow:var(--tier-paper-control-shadow);
+  transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),transform var(--dur-quick) var(--ease-out);
+}
+html.settings-window #page-settings .sw-close svg {width:13px;height:13px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;fill:none;pointer-events:none}
+html.settings-window #page-settings .sw-close:hover {background:var(--danger-soft);color:var(--danger);border-color:color-mix(in srgb,var(--danger) 28%,transparent)}
+html.settings-window #page-settings .sw-close:active {transform:scale(.92)}
+html.settings-window #page-settings .suira-switch:active:not(.is-disabled) .suira-switch-thumb {width:16px}
+html.settings-window #page-settings .suira-switch > input[type="checkbox"]:checked:active + .suira-switch-track .suira-switch-thumb {transform:translateX(10px)}
+html.settings-window #page-settings .suira-switch-thumb {transition:transform var(--dur-spring,var(--dur-base)) var(--ease-spring,var(--ease-out)),width var(--dur-quick) var(--ease-out),background-color var(--dur-fast) var(--ease-out)}
+@media (max-width:739px) {
+  html.settings-window #page-settings .sw-top {grid-template-columns:30px 1fr 30px;padding-right:52px}
+}
 @media (min-width:740px) {
   html.settings-window #page-settings {
-    position:relative;display:grid;grid-template-columns:clamp(184px,23%,224px) minmax(0,1fr);
-    grid-template-rows:72px minmax(0,1fr);gap:0;
+    position:relative;display:grid;grid-template-columns:clamp(204px,24%,236px) minmax(0,1fr);
+    grid-template-rows:68px minmax(0,1fr);gap:0;
   }
   html.settings-window #page-settings .sw-top {
-    grid-row:1 / 3;display:flex;flex-direction:column;align-items:stretch;gap:16px;
-    padding:20px 14px 14px;border:0;border-right:1px solid var(--line);
-    background:linear-gradient(155deg,var(--studio-wash),transparent 56%),var(--wb-sunk);
+    grid-row:1 / 3;display:flex;flex-direction:column;align-items:stretch;gap:14px;
+    padding:20px 14px 16px;border:0;border-right:1px solid var(--tier-paper-border);
+    background:linear-gradient(180deg,var(--tier-paper-canvas) 0%,var(--tier-paper-sunk) 100%);
   }
   html.settings-window #page-settings .sw-brand {
-    display:flex;align-items:center;gap:10px;color:var(--ink);font-size:17px;font-weight:650;padding:0 8px 4px;
+    display:flex;align-items:center;gap:10px;color:var(--ink);padding:2px 6px 4px;
   }
-  .sw-brand img {width:32px;height:32px}
+  .sw-brand img {width:30px;height:30px;border-radius:8px;box-shadow:var(--tier-paper-control-shadow)}
+  .sw-brand > span {display:flex;flex-direction:column;gap:1px;min-width:0}
+  .sw-brand b {font-size:15px;font-weight:650;letter-spacing:-.01em;line-height:1.25;color:var(--ink)}
+  .sw-brand small {font-size:11px;font-weight:450;color:var(--ink-muted);line-height:1.2}
   html.settings-window #page-settings .sw-find {
-    width:100%;height:36px;justify-content:start;padding:0 11px;border-radius:10px;gap:8px;
-    color:var(--ink-soft);background:var(--wb-surface);font-weight:450;
+    width:100%;height:36px;justify-content:start;padding:0 10px 0 11px;border-radius:10px;gap:8px;
+    color:var(--ink-muted);background:var(--tier-paper-elevated);font-weight:450;
+    border:1px solid var(--tier-paper-border);box-shadow:var(--tier-paper-control-shadow);
+  }
+  html.settings-window #page-settings .sw-find:hover {
+    background:var(--tier-paper-elevated);color:var(--ink);border-color:var(--tier-paper-border-strong);
   }
   html.settings-window .sw-find :is(span,kbd) {display:inline}
-  .sw-find kbd {margin-left:auto;font:11px var(--font-ui);color:var(--ink-muted)}
+  .sw-find kbd {
+    margin-left:auto;padding:2px 6px;border-radius:6px;border:1px solid var(--tier-paper-border);
+    background:var(--tier-paper-sunk);font:500 10.5px/1.2 var(--font-ui);color:var(--ink-muted);
+  }
   html.settings-window #page-settings .sw-tabs {
-    display:grid;width:100%;padding:0;gap:5px;background:none;border:none;border-radius:0;box-shadow:none;
+    display:grid;width:100%;padding:0;gap:4px;background:none;border:none;border-radius:0;box-shadow:none;
+    --selection-fill:var(--tier-paper-elevated);--selection-edge:var(--tier-paper-border);--selection-light:var(--tier-paper-highlight);
+  }
+  html.settings-window #page-settings .sw-tabs > .shared-selection {
+    border-radius:11px;background:var(--tier-paper-elevated);border:1px solid var(--tier-paper-border);
+    box-shadow:var(--tier-paper-card-shadow);
   }
   html.settings-window #page-settings .sw-tabs button {
-    display:flex;align-items:center;gap:11px;padding:0 13px;min-height:42px;font-size:14px;border-radius:11px;
+    position:relative;display:flex;align-items:center;gap:10px;padding:0 12px;min-height:40px;font-size:13.5px;font-weight:500;
+    border-radius:11px;color:var(--ink-soft);border:1px solid transparent;
+    transition:color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out);
   }
-  html.settings-window .sw-tabs svg {display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-  html.settings-window #page-settings .sw-tabs button:hover {background:var(--studio-wash)}
-  html.settings-window #page-settings .sw-tabs button.is-active {background:var(--wb-action-bg);color:var(--wb-action-ink);box-shadow:0 4px 10px -4px var(--studio-ring)}
-  html.settings-window #page-settings .sw-close {position:absolute;right:22px;top:21px;z-index:3;width:30px;height:30px;font-size:19px}
-  html.settings-window #page-settings .sw-heading {display:flex;align-items:center;padding:0 72px 0 26px;-webkit-app-region:drag}
-  .sw-heading h2 {margin:0;color:var(--ink);font:650 22px/1.3 var(--font-ui)}
-  html.settings-window #page-settings .settings-layout {padding:0 17px 32px 24px}
+  html.settings-window .sw-tabs svg {display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.78;transition:opacity var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out)}
+  html.settings-window #page-settings .sw-tabs button:hover {background:var(--studio-wash);color:var(--ink)}
+  html.settings-window #page-settings .sw-tabs button:hover svg {opacity:1}
+  html.settings-window #page-settings .sw-tabs button.is-active {
+    background:var(--tier-paper-elevated);border-color:var(--tier-paper-border);
+    color:var(--ink);font-weight:600;box-shadow:var(--tier-paper-card-shadow);
+  }
+  html.settings-window #page-settings .sw-tabs.has-shared-selection button.is-active {
+    background:transparent;border-color:transparent;box-shadow:none;
+  }
+  html.settings-window #page-settings .sw-tabs button.is-active::before {
+    content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--jade-9);
+  }
+  html.settings-window #page-settings .sw-tabs button.is-active svg {opacity:1;color:var(--jade-11);transform:scale(1.04)}
+  html.settings-window #page-settings .sw-heading {
+    grid-column:2;grid-row:1;display:flex;align-items:stretch;padding:0 68px 0 28px;
+    border-bottom:1px solid color-mix(in srgb,var(--ink) 6%,transparent);
+  }
+  html.settings-window #page-settings .sw-heading-drag {
+    flex:1;min-width:0;display:flex;align-items:center;-webkit-app-region:drag;user-select:none;
+  }
+  .sw-heading h2 {margin:0;color:var(--ink);font:650 20px/1.3 var(--font-ui);letter-spacing:-.02em}
+  html.settings-window #page-settings .sw-close {
+    position:relative;right:auto;top:auto;grid-column:2;grid-row:1;
+    justify-self:end;align-self:center;margin-right:20px;z-index:12;
+  }
+  html.settings-window #page-settings .settings-layout {padding:18px 20px 32px 26px}
   html.settings-window #page-settings .settings-grid {gap:16px;max-width:860px}
-  html.settings-window #page-settings .setting-card {padding:17px 20px;border-radius:16px;box-shadow:0 3px 12px -7px color-mix(in srgb,var(--ink) 18%,transparent)}
-  html.settings-window #page-settings .setting-title {padding-bottom:12px}
-  html.settings-window #page-settings .setting-title b {font-size:15px}
-  html.settings-window #page-settings .setting-row {padding:12px 0;gap:16px}
-  html.settings-window #page-settings .setting-row b {font-size:14px}
-  html.settings-window #page-settings .setting-row small {font-size:12.5px;line-height:1.55}
-  html.settings-window #page-settings .theme-presets {gap:9px}
-  html.settings-window #page-settings .theme-presets button {height:42px;font-size:13px}
+  html.settings-window #page-settings .setting-card {
+    padding:18px 22px;border-radius:16px;
+    box-shadow:0 0 0 1px var(--wb-tactile-card-edge),var(--tier-paper-card-shadow);
+    transition:box-shadow var(--dur-base) var(--ease-out);
+  }
+  html.settings-window #page-settings .setting-card:hover {
+    box-shadow:0 0 0 1px var(--tier-paper-border-strong),var(--tier-paper-card-shadow);
+  }
+  html.settings-window #page-settings .setting-title {padding-bottom:12px;margin-bottom:4px;border-bottom:1px solid color-mix(in srgb,var(--ink) 6%,transparent)}
+  html.settings-window #page-settings .setting-title-row {display:flex;align-items:center;justify-content:space-between;gap:12px}
+  html.settings-window #page-settings .setting-title b {font-size:14.5px;font-weight:620;letter-spacing:-.01em}
+  html.settings-window #page-settings .setting-row {padding:11px 0;gap:16px;border-bottom:1px solid color-mix(in srgb,var(--ink) 5%,transparent)}
+  html.settings-window #page-settings .setting-row:last-child {border-bottom:0;padding-bottom:4px}
+  html.settings-window #page-settings label.setting-row {
+    margin-inline:-10px;padding-inline:10px;border-radius:10px;border-bottom-color:transparent;
+    transition:background-color var(--dur-fast) var(--ease-out);
+  }
+  html.settings-window #page-settings label.setting-row:hover {background:var(--studio-wash)}
+  html.settings-window #page-settings .setting-row b {font-size:13.5px;font-weight:560}
+  html.settings-window #page-settings .setting-row small {font-size:12px;line-height:1.5;color:var(--ink-muted)}
+  html.settings-window #page-settings .theme-presets {gap:9px;padding:8px 0 10px}
+  html.settings-window #page-settings .theme-presets button {height:42px;font-size:13px;border-radius:11px}
   html.settings-window #page-settings .setting-badge {width:26px;height:26px;border-radius:8px}
-  html.settings-window #page-settings .setting-badge svg {width:15px;height:15px}
+  html.settings-window #page-settings .setting-badge svg {width:14px;height:14px}
 }

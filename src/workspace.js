@@ -2606,21 +2606,39 @@
           ? 'data'
           : 'general';
   });
+  let lastSettingTab = '';
   function settingTab(rawValue) {
     const value = normalizeSettingTab(rawValue);
+    const changed = Boolean(lastSettingTab && lastSettingTab !== value);
+    lastSettingTab = value;
     document.dispatchEvent(new CustomEvent('suira:settings-tab', { detail: value }));
     window.SuiraGlassSelect?.close();
+    const heading = document.getElementById('sw-title');
     document.querySelectorAll('[data-setting-tab]').forEach((b) => {
       const active = b.dataset.settingTab === value;
-      if (active && document.getElementById('sw-title')) document.getElementById('sw-title').textContent = b.textContent.trim();
+      if (active && heading) heading.textContent = b.textContent.trim();
       b.classList.toggle('is-active', active);
       b.setAttribute('aria-pressed', String(active));
     });
-    document
-      .querySelectorAll('.settings-grid > [data-category]')
-      .forEach((card) => (card.hidden = card.dataset.category !== value));
+    const visibleCards = [];
+    document.querySelectorAll('.settings-grid > [data-category]').forEach((card) => {
+      const hidden = card.dataset.category !== value;
+      card.hidden = hidden;
+      if (!hidden) visibleCards.push(card);
+    });
     const scrollTarget = document.querySelector('#page-settings .settings-layout') || document.querySelector('.main-scroll');
     scrollTarget?.scrollTo?.(0, 0);
+    if (changed && document.documentElement.classList.contains('settings-painted') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (heading?.animate) {
+        heading.getAnimations().forEach(a => a.cancel());
+        heading.animate([{ opacity: 0.35, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      }
+      visibleCards.slice(0, 6).forEach((card, index) => {
+        if (!card.animate) return;
+        card.getAnimations().forEach(a => a.cancel());
+        card.animate([{ opacity: 0.25, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 190, delay: index * 24, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+      });
+    }
     if (rawValue === 'tools') {
       const details = document.querySelector('#recipe-settings details');
       if (details) details.open = true;

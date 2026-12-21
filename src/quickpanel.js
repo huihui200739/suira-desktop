@@ -270,7 +270,7 @@ function keyMarkup(key) {
       : `（面板内按 ${key.key}，全局${tap ? '轻点' : '按 '}${display}）${key.shortcutStatus?.ok === false ? ' 全局键冲突：' + key.shortcutStatus.error + '（请在设置中调整）' : ''}`;
   const title = bound ? `${key.label}${key.hint ? `：${key.hint}` : ''}${shortcutHint}`
     : custom ? `${key.label}：${key.hint}${shortcutHint}（右键可改绑）`
-    : key.state === 'unimplemented' ? `${key.label}：尚未实现` : '这个键还没有绑定动作，点击或右键可绑定';
+    : key.state === 'unimplemented' ? `${key.label}：暂未开放` : '未绑定，点击或右键配置';
   const aria = bound ? `${key.key}：${key.label}${hasConflict ? '（全局键冲突）' : ''}`
     : custom ? `${key.key}：${key.label}${hasConflict ? '（全局键冲突）' : ''}`
     : key.state === 'unimplemented' ? `${key.key}：${key.label}（尚未实现）` : `${key.key}：未绑定`;
@@ -760,7 +760,7 @@ async function finishKeyDrag(event) {
     const result = await window.suira.panel.moveBinding({ fromKey, toKey });
     if (!result?.ok) { toast(result?.error || '键位移动失败', 'error'); return; }
     await loadState();
-    $('.key', $('#key-grid')).find(button => button.dataset.key === toKey)?.focus({ preventScroll: true });
+    $$('.key', $('#key-grid')).find(button => button.dataset.key === toKey)?.focus({ preventScroll: true });
     toast(result.message || `已移到 ${toKey} 键`);
   } catch (error) {
     toast(error?.message || '键位移动失败', 'error');
@@ -1639,25 +1639,50 @@ function syncStatusRotation() {
   const notice = $('#quick-update');
   const license = $('#quick-license-btn');
   const rotate = !notice.hidden && !reducedStatusMotion.matches;
-  function display(update) {
-    notice.inert = rotate && !update;
-    license.inert = rotate && update;
+  statusSlot?.classList.toggle('is-rotating', rotate);
+  function display(showUpdate, animate = false) {
+    if (!rotate) {
+      notice.inert = false;
+      license.inert = false;
+      notice.classList.remove('is-exiting');
+      license.classList.remove('is-exiting');
+      return;
+    }
+    const prevUpdate = !notice.inert;
+    if (animate && prevUpdate !== showUpdate) {
+      const leaving = prevUpdate ? notice : license;
+      const entering = showUpdate ? notice : license;
+      entering.classList.remove('is-exiting');
+      leaving.classList.add('is-exiting');
+    } else {
+      notice.classList.remove('is-exiting');
+      license.classList.remove('is-exiting');
+    }
+    notice.inert = !showUpdate;
+    license.inert = showUpdate;
   }
-  display(rotate && !license.matches(':focus,:hover'));
+  display(rotate && !license.matches(':focus,:hover'), false);
   if (!rotate || document.hidden) return;
   rotationTimer = setInterval(() => {
-    if (!statusSlot.matches(':hover,:focus-within')) display(notice.inert);
-  }, 4500);
+    if (!statusSlot.matches(':hover,:focus-within')) display(notice.inert, true);
+  }, 3800);
 }
 document.addEventListener('visibilitychange', syncStatusRotation);
 reducedStatusMotion.addEventListener('change', syncStatusRotation);
 function renderUpdate(value){
   const notice = $('#quick-update');
   const wasHidden = notice.hidden;
-  notice.hidden = !value.version || !['available','downloading','ready'].includes(value.phase);
+  const active = Boolean(value.version && ['available','downloading','ready'].includes(value.phase));
+  notice.hidden = !active;
+  notice.dataset.phase = active ? value.phase : '';
+  const ver = value.version ? `v${value.version}` : '';
+  notice.textContent = value.phase === 'ready' ? `重启更新 ${ver}`
+    : value.phase === 'downloading' ? `下载 ${ver} · ${Math.round(value.percent || 0)}%`
+    : `新版本 ${ver}`;
+  notice.dataset.hint = value.phase === 'ready' ? `${ver} 已就绪，点击重启安装`
+    : value.phase === 'downloading' ? `正在下载 ${ver}（${Math.round(value.percent || 0)}%）`
+    : `发现新版本 ${ver}，点击查看更新内容`;
   if (wasHidden !== notice.hidden) syncStatusRotation();
-  notice.textContent = value.phase === 'ready' ? '重启更新 ' + value.version
-    : value.phase === 'downloading' ? value.version + ' · ' + Math.round(value.percent || 0) + '%' : '更新 ' + value.version;
   updateState=value;$('#update-version').textContent=`当前 ${value.current||''}${value.version?' → '+value.version:''}`;
   $('#update-message').textContent=value.message||'检查是否有新的正式版本。';
   const notes = $('#update-notes');
@@ -2947,6 +2972,8 @@ function installEvents() {
     } else {
       renderRecentContext();
     }
+    window.suira.updates?.state?.().then(value => { if (value) renderUpdate(value); }).catch(() => {});
+    syncStatusRotation();
     openGuide(null,true)?.catch(()=>{});
   });
 }

@@ -120,8 +120,8 @@
     if (title) title.textContent = isPro ? '管理 Pro 许可证' : '免费版与 Pro';
     if (settingMeta) {
       settingMeta.textContent = isPro
-        ? (state.offlineUnbound ? '随序 Pro 已激活，不限设备数。' : `随序 Pro 已激活，可用于 ${state.maxDevices || 2} 台电脑。`)
-        : quotaTitle + '。Pro 解锁长截图自动滚动、截图水印和一键智能脱敏，语音和写作不限次数。';
+        ? (state.offlineUnbound ? '随序 Pro 已激活 · 不限设备' : `随序 Pro 已激活 · 可用于 ${state.maxDevices || 2} 台电脑`)
+        : quotaTitle + ' · 升级 Pro 解锁自动滚动长图、截图水印、智能脱敏与不限次语音写作';
     }
     if (settingKey) {
       settingKey.hidden = !isPro || !state.maskedKey;
@@ -132,8 +132,8 @@
     }
     if (settingBoundary) {
       settingBoundary.textContent = isPro
-        ? '已解锁自动滚动、截图水印、一键智能脱敏、智能分类、批量处理、步骤 PDF、高帧录制和讲解字幕。语音、写作和工作现场不限。'
-        : starter ? '首次离线可试用 24 小时。已用次数会计入首次同步的额度。' : '手动长截图、单张识字和翻译不限。免费版显示最近 100 条剪贴板历史，可保存 3 个工作现场。';
+        ? '已解锁自动滚动长图、截图水印、智能脱敏、批量处理、高帧录屏与无限工作现场，语音和写作不限次。'
+        : starter ? '首次离线可试用 24 小时，已用次数将在联网后同步。' : '手动长截图、单张识字和翻译不限。免费版显示最近 100 条剪贴板历史，可保存 3 个工作现场。';
     }
     const allowance = document.getElementById('local-ai-allowance');
     const { voice, writing } = state.trials || {};
