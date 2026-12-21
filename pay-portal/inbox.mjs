@@ -36,6 +36,7 @@ export async function notify(env, id) {
 export async function retryInbox(env) {
   const db = env.FEEDBACK_DB;
   await db.prepare('DELETE FROM inbox_sessions WHERE expires<=unixepoch()').run();
+  await db.prepare('DELETE FROM inbox_email_codes WHERE issued<=unixepoch()-3600').run();
   await db.prepare('DELETE FROM inbox_codes WHERE expires<=unixepoch()').run();
   if (!env.FEEDBACK_TO || !env.FEEDBACK_MAIL) return;
   const due = await db.prepare('SELECT id FROM feedback_work WHERE next_attempt<=unixepoch() ORDER BY next_attempt LIMIT 8').all();
@@ -54,7 +55,85 @@ const cookie = (token, lifetime) => ({
   'Set-Cookie':'__Host-inbox='+token+'; Path=/; Max-Age='+lifetime+'; HttpOnly; Secure; SameSite=Lax'
 });
 
-export async function inbox(request, env, hash) {
+// The random browser secret never enters the database. A copied database
+// alone cannot be used to check guesses for a short numeric code.
+const otpCookie = '__Host-inbox-otp';
+const otpLifetime = 300;
+function browserSecret(request) {
+  return request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-inbox-otp=([a-f0-9-]{36})(?:;|$)/)?.[1];
+}
+function sixDigits() {
+  const n = new Uint32Array(1);
+  do { crypto.getRandomValues(n); } while (n[0] >= 4294000000);
+  return String(n[0] % 1000000).padStart(6,'0');
+}
+
+async function requestOtp(request, env, hash, email, ctx) {
+  const owner = env.INBOX_OWNER?.trim().toLowerCase();
+  if (!owner || !env.FEEDBACK_MAIL) return response(503);
+  if (typeof email !== 'string' || email.length > 254) return response(400);
+  const nonce = crypto.randomUUID();
+  // Check the same global cooldown for all addresses. The email comparison
+  // and delivery happen outside the response path, including for unknown users.
+  const blocked = await env.FEEDBACK_DB.prepare(
+    'SELECT count(*) AS n FROM inbox_email_codes WHERE issued>unixepoch()-3600 ' +
+    'HAVING count(*)>=8 OR max(issued)>unixepoch()-60'
+  ).first();
+  if (blocked) return response(429);
+  const job = deliverOtp(request,env,hash,email,owner,nonce);
+  if (ctx) ctx.waitUntil(job);
+  else await job;
+  return response(200,{ok:true},{
+    'Set-Cookie':otpCookie+'='+nonce+'; Path=/; Max-Age='+otpLifetime+'; HttpOnly; Secure; SameSite=Strict'
+  });
+}
+
+async function deliverOtp(request,env,hash,email,owner,nonce) {
+  if (email.trim().toLowerCase() !== owner) return;
+  const db = env.FEEDBACK_DB;
+  const code = sixDigits();
+  const challenge = await hash('otp:'+owner+':'+nonce);
+  const proof = await hash('email:'+nonce+':'+code);
+  const issued = await db.prepare(
+    'INSERT INTO inbox_email_codes(challenge,proof,issued,remaining) SELECT ?,?,unixepoch(),0 ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM inbox_email_codes WHERE issued>unixepoch()-60) ' +
+    'AND (SELECT count(*) FROM inbox_email_codes WHERE issued>unixepoch()-3600)<8 RETURNING issued'
+  ).bind(challenge,proof).first();
+  if (!issued) return;
+  try {
+    const sent = await env.FEEDBACK_MAIL.send({
+      from:'feedback@notify.suira.me', to:owner, subject:'随序 · 反馈管理登录验证码',
+      text:['登录验证码：'+code,'','请在发起登录的浏览器中输入，5 分钟内有效，只能使用一次。',
+        '请勿转发或向他人提供验证码。如果你没有发起登录，请忽略这封邮件。'].join('\n')
+    });
+    if (!sent?.messageId || sent.permanentBounces?.length || sent.suppressedRecipients?.length) throw Error();
+  } catch {
+    await db.prepare("UPDATE inbox_email_codes SET used=1,proof='' WHERE challenge=?").bind(challenge).run();
+    console.warn('Inbox login mail could not be delivered');
+    return;
+  }
+  // Accept attempts only after the provider has accepted the message.
+  await db.prepare('UPDATE inbox_email_codes SET remaining=5 WHERE challenge=? AND used=0').bind(challenge).run();
+  const previous = browserSecret(request);
+  if (previous) await db.prepare("UPDATE inbox_email_codes SET used=1,proof='' WHERE challenge=?")
+    .bind(await hash('otp:'+owner+':'+previous)).run();
+}
+
+async function redeemOtp(request, env, hash, otp) {
+  const nonce = browserSecret(request);
+  const owner = env.INBOX_OWNER?.trim().toLowerCase();
+  if (!owner || !nonce || typeof otp !== 'string' || !/^[0-9]{6}$/.test(otp)) return false;
+  const proof = await hash('email:'+nonce+':'+otp);
+  // Consume the attempt and the successful code in one atomic update.
+  const attempt = await env.FEEDBACK_DB.prepare(
+    "UPDATE inbox_email_codes SET remaining=remaining-1, used=(proof=?), " +
+    "proof=CASE WHEN proof=? OR remaining=1 THEN '' ELSE proof END " +
+    'WHERE challenge=? AND used=0 AND remaining>0 AND issued>unixepoch()-? RETURNING used'
+  ).bind(proof,proof,await hash('otp:'+owner+':'+nonce),otpLifetime).first();
+  return attempt?.used === 1;
+}
+
+export async function inbox(request, env, hash, ctx) {
   const {origin,pathname} = new URL(request.url);
   if (origin !== 'https://suira.me') return response(404);
   const db = env.FEEDBACK_DB;
@@ -73,7 +152,7 @@ export async function inbox(request, env, hash) {
     if (digest) await db.prepare('DELETE FROM inbox_sessions WHERE digest=?').bind(digest).run();
     return response(200,{ok:true},cookie('',0));
   }
-  if (action === 'login') {
+  if (action === 'login' || action === 'send-code') {
     const key = request.headers.get('CF-Connecting-IP');
     if (!key || !(await env.INBOX_LIMIT.limit({key})).success) return response(429);
   } else if (!session) return response(401);
@@ -94,11 +173,16 @@ export async function inbox(request, env, hash) {
     body = JSON.parse(new TextDecoder().decode(buffer.subarray(0,offset)));
   } catch { return response(400); }
   if (!body || typeof body !== 'object') return response(400);
+  if (action === 'send-code') return requestOtp(request,env,hash,body.email,ctx);
   if (action === 'login') {
-    if (typeof body.key !== 'string' || !/^[a-f0-9]{64}$/.test(body.key)) return response(401);
-    const code = await db.prepare('DELETE FROM inbox_codes WHERE digest=? AND expires>unixepoch() RETURNING digest')
-      .bind(await hash(body.key)).first();
-    if (!code) return response(401);
+    if (body.otp !== undefined) {
+      if (!await redeemOtp(request,env,hash,body.otp)) return response(401);
+    } else {
+      if (typeof body.key !== 'string' || !/^[a-f0-9]{64}$/.test(body.key)) return response(401);
+      const code = await db.prepare('DELETE FROM inbox_codes WHERE digest=? AND expires>unixepoch() RETURNING digest')
+        .bind(await hash(body.key)).first();
+      if (!code) return response(401);
+    }
     const value = crypto.randomUUID(), lifetime = 14*24*60*60;
     await db.prepare('INSERT INTO inbox_sessions(digest,expires) VALUES (?,unixepoch()+?)').bind(await hash('session:'+value),lifetime).run();
     if (session) await db.prepare('DELETE FROM inbox_sessions WHERE digest=?').bind(digest).run();
@@ -141,17 +225,29 @@ function shell(content) {
   return `<!doctype html><html lang="zh-CN"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>反馈管理 · 随序</title><link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/inbox.css"><script defer src="/inbox.js"></script></head>
+  <link rel="stylesheet" href="/inbox.css?v=2"><script defer src="/inbox.js?v=2"></script></head>
   <body><header><a href="/"><img src="/icon.png" width="32" height="32" alt="">随序</a>
   <span>反馈管理</span>${content === form ? '' : '<button id="logout">退出登录</button>'}</header>
   <main>${content}</main></body></html>`;
 }
-const form = `<form id="login">
-  <img src="/icon.png" alt="" width="52" height="52"><h1>登录反馈管理</h1>
-  <p>仅限随序团队成员访问。请在项目的 pay-portal 文件夹双击「打开反馈管理」，即可在本机登录。</p>
-  <label for="key">一次性登录码</label>
-  <input type="password" id="key" required autocomplete="one-time-code" maxlength="100" placeholder="输入一次性登录码">
-  <p role="alert" id="error" hidden></p><button class="primary">登录</button>
+const form = `<form id="login" method="post" action="/inbox">
+  <img src="/icon.png" alt="" width="48" height="48">
+  <h1>登录反馈管理</h1>
+  <p>请使用绑定的管理员 QQ 邮箱。</p>
+  <label for="email">管理员邮箱</label>
+  <input type="email" name="email" id="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" placeholder="请输入 QQ 邮箱">
+  <div id="code-row" hidden>
+    <label for="otp">邮箱验证码</label>
+    <div class="otp-box">
+      <input type="text" id="otp" autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" disabled required placeholder="6 位数字">
+      <button id="resend" type="button">重新发送</button>
+    </div>
+    <small role="status">验证码 5 分钟内有效。未收到请核对邮箱或查看垃圾箱。</small>
+  </div>
+  <p role="alert" id="error" hidden></p>
+  <button class="primary" id="sign-in">获取验证码</button>
+  <button type="button" id="change-email" hidden>修改邮箱</button>
+  <noscript>请启用 JavaScript 后再登录。</noscript>
 </form>`;
 export const login = shell(form);
 export const view = shell(`<div class="title"><h1>反馈收件箱</h1><button id="reload">刷新</button></div>

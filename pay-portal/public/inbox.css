@@ -22,9 +22,6 @@ h1{font-size:30px;margin:0;letter-spacing:-.03em}
 .title{margin:38px 0 20px}
 #login,.columns>*,nav button[aria-pressed=true]{background:white;border:1px solid #e0e7f1;box-shadow:0 10px 36px -16px #23447522;border-radius:20px}
 #login{max-width:428px;margin:10vh auto;padding:38px}
-#login h1{font-size:25px;margin-top:15px}
-#login p{margin:6px 0 26px;color:#62718a}
-#login button{margin-top:22px;width:100%}
 label{display:block;margin-bottom:8px;font-size:14px;font-weight:600}
 nav{gap:5px}
 nav button{border-color:transparent;background:none;color:#586a80}
@@ -61,3 +58,20 @@ dd{margin:0;overflow-wrap:anywhere}
   .line{gap:5px}dl{padding:12px;gap:6px 10px}
 }
 #mail-warning{font-size:14px;background:#edf4ff;color:#224f8a;border-radius:12px;padding:12px 16px}
+
+#login h1{font-size:25px;margin-top:15px}
+#login p{margin:6px 0 24px;color:#62718a;font-size:14px}
+#login input{height:48px;font-size:16px}
+#login input:read-only{background:#f6f8fb;color:#50617a}
+#login .primary{margin-top:22px;width:100%;min-height:48px;font-size:16px}
+#login #error{margin:16px 0 0}
+#code-row{margin-top:18px}
+#code-row small{display:block;margin-top:8px}
+.otp-box{display:flex;gap:8px}
+#otp{letter-spacing:.18em;font-variant-numeric:tabular-nums}
+#otp::placeholder{letter-spacing:0}
+#resend,#change-email{color:#155ecc}
+#resend{padding:8px 10px;background:#f4f8ff;min-width:98px}
+#change-email{display:block;margin:10px auto -10px;border:0}
+@media(max-width:760px){#login{margin:clamp(18px,6vh,60px) auto}#login h1{font-size:23px}}
+@media(max-width:360px){#login{padding:20px}#login #otp{padding-inline:10px;letter-spacing:.1em}}

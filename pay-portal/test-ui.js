@@ -9,13 +9,13 @@ const { openPageSession } = require('../tools/cdp-browser');
 
 async function verify() {
   const server = createAppServer();
-  const {view} = await import('./inbox.mjs');
+  const {view,login} = await import('./inbox.mjs');
   const [serve] = server.listeners('request');
   server.removeListener('request',serve);
   server.on('request',(req,res)=> {
     if (req.url!=='/inbox') return serve(req,res);
     res.writeHead(200,{'content-type':'text/html; charset=utf-8'});
-    res.end(view);
+    res.end(req.headers.cookie?.includes('mockSession=1') ? view : login);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
@@ -49,6 +49,12 @@ async function verify() {
     }
     await send('Page.addScriptToEvaluateOnNewDocument',{source:`
       window.fetch = async (url, options) => {
+        if (url === '/api/inbox/send-code') return Response.json({ok:true});
+        if (url === '/api/inbox/login') {
+          if (JSON.parse(options.body).otp !== '012345') return Response.json({},{status:401});
+          document.cookie='mockSession=1; Path=/';
+          return Response.json({ok:true});
+        }
         if (url === '/api/inbox/list') {
           const record = {id:'00000000-0000-4000-8000-000000000000',created_at:'2026-12-21 01:05:12',category:'idea',status:'new',
             version:'0.2.97',message:'希望长截图支持保存为 PDF，这样整理课堂资料时就可以直接打印了。',email:'demo@example.com',
@@ -258,8 +264,24 @@ async function verify() {
     await evaluate('findId("feedback-form").requestSubmit();true');
     await until('!findId("feedback-sent").hidden && findId("receipt").textContent===window.retryId');
     await shot('sent');
-    await send('Page.navigate',{url:origin+'/inbox'});
-    await until('findId("items")?.children.length===2');
+    const deepLink='00000000-0000-4000-8000-000000000000';
+    await send('Page.navigate',{url:origin+'/inbox#'+deepLink});
+    await until('findId("login") && findId("email")');
+    await resize(390,844);
+    await shot('login-phone');
+    await evaluate('findId("email").value="demo@example.com";findId("login").requestSubmit();true');
+    await until('!findId("otp").disabled && findId("resend").disabled');
+    await shot('code-phone');
+    await resize(320,620);
+    await send('Page.reload');
+    await wait(350);
+    await until('findId("otp") && !findId("otp").disabled && findId("resend").disabled');
+    await evaluate('findId("otp").value="000001";findId("login").requestSubmit();true');
+    await until('!findId("error").hidden');
+    await evaluate('findId("otp").value="012345";findId("login").requestSubmit();true');
+    await until('findId("search")?.value==="'+deepLink+'" && findId("items").children.length===2');
+    await evaluate('findId("search").value="";findId("reload").click();true');
+    console.log('PASS mobile OTP login, resend timer, reload, incorrect code and deep link');
     await resize(1360,860);
     await shot('inbox');
     await evaluate('findId("note").value="本地测试";findId("status").value="done";findId("save").click();true');

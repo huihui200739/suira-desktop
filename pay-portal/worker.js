@@ -494,7 +494,7 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
     if (pathname === '/inbox' || pathname.startsWith('/api/inbox/')) {
-      try { return await inbox(request,env,sha256Hex); }
+      try { return await inbox(request,env,sha256Hex,ctx); }
       catch { return Response.json({}, {status:503,headers:{'Cache-Control':'no-store'}}); }
     }
     if (pathname === '/api/feedback') {

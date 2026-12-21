@@ -21,3 +21,13 @@ CREATE TABLE IF NOT EXISTS inbox_codes (
   digest TEXT PRIMARY KEY,
   expires INTEGER NOT NULL
 );
+
+-- Keep an hour of issuance timestamps for the inbox-wide send budget.
+CREATE TABLE IF NOT EXISTS inbox_email_codes (
+  challenge TEXT PRIMARY KEY,
+  proof TEXT NOT NULL,
+  issued INTEGER NOT NULL,
+  remaining INTEGER NOT NULL DEFAULT 5,
+  used INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS inbox_email_issued ON inbox_email_codes(issued);

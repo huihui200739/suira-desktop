@@ -12,21 +12,85 @@
       location.reload();
       throw Error('登录已过期');
     }
-    if (!res.ok) throw Error(({401:'登录码无效或已过期，请重新打开反馈管理',429:'请稍等一分钟再试',409:'这条反馈已有变化，请先复制备注，再刷新页面。'})[res.status] || '操作失败，请稍后重试。');
+    if (!res.ok) throw Error(({401:'验证码错误或已失效，请核对后重试。',429:'请求过于频繁，请稍后再试。',503:'服务暂时不可用，请稍后重试。',409:'这条反馈已有变化，请先复制备注，再刷新页面。'})[res.status] || '操作失败，请稍后重试。');
     return res.json();
   }
   window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   const code = location.hash.match(/^#login=([a-f0-9]{64})$/)?.[1];
   if (code) history.replaceState(null,'','/inbox');
   if ($('login')) {
-    $('login').onsubmit = async e => {
-      e.preventDefault();
-      const button = $('login').querySelector('button');
-      button.disabled = true;
-      try { await api('login',{key:$('key').value.trim()}); location.reload(); }
-      catch (err) { error(err.message); button.disabled=false; }
+    const email=$('email'), otp=$('otp'), button=$('sign-in'), resend=$('resend');
+    let busy=false, deadline=0, timer;
+    function forget() { try { sessionStorage.removeItem('inbox-request'); } catch {} }
+    const updateResend = () => {
+      const seconds=Math.ceil((deadline-Date.now())/1000);
+      resend.disabled=busy || seconds>0;
+      resend.textContent=seconds>0 ? seconds+' 秒后重发' : '重新发送';
+      if (seconds<=0) clearInterval(timer);
     };
-    if (code) { $('key').value=code; $('login').requestSubmit(); }
+    function stage(verify) {
+      $('code-row').hidden=$('change-email').hidden=!verify;
+      email.readOnly=verify;
+      otp.disabled=!verify;
+      otp.value='';
+      button.textContent=verify?'登录':'获取验证码';
+      if (verify) {
+        clearInterval(timer);
+        timer=setInterval(updateResend,1000);
+        updateResend();
+        otp.focus();
+      } else {
+        clearInterval(timer);
+        email.focus();
+      }
+    }
+    async function submit(action, data) {
+      if (busy) return;
+      error('');
+      busy=true;
+      const send=action==='send-code';
+      button.disabled=resend.disabled=$('change-email').disabled=true;
+      email.readOnly=true;
+      button.textContent=send?'正在发送…':'正在登录…';
+      try {
+        await api(action,data);
+        if (!send) {
+          forget();
+          location.reload();
+          return;
+        }
+        deadline=Date.now()+60000;
+        try { sessionStorage.setItem('inbox-request',JSON.stringify({email:email.value,deadline})); } catch {}
+        stage(true);
+      } catch(err) {
+        error(err.message);
+        if (!send && !otp.disabled) otp.select();
+      } finally {
+        busy=false;
+        button.disabled=$('change-email').disabled=false;
+        button.textContent=otp.disabled?'获取验证码':'登录';
+        email.readOnly=!otp.disabled;
+        updateResend();
+      }
+    }
+    $('login').onsubmit = e => {
+      e.preventDefault();
+      if (otp.disabled) submit('send-code',{email:email.value.trim()});
+      else submit('login',{otp:otp.value});
+    };
+    resend.onclick=()=>submit('send-code',{email:email.value.trim()});
+    $('change-email').onclick=()=>{error(''); forget(); stage(false);};
+    if (code) submit('login',{key:code});
+    else {
+      try {
+        const pending=JSON.parse(sessionStorage.getItem('inbox-request'));
+        if (pending?.deadline+240000>Date.now()) {
+          deadline=pending.deadline;
+          email.value=pending.email;
+          stage(true);
+        } else forget();
+      } catch { forget(); }
+    }
     return;
   }
 
