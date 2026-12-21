@@ -1,8 +1,23 @@
 'use strict';
-const assert=require('node:assert/strict');const {LongCaptureSession,sameSource}=require('../lib/long-capture-session');
+const assert=require('node:assert/strict');const {LongCaptureSession,toggleAutoScroll,sameSource}=require('../lib/long-capture-session');
 const target={hwnd:'1',pid:2,processStartedAt:3,title:'滚动页面',bounds:{x:10,y:10,width:300,height:400}};
 const make=offset=>{const w=120,h=240,data=Buffer.alloc(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,n=((y+offset)*7919)^(x*104729)^((y+offset)*x*23);data[i]=n%251;data[i+1]=(n>>>5)%241;data[i+2]=(n>>>11)%239;data[i+3]=255;}return{width:w,height:h,data};};
 (async()=>{
+  // Denial must leave an in-progress manual capture intact, even when paused.
+  let pro=false, focusCount=0, starts=0;
+  const wheel={target,controller:{paused:true,resume(){this.paused=false;}},
+    scroller:{start(){starts++;this.running=true;return true;},stop(){this.running=false;}}};
+  const deps={isPro:()=>pro,current:()=>true,focus:async()=>{focusCount++;}};
+  assert.equal((await toggleAutoScroll(wheel,deps)).code,'PRO_REQUIRED');
+  assert.deepEqual([wheel.controller.paused,focusCount,starts],[true,0,0]);
+  pro=true;
+  assert.equal((await toggleAutoScroll(wheel,{...deps,focus:async()=>{pro=false;}})).code,'PRO_REQUIRED');
+  pro=true;
+  assert.equal((await toggleAutoScroll(wheel,{...deps,current:()=>false})).ok,false);
+  assert.equal((await toggleAutoScroll(wheel,deps)).autoScrolling,true);
+  pro=false;
+  assert.equal((await toggleAutoScroll(wheel,deps)).autoScrolling,false);
+  assert.equal(starts,1);
   let offset=0,current=target,captures=0;
   const session=new LongCaptureSession({first:make(0),target,current:async()=>current,capture:async()=>{captures++;return make(offset);},auto:false});
   offset=70;await session.poll();assert.equal(session.model.frames,1,'滚动中的首帧不立即拼接');await session.poll();assert.equal(session.model.frames,2);assert.equal(session.model.height,310);

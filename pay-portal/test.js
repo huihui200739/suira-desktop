@@ -196,7 +196,7 @@ async function run() {
       assert.ok(html.includes('src=\"/site.js\"'));
       const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
       assert.equal(new Set(ids).size, ids.length, 'landing-page IDs must be unique');
-      for (const id of ['capture-selection', 'selection-measure', 'capture-live-label']) {
+      for (const id of ['capture-selection', 'selection-measure', 'capture-live-label', 'collect', 'lake', 'plan-pro', 'plan-free']) {
         assert.ok(ids.includes(id), 'missing interactive capture demo control: ' + id);
       }
       assert.match(html, /真实截图由随序桌面端完成/);
@@ -468,7 +468,7 @@ async function run() {
       LICENSE_SEATS: seats
     };
 
-    const packagePath = '/download/Suira-0.2.95-x64.exe';
+    const packagePath = '/download/Suira-0.2.96-x64.exe';
     const download = (path, init) => worker.fetch(new Request('https://suira.me'+path, init), workerEnv);
     const oldFetch = global.fetch;
     try {
@@ -481,7 +481,7 @@ async function run() {
         assert.equal(init.headers.get('Range'), 'bytes=1-3');
         if (fetches === 1) return Response.redirect('https://release-assets.githubusercontent.com/example');
         return new Response('abc',{status:206, headers:{
-          'Content-Range':'bytes 1-3/216322381','Content-Length':'3','Set-Cookie':'private=test'
+          'Content-Range':'bytes 1-3/216323710','Content-Length':'3','Set-Cookie':'private=test'
         }});
       };
       assert.equal((await download('/download/other.exe')).status,404);

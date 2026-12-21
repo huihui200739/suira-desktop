@@ -142,7 +142,7 @@ const imageEditor = require('./lib/image-editor');
 const {shortcutAdapter,shortcutReport}=require('./lib/shortcut-policy');
 const {markdownPaths,createMarkdownFiles}=require('./lib/markdown-files');
 const { EDGES: WINDOW_EDGES, resizeBounds, fitWorkArea, clipToWorkAreas } = require('./lib/window-resize');
-const {LongCaptureSession,sameSource:sameLongCaptureSource}=require('./lib/long-capture-session');
+const {LongCaptureSession,toggleAutoScroll,sameSource:sameLongCaptureSource}=require('./lib/long-capture-session');
 const {AutoWheelScroller}=require('./lib/wheel-scroller');
 const {RegionCapture}=require('./lib/region-capture');
 const {longCaptureTarget,settledFirstFrame,sourceProbePoint}=require('./lib/long-capture-start');
@@ -806,6 +806,13 @@ function getLicenseStore() {
 
 function broadcastLicenseUpdate(pendingKey = '', notice = {}, recipient = null) {
   const status = licenseService.getStatus(getLicenseStore());
+  if (longCapture && longCapture.canAutoScroll !== status.activated) {
+    longCapture.canAutoScroll = status.activated;
+    if (!status.activated) longCapture.scroller?.stop('license');
+    if (longCapture.controller && !longCapture.win.isDestroyed()) {
+      longCapture.win.webContents.send('long-capture:state', longCaptureState());
+    }
+  }
   for (const win of [mainWindow, settingsWindow, quickWindow]) {
     if (win && !win.isDestroyed()) {
       const update = (win === mainWindow || win === settingsWindow) && pendingKey ? { ...status, pendingKey } : status;
@@ -3666,12 +3673,18 @@ function sendLongPreview(session,force=false) {
   }catch(error){console.warn('长图预览生成失败:',error.message);}
 }
 
+function canAutoScrollLongCapture() {
+  // A license read failure must never prevent a manual capture.
+  try { return licenseService.getStatus(getLicenseStore()).activated === true; }
+  catch { return false; }
+}
+
 function longCaptureState() {
   const session=longCapture;
   // 采集器还没建好之前不对外报状态：渲染层用页面自带的「正在准备」占位，
   // 调用方（自动化检查、外部脚本）也不会把准备阶段误当成已开始采集。
   if(!session?.controller)return null;
-  return session.controller.state();
+  return {...session.controller.state(),canAutoScroll:session.canAutoScroll};
 }
 
 /** 结束会话：先摘掉全局状态，再拆窗口，避免 closed 回调递归。 */
@@ -3720,6 +3733,7 @@ async function startLongCapture(selection,fromPicker=false) {
     win=createLongCaptureWindow();
     win.setBounds(hud);
     session={win,preview:null,outline:null,worker,rect,physical,target:null,model:null,finishing:false,canceled:false,controller:null,scroller:null,previewAt:0};
+    session.canAutoScroll=canAutoScrollLongCapture();
     longCapture=session;
     win.on('closed',()=>{if(longCapture===session)cancelLongCapture();});await win.__loaded;
     await win.__painted;
@@ -3770,14 +3784,14 @@ async function startLongCapture(selection,fromPicker=false) {
     const probePoint=sourceProbePoint(physical,[hud,previewBox].map(box=>screen.dipToScreenRect(null,box)));
     session.controller=new LongCaptureSession({first,target,current:()=>foregroundProbe.queryAt(probePoint),capture:captureFrame,
       onAutoScrollStop:()=>{session.scroller?.stop('session');},
-      onState:state=>{if(!win.isDestroyed())win.webContents.send('long-capture:state',state);},
+      onState:state=>{if(!win.isDestroyed())win.webContents.send('long-capture:state',{...state,canAutoScroll:session.canAutoScroll});},
       onPreview:()=>sendLongPreview(session)});
     session.scroller=new AutoWheelScroller({
       point:probePoint,targetHwnd:target.hwnd,targetPid:target.pid,captureRect:physical,
       intervalMs:280,wheelDelta:-240,maxStallPulses:4,maxFrames:60,
       canSendPulse:async()=>{
         if(longCapture!==session||session.canceled||session.finishing||win.isDestroyed()||session.controller.paused||session.controller.stopped)return false;
-        return sameLongCaptureSource(target,await foregroundProbe.queryAt(probePoint));
+        return session.canAutoScroll && sameLongCaptureSource(target,await foregroundProbe.queryAt(probePoint));
       },
       onStateChange:(active,reason)=>{
         if(!session.controller||session.canceled||session.finishing)return;
@@ -3887,7 +3901,7 @@ async function finishLongCapture() {
   }catch(error){
     session.finishing=false;session.controller.stage='paused';
     session.controller.message=error.message||'长图生成失败';
-    if(session.win&&!session.win.isDestroyed())session.win.webContents.send('long-capture:state',session.controller.state());
+    if(session.win&&!session.win.isDestroyed())session.win.webContents.send('long-capture:state',longCaptureState());
     return {ok:false,error:error.message||'长图生成失败'};
   }
 }
@@ -5008,16 +5022,14 @@ function registerIpc() {
     if(!session||session.win?.isDestroyed?.()||event.sender!==session.win?.webContents)return {ok:false,error:'长截图已结束'};
     if(session.finishing)return {ok:false,error:'正在生成长图'};
     if(!session.controller||!session.scroller)return {ok:false,error:'正在准备采集，请稍候'};
-    if(session.scroller.running){
-      session.scroller.stop('manual');
-      return {ok:true,autoScrolling:false};
-    }
-    if(session.controller.paused)session.controller.resume();
-    if(session.target?.hwnd&&typeof foregroundProbe.focusTo==='function'){
-      await foregroundProbe.focusTo(session.target.hwnd).catch(()=>{});
-    }
-    const started=session.scroller.start();
-    return {ok:started,autoScrolling:Boolean(session.scroller.running)};
+    return toggleAutoScroll(session,{
+      current:()=>longCapture===session&&!session.win.isDestroyed(),
+      isPro:()=>{
+        session.canAutoScroll=canAutoScrollLongCapture();
+        return session.canAutoScroll;
+      },
+      focus:hwnd=>foregroundProbe.focusTo?.(hwnd).catch(()=>{})
+    });
   });
   windowIpc.handle('image-editor:open', async (event, options={}) => {
     try {

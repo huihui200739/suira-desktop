@@ -8,7 +8,7 @@ const executable=[process.env.SUIRA_ELECTRON,'C:\\suira-electron\\electron.exe',
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),children=[],sockets=[];
 async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 async function until(fn,label){let error;for(let n=0;n<150;n++){try{const v=await fn();if(v)return v;}catch(e){error=e;}await wait(100);}throw Error(label||error?.message||'状态超时');}
-async function launch(file,p){assert.ok(executable,'Set SUIRA_ELECTRON or install Electron');const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const fd=fs.openSync(file+'.log','w');const c=spawn(executable,[file,'--remote-debugging-port='+p],{cwd:root,env,windowsHide:true,stdio:['ignore',fd,fd]});children.push(c);fs.closeSync(fd);}
+async function launch(file,p){assert.ok(executable,'Set SUIRA_ELECTRON or install Electron');const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const fd=fs.openSync(file+'.log','w');const c=spawn(executable,[file,'--remote-debugging-port='+p,'--user-data-dir='+path.join(tmp,path.basename(file)==='app.js'?'profile':'source-profile')],{cwd:root,env,windowsHide:true,stdio:['ignore',fd,fd]});children.push(c);fs.closeSync(fd);}
 async function page(p,select){const client=await until(()=>connect(p,select));sockets.push(client.ws);return client;}
 (async()=>{
   const ap=await port(),fp=await port(),entry=path.join(tmp,'app.js'),fixture=path.join(tmp,'fixture.js');
@@ -36,6 +36,11 @@ async function page(p,select){const client=await until(()=>connect(p,select));so
     await overlay.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:rect.x+rect.width,y:rect.y+rect.height,button:'left',buttons:0,clickCount:1});
     if(entry==='toolbar')await overlay.evaluate(`document.querySelector('[data-action="long"]').click(),true`);
     const hud=await page(ap,t=>t.url.endsWith('/long-capture.html'));const initial=await until(()=>hud.evaluate('window.suira.longCapture.state()'));assert.equal(initial.frames,1);const targetRecords=fs.readFileSync(trace,'utf8').trim().split('\n').map(JSON.parse).filter(r=>r.type==='target');assert.equal(targetRecords.at(-1).pid,children[1].pid,'测试源被其他窗口遮挡，不能把其他应用当成测试页');
+    assert.equal(initial.canAutoScroll,false,'隔离免费配置不可启动自动滚动');
+    assert.equal((await hud.evaluate('window.suira.longCapture.toggleAutoScroll()')).code,'PRO_REQUIRED');
+    await until(()=>hud.evaluate('document.getElementById("long-autoscroll").classList.contains("is-pro-only")'));
+    assert.equal(await hud.evaluate('document.querySelector(".hud-row").scrollWidth<=document.querySelector(".hud-row").clientWidth'),true);
+    assert.equal((await hud.evaluate('window.suira.longCapture.state()')).autoScrolling,false);
     await wait(650);await source.evaluate('scrollTo(0,100)');let last;const stitched=await until(async()=>{const s=last=await hud.evaluate('window.suira.longCapture.state()');return s.frames>1?s:null;},'原生采集应在滚动后产生第二段').catch(e=>{console.log('Last state:',JSON.stringify(last));throw e;});assert.ok(stitched.height>initial.height);
     await source.evaluate('scrollTo(0,200)');await wait(900);assert.equal((await hud.evaluate('window.suira.longCapture.state()')).height,stitched.height,'回到已截内容不重复追加');
     await source.evaluate('scrollTo(0,300)');await until(async()=>(await hud.evaluate('window.suira.longCapture.state()')).height>stitched.height,'转向下滚动应继续追加');

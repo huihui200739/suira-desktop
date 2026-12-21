@@ -53,17 +53,17 @@ async function verify() {
       window.findId = id => document.getElementById(id);
     `});
     await send('Page.navigate',{url:origin+'/'});
-    await until('findId("sample")?.width && !findId("btn-generate-qr").disabled');
+    await until('findId("lake")?.naturalWidth && !findId("btn-generate-qr").disabled');
     if (process.env.SUIRA_REVIEW_SHOTS) {
       await resize(1200,630);
       await evaluate(`(() => {
         const style = document.createElement('style');
         style.id='share-preview';
-        style.textContent='header .actions,header .nav-links,.hero .actions,.hero small,main .section,.final-cta,footer{display:none} header.wrap::before{border:0}header.wrap{top:30px}header .brand{font-size:28px}header .brand img{width:46px;height:46px}header .brand::after{content:"suira.me";font-size:18px;margin-left:18px;color:var(--muted)} .hero{height:630px;padding:50px 0 0} .hero .trust{font-size:18px}';
+        style.textContent='header.wrap, .intro .actions, .hero small, .folder-label, main>section:not(.hero),footer{display:none} .hero{height:630px;padding:20px 0 0} .intro::after{content:"Windows 11　 /　suira.me";color:var(--blue);font-weight:600} .folder{animation:none}';
         document.head.append(style);
         return true;
       })()`);
-      await shot('share-95');
+      await shot('share-96');
       await evaluate('findId("share-preview").remove();true');
     }
     for (const [width,height] of [[1440,900],[1280,720],[1101,768],[1001,768],[801,860],[320,680],[360,780],[430,932],[390,844]]) {
@@ -123,16 +123,12 @@ async function verify() {
       assert.equal(rect.width-next.width,13,corner);
       assert.equal(rect.height-next.height,8,corner);
     }
-    await evaluate('findId("translate").click();true');
-    assert.equal(await evaluate('findId("result-copy").textContent'), '我的订单发货了吗？');
-    await evaluate('findId("write").click();findId("copy-text").click();true');
-    await until('window.textCopied.includes("#1028")');
-    await shot('reply');
-    await evaluate('findId("reset").click();true');
-    const message = await position();
-    await drag(message.left+40,message.top+40,0,120);
-    await evaluate('findId("translate").click();true');
-    assert.equal(await evaluate('findId("result-copy").textContent'), '预计明天发货。');
+    await evaluate('findId("collect").click();true');
+    await until('findId("print-photo").src.startsWith("data:image/png") && findId("print-photo").complete');
+    assert.equal(await evaluate('findId("print-photo").naturalWidth+" × "+findId("print-photo").naturalHeight'),await evaluate('findId("selection-measure").textContent'));
+    await until('scrollY===0');
+    await wait(850);
+    await shot('collected');
     await scroll('features');
     await shot('features');
     await key('stage-tab-panel','ArrowRight');
@@ -145,9 +141,9 @@ async function verify() {
     await evaluate('findId("shot-dialog-close").click();true');
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
-    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.95" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--blue").href'));
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.96" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--blue").href'));
     await wait(350);
-    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.95"'));
+    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.96"'));
     await shot('releases');
     for (const width of [1101,1001,801,320,390,1440]) {
       await resize(width,820);
@@ -167,7 +163,7 @@ async function verify() {
     await shot('log-phone');
     await resize(1440,900);
     await evaluate('document.querySelector(".brand").click();true');
-    await until('findId("sample")?.width && !findId("btn-generate-qr").disabled');
+    await until('findId("lake")?.naturalWidth && !findId("btn-generate-qr").disabled');
     await scroll('pricing');
     await shot('pricing');
     const quotas = await evaluate(`Object.fromEntries([...document.querySelectorAll('#allowances [data-quota]')].map(row =>
@@ -175,9 +171,16 @@ async function verify() {
     const { PRO_FEATURES } = require('../lib/license-service');
     assert.deepEqual(quotas, Object.fromEntries(Object.entries(PRO_FEATURES).map(([id, { label, limit }]) =>
       [id, [label, limit + ' 次', '不限']])));
+    await evaluate('findId("plan-free").click();true');
+    assert.ok(await evaluate('findId("plan-plus").hidden && !findId("plan-basic").hidden && !window.consult'));
+    await shot('free');
+    await evaluate('document.querySelector(".sub-action[href=\\"#allowances\\"]").click();true');
+    await until('findId("allowances").open');
     await scroll('allowances');
     await shot('allowances');
     await resize(390,844);
+    await evaluate('findId("plan-pro").click();true');
+    assert.ok(await evaluate('!findId("plan-plus").hidden && findId("plan-basic").hidden && !window.consult'));
     await scroll('checkout');
     await shot('phone-pro');
     await evaluate('findId("btn-generate-qr").click();true');

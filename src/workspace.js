@@ -2854,14 +2854,35 @@
       panguMenu.id = 'md-pangu-menu';
       panguMenu.type = 'button';
       panguMenu.className = 'quiet-btn';
-      panguMenu.textContent = '中英文自动排版 · Ctrl+Shift+L';
+      panguMenu.textContent = '中英文排版';
       panguMenu.onclick = () => formatDocumentPangu();
       const pptMenu = document.createElement('button');
       pptMenu.id = 'md-ppt-menu';
       pptMenu.type = 'button';
       pptMenu.className = 'quiet-btn';
-      pptMenu.textContent = 'PPT 演示模式 · F5';
+      pptMenu.textContent = '幻灯片演示';
       pptMenu.onclick = () => togglePpt();
+      const menuIcon = (button, path, shortcut) => {
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('aria-hidden', 'true');
+        const shape = document.createElementNS(icon.namespaceURI, 'path');
+        shape.setAttribute('d', path);
+        icon.append(shape);
+        button.prepend(icon);
+        if (shortcut) {
+          const keys = document.createElement('kbd');
+          keys.textContent = shortcut;
+          button.append(keys);
+        }
+      };
+      menuIcon(openFolderMenu, 'M3 19V5h7l2 3h9v11zM3 11h18');
+      menuIcon($('md-save'), 'M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8', 'Ctrl+S');
+      menuIcon(clear, 'M4 10a8 8 0 1 1 2 8M4 5v5h5M12 8v5l3 2');
+      menuIcon($('md-export'), 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4');
+      menuIcon(panguMenu, 'M3 6h18M3 12h11M3 18h15M17 12h4m-2-2v4', 'Ctrl+Shift+L');
+      menuIcon(pptMenu, 'M3 4h18v13H3zM12 17v4m-4 0h8M10 8l5 3-5 3z', 'F5');
+      menuIcon($('md-delete'), 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7');
       heading('文件');
       menu.append(home, openFolderMenu, $('md-save'), clear);
       heading('导出');

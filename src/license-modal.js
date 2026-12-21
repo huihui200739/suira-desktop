@@ -121,7 +121,7 @@
     if (settingMeta) {
       settingMeta.textContent = isPro
         ? (state.offlineUnbound ? '随序 Pro 已激活，不限设备数。' : `随序 Pro 已激活，可用于 ${state.maxDevices || 2} 台电脑。`)
-        : quotaTitle + '。升级 Pro 后不限次数。';
+        : quotaTitle + '。Pro 解锁长截图自动滚动，语音和写作不限次数。';
     }
     if (settingKey) {
       settingKey.hidden = !isPro || !state.maskedKey;
@@ -132,8 +132,8 @@
     }
     if (settingBoundary) {
       settingBoundary.textContent = isPro
-        ? '已解锁全部每日额度，进阶工具不限次数。'
-        : starter ? '首次离线可试用 24 小时。已用次数会计入首次同步的额度。' : '只有语音和 AI 写作计次。截图、识字、翻译等工具免费不限次数。';
+        ? '长截图可自动滚动，语音和 AI 写作不限次数。'
+        : starter ? '首次离线可试用 24 小时。已用次数会计入首次同步的额度。' : '手动长截图、识字、翻译不限。Pro 解锁自动滚动。';
     }
     const allowance = document.getElementById('local-ai-allowance');
     const { voice, writing } = state.trials || {};

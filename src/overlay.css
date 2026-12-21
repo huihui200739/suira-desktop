@@ -719,8 +719,8 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   white-space: nowrap;
 }
 .text-editor button:hover { background: var(--surface-hover); color: var(--ink); }
-.text-editor button:last-child { background: var(--accent-9); color: var(--on-accent); }
-.text-editor button:last-child:hover { background: var(--accent-10); color: var(--on-accent); }
+.text-editor button:last-child { background: var(--overlay-primary-bg, var(--accent-9)); color: var(--overlay-primary-ink, var(--on-accent)); }
+.text-editor button:last-child:hover { background: var(--overlay-primary-hover, var(--accent-10)); color: var(--overlay-primary-ink, var(--on-accent)); }
 
 .loading-state {
   position: absolute;

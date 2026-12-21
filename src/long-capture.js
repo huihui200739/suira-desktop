@@ -11,6 +11,7 @@
   let current={frames:0,width:0,height:0,paused:false,stopped:false,autoScrolling:false,stage:'preparing',message:''};
   let busy=false;
 
+  let proHintUntil=0;
   function render(next) {
     if(!next)return;
     current={...current,...next};
@@ -28,7 +29,12 @@
     document.body.classList.toggle('is-autoscrolling',scrolling);
     if(autoScrollEl){
       autoScrollEl.hidden=frames<1||Boolean(current.stopped);
+      const locked=!scrolling&&!current.canAutoScroll;
       autoScrollEl.textContent=scrolling?'暂停滚动':'自动滚动';
+      autoScrollEl.classList.toggle('is-pro-only',locked);
+      autoScrollEl.title=locked?'Pro 专享 · 免费版可直接滚动鼠标拼接':'';
+      autoScrollEl.setAttribute('aria-label',locked?'自动滚动，Pro 专享':autoScrollEl.textContent);
+      if(locked&&performance.now()<proHintUntil&&!current.paused&&!current.stopped)messageEl.textContent='自动滚动需 Pro。直接滚动鼠标即可免费拼接，回车完成。';
       autoScrollEl.classList.toggle('is-scrolling',scrolling);
       autoScrollEl.setAttribute('aria-pressed',String(scrolling));
     }
@@ -50,6 +56,7 @@
       const result=command==='autoscroll'&&typeof api.toggleAutoScroll==='function'
         ? await api.toggleAutoScroll()
         : await api.command(command);
+      if(result?.code==='PRO_REQUIRED') { current.canAutoScroll=false; proHintUntil=performance.now()+4200; render(current); }
       if(result&&result.ok===false&&result.error)messageEl.textContent=result.error;
     } catch(error) {
       messageEl.textContent=error.message||'操作未完成，请重试';
