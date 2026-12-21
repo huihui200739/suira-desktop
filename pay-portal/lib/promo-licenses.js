@@ -11,46 +11,63 @@ function normalizePromoKey(raw) {
   return LICENSE_KEY_PATTERN.test(cleaned) ? cleaned : '';
 }
 
-function parsePromoLicenseKeys(raw = process.env.PROMO_LICENSE_KEYS) {
-  const input = String(raw || '').trim();
-  if (!input) return [];
+const PROMO_ENV_KEY_PATTERN = /^PROMO_LICENSE_KEYS(_[A-Z0-9_]+)?$/;
 
-  let entries = [];
-  if (input.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(input);
-      if (Array.isArray(parsed)) entries = parsed;
-    } catch {
-      entries = [];
+function parsePromoLicenseKeys(rawOrEnv = process.env) {
+  let rawValues = [];
+  if (rawOrEnv && typeof rawOrEnv === 'object' && !Array.isArray(rawOrEnv)) {
+    for (const [envName, envVal] of Object.entries(rawOrEnv)) {
+      if (PROMO_ENV_KEY_PATTERN.test(envName) && typeof envVal === 'string' && envVal.trim()) {
+        rawValues.push(envVal);
+      }
     }
+  } else {
+    const single = String(rawOrEnv || '').trim();
+    if (single) rawValues.push(single);
   }
-  if (!entries.length) {
-    entries = input.split(/[\s,;]+/);
-  }
+  if (!rawValues.length) return [];
 
   const seen = new Set();
   const keys = [];
-  for (const entry of entries) {
-    const normalized = normalizePromoKey(entry);
-    if (!normalized || seen.has(normalized)) continue;
-    seen.add(normalized);
-    keys.push(normalized);
+  for (const raw of rawValues) {
+    const input = String(raw || '').trim();
+    if (!input) continue;
+
+    let entries = [];
+    if (input.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(input);
+        if (Array.isArray(parsed)) entries = parsed;
+      } catch {
+        entries = [];
+      }
+    }
+    if (!entries.length) {
+      entries = input.split(/[\s,;]+/);
+    }
+
+    for (const entry of entries) {
+      const normalized = normalizePromoKey(entry);
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      keys.push(normalized);
+    }
   }
   return keys;
 }
 
-function hasPromoLicenseKeys(raw = process.env.PROMO_LICENSE_KEYS) {
-  return parsePromoLicenseKeys(raw).length > 0;
+function hasPromoLicenseKeys(rawOrEnv = process.env) {
+  return parsePromoLicenseKeys(rawOrEnv).length > 0;
 }
 
 function sha256Buffer(value) {
   return crypto.createHash('sha256').update(`suira-promo-v1:${value}`, 'utf8').digest();
 }
 
-function isPromoLicenseKey(candidate, raw = process.env.PROMO_LICENSE_KEYS) {
+function isPromoLicenseKey(candidate, rawOrEnv = process.env) {
   const normalized = normalizePromoKey(candidate);
   if (!normalized) return false;
-  const keys = parsePromoLicenseKeys(raw);
+  const keys = parsePromoLicenseKeys(rawOrEnv);
   if (!keys.length) return false;
 
   const targetDigest = sha256Buffer(normalized);

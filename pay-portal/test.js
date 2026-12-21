@@ -380,13 +380,26 @@ async function run() {
 
       // Promo license keys: bypass Alipay gateway, work across /api/consult & /api/activate, enforce 2-device seat limit
       const previousPromoKeys = process.env.PROMO_LICENSE_KEYS;
+      const previousPromoBatch = process.env.PROMO_LICENSE_KEYS_BATCH2;
       process.env.PROMO_LICENSE_KEYS = 'suira-frnd-1111-2222, SUIRA-FRND-3333-4444';
+      process.env.PROMO_LICENSE_KEYS_BATCH2 = 'SUIRA-BTCH-5555-6666';
       try {
         const healthWithPromo = await (await fetch(`${appBase}/api/health`)).json();
         assert.equal(healthWithPromo.hasPromoKeys, true);
         assert.ok(!JSON.stringify(healthWithPromo).includes('SUIRA-FRND'));
+        assert.ok(!JSON.stringify(healthWithPromo).includes('SUIRA-BTCH'));
 
         const consultCallsBeforePromo = consultCalls;
+        const promoBatchConsult = await (await fetch(`${appBase}/api/consult`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ externalBuyerId: 'suira-btch-5555-6666', createLinkIfNeeded: false })
+        })).json();
+        assert.equal(promoBatchConsult.ok, true);
+        assert.equal(promoBatchConsult.allowed, true);
+        assert.equal(promoBatchConsult.grantType, 'promo');
+        assert.equal(promoBatchConsult.externalBuyerId, 'SUIRA-BTCH-5555-6666');
+        assert.equal(consultCalls, consultCallsBeforePromo, 'batch promo consult must not contact Alipay gateway');
         const promoConsult = await (await fetch(`${appBase}/api/consult`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -439,6 +452,8 @@ async function run() {
       } finally {
         if (previousPromoKeys === undefined) delete process.env.PROMO_LICENSE_KEYS;
         else process.env.PROMO_LICENSE_KEYS = previousPromoKeys;
+        if (previousPromoBatch === undefined) delete process.env.PROMO_LICENSE_KEYS_BATCH2;
+        else process.env.PROMO_LICENSE_KEYS_BATCH2 = previousPromoBatch;
       }
     } finally {
       await new Promise((resolve) => appServer.close(resolve));
@@ -623,6 +638,7 @@ async function run() {
       ALIPAY_OUT_PRODUCT_ID: DEFAULT_OUT_PRODUCT_ID,
       LICENSE_SIGNING_SECRET: 'worker-test-signing-secret',
       PROMO_LICENSE_KEYS: '["SUIRA-WRKR-AAAA-1111", "suira-wrkr-bbbb-2222"]',
+      PROMO_LICENSE_KEYS_BATCH2: 'SUIRA-WRKR-CCCC-3333',
       LICENSE_SEATS: seats
     };
 
@@ -671,6 +687,16 @@ async function run() {
     assert.equal(workerConsult.decision, 'ALLOW');
     assert.equal(workerConsult.grantType, 'promo');
     assert.equal(workerConsult.externalBuyerId, 'SUIRA-WRKR-BBBB-2222');
+
+    const workerBatchConsult = await (await worker.fetch(new Request('https://suira-pay.example/api/consult', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ externalBuyerId: 'suira-wrkr-cccc-3333', createLinkIfNeeded: false })
+    }), workerEnv)).json();
+    assert.equal(workerBatchConsult.ok, true);
+    assert.equal(workerBatchConsult.allowed, true);
+    assert.equal(workerBatchConsult.grantType, 'promo');
+    assert.equal(workerBatchConsult.externalBuyerId, 'SUIRA-WRKR-CCCC-3333');
 
     const workerAct1 = await (await worker.fetch(new Request('https://suira-pay.example/api/activate', {
       method: 'POST',

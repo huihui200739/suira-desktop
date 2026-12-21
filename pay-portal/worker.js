@@ -160,36 +160,53 @@ function timingSafeEqualBytes(a, b) {
   return diff === 0;
 }
 
-function parsePromoLicenseKeys(raw) {
-  const input = String(raw || '').trim();
-  if (!input) return [];
-  let entries = [];
-  if (input.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(input);
-      if (Array.isArray(parsed)) entries = parsed;
-    } catch {
-      entries = [];
+const PROMO_ENV_KEY_PATTERN = /^PROMO_LICENSE_KEYS(_[A-Z0-9_]+)?$/;
+
+function parsePromoLicenseKeys(rawOrEnv) {
+  const rawValues = [];
+  if (rawOrEnv && typeof rawOrEnv === 'object' && !Array.isArray(rawOrEnv)) {
+    for (const [envName, envVal] of Object.entries(rawOrEnv)) {
+      if (PROMO_ENV_KEY_PATTERN.test(envName) && typeof envVal === 'string' && envVal.trim()) {
+        rawValues.push(envVal);
+      }
     }
+  } else {
+    const single = String(rawOrEnv || '').trim();
+    if (single) rawValues.push(single);
   }
-  if (!entries.length) {
-    entries = input.split(/[\s,;]+/);
-  }
+  if (!rawValues.length) return [];
+
   const seen = new Set();
   const keys = [];
-  for (const entry of entries) {
-    let cleaned = String(entry || '').trim();
-    if (!cleaned) continue;
-    if (/^suira-/i.test(cleaned)) cleaned = cleaned.toUpperCase();
-    if (!/^[a-zA-Z0-9._:@-]{3,128}$/.test(cleaned) || seen.has(cleaned)) continue;
-    seen.add(cleaned);
-    keys.push(cleaned);
+  for (const raw of rawValues) {
+    const input = String(raw || '').trim();
+    if (!input) continue;
+    let entries = [];
+    if (input.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(input);
+        if (Array.isArray(parsed)) entries = parsed;
+      } catch {
+        entries = [];
+      }
+    }
+    if (!entries.length) {
+      entries = input.split(/[\s,;]+/);
+    }
+    for (const entry of entries) {
+      let cleaned = String(entry || '').trim();
+      if (!cleaned) continue;
+      if (/^suira-/i.test(cleaned)) cleaned = cleaned.toUpperCase();
+      if (!/^[a-zA-Z0-9._:@-]{3,128}$/.test(cleaned) || seen.has(cleaned)) continue;
+      seen.add(cleaned);
+      keys.push(cleaned);
+    }
   }
   return keys;
 }
 
-async function isPromoLicenseKey(candidate, rawPromoKeys) {
-  const keys = parsePromoLicenseKeys(rawPromoKeys);
+async function isPromoLicenseKey(candidate, rawOrEnv) {
+  const keys = parsePromoLicenseKeys(rawOrEnv);
   if (!keys.length) return false;
   let normalized = String(candidate || '').trim();
   if (/^suira-/i.test(normalized)) normalized = normalized.toUpperCase();
@@ -528,7 +545,7 @@ export default {
         hasAlipayPublicKey: Boolean(cfg.publicKey),
         seatsConfigured: Boolean(env.LICENSE_SEATS),
         dailyGrantsConfigured: Boolean(env.DAILY_GRANTS && env.DAILY_SIGNING_KEY),
-        hasPromoKeys: parsePromoLicenseKeys(env.PROMO_LICENSE_KEYS).length > 0,
+        hasPromoKeys: parsePromoLicenseKeys(env).length > 0,
         maxDevices: MAX_DEVICES,
         outProductId: cfg.outProductId,
         gateway: cfg.gateway
@@ -573,7 +590,7 @@ export default {
       try {
         const input = await readInput(request, url);
         const buyerId = sanitizeBuyerId(input.externalBuyerId || input.buyerId || '');
-        if (await isPromoLicenseKey(buyerId, env.PROMO_LICENSE_KEYS)) {
+        if (await isPromoLicenseKey(buyerId, env)) {
           return jsonResponse({
             ok: true,
             configured: true,
@@ -694,7 +711,7 @@ export default {
         const deviceHash = sanitizeDeviceHash(input.deviceHash || '');
         if (!deviceHash) return jsonResponse({ok:false, code:'INVALID_DEVICE_HASH'}, 400);
         const deviceName = String(input.deviceName || 'Windows PC').trim().slice(0, 64) || 'Windows PC';
-        const promo = await isPromoLicenseKey(licenseKey, env.PROMO_LICENSE_KEYS);
+        const promo = await isPromoLicenseKey(licenseKey, env);
         const signingSecret = env.LICENSE_SIGNING_SECRET || cfg.privateKey;
         let verified = true;
 
