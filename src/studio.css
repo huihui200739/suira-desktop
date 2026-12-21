@@ -4,7 +4,7 @@
   --studio-ring: color-mix(in srgb, var(--wb-action-bg) 48%, transparent);
   --studio-lift: 0 12px 30px -14px color-mix(in srgb,var(--ink) 22%,transparent);
 }
-#page-settings .sw-find, #settings-finder button, #page-library :is(.collection-strip,#collection-batch) button {
+#page-settings .sw-find, #settings-finder button, #page-library :is(.collection-strip,[id="collection-batch"]) button {
   -webkit-app-region:no-drag;
   display:inline-flex; justify-content:center; align-items:center; border:0;
   padding:0 10px; height:30px; border-radius:9px; background:transparent;
@@ -13,7 +13,7 @@
 }
 #page-settings .sw-find {width:30px; padding:0; border:1px solid var(--line); background:var(--tier-paper-elevated); border-radius:50%}
 .sw-find svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-#page-settings .sw-find:hover,#page-library :is(.collection-strip,#collection-batch) button:enabled:hover {
+#page-settings .sw-find:hover,#page-library :is(.collection-strip,[id="collection-batch"]) button:enabled:hover {
   background:var(--studio-wash); color:var(--ink);
 }
 #settings-finder {
@@ -38,8 +38,14 @@ html.workbench #page-library .toolbar .searchbox {flex:1 1 175px;min-width:145px
 #page-library .collection-strip {justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 #page-library .collection-views {padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--tier-paper-sunk)}
 #page-library .collection-strip [data-view][aria-pressed=true] {background:var(--tier-paper-elevated);color:var(--ink);box-shadow:0 1px 3px var(--line)}
-#collection-pager span {font-size:12px;color:var(--ink-muted);font-variant-numeric:tabular-nums;min-width:48px;text-align:center}
-#page-library #collection-pager button {font-size:18px;width:30px;border:1px solid var(--line)}
+#page-library .collection-dates,#date-range:not([hidden]),#collection-pager:not([hidden]) {display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink-muted)}
+#page-library .collection-dates button {font-size:12px;padding:6px 9px;color:var(--ink-soft);border-radius:9px}
+#page-library .collection-dates button[aria-pressed=true] {background:var(--accent-3);color:var(--accent-11);font-weight:650}
+#page-library #date-range {width:100%;justify-content:flex-end;padding-bottom:10px;gap:12px}
+#page-library :is(#date-range,#collection-pager) input {width:auto;padding:5px 8px;color:var(--ink);background:var(--tier-paper-elevated);border:1px solid var(--line);border-radius:8px;font:inherit}
+#page-library #collection-pager {justify-content:center;padding:18px 0;gap:18px;font-variant-numeric:tabular-nums}
+#page-library #collection-pager input {width:58px;text-align:center}
+#page-library #collection-pager button {font-size:13px;padding:7px 15px;border:1px solid var(--line);border-radius:10px;background:var(--tier-paper-elevated)}
 #collection-batch {position:sticky;top:6px;z-index:6;flex-wrap:wrap;gap:5px;padding:9px 12px;margin:0 0 18px;
   background:var(--tier-paper-elevated);border-radius:15px;box-shadow:var(--studio-lift);border:1px solid var(--line)}
 #collection-batch b {font-size:12px;margin-inline:4px auto;font-weight:650}
@@ -75,8 +81,15 @@ html.settings-window #page-settings #scene-tools {
   position:relative;isolation:isolate;overflow:hidden;
   background:linear-gradient(115deg,var(--tier-paper-elevated) 20%,color-mix(in srgb,var(--wb-action-bg) 9%,var(--tier-paper-elevated)));
 }
-#scene-tools .scene-art {position:absolute;right:12px;top:5px;width:120px;height:80px;pointer-events:none;color:var(--wb-action-bg);z-index:-1}
-#page-settings #scene-tools .setting-title {border:none;padding-bottom:0;margin-bottom:6px}
+#scene-tools .scene-art {position:absolute;right:0;bottom:0;width:49%;height:100%;pointer-events:none;color:var(--wb-action-bg);z-index:-1;mask-image:linear-gradient(to right,transparent,var(--ink) 29%)}
+#scene-tools:has(details[open]) .scene-art {top:0;height:150px;mask-image:linear-gradient(to top,transparent,var(--ink) 30%),linear-gradient(to right,transparent,var(--ink) 29%);mask-composite:intersect}
+#page-settings #scene-tools .setting-title {border:none;padding-bottom:0;margin-bottom:3px}
+#page-settings #scene-tools .setting-title b {font-size:19px;font-weight:760;letter-spacing:.02em}
+#scene-tools .scene-tip {font-size:13px;color:var(--ink-soft);margin:0 0 13px;line-height:1.6;max-width:60%}
+#page-settings #scene-tools #tour-replay {display:inline-flex;gap:10px;align-items:center;background:var(--wb-action-bg);color:var(--wb-action-ink);border:0;border-radius:10px;padding:8px 14px;box-shadow:0 4px 10px color-mix(in srgb,var(--wb-action-bg) 18%,transparent);font-size:13px;font-weight:620;margin-bottom:6px}
+#tour-replay svg {width:14px;height:14px}
+#tour-replay:hover {filter:brightness(1.08)}
+@media(max-width:540px){#scene-tools .scene-art {display:none} #scene-tools .scene-tip {max-width:none}}
 #page-settings #scene-tools details {border:0;background:none;margin:0;padding:0}
 #page-settings #scene-tools summary {padding:4px 0 6px;min-height:28px;width:fit-content;color:var(--ink-soft);background:none}
 #page-settings #scene-tools details[open] .setting-disclosure-body {padding:12px 0 0;margin-top:10px;border-top:1px solid var(--line)}

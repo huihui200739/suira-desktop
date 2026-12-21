@@ -42,7 +42,9 @@ function prunePackagedDir(stageDir) {
 }
 
 async function afterPack(context) {
-  const stage = path.resolve(context.appOutDir);
+  // NSIS may build through an ASCII junction to the checkout. Check the
+  // actual destination, including any redirect inside the staging tree.
+  const stage = fs.realpathSync(context.appOutDir);
   const dist = path.resolve(__dirname, '../dist');
   if (!stage.startsWith(dist + path.sep)) throw Error('Unexpected package staging directory');
 

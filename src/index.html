@@ -201,7 +201,7 @@
             <div class="page-actions"><button class="quiet-btn" type="button" id="library-select" aria-pressed="false">选择</button><button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button></div>
           </div>
           <div class="toolbar">
-            <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 4.1 4.1"/></svg><input id="library-search" type="search" placeholder="搜索全部历史素材" autocomplete="off"></div>
+            <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 4.1 4.1"/></svg><input id="library-search" type="search" placeholder="搜索文字、图片内容、标签或来源" title="空格分隔多个关键词，用引号精确查找短语。图片内容需先提取文字。" autocomplete="off"></div>
             <div class="filter-chips suira-segmented" id="library-filters" data-selection-group>
               <button class="chip suira-segmented-btn is-active" type="button" data-filter="all" aria-pressed="true">全部</button>
               <button class="chip suira-segmented-btn" type="button" data-filter="text" aria-pressed="false">文字</button>
@@ -217,7 +217,18 @@
               <button type="button" data-view="favorites" aria-pressed="false">收藏</button>
               <button type="button" data-view="duplicates" aria-pressed="false" title="按图片内容哈希筛选完全相同的图片">重复图片</button>
             </div>
-            <nav id="collection-pager" hidden aria-label="素材翻页"><button type="button" id="collection-prev" aria-label="上一页">‹</button><span></span><button type="button" id="collection-next" aria-label="下一页">›</button></nav>
+            <div class="collection-dates" role="group" aria-label="按保存日期筛选">
+              <button type="button" data-days="0" aria-pressed="true">全部时间</button>
+              <button type="button" data-days="1" aria-pressed="false">今天</button>
+              <button type="button" data-days="7" aria-pressed="false">近 7 天</button>
+              <button type="button" data-days="30" aria-pressed="false">近 30 天</button>
+              <button type="button" id="dates-custom" aria-pressed="false" aria-controls="date-range" aria-expanded="false">自定义日期</button>
+            </div>
+            <div id="date-range" hidden>
+              <label>从 <input type="date" id="dates-from"></label>
+              <label>至 <input type="date" id="dates-to"></label>
+              <button type="button" id="dates-clear">清除日期</button>
+            </div>
           </div>
           <div id="collection-batch" hidden role="group" aria-label="批量操作">
             <b role="status"></b><button type="button" data-batch="page">全选本页</button>
@@ -226,6 +237,11 @@
             <button type="button" data-batch="ocr" title="按顺序识别选中图片，尽量保留缩进和表格列，结果保存到素材库">批量识字</button><button type="button" data-batch="stop" hidden>停止</button>
           </div>
           <div class="library-grid" id="library-grid"></div>
+          <nav id="collection-pager" hidden aria-label="素材翻页">
+            <button type="button" id="collection-prev">上一页</button>
+            <label>第 <input type="number" min="1" id="collection-jump" aria-label="跳转到第几页，按回车确认"> <span></span></label>
+            <button type="button" id="collection-next">下一页</button>
+          </nav>
         </section>
 
         <section class="page" id="page-agents" aria-label="AI 看板">
@@ -472,16 +488,26 @@
               <p role="status" class="selection-settings-copy"></p>
             </section>
             <section class="setting-card" id="scene-tools" data-category="general">
-              <div class="setting-title"><b>使用场景与入门</b></div>
-              <button type="button" class="quiet-btn" id="tour-replay">重新体验新手引导</button>
-              <svg viewBox="0 0 126 84" aria-hidden="true" class="scene-art">
-                <g fill="none" stroke="currentColor" stroke-width="1.2">
-                  <path opacity=".3" d="M7 57 56 31Q60 29 64 31L116 58M11 66l38 17M83 8l38 18" stroke-dasharray="2 4"/>
-                  <g stroke-linejoin="round"><path fill="currentColor" fill-opacity=".15" d="M23 57Q20 54 24 52L56 36Q60 34 64 36L99 53Q103 56 99 58L66 75Q61 78 57 75Z"/>
-                  <path fill="var(--tier-paper-sheet)" d="M23 45Q20 42 24 40L56 24Q60 22 64 24L99 41Q103 44 99 46L66 63Q61 66 57 63Z"/>
-                  <path fill="currentColor" d="M23 33Q20 30 24 28L56 12Q60 10 64 12L99 29Q103 32 99 34L66 51Q61 54 57 51Z"/></g>
-                  <path d="m44 29 15-8 18 9-15 8-10-5 14-7m-4 12v6" stroke="var(--wb-action-ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M102 7v13m-6-6h12M13 38v8m-4-4h8" stroke-linecap="round"/>
+              <div class="setting-title"><b>随序入门</b></div>
+              <p class="scene-tip">选择常用工具，设置快捷键，下载离线模型。</p>
+              <button type="button" id="tour-replay">重新体验新手引导 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+              <svg viewBox="0 0 310 152" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" class="scene-art">
+                <defs>
+                  <linearGradient id="hill"><stop stop-color="var(--blue-9)" stop-opacity="0"/><stop offset="1" stop-color="var(--wb-action-bg)"/></linearGradient>
+                  <linearGradient id="wing" x2=".4" y2="1"><stop stop-color="var(--cyan-9)"/><stop offset="1" stop-color="var(--wb-action-bg)"/></linearGradient>
+                </defs>
+                <circle cx="235" cy="79" r="58" fill="var(--amber-9)" opacity=".12"/>
+                <circle cx="235" cy="79" r="43" fill="var(--amber-9)" opacity=".25"/>
+                <path fill="url(#hill)" opacity=".18" d="M0 133 82 95l26 9 55-28 42 22 43-21 18 5 44-34v105H0Z"/>
+                <path fill="url(#hill)" opacity=".4" d="M0 146Q65 107 128 118T310 72v81H0Z"/>
+                <path fill="url(#hill)" opacity=".67" d="M72 153q40-28 118-30t120-23v53Z"/>
+                <path d="M14 115C69 100 121 37 132 73S75 91 168 61" stroke="currentColor" stroke-width="1.6" fill="none" stroke-dasharray="3 5" stroke-linecap="round"/>
+                <g transform="translate(155 15) rotate(-8 51 39)">
+                  <path d="m0 28 106-20-76 36Z" fill="url(#wing)"/>
+                  <path d="M30 44 106 8 40 71Z" fill="var(--blue-12)"/>
+                  <path d="M40 71 106 8 44 50Z" fill="var(--blue-9)"/>
+                  <path d="M44 50 106 8 73 70Z" fill="url(#wing)"/>
+                  <path d="M0 28 106 8 44 50 30 44 106 8Z" fill="var(--tier-paper-sheet)" opacity=".92"/>
                 </g>
               </svg>
               <details class="setting-disclosure">

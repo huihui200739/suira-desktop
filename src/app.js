@@ -282,7 +282,7 @@ async function refreshShelf() {
   if (contentVersion === contentRefreshVersion) {
     state.items = items || [];
     syncLibraryCount(library, state.items);
-    if (state.page === 'library') renderLibrary();
+    if (state.page === 'library') await refreshLibrary();
   }
   state.executions = executions || [];
   if (!state.tasks.find((task) => task.id === state.selectedTaskId)) {
@@ -953,6 +953,7 @@ let pinyinSearchVersion = 0;
 let libraryRenderQueued = false;
 let collectionPage=0, collectionView='recent', collectionResult=null;
 let collectionTimer;
+const collectionDates = {from:null,until:null};
 function updateCollection(reset=true) {
   if (reset) collectionPage=0;
   clearTimeout(collectionTimer);
@@ -1044,6 +1045,7 @@ async function refreshLibrary() {
   const version = ++libraryRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
   const result=window.suira.content.page ? await window.suira.content.page({
+    from:collectionDates.from,until:collectionDates.until,
     page:collectionPage,filter:state.filter,view:collectionView,query:state.query,matches:[...state.pinyinMatches]
   }) : null;
   const items=result?.items || await window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailOffset: 0, thumbnailLimit: 12 });
@@ -1185,7 +1187,7 @@ function ensureLibraryGridDelegation(grid) {
       if (button.dataset.fix) {
         const result = await window.suira.content.togglePin(button.dataset.fix);
         if (result?.ok) {
-          showGlobalToast(result.pinned ? '已固定，不会被自动清理' : '已取消固定', 'success');
+          showGlobalToast(result.pinned ? '已收藏，不会被自动清理' : '已取消收藏', 'success');
           await refreshLibrary();
         } else {
           showGlobalToast(result?.error || '操作失败', 'error');
@@ -1336,7 +1338,7 @@ function createLibraryCard(item, derivedCount, sig) {
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
         <b class="${titleClass}" title="${escapeHtml(displayTitle || rawTitle || '')}">${escapeHtml(displayTitle)}</b>
-        ${item.pinned ? '<span class="pin-mark" title="已固定，不会被自动清理">固定</span>' : ''}
+        ${item.pinned ? '<span class="pin-mark" title="已收藏，不会被自动清理">收藏</span>' : ''}
         <time>${libraryClock(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && (item.filePath || item.thumbnail)
@@ -1352,7 +1354,7 @@ function createLibraryCard(item, derivedCount, sig) {
         ${item.kind === 'files' || item.kind === 'link' ? `<button type="button" data-open="${escapeHtml(item.id)}">打开</button>` : ''}
         ${item.kind === 'files' ? `<button type="button" data-reveal="${escapeHtml(item.id)}">所在文件夹</button>` : ''}
         <button type="button" data-shelf="${escapeHtml(item.id)}">加入任务</button>
-        <button type="button" data-fix="${escapeHtml(item.id)}">${item.pinned ? '取消固定' : '固定'}</button>
+        <button type="button" data-fix="${escapeHtml(item.id)}">${item.pinned ? '取消收藏' : '收藏'}</button>
         <button type="button" class="is-danger" data-delete="${escapeHtml(item.id)}">删除</button>
       </footer>
     </article>`.trim();
@@ -1401,11 +1403,11 @@ function renderLibrary() {
   const items = getVisibleItems();
   const count = collectionResult?.count ?? items.length;
   const kinds = collectionResult?.byKind;
-  const filtered = state.query || state.filter !== 'all' || collectionView !== 'recent';
+  const filtered = collectionDates.from != null || collectionDates.until != null || state.query || state.filter !== 'all' || collectionView !== 'recent';
   const summary = $('#page-library .lib-count');
   summary.textContent = filtered || !kinds
     ? count + (state.filter === 'image' || collectionView === 'duplicates' ? ' 张图片' : ' 条记录')
-    : '共 ' + count + ' 条记录 · 图片 ' + kinds.image + ' 张';
+    : '共 ' + (collectionResult.total ?? count) + ' 条记录 · 图片 ' + kinds.image + ' 张';
   const unique = collectionResult?.uniqueImages;
   if (kinds && !filtered && unique != null && unique < kinds.image) {
     summary.textContent += '（去重后 ' + unique + ' 张）';
@@ -1414,14 +1416,15 @@ function renderLibrary() {
   window.SuiraCollection?.sync(items,collectionResult);
   if (!items.length) {
     closeLibraryMenu();
-    grid.innerHTML = `<div class="library-empty">${collectionView==='duplicates' ? '没有找到完全相同的图片' : collectionView==='favorites' ? '当前没有匹配的收藏' : state.query || state.filter !== 'all' ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。'}</div>`;
-    if (state.query || state.filter !== 'all' || collectionView !== 'recent') {
+    grid.innerHTML = `<div class="library-empty">${collectionView==='duplicates' ? '没有找到完全相同的图片' : collectionView==='favorites' ? '当前没有匹配的收藏' : filtered ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。'}</div>`;
+    if (filtered) {
       const reset = document.createElement('button');
       reset.className = 'quiet-btn';
       reset.type = 'button';
       reset.textContent = '查看全部素材';
       reset.onclick = () => {
         const search = $('#library-search');
+        window.SuiraCollection?.resetDates();
         search.value = '';
         search.dispatchEvent(new Event('input'));
         $('#library-filters [data-filter="all"]').click();
@@ -3118,11 +3121,11 @@ function installEvents() {
     if (!result?.ok) showGlobalToast(result?.error || '暂时无法开始截图', 'error');
   });
   $('#library-clear').addEventListener('click', () => {
-    openModal('清理历史记录', '清理剪贴板、截图与派生记录，保留固定项、任务引用和文档。输入「清空」以确认', async (value) => {
+    openModal('清理历史记录', '清理剪贴板、截图与派生记录，保留收藏项、任务引用和文档。输入「清空」以确认', async (value) => {
       if (value !== '清空') { showGlobalToast('已取消', 'error'); return; }
       const result = await window.suira.content.clearClipboard();
       if (result?.ok) {
-        showGlobalToast(`已清理 ${result.removed || 0} 条历史记录${result.protected?'，保留 '+result.protected+' 条固定或任务引用内容':''}`, 'success');
+        showGlobalToast(`已清理 ${result.removed || 0} 条历史记录${result.protected?'，保留 '+result.protected+' 条收藏或任务引用内容':''}`, 'success');
         await refreshAfterChange(refreshLibrary);
       } else {
         throw new Error(result?.error || '清空失败');

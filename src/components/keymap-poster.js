@@ -19,7 +19,6 @@
     ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
     ['Z', 'X', 'C', 'V', 'B', 'N', 'M']
   ];
-  const ROW_STAGGER = [0, 0.42, 0.72, 1.18];
 
   const TOKEN_LIST = [
     '--paper',
@@ -59,7 +58,7 @@
   }
 
   /**
-   * 计算 1280×720 逻辑画布上 38 键错位键帽地图与名片排版几何模型（纯函数，可用于单测）。
+   * 计算 1280×720 逻辑画布上 38 键居中键帽地图与名片排版几何模型（纯函数，可用于单测）。
    */
   function buildPosterModel({
     keys = [],
@@ -94,7 +93,8 @@
     let customCount = 0;
 
     DEFAULT_ROWS.forEach((rowKeys, rowIdx) => {
-      const staggerPx = Math.round(ROW_STAGGER[rowIdx] * (keyW + gapX));
+      const rowWidth = rowKeys.length * (keyW + gapX) - gapX;
+      const rowX = Math.round((W - rowWidth) / 2);
       rowKeys.forEach((letter, colIdx) => {
         const meta = keyIndex.get(letter) || { key: letter, label: '', state: 'unbound', actionId: '' };
         const state = meta.state || (meta.label ? 'bound' : 'unbound');
@@ -105,7 +105,7 @@
           key: letter,
           row: rowIdx,
           col: colIdx,
-          x: padX + innerPadX + staggerPx + colIdx * (keyW + gapX),
+          x: rowX + colIdx * (keyW + gapX),
           y: boardY + innerPadY + rowIdx * (keyH + gapY),
           w: keyW,
           h: keyH,
@@ -287,7 +287,7 @@
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // 4. 逐个绘制 38 枚错位键帽
+    // 4. 逐个绘制 38 枚居中键帽
     for (const tile of data.tiles) {
       const isCustom = tile.state === 'custom';
       const isBound = tile.isBound;

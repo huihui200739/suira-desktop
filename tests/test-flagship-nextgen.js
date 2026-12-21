@@ -657,6 +657,10 @@ function pixelAt(png, x, y) {
       themeName: 'mist'
     });
     assert.equal(model.tiles.length, 38);
+    for (const i of [0,1,2,3]) {
+      const row = model.tiles.filter(tile => tile.row === i);
+      assert.ok(Math.abs(row[0].x + row.at(-1).x + row.at(-1).w - model.width) <= 1);
+    }
     assert.equal(model.stats.totalKeys, 38);
     assert.ok(model.stats.boundCount >= 16);
     assert.equal(model.stats.customCount, 1);

@@ -648,11 +648,11 @@ try {
 
   const lib = probe(await runChrome('__fx_main.html', [], '?page=library'), 'P');
   t('内容库：渲染 5 张内容卡', () => assert.strictEqual(lib.libraryCards, 5));
-  t('内容库：每张卡都有固定按钮', () => assert.strictEqual(lib.fixButtons, 5));
-  t('内容库：已固定的条目显示「固定」标记', () => assert.strictEqual(lib.pinMarks, 1));
-  t('内容库：固定按钮文案随状态切换', () => {
-    assert.ok(lib.fixButtonTexts.includes('取消固定'), '已固定项应显示「取消固定」');
-    assert.ok(lib.fixButtonTexts.filter((x) => x === '固定').length >= 1, '未固定项应显示「固定」');
+  t('内容库：每张卡都有收藏按钮', () => assert.strictEqual(lib.fixButtons, 5));
+  t('内容库：已收藏的条目显示「收藏」标记', () => assert.strictEqual(lib.pinMarks, 1));
+  t('内容库：收藏按钮文案随状态切换', () => {
+    assert.ok(lib.fixButtonTexts.includes('取消收藏'), '已收藏项应显示「取消收藏」');
+    assert.ok(lib.fixButtonTexts.filter((x) => x === '收藏').length >= 1, '未收藏项应显示「收藏」');
   });
   t('内容库：有「清空剪贴板记录」按钮', () => assert.strictEqual(lib.clearButton, true));
   t('内容库：当前页正确', () => assert.strictEqual(lib.activePage, 'page-library'));

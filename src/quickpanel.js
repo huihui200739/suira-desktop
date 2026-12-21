@@ -2781,7 +2781,7 @@ function installEvents() {
         palette['--on-accent'] = token('--drawing-black') || token('--blue-12');
         for (const step of [3,9,11]) palette['--accent-'+step] = token('--'+tone+'-'+step);
       } else {
-        palette['--on-accent'] = token('--paper') || token('--paper-raised');
+        palette['--on-accent'] = token('--on-accent') || token('--paper');
       }
       const privateNames = $('#poster-private').checked;
       const model = window.SuiraKeymapPoster.buildPosterModel({

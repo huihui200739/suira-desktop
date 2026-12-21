@@ -132,7 +132,9 @@
     rows=items;
     pager.hidden=!(result?.pages>1);
     if(result) {
-      pager.querySelector('span').textContent=(result.page+1)+' / '+result.pages;
+      el('collection-jump').max=result.pages;
+      el('collection-jump').value=result.page+1;
+      pager.querySelector('span').textContent=' / '+result.pages+' 页';
       el('collection-prev').disabled=!result.page;
       el('collection-next').disabled=result.page+1>=result.pages;
     }
@@ -165,8 +167,41 @@
     if (collectionView==='duplicates' && !['image','all'].includes(state.filter)) el('library-filters').querySelector('[data-filter=all]').click();
     updateCollection();
   };
+  const from=el('dates-from'),to=el('dates-to'),custom=el('dates-custom');
+  function setDates(button) {
+    const manual=button===custom;
+    el('date-range').hidden=!manual;
+    custom.setAttribute('aria-expanded',String(manual));
+    for(const option of button.parentElement.children) option.setAttribute('aria-pressed',String(option===button));
+    const today=new Date();
+    const midnight=(offset)=>new Date(today.getFullYear(),today.getMonth(),today.getDate()+offset).getTime();
+    const days=Number(button.dataset.days);
+    if(!manual) from.value=to.value='';
+    const start=from.value ? new Date(from.value+'T00:00:00') : null;
+    const end=to.value ? new Date(to.value+'T00:00:00') : null;
+    if(start && end && start>end) {
+      to.value=from.value;
+      end.setTime(start.getTime());
+      showGlobalToast('结束日期已调整到开始日期','success');
+    }
+    collectionDates.from=start ? start.getTime() : days ? midnight(1-days) : null;
+    collectionDates.until=end ? end.setDate(end.getDate()+1) : days ? midnight(1) : null;
+    updateCollection();
+  }
+  const resetDates=()=>setDates(document.querySelector('.collection-dates [data-days="0"]'));
+  el('dates-clear').onclick=resetDates;
+  for(const option of document.querySelectorAll('.collection-dates button')) option.onclick=()=>setDates(option);
+  from.onchange=to.onchange=()=>setDates(custom);
+  el('collection-jump').onkeydown=event=>{
+    if(event.key==='Enter'){
+      event.preventDefault();
+      const page=event.target.valueAsNumber;
+      if(Number.isInteger(page) && page>=1 && page<=collectionResult.pages) turn(page-1-collectionPage);
+      else event.target.reportValidity();
+    }
+  };
   async function turn(delta) {
-    collectionPage=Math.max(0,collectionPage+delta);
+    collectionPage=Math.max(0,Math.min(collectionResult.pages-1,collectionPage+delta));
     await refreshLibrary();
     el('page-library').querySelector('.page-head').scrollIntoView({block:'start'});
   }
@@ -212,5 +247,5 @@
     }catch(error){showGlobalToast(error.message,'error');}
     finally{busy=false;cancel.hidden=true;paint();}
   };
-  window.SuiraCollection={sync,paint};
+  window.SuiraCollection={sync,paint,resetDates};
 })();
