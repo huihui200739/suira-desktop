@@ -56,9 +56,13 @@ npm start
 - GET /api/daily-grant 应返回 405。绑定检查无法证明签名配对正确，还应在隔离环境用同一组公私钥完成签发、跨日、重装与 Pro 断网回归。
 - /download/ 下仅代理登记过的安装包，更新下载清单时核对版本、字节数和发布页 SHA-256，保留上一版本。
 
-## 官网反馈
+## 官网反馈与产品管理台
 
-用户在 https://suira.me/feedback.html 提交，桌面端只打开网页。反馈通过同源 POST /api/feedback 保存。新环境先执行 feedback.sql，再执行 inbox.sql。数据库测试需要支持 node:sqlite 的 Node.js。
+用户在 https://suira.me/feedback.html 提交，桌面端只打开网页。反馈通过同源 POST /api/feedback 保存。新环境依次执行 `feedback.sql`、`inbox.sql` 与 `analytics.sql`。数据库测试需要支持 node:sqlite 的 Node.js。
+
+产品管理台位于 https://suira.me/inbox ，同一套管理员邮箱验证码登录后即可查看：
+- **数据概览**：按北京时间聚合统计网页访客（UV / PV）、各版本安装包独立下载人数与次数、下载转化率、Pro 激活（买断 / 赠码）、访问来源、电脑/手机设备占比以及近 7/14/30 天趋势图与最近动态；无追踪 Cookie，不在统计表中保存原始 IP。
+- **反馈收件箱**：查看、筛选、备注、邮件通知重试与管理员 QQ 邮箱直接回复。
 
 ### 登录和处理
 

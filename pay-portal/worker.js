@@ -1,4 +1,5 @@
 import { inbox, notify, retryInbox } from './inbox.mjs';
+import { recordVisit, recordDownload, recordActivation, recordCheckout, pruneAnalytics } from './analytics.mjs';
 const DEFAULT_OUT_PRODUCT_ID = 'DIRECT_afb4dc262986303788566930c717598c';
 const DEFAULT_GATEWAY = 'https://openapi.alipay.com/gateway.do';
 const MAX_DEVICES = 2;
@@ -422,7 +423,7 @@ const downloads = new Map([
   ['/download/Suira-0.2.100-x64.exe', {version:'0.2.100', bytes:216071398}],
   ['/download/Suira-0.2.101-x64.exe', {version:'0.2.101', bytes:216072833}]
 ]);
-async function downloadInstaller(request, pathname) {
+async function downloadInstaller(request, pathname, env, ctx) {
   if (!downloads.has(pathname)) return new Response(null, {status:404});
   const {version, bytes} = downloads.get(pathname);
   const installer = 'Suira-' + version + '-x64.exe';
@@ -455,6 +456,15 @@ async function downloadInstaller(request, pathname) {
       });
       for (const k of ['Content-Length','Content-Range','ETag','Last-Modified']) {
         if (src.headers.has(k)) out.set(k, src.headers.get(k));
+      }
+      const shouldCount = request.method === 'GET' && env?.FEEDBACK_DB && (
+        src.status === 200 ||
+        (src.status === 206 && part && +part[1] === 0 && (length >= 65536 || +part[2] === bytes - 1))
+      );
+      if (shouldCount) {
+        const job = recordDownload(request, installer, env, sha256Hex);
+        if (ctx) ctx.waitUntil(job);
+        else await job;
       }
       return new Response(src.body, {status:src.status, headers:out});
     }
@@ -510,10 +520,14 @@ async function submitFeedback(request, env, ctx) {
 }
 
 export default {
-  async scheduled(_event, env) { await retryInbox(env); },
+  async scheduled(_event, env) { await retryInbox(env); await pruneAnalytics(env); },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
+    if (pathname === '/api/visit') {
+      try { return await recordVisit(request, env, sha256Hex); }
+      catch { return new Response(null, { status: 204 }); }
+    }
     if (pathname === '/inbox' || pathname.startsWith('/api/inbox/')) {
       try { return await inbox(request,env,sha256Hex,ctx); }
       catch { return Response.json({}, {status:503,headers:{'Cache-Control':'no-store'}}); }
@@ -522,7 +536,7 @@ export default {
       try { return await submitFeedback(request, env, ctx); }
       catch { return Response.json({ ok: false }, { status: 503 }); }
     }
-    if (pathname.startsWith('/download/')) return downloadInstaller(request, pathname);
+    if (pathname.startsWith('/download/')) return downloadInstaller(request, pathname, env, ctx);
 
     if (request.method === 'OPTIONS' && pathname.startsWith('/api/')) {
       return new Response(null, { status: 204, headers: corsHeaders() });
@@ -639,6 +653,11 @@ export default {
             purchaseUrl = pickFirstLink(created.data, ['purchase_url', 'purchaseUrl', 'checkout_url', 'pay_url', 'url'], true);
           }
         }
+        if (res.ok && decision === 'PURCHASE_REQUIRED' && (purchaseQrCode || purchaseUrl) && env?.FEEDBACK_DB) {
+          const job = recordCheckout(env, buyerId, sha256Hex);
+          if (ctx) ctx.waitUntil(job);
+          else await job;
+        }
         return jsonResponse({
           ok: res.ok,
           configured: true,
@@ -681,6 +700,11 @@ export default {
           callback_url: callbackUrl
         }, env);
         const purchaseQrCode = pickFirstLink(res.data, ['purchase_qr_code', 'purchaseQrCode', 'qr_code', 'qrCode'], false);
+        if (res.ok && decision === 'PURCHASE_REQUIRED' && (purchaseQrCode || purchaseUrl) && env?.FEEDBACK_DB) {
+          const job = recordCheckout(env, buyerId, sha256Hex);
+          if (ctx) ctx.waitUntil(job);
+          else await job;
+        }
         return jsonResponse({
           ok: res.ok,
           configured: true,
@@ -766,6 +790,11 @@ export default {
         };
         if (promo) tokenPayload.grant = 'promo';
         const licenseToken = await signLicenseToken(tokenPayload, signingSecret);
+        if (env?.FEEDBACK_DB) {
+          const job = recordActivation(env, { promo, maskedKey: maskLicenseKey(licenseKey), deviceName });
+          if (ctx) ctx.waitUntil(job);
+          else await job;
+        }
         return jsonResponse({
           ok: true,
           activated: true,

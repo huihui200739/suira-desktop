@@ -66,4 +66,11 @@
     if (!nav.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
   });
   matchMedia("(max-width: 800px)").addEventListener("change", () => setOpen(false));
+
+  if (location.protocol === "https:") {
+    try {
+      const payload = JSON.stringify({ page: location.pathname || "/", ref: document.referrer || "" });
+      fetch("/api/visit", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true }).catch(() => {});
+    } catch {}
+  }
 })();

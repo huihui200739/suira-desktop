@@ -1,4 +1,5 @@
 import {mailbox,submitMail} from './smtp.mjs';
+import {queryStats} from './analytics.mjs';
 // The insert trigger makes the outbox durable even if waitUntil is interrupted.
 export async function notify(env, id) {
   if (!env.FEEDBACK_TO || !env.FEEDBACK_MAIL) return;
@@ -190,6 +191,11 @@ export async function inbox(request, env, hash, ctx) {
     return response(200,{ok:true},cookie(value,lifetime));
   }
   const statuses = ['new','active','done'];
+  if (action === 'stats') {
+    const range = body.range === undefined ? 14 : Number(body.range);
+    if (![7,14,30].includes(range)) return response(400);
+    return response(200, await queryStats(env, range));
+  }
   if (action === 'list') {
     const {q='', status='', category='', page=0} = body;
     if (typeof q !== 'string' || q.length>120 || (status && !statuses.includes(status)) ||
@@ -244,17 +250,21 @@ export async function inbox(request, env, hash, ctx) {
 
 // Keep the inbox markup out of the public asset directory.
 function shell(content) {
+  const loggedIn = content !== form;
   return `<!doctype html><html lang="zh-CN"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>反馈管理 · 随序</title><link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/inbox.css?v=3"><script defer src="/inbox.js?v=3"></script></head>
-  <body><header><a href="/"><img src="/icon.png" width="32" height="32" alt="">随序</a>
-  <span>反馈管理</span>${content === form ? '' : '<button id="logout">退出登录</button>'}</header>
+  <title>产品管理台 · 随序</title><link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/inbox.css?v=4"><script defer src="/inbox.js?v=4"></script></head>
+  <body><header><div class="header-brand"><a href="/"><img src="/icon.png" width="32" height="32" alt="">随序</a>
+  <span>产品管理台</span></div>${loggedIn ? `<nav id="mode-tabs" class="mode-tabs" aria-label="管理模块">
+    <button type="button" data-tab="overview" aria-pressed="true">数据概览</button>
+    <button type="button" data-tab="feedback" aria-pressed="false">反馈收件箱 <b id="fb-badge" hidden></b></button>
+  </nav><button id="logout">退出登录</button>` : ''}</header>
   <main>${content}</main></body></html>`;
 }
 const form = `<form id="login" method="post" action="/inbox">
   <img src="/icon.png" alt="" width="48" height="48">
-  <h1>登录反馈管理</h1>
+  <h1>登录产品管理台</h1>
   <p>请使用绑定的管理员 QQ 邮箱。</p>
   <label for="email">管理员邮箱</label>
   <input type="email" name="email" id="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" placeholder="请输入 QQ 邮箱">
@@ -272,40 +282,118 @@ const form = `<form id="login" method="post" action="/inbox">
   <noscript>请启用 JavaScript 后再登录。</noscript>
 </form>`;
 export const login = shell(form);
-export const view = shell(`<div class="title"><h1>反馈收件箱</h1><button id="reload">刷新</button></div>
-  <nav id="filters" aria-label="按处理状态筛选">
-    <button data-status="" aria-pressed="true">全部 <b></b></button>
-    <button data-status="new">待处理 <b></b></button>
-    <button data-status="active">处理中 <b></b></button>
-    <button data-status="done">已解决 <b></b></button>
-  </nav>
-  <div class="tools">
-    <input id="search" type="search" maxlength="120" placeholder="搜索反馈、邮箱、编号或备注" aria-label="搜索">
-    <select id="category" aria-label="按类型筛选"><option value="">全部类型</option><option value="bug">问题反馈</option><option value="idea">功能建议</option></select>
-  </div>
-  <p role="alert" id="error" hidden></p><p id="mail-warning" hidden>收件邮箱尚未配置。新反馈会保存在这里，启用邮件后自动补发。</p><p role="status" id="info"></p>
-  <div class="columns">
-    <section aria-label="反馈列表">
-      <div id="items"></div><div id="pages"><button id="prev">上一页</button><small id="total"></small><button id="next">下一页</button></div>
-    </section>
-    <article>
-      <p id="empty">选择左侧反馈，查看详情与处理记录。</p>
-      <form id="detail" hidden>
-        <button type="button" id="back">‹　反馈列表</button><div class="line"><strong id="type"></strong><time id="date"></time></div>
-        <p id="message"></p>
-        <dl><dt>联系邮箱</dt><dd id="address"></dd><dt>随序版本</dt><dd id="version"></dd>
-          <dt>反馈编号</dt><dd id="id"></dd><dt>邮件通知</dt><dd><span id="delivery"></span> <button type="button" id="retry" hidden>重新通知</button></dd></dl>
-        <div id="reply-box" hidden>
-          <label for="reply">回复用户</label>
-          <textarea id="reply" rows="4" maxlength="3000" placeholder="写下回复，仅发送这里的内容"></textarea>
-          <div class="line"><a id="mail-app">用邮件应用打开 ↗</a><button type="button" class="primary" id="send">发送邮件</button></div>
-          <p id="result" role="status"></p>
-          <div id="thread"></div>
+export const view = shell(`<div id="panel-overview" class="panel-overview">
+    <div class="title overview-head">
+      <div>
+        <h1>产品数据概览</h1>
+        <small id="stats-meta">按北京时间实时统计 · 无追踪 Cookie</small>
+      </div>
+      <div class="overview-controls">
+        <div id="range-switch" class="range-switch" role="group" aria-label="统计周期">
+          <button type="button" data-range="7" aria-pressed="false">近 7 天</button>
+          <button type="button" data-range="14" aria-pressed="true">近 14 天</button>
+          <button type="button" data-range="30" aria-pressed="false">近 30 天</button>
         </div>
-        <label for="note">内部备注</label><textarea maxlength="2000" rows="4" placeholder="记录复现步骤或跟进结果，仅团队可见" id="note"></textarea>
-        <div class="line"><select id="status" aria-label="处理状态"><option value="new">待处理</option><option value="active">处理中</option><option value="done">已解决</option></select>
-          <button class="primary" id="save">保存处理结果</button></div>
-        <p role="status" id="saved"></p>
-      </form>
-    </article>
+        <button type="button" id="reload-stats">刷新</button>
+      </div>
+    </div>
+    <p role="alert" id="stats-error" hidden></p>
+    <section class="kpi-grid" aria-label="核心指标">
+      <div class="kpi-card">
+        <div class="kpi-top"><span>今日访客（UV）</span><em id="kpi-uv-delta" class="delta"></em></div>
+        <strong id="kpi-uv-today" class="kpi-num">—</strong>
+        <small id="kpi-uv-sub">今日浏览 — · 累计浏览 —</small>
+      </div>
+      <div class="kpi-card kpi-card--green">
+        <div class="kpi-top"><span>今日下载人数</span><em id="kpi-dl-delta" class="delta"></em></div>
+        <strong id="kpi-dl-today" class="kpi-num">—</strong>
+        <small id="kpi-dl-sub">累计下载 — 人 · 共 — 次</small>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span id="kpi-conv-label">近 14 天下载转化</span></div>
+        <strong id="kpi-conv-rate" class="kpi-num">—</strong>
+        <small id="kpi-conv-sub">周期访客 — · 扫码意向 —</small>
+      </div>
+      <div class="kpi-card kpi-card--accent">
+        <div class="kpi-top"><span>Pro 累计激活</span><button type="button" id="jump-pending" class="mini-link" hidden></button></div>
+        <strong id="kpi-act-total" class="kpi-num">—</strong>
+        <small id="kpi-act-sub">买断 — · 赠码 — · 今日 +—</small>
+      </div>
+    </section>
+
+    <section class="card chart-card" aria-label="访问与下载趋势">
+      <div class="card-head">
+        <div>
+          <h2>访问与下载趋势</h2>
+          <small id="chart-readout">悬停或点按柱条查看当日明细</small>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span><i class="dot dot-uv"></i>访客 UV</span>
+          <span><i class="dot dot-dl"></i>下载人数</span>
+          <span><i class="dot dot-pv"></i>浏览 PV</span>
+        </div>
+      </div>
+      <div id="trend-chart" class="chart-stage"></div>
+    </section>
+
+    <section class="breakdown-grid" aria-label="细项分布">
+      <div class="card">
+        <div class="card-head"><h2>安装包下载分布</h2><small id="installers-total"></small></div>
+        <div id="list-installers" class="rank-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>访问来源与设备</h2><small id="device-summary"></small></div>
+        <div id="device-bar" class="device-bar"></div>
+        <div id="list-sources" class="rank-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>热门访问页面</h2><small id="pages-total"></small></div>
+        <div id="list-pages" class="rank-list"></div>
+      </div>
+    </section>
+
+    <section class="card events-card" aria-label="最近动态">
+      <div class="card-head"><h2>最近动态</h2><small>实时记录安装包下载与 Pro 激活</small></div>
+      <div id="recent-events" class="events-list"></div>
+    </section>
+  </div>
+
+  <div id="panel-feedback" hidden>
+    <div class="title"><h1>反馈收件箱</h1><button id="reload">刷新</button></div>
+    <nav id="filters" aria-label="按处理状态筛选">
+      <button data-status="" aria-pressed="true">全部 <b></b></button>
+      <button data-status="new">待处理 <b></b></button>
+      <button data-status="active">处理中 <b></b></button>
+      <button data-status="done">已解决 <b></b></button>
+    </nav>
+    <div class="tools">
+      <input id="search" type="search" maxlength="120" placeholder="搜索反馈、邮箱、编号或备注" aria-label="搜索">
+      <select id="category" aria-label="按类型筛选"><option value="">全部类型</option><option value="bug">问题反馈</option><option value="idea">功能建议</option></select>
+    </div>
+    <p role="alert" id="error" hidden></p><p id="mail-warning" hidden>收件邮箱尚未配置。新反馈会保存在这里，启用邮件后自动补发。</p><p role="status" id="info"></p>
+    <div class="columns">
+      <section aria-label="反馈列表">
+        <div id="items"></div><div id="pages"><button id="prev">上一页</button><small id="total"></small><button id="next">下一页</button></div>
+      </section>
+      <article>
+        <p id="empty">选择左侧反馈，查看详情与处理记录。</p>
+        <form id="detail" hidden>
+          <button type="button" id="back">‹　反馈列表</button><div class="line"><strong id="type"></strong><time id="date"></time></div>
+          <p id="message"></p>
+          <dl><dt>联系邮箱</dt><dd id="address"></dd><dt>随序版本</dt><dd id="version"></dd>
+            <dt>反馈编号</dt><dd id="id"></dd><dt>邮件通知</dt><dd><span id="delivery"></span> <button type="button" id="retry" hidden>重新通知</button></dd></dl>
+          <div id="reply-box" hidden>
+            <label for="reply">回复用户</label>
+            <textarea id="reply" rows="4" maxlength="3000" placeholder="写下回复，仅发送这里的内容"></textarea>
+            <div class="line"><a id="mail-app">用邮件应用打开 ↗</a><button type="button" class="primary" id="send">发送邮件</button></div>
+            <p id="result" role="status"></p>
+            <div id="thread"></div>
+          </div>
+          <label for="note">内部备注</label><textarea maxlength="2000" rows="4" placeholder="记录复现步骤或跟进结果，仅团队可见" id="note"></textarea>
+          <div class="line"><select id="status" aria-label="处理状态"><option value="new">待处理</option><option value="active">处理中</option><option value="done">已解决</option></select>
+            <button class="primary" id="save">保存处理结果</button></div>
+          <p role="status" id="saved"></p>
+        </form>
+      </article>
+    </div>
   </div>`);
