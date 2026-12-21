@@ -206,6 +206,7 @@ contextBridge.exposeInMainWorld('suira', {
     openFontLicense: () => ipcRenderer.invoke('app:font-license'),
     restart: () => ipcRenderer.invoke('app:restart'),
     quit: () => ipcRenderer.invoke('app:quit'),
+    feedback: () => ipcRenderer.invoke('app:feedback'),
     releases: () => ipcRenderer.invoke('app:releases'),
     onNavigate: (callback) => subscribe('app:navigate', callback),
     onToast: (callback) => subscribe('app:toast', callback)

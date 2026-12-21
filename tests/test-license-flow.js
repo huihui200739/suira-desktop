@@ -122,7 +122,7 @@ test('Electron surfaces use the same modal and only their IPC roles can manage l
   const modal = html => html.match(/<div id="license-backdrop"[\s\S]+?\n  <\/div>/)?.[0];
   assert.ok(modal(panel));
   assert.equal(modal(panel), modal(main));
-  assert.match(panel, /<footer class="panel-foot">[\s\S]*id="hotkey-status-chip"[\s\S]*id="quick-license-btn"[^>]*>免费版 · 升级 Pro<\/button>\s*<\/footer>/);
+  assert.match(panel, /<footer class="panel-foot">[\s\S]*id="hotkey-status-chip"[\s\S]*id="quick-license-btn"[^>]*>免费版 · 升级 Pro<\/button>\s*<\/div>\s*<\/footer>/);
   assert.match(source('src/quickpanel.css'), /\.quick-license-chip\s*\{[^}]*margin-inline-start:\s*auto/);
   assert.ok(panel.includes('href="license-modal.css"') && panel.includes('src="license-modal.js"'));
   assert.match(source('src/quickpanel.js'), /if \(\$\('#license-backdrop'\)\?\.hidden === false\) return/);

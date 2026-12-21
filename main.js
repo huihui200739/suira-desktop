@@ -4994,6 +4994,10 @@ function registerIpc() {
   windowIpc.handle('updates:download',()=>updates().download());
   windowIpc.handle('updates:install',event=>event.sender===quickWindow?.webContents?updates().install():{...updates().snapshot(),phase:'error',message:'请从更新面板安装'});
   windowIpc.handle('app:quit',event=>{if(event.sender!==quickWindow?.webContents)return {ok:false};isQuitting=true;app.quit();return {ok:true};});
+  windowIpc.handle('app:feedback', async () => {
+    await shell.openExternal('https://suira.me/feedback.html');
+    return { ok: true };
+  });
   windowIpc.handle('app:releases',async()=>{await shell.openExternal('https://github.com/huihui200739/suira-updates/releases');return {ok:true};});
 
   windowIpc.handle('capture:start', (event, options) => beginScreenCapture('main', { ...options, sender: event.sender }));

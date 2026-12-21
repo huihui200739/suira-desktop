@@ -57,7 +57,9 @@
       <div data-menu-group="layout" hidden><button id="panel-compact" type="button" role="menuitemcheckbox" aria-checked="false">只显示已绑定的键</button><hr><button type="button" role="menuitemradio" data-layout="actions">动作面板</button><button type="button" role="menuitemradio" data-layout="apps">应用启动台</button><button type="button" role="menuitemradio" data-layout="toolbox">工具箱</button></div>
       <button type="button" role="menuitem" data-menu-section="appearance" aria-expanded="false">外观<span>›</span></button>
       <div data-menu-group="appearance" hidden><button type="button" role="menuitemradio" data-theme="light">浅色</button><button type="button" role="menuitemradio" data-theme="dark">深色</button><button type="button" role="menuitemradio" data-theme="system">跟随系统</button><hr><button type="button" role="menuitemradio" data-material="liquid">实时玻璃（推荐）</button><button type="button" role="menuitemradio" data-material="soft">柔和磨砂</button><button type="button" role="menuitemradio" data-material="clear">轻透玻璃</button><button type="button" role="menuitemradio" data-material="solid">纯色</button></div>
-      <hr><button type="button" role="menuitem" data-menu-action="guide">使用指南</button><button type="button" role="menuitem" data-menu-action="releases">检查更新</button>
+      <hr><button type="button" role="menuitem" data-menu-action="guide">使用指南</button>
+      <button type="button" role="menuitem" data-menu-action="feedback">问题反馈与建议</button>
+      <button type="button" role="menuitem" data-menu-action="releases">检查更新</button>
       <button type="button" role="menuitem" data-menu-action="restart">重启随序</button>
       <button type="button" role="menuitem" data-menu-action="quit">退出随序</button>
     </div>
@@ -157,8 +159,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6.5 9h1m3 0h1m3 0h1m2 0h.5M8 14h8"/></svg>
         <span>隐藏空键</span>
       </button>
-      <button id="quick-update" type="button" aria-haspopup="dialog" hidden></button>
-      <button id="quick-license-btn" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden>免费版 · 升级 Pro</button>
+      <div class="quick-status">
+        <button id="quick-update" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden></button>
+        <button id="quick-license-btn" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden>免费版 · 升级 Pro</button>
+      </div>
     </footer>
 
     <!-- 贴合键位的分类菜单：右键任意键或点击空键进入 -->

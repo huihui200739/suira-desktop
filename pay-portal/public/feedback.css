@@ -1,0 +1,52 @@
+.feedback {
+  display:grid; grid-template-columns: 2fr 3fr; gap:6%; align-items:start;
+  max-width:1030px; padding:clamp(128px,12vw,180px) 0 90px; min-height:calc(100svh - 110px);
+}
+.feedback-intro { padding-top:50px }
+.feedback-intro .chapter { display:flex; align-items:center; gap:8px; color:var(--blue) }
+.feedback-intro .chapter::before { display:none }
+.feedback-intro svg { width:21px }
+.feedback h1 { font-size:clamp(32px,3.5vw,48px); font-weight:680; letter-spacing:-.025em; margin:16px 0 22px }
+.feedback p { color:var(--muted); line-height:1.9 }
+.feedback-help { display:flex; gap:24px; margin-top:30px; font-size:14px }
+.feedback a:not(.button) { color:var(--blue) }
+.feedback a:not(.button):hover { text-decoration:underline }
+.feedback form,.feedback-sent { min-width:0; padding:clamp(22px,3vw,38px); background:white; border:1px solid var(--edge); border-radius:26px; box-shadow:0 15px 55px -22px #1a457827; font-size:15px }
+.feedback fieldset { display:flex; margin:0 0 24px; padding:4px; background:#eef3f9; border:0; border-radius:15px; min-width:0 }
+.feedback fieldset label { cursor:pointer; flex:1; position:relative }
+.feedback input[type=radio] { position:absolute; width:1px; height:1px; opacity:0 }
+.feedback fieldset span { display:flex; justify-content:center; align-items:center; gap:8px; color:var(--muted); min-height:44px; border-radius:12px; transition:background .2s,color .2s }
+.feedback fieldset svg { width:19px }
+.feedback input:checked + span { background:white; color:var(--blue); box-shadow:0 2px 8px #172d5114 }
+.feedback input:focus-visible + span { outline:2px solid var(--blue) }
+.feedback label { font-weight:600 }
+.feedback small,.feedback #feedback-help { font-size:13px; color:var(--muted); font-weight:400 }
+.feedback-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+.feedback textarea,.feedback input:not([type=radio]) {
+  display:block; width:100%; border-radius:12px; padding:11px 13px; border:1px solid #cfd9e5;
+  background:#fcfdff; margin:8px 0 4px; font-family:inherit; font-weight:400; color:var(--ink);
+}
+.feedback textarea { resize:vertical; min-height:145px; font-size:15px; line-height:1.65 }
+.feedback :is(input,textarea):focus { outline:2px solid #165cce33; border-color:var(--blue); background:white }
+.feedback-fields { display:grid; grid-template-columns:1.5fr 1fr; gap:16px; margin:20px 0 26px }
+.feedback-fields label { min-width:0 }
+.feedback .button { min-height:46px; padding-inline:26px }
+.feedback button:disabled { opacity:.65; cursor:wait }
+.feedback #feedback-error { color:#a33b23; margin-bottom:16px; font-size:14px }
+.feedback-sent { text-align:center; padding-block:54px }
+.feedback-sent svg { width:52px; background:#e9f5f3; color:#0a7763; border-radius:50%; padding:11px }
+.feedback-sent h2 { margin:18px 0 12px; font-size:26px }
+.feedback-sent code { display:block; margin:14px 0 26px; overflow-wrap:anywhere }
+.feedback-sent .button { width:fit-content; margin:auto }
+@media(max-width:800px) {
+  .feedback { display:block; max-width:575px; padding:96px 0 44px }
+  .feedback-intro { padding:0 0 22px; text-align:center }
+  .feedback-intro .chapter,.feedback-intro p { display:none }
+  .feedback h1 { margin:0 0 14px; font-size:30px }
+  .feedback-help { justify-content:center; margin:0 }
+  .feedback form { padding:18px; border-radius:20px }
+  .feedback textarea { min-height:128px }
+  .feedback-fields { grid-template-columns:1fr; gap:10px; margin:16px 0 }
+  .feedback .button { padding-inline:18px }
+  .feedback fieldset { margin-bottom:18px }
+}

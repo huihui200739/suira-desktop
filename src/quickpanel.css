@@ -1041,35 +1041,29 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   letter-spacing: .01em;
   white-space: nowrap;
 }
-.quick-license-chip::before { width: 7px; height: 7px; background: var(--action-amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--action-amber) 14%, transparent); }
-#quick-update { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 10px; border:1px solid var(--floating-edge); background:var(--tier-float-control); border-radius:var(--radius-pill); font-size:var(--text-2); color:var(--ink); }
-#quick-update[hidden] { display:none }
-#quick-update::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--jade-9); }
-.quick-license-chip.is-pro {
-  position:relative; overflow:hidden; min-height:29px; padding-inline:12px; gap:7px;
-  font-size:var(--text-1); font-weight:650; letter-spacing:.025em;
-  background:linear-gradient(115deg,var(--amber-3),var(--paper-raised) 53%,var(--blue-3));
-  border-color:color-mix(in srgb,var(--amber-9) 44%,var(--paper-raised));
-  color:color-mix(in srgb,var(--amber-11) 72%,var(--blue-12));
-  box-shadow:inset 0 1px var(--paper-raised),0 2px 5px color-mix(in srgb,var(--amber-11) 12%,transparent);
+.quick-status {
+  display: grid;
+  align-items: center;
+  margin-inline-start: auto;
+  flex: none;
 }
-.quick-license-chip.is-pro::before {
-  width:15px; height:14px; border-radius:0; box-shadow:none;
-  background:conic-gradient(from 45deg at 50% 36%,var(--amber-4),var(--amber-9) 13%,var(--amber-11) 14% 28%,var(--amber-9) 29% 48%,var(--amber-11) 49% 62%,var(--amber-9) 63% 87%,var(--amber-4) 88%);
-  clip-path:polygon(21% 5%,79% 5%,100% 36%,50% 100%,0 36%);
+.quick-status .quick-license-chip {
+  grid-area: 1 / 1;
+  justify-content: center;
+  margin: 0;
+  font-weight: 500;
 }
-#quick-update:hover { background:var(--accent-soft); color:var(--ink); }
-.quick-license-chip.is-pro:hover { border-color:var(--amber-9); }
-@media (prefers-reduced-motion:no-preference) {
-  .quick-license-chip.is-pro:hover::before { animation:gem-tilt .52s ease-out; }
-  .quick-license-chip.is-pro:hover::after {
-    content:""; position:absolute; inset:0; pointer-events:none;
-    background:linear-gradient(112deg,transparent 34%,color-mix(in srgb,var(--paper-raised) 70%,transparent),transparent 66%);
-    animation:gem-glint .64s ease-out forwards;
-  }
+.quick-status [hidden] { display: none; }
+.quick-license-chip.is-pro::before { background: var(--blue-9); }
+#quick-update::before { background: var(--jade-9); }
+.quick-status [inert] { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .quick-status .quick-license-chip { transition: opacity .18s ease, transform .22s var(--ease-out); }
+  .quick-status [inert] { transform: translateY(4px); }
 }
-@keyframes gem-tilt { 40% { transform:translateY(-1px) rotate(-12deg) scale(1.16); } }
-@keyframes gem-glint { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .quick-status { display: flex; gap: var(--space-2); }
+}
 .quick-license-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .tool-copy b { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
@@ -1144,7 +1138,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 }
 .panel-foot #quick-layout svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .panel-foot #quick-layout:is(:hover,:focus-visible,[aria-pressed="true"]) { color:var(--ink); border-color:var(--tool-edge); background:var(--floating-key); }
-.panel[data-mode="actions"]:not(.is-key-dragging) #quick-layout ~ .quick-license-chip { margin-inline-start:0; }
+.panel[data-mode="actions"]:not(.is-key-dragging) #quick-layout ~ .quick-status { margin-inline-start:0; }
 .panel:not([data-mode="actions"]) #quick-layout,.panel.is-key-dragging #quick-layout { display:none; }
 @media (max-width:760px) { #quick-layout span { display:none } }
 

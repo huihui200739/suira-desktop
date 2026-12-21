@@ -41,6 +41,12 @@ async function verify() {
     }
     await send('Page.addScriptToEvaluateOnNewDocument',{source:`
       window.fetch = async (url, options) => {
+        if (url === '/api/feedback') {
+          const payload = JSON.parse(options.body);
+          if (!window.retryId) { window.retryId = payload.id; return Response.json({ok:false},{status:503}); }
+          if (payload.id !== window.retryId || payload.category !== 'idea') throw Error('retry');
+          return Response.json({ok:true,id:payload.id},{status:201});
+        }
         if (url === '/api/product') return Response.json({ok:true,enabled:true,verified:true,product:{charging_options:[{price:'9.90'}]}});
         if (!['/api/consult','/api/purchase'].includes(url)) throw Error('Unexpected request');
         window.consult = JSON.parse(options.body);
@@ -74,6 +80,7 @@ async function verify() {
         return box('selection-measure').top > document.querySelector('.intro small').getBoundingClientRect().bottom
           && actions.left>0 && actions.right<innerWidth && actions.bottom<box('capture-hint').bottom;
       })()`),'check selection bounds '+width);
+      assert.ok(await evaluate('document.querySelector(".quick-actions").inert'));
       if (width===1440 || width===390) await shot(width===1440?'site':'phone');
     }
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
@@ -141,9 +148,9 @@ async function verify() {
     await evaluate('findId("shot-dialog-close").click();true');
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
-    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.96" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--blue").href'));
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.97" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--outline").href'));
     await wait(350);
-    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.96"'));
+    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.97"'));
     await shot('releases');
     for (const width of [1101,1001,801,320,390,1440]) {
       await resize(width,820);
@@ -215,6 +222,28 @@ async function verify() {
     await until('!findId("cert-panel").hidden');
     assert.ok(await evaluate('findId("cert-key-display").textContent===localStorage.getItem("suira_license_key_v3")'));
     assert.equal(await evaluate('window.consult.createLinkIfNeeded'),false);
+    await send('Page.navigate',{url:origin+'/feedback.html'});
+    await until('findId("feedback-form")?.querySelector("button")?.disabled===false');
+    await resize(1440,900);
+    await shot('feedback');
+    for (const width of [1101,1001,801,360]) {
+      await resize(width,780);
+      assert.ok(await evaluate(`(() => {
+        const header=document.querySelector('header');
+        const links=[...header.querySelectorAll('a,button')].filter(a=>a.checkVisibility()).map(a=>a.getBoundingClientRect());
+        return links.every((rect, i) => rect.right<=innerWidth && rect.height<=header.offsetHeight && (!i || rect.left>=links[i-1].right-1));
+      })()`),'header spacing at '+width);
+    }
+    await resize(320,690);
+    await resize(390,844);
+    await shot('feedback-mobile');
+    await evaluate('document.querySelector("[value=idea]").click(); findId("message").value="建议增加浅色模式"; findId("feedback-form").requestSubmit();true');
+    await until('!findId("feedback-error").hidden');
+    assert.equal(await evaluate('findId("message").value'),'建议增加浅色模式');
+    await evaluate('findId("feedback-form").requestSubmit();true');
+    await until('!findId("feedback-sent").hidden && findId("receipt").textContent===window.retryId');
+    await shot('sent');
+    console.log('PASS feedback retry and receipt');
     console.log('PASS fixed navigation, reduced motion, release links, responsive layout, crop, PNG copy, navigation, gallery, simulated payment and recovery');
   } finally {
     if (browser) await browser.close();

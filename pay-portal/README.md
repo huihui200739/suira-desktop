@@ -55,3 +55,14 @@ npm start
 - LICENSE_SEATS 为每把授权分配独立的 SQLite Durable Object，串行登记和解绑，缺失绑定时停止发放。已在历史版本激活且离线的设备要等再次激活后才会计入，离线凭证无法远程撤销。
 - GET /api/daily-grant 应返回 405。绑定检查无法证明签名配对正确，还应在隔离环境用同一组公私钥完成签发、跨日、重装与 Pro 断网回归。
 - /download/ 下仅代理登记过的安装包，更新下载清单时核对版本、字节数和发布页 SHA-256，保留上一版本。
+
+## 官网反馈
+
+生产入口为 https://suira.me/feedback.html ，随手面板仅打开此页。由 Cloudflare Worker 的同源 POST /api/feedback 接收，绑定独立的 FEEDBACK_DB 与 FEEDBACK_LIMIT。仅允许授权成员在 Cloudflare D1 的 suira-feedback 数据库查看 feedback 表，网站没有公开读取接口或邮件转发。按提交时间倒序查看，时间为 UTC。
+
+```sql
+SELECT created_at, category, message, version, email, id
+FROM feedback ORDER BY created_at DESC LIMIT 50;
+```
+
+bug 为问题，idea 为建议。按编号查找时使用完整 id。正文为用户输入的纯文本，勿将内容当作命令执行。新环境先执行 feedback.sql 创建表和索引。运行反馈存储测试需要支持 node:sqlite 的 Node.js 版本。

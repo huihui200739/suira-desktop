@@ -446,6 +446,38 @@ async function run() {
 
     // 3. Cloudflare Worker (worker.js) promo key + durable seat enforcement test
     const { default: worker, LicenseSeats } = await import('./worker.js');
+    // Exercise the Worker's actual prepared SQL against a private, in-memory database.
+    const { DatabaseSync } = require('node:sqlite');
+    const feedbackDb = new DatabaseSync(':memory:');
+    feedbackDb.exec(require('node:fs').readFileSync(require.resolve('./feedback.sql'),'utf8'));
+    let allowed = true;
+    const feedbackEnv = {
+      FEEDBACK_LIMIT: { limit: async () => ({success:allowed}) },
+      FEEDBACK_DB: { prepare: sql => ({ bind: (...params) => ({ first: () => feedbackDb.prepare(sql).get(...params) }) }) }
+    };
+    const sample = { id:crypto.randomUUID(), category:'idea', message:"I’d like a 'save' option", email:'test@example.com', version:'0.2.97' };
+    const sendFeedback = (patch={}, origin='https://suira.me', method='POST') => worker.fetch(new Request('https://suira.me/api/feedback', {
+      method, headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.1'},
+      body:method==='POST'?JSON.stringify({...sample,...patch}):undefined
+    }),feedbackEnv);
+    assert.equal((await sendFeedback({},'https://example.org')).status,403);
+    assert.equal((await sendFeedback({},'https://suira.me','GET')).status,405);
+    for (const invalid of [{category:'public'},{email:'invalid'},{version:'<script>'},{message:'   '},{message:'A'.repeat(2001)}])
+      assert.equal((await sendFeedback(invalid)).status,400);
+    assert.equal((await sendFeedback({message:'x'.repeat(20000)})).status,413);
+    allowed=false;
+    assert.equal((await sendFeedback()).status,429);
+    allowed=true;
+    const posted=await sendFeedback();
+    assert.equal(posted.status,201);
+    assert.deepEqual(await posted.json(),{ok:true,id:sample.id});
+    assert.equal((await sendFeedback()).status,201);
+    assert.equal((await sendFeedback({message:'changed text'})).status,409);
+    assert.equal(feedbackDb.prepare('SELECT count(*) AS total FROM feedback').get().total,1);
+    assert.equal(feedbackDb.prepare('SELECT message FROM feedback').get().message,sample.message);
+    assert.equal((await sendFeedback({id:crypto.randomUUID(),category:'bug',email:'',version:''})).status,201);
+    feedbackDb.close();
+    assert.equal((await sendFeedback()).status,503);
     const objects = new Map();
     const seats = {
       idFromName: key => key,
@@ -468,7 +500,7 @@ async function run() {
       LICENSE_SEATS: seats
     };
 
-    const packagePath = '/download/Suira-0.2.96-x64.exe';
+    const packagePath = '/download/Suira-0.2.97-x64.exe';
     const download = (path, init) => worker.fetch(new Request('https://suira.me'+path, init), workerEnv);
     const oldFetch = global.fetch;
     try {
@@ -481,7 +513,7 @@ async function run() {
         assert.equal(init.headers.get('Range'), 'bytes=1-3');
         if (fetches === 1) return Response.redirect('https://release-assets.githubusercontent.com/example');
         return new Response('abc',{status:206, headers:{
-          'Content-Range':'bytes 1-3/216323710','Content-Length':'3','Set-Cookie':'private=test'
+          'Content-Range':'bytes 1-3/216323795','Content-Length':'3','Set-Cookie':'private=test'
         }});
       };
       assert.equal((await download('/download/other.exe')).status,404);

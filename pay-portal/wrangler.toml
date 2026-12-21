@@ -27,3 +27,13 @@ binding = "ASSETS"
 [vars]
 ALIPAY_OUT_PRODUCT_ID = "DIRECT_afb4dc262986303788566930c717598c"
 ALIPAY_GATEWAY = "https://openapi.alipay.com/gateway.do"
+
+[[d1_databases]]
+binding = "FEEDBACK_DB"
+database_name = "suira-feedback"
+database_id = "0987f895-a562-4253-895f-43fefa007cd8"
+
+[[ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "2097"
+simple = { limit = 5, period = 60 }

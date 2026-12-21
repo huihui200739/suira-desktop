@@ -1649,11 +1649,33 @@ function deferCloseSubmenu(){
   },180);
 }
 let updateState={phase:'idle'};
+const statusSlot = $('.quick-status');
+const reducedStatusMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let rotationTimer;
+function syncStatusRotation() {
+  clearInterval(rotationTimer);
+  const notice = $('#quick-update');
+  const license = $('#quick-license-btn');
+  const rotate = !notice.hidden && !reducedStatusMotion.matches;
+  function display(update) {
+    notice.inert = rotate && !update;
+    license.inert = rotate && update;
+  }
+  display(rotate && !license.matches(':focus,:hover'));
+  if (!rotate || document.hidden) return;
+  rotationTimer = setInterval(() => {
+    if (!statusSlot.matches(':hover,:focus-within')) display(notice.inert);
+  }, 4500);
+}
+document.addEventListener('visibilitychange', syncStatusRotation);
+reducedStatusMotion.addEventListener('change', syncStatusRotation);
 function renderUpdate(value){
   const notice = $('#quick-update');
+  const wasHidden = notice.hidden;
   notice.hidden = !value.version || !['available','downloading','ready'].includes(value.phase);
+  if (wasHidden !== notice.hidden) syncStatusRotation();
   notice.textContent = value.phase === 'ready' ? '重启更新 ' + value.version
-    : value.phase === 'downloading' ? '下载中 ' + Math.round(value.percent || 0) + '%' : '新版本 ' + value.version;
+    : value.phase === 'downloading' ? value.version + ' · ' + Math.round(value.percent || 0) + '%' : '更新 ' + value.version;
   updateState=value;$('#update-version').textContent=`当前 ${value.current||''}${value.version?' → '+value.version:''}`;
   $('#update-message').textContent=value.message||'检查是否有新的正式版本。';
   const notes = $('#update-notes');
@@ -2064,6 +2086,7 @@ function installEvents() {
     else if(action==='keymap-export')await exportKeymapFile();
     else if(action==='keymap-import')await importKeymapFile();
     else if(action==='guide')await openGuide($('#panel-more'));
+    else if(action==='feedback')await window.suira.app.feedback();
     else if(action==='releases')await openUpdates();
     else if(action==='restart')await window.suira.app.restart();
     else if(action==='quit')await window.suira.app.quit();

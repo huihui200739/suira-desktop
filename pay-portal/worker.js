@@ -397,7 +397,8 @@ const downloads = new Map([
   ['/download/Suira-0.2.93-x64.exe', {version:'0.2.93', bytes:216304134}],
   ['/download/Suira-0.2.94-x64.exe', {version:'0.2.94', bytes:216320475}],
   ['/download/Suira-0.2.95-x64.exe', {version:'0.2.95', bytes:216322381}],
-  ['/download/Suira-0.2.96-x64.exe', {version:'0.2.96', bytes:216323710}]
+  ['/download/Suira-0.2.96-x64.exe', {version:'0.2.96', bytes:216323710}],
+  ['/download/Suira-0.2.97-x64.exe', {version:'0.2.97', bytes:216323795}]
 ]);
 async function downloadInstaller(request, pathname) {
   if (!downloads.has(pathname)) return new Response(null, {status:404});
@@ -439,10 +440,60 @@ async function downloadInstaller(request, pathname) {
   return new Response('下载暂时不可用，请稍后重试。', {status:502, headers:{'Cache-Control':'no-store'}});
 }
 
+async function submitFeedback(request, env) {
+  const reply = (status, data = { ok: false }) =>
+    Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+  if (request.method !== 'POST') return reply(405);
+  if (request.headers.get('Origin') !== new URL(request.url).origin) return reply(403);
+  if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') return reply(415);
+  const maxBytes = 16384;
+  if (Number(request.headers.get('Content-Length')) > maxBytes) return reply(413);
+  const key = request.headers.get('CF-Connecting-IP');
+  if (!key) return reply(403);
+  if (!(await env.FEEDBACK_LIMIT.limit({ key })).success) return reply(429);
+
+  let input;
+  try {
+    const reader = request.body.getReader();
+    const buffer = new Uint8Array(maxBytes);
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > maxBytes) {
+        await reader.cancel();
+        return reply(413);
+      }
+      buffer.set(value, size);
+      size += value.byteLength;
+    }
+    input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, size)));
+  } catch { return reply(400); }
+  const { id, category, message, email = '', version = '' } = input || {};
+  if (![id, category, message, email, version].every(v => typeof v === 'string') ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id) ||
+      !['bug', 'idea'].includes(category) || message.trim().length < 5 ||
+      message.length > 2000 || message.includes('\0') || email.length > 254 ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
+      (version && !/^v?\d{1,4}(\.\d{1,4}){1,3}(-[a-z0-9.]{1,12})?$/i.test(version))) return reply(400);
+
+  // Reuse a receipt only for an exact retry after a lost response.
+  const saved = await env.FEEDBACK_DB.prepare(
+    'INSERT INTO feedback (id,category,message,email,version) VALUES (?,?,?,?,?) ' +
+    'ON CONFLICT(id) DO UPDATE SET id=excluded.id WHERE category=excluded.category ' +
+    'AND message=excluded.message AND email IS excluded.email AND version IS excluded.version RETURNING id'
+  ).bind(id, category, message.trim(), email || null, version || null).first();
+  return saved?.id === id ? reply(201, { ok: true, id }) : reply(409);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
+    if (pathname === '/api/feedback') {
+      try { return await submitFeedback(request, env); }
+      catch { return Response.json({ ok: false }, { status: 503 }); }
+    }
     if (pathname.startsWith('/download/')) return downloadInstaller(request, pathname);
 
     if (request.method === 'OPTIONS' && pathname.startsWith('/api/')) {

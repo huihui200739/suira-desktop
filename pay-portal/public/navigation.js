@@ -25,6 +25,7 @@
 
   const header = document.querySelector("header.wrap");
   const heroActions = document.querySelector(".intro .actions");
+  const quick = header.querySelector(".quick-actions");
   const links = [...document.querySelectorAll('.nav-links a[href^="#"]:not([href="#recover"]),.versions a[href^="#"]')];
   const sections = links.map(link => document.getElementById(link.hash.slice(1)));
   let frame = 0;
@@ -32,6 +33,11 @@
     frame = 0;
     const edge = header.getBoundingClientRect().bottom + 16;
     header.classList.toggle("scrolled", scrollY > 12);
+    if (quick && heroActions) {
+      const show = heroActions.getBoundingClientRect().bottom <= edge || quick.matches(":focus-within");
+      header.classList.toggle("has-actions", show);
+      quick.inert = !show;
+    }
     let current = sections.findLastIndex(el => el && el.getBoundingClientRect().top <= edge + 52);
     if (!heroActions) {
       current = Math.max(0,current);
@@ -46,6 +52,7 @@
     });
   }
   const schedule = () => { if (!frame) frame = requestAnimationFrame(syncNavigation); };
+  quick?.addEventListener("focusout", schedule);
   window.addEventListener("scroll", schedule, {passive:true});
   window.addEventListener("resize", schedule);
   window.addEventListener("pageshow", schedule);

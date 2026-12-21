@@ -34,6 +34,8 @@ setInterval(()=>{if(!app.isReady())return;try{
    const hidden=el.hidden;
    renderUpdate({current:'1.0.0',version:'1.0.1',phase:'available',notes:'测试更新 <b>说明</b>'});
    const label=el.textContent,visible=el.checkVisibility();
+   if (!document.querySelector('[data-menu-action="feedback"]') || !window.suira.app.feedback) throw Error('Missing feedback command');
+   if (el.inert || (!reducedStatusMotion.matches && !document.getElementById('quick-license-btn').inert)) throw Error('Wrong update slot');
    el.click();
    const action=document.getElementById('update-action').textContent;
    const notes=document.getElementById('update-notes');
@@ -41,7 +43,7 @@ setInterval(()=>{if(!app.isReady())return;try{
    closeUpdates();renderUpdate({phase:'current'});
    return {hidden,label,visible,action,safe,cleared:el.hidden && notes.hidden};
  })()`);
- assert.deepEqual(notice,{hidden:true,label:'新版本 1.0.1',visible:true,action:'下载更新',safe:true,cleared:true});
+ assert.deepEqual(notice,{hidden:true,label:'更新 1.0.1',visible:true,action:'下载更新',safe:true,cleared:true});
  const first=await rpc();
  assert.equal(first.visible,true,'The repeated request starts with the panel open');
  await panel.evaluate('window.suira.quick.show()');

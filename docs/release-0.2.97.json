@@ -1,0 +1,28 @@
+{
+  "version": "0.2.97",
+  "artifact": "Suira-0.2.97-x64.exe",
+  "bytes": 216323795,
+  "sha256": "48EAA982CDD566D749F4B857FFF8305767CB4063D20B533267DFA2EEA6198DAE",
+  "sha512": "zSH4lP0BQRi9YtbOsDrRZ8qVKc8L4/gPI4m8rfdnvsFCQGDPlz+uj/OhSEOxIiQDnxMgW0Em5RKc3vOpWn11VA==",
+  "platform": "win32",
+  "arch": "x64",
+  "electron": "45.0.0",
+  "checkedSourceFiles": 299,
+  "checks": [
+    "source-payload-byte-match",
+    "no-test-profile-or-obsolete-key-hook",
+    "installer-archive-crc",
+    "updater-feed-and-sha512-match",
+    "original-font-and-license-sha256-in-nsis-payload",
+    "required-production-dependency-closure",
+    "windows-locales-and-offline-ocr-payload",
+    "native-dll-nsis-byte-match",
+    "isolated-packaged-startup",
+    "authenticode-verified-status"
+  ],
+  "fontSha256": "0ddef90648998900175cfdca9a6f087a2544c182f130b0ad4f7e94a03a115e79",
+  "signature": "unsigned",
+  "published": false,
+  "payloadSha256": "0D42CEAA5DB283D01AB8A15A29384D18E165137C5C918AF004AAAE034CFEF356",
+  "executableSha256": "4720AFB8BDD5E60D89456CBFE46B01652E529104CB10D613F290B4FFAE58D12D"
+}
