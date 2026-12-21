@@ -57,6 +57,7 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
  await until(()=>settingsPage.evaluate('document.documentElement.classList.contains("settings-painted") && !document.hidden'));
  const settingsLayout=()=>settingsPage.evaluate('(()=>{const page=document.getElementById("page-settings"); const r=page.getBoundingClientRect();return [r.x,r.y,r.width,getComputedStyle(page).translate,document.querySelectorAll(".page.is-active").length]})()');
  const initialLayout=await settingsLayout();
+ assert.ok(initialLayout[2] >= await settingsPage.evaluate('innerWidth') - 4, '设置首帧应占满窗口，避免套用工作台侧栏宽度');
  assert.deepEqual(initialLayout.slice(3),['none',1]);
  for(const tab of ['data','general']){
    await click(settingsPage,'[data-setting-tab="'+tab+'"]');

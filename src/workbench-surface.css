@@ -254,7 +254,8 @@ html.tool-window #open-settings-btn { display:none; }
 .liquid-ui.workbench .sw-close { width:26px; height:26px; border-radius:999px; border:1px solid var(--tier-paper-border, var(--line)); background:var(--tier-paper-sunk, var(--wb-sunk)); color:var(--ink-soft); display:grid; place-items:center; justify-self:end; font-size:15px; line-height:1; -webkit-app-region:no-drag; transition:background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .liquid-ui.workbench .sw-close:hover { background:var(--wb-window-btn-close-hover-surface); color:var(--wb-window-btn-close-hover-ink); border-color:transparent; }
 
-/* Standalone compact settings window (Mole-inspired floating sheet) */
+/* The standalone window never has the workbench sidebar, even before glass loads. */
+html.settings-window .app-body { grid-template-columns:minmax(0,1fr); }
 html.settings-window .app-shell { grid-template-rows:minmax(0,1fr); background:var(--sw-bg); border:1px solid var(--sw-edge); }
 html.settings-window .titlebar { display:none; }
 html.settings-window .main-scroll { padding:0; overflow:hidden; scrollbar-gutter:auto; display:flex; flex-direction:column; }

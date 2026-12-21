@@ -53,6 +53,15 @@
         const val = styles.getPropertyValue(token).trim();
         if (val) palette[token] = val;
       }
+      // Canvas may reject the CSS contrast-color() expression and reuse the
+      // previous fill. Resolve the foreground to an actual colour first.
+      if (palette['--on-accent']?.includes('contrast-color(') && targetDoc.body) {
+        const swatch = targetDoc.createElement('span');
+        swatch.style.color = 'var(--on-accent)';
+        targetDoc.body.append(swatch);
+        try { palette['--on-accent'] = getComputedStyle(swatch).color; }
+        finally { swatch.remove(); }
+      }
     }
     return palette;
   }

@@ -639,7 +639,7 @@ async function run() {
         assert.equal(init.headers.get('Range'), 'bytes=1-3');
         if (fetches === 1) return Response.redirect('https://release-assets.githubusercontent.com/example');
         return new Response('abc',{status:206, headers:{
-          'Content-Range':'bytes 1-3/216070434','Content-Length':'3','Set-Cookie':'private=test'
+          'Content-Range':'bytes 1-3/216070776','Content-Length':'3','Set-Cookie':'private=test'
         }});
       };
       assert.equal((await download('/download/other.exe')).status,404);

@@ -106,7 +106,7 @@ function buildPage(tmp) {
   fs.writeFileSync(path.join(tmp, '__mock.js'), MOCK + bindingFixture, 'utf8');
   require('./browser-fixture').writeFixture(path.join(tmp, 'panel.html'), html);
   fs.copyFileSync(path.join(ROOT, 'assets', 'suira-icon-runtime.png'), path.join(tmp, 'suira-icon-runtime.png'));
-  for (const asset of ['theme.css', 'quickpanel.css', 'quickpanel.js', 'first-run.js','first-run.css','tour-lake.svg', 'ui-motion.css', 'ui-motion.js', 'tool-art.css', 'tool-art.js', 'icons.js','glass-select.js','glass-select.css','liquid-glass.js','liquid-glass.css', 'keycap-material.css', 'keycap-motion.js','action-strip.js','action-strip.css','panel-context.css','panel-context.js','relay-surfaces.js','stage-tools.css']) {
+  for (const asset of ['vendor/suira-components.js', 'theme.css', 'quickpanel.css', 'quickpanel.js', 'first-run.js','first-run.css','tour-lake.svg', 'ui-motion.css', 'ui-motion.js', 'tool-art.css', 'tool-art.js', 'icons.js','glass-select.js','glass-select.css','liquid-glass.js','liquid-glass.css', 'keycap-material.css', 'keycap-motion.js','action-strip.js','action-strip.css','panel-context.css','panel-context.js','relay-surfaces.js','stage-tools.css']) {
     fs.mkdirSync(path.dirname(path.join(tmp, asset)), { recursive: true });
     fs.copyFileSync(path.join(ROOT, 'src', asset), path.join(tmp, asset));
   }
@@ -196,6 +196,26 @@ async function capture(send, name) {
     assert.equal(initial.keys, 38, '固定键位必须完整');
     assert.equal(initial.rows, 4);
     assert.deepEqual(initial.errs, [], '面板初始化不应报错');
+
+    // Check pixels, not just fillText calls. Unsupported CSS colours can
+    // silently leave the foreground equal to the previous canvas fill.
+    const contrast = await evaluate(send, `(() => {
+      const canvas = document.createElement('canvas');
+      const root = document.documentElement;
+      const saved = root.getAttribute('style');
+      try {
+        root.style.setProperty('--accent-9', 'var(--slate-1)');
+        root.style.setProperty('--on-accent', 'contrast-color(var(--accent-9))');
+        SuiraKeymapPoster.renderKeymapPoster(canvas, {}, { scale: 1, document });
+        const pixels = canvas.getContext('2d').getImageData(68, 56, 34, 27).data;
+        const reds = pixels.filter((_, index) => index % 4 === 0);
+        return Math.max(...reds) - Math.min(...reds);
+      } finally {
+        if (saved === null) root.removeAttribute('style');
+        else root.setAttribute('style', saved);
+      }
+    })()`);
+    assert.ok(contrast > 100, '键位名片的品牌字应与背景形成对比');
 
     console.log('12-panel-actions.png  ' + await capture(send, '12-panel-actions.png') + ' bytes');
 
