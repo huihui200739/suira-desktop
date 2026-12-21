@@ -170,6 +170,11 @@ const MOCK = `
       return Promise.resolve({ok:true,pinned:item.pinned});
     },
     list: function(options){
+      if (options?.thumbnailsOnly) {
+        for(const row of ALL) if(options.thumbnailIds.includes(row.id)) row.thumbnail=THUMB;
+        setTimeout(()=>window.__fireChanged(),10);
+        return Promise.resolve([]);
+      }
       calls.list += 1;
       calls.lastListOptions = clone(options || {});
       if (scenario === 'error') return Promise.reject(new Error('主进程内容库读取失败'));
@@ -220,6 +225,10 @@ const MOCK = `
   };
   window.__fireShown = function(){
     shownCallbacks.forEach(function(callback){ try { callback({pinned: Boolean(calls.shelfPinned)}); } catch (error) {} });
+  };
+  window.__lateImages = function(){
+    for(let i=0;i<25;i++) ALL.push(mk('late-'+i,'image','截图','','C:/demo/'+i+'.png','','随序',86400000+i));
+    window.__fireChanged();
   };
   window.__addFirst = function(){ ALL.unshift(mk('added','text','新记录','新增内容','','','',0)); };
   window.__fireChanged = function(){
@@ -916,6 +925,18 @@ async function runChecks(send) {
   })()`);
   check('减少动态效果也关闭键盘平滑滚动',reducedScroll);
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
+  const latePreview=await evaluate(send, `(async function(){
+    window.__lateImages();
+    const track=document.getElementById('bar-track');
+    for(let i=0;i<30;i++){
+      await new Promise(r=>setTimeout(r,50));
+      track.scrollLeft=track.scrollWidth;
+      const card=track.querySelector('[data-id="late-24"]');
+      if(card?.querySelector('.card-thumb')?.naturalWidth && card.querySelector('.card-source-icon img')) return true;
+    }
+    return false;
+  })()`);
+  check('滚动到首屏以外的截图后补载缩略图与随序图标',latePreview);
   for (const [width,height] of [[320,310],[464,310],[720,210]]) {
     const compact = await runScenario(send, 'layout', width, height);
     check('小屏 '+width+'×'+height+' 不溢出且可浏览', noOverflow(compact.initial) && compact.initial.cardCount===9 && compact.initial.errors.length===0);

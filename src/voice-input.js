@@ -11,7 +11,7 @@ let lastSecond = -1;
 const WAIT_FOR_SPEECH_MS = 12000;
 const state = {
   stream: null, context: null, source: null, analyser: null, processor: null, mute: null,
-  chunks: [], sampleCount: 0, resampler: null, phase: 'opening', closing: false,
+  pcm: null, sampleCount: 0, resampler: null, phase: 'opening', closing: false,
   freqBins: null, latestRms: 0, waveRaf: 0, lastFrameAt: 0
 };
 const waveEngine = window.SuiraVoiceWave?.createVoiceWaveEngine?.({ barCount: 17, noiseFloor: 0.045, stiffness: 250, damping: 21 }) || null;
@@ -138,8 +138,10 @@ function close() {
 }
 
 function clearAudioBuffers() {
-  for (const chunk of state.chunks) chunk.fill(0);
-  state.chunks = [];
+  state.pcm?.fill(0,0,state.sampleCount);
+  state.pcm = null;
+  state.quietSamples = 0;
+  state.lastPrime = 0;
   state.sampleCount = 0;
   state.nextWindow = 30 * SAMPLE_RATE;
   state.resampler = window.SuiraPcm.create(SAMPLE_RATE);
@@ -147,19 +149,27 @@ function clearAudioBuffers() {
 
 function appendAudio(input, inputRate) {
   const chunk = state.resampler.process(input, inputRate, MAX_SAMPLES - state.sampleCount);
-  if (chunk.length) { state.chunks.push(chunk); state.sampleCount += chunk.length; }
-  if (state.sampleCount < state.nextWindow) return;
-  // Whisper advances 20 seconds per complete 30-second window.
-  const frame = new Int16Array(30 * SAMPLE_RATE);
-  const begin = state.nextWindow - frame.length;
-  let offset = 0;
-  for (const block of state.chunks) {
-    const left = Math.max(begin, offset), right = Math.min(state.nextWindow, offset + block.length);
-    if (right > left) frame.set(block.subarray(left - offset, right - offset), left - begin);
-    offset += block.length;
+  if (!chunk.length) return;
+  // One bounded backing buffer, no growing list of tiny audio callbacks.
+  state.pcm ??= new Int16Array(MAX_SAMPLES);
+  state.pcm.set(chunk,state.sampleCount);
+  state.sampleCount += chunk.length;
+  state.quietSamples = chunk.some(v=>v!==0) ? 0 : state.quietSamples+chunk.length;
+  chunk.fill(0);
+  const start = state.nextWindow - 30 * SAMPLE_RATE;
+  const tail = state.sampleCount < state.nextWindow;
+  if (tail) {
+    // Whisper pads each window with zeros. A pause containing actual digital
+    // silence may be prepared exactly. Never trim room noise or quiet speech.
+    if (!state.detected || state.quietSamples < SAMPLE_RATE/6 ||
+        state.quietSamples >= SAMPLE_RATE/6 + chunk.length ||
+        state.sampleCount - state.lastPrime < 6*SAMPLE_RATE ||
+        state.nextWindow - state.sampleCount < 2*SAMPLE_RATE) return;
   }
-  state.nextWindow += 20 * SAMPLE_RATE;
-  void api.prime(frame.buffer).catch(() => {}).finally(() => frame.fill(0));
+  const frame = state.pcm.slice(start,tail ? state.sampleCount : state.nextWindow);
+  if (!tail) state.nextWindow += 20 * SAMPLE_RATE;
+  state.lastPrime = state.sampleCount;
+  void api.prime(frame.buffer,tail).catch(()=>{}).finally(()=>frame.fill(0));
 }
 
 async function startRecording() {
@@ -236,9 +246,7 @@ async function stopRecording() {
   phase('transcribing', '正在识别…');
   releaseMicrophone();
   if (!state.sampleCount) return notice('error', '没有听到声音', 3200);
-  const pcm = new Int16Array(state.sampleCount);
-  let offset = 0;
-  for (const chunk of state.chunks) { pcm.set(chunk, offset); offset += chunk.length; }
+  const pcm = state.pcm.slice(0,state.sampleCount);
   clearAudioBuffers();
   try {
     const request = api.transcribe(pcm.buffer);

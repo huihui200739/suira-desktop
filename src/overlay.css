@@ -1209,3 +1209,16 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   .loading-state span { animation: none !important; }
 }
 }
+
+.capture-pro { color:var(--accent-9); font-size:11px; font-weight:600 }
+#watermark-panel { width:min(288px,calc(100vw - 24px)); padding:14px; gap:10px; max-height:calc(100vh - 84px); overflow:auto; font-size:13px; }
+#watermark-panel #watermark-text:is(:focus,:focus-visible) { outline:none; border-color:var(--accent-9); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-9) 16%,transparent); }
+.mark-layouts { display:grid; grid-template-columns:1fr 1fr; gap:5px }
+.mark-layouts button { border:1px solid var(--line); color:var(--ink); background:var(--floating-key); border-radius:8px; font:inherit; padding:6px 2px; cursor:pointer }
+.mark-layouts button[aria-pressed="true"] { color:var(--accent-9); background:color-mix(in srgb,var(--accent-9) 10%,transparent); border-color:var(--accent-9) }
+#watermark-panel input[type=range] { margin-left:auto; width:55%; accent-color:var(--accent-9) }
+#watermark-panel output { min-width:34px; text-align:right; font-variant-numeric:tabular-nums }
+.mark-auto { border-top:1px solid var(--line); padding-top:10px }
+#mark-status:empty { display:none }
+#mark-status { color:var(--ink) }
+#capture-root:is([data-tool="eraser"],[data-tool="mosaicBrush"]) { cursor:crosshair }

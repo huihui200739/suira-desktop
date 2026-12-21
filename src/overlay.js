@@ -47,7 +47,7 @@ const toolColorSep = $('#tool-color-sep');
 const toolOptionsSep = $('#tool-options-sep');
 const toolWidths = $('#tool-widths');
 const COLOR_TOOLS = ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'line', 'text', 'steps'];
-const WIDTH_TOOLS = ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'line', 'text', 'blur', 'mosaic'];
+const WIDTH_TOOLS = ['eraser', 'mosaicBrush', 'pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'line', 'text', 'blur', 'mosaic'];
 const toolStyles = $('#tool-styles');
 const moreButton = $('#tool-more');
 const toolMenu = $('#tool-menu');
@@ -64,13 +64,10 @@ const beautifyPreviewCanvas = $('#beautify-preview');
 const beautifySwatches = $('#beautify-swatches');
 const OverlayTools = window.SuiraOverlayTools;
 
-const ANNOTATION_TYPES = ['pen', 'highlighter', 'rect', 'ellipse', 'spotlight', 'arrow', 'line', 'mosaic', 'blur'];
-const TOOL_GROUPS = {
-  rect: [['spotlight', '聚光灯', 'K']],
-  spotlight: [['rect', '矩形', 'R'], ['spotlight', '聚光灯', 'K']],
-  mosaic: [['mosaic', '马赛克', 'M'], ['blur', '模糊', 'B']],
-  blur: [['mosaic', '马赛克', 'M'], ['blur', '模糊', 'B']]
-};
+const isStroke = type => ['pen','highlighter','eraser','mosaicBrush'].includes(type);
+const ANNOTATION_TYPES = ['eraser','mosaicBrush', 'pen', 'highlighter', 'rect', 'ellipse', 'spotlight', 'arrow', 'line', 'mosaic', 'blur'];
+const mosaicModes = [['mosaic','框选','M'],['mosaicBrush','涂抹','M'],['blur','模糊','B']];
+const TOOL_GROUPS = { mosaic:mosaicModes, mosaicBrush:mosaicModes, blur:mosaicModes };
 const TOOL_STYLES = {
   rect: [['filled', '■', '实心'], ['rounded', '▢', '圆角']],
   ellipse: [['filled', '●', '实心']],
@@ -602,7 +599,7 @@ function syncToolOptions() {
   });
   annotationDeleteBtn.hidden = !selected;
   const privacyBtn = $('#privacy-blur-btn');
-  if (privacyBtn) privacyBtn.hidden = !['mosaic', 'blur'].includes(type);
+  if (privacyBtn) privacyBtn.hidden = !['mosaic', 'mosaicBrush', 'blur'].includes(type);
   positionSubBars();
 }
 
@@ -705,7 +702,7 @@ function setTool(tool) {
     state.selectedAnnotationId = null;
   }
   root.dataset.tool = tool;
-  const dockGroup = { spotlight: 'rect', blur: 'mosaic' }[tool] || tool;
+  const dockGroup = { mosaicBrush: 'mosaic', blur: 'mosaic' }[tool] || tool;
   $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => button.classList.toggle('is-active', button.dataset.tool === dockGroup));
   toolDock.querySelector('[data-tool="select"]').classList.toggle('is-active', tool === 'select');
   state.colorPickActive = false;
@@ -713,6 +710,10 @@ function setTool(tool) {
   if (tool === 'highlighter' && state.color === themePaint('drawing-red')) state.color = themePaint('drawing-orange');
   if (tool === 'text') {
     showAction('在选区中点击以放置文字（双击已有文字可修改）');
+  } else if (tool === 'eraser') {
+    showAction('涂过要擦除的标注，擦除打码会露出原图');
+  } else if (tool === 'mosaicBrush') {
+    showAction('按住拖动涂抹马赛克');
   } else if (tool === 'spotlight') {
     showAction('拖拽框出高亮焦点区，周围自动压暗');
   } else if (tool === 'blur') {
@@ -1001,7 +1002,7 @@ function drawHistoryLayer() {
 
 function redactionFingerprint() {
   return state.annotations
-    .filter((item) => item && (item.type === 'blur' || item.type === 'mosaic'))
+    .filter((item) => item && (['blur','mosaic','mosaicBrush','eraser'].includes(item.type)))
     .map((item) => {
       const b = OverlayTools ? OverlayTools.annotationBounds(item, measureCanvasText) : item;
       const fmt = (v) => (Number.isFinite(v) ? Number(v).toFixed(4) : '0');
@@ -1016,7 +1017,7 @@ function filterRedactedLiveBoxes(boxes) {
   if (!s || s.w <= 0 || s.h <= 0 || !Array.isArray(boxes) || !boxes.length) return [];
   const masks = [];
   for (const item of state.annotations) {
-    if (!item || (item.type !== 'blur' && item.type !== 'mosaic')) continue;
+    if (!item || !['blur','mosaic','mosaicBrush'].includes(item.type)) continue;
     const b = OverlayTools ? OverlayTools.annotationBounds(item, measureCanvasText) : item;
     if (!b || b.w <= 0 || b.h <= 0) continue;
     masks.push({
@@ -1271,6 +1272,28 @@ function drawNativeBlurToExport(ctx, item, sourceImage, tile, selection, outWidt
   temp.width = temp.height = 0;
 }
 
+// A union of round-ended segments works for sparse mouse events and single taps.
+function brushPath(item) {
+  const path=new Path2D(), r=item.width*3;
+  let last=null;
+  for (const p of item.points) {
+    if (last) {
+      const dx=p.x-last.x, dy=p.y-last.y, length=Math.hypot(dx,dy);
+      if (!length) continue;
+      const x=-dy*r/length, y=dx*r/length;
+      path.moveTo(last.x-x,last.y-y);
+      path.lineTo(p.x-x,p.y-y);
+      path.lineTo(p.x+x,p.y+y);
+      path.lineTo(last.x+x,last.y+y);
+      path.closePath();
+    }
+    path.moveTo(p.x+r,p.y);
+    path.arc(p.x,p.y,r,0,Math.PI*2);
+    last=p;
+  }
+  return path;
+}
+
 function drawAnnotation(item, ctx = annotationCtx) {
   ctx.save();
   ctx.lineCap = 'round';
@@ -1278,7 +1301,13 @@ function drawAnnotation(item, ctx = annotationCtx) {
   ctx.strokeStyle = item.color;
   ctx.fillStyle = item.color;
   ctx.lineWidth = item.width;
-  if (item.type === 'pen' || item.type === 'highlighter') {
+  if (item.type === 'eraser') {
+    ctx.globalCompositeOperation='destination-out';
+    ctx.fill(brushPath(item));
+  } else if (item.type === 'mosaicBrush') {
+    ctx.clip(brushPath(item));
+    drawMosaicCells(ctx,{...OverlayTools.annotationBounds(item),width:item.width});
+  } else if (item.type === 'pen' || item.type === 'highlighter') {
     if (!item.points.length) { ctx.restore(); return; }
     if (item.type === 'highlighter') {
       ctx.globalAlpha = 0.34;
@@ -1899,6 +1928,7 @@ function invalidatePrivacyBlur() {
 }
 async function runPrivacyAutoBlur() {
   if (privacyBlurBusy) return;
+  if (!state.payload?.capturePro) return showAction('一键智能脱敏需要 Pro，可免费框选或涂抹打码','error');
   const sel = state.selection ? { ...state.selection } : null;
   if (!sel || sel.w < 8 || sel.h < 8) { showAction('请先框选区域后再一键脱敏', 'error'); return; }
   if (typeof window.suira?.ocr?.redactBoxes !== 'function') { showAction('离线智能脱敏接口不可用', 'error'); return; }
@@ -2097,7 +2127,19 @@ function compositeSelection(options = {}) {
   }
   for (const item of state.annotations) {
     if (item.type === 'spotlight' || !annotationIntersectsSelection(item)) continue;
-    if (redactionsOnly && item.type !== 'blur' && item.type !== 'mosaic') continue;
+    if (redactionsOnly && !['blur','mosaic','mosaicBrush','eraser'].includes(item.type)) continue;
+    if (item.type === 'eraser') {
+      // Restore original pixels in the same source tile, including its alpha.
+      ctx.save();
+      ctx.scale(output.width/s.w, output.height/s.h);
+      ctx.translate(-s.x,-s.y);
+      ctx.clip(brushPath(item));
+      ctx.resetTransform();
+      ctx.clearRect(0,0,output.width,output.height);
+      ctx.drawImage(image,sx,sy,sw,sh,0,0,output.width,output.height);
+      ctx.restore();
+      continue;
+    }
     if (item.type === 'blur') {
       drawNativeBlurToExport(ctx, item, image, tile, s, output.width, output.height);
       continue;
@@ -2133,27 +2175,31 @@ function drawAnnotationToContext(ctx, item) {
 }
 
 function drawWatermark(ctx) {
-  const { enabled, text } = state.watermark;
-  if (!enabled || !text.trim() || !hasSelection()) return;
-  const { x, y, w, h } = state.selection;
-  const size = clamp(Math.min(w, h) * 0.042, 8, 28);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-  ctx.font = `500 ${size}px ${themePaint('font-ui')}`;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'bottom';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(2, size / 6);
-  ctx.strokeStyle = themePaint('drawing-black');
-  ctx.fillStyle = themePaint('drawing-white');
-  ctx.globalAlpha = 0.62;
-  const pad = Math.min(12, size * 0.55);
-  const maxWidth = Math.max(1, w - pad * 2);
-  ctx.strokeText(text.trim(), x + w - pad, y + h - pad, maxWidth);
-  ctx.fillText(text.trim(), x + w - pad, y + h - pad, maxWidth);
-  ctx.restore();
+  if (!state.payload?.capturePro || !hasSelection()) return;
+  SuiraCaptureMark.draw(ctx,state.watermark,state.selection,themePaint('font-ui'),
+    themePaint('drawing-white'),themePaint('drawing-black'));
+}
+
+function syncMarkFields() {
+  const mark = state.watermark;
+  for (const key of ['enabled','auto']) $('#watermark-'+key).checked = mark[key];
+  for (const key of ['size','opacity']) $('#watermark-'+key).value = mark[key];
+  $('#mark-alpha').textContent = mark.opacity+'%';
+  $('#mark-size').textContent = mark.size;
+  $('#mark-status').textContent = mark.auto && !mark.text.trim() ? '输入文字后自动水印才会生效' : '';
+  for (const button of watermarkPanel.querySelectorAll('[data-mark]')) {
+    button.setAttribute('aria-pressed',String(mark.layout===button.dataset.mark));
+  }
+}
+
+async function saveMark() {
+  const mark = state.watermark;
+  try {
+    const result = await captureApi.setWatermark(mark);
+    if (!result?.ok) throw new Error();
+  } catch {
+    if (state.watermark === mark) showAction('水印偏好未保存，请重试','error');
+  }
 }
 
 /** 关闭「查看原图」时同时丢掉整张 PNG data URI 与解码位图（近全屏约 33MB）。 */
@@ -2460,7 +2506,7 @@ function updateAnnotationHoverCursor(p) {
     const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 9, measureCanvasText);
     if (handle) { root.style.cursor = handle.cursor || 'nwse-resize'; return; }
   }
-  const allowHoverAny = state.mode === 'select' || (state.mode === 'annotate' && !['pen', 'highlighter', 'text'].includes(state.tool));
+  const allowHoverAny = state.mode === 'select' || (state.mode === 'annotate' && !isStroke(state.tool) && state.tool !== 'text');
   if (allowHoverAny) {
     const anyHandle = findAnyAnnotationHandle(p, 9);
     if (anyHandle) { root.style.cursor = anyHandle.handle.cursor || 'nwse-resize'; return; }
@@ -2547,7 +2593,7 @@ function startMove(event) {
 function startAnnotation(event, p) {
   if (!state.selection) return;
   const s = state.selection;
-  const isFreehand = state.tool === 'pen' || state.tool === 'highlighter';
+  const isFreehand = isStroke(state.tool);
   if (!isFreehand && state.tool !== 'text' && !event.altKey && tryInteractAnnotation(p)) {
     return;
   }
@@ -2588,7 +2634,7 @@ function startAnnotation(event, p) {
     addAnnotation({ type: 'sticker', x: p.x, y: p.y, size: 40, glyph: state.sticker }, { select: true });
   } else if (['mosaic', 'blur', 'rect', 'ellipse', 'spotlight'].includes(state.tool)) {
     state.drawing = { ...style, type: state.tool, start: p, current: p, x: p.x, y: p.y, w: 0, h: 0, color: state.color, width: state.lineWidth };
-  } else if (state.tool === 'pen' || state.tool === 'highlighter') {
+  } else if (isStroke(state.tool)) {
     state.drawing = { ...style, type: state.tool, points: [p], color: state.color, width: state.lineWidth };
   } else if (state.tool === 'arrow' || state.tool === 'line') {
     // from/to 与 start/current 并行维护：进行中的绘制随时可能被整屏重绘
@@ -2718,7 +2764,7 @@ function applyPendingPointer() {
   const last = points[points.length - 1];
   const type = state.drawing && state.drawing.type;
   if (perf) perf.framesApplied += 1;
-  if (type === 'pen' || type === 'highlighter') {
+  if (isStroke(type)) {
     // 画笔/荧光笔保留帧内所有点，线条不会因为合帧变粗
     appendStrokePoints(state.drawing, points);
     renderAnnotations();
@@ -2760,8 +2806,8 @@ function endAnnotation() {
   // 否则这里中途抛错会让 state.drawing 残留，之后移动鼠标就会拖出
   // 一条从旧起点跟随光标的幽灵箭头（松手后被误提交进截图）。
   state.drawing = null;
-  if (d.type === 'pen' || d.type === 'highlighter') {
-    if (d.points.length > 1) addAnnotation(d);
+  if (isStroke(d.type)) {
+    if (d.points.length > 1 || d.type === 'eraser' || d.type === 'mosaicBrush') addAnnotation(d);
   } else if (d.type === 'rect' || d.type === 'ellipse' || d.type === 'spotlight') {
     const rect = { ...d, x: Math.min(d.start.x, d.current.x), y: Math.min(d.start.y, d.current.y), w: Math.abs(d.current.x - d.start.x), h: Math.abs(d.current.y - d.start.y) };
     if (rect.w > 2 && rect.h > 2) addAnnotation(rect, { select: true });
@@ -2943,7 +2989,7 @@ function setupEvents() {
       updateAnnotationHoverCursor(p);
     } else if (type && ANNOTATION_TYPES.includes(type)) {
       // 画笔/荧光笔要把帧内剩余点补上；矩形 / 箭头 / 马赛克 / 模糊 / 聚光灯用松开点当最后终点
-      if (type === 'pen' || type === 'highlighter') {
+      if (isStroke(type)) {
         flushPointerNow();
         // 松开点可能比最后一个 pointermove 更远，补进去才不会少画最后一段
         if (state.drawing) appendStrokePoints(state.drawing, [p]);
@@ -3038,8 +3084,9 @@ function setupEvents() {
         setDockFolded(false);
         moreButton.focus();
       } else if (action === 'watermark') {
+        if (!state.payload.capturePro) return showAction('水印是 Pro 功能','error');
         watermarkPanel.hidden = false;
-        $('#watermark-enabled').checked = state.watermark.enabled;
+        syncMarkFields();
         $('#watermark-text').value = state.watermark.text;
         positionSubBars();
         $('#watermark-text').focus();
@@ -3079,12 +3126,26 @@ function setupEvents() {
     setStickerGrid(false);
     showAction('点击选区放置贴纸');
   });
-  watermarkPanel.addEventListener('input', event => {
-    state.watermark.text = $('#watermark-text').value;
-    if (event.target.id === 'watermark-text' && state.watermark.text) $('#watermark-enabled').checked = true;
-    state.watermark.enabled = $('#watermark-enabled').checked;
+  function editMark(target) {
+    const mark = state.watermark;
+    mark.text = $('#watermark-text').value;
+    mark.auto = $('#watermark-auto').checked;
+    mark.opacity = Number($('#watermark-opacity').value);
+    mark.size = Number($('#watermark-size').value);
+    if (target.dataset.mark) mark.layout = target.dataset.mark;
+    mark.enabled = $('#watermark-enabled').checked ||
+      (target.id === 'watermark-auto' && mark.auto) ||
+      (target.id !== 'watermark-enabled' && target.id !== 'watermark-auto' && !!mark.text);
+    syncMarkFields();
     renderAnnotations();
     updateBeautifyPreview();
+  }
+  watermarkPanel.addEventListener('input', event => editMark(event.target));
+  watermarkPanel.addEventListener('change', saveMark);
+  watermarkPanel.addEventListener('click', event => {
+    if (!event.target.dataset.mark) return;
+    editMark(event.target);
+    void saveMark();
   });
   for (const mode of ['copy', 'open']) {
     $(`#qr-${mode}`).addEventListener('click', async () => {
@@ -3251,7 +3312,7 @@ function setupEvents() {
     if (variantBtn) {
       const selected = selectedAnnotation();
       const variant = variantBtn.dataset.variant;
-      if (selected && ['mosaic', 'blur'].includes(variant) && variant !== selected.type) {
+      if (selected && ['mosaic','blur'].includes(selected.type) && ['mosaic', 'blur'].includes(variant) && variant !== selected.type) {
         pushUndoSnapshot();
         selected.type = variant;
         renderAnnotations();
@@ -3751,6 +3812,8 @@ async function loadCapture(seq) {
   if (!payload && editorMode) { window.SuiraEditorUI.loaded(null,null);setHidden(loadingState,true);return; }
   if (!payload) throw new Error('未获取到截图数据');
   state.payload = payload;
+  state.watermark = SuiraCaptureMark.normalize(payload.capturePro && payload.markPrefs);
+  state.watermark.enabled = state.watermark.auto && !!state.watermark.text.trim();
   state.snapRects = !editorMode && Array.isArray(payload.snapRects) ? payload.snapRects : [];
   state.scaleX = payload.scaleFactor || 1;
   state.scaleY = payload.scaleFactor || 1;
@@ -3806,7 +3869,7 @@ async function loadCapture(seq) {
     state.steps = payload.steps || 0;
     nextAnnotationId = payload.nextAnnotationId || 1;
     state.beautify = { ...state.beautify, ...payload.beautify };
-    state.watermark = { ...state.watermark, ...payload.watermark };
+    if (payload.capturePro && payload.watermark) state.watermark = SuiraCaptureMark.normalize(payload.watermark);
     state.scaleX = image.width / state.selection.w;
     state.scaleY = image.height / state.selection.h;
     root.classList.add('is-reedit');

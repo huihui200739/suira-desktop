@@ -216,6 +216,7 @@ contextBridge.exposeInMainWorld('suira', {
   capture: {
     start: (options) => ipcRenderer.invoke('capture:start', options),
     getData: () => ipcRenderer.invoke('capture:get-data'),
+    setWatermark: mark => ipcRenderer.invoke('capture:watermark', mark),
     finish: (payload) => ipcRenderer.invoke('capture:finish', payload),
     reselect: () => ipcRenderer.invoke('capture:reselect'),
     scanQr: (dataUrl) => ipcRenderer.invoke('capture:scan-qr', dataUrl),
@@ -233,6 +234,7 @@ contextBridge.exposeInMainWorld('suira', {
     open: options => ipcRenderer.invoke('image-editor:open', options),
     pathForFile,
     getData: () => ipcRenderer.invoke('image-editor:data'),
+    setWatermark: mark => ipcRenderer.invoke('capture:watermark', mark),
     finish: payload => ipcRenderer.invoke('image-editor:finish', payload),
     cancel: () => ipcRenderer.invoke('image-editor:window', 'close'),
     window: command => ipcRenderer.invoke('image-editor:window', command),

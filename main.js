@@ -920,16 +920,20 @@ function thumbnailDataUrl(image) {
   return `data:image/png;base64,${resized.toPNG().toString('base64')}`;
 }
 
+// Keep the image codec and its native allocation pool out of the tray process.
+function processCaptureImage(payload) {
+  return require('./lib/job-process').runJob(path.join(__dirname,'lib','capture-image-worker.js'),payload);
+}
+
 async function thumbnailFor(filePath) {
   try {
-    const image = typeof nativeImage.createThumbnailFromPath === 'function'
-      ? await nativeImage.createThumbnailFromPath(filePath, { width: THUMBNAIL_WIDTH, height: THUMBNAIL_WIDTH })
-      : nativeImage.createFromPath(filePath);
-    if (image.isEmpty()) return '';
-    return thumbnailDataUrl(image);
-  } catch {
-    return '';
-  }
+    const image = await nativeImage.createThumbnailFromPath(filePath, { width: THUMBNAIL_WIDTH, height: THUMBNAIL_WIDTH });
+    if (!image.isEmpty()) return thumbnailDataUrl(image);
+  } catch { /* Windows shell thumbnail providers may reject a readable file. */ }
+  try {
+    const bytes = await processCaptureImage({ filePath, maxSize: THUMBNAIL_WIDTH });
+    return 'data:image/png;base64,'+bytes.toString('base64');
+  } catch { return ''; }
 }
 
 function thumbnailFromBuffer(buffer) {
@@ -1468,7 +1472,7 @@ async function rememberReturnTarget(selectionMethod = 'unknown',knownSnapshot) {
  * 截图隐藏时立即释放图像和画布，兼顾再次唤起速度与大图内存占用。
  */
 const HOT_WINDOW_IDLE_MS = 15 * 1000;
-const HOT_LAUNCHER_IDLE_MS = 20 * 1000;
+const HOT_LAUNCHER_IDLE_MS = 8 * 1000;
 const MAIN_WINDOW_IDLE_MS = 10 * 1000;
 
 /** 窗口隐藏后开始计时；期间被再次唤起会取消。 */
@@ -1490,11 +1494,11 @@ function scheduleIdleTeardown(win, label, delay = HOT_WINDOW_IDLE_MS) {
     console.log(`[窗口] ${label} 闲置超时，释放渲染进程`);
     // closed listeners can null out the window references synchronously.
     const lastMain = mainWindow;
-    const releaseImages = win === clipboardBarWindow || win === mainWindow;
+    const releaseImages = win === clipboardBarWindow || win === mainWindow || win === overlayWindow;
     win.destroy();
     if (releaseImages) {
       if (![mainWindow,clipboardBarWindow].some(w=>w && !w.isDestroyed() && w.isVisible())) store?.previews?.release();
-      trimClipboardImageCaches({ previewMaxBytes: 0, nativeMaxBytes: 8 * 1024 * 1024 });
+      trimClipboardImageCaches();
       if (win === lastMain) require('./lib/desktop-lifecycle').releaseStartupPages(
         () => !isQuitting && !captureBusy && !longCapture && !localTasks.busy() && !BrowserWindow.getAllWindows().length,
         reportDiagnostic
@@ -3875,8 +3879,16 @@ async function finishLongCapture() {
   try {
     await session.controller.stop();session.worker?.stop();
     if(session.preview&&!session.preview.isDestroyed())session.preview.hide();
-    const model=session.controller.model,image=nativeImage.createFromBitmap(model.bitmap(),{width:model.width,height:model.height,scaleFactor:1});
-    const png=image.toPNG();if(png.length>imageEditor.MAX_BYTES)throw Error('长图超过 64 MB，请减小选区后重试');
+    const model=session.controller.model;
+    let image=nativeImage.createFromBitmap(model.bitmap(),{width:model.width,height:model.height,scaleFactor:1});
+    let png=image.toPNG();
+    const prefs=store.getSettings().captureMark;
+    if (prefs?.auto && prefs.text?.trim() && hasProAccess()) {
+      png=await processCaptureImage({png,width:model.width,height:model.height,prefs});
+      image=nativeImage.createFromBuffer(png);
+      if (image.isEmpty()) throw Error('长图水印生成失败，请重试');
+    }
+    if(png.length>imageEditor.MAX_BYTES)throw Error('长图超过 64 MB，请减小选区后重试');
     await writeClipboardImage(image,{png});
     const item=await withImageStorageWrite(async()=>{
       await ensureDirs();
@@ -5072,7 +5084,17 @@ function registerIpc() {
       return openImageEditor({filePath,itemId:options.itemId,dataUrl:options.dataUrl,tool:options.tool});
     } catch(error){return {ok:false,error:error.message||'打开图片失败'};}
   });
-  windowIpc.handle('image-editor:data',event=>editorWindows.get(event.sender.id)?.payload||null);
+  function captureOptions(payload) {
+    if (!payload) return null;
+    const capturePro = hasProAccess();
+    return { ...payload, capturePro, markPrefs: capturePro ? store.getSettings().captureMark : null };
+  }
+  windowIpc.handle('capture:watermark', async (_event, mark) => {
+    if (!hasProAccess()) return {ok:false,error:'水印需要 Pro'};
+    await store.updateSettings({captureMark:mark});
+    return {ok:true};
+  });
+  windowIpc.handle('image-editor:data',event=>captureOptions(editorWindows.get(event.sender.id)?.payload));
   windowIpc.handle('image-editor:finish',(event,payload)=>{
     const editor=editorWindows.get(event.sender.id);
     return editor?finishImageEdit(editor,payload):{ok:false,error:'图片编辑窗口不可用'};
@@ -5085,7 +5107,7 @@ function registerIpc() {
     else if(command==='maximize')win.isMaximized()?win.unmaximize():win.maximize();
     return {ok:true};
   });
-  windowIpc.handle('capture:get-data', () => capturePayload);
+  windowIpc.handle('capture:get-data', () => captureOptions(capturePayload));
   const scannedQr = new WeakMap();
   windowIpc.handle('capture:scan-qr', async (event, dataUrl) => {
     if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 100_000_000) return null;
@@ -6127,6 +6149,7 @@ function registerIpc() {
   });
 
   windowIpc.handle('ocr:redact-boxes', async (_event, payload) => {
+    if (!hasProAccess()) return {ok:false,error:'一键智能脱敏需要 Pro'};
     if (!ocr) return { ok: false, error: '本地文字识别尚未就绪' };
     const dataUrl = typeof payload?.dataUrl === 'string' ? payload.dataUrl : '';
     if (!dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 20 * 1024 * 1024) {

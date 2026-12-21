@@ -42,9 +42,10 @@ const MOCK = `
   window.__screenData = screenData;
   window.suira = {
     capture: {
+      setWatermark: async function(mark){window.__mark=mark;return {ok:true};},
       getData: async function(){
         return {
-          dataUrl: screenData,
+          dataUrl: screenData, capturePro:true,
           tiles: null,
           size: { width: 800, height: 600 },
           bounds: { x:0, y:0, width:800, height:600 },
@@ -157,7 +158,7 @@ const check = (name, cond, detail) => {
     .replace('<script src="overlay.js"></script>', '<script src="__mock.js"></script><script src="overlay.js"></script>');
   fs.writeFileSync(path.join(TMP, '__mock.js'), MOCK, 'utf8');
   fs.writeFileSync(path.join(TMP, 'overlay.html'), html, 'utf8');
-  for (const asset of ['translate-language.js', 'text-spacing.js', 'overlay-annotations.js', 'theme.css', 'ui-motion.css', 'ui-motion.js', 'overlay.css', 'overlay.js', 'image-editor.css', 'image-editor.js']) {
+  for (const asset of ['translate-language.js', 'text-spacing.js', 'capture-mark.js', 'overlay-annotations.js', 'theme.css', 'ui-motion.css', 'ui-motion.js', 'overlay.css', 'overlay.js', 'image-editor.css', 'image-editor.js']) {
     fs.copyFileSync(path.join(ROOT, 'src', asset), path.join(TMP, asset));
   }
 
@@ -1097,7 +1098,38 @@ const check = (name, cond, detail) => {
       const expanded=!state.folded&&document.querySelector('[data-tool="pen"]').getClientRects().length>0;
       click('#tool-more'); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
       const menuDismissed=toolMenu.hidden&&document.activeElement===moreButton;
-      return {circle,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
+      click('[data-mark="tile"]');
+      click('#watermark-auto');
+      const persisted=window.__mark?.auto && window.__mark.layout==='tile' && window.__mark.text===field.value;
+      state.watermark.enabled=false;
+      state.annotations=[]; renderAnnotations();
+      const source=compositeSelection({withoutAnnotations:true});
+      const at=(canvas,x,y)=>pix(canvas,Math.round(x*canvas.width/300),Math.round(y*canvas.height/270));
+      click('[data-tool="pen"]'); drag(460,320,660,320);
+      const drawn=compositeSelection();
+      click('[data-tool="eraser"]'); drag(540,280,540,360);
+      const erased=compositeSelection();
+      const partialErase=at(drawn,120,90)!==at(source,120,90) &&
+        at(erased,120,90)===at(source,120,90) && at(erased,60,90)===at(drawn,60,90);
+      undo();
+      const restoreStroke=at(compositeSelection(),120,90)===at(drawn,120,90);
+      redo();
+      const restoreErase=at(compositeSelection(),120,90)===at(source,120,90);
+      click('[data-tool="mosaic"]'); click('[data-variant="mosaicBrush"]'); drag(465,380,660,380);
+      const freeMask=state.annotations.at(-1)?.type==='mosaicBrush' && state.annotations.at(-1).points.length>1;
+      const alpha=(x,y)=>annotationCtx.getImageData(x,y,1,1).data[3];
+      const beforeMask=alpha(540,380)>0;
+      click('[data-tool="eraser"]'); drag(540,370,540,390);
+      const maskErased=beforeMask && alpha(540,380)===0 && alpha(500,380)>0;
+      click('[data-tool="highlighter"]');drag(465,410,660,410);
+      click('[data-tool="eraser"]');drag(540,400,540,420);
+      const inkErased=alpha(540,410)===0 && alpha(500,410)>0;
+      click('[data-tool="spotlight"]');drag(465,435,545,465);
+      const directHighlight=state.annotations.at(-1)?.type==='spotlight';
+      state.payload.capturePro=false;
+      click('#tool-more');click('[data-action="watermark"]');
+      const freeGate=watermarkPanel.hidden;
+      return {maskErased,inkErased,persisted,partialErase,restoreStroke,restoreErase,freeMask,directHighlight,freeGate,circle,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
     })()`);
     for (const [name, ok] of Object.entries(compactTools)) check(name, ok);
 

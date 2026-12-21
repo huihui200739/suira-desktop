@@ -342,7 +342,8 @@
     if (state.contentApi?.togglePin) actions.push('favorite');
     if (window.suira?.actions) actions.push('more');
     const appName = item.appName || SOURCE_LABELS[item.sourceType] || '本机';
-    const source = `<span class="card-source-icon"${item.appName ? ` data-source-app="${escapeHtml(item.appName)}"` : ''} role="img" aria-label="来源：${escapeHtml(appName)}" title="${escapeHtml(appName)}"><span>${escapeHtml(appName.slice(0, 1).toUpperCase())}</span></span>`;
+    const ownSource = item.sourceType === 'screenshot' || /^(随序|suira)(?:截图|\.exe|$)/i.test(appName);
+    const source = ownSource ? '<span class="card-source-icon" role="img" aria-label="随序" title="随序"><img alt="" src="../assets/suira-icon-runtime.png" draggable="false"></span>' : `<span class="card-source-icon"${item.appName ? ` data-source-app="${escapeHtml(item.appName)}"` : ''} role="img" aria-label="来源：${escapeHtml(appName)}" title="${escapeHtml(appName)}"><span>${escapeHtml(appName.slice(0, 1).toUpperCase())}</span></span>`;
     const details = item.color ? item.color.rgb : cardDetails(item);
     const summary = item.kind === 'image' ? details.split(' · ')[0] : details;
     const metadata = [time, details].filter(Boolean).join(' · ');
@@ -417,6 +418,34 @@
       pre.textContent = String(item.text || '').split(/\r?\n/).slice(0, 5).join('\n');
       host.replaceChildren(pre);
     });
+  }
+
+  // Virtual rows can move past the initial thumbnail page without a new list query.
+  let previewObserver;
+  const previewRetry = new WeakSet();
+  function observeMissingImages() {
+    if (!window.IntersectionObserver || !state.contentApi?.list) return;
+    previewObserver ??= new IntersectionObserver(entries => {
+      const ids=[];
+      for (const {target,isIntersecting} of entries) {
+        if (!isIntersecting || !target.isConnected || target.dataset.requestedPreview) continue;
+        previewObserver.unobserve(target);
+        target.dataset.requestedPreview='1';
+        ids.push(target.dataset.id);
+      }
+      if (ids.length) Promise.resolve(state.contentApi.list({thumbnailsOnly:true,thumbnailIds:ids}))
+        .catch(()=>entries.forEach(({target,isIntersecting})=>{
+          if (!isIntersecting || !target.isConnected || previewRetry.has(target)) return;
+          previewRetry.add(target);
+          delete target.dataset.requestedPreview;
+          setTimeout(()=>{ if (target.isConnected) previewObserver.observe(target); },500);
+        }));
+    }, {root:$('#bar-track'),rootMargin:'250px'});
+    previewObserver.disconnect();
+    for (const card of $$('.bar-card[data-id]')) {
+      const item=state.items[Number(card.dataset.index)];
+      if (item?.kind==='image' && !item.thumbnail && !card.dataset.requestedPreview) previewObserver.observe(card);
+    }
   }
 
   function bindImageFallbacks() {
@@ -756,6 +785,7 @@
       if (track.children[index] !== node) track.insertBefore(node, track.children[index] || null);
     });
     bindImageFallbacks();
+    observeMissingImages();
     hydrateCodeCards();
     loadSourceIcons();
   }

@@ -69,7 +69,7 @@ async function evaluate(send, expression) {
 
   try {
     console.log('\n== 一阶段：theme.css 文字层级与无障碍对比度（浅色 / 深色）==');
-    for (const file of ['theme.css', 'overlay.css', 'image-editor.css', 'ui-motion.css', 'ui-motion.js', 'overlay-annotations.js', 'text-spacing.js', 'translate-language.js', 'overlay.js', 'pin.css', 'pin.js', 'icons.js', 'island.css', 'island.js']) {
+    for (const file of ['theme.css', 'overlay.css', 'image-editor.css', 'ui-motion.css', 'ui-motion.js', 'capture-mark.js', 'overlay-annotations.js', 'text-spacing.js', 'translate-language.js', 'overlay.js', 'pin.css', 'pin.js', 'icons.js', 'island.css', 'island.js']) {
       fs.copyFileSync(path.join(ROOT, 'src', file), path.join(tmp, file));
     }
     fs.mkdirSync(path.join(tmp, 'components'), { recursive: true });

@@ -61,6 +61,8 @@
         <button class="tool-button" type="button" data-tool="line" data-shortcut="i" title="直线"><svg viewBox="0 0 24 24"><path d="m5 19 14-14"/></svg></button>
         <button class="tool-button" type="button" data-tool="highlighter" data-shortcut="h" title="荧光笔"><svg viewBox="0 0 24 24"><path d="m7 13 8-9 5 4-8 9-5-4Zm0 0-2 3 3 3 4-2M4 21h11"/></svg></button>
         <button class="tool-button" type="button" data-tool="text" data-shortcut="t" title="文字"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M8 19h8"/></svg></button>
+        <button class="tool-button" type="button" data-tool="eraser" data-shortcut="x" title="橡皮擦，局部擦除标注"><svg viewBox="0 0 24 24"><path d="m3 14 10-10q1-1 2 0l6 6q1 1 0 2l-8 8H9l-6-6Z M7 10l9 9 M12 20h10"/></svg></button>
+        <button class="tool-button" type="button" data-tool="spotlight" data-shortcut="k" title="高光，框选突出区域"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="12" r="4"/><path d="M3 8l4-4m10 16 4-4M3 12l2-2m14 4 2-2"/></svg></button>
         <button class="tool-button" type="button" data-tool="mosaic" data-shortcut="m" title="马赛克 / 智能脱敏"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4"/><rect x="12" y="4" width="4" height="4"/><rect x="8" y="8" width="4" height="4"/><rect x="16" y="8" width="4" height="4"/><rect x="4" y="12" width="4" height="4"/><rect x="12" y="12" width="4" height="4"/><rect x="8" y="16" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/></svg></button>
         <button class="tool-button" type="button" data-tool="steps" data-shortcut="n" title="序号"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m10 10 2-2v8M10 16h4"/></svg></button>
         <span class="tool-separator"></span>
@@ -80,7 +82,7 @@
       </div>
       <div class="capture-popover tool-menu" id="tool-menu" role="group" aria-label="更多截图工具" hidden>
         <button type="button" id="beautify-toggle" data-shortcut="f" aria-expanded="false">美化套壳<kbd>F</kbd></button>
-        <button type="button" data-action="watermark">水印</button>
+        <button type="button" data-action="watermark">水印 <span class="capture-pro">Pro</span></button>
         <button type="button" data-action="qr">识别二维码</button>
         <button type="button" data-action="lock-size" aria-pressed="false">锁定尺寸<kbd>Ctrl+L</kbd></button>
         <button type="button" data-action="reselect" data-shortcut="delete">重新框选<kbd>Del</kbd></button>
@@ -131,14 +133,22 @@
         <button type="button" class="option-pill option-width is-active" data-width="4" aria-label="中"></button>
         <button type="button" class="option-pill option-width" data-width="8" aria-label="粗"></button>
       </div>
-      <button type="button" class="option-pill" id="privacy-blur-btn" hidden title="离线识别手机号/邮箱/身份证/密钥并自动打码">一键智能脱敏</button>
+      <button type="button" class="option-pill" id="privacy-blur-btn" hidden title="离线识别手机号/邮箱/身份证/密钥并自动打码">一键智能脱敏 <span class="capture-pro">Pro</span></button>
       <button type="button" class="option-pill option-danger" id="annotation-delete" hidden>删除标注</button>
     </div>
 
     <div class="capture-popover sticker-grid" id="sticker-grid" role="group" aria-label="贴纸" hidden></div>
     <div class="capture-popover capture-fields" id="watermark-panel" role="group" aria-label="水印" hidden>
-      <label><input type="checkbox" id="watermark-enabled"> 添加文字水印</label>
+      <label><input type="checkbox" id="watermark-enabled"> 本张添加水印</label>
       <input type="text" id="watermark-text" aria-label="水印文字" maxlength="80" placeholder="输入水印文字">
+      <div class="mark-layouts" role="group" aria-label="水印样式">
+        <button type="button" data-mark="corner">右下角</button><button type="button" data-mark="left">左下角</button>
+        <button type="button" data-mark="center">居中</button><button type="button" data-mark="tile">斜向平铺</button>
+      </div>
+      <label>透明度<input id="watermark-opacity" type="range" min="10" max="100" step="5" value="60"><output id="mark-alpha">60%</output></label>
+      <label>字号<input id="watermark-size" type="range" min="10" max="48" value="18"><output id="mark-size">18</output></label>
+      <label class="mark-auto"><input type="checkbox" id="watermark-auto"> 以后截图自动添加</label>
+      <small id="mark-status" role="status"></small>
     </div>
     <div class="capture-popover capture-fields" id="qr-panel" role="group" aria-label="二维码识别结果" hidden>
       <textarea id="qr-text" aria-label="二维码内容" readonly></textarea>
@@ -193,6 +203,6 @@
   </div>
   <script src="ui-motion.js"></script>
   <script src="image-editor.js"></script>
-  <script src="text-spacing.js"></script><script src="translate-language.js"></script><script src="components/live-text-layer.js"></script><script src="overlay-annotations.js"></script><script src="overlay.js"></script>
+  <script src="text-spacing.js"></script><script src="translate-language.js"></script><script src="components/live-text-layer.js"></script><script src="overlay-annotations.js"></script><script src="capture-mark.js"></script><script src="overlay.js"></script>
 <script src="icons.js"></script><script src="glass-select.js"></script><script src="action-strip.js"></script><script src="relay-surfaces.js"></script></body>
 </html>

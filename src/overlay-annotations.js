@@ -128,7 +128,7 @@
 
   function annotationBounds(item, measureFn = null) {
     if (!item) return null;
-    if (item.type === 'pen' || item.type === 'highlighter') {
+    if (['pen','highlighter','eraser','mosaicBrush'].includes(item.type)) {
       if (!item.points?.length) return null;
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const pt of item.points) {
@@ -137,7 +137,7 @@
         if (pt.x > maxX) maxX = pt.x;
         if (pt.y > maxY) maxY = pt.y;
       }
-      const pad = item.type === 'highlighter' ? highlighterWidth(item) / 2 : Math.max(4, (item.width || 4) / 2);
+      const pad = ['eraser','mosaicBrush'].includes(item.type) ? item.width*3 : item.type === 'highlighter' ? highlighterWidth(item) / 2 : Math.max(4, (item.width || 4) / 2);
       return { x: minX - pad, y: minY - pad, w: maxX - minX + pad * 2, h: maxY - minY + pad * 2 };
     }
     if (item.type === 'arrow' || item.type === 'line') {
@@ -183,10 +183,12 @@
 
   function hitTestSingle(item, p, tolerance = 8, measureFn = null) {
     if (!item || !p) return false;
-    if (item.type === 'pen' || item.type === 'highlighter') {
+    if (['pen','highlighter','eraser','mosaicBrush'].includes(item.type)) {
+      if (item.type === 'eraser') return false;
       const pts = item.points || [];
       if (!pts.length) return false;
-      const hit = Math.max(tolerance, (item.type === 'highlighter' ? highlighterWidth(item) : (item.width || 4)) / 2 + 4);
+      const width = item.type === 'mosaicBrush' ? item.width * 6 : item.type === 'highlighter' ? highlighterWidth(item) : (item.width || 4);
+      const hit = Math.max(tolerance, width / 2 + 4);
       if (pts.length === 1) return Math.hypot(p.x - pts[0].x, p.y - pts[0].y) <= hit;
       for (let i = 1; i < pts.length; i += 1) {
         if (distToSegment(p, pts[i - 1], pts[i]) <= hit) return true;
@@ -242,7 +244,7 @@
 
   function translateAnnotation(item, dx, dy) {
     if (!item || (!dx && !dy)) return item;
-    if (item.type === 'pen' || item.type === 'highlighter') {
+    if (['pen','highlighter','eraser','mosaicBrush'].includes(item.type)) {
       if (Array.isArray(item.points)) {
         for (const pt of item.points) {
           pt.x += dx;

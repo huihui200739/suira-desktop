@@ -375,3 +375,27 @@ test('window warmup stays inside a verified recording and cannot bypass normal t
   assert.equal(tasks.primeVoice(window()), false);
   assert.equal(tasks.busy(), false);
 });
+
+test('dictation pause reuse requires exact audio, including low-level speech and language', async () => {
+  const {primeWindow,stageDictation,lastWindowKey}=require('../lib/whisper-stages');
+  for (const mode of ['silence','resumed','language','obsolete']) {
+    let runs=0;
+    const processor=async()=>({input_features:{ort_tensor:{},dispose(){}}});
+    processor.feature_extractor={};
+    const encoder={inputNames:['input_features'],outputNames:['last_hidden_state'],
+      async release(){},async run(){runs++;return {last_hidden_state:1};}};
+    const pipe={processor,model:{sessions:{model:encoder},async generate(){return [7n];}}};
+    const audio=new Int16Array(41*16000);
+    audio[20*16000+200]=42;
+    const tail=Float32Array.from(audio.subarray(20*16000),n=>n/32768);
+    const key=lastWindowKey(audio.buffer);
+    await primeWindow(pipe,tail,'zh',k=>k!==key || mode==='obsolete');
+    const more=new Float32Array(tail.length+320);
+    more.set(tail);
+    if (mode==='resumed') more[more.length-1]=1/32768;
+    stageDictation(pipe, audio.length+320,mode==='language'?'en':'zh');
+    const features=await pipe.processor(more);
+    assert.equal(runs,mode==='silence'?0:1,mode);
+    if (!runs) assert.deepEqual(await pipe.model.generate({inputs:features.input_features}),[7n]);
+  }
+});
