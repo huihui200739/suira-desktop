@@ -130,7 +130,7 @@ const { createPanelActions } = require('./lib/panel-actions');
 // 38 键面板的自定义键位绑定：清洗与换位是纯模型，主进程只负责落盘与执行
 const { assignPanelBinding, movePanelBinding, effectiveBinding, quicklinkVariables, resolveQuicklinkUrl, parseInternetShortcutUrl, classifyDroppedTarget } = require('./lib/panel-bindings');
 const { buildBindingDialogOptions, resolveExistingDirectory, listBindableFolders } = require('./lib/panel-folder-picker');
-const { PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
+const { singleVoiceKey, releaseVoiceSlot, PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
 // 第三批：按住型唤起用常驻 PowerShell 助手拿「松开」事件；浮引岛纯模型负责暂存语义
 const { KeyWatchProbe, ALT_PEEK_VK_CODES, ALT_PEEK_EXCLUDE_VK_CODES } = require('./lib/key-watch');
 const { appNativeHost } = require('./lib/native-hosts');
@@ -491,6 +491,7 @@ async function commitPanelConfiguration(bindings, requested = {}, options = {}) 
   const before = store.getPanelBindings();
   const snapshot = shortcutManager.snapshot();
   const dedicated = { ...snapshot.bindings, ...shortcutPatchForPanel(before, bindings, snapshot.bindings), ...requested };
+  bindings = releaseVoiceSlot(bindings, dedicated.voice);
   const movedPinnedToggle = dedicated.voice !== snapshot.bindings.voice && voicePinConflict(dedicated.voice, dedicated.pinnedToggle);
   if (movedPinnedToggle) dedicated.pinnedToggle = PINNED_TOGGLE_VOICE_ALTERNATE;
   const desired = panelGlobalBindings(bindings, dedicated);
@@ -561,8 +562,8 @@ function panelState() {
   const calendarEvents = store ? require('./lib/workspace').createWorkspace(store).list('calendar') : [];
   return {
     ...layout,
-    actions: implementedPanelActions(),
-    tools: TOOLBOX_TOOLS,
+    actions: implementedPanelActions().filter(action => action.id !== 'voice' || !singleVoiceKey(shortcuts.voice)),
+    tools: TOOLBOX_TOOLS.filter(tool => tool.id !== 'voice' || !singleVoiceKey(shortcuts.voice)),
     globalEnabled,
     altHoldPeek: store.getSettings().altHoldPeek !== false,
     conflictCount,
@@ -2960,7 +2961,7 @@ function showSettingsWindow(tab = 'general') {
   const cursor = screen.getCursorScreenPoint();
   const area = screen.getDisplayNearestPoint(cursor).workArea;
   const win = windowIpc.create('settings', {
-    ...require('./lib/display-geometry').centeredToolBounds(area,540,680,440,520),
+    ...require('./lib/display-geometry').centeredToolBounds(area,886,734,480,500),
     show: false,
     frame: false,
     thickFrame: SYSTEM_GLASS,
@@ -4406,6 +4407,12 @@ function registerIpc() {
   noteDomain.registerIpc();
   registerTranslationIpc({ handle: windowIpc.handle, translateStatus, runTranslation });
   windowIpc.handle('models:status', () => modelPacks.status());
+  windowIpc.handle('models:install-missing', async () => {
+    const result = await modelPacks.installMissing();
+    broadcast('translate:status', translateStatus());
+    return result;
+  });
+  windowIpc.handle('models:cancel-batch', () => modelPacks.cancelBatch());
   windowIpc.handle('models:install', async (_event, id) => {
     const result = await modelPacks.install(id);
     broadcast('translate:status', translateStatus());
@@ -5738,13 +5745,20 @@ function registerIpc() {
   windowIpc.handle('panel:keymap:export', async (event) => {
     if (panelBindingPickerOpen) return { ok: false, error: '请先完成当前的文件选择' };
     const owner = BrowserWindow.fromWebContents(event.sender) || quickWindow || mainWindow;
-    const pkg = exportKeymapPackage({
-      bindings: store.getPanelBindings(),
-      recipes: store.data.recipes || [],
-      themePreset: store.getSettings().themePreset || 'mist'
-    });
     panelBindingPickerOpen = true;
     try {
+      const scope = await dialog.showMessageBox(owner, {
+        type:'question', message:'选择要分享的内容',
+        detail:'自动移除本机应用和文件路径。网址可能包含个人参数，建议仅在需要时分享。',
+        buttons:['键位与组合动作','另含网址','仅组合动作','取消'], defaultId:0, cancelId:3
+      });
+      if (scope.response === 3) return {ok:false,canceled:true};
+      const pkg = exportKeymapPackage({
+        bindings:store.getPanelBindings(), recipes:store.data.recipes || [],
+        themePreset:store.getSettings().themePreset || 'mist',
+        includeUrls:scope.response === 1, recipesOnly:scope.response === 2
+      });
+      if (!pkg.stats.overrideCount && !pkg.stats.recipeCount) return {ok:false,error:'所选范围内没有可导出的自定义内容'};
       const picked = await dialog.showSaveDialog(owner, {
         title: '导出 38 键预设包',
         defaultPath: path.join(app.getPath('documents'), 'my-keymap.suira-keymap.json'),
@@ -5778,27 +5792,33 @@ function registerIpc() {
     }
     const currentBindings = store.getPanelBindings();
     const currentRecipes = store.data.recipes || [];
-    const merged = mergeImportedKeymap({
-      currentBindings, currentRecipes, imported: parsed
-    });
-    if (!merged.ok) return merged;
-    const replaced = Object.keys(parsed.bindings).filter(key => Object.hasOwn(currentBindings, key));
+    const single = singleVoiceKey(shortcutManager.snapshot().bindings.voice);
+    const skippedVoice = Object.keys(parsed.bindings).filter(key => single && parsed.bindings[key].type === 'action' && parsed.bindings[key].id === 'voice');
+    for (const key of skippedVoice) delete parsed.bindings[key];
+    parsed.stats.importedBindings -= skippedVoice.length;
+    const preserved = mergeImportedKeymap({ currentBindings, currentRecipes, imported:parsed, mode:'preserve' });
+    const replaced = Object.keys(parsed.bindings).filter(key => effectiveBinding(currentBindings,key).type !== 'none');
     const replacedRecipes = parsed.recipes.filter(recipe => currentRecipes.some(current => current.id === recipe.id)).length;
     const confirm = await dialog.showMessageBox(owner, {
-      type: 'question', buttons: ['取消', '导入'], defaultId: 0, cancelId: 0,
+      type: 'question', buttons: ['取消', '仅补空位', '允许覆盖'], defaultId: 0, cancelId: 0,
       message: `导入「${parsed.name}」`,
       detail: [
         `将导入 ${parsed.stats.importedBindings} 个键位和 ${parsed.stats.importedRecipes} 个组合动作。`,
-        replaced.length ? `覆盖已自定义的键位：${replaced.join('、')}。` : '',
+        replaced.length ? `允许覆盖时将替换键位：${replaced.join('、')}。` : '',
         replacedRecipes ? `替换 ${replacedRecipes} 个已有组合动作。` : '',
-        '其余键位保持不变。'
+        skippedVoice.length ? '单键听写保持独立，跳过语音键位。' : '',
+        parsed.skippedKeys.length ? '已跳过 ' + parsed.skippedKeys.length + ' 个无效或不安全的键位。' : '',
+        preserved.ok ? '仅补空位可新增 ' + preserved.stats.importedBindings + ' 个键位和 ' + preserved.stats.importedRecipes + ' 个组合动作，保留现有绑定。' : preserved.error
       ].filter(Boolean).join('\n')
     });
-    if (confirm.response !== 1) return { ok: false, canceled: true };
+    if (![1,2].includes(confirm.response)) return { ok: false, canceled: true };
+    const merged = confirm.response === 1 ? preserved : mergeImportedKeymap({currentBindings,currentRecipes,imported:parsed});
+    if (!merged.ok) return merged;
+    if (!merged.stats.importedBindings && !merged.stats.importedRecipes) return {ok:false,error:'没有可新增的键位或组合动作'};
     const saved = await commitPanelConfiguration(merged.bindings, {}, { recipes: merged.recipes });
     if (!saved.ok) return saved;
     broadcast('panel:changed');
-    return { ok: true, name: parsed.name, stats: parsed.stats };
+    return { ok: true, name: parsed.name, stats: merged.stats };
     } finally {
       panelBindingPickerOpen = false;
       if (owner && !owner.isDestroyed() && owner.isVisible()) owner.focus();
@@ -5975,6 +5995,7 @@ function registerIpc() {
     // Settings only needs permission to move the voice action into an empty slot.
     // Recheck availability inside the same queue as all other key changes.
     if (name === 'voice' && payload.panelKey !== undefined) return queuePanelConfiguration(async () => {
+      if (singleVoiceKey(shortcutManager.snapshot().bindings.voice)) return { ok:false, error:'单键听写不占用面板位置，请先更换为组合键' };
       const key = normalizeKey(payload.panelKey);
       const bindings = store.getPanelBindings();
       if (!KEY_ROWS.flat().includes(key) || effectiveBinding(bindings, key).type !== 'none') {
@@ -6015,6 +6036,9 @@ function registerIpc() {
     return queuePanelConfiguration(async () => {
       let bindings = store.getPanelBindings();
       const key = acceleratorKey(accelerator);
+      if (name === 'voice' && key && !actionKey(bindings,'voice') && effectiveBinding(bindings,key).type !== 'none') {
+        return { ok:false, error:key + ' 键已绑定其他内容，请选择空位或先移动原绑定' };
+      }
       if (PANEL_SHORTCUT_ACTIONS[name] && key) {
         const moved = assignPanelBinding(bindings, key, { type: 'action', id: PANEL_SHORTCUT_ACTIONS[name] });
         if (!moved.ok) return moved;
@@ -6786,7 +6810,7 @@ async function initialize() {
     await store.updateSettings({ shortcutVoice: voiceChord, shortcutPinnedToggle: PINNED_TOGGLE_VOICE_ALTERNATE });
   }
   // 老版本覆盖表基于 Z/X/V。先还原旧有效绑定，再按实际保存的组合键对齐。
-  const currentPanel = migrateLegacyPanelBindings(store.getPanelBindings(), store.data.panelShortcutVersion);
+  const currentPanel = releaseVoiceSlot(migrateLegacyPanelBindings(store.getPanelBindings(), store.data.panelShortcutVersion), shortcutBindings().voice);
   const alignedPanel = alignPanelShortcuts(currentPanel, shortcutBindings());
   if (!alignedPanel.ok) console.warn(`面板键位无法自动对齐：${alignedPanel.error}`);
   await store.setPanelConfiguration(alignedPanel.ok ? alignedPanel.bindings : currentPanel, {}, 2);

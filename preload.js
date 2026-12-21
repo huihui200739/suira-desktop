@@ -335,6 +335,8 @@ contextBridge.exposeInMainWorld('suira', {
   },
   // 翻译（图片取词翻译）：密钥只在主进程解密，渲染层只看到「是否已配置」
   models: {
+    installMissing: () => ipcRenderer.invoke('models:install-missing'),
+    cancelBatch: () => ipcRenderer.invoke('models:cancel-batch'),
     status: () => ipcRenderer.invoke('models:status'),
     importFolder: () => ipcRenderer.invoke('models:import'),
     install: id => ipcRenderer.invoke('models:install', id),

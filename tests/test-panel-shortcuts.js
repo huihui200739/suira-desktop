@@ -67,6 +67,19 @@ check('独立听写键不再注册原位置 Alt 键，移动和清除听写键�
   assert.equal(actionKey(local.bindings,'voice'),'H');
   assert.equal(panelGlobalBindings(local.bindings,{...DEFAULT_BINDINGS,voice:''})['panelKey:H'],'');
 });
+check('单键听写释放旧键位，其他快捷键可复用该位置',()=>{
+  const slots = movePanelBinding({},'U','H').bindings;
+  for (const voice of ['RightCtrl','LeftCtrl','F8']) {
+    const free = alignPanelShortcuts(slots,{voice}).bindings;
+    assert.equal(actionKey(free,'voice'),'');
+    assert.equal(free.H.type,'none');
+    const next = alignPanelShortcuts(free,{voice,capture:'Alt+H'}).bindings;
+    assert.equal(actionKey(next,'capture'),'H');
+    assert.equal(panelGlobalBindings(next,{voice,capture:'Alt+H'}).voice,voice);
+    assert.equal(actionKey(alignPanelShortcuts(next,{voice:'Alt+Q'}).bindings,'voice'),'Q');
+  }
+});
+
 const active=new Map(), blocked=new Set();
 const api={register:(key,fn)=>{if(blocked.has(key)||active.has(key))return false;active.set(key,fn);return true;},unregister:key=>active.delete(key)};
 check('所有已实现键位与自定义内容都派生 Alt 直达，未绑定和未实现不抢键',()=>{

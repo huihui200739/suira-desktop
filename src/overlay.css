@@ -357,7 +357,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .color-popover button:hover { transform: scale(1.16); }
 .color-popover button:focus-visible { outline: 2px solid var(--overlay-focus-ring, var(--focus-ring)); outline-offset: 2px; }
 .color-popover button.is-active {
-  box-shadow: 0 0 0 2px var(--paper-raised), 0 0 0 3.5px var(--ink), inset 0 0 0 1px var(--line);
+  box-shadow: 0 0 0 2px var(--paper-raised), 0 0 0 3.5px var(--accent-9), 0 1px 7px var(--accent-5), inset 0 0 0 1px var(--line);
 }
 
 .tool-button[data-action="cancel"] { color: var(--overlay-tool-button-cancel-ink); }
@@ -662,11 +662,12 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   min-width: 48px;
   max-width: min(420px, calc(100vw - 24px));
   padding: 2px 4px;
-  border: 1.5px dashed var(--text-editor-color, var(--accent-9));
+  border: 1.5px dashed var(--accent-9);
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
 }
+.text-editor.with-backdrop { background: color-mix(in srgb, var(--drawing-black) 70%, transparent); }
 .text-editor[hidden] { display: none; }
 .text-editor textarea {
   display: block;
@@ -850,6 +851,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .option-pill.option-danger:hover { background: var(--danger-soft); color: var(--danger); }
 .option-pill[hidden], .tool-option-group[hidden] { display: none; }
 .option-style, .option-width { min-width: 24px; padding: 0 5px; font-weight: 650; }
+.option-width.option-font-size { padding: 0 3px; font-variant-numeric:tabular-nums; }
 .option-width:not(.option-font-size)::before {
   content: '';
   display: inline-block;

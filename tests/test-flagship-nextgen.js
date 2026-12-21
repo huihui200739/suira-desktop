@@ -579,6 +579,13 @@ function pixelAt(png, x, y) {
     assert.equal(exported.bindings.C.id, 'stepshot');
     assert.equal(exported.recipes.length, 1);
 
+    const noLinks = exportKeymapPackage({bindings:exported.bindings,recipes:exported.recipes,includeUrls:false});
+    assert.equal(noLinks.bindings.Q,undefined);
+    assert.equal(noLinks.bindings.C.id,'stepshot');
+    const recipesOnly = exportKeymapPackage({bindings:exported.bindings,recipes:exported.recipes,recipesOnly:true});
+    assert.equal(recipesOnly.stats.overrideCount,0);
+    assert.equal(recipesOnly.stats.recipeCount,1);
+
     // 正常导入
     const parsed = validateAndParseKeymapPackage(jsonStr);
     assert.equal(parsed.ok, true);
@@ -586,6 +593,11 @@ function pixelAt(png, x, y) {
     assert.equal(parsed.bindings.R.type, 'recipe');
     assert.equal(parsed.bindings.C.id, 'stepshot');
     assert.equal(parsed.recipes.length, 1);
+    const preserved = mergeImportedKeymap({currentBindings:{Q:{type:'none'}},currentRecipes:parsed.recipes,imported:parsed,mode:'preserve'});
+    assert.equal(preserved.bindings.C,undefined);
+    assert.equal(preserved.bindings.Q.type,'url');
+    assert.equal(preserved.stats.importedRecipes,0);
+    assert.equal(preserved.stats.importedBindings,Object.keys(preserved.bindings).length);
 
     // 恶意导入包攻击测试：原型污染 + 本地可执行文件注入 + javascript URL + 未知动作 + 孤儿配方
     const malicious = JSON.stringify({

@@ -94,6 +94,7 @@ const state = {
   tool: 'pen',
   color: themePaint('drawing-red'),
   lineWidth: 4,
+  textWidth: 4,
   styles: { bold: true },
   sticker: STICKERS[0][0],
   folded: false,
@@ -535,10 +536,11 @@ function setDockFolded(folded) {
 
 function setAnnotationStyle(key) {
   const selected = selectedAnnotation();
-  const target = selected || state.styles;
+  const target = textEditor.hidden && selected ? selected : state.styles;
   const current = key === 'bold' ? target.bold !== false : Boolean(target[key]);
-  if (selected) pushUndoSnapshot();
+  if (target === selected) pushUndoSnapshot();
   target[key] = !current;
+  if (!textEditor.hidden) syncTextEditorStyle();
   syncToolOptions();
   renderAnnotations();
   updateBeautifyPreview();
@@ -549,8 +551,8 @@ function syncToolOptions() {
     setHidden(toolOptions, true);
     return;
   }
-  const selected = selectedAnnotation();
-  const activeTool = state.mode === 'select' ? 'select' : state.tool;
+  const selected = textEditor.hidden ? selectedAnnotation() : null;
+  const activeTool = !textEditor.hidden ? 'text' : state.mode === 'select' ? 'select' : state.tool;
   const type = selected?.type || activeTool;
   const variants = TOOL_GROUPS[type];
   const styles = TOOL_STYLES[type] || [];
@@ -574,7 +576,7 @@ function syncToolOptions() {
     toolVariants.innerHTML = '';
   }
   toolStyles.innerHTML = styles.map(([key, icon, label]) => {
-    const on = key === 'bold' && selected && selected.bold === undefined ? true : Boolean((selected || state.styles)[key]);
+    const on = key === 'bold' ? (selected || state.styles).bold !== false : Boolean((selected || state.styles)[key]);
     return `<button type="button" class="option-pill option-style${on ? ' is-active' : ''}" data-style="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}">${icon}</button>`;
   }).join('');
   stickerToggle.hidden = !showSticker;
@@ -589,8 +591,9 @@ function syncToolOptions() {
   if (toolColorSep) toolColorSep.hidden = !(hasVariants && showColors);
   toolOptionsSep.hidden = !((hasVariants || showColors) && showWidths);
   toolWidths.hidden = !showWidths;
-  const currentWidth = selected ? (selected.width || state.lineWidth) : state.lineWidth;
+  const currentWidth = selected?.width || (type === 'text' ? state.textWidth : state.lineWidth);
   $$('[data-width]', toolWidths).forEach((btn) => {
+    btn.hidden = btn.hasAttribute('data-font-only') && type !== 'text';
     btn.classList.toggle('option-font-size', type === 'text');
     const fontSize = Math.max(14, Number(btn.dataset.width) * 4);
     btn.textContent = type === 'text' ? String(fontSize) : '';
@@ -734,8 +737,11 @@ function measureCanvasText(str, fontSize, bold = true) {
 
 function syncTextEditorStyle() {
   if (!textEditor) return;
-  const size = Math.max(14, (state.lineWidth || 4) * 4);
-  textEditor.style.setProperty('--text-editor-color', state.color);
+  const size = Math.max(14, (state.textWidth || 4) * 4);
+  const invert = state.styles.backdrop && state.color === themePaint('drawing-black');
+  textEditor.style.setProperty('--text-editor-color', invert ? themePaint('drawing-white') : state.color);
+  textEditor.classList.toggle('with-backdrop', Boolean(state.styles.backdrop));
+  textInput.style.fontWeight = state.styles.bold === false ? '400' : '600';
   textEditor.style.setProperty('--text-editor-size', `${size}px`);
   if (!textEditor.hidden) autoGrowTextInput();
 }
@@ -758,7 +764,7 @@ function autoGrowTextInput() {
   }
 }
 
-function openInlineTextEditor({ x, y, text = '', editingId = null, maxWidth = 0, color = state.color, lineWidth = state.lineWidth }) {
+function openInlineTextEditor({ x, y, text = '', editingId = null, maxWidth = 0, color = state.color, lineWidth = state.textWidth }) {
   const s = state.selection || { x: 0, y: 0, w: metrics.width, h: metrics.height };
   const maxAllowedInSel = Math.max(48, Math.floor(s.w - 8));
   const minW = Math.min(120, maxAllowedInSel);
@@ -773,10 +779,15 @@ function openInlineTextEditor({ x, y, text = '', editingId = null, maxWidth = 0,
   const maxTop = Math.max(minTop, Math.min(metrics.height - 64, Math.floor(s.y + s.h - lineHeight - 6)));
   const editorTop = clamp(y - 2, minTop, maxTop);
   state.editingTextId = editingId;
+  const original = editingId && state.annotations.find(item => item.id === editingId);
+  if (original) {
+    state.styles.bold = original.bold !== false;
+    state.styles.backdrop = Boolean(original.backdrop);
+  }
   // Align committed canvas anchor with the actual placed editor box so edge edits never shift on confirm.
   state.textAnchor = { x: editorLeft + 4, y: editorTop + 2 };
   state.color = color;
-  state.lineWidth = lineWidth;
+  state.textWidth = lineWidth;
   textEditor.hidden = false;
   textEditor.style.width = `${boxWidth + 10}px`;
   textEditor.style.left = `${editorLeft}px`;
@@ -784,6 +795,7 @@ function openInlineTextEditor({ x, y, text = '', editingId = null, maxWidth = 0,
   textInput.style.width = `${boxWidth}px`;
   textInput.value = text;
   syncTextEditorStyle();
+  syncToolOptions();
   if (editingId) renderAnnotations();
   textInput.focus();
   if (text) textInput.select();
@@ -795,7 +807,7 @@ function setColor(color) {
   state.colorPickActive = false;
   syncTextEditorStyle();
   const selected = selectedAnnotation();
-  if (selected && selected.color !== color) {
+  if (textEditor.hidden && selected && selected.color !== color) {
     pushUndoSnapshot();
     selected.color = color;
     showAction('已更改选中标注颜色');
@@ -807,10 +819,12 @@ function setColor(color) {
 
 function setLineWidth(width) {
   const next = clamp(Number(width) || 4, 2, 12);
-  state.lineWidth = next;
-  syncTextEditorStyle();
   const selected = selectedAnnotation();
-  if (selected && selected.width !== next) {
+  const isText = !textEditor.hidden || (selected ? selected.type === 'text' : state.tool === 'text');
+  if (isText) state.textWidth = next;
+  else state.lineWidth = next;
+  syncTextEditorStyle();
+  if (textEditor.hidden && selected && selected.width !== next) {
     pushUndoSnapshot();
     selected.width = next;
     showAction('已更改选中标注粗细');
@@ -2501,6 +2515,7 @@ function tryInteractAnnotation(p, { allowUnselected = true } = {}) {
 
 function updateAnnotationHoverCursor(p) {
   if (state.drawing || !hasSelection() || !OverlayTools) return;
+  if (state.mode === 'annotate' && ['line','arrow'].includes(state.tool)) { root.style.cursor = 'crosshair'; return; }
   const sel = selectedAnnotation();
   if (sel) {
     const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 9, measureCanvasText);
@@ -2594,7 +2609,7 @@ function startAnnotation(event, p) {
   if (!state.selection) return;
   const s = state.selection;
   const isFreehand = isStroke(state.tool);
-  if (!isFreehand && state.tool !== 'text' && !event.altKey && tryInteractAnnotation(p)) {
+  if (!isFreehand && !['text','arrow','line'].includes(state.tool) && !event.altKey && tryInteractAnnotation(p)) {
     return;
   }
   if (state.tool === 'text') {
@@ -2830,14 +2845,16 @@ function confirmText() {
     if (target) {
       const nextX = state.textAnchor ? state.textAnchor.x : target.x;
       const nextY = state.textAnchor ? state.textAnchor.y : target.y;
-      if (text && (text !== target.text || maxWidth !== target.maxWidth || state.color !== target.color || state.lineWidth !== target.width || nextX !== target.x || nextY !== target.y)) {
+      if (text && (state.styles.bold !== (target.bold !== false) || Boolean(state.styles.backdrop) !== Boolean(target.backdrop) || text !== target.text || maxWidth !== target.maxWidth || state.color !== target.color || state.textWidth !== target.width || nextX !== target.x || nextY !== target.y)) {
         pushUndoSnapshot();
         target.text = text;
+        target.bold = state.styles.bold;
+        target.backdrop = Boolean(state.styles.backdrop);
         target.x = nextX;
         target.y = nextY;
         target.maxWidth = maxWidth;
         target.color = state.color;
-        target.width = state.lineWidth;
+        target.width = state.textWidth;
       } else if (!text) {
         pushUndoSnapshot();
         state.annotations = state.annotations.filter((item) => item.id !== state.editingTextId);
@@ -2847,12 +2864,13 @@ function confirmText() {
     }
   } else if (text && state.textAnchor) {
     addAnnotation({ type: 'text', x: state.textAnchor.x, y: state.textAnchor.y, text, maxWidth, color: state.color,
-      width: state.lineWidth, bold: state.styles.bold, backdrop: state.styles.backdrop });
+      width: state.textWidth, bold: state.styles.bold, backdrop: state.styles.backdrop }, { select:true });
   }
   textEditor.hidden = true;
   state.textAnchor = null;
   state.editingTextId = null;
   textInput.blur();
+  syncToolOptions();
   renderAnnotations();
   updateBeautifyPreview();
 }
@@ -2929,7 +2947,7 @@ function setupEvents() {
         editingId: hit.id,
         maxWidth: hit.maxWidth || 260,
         color: hit.color || state.color,
-        lineWidth: hit.width || state.lineWidth
+        lineWidth: hit.width || state.textWidth
       });
     }
   });
@@ -3307,6 +3325,9 @@ function setupEvents() {
     syncBeautifyUi();
   });
 
+  toolOptions?.addEventListener('mousedown', event => {
+    if (!textEditor.hidden && event.target.closest('button')) event.preventDefault();
+  });
   toolOptions?.addEventListener('click', (event) => {
     const variantBtn = event.target.closest('[data-variant]');
     if (variantBtn) {
@@ -3355,6 +3376,7 @@ function setupEvents() {
     textEditor.hidden = true;
     state.textAnchor = null;
     state.editingTextId = null;
+    syncToolOptions();
     renderAnnotations();
   });
   textInput.addEventListener('input', autoGrowTextInput);
@@ -3366,6 +3388,7 @@ function setupEvents() {
       textEditor.hidden = true;
       state.textAnchor = null;
       state.editingTextId = null;
+      syncToolOptions();
       renderAnnotations();
     } else if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();

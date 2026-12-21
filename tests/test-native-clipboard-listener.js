@@ -47,6 +47,30 @@ async function testNativeListener() {
       assert.equal(process.getActiveResourcesInfo().filter(type => type === 'MessagePort').length, portsBefore);
     }
   }
+  const bridge = require('../lib/native-input-bridge');
+  if (bridge.isAvailable()) {
+    const pointer = bridge.createNativePointerWatchAdapter();
+    assert.equal(await pointer.start(), true);
+    const portCount = () => process.getActiveResourcesInfo().filter(type => type === 'MessagePort').length;
+    const beforeClipboard = portCount();
+    let stop;
+    const keepAlive = setTimeout(() => {}, 2000);
+    try {
+      stop = await watchWindowsClipboardHeadless(() => changes.emit('shared'));
+      assert.equal(portCount(), beforeClipboard, '不为剪贴板创建第二个 Worker');
+      const notified = once(changes,'shared',{signal:AbortSignal.timeout(1500)});
+      await pointer.stop();
+      assert.equal(postMessage(BigInt(stop.hwnd),0x031d,0,0),1);
+      await notified;
+      assert.equal(await pointer.start(),true);
+      await stop();
+      assert.equal(pointer.status,'watching');
+    } finally {
+      clearTimeout(keepAlive);
+      await stop?.();
+      await pointer.stop();
+    }
+  }
   const child = spawnSync(process.execPath, ['-e', `
     require(${JSON.stringify(require.resolve('../lib/windows-clipboard-events'))})
       .watchWindowsClipboardHeadless(() => {}).then(() => console.log('ready')).catch(error => {

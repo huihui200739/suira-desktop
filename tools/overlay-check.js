@@ -1129,7 +1129,22 @@ const check = (name, cond, detail) => {
       state.payload.capturePro=false;
       click('#tool-more');click('[data-action="watermark"]');
       const freeGate=watermarkPanel.hidden;
-      return {maskErased,inkErased,persisted,partialErase,restoreStroke,restoreErase,freeMask,directHighlight,freeGate,circle,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
+      click('[data-tool="rect"]'); drag(440,242,665,466);
+      const box = state.annotations.at(-1);
+      const originalBox = JSON.stringify(box);
+      click('[data-tool="arrow"]'); drag(470,300,536,360);
+      click('[data-tool="line"]'); drag(565,340,617,398);
+      const nestedLines=JSON.stringify(box)===originalBox && state.annotations.at(-2).type==='arrow' && state.annotations.at(-1).type==='line';
+      click('[data-tool="text"]'); sendPointer('pointerdown',465,265);
+      textInput.value='测试文字';
+      click('[data-style="backdrop"]');click('[data-style="bold"]');click('[data-width="6"]');
+      const liveStyle=textEditor.classList.contains('with-backdrop') && textInput.style.fontWeight==='400' && getComputedStyle(textInput).fontSize==='24px';
+      click('#text-confirm');
+      const textItem=state.annotations.at(-1);
+      const committedStyle=textItem.backdrop && !textItem.bold && textItem.width===6;
+      click('[data-style="bold"]');click('[data-style="backdrop"]');
+      const postStyle=textItem.bold && !textItem.backdrop;
+      return {nestedLines,liveStyle,committedStyle,postStyle,maskErased,inkErased,persisted,partialErase,restoreStroke,restoreErase,freeMask,directHighlight,freeGate,circle,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
     })()`);
     for (const [name, ok] of Object.entries(compactTools)) check(name, ok);
 

@@ -401,15 +401,17 @@
         </section>
         <section class="page" id="page-settings" aria-label="设置">
           <div class="sw-top">
-            <button class="sw-find" id="settings-find" title="搜索设置 (Ctrl + F)" aria-label="搜索设置" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg></button>
+            <div class="sw-brand"><img src="../assets/suira-icon-runtime.png" alt="">随序设置</div>
+            <button class="sw-find" id="settings-find" title="搜索设置 (Ctrl + F)" aria-label="搜索设置" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><span>搜索设置</span><kbd>Ctrl F</kbd></button>
             <nav class="settings-nav sw-tabs" aria-label="设置分类">
-              <button type="button" data-setting-tab="general" class="is-active" aria-pressed="true">通用</button>
-              <button type="button" data-setting-tab="ai" aria-pressed="false">AI 与语音</button>
-              <button type="button" data-setting-tab="shortcuts" aria-pressed="false">快捷键</button>
-              <button type="button" data-setting-tab="data" aria-pressed="false">数据</button>
+              <button type="button" data-setting-tab="general" class="is-active" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m4 0h8M4 17h9m4 0h3M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>通用</button>
+              <button type="button" data-setting-tab="ai" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v2m4-6v10m4-14v18m4-14v10m4-6v2"/></svg>AI 与语音</button>
+              <button type="button" data-setting-tab="shortcuts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h.5m3 0h.5m3 0h.5m3 0h.5M6 12h.5m3 0h.5m3 0h.5m3 0h.5M9 15h6"/></svg>快捷键</button>
+              <button type="button" data-setting-tab="data" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a8 3 0 1 1 16 0 8 3 0 1 1-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></svg>数据</button>
             </nav>
             <button type="button" class="sw-close" id="settings-close-btn" aria-label="关闭设置窗口" title="关闭设置">×</button>
           </div>
+          <div class="sw-heading"><h2 id="sw-title">通用</h2></div>
           <div class="settings-layout"><div class="settings-grid">
             <section class="setting-card">
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4h6v3H9z"/></svg></span><b>剪贴板记录</b></span></div>
@@ -621,9 +623,10 @@
             </section>
             <section class="setting-card">
               <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><b>离线模型</b></span><span>本机运行</span></div>
-              <p class="selection-settings-copy">安装版内置中英文听写。翻译和写作模型可按需下载或本地导入。录音、文字和截图不会发给模型服务商。模型仅在处理时加载，完成后退出。</p>
+              <p class="selection-settings-copy">安装版内置中英文听写。翻译与写作模型按需下载，录音、文字和截图都在本机处理。</p>
               <p class="setting-hint"><span id="local-ai-allowance">免费版每天可用 10 次语音、10 次 AI 写作。</span>总结、改写、解释、写回复共用写作额度。语音指令只计语音，直接翻译不限次数。</p>
               <p class="setting-hint">模型从 Hugging Face 下载，连接失败时尝试 hf-mirror.com，校验通过后才启用。也可从本地导入。</p>
+              <div class="setting-row" id="model-batch" hidden><span><b>补齐离线模型</b><small></small></span><button class="quiet-btn" type="button">一键下载</button></div>
               <div id="offline-packs">
                 <div class="setting-row" data-pack="voice"><span><b>语音输入</b><small>Whisper Base，中文或英文</small></span></div>
                 <div class="setting-row" data-pack="en"><span><b>英文译中文</b><small>OPUS-MT，含截图翻译</small></span></div>

@@ -154,7 +154,9 @@ function appendAudio(input, inputRate) {
   state.pcm ??= new Int16Array(MAX_SAMPLES);
   state.pcm.set(chunk,state.sampleCount);
   state.sampleCount += chunk.length;
-  state.quietSamples = chunk.some(v=>v!==0) ? 0 : state.quietSamples+chunk.length;
+  const lastSound = chunk.findLastIndex(sample => sample !== 0);
+  const wasQuiet = lastSound === -1 ? state.quietSamples : 0;
+  state.quietSamples = wasQuiet + chunk.length - lastSound - 1;
   chunk.fill(0);
   const start = state.nextWindow - 30 * SAMPLE_RATE;
   const tail = state.sampleCount < state.nextWindow;
@@ -162,7 +164,7 @@ function appendAudio(input, inputRate) {
     // Whisper pads each window with zeros. A pause containing actual digital
     // silence may be prepared exactly. Never trim room noise or quiet speech.
     if (!state.detected || state.quietSamples < SAMPLE_RATE/6 ||
-        state.quietSamples >= SAMPLE_RATE/6 + chunk.length ||
+        wasQuiet >= SAMPLE_RATE/6 ||
         state.sampleCount - state.lastPrime < 6*SAMPLE_RATE ||
         state.nextWindow - state.sampleCount < 2*SAMPLE_RATE) return;
   }
@@ -174,29 +176,25 @@ function appendAudio(input, inputRate) {
 
 async function startRecording() {
   try {
-    const {status,context,stream,error}=await window.voiceStart;
+    const {status,context,stream,source,processor,mute,attach,error}=await window.voiceStart;
     window.voiceStart=null;
     if (error) throw error;
     if (!status?.configured) return notice('configure', '下载离线语音包');
     state.stream=stream;
     state.context=context;
     if (state.closing) return releaseMicrophone();
-    state.source = context.createMediaStreamSource(stream);
+    Object.assign(state,{source,processor,mute});
     state.analyser = context.createAnalyser();
     state.analyser.fftSize = 256;
     state.analyser.smoothingTimeConstant = 0.65;
     state.freqBins = new Uint8Array(state.analyser.frequencyBinCount);
-    state.processor = context.createScriptProcessor(512, 1, 1);
-    state.mute = context.createGain();
-    state.mute.gain.value = 0;
     clearAudioBuffers();
     waveEngine?.reset();
     const gate=window.speechGate(status.soft);
     let silenceMs = 0;
     let elapsedMs = 0;
-    state.processor.onaudioprocess = event => {
+    const consume = input => {
       if (state.phase !== 'recording') return;
-      const input = event.inputBuffer.getChannelData(0);
       let power = 0;
       for (const sample of input) power += sample * sample;
       const rms = Math.sqrt(power / input.length);
@@ -223,10 +221,8 @@ async function startRecording() {
       else { releaseMicrophone(); clearAudioBuffers(); notice('error', '麦克风已断开', 4000); }
     });
     state.source.connect(state.analyser);
-    state.source.connect(state.processor);
-    state.processor.connect(state.mute);
-    state.mute.connect(context.destination);
     phase('recording');
+    attach(consume);
     void api.ready().catch(()=>{});
     $('#voice-progress').textContent = status.toggle ? '再按一次快捷键结束' : '正在录音';
   } catch (error) {
@@ -246,7 +242,11 @@ async function stopRecording() {
   phase('transcribing', '正在识别…');
   releaseMicrophone();
   if (!state.sampleCount) return notice('error', '没有听到声音', 3200);
-  const pcm = state.pcm.slice(0,state.sampleCount);
+  // Give the finished recording to IPC without a second full-length copy.
+  const buffer = state.pcm.buffer;
+  const pcm = typeof buffer.transfer === 'function'
+    ? new Int16Array(buffer.transfer(state.sampleCount * 2)) : state.pcm.slice(0,state.sampleCount);
+  if (buffer.byteLength === 0) state.pcm = null;
   clearAudioBuffers();
   try {
     const request = api.transcribe(pcm.buffer);

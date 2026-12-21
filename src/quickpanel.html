@@ -50,9 +50,9 @@
       <button type="button" role="menuitem" data-menu-section="display" aria-expanded="false">显示模式<span>›</span></button>
       <div data-menu-group="display" hidden><button type="button" role="menuitemradio" data-display="window">窗口</button><button type="button" role="menuitemradio" data-display="fullscreen">全屏</button></div>
       <button type="button" role="menuitem" data-menu-action="shortcuts">键位与快捷键<span>›</span></button>
-      <button type="button" role="menuitem" data-menu-action="keymap-poster">✨ 生成键位名片<span>海报</span></button>
-      <button type="button" role="menuitem" data-menu-action="keymap-export">导出键位包<span>.json</span></button>
-      <button type="button" role="menuitem" data-menu-action="keymap-import">导入键位包<span>应用</span></button>
+      <button type="button" role="menuitem" data-menu-action="keymap-poster">生成键位名片<span>自定义</span></button>
+      <button type="button" role="menuitem" data-menu-action="keymap-export">导出键位包<span>选择内容</span></button>
+      <button type="button" role="menuitem" data-menu-action="keymap-import">导入键位包<span>预览</span></button>
       <button type="button" role="menuitem" data-menu-section="layout" aria-expanded="false">布局<span>›</span></button>
       <div data-menu-group="layout" hidden><button id="panel-compact" type="button" role="menuitemcheckbox" aria-checked="false">只显示已绑定的键</button><hr><button type="button" role="menuitemradio" data-layout="actions">动作面板</button><button type="button" role="menuitemradio" data-layout="apps">应用启动台</button><button type="button" role="menuitemradio" data-layout="toolbox">工具箱</button></div>
       <button type="button" role="menuitem" data-menu-section="appearance" aria-expanded="false">外观<span>›</span></button>
@@ -236,15 +236,21 @@
       <div class="poster-card" data-glass>
         <header class="poster-head">
           <div>
-            <b id="poster-title">我的 38 键随序桌搭海报</b>
-            <small id="poster-subtitle">高清 2× 名片预览，配色实时跟随当前主题</small>
+            <b id="poster-title">键位名片</b>
+            <small id="poster-subtitle">预览当前键位，分享前可隐藏自定义名称</small>
           </div>
           <button id="poster-close" class="binding-icon-button" type="button" aria-label="关闭键位名片"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </header>
+        <div class="poster-controls">
+          <input id="poster-name" type="text" maxlength="18" placeholder="我的随序键位" aria-label="名片标题">
+          <select id="poster-palette" aria-label="名片配色"><option value="">跟随主题</option><option value="blue">晴蓝</option><option value="jade">松绿</option><option value="amber">琥珀</option></select>
+          <select id="poster-size" aria-label="导出分辨率"><option value="2">高清 2×</option><option value="1">标准 1×</option></select>
+          <label><input type="checkbox" id="poster-private"> 隐藏自定义名称</label>
+        </div>
         <div class="poster-stage"><canvas id="poster-canvas" width="1280" height="720"></canvas></div>
         <footer class="poster-foot">
           <button id="poster-save" class="quiet" type="button">保存 PNG</button>
-          <button id="poster-copy" class="primary" type="button">复制高清海报</button>
+          <button id="poster-copy" class="primary" type="button">复制图片</button>
         </footer>
       </div>
     </div>

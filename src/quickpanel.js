@@ -283,38 +283,20 @@ function keyMarkup(key) {
 function renderHotkeyStatusChip() {
   const chip = $('#hotkey-status-chip');
   if (!chip) return;
-  if (presentation === 'fullscreen') {
-    chip.hidden = true;
-    return;
-  }
-  chip.hidden = false;
-  chip.classList.remove('is-ready', 'is-conflict', 'is-off');
-  if (!state.globalEnabled) {
-    chip.classList.add('is-off');
-    chip.textContent = '全局热键未开启';
-    chip.dataset.status = 'off';
-    chip.title = '点击开启全局 Alt 快捷键（无需先开面板，随时直达）';
-    return;
-  }
-  if (state.conflictCount > 0) {
-    chip.classList.add('is-conflict');
-    const preview = Array.isArray(state.conflictPreview) ? state.conflictPreview : [];
-    const detailLines = preview.map((item) => {
-      const accel = triggerLabel(item.accelerator).replace(/\+/g, ' + ');
-      const kind = item.scope === 'panel' ? `面板 ${item.key} 键` : '全局热键';
-      return `${kind} · ${item.label}${accel ? ` (${accel})` : ''}`;
-    });
-    chip.textContent = `${state.conflictCount} 处热键冲突`;
-    chip.dataset.status = 'conflict';
-    chip.title = detailLines.length
-      ? `点击查看并调整：\n${detailLines.join('\n')}`
-      : '点击查看冲突键位并调整';
-    return;
-  }
-  chip.classList.add('is-ready');
-  chip.textContent = '全局热键已开启';
-  chip.dataset.status = 'ready';
-  chip.title = '管理全局快捷键设置';
+  chip.hidden = presentation === 'fullscreen' || !state.globalEnabled || !state.conflictCount;
+  if (chip.hidden) return;
+  chip.classList.add('is-conflict');
+  const preview = Array.isArray(state.conflictPreview) ? state.conflictPreview : [];
+  const detailLines = preview.map((item) => {
+    const accel = triggerLabel(item.accelerator).replace(/\+/g, ' + ');
+    const kind = item.scope === 'panel' ? `面板 ${item.key} 键` : '全局热键';
+    return `${kind} · ${item.label}${accel ? ` (${accel})` : ''}`;
+  });
+  chip.textContent = `${state.conflictCount} 处热键冲突`;
+  chip.dataset.status = 'conflict';
+  chip.title = detailLines.length
+    ? `点击查看并调整：\n${detailLines.join('\n')}`
+    : '点击查看冲突键位并调整';
 }
 
 function keyByChar(char) {
@@ -2029,16 +2011,7 @@ function installEvents() {
   });
 
   listen($('#hotkey-status-chip'), 'click', async () => {
-    const status = $('#hotkey-status-chip')?.dataset.status;
-    if (status === 'off') {
-      await openGuide();
-      return;
-    }
-    if (status === 'conflict') {
-      await openConflictDialog();
-      return;
-    }
-    await window.suira.quick.showMain('settings:shortcuts');
+    await openConflictDialog();
   });
   // The first shown IPC can precede renderer event installation. Initialize the
   // guide independently, while retaining the dismissal guard for late replies.
@@ -2794,21 +2767,50 @@ function installEvents() {
       toast('键位名片组件未就绪', 'error');
       return;
     }
-    const recipes = await window.suira.recipes.list().catch(() => []);
-    const customRecipes = (Array.isArray(recipes) ? recipes : []).filter((r) => String(r?.id || '').startsWith('user.'));
-    const themeName = document.documentElement.dataset.theme || 'mist';
-    const model = window.SuiraKeymapPoster.buildPosterModel({
-      keys: state.layout?.keys || [],
-      recipes: customRecipes,
-      themeName
-    });
-    window.SuiraKeymapPoster.renderKeymapPoster(canvasEl, model, { scale: 2, document });
+    const recipes = await window.suira.recipes?.list?.().catch(() => []);
+    const customRecipes = (Array.isArray(recipes) ? recipes : []).filter(r => String(r?.id || '').startsWith('user.'));
+    const paletteSelect = $('#poster-palette');
+    let frame;
+    function paint() {
+      frame = 0;
+      const css = getComputedStyle(document.documentElement);
+      const token = key => css.getPropertyValue(key).trim();
+      const palette = {};
+      const tone = paletteSelect.value;
+      if (tone) {
+        palette['--on-accent'] = token('--drawing-black') || token('--blue-12');
+        for (const step of [3,9,11]) palette['--accent-'+step] = token('--'+tone+'-'+step);
+      } else {
+        palette['--on-accent'] = token('--paper') || token('--paper-raised');
+      }
+      const privateNames = $('#poster-private').checked;
+      const model = window.SuiraKeymapPoster.buildPosterModel({
+        keys: state.keys.map(k => privateNames && k.state === 'custom' ? {...k,label:'自定义',hint:''} : k),
+        title: $('#poster-name').value.trim() || '我的随序键位',
+        subtitle: state.globalEnabled ? 'Alt + 按键，随时打开工具' : '打开随手面板，按键启动工具',
+        recipes: customRecipes,
+        themeName: tone ? paletteSelect.selectedOptions[0].textContent : '随序'
+      });
+      window.SuiraKeymapPoster.renderKeymapPoster(canvasEl, model, { scale:Number($('#poster-size').value), document, palette });
+    }
+    dialogEl.querySelector('.poster-controls').oninput = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { if (!dialogEl.hidden) paint(); });
+    };
+    canvasEl.flush = () => { if (frame) { cancelAnimationFrame(frame); paint(); } };
     dialogEl.hidden = false;
+    paint();
     $('#poster-copy')?.focus();
   }
   function closeKeymapPoster() {
     const dialogEl = $('#poster-dialog');
-    if (dialogEl) dialogEl.hidden = true;
+    if (dialogEl) {
+      dialogEl.hidden = true;
+      dialogEl.querySelector('.poster-controls').oninput = null;
+      $('#poster-canvas').flush = null;
+      $('#poster-canvas').width = 1;
+      $('#panel-more').focus();
+    }
   }
   $('#poster-close')?.addEventListener('click', closeKeymapPoster);
   $('#poster-dialog')?.addEventListener('click', (event) => {
@@ -2817,18 +2819,27 @@ function installEvents() {
   $('#poster-dialog')?.addEventListener('keydown', (event) => {
     event.stopPropagation();
     if (event.key === 'Escape') { event.preventDefault(); closeKeymapPoster(); }
+    if (event.key === 'Tab') {
+      const inputs = [...event.currentTarget.querySelectorAll('button,input,select')];
+      if (event.target === (event.shiftKey ? inputs[0] : inputs.at(-1))) {
+        event.preventDefault();
+        (event.shiftKey ? inputs.at(-1) : inputs[0]).focus();
+      }
+    }
   });
   listen($('#poster-copy'), 'click', async () => {
     const canvasEl = $('#poster-canvas');
     if (!canvasEl) return;
+    canvasEl.flush?.();
     const dataUrl = canvasEl.toDataURL('image/png');
     const res = await window.suira.panel.copyPoster(dataUrl);
-    if (res?.ok) { toast('已复制高清 38 键桌搭海报到剪贴板', '', true); closeKeymapPoster(); }
+    if (res?.ok) { toast('键位名片已复制', '', true); closeKeymapPoster(); }
     else toast(res?.error || '复制海报失败', 'error');
   });
   listen($('#poster-save'), 'click', async () => {
     const canvasEl = $('#poster-canvas');
     if (!canvasEl) return;
+    canvasEl.flush?.();
     const dataUrl = canvasEl.toDataURL('image/png');
     const res = await window.suira.panel.savePoster(dataUrl);
     if (res?.ok) { toast('桌搭海报 PNG 已保存', '', true); closeKeymapPoster(); }
@@ -2838,7 +2849,7 @@ function installEvents() {
     const res = await window.suira.panel.exportKeymap();
     if (res?.ok) {
       const stripped = res.stats?.strippedLocalCount ? `（已自动脱敏 ${res.stats.strippedLocalCount} 项本机路径）` : '';
-      toast(`已导出 38 键预设包${stripped}`, '', true);
+      toast(`已导出${res.stats.overrideCount} 个键位和 ${res.stats.recipeCount} 个组合动作${stripped}`, '', true);
     } else if (!res?.canceled) {
       toast(res?.error || '导出键位包失败', 'error');
     }

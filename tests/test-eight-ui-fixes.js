@@ -249,6 +249,10 @@ const QUICKPANEL_MOCK = `
       onChanged: on('panel:changed'),
       onResult: on('panel:result')
     },
+    models: {
+      status: async () => [{id:'voice',ready:true,size:145000000},{id:'ai',label:'写作与多语翻译',size:627000000,ready:!!window.batchDone}],
+      installMissing: async () => {window.batchDone=true;return {ok:true}}
+    },
     onboarding: {
       presets: async () => (${JSON.stringify({ presets: ONBOARDING_PRESETS })}),
       apply: async () => ({ ok: true, state: { conflictCount: 0 } })
@@ -585,11 +589,28 @@ const { openPageSession } = require('../tools/cdp-browser');
       await tourClick('guide-apply');
       await wait(480);
       assert.equal(await client.evaluate('document.getElementById("panel-guide").dataset.step'),'3');
+      assert.match(await client.evaluate('document.getElementById("tour-model-info").textContent'), /627 MB/);
+      await tourClick('tour-download');
+      await until(() => client.evaluate('document.getElementById("tour-download").textContent==="已就绪"'), 2000,'guide models');
       // Dismiss onboarding
       await client.evaluate('document.getElementById("guide-close").click(); true');
       await until(() => client.evaluate('document.getElementById("panel-guide").hidden'), 3000, 'guide closed');
 
       // Defect 3: Unified 3-segment shared slider [动作 | 应用 | 工具箱]
+      await client.evaluate('document.querySelector("[data-menu-action=keymap-poster]").click(); true');
+      await until(() => client.evaluate('!document.getElementById("poster-dialog").hidden'),3000,'keymap poster');
+      const poster = await client.evaluate(`(() => {
+        const canvas = document.getElementById('poster-canvas');
+        const initial = canvas.width;
+        const size = document.getElementById('poster-size');
+        size.value='1';
+        size.dispatchEvent(new Event('input',{bubbles:true}));
+        canvas.flush();
+        const result=[initial,canvas.width,canvas.height,canvas.getBoundingClientRect().width>300];
+        document.getElementById('poster-close').click();
+        return result;
+      })()`);
+      assert.deepEqual(poster,[2560,1280,720,true]);
       await client.evaluate('document.getElementById("toolbox").click(); true');
       await wait(180);
       const toolboxState = await client.evaluate(`(() => {
@@ -764,13 +785,12 @@ const { openPageSession } = require('../tools/cdp-browser');
       await client.evaluate('document.getElementById("guide-close").click(); true');
       const layout = await client.evaluate(`(() => {
         const badge = document.getElementById('quick-license-btn');
-        const left = document.getElementById('hotkey-status-chip').getBoundingClientRect();
+        const chip = document.getElementById('hotkey-status-chip');
         const right = badge.getBoundingClientRect();
-        return { text: badge.textContent, aligned: Math.abs(left.top - right.top) < 1,
-          symmetrical: Math.abs(left.left - (innerWidth - right.right)) < 2, bottom: innerHeight - right.bottom };
+        return { text: badge.textContent, hidden:chip.hidden, bottom: innerHeight - right.bottom };
       })()`);
       assert.equal(layout.text, '免费版 · 升级 Pro');
-      assert.ok(layout.aligned && layout.symmetrical && layout.bottom < 30, JSON.stringify(layout));
+      assert.ok(layout.hidden && layout.bottom < 30, JSON.stringify(layout));
       const freeSummary = await client.evaluate(`(() => ({
         rows: document.querySelectorAll('#license-trials-list .license-trial-row').length,
         exhausted: [...document.querySelectorAll('#license-trials-list .license-trial-row')].some(row => row.textContent.includes('已用完')),
@@ -835,6 +855,19 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), false);
       await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       assert.equal(await client.evaluate('document.getElementById("license-backdrop").hidden'), true);
+    });
+
+    await test('宽版设置显示独立侧栏，方向键切换标题和内容', async () => {
+      await loadPage('index.html?tool=settings',886,734);
+      await until(() => client.evaluate('document.documentElement.classList.contains("settings-window")'),4000,'settings');
+      const result = await client.evaluate(`(() => {
+        const tab = document.querySelector('[data-setting-tab=general]');
+        tab.click();
+        tab.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+        const area = document.querySelector('#page-settings .settings-layout');
+        return [document.getElementById('sw-title').textContent, tab.getBoundingClientRect().right <= area.getBoundingClientRect().left, area.scrollWidth<=area.clientWidth];
+      })()`);
+      assert.deepEqual(result,['AI 与语音',true,true]);
     });
 
     // Real DOM check for Defect 5: Standalone settings theme button single-line + split cards

@@ -1843,6 +1843,7 @@ async function refreshSettings() {
 
 function bindSettings() {
   document.addEventListener('suira:settings-tab', event => {
+    if (event.detail === 'ai') void refreshModelPacks();
     if (event.detail === 'shortcuts' || event.detail === 'ai') refreshShortcuts().catch(() => {});
   });
   $('#setting-panel-recent').onchange=event=>window.suira.settings.update({panelRecent:event.target.checked});
@@ -1997,15 +1998,38 @@ function bindSettings() {
 
 /* ---------- 本机模型 ---------- */
 
-let packPoll;
+let packPoll, packRequest = 0;
 async function refreshModelPacks() {
   const api = window.suira.models;
   if (!api) return;
   clearTimeout(packPoll);
   const notice = $('#model-notice');
   try {
+    const revision = ++packRequest;
     const packs = await api.status();
-    let downloading = false;
+    if (revision !== packRequest) return;
+    const batch = $('#model-batch');
+    const missing = packs.filter(pack => !pack.ready);
+    const running = packs.some(pack => pack.batch);
+    if (batch && api.installMissing) {
+      batch.hidden = !missing.length && !running;
+      const button = batch.querySelector('button');
+      batch.querySelector('small').textContent = missing.length + ' 个模型，约 ' + Math.ceil(missing.reduce((n,p) => n + p.size,0) / 1e6) + ' MB';
+      button.disabled = !running && packs.some(p => p.downloading);
+      button.textContent = running ? '暂停下载' : '一键下载';
+      button.onclick = async () => {
+        button.disabled = true;
+        notice.textContent = '';
+        try {
+          const job = running ? api.cancelBatch() : api.installMissing();
+          void refreshModelPacks();
+          const result = await job;
+          notice.textContent = result?.ok ? '离线模型已就绪' : result?.error || '已暂停，可继续下载';
+        } catch { notice.textContent = '请检查网络后重试'; }
+        finally { void refreshModelPacks(); }
+      };
+    }
+    let downloading = running;
     for (const pack of packs) {
       const row = document.querySelector('#offline-packs [data-pack="' + pack.id + '"]');
       if (!row) continue;
@@ -2031,7 +2055,7 @@ async function refreshModelPacks() {
         };
       }
       downloading ||= pack.downloading;
-      button.disabled = false;
+      button.disabled = running;
       button.dataset.busy = String(pack.downloading);
       button.textContent = pack.downloading ? '暂停 ' + Math.floor(pack.received / pack.size * 100) + '%'
         : pack.bundled ? '已内置，校验' : pack.ready ? '已安装，校验' : '下载 ' + Math.ceil(pack.size / 1000000) + ' MB';
@@ -2638,6 +2662,7 @@ async function refreshShortcuts() {
     const voiceChord = prettyAccelerator(voiceKey);
     const voiceEntry = snapshot.status?.voice;
     const tap = ['LeftCtrl','RightCtrl'].includes(voiceKey);
+    const single = !!voiceKey && !voiceKey.includes('+');
     const custom = !!voiceKey && !tap;
     const slot = snapshot.voicePanelKey || '';
     document.querySelectorAll('[data-voice-tap]').forEach(button =>
@@ -2649,9 +2674,10 @@ async function refreshShortcuts() {
         : voiceEntry?.recording ? '正在录入快捷键'
           : voiceEntry?.ok ? '按一次开始，再按一次填入输入框'
             : voiceEntry?.error || '请检查按键冲突';
-    if ($('#voice-key-help')) $('#voice-key-help').textContent = slot ? '面板内按 ' + slot + ' · 在「AI 与语音」更换位置' : '在「AI 与语音」选择单键或面板位置';
+    if ($('#voice-key-help')) $('#voice-key-help').textContent = single ? '单键听写不占用面板键位' : slot ? '面板内按 ' + slot + ' · 在「AI 与语音」更换位置' : '在「AI 与语音」选择单键或面板位置';
     const slotSelect = $('#voice-panel-slot');
     if (slotSelect) {
+      slotSelect.closest('.voice-position').hidden = single;
       const current = new Option(slot ? '按键 ' + slot : '选择空位',slot,true,true);
       current.disabled = !slot;
       slotSelect.replaceChildren(current, ...(snapshot.freePanelKeys || []).map(key=>new Option('按键 ' + key,key)));

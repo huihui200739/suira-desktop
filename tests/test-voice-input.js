@@ -9,6 +9,30 @@ const os = require('node:os');
 const path = require('node:path');
 
 (async () => {
+  // Simulate a slow UI: two audio callbacks arrive before the waveform
+  // script attaches. The original WebAudio buffer may be reused immediately.
+  const node = {connect(){}};
+  const processor = {...node,bufferSize:512};
+  const window = {suiraVoice:{initial:{configured:true}}};
+  const AudioContext = class {
+    sampleRate=48000;
+    async resume() {}
+    createMediaStreamSource(){return node;}
+    createScriptProcessor(){return processor;}
+    createGain(){return {...node,gain:{}};}
+  };
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'../src/voice-start.js'),'utf8'),{
+    window, AudioContext, navigator:{mediaDevices:{getUserMedia:async()=>({})}}
+  });
+  const startup = await window.voiceStart;
+  const reusable = new Float32Array(512);
+  const push = value => { reusable.fill(value); processor.onaudioprocess({inputBuffer:{getChannelData:()=>reusable}}); };
+  push(.25); push(.5);
+  const received = [];
+  startup.attach(buf => received.push(buf[0]));
+  push(.75);
+  assert.deepEqual(received,[.25,.5,.75]);
+
   const samples = Float32Array.from({ length: 9600 }, (_, i) => Math.sin(i / 23) * 0.75);
   const single = pcmConverter.create(16000);
   const singleParts = [single.process(samples, 48000), single.finish()];

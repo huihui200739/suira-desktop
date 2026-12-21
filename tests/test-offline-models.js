@@ -399,3 +399,34 @@ test('dictation pause reuse requires exact audio, including low-level speech and
     if (!runs) assert.deepEqual(await pipe.model.generate({inputs:features.input_features}),[7n]);
   }
 });
+
+test('一键下载跳过已安装包，暂停后不会启动下一个包，可重新续装', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-model-batch-'));
+  t.after(() => fs.rmSync(root, { recursive:true, force:true }));
+  const spec = { size:5, sha256:createHash('sha256').update('valid').digest('hex') };
+  const manifest = Object.fromEntries(['voice','en','zh'].map(model=>[model,{model,revision:'r',files:{'file.bin':spec}}]));
+  fs.mkdirSync(path.join(root,'voice'));
+  fs.writeFileSync(path.join(root,'voice/file.bin'),'valid');
+  const calls=[];
+  let block = true, ready;
+  const started = new Promise(resolve=>{ready=resolve});
+  const models = createModelPacks(root,{manifest,fetchImpl:async(url,{signal})=>{
+    calls.push(url.split('/')[3]);
+    if (block) {
+      ready();
+      return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+    }
+    return new Response('valid');
+  }});
+  const task = models.installMissing();
+  await started;
+  assert.ok(models.status()[1].batch);
+  assert.equal((await models.installMissing()).ok,false);
+  models.cancelBatch();
+  assert.equal((await task).cancelled,true);
+  assert.deepEqual(calls,['en']);
+  block=false;
+  assert.equal((await models.installMissing()).ok,true);
+  assert.deepEqual(calls,['en','en','zh']);
+  assert.ok(models.status().every(p=>p.ready && !p.batch && !p.downloading));
+});

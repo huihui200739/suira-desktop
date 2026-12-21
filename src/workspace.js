@@ -2612,6 +2612,7 @@
     window.SuiraGlassSelect?.close();
     document.querySelectorAll('[data-setting-tab]').forEach((b) => {
       const active = b.dataset.settingTab === value;
+      if (active && document.getElementById('sw-title')) document.getElementById('sw-title').textContent = b.textContent.trim();
       b.classList.toggle('is-active', active);
       b.setAttribute('aria-pressed', String(active));
     });
@@ -2634,7 +2635,7 @@
     const tabs = [...event.currentTarget.querySelectorAll('[data-setting-tab]')];
     const index = tabs.indexOf(event.target);
     if (index < 0) return;
-    const next = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:tabs.length-1}[event.key];
+    const next = {ArrowUp:index-1, ArrowDown:index+1, ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:tabs.length-1}[event.key];
     if (!Number.isInteger(next)) return;
     event.preventDefault();
     const target = tabs[(next + tabs.length) % tabs.length];
