@@ -81,7 +81,7 @@
         <button class="tool-button complete-button" type="button" data-action="copy" data-shortcut="enter" title="完成并复制"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>完成复制</span></button>
       </div>
       <div class="capture-popover tool-menu" id="tool-menu" role="group" aria-label="更多截图工具" hidden>
-        <button type="button" id="beautify-toggle" data-shortcut="f" aria-expanded="false">美化套壳<kbd>F</kbd></button>
+        <button type="button" id="beautify-toggle" data-shortcut="f" aria-expanded="false">美化套壳 <span class="capture-pro">Pro</span><kbd>F</kbd></button>
         <button type="button" data-action="watermark">水印 <span class="capture-pro">Pro</span></button>
         <button type="button" data-action="qr">识别二维码</button>
         <button type="button" data-action="lock-size" aria-pressed="false">锁定尺寸<kbd>Ctrl+L</kbd></button>
@@ -173,6 +173,7 @@
       <div class="beautify-row"><span>圆角</span><div class="beautify-pills" data-beautify-field="radius"><button type="button" data-val="0">直角</button><button type="button" data-val="12">柔和</button><button type="button" data-val="18" class="is-active">圆润</button><button type="button" data-val="24">大圆角</button></div></div>
       <div class="beautify-row"><span>阴影</span><div class="beautify-pills" data-beautify-field="shadow"><button type="button" data-val="none">关</button><button type="button" data-val="soft" class="is-active">柔和</button><button type="button" data-val="deep">立体</button></div></div>
       <div class="beautify-row"><label class="beautify-row-label" for="beautify-chrome">窗口顶栏</label><label class="beautify-switch"><input type="checkbox" id="beautify-chrome"><span>显示圆点</span></label></div>
+      <p class="pro-preview-hint" id="beautify-pro-hint" hidden>实时预览免费 · 导出美化成图需要 Pro</p>
     </div>
 
     <div class="action-toast" id="action-toast"></div>
@@ -205,6 +206,20 @@
     <div class="original-viewer" id="original-viewer" hidden>
       <header><b>原图</b><small>框选区域的原始画面，不含标注</small><button type="button" id="original-close" aria-label="关闭">×</button></header>
       <div class="original-stage"><img id="original-image" alt="框选区域原图"></div>
+    </div>
+    <div class="pro-export-gate" id="pro-export-gate" role="dialog" aria-modal="true" aria-labelledby="pro-gate-title" hidden>
+      <div class="pro-gate-card">
+        <header class="pro-gate-head">
+          <div><span class="pro-gate-badge">随序 Pro</span><b id="pro-gate-title">解锁 Pro 导出</b></div>
+          <button type="button" id="pro-gate-close" aria-label="返回预览">×</button>
+        </header>
+        <p class="pro-gate-desc" id="pro-gate-desc"></p>
+        <pre class="pro-gate-preview" id="pro-gate-preview" hidden></pre>
+        <footer class="pro-gate-actions">
+          <button type="button" class="pro-gate-secondary" id="pro-gate-strip" hidden>去除 Pro 效果并免费导出</button>
+          <button type="button" class="pro-gate-primary" id="pro-gate-unlock">¥9.90 解锁随序 Pro</button>
+        </footer>
+      </div>
     </div>
     <div class="loading-state" id="loading-state"><span></span>正在获取屏幕画面…</div>
   </div>

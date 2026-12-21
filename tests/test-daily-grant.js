@@ -50,7 +50,7 @@ test('signed daily allowance is bound to device, installation and server day, no
   const { store, settings, grants } = fixture();
   await Promise.all([grants.refresh(), grants.refresh()]);
   assert.equal(calls, 1);
-  for (let i = 0; i < 10; i++) assert.ok((await license.consumeTrial(store, 'voice')).allowed);
+  for (let i = 0; i < 5; i++) assert.ok((await license.consumeTrial(store, 'voice')).allowed);
   client += 86400000;
   assert.equal((await license.consumeTrial(store, 'voice')).allowed, false);
   client -= 172800000;
@@ -61,14 +61,14 @@ test('signed daily allowance is bound to device, installation and server day, no
   assert.equal((await license.consumeTrial(replacement.store, 'voice')).code, 'GRANT_REQUIRED');
   offline = true;
   const reopen = fixture(structuredClone(settings));
-  assert.equal((await license.consumeTrial(reopen.store, 'writing')).remaining, 9);
+  assert.equal((await license.consumeTrial(reopen.store, 'writing')).remaining, 4);
   const tampered = fixture(structuredClone(settings));
   tampered.settings.proTrials.receipt.time += 86400000;
   assert.equal((await license.consumeTrial(tampered.store, 'voice')).allowed, false);
   offline = false;
   server += 61000;
   await grants.refresh(true);
-  assert.equal((await license.consumeTrial(store, 'voice')).remaining, 9);
+  assert.equal((await license.consumeTrial(store, 'voice')).remaining, 4);
   // A clean install can request a grant immediately (before the startup timer),
   // reopening the same database must not reset consumption, even when offline.
   const fs = require('node:fs');
@@ -91,12 +91,12 @@ test('signed daily allowance is bound to device, installation and server day, no
     fs.rmSync(profile, { recursive: true, force: true });
   });
   reopenDb();
-  const results = await Promise.all(Array.from({ length: 12 }, () => license.consumeTrial(db, 'voice')));
-  assert.equal(results.filter(result => result.allowed).length, 10);
+  const results = await Promise.all(Array.from({ length: 8 }, () => license.consumeTrial(db, 'voice')));
+  assert.equal(results.filter(result => result.allowed).length, 5);
   offline = true;
   reopenDb();
   assert.equal((await license.consumeTrial(db, 'voice')).allowed, false);
-  assert.equal((await license.consumeTrial(db, 'writing')).remaining, 9);
+  assert.equal((await license.consumeTrial(db, 'writing')).remaining, 4);
   active.stop();
   offline = false;
   const pro = fixture({ license: { plan: 'pro', licenseKey: 'SUIRA-TEST-PRO1-9999', licenseToken: 'SL1.valid-token' } });
@@ -113,7 +113,7 @@ test('standalone date rollback after crossing midnight does not refill the same 
   Date.now = () => new Date(2026,11,20,13).getTime();
   await license.consumeTrial(store, 'writing');
   Date.now = () => new Date(2026,11,19,13).getTime();
-  assert.equal((await license.consumeTrial(store, 'writing')).remaining, 8);
+  assert.equal((await license.consumeTrial(store, 'writing')).remaining, 3);
 });
 
 test('offline first launch is finite across restarts, then reconciles without doubling either allowance', async t => {
@@ -147,12 +147,12 @@ test('offline first launch is finite across restarts, then reconciles without do
     return grant;
   }
   const g = start();
-  assert.equal((await license.consumeTrial(store, 'voice', { checkOnly: true })).remaining, 10);
+  assert.equal((await license.consumeTrial(store, 'voice', { checkOnly: true })).remaining, 5);
   assert.equal(license.getStatus(store).quotaMode, 'starter');
-  assert.equal((await license.consumeTrial(store, 'voice')).remaining, 9);
+  assert.equal((await license.consumeTrial(store, 'voice')).remaining, 4);
   g.stop();
   const second = start();
-  for (let i = 0; i < 10; i++) assert.ok((await license.consumeTrial(store, 'writing')).allowed);
+  for (let i = 0; i < 5; i++) assert.ok((await license.consumeTrial(store, 'writing')).allowed);
   assert.equal((await license.consumeTrial(store, 'writing')).allowed, false);
   now += 86400001;
   await second.refresh(true);
@@ -162,12 +162,12 @@ test('offline first launch is finite across restarts, then reconciles without do
   await second.refresh(true);
   assert.ok(calls.at(-1).startsWith('https://second.'));
   assert.equal(license.getStatus(store).quotaMode, 'signed');
-  assert.equal(license.getTrialSummary(store).voice.remaining, 9);
+  assert.equal(license.getTrialSummary(store).voice.remaining, 4);
   assert.equal(license.getTrialSummary(store).writing.remaining, 0);
   now += 86400000;
   await second.refresh(true);
-  assert.equal(license.getTrialSummary(store).voice.remaining, 10);
-  assert.equal(license.getTrialSummary(store).writing.remaining, 10);
+  assert.equal(license.getTrialSummary(store).voice.remaining, 5);
+  assert.equal(license.getTrialSummary(store).writing.remaining, 5);
   config.proTrials = saved;
   now = saved.starterAt + 1;
   duplicate = true;

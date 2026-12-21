@@ -130,7 +130,7 @@ test('voice summary uses the voice budget even when typed writing is exhausted',
   const license = require('../lib/license-service');
   const settings = {};
   const store = { getSettings: () => settings, updateSettings: patch => Object.assign(settings, patch) };
-  for (let i = 0; i < 10; i++) await license.consumeTrial(store, 'writing');
+  for (let i = 0; i < 5; i++) await license.consumeTrial(store, 'writing');
   let prepared = 0;
   const f = fixture({
     prepareVoice: () => prepared++,
@@ -154,7 +154,7 @@ test('voice summary uses the voice budget even when typed writing is exhausted',
   assert.equal(prepared, 0);
   const counts = license.getTrialSummary(store);
   assert.equal(counts.voice.used, 1);
-  assert.equal(counts.writing.used, 10);
+  assert.equal(counts.writing.used, 5);
 });
 
 test('a held dictation key starts once, then a second physical press stops', async () => {

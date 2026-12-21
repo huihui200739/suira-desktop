@@ -217,8 +217,8 @@ const QUICKPANEL_MOCK = `
   window.suira = {
     license: {
       status: async () => ({ activated: false, trials: Object.fromEntries([
-        ['voice', { label: '语音输入', limit: 10, used: 2, remaining: 8 }],
-        ['writing', { label: 'AI 写作', limit: 10, used: 10, remaining: 0 }]
+        ['voice', { label: '语音输入', limit: 5, used: 2, remaining: 3 }],
+        ['writing', { label: 'AI 写作', limit: 5, used: 5, remaining: 0 }]
       ]) }),
       onUpdated: on('license:updated'),
       activate: async key => {
@@ -298,8 +298,8 @@ const INDEX_MOCK = `
     ocr: { onProgress: on },
     license: {
       status: async () => ({ activated: false, trials: Object.fromEntries([
-        ['voice', { label: '语音输入', limit: 10, used: 2, remaining: 8 }],
-        ['writing', { label: 'AI 写作', limit: 10, used: 10, remaining: 0 }]
+        ['voice', { label: '语音输入', limit: 5, used: 2, remaining: 3 }],
+        ['writing', { label: 'AI 写作', limit: 5, used: 5, remaining: 0 }]
       ]) }),
       onUpdated: callback => { window.__updateIndexLicense = callback; }
     },
@@ -798,7 +798,7 @@ const { openPageSession } = require('../tools/cdp-browser');
       }))()`);
       assert.equal(freeSummary.rows, 2);
       assert.equal(freeSummary.exhausted, true);
-      assert.ok(await client.evaluate('document.getElementById("license-trials-list").textContent.includes("剩余 8/10 次")'));
+      assert.ok(await client.evaluate('document.getElementById("license-trials-list").textContent.includes("剩余 3/5 次")'));
       assert.ok(await client.evaluate('document.getElementById("license-buy-btn").textContent.includes("¥9.90")'));
       assert.ok(freeSummary.core.includes('长截图') && freeSummary.core.includes('录屏'));
       await client.evaluate('document.getElementById("toolbox").click(); true');

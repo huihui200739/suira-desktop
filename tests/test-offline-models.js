@@ -246,10 +246,10 @@ test('typed writing shares one atomic allowance, ignores failures and never doub
   });
   for (const text of ['error', 'cancel']) assert.equal((await writer('summarize', text)).ok, false);
   assert.equal(license.getTrialSummary(store).writing.used, 0);
-  for (let i = 0; i < 9; i++) assert.ok((await writer(Object.keys(prompts)[i % 4], 'x')).ok);
+  for (let i = 0; i < 4; i++) assert.ok((await writer(Object.keys(prompts)[i % 4], 'x')).ok);
   const last = await Promise.all([writer('rewrite', 'x'), writer('explain', 'x')]);
   assert.equal(last.filter(r => r.ok).length, 1);
-  assert.equal(license.getTrialSummary(store).writing.used, 10);
+  assert.equal(license.getTrialSummary(store).writing.used, 5);
   assert.equal(license.getTrialSummary(store).voice.used, 0);
   const n = calls.length;
   assert.ok((await writer('reply', 'x')).exhausted);

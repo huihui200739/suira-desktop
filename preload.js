@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('suira', {
     activate: licenseKey => ipcRenderer.invoke('license:activate', licenseKey),
     deactivate: () => ipcRenderer.invoke('license:deactivate'),
     openBuy: hintKey => ipcRenderer.invoke('license:open-buy', hintKey),
+    promptPro: reason => ipcRenderer.invoke('license:prompt-pro', reason),
     onUpdated: callback => subscribe('license:updated', callback)
   },
   dates:{parse:text=>ipcRenderer.invoke('dates:parse',text)},

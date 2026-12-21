@@ -139,6 +139,12 @@ test('Electron surfaces use the same modal and only their IPC roles can manage l
     assert.ok(host.includes(`windowIpc.handle('license:${channel}'`));
   }
   assert.ok(roles.includes("grant(['main', 'panel'], 'license:status license:activate license:deactivate license:open-buy license:consume-trial')"));
+  assert.ok(roles.includes("grant(['main', 'panel', 'settings', 'overlay', 'editor', 'ocrWindow'], 'license:prompt-pro')"));
+  assert.ok(preload.includes("promptPro: reason => ipcRenderer.invoke('license:prompt-pro', reason)"));
+  assert.ok(host.includes('checkCaptureProExportGate') && host.includes("windowIpc.handle('license:prompt-pro'"));
+  assert.ok(host.includes('proPreviewOnly = true'));
+  assert.ok(source('src/overlay.js').includes('openProExportGate') && source('src/overlay.js').includes('stripPreviewOnlyProFeatures'));
+  assert.ok(source('src/ocr-window.js').includes('res.proPreviewOnly') && source('src/quickpanel.js').includes('res.proPreviewOnly'));
   assert.ok(host.includes('licenseService.extractProtocolKey(process.argv)') && host.includes('licenseService.extractProtocolKey(args)'));
   assert.ok(host.includes("app.setAsDefaultProtocolClient('suira')"));
   assert.ok(host.includes("webContents.send('license:updated'") && preload.includes("subscribe('license:updated'"));
@@ -170,7 +176,7 @@ test('daily allowances persist across reopen, activation unlocks without losing 
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const store = new SqliteSuiraStore(profile);
   const featureIds = Object.keys(license.PRO_FEATURES);
-  const limits = { voice: 10, writing: 10 };
+  const limits = { voice: 5, writing: 5 };
   assert.deepEqual(featureIds, Object.keys(limits));
 
   try {

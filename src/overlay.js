@@ -267,7 +267,8 @@ function syncHistoryButtons() {
 function renderSelection() {
   if (!hasSelection()) {
     setHidden(selectionEl, true);
-    setHidden(toolDock, true);
+    closeProExportGate();
+  setHidden(toolDock, true);
     setHidden(toolOptions, true);
     closeCapturePopovers();
     setRootClass('is-selection-adjusting', false);
@@ -312,7 +313,8 @@ function renderSelection() {
   if (!showDock) {
     if (isDraggingOverlay && toolDock.hidden && toolOptions.hidden && beautifyPopover.hidden &&
         (!ocrLiveDock || ocrLiveDock.hidden) && toolMenu.hidden && stickerGrid.hidden && watermarkPanel.hidden && qrPanel.hidden) return;
-    setHidden(toolDock, true);
+    closeProExportGate();
+  setHidden(toolDock, true);
     if (ocrLiveDock) ocrLiveDock.hidden = true;
     setHidden(toolOptions, true);
     closeCapturePopovers();
@@ -1588,7 +1590,8 @@ function syncOcrLiveDock() {
   }
   if (active) {
     setMagnifierVisible(false);
-    setHidden(toolDock, true);
+    closeProExportGate();
+  setHidden(toolDock, true);
     setHidden(toolOptions, true);
     closeCapturePopovers();
     setHidden(beautifyPopover, true);
@@ -1751,6 +1754,15 @@ async function handleOverlayLiveAction(action, event) {
     const copyFormat = event?.shiftKey ? 'markdown' : 'excel';
     const res = await window.suira?.ocr?.extractTable?.({ boxes: safeBoxes, copyFormat });
     if (!res?.ok) { showAction(res?.error || '未检测到表格结构', 'error'); return; }
+    if (res.isTable && res.proPreviewOnly) {
+      openProExportGate({
+        title: `已识别 ${res.rowCount}×${res.colCount} 表格（预览）`,
+        desc: res.proMessage || '「提取表格」复制到 Excel / Markdown 属于随序 Pro 权益，¥9.90 买断即可一键复制。',
+        preview: res.markdown || res.tsv || '',
+        reason: res.proMessage || '「提取表格」复制与导出属于随序 Pro 权益。'
+      });
+      return;
+    }
     if (res.isTable) {
       showAction(copyFormat === 'markdown' ? `已复制 ${res.rowCount}×${res.colCount} Markdown 表格` : `已提取 ${res.rowCount}×${res.colCount} 表格（直粘 Excel）`, 'copied');
     } else if (res.code) {
@@ -1942,7 +1954,6 @@ function invalidatePrivacyBlur() {
 }
 async function runPrivacyAutoBlur() {
   if (privacyBlurBusy) return;
-  if (!state.payload?.capturePro) return showAction('一键智能脱敏需要 Pro，可免费框选或涂抹打码','error');
   const sel = state.selection ? { ...state.selection } : null;
   if (!sel || sel.w < 8 || sel.h < 8) { showAction('请先框选区域后再一键脱敏', 'error'); return; }
   if (typeof window.suira?.ocr?.redactBoxes !== 'function') { showAction('离线智能脱敏接口不可用', 'error'); return; }
@@ -1964,6 +1975,7 @@ async function runPrivacyAutoBlur() {
       return;
     }
     pushUndoSnapshot();
+    const isPreviewOnly = !state.payload?.capturePro;
     for (const m of matches) {
       const x = sel.x + m.x * sel.w;
       const y = sel.y + m.y * sel.h;
@@ -1974,14 +1986,17 @@ async function runPrivacyAutoBlur() {
         type: 'blur',
         x, y, w, h,
         color: state.color,
-        width: 8
+        width: 8,
+        ...(isPreviewOnly ? { autoRedact: true } : {})
       });
     }
     renderAnnotations();
     syncToolOptions();
     updateBeautifyPreview();
     const kinds = [...new Set(matches.map(m => m.label))].slice(0, 3).join(' / ');
-    showAction(`已自动脱敏 ${matches.length} 处（${kinds}），Ctrl+Z 可撤销`);
+    showAction(isPreviewOnly
+      ? `已预览脱敏 ${matches.length} 处（${kinds}）· 导出时解锁 Pro，手动打码永久免费`
+      : `已自动脱敏 ${matches.length} 处（${kinds}），Ctrl+Z 可撤销`);
   } catch (error) {
     if (token === privacyBlurToken && startSeq === showSeq) showAction(error?.message || '智能脱敏失败', 'error');
   } finally {
@@ -2189,7 +2204,7 @@ function drawAnnotationToContext(ctx, item) {
 }
 
 function drawWatermark(ctx) {
-  if (!state.payload?.capturePro || !hasSelection()) return;
+  if (!hasSelection()) return;
   SuiraCaptureMark.draw(ctx,state.watermark,state.selection,themePaint('font-ui'),
     themePaint('drawing-white'),themePaint('drawing-black'));
 }
@@ -2200,7 +2215,9 @@ function syncMarkFields() {
   for (const key of ['size','opacity']) $('#watermark-'+key).value = mark[key];
   $('#mark-alpha').textContent = mark.opacity+'%';
   $('#mark-size').textContent = mark.size;
-  $('#mark-status').textContent = mark.auto && !mark.text.trim() ? '输入文字后自动水印才会生效' : '';
+  $('#mark-status').textContent = !state.payload?.capturePro
+    ? '实时预览免费 · 导出带水印成图与自动水印需要 Pro'
+    : mark.auto && !mark.text.trim() ? '输入文字后自动水印才会生效' : '';
   for (const button of watermarkPanel.querySelectorAll('[data-mark]')) {
     button.setAttribute('aria-pressed',String(mark.layout===button.dataset.mark));
   }
@@ -2208,11 +2225,61 @@ function syncMarkFields() {
 
 async function saveMark() {
   const mark = state.watermark;
+  if (!state.payload?.capturePro) return;
   try {
     const result = await captureApi.setWatermark(mark);
     if (!result?.ok) throw new Error();
   } catch {
     if (state.watermark === mark) showAction('水印偏好未保存，请重试','error');
+  }
+}
+
+let proGatePendingAction = '';
+let proGateReason = '';
+function closeProExportGate() {
+  const gate = $('#pro-export-gate');
+  if (gate) gate.hidden = true;
+  proGatePendingAction = '';
+  proGateReason = '';
+}
+function openProExportGate({ title, desc, preview = '', action = '', reason = '' }) {
+  const gate = $('#pro-export-gate');
+  if (!gate) {
+    window.suira?.license?.promptPro?.(reason || desc);
+    return;
+  }
+  proGatePendingAction = action;
+  proGateReason = reason || desc;
+  $('#pro-gate-title').textContent = title || '解锁随序 Pro';
+  $('#pro-gate-desc').textContent = desc || '';
+  const previewEl = $('#pro-gate-preview');
+  previewEl.hidden = !preview;
+  previewEl.textContent = preview || '';
+  const stripBtn = $('#pro-gate-strip');
+  const actionLabel = { copy: '复制', save: '保存', pin: '贴图', shelf: '加入任务' }[action] || '导出';
+  stripBtn.hidden = !action;
+  stripBtn.textContent = `去除 Pro 效果并免费${actionLabel}`;
+  gate.hidden = false;
+  $('#pro-gate-unlock')?.focus();
+}
+function activeCaptureProFeatures() {
+  return {
+    beautify: Boolean(state.beautify?.enabled),
+    watermark: Boolean(state.watermark?.enabled && String(state.watermark.text || '').trim()),
+    autoRedact: state.annotations.some((item) => item && item.autoRedact)
+  };
+}
+function stripPreviewOnlyProFeatures() {
+  let changed = false;
+  if (state.beautify?.enabled) { state.beautify.enabled = false; changed = true; }
+  if (state.watermark?.enabled) { state.watermark.enabled = false; state.watermark.auto = false; changed = true; }
+  const nextAnns = state.annotations.filter((item) => !item?.autoRedact);
+  if (nextAnns.length !== state.annotations.length) { state.annotations = nextAnns; changed = true; }
+  if (changed) {
+    renderAnnotations();
+    syncToolOptions();
+    if (beautifyEnabledInput) beautifyEnabledInput.checked = false;
+    beautifyToggle?.classList.remove('is-enabled');
   }
 }
 
@@ -2253,10 +2320,21 @@ async function finish(action = 'copy') {
       undoStack: state.undoStack, redoStack: state.redoStack, nextAnnotationId,
       beautify: state.beautify, watermark: state.watermark, translation: translatedCaptureSnapshot()
     } : undefined;
-    const result = await captureApi.finish({ dataUrl, action, draft, region:state.selection });
+    const proFeatures = activeCaptureProFeatures();
+    const result = await captureApi.finish({ dataUrl, action, draft, region:state.selection, proFeatures });
     dataUrl = null;
     // 等待期间窗口可能已被收起并释放：迟到的结果不能再往旧 DOM 上弹提示
     if (seq !== showSeq) return;
+    if (result?.proRequired) {
+      const names = Array.isArray(result.features) && result.features.length ? result.features.join('、') : 'Pro 效果';
+      openProExportGate({
+        title: `解锁 Pro 导出「${names}」`,
+        desc: result.error || `当前画面使用了「${names}」，¥9.90 一次买断解锁随序 Pro 即可不限次导出。`,
+        action,
+        reason: result.error
+      });
+      return;
+    }
     if (result?.canceled) showAction('已取消保存，可继续编辑或按 Esc 退出');
     else if (result && !result.ok) showAction(result.error || '截图处理失败', 'error');
     if (editorMode && result?.ok) window.SuiraEditorUI.report(result.message || '图片已处理');
@@ -2538,7 +2616,7 @@ function beginDrag(event) {
   if (event.button !== 0) return;
   // 查看原图/加载态是全屏浮层：在上面按下不能再触发「重新开始框选」，
   // 否则会静默清空已有选区与全部标注。
-  if (event.target.closest('.tool-dock, .ocr-live-dock, .tool-options, .beautify-popover, .capture-hint, .text-editor, .color-popover, .ocr-result, .original-viewer, .loading-state, .overlay-live-layer')) return;
+  if (event.target.closest('.tool-dock, .ocr-live-dock, .tool-options, .beautify-popover, .capture-hint, .text-editor, .color-popover, .ocr-result, .original-viewer, .loading-state, .overlay-live-layer, .pro-export-gate')) return;
   if (event.target.closest('.handle')) return;
   if (!textEditor.hidden) confirmText();
   const p = point(event);
@@ -2897,7 +2975,7 @@ function setupEvents() {
   // 标注拖拽必须继续入队（画笔靠这些点连线，矩形/箭头靠它们实时预览），
   // 只是这期间不显示取色放大镜；只有指针压在面板控件上才整帧丢弃。
   root.addEventListener('pointermove', (event) => {
-    const blocked = overlayLive.active || event.target.closest('button, textarea, .tool-dock, .ocr-live-dock, .tool-options, .beautify-popover, .ocr-result, .original-viewer, .text-editor, .color-popover, .capture-hint, .loading-state, .overlay-live-layer');
+    const blocked = overlayLive.active || event.target.closest('button, textarea, .tool-dock, .ocr-live-dock, .tool-options, .beautify-popover, .ocr-result, .original-viewer, .text-editor, .color-popover, .capture-hint, .loading-state, .overlay-live-layer, .pro-export-gate');
     if (blocked) {
       dropPendingPointer(); setMagnifierVisible(false);
       if (!state.drawing && root.style.cursor) root.style.cursor = '';
@@ -2935,7 +3013,7 @@ function setupEvents() {
   }, { passive: false });
 
   root.addEventListener('dblclick', (event) => {
-    if (event.target.closest('.tool-dock, .ocr-live-dock, .tool-options, .beautify-popover, .text-editor, .ocr-result, .original-viewer, .overlay-live-layer')) return;
+    if (event.target.closest('.tool-dock, .ocr-live-dock, .tool-options, .beautify-popover, .text-editor, .ocr-result, .original-viewer, .overlay-live-layer, .pro-export-gate')) return;
     if (!hasSelection() || !OverlayTools) return;
     const hit = OverlayTools.hitTestAnnotations(state.annotations, point(event), 8, measureCanvasText);
     if (hit && hit.type === 'text') {
@@ -3102,7 +3180,6 @@ function setupEvents() {
         setDockFolded(false);
         moreButton.focus();
       } else if (action === 'watermark') {
-        if (!state.payload.capturePro) return showAction('水印是 Pro 功能','error');
         watermarkPanel.hidden = false;
         syncMarkFields();
         $('#watermark-text').value = state.watermark.text;
@@ -3228,6 +3305,16 @@ function setupEvents() {
         copyFormat
       });
       if (!res?.ok) throw new Error(res?.error || '表格提取失败');
+      if (res.isTable && res.proPreviewOnly) {
+        $('#ocr-status').textContent = `已识别 ${res.rowCount}×${res.colCount} 表格（预览）· 复制到 Excel / Markdown 需要 Pro`;
+        openProExportGate({
+          title: `已识别 ${res.rowCount}×${res.colCount} 表格（预览）`,
+          desc: res.proMessage || '「提取表格」复制到 Excel / Markdown 属于随序 Pro 权益，¥9.90 买断即可一键复制。',
+          preview: res.markdown || res.tsv || '',
+          reason: res.proMessage || '「提取表格」复制与导出属于随序 Pro 权益。'
+        });
+        return;
+      }
       if (res.isTable) {
         ocrText.value = res.markdown || res.tsv;
         $('#ocr-status').textContent = copyFormat === 'markdown'
@@ -3283,6 +3370,8 @@ function setupEvents() {
   const syncBeautifyUi = () => {
     if (beautifyEnabledInput) beautifyEnabledInput.checked = state.beautify.enabled;
     if (beautifyChromeInput) beautifyChromeInput.checked = state.beautify.windowChrome;
+    const proHint = $('#beautify-pro-hint');
+    if (proHint) proHint.hidden = Boolean(state.payload?.capturePro);
     beautifyToggle?.classList.toggle('is-enabled', state.beautify.enabled);
     $$('[data-preset]', beautifySwatches).forEach((b) => b.classList.toggle('is-active', b.dataset.preset === state.beautify.preset));
     $$('[data-beautify-field]', beautifyPopover).forEach((group) => {
@@ -3371,6 +3460,22 @@ function setupEvents() {
     }
   });
 
+  $('#pro-gate-close')?.addEventListener('click', closeProExportGate);
+  $('#pro-export-gate')?.addEventListener('click', (event) => {
+    if (event.target === $('#pro-export-gate')) closeProExportGate();
+  });
+  $('#pro-gate-unlock')?.addEventListener('click', () => {
+    const reason = proGateReason;
+    closeProExportGate();
+    void window.suira?.license?.promptPro?.(reason);
+  });
+  $('#pro-gate-strip')?.addEventListener('click', () => {
+    const action = proGatePendingAction || 'copy';
+    closeProExportGate();
+    stripPreviewOnlyProFeatures();
+    void finish(action);
+  });
+
   $('#text-confirm').addEventListener('click', confirmText);
   $('#text-cancel').addEventListener('click', () => {
     textEditor.hidden = true;
@@ -3449,6 +3554,7 @@ function setupEvents() {
     }
     if (event.key === 'Escape') {
       event.preventDefault();
+      if (!$('#pro-export-gate')?.hidden) { closeProExportGate(); return; }
       if (state.colorPickActive) { state.colorPickActive = false; syncToolOptions(); }
       else if (!beautifyPopover.hidden) { beautifyPopover.hidden = true; beautifyToggle?.setAttribute('aria-expanded', 'false'); }
       else if (overlayLive.active) { clearOverlayLive(); updateBeautifyPreview(); }
@@ -3732,6 +3838,7 @@ function resetOverlay() {
 
   setHidden(snapPreview, true);
   setHidden(selectionEl, true);
+  closeProExportGate();
   setHidden(toolDock, true);
   setHidden(toolOptions, true);
   setHidden(beautifyPopover, true);

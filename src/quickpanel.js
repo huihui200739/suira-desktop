@@ -2765,6 +2765,11 @@ function installEvents() {
     if (result?.ok && result.output) { $('#ocr-text').value = result.output.text; toast('已合并换行'); }
     else toast(result?.error || '处理失败', 'error');
   });
+  let quickTableUnlockReason = '';
+  $('#quick-table-close')?.addEventListener('click', () => { const el = $('#quick-table-preview'); if (el) el.hidden = true; });
+  $('#quick-table-unlock')?.addEventListener('click', () => {
+    window.suiraShowProBlock?.({ proRequired: true, message: quickTableUnlockReason || '「提取表格」复制到 Excel / Markdown 属于随序 Pro 权益。' });
+  });
   listen($('#ocr-extract-table'), 'click', async (event) => {
     const copyFormat = event.shiftKey ? 'markdown' : 'excel';
     const itemId = $('#ocr-panel').dataset.itemId || '';
@@ -2772,6 +2777,19 @@ function installEvents() {
     toast('正在识别二维表格结构…');
     const res = await window.suira.ocr.extractTable(payload);
     if (!res?.ok) { toast(res?.error || '表格提取失败', 'error'); return; }
+    if (res.isTable && res.proPreviewOnly) {
+      const box = $('#quick-table-preview');
+      if (box) {
+        $('#quick-table-title').textContent = `已识别 ${res.rowCount}×${res.colCount} 表格（预览）`;
+        $('#quick-table-body').textContent = res.markdown || res.tsv || '';
+        quickTableUnlockReason = res.proMessage || '';
+        box.hidden = false;
+      }
+      toast(`已预览 ${res.rowCount}×${res.colCount} 表格 · 解锁 Pro 一键复制`);
+      return;
+    }
+    const previewBox = $('#quick-table-preview');
+    if (previewBox) previewBox.hidden = true;
     if (res.isTable) {
       $('#ocr-text').value = res.markdown || res.tsv;
       toast(copyFormat === 'markdown'

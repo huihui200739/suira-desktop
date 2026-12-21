@@ -864,6 +864,41 @@ async function proTrialBlock(featureId, sender, options) {
   return result.allowed ? null : { ok: false, proRequired: !!result.exhausted, error: result.message, ...result };
 }
 
+function revealProUnlockModal(reason, sender) {
+  if (overlayWindow && !overlayWindow.isDestroyed() && sender === overlayWindow.webContents) {
+    hideOverlayWindow();
+  }
+  let destination = [quickWindow, settingsWindow, mainWindow].find(win => win && !win.isDestroyed() && win.webContents === sender);
+  if (!destination || (destination === quickWindow && !quickWindow.isVisible())) {
+    if (quickWindow?.isVisible()) hideQuickPanel();
+    if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) showMain();
+    destination = mainWindow;
+  }
+  if (!destination || destination.isDestroyed()) return;
+  const reveal = () => {
+    if (!destination.isDestroyed()) broadcastLicenseUpdate('', { blockedReason: reason || '此功能属于随序 Pro 买断权益。' }, destination);
+  };
+  if (destination.webContents.isLoadingMainFrame()) destination.webContents.once('did-finish-load', reveal);
+  else reveal();
+}
+
+function checkCaptureProExportGate(action, proFeatures) {
+  if (hasProAccess() || !['copy', 'save', 'pin', 'shelf'].includes(action)) return null;
+  const f = proFeatures && typeof proFeatures === 'object' ? proFeatures : null;
+  if (!f) return null;
+  const used = [];
+  if (f.beautify) used.push('截图美化');
+  if (f.watermark) used.push('自定义水印');
+  if (f.autoRedact) used.push('一键智能脱敏');
+  if (!used.length) return null;
+  return {
+    ok: false,
+    proRequired: true,
+    features: used,
+    error: `「${used.join('、')}」导出属于随序 Pro 权益，¥9.90 一次买断即可不限次导出。`
+  };
+}
+
 function revealPendingLicense() {
   if (!pendingLicenseKey || !licenseIpcReady) return;
   if (quickWindow?.isVisible()) hideQuickPanel();
@@ -4412,6 +4447,10 @@ function registerIpc() {
     await shell.openExternal(url);
     return { ok: true, url };
   });
+  windowIpc.handle('license:prompt-pro', (event, reason) => {
+    revealProUnlockModal(String(reason || '').trim().slice(0, 240), event.sender);
+    return { ok: true };
+  });
   licenseIpcReady = true;
   voice.registerIpc();
   pins.registerIpc();
@@ -5109,14 +5148,17 @@ function registerIpc() {
     return { ...payload, capturePro, markPrefs: capturePro ? store.getSettings().captureMark : null };
   }
   windowIpc.handle('capture:watermark', async (_event, mark) => {
-    if (!hasProAccess()) return {ok:false,error:'水印需要 Pro'};
+    if (!hasProAccess()) return { ok: false, proRequired: true, error: '保存自动水印偏好需要 Pro，本张仍可预览效果' };
     await store.updateSettings({captureMark:mark});
     return {ok:true};
   });
   windowIpc.handle('image-editor:data',event=>captureOptions(editorWindows.get(event.sender.id)?.payload));
   windowIpc.handle('image-editor:finish',(event,payload)=>{
     const editor=editorWindows.get(event.sender.id);
-    return editor?finishImageEdit(editor,payload):{ok:false,error:'图片编辑窗口不可用'};
+    if (!editor) return {ok:false,error:'图片编辑窗口不可用'};
+    const blocked = checkCaptureProExportGate(String(payload?.action || 'copy'), payload?.proFeatures);
+    if (blocked) return blocked;
+    return finishImageEdit(editor,payload);
   });
   windowIpc.handle('image-editor:window',(event,command)=>{
     const win=editorWindows.get(event.sender.id)?.win;
@@ -5167,6 +5209,8 @@ function registerIpc() {
   windowIpc.handle('capture:finish', async (_event, payload) => {
     const session = capturePayload;
     if (!session || finishingCapture === session) return { ok: false, canceled: true };
+    const blocked = checkCaptureProExportGate(String(payload?.action || 'copy'), payload?.proFeatures);
+    if (blocked) return blocked;
     finishingCapture = session;
     try {
       const result = await completeCapture(payload?.dataUrl, payload?.action || 'copy', session, payload?.draft);
@@ -6185,7 +6229,6 @@ function registerIpc() {
   });
 
   windowIpc.handle('ocr:redact-boxes', async (_event, payload) => {
-    if (!hasProAccess()) return {ok:false,error:'一键智能脱敏需要 Pro'};
     if (!ocr) return { ok: false, error: '本地文字识别尚未就绪' };
     const dataUrl = typeof payload?.dataUrl === 'string' ? payload.dataUrl : '';
     if (!dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 20 * 1024 * 1024) {
@@ -6242,7 +6285,12 @@ function registerIpc() {
       const extracted = require('./lib/table-extract').extractVisualStructure(boxes);
       const copyFormat = String(payload?.copyFormat || '');
       let copiedFormat = '';
-      if (copyFormat === 'excel' && extracted.tsv) {
+      let proPreviewOnly = false;
+      let proMessage = '';
+      if (extracted.isTable && ['excel', 'markdown'].includes(copyFormat) && !hasProAccess()) {
+        proPreviewOnly = true;
+        proMessage = '「提取表格」复制到 Excel / Markdown 属于随序 Pro 权益，¥9.90 一次买断即可不限次导出。';
+      } else if (copyFormat === 'excel' && extracted.tsv) {
         await clipboardHistory.pause(async () => {
           clipboard.write({ text: extracted.tsv, html: extracted.html });
         });
@@ -6254,7 +6302,7 @@ function registerIpc() {
         await writeClipboardText(extracted.code);
         copiedFormat = 'code';
       }
-      return { ok: true, ...extracted, copied: Boolean(copiedFormat), copiedFormat, rawText };
+      return { ok: true, ...extracted, copied: Boolean(copiedFormat), copiedFormat, proPreviewOnly, proMessage, rawText };
     } catch (error) {
       return { ok: false, error: error.message || '结构化表格提取失败' };
     }

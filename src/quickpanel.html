@@ -108,6 +108,11 @@
         <button type="button" id="ocr-close" aria-label="关闭">×</button>
       </div>
       <textarea id="ocr-text" spellcheck="false" placeholder="识别文字会显示在这里"></textarea>
+      <div class="quick-table-preview" id="quick-table-preview" hidden>
+        <div class="quick-table-preview-head"><b id="quick-table-title">已识别表格（预览）</b><button type="button" id="quick-table-close" aria-label="收起">×</button></div>
+        <pre id="quick-table-body"></pre>
+        <div class="quick-table-preview-foot"><span>复制到 Excel / Markdown 属于 Pro 权益</span><button type="button" class="primary" id="quick-table-unlock">¥9.90 解锁 Pro</button></div>
+      </div>
       <div class="ocr-actions">
         <button type="button" class="quiet" id="ocr-original">查看原图</button>
         <button type="button" class="quiet" id="ocr-merge">合并换行</button>
