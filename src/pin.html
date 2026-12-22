@@ -43,24 +43,30 @@
   </div>
   <button id="restore" hidden>展开钉图 <span data-icon="arrow_expand" aria-hidden="true"></span></button>
   <div class="pin-menu" id="pin-menu" role="menu" aria-label="钉图操作" hidden>
-    <button role="menuitem" data-command="copy">复制图片 <kbd>Ctrl C</kbd></button>
-    <button role="menuitem" data-command="save">图片另存为 <kbd>Ctrl S</kbd></button>
-    <button role="menuitem" id="menu-ocr" data-command="ocr">框选提字 <kbd>O</kbd></button>
-    <button role="menuitem" id="menu-live" data-command="live">实况文本 <kbd>L</kbd></button>
-    <button role="menuitem" id="menu-translate" data-command="in-place-translate">原地覆盖翻译 <kbd>Y</kbd></button>
-    <button role="menuitem" id="menu-diff" data-command="diff">叠图找茬对比 <kbd>D</kbd></button>
-    <button role="menuitemcheckbox" id="passthrough-item" aria-checked="false" data-command="passthrough">鼠标穿透 <kbd>T</kbd></button>
+    <div class="pin-menu-section">常用操作</div>
+    <button role="menuitem" data-command="copy"><span class="pin-menu-icon" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span><span class="pin-menu-label">复制图片</span><kbd>Ctrl C</kbd></button>
+    <button role="menuitem" data-command="save"><span class="pin-menu-icon" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span><span class="pin-menu-label">图片另存为</span><kbd>Ctrl S</kbd></button>
+    <hr>
+    <div class="pin-menu-section" id="pin-menu-visual-head">画面工具</div>
+    <button role="menuitem" id="menu-ocr" data-command="ocr"><span class="pin-menu-icon" data-tone="jade" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8m-4 0v6"/></svg></span><span class="pin-menu-label">框选提字</span><kbd>O</kbd></button>
+    <button role="menuitem" id="menu-live" data-command="live"><span class="pin-menu-icon" data-tone="jade" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h8m9-3-4 4m0-4 4 4"/></svg></span><span class="pin-menu-label">实况文本</span><kbd>L</kbd></button>
+    <button role="menuitem" id="menu-translate" data-command="in-place-translate"><span class="pin-menu-icon" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h11M8 3v2m-3 3c1 4 4 7 8 9M12 5c-1 6-4 10-9 13m11 2 4-11 4 11m-6-4h4"/></svg></span><span class="pin-menu-label">原地覆盖翻译</span><kbd>Y</kbd></button>
+    <button role="menuitem" id="menu-diff" data-command="diff"><span class="pin-menu-icon" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M7 9h2m-2 4h2m6-4h2m-2 4h2"/></svg></span><span class="pin-menu-label">叠图找茬对比</span><kbd>D</kbd></button>
+    <button role="menuitemcheckbox" id="passthrough-item" aria-checked="false" data-command="passthrough"><span class="pin-menu-icon" data-tone="amber" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 4 6.5 16 2.5-5.5L19.5 12 5 4Z"/><path d="M15 15 20 20"/></svg></span><span class="pin-menu-label">鼠标穿透</span><kbd>T</kbd></button>
     <div class="pin-compact-adjust" role="group" aria-label="缩放和透明度">
       <hr>
-      <button role="menuitem" data-adjust="zoom-out">缩小 <span data-value="zoom"></span></button>
-      <button role="menuitem" data-adjust="zoom-in">放大</button>
-      <button role="menuitem" data-adjust="opacity-down">更透明 <span data-value="opacity"></span></button>
-      <button role="menuitem" data-adjust="opacity-up">更不透明</button>
+      <button role="menuitem" data-adjust="zoom-out"><span class="pin-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></span><span class="pin-menu-label">缩小</span><span class="pin-menu-val" data-value="zoom"></span></button>
+      <button role="menuitem" data-adjust="zoom-in"><span class="pin-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="pin-menu-label">放大</span></button>
+      <button role="menuitem" data-adjust="opacity-down"><span class="pin-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/></svg></span><span class="pin-menu-label">更透明</span><span class="pin-menu-val" data-value="opacity"></span></button>
+      <button role="menuitem" data-adjust="opacity-up"><span class="pin-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></span><span class="pin-menu-label">更不透明</span></button>
     </div>
-    <hr><button role="menuitem" data-command="reset">恢复大小与透明度 <kbd>0</kbd></button>
-    <button role="menuitemcheckbox" id="top-item" aria-checked="true" data-command="top">置于顶层 <span>✓</span></button>
-    <button role="menuitem" data-command="collapse">临时收起 <kbd>双击</kbd></button><hr>
-    <button role="menuitem" data-command="close">关闭钉图 <kbd>Esc</kbd></button>
+    <hr>
+    <div class="pin-menu-section">窗口控制</div>
+    <button role="menuitem" data-command="reset"><span class="pin-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg></span><span class="pin-menu-label">恢复大小与透明度</span><kbd>0</kbd></button>
+    <button role="menuitemcheckbox" id="top-item" aria-checked="true" data-command="top"><span class="pin-menu-icon" data-tone="amber" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3 8 0-1 7 3 4H6l3-4zM12 14v7"/></svg></span><span class="pin-menu-label">置于顶层</span><span class="pin-menu-check">✓</span></button>
+    <button role="menuitem" data-command="collapse"><span class="pin-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></span><span class="pin-menu-label">临时收起</span><kbd>双击</kbd></button>
+    <hr>
+    <button role="menuitem" class="is-danger" data-command="close"><span class="pin-menu-icon" data-tone="red" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span><span class="pin-menu-label">关闭钉图</span><kbd>Esc</kbd></button>
   </div>
   <span class="pin-notice" id="pin-notice" role="status" hidden></span>
 </main><script src="components/live-text-layer.js"></script><script src="components/pin-ruler-diff.js"></script><script src="icons.js"></script><script src="ui-motion.js"></script><script src="pin.js"></script><script src="glass-select.js"></script><script src="action-strip.js"></script><script src="relay-surfaces.js"></script></body></html>

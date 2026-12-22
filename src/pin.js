@@ -2,7 +2,7 @@
 (() => {
   const api = window.pinApi, $ = id => document.getElementById(id), menu = $('pin-menu');
   let textMode = false;
-  let baseW = 300, baseH = 200, scale = 1, opacity = 1, collapsed = false, passthrough = false, hoverUnlock = false;
+  let baseW = 300, baseH = 200, scale = 1, opacity = 1, collapsed = false, passthrough = false, hoverUnlock = false, passthroughGhost = false;
   let ocrMode = false, ocrDrag = null, ocrSeq = 0;
   let liveBoxes = [], liveTextActive = false, inPlaceTranslated = false, liveBusy = false;
   let rulerPixels = null, rulerDims = null, altHeld = false, rulerDrag = null;
@@ -75,9 +75,16 @@
     api.setOpacity(opacity);
     if (announce) notify(`透明度 ${Math.round(opacity * 100)}%`);
   }
+  function setPassthroughGhost(active) {
+    const next = Boolean(passthrough && active);
+    if (next === passthroughGhost) return;
+    passthroughGhost = next;
+    document.body.classList.toggle('is-passthrough-ghost', next);
+  }
   function applyPassthroughState(enabled) {
     passthrough = Boolean(enabled);
     hoverUnlock = false;
+    setPassthroughGhost(false);
     document.body.classList.toggle('is-passthrough', passthrough);
     $('passthrough-unlock').hidden = !passthrough;
     $('passthrough-btn').classList.toggle('is-active', passthrough);
@@ -93,7 +100,7 @@
       hideRuler();
       $('pin-ocr-result').hidden = true;
       hideMenu();
-      notify('已开启鼠标穿透 · 移到右上角胶囊或按钉图显隐热键解除');
+      notify('已开启鼠标穿透 · 鼠标移入即自动透明，点右上角退出');
     }
   }
   async function togglePassthrough(force) {
@@ -221,6 +228,13 @@
   window.PinUI = { revealMenu: () => openMenu(undefined, false) };
   updateControls();
   api.onPassthrough?.(applyPassthroughState);
+  api.onPassthroughHover?.((hovered) => {
+    setPassthroughGhost(hovered);
+    if (!hovered && hoverUnlock) {
+      hoverUnlock = false;
+      api.setPassthrough(true, { hoverUnlock: false }).catch(() => {});
+    }
+  });
   api.onDragMoved?.(() => {
     if (!drag) return;
     drag.moved = true;
@@ -750,9 +764,10 @@
     openMenu({ x: event.clientX, y: event.clientY });
   });
 
-  // 鼠标穿透安全出口：利用 forward:true 监听鼠标是否停留在右上角退出胶囊上
+  // 鼠标穿透安全出口：利用 forward:true 监听鼠标进入自动变透明，停留在右上角退出胶囊上可点击解除
   document.addEventListener('pointermove', event => {
     if (passthrough) {
+      setPassthroughGhost(true);
       const btn = $('passthrough-unlock');
       const r = btn.getBoundingClientRect();
       const inside = event.clientX >= r.left - 4 && event.clientX <= r.right + 4 && event.clientY >= r.top - 4 && event.clientY <= r.bottom + 4;
@@ -890,7 +905,9 @@
   document.addEventListener('pointercancel', event => { if (!drag?.native) endDrag(false, event); });
   document.addEventListener('lostpointercapture', event => { if (!drag?.native && drag?.captured) endDrag(false, event); });
   const restorePassthroughOnLeave = () => {
-    if (passthrough && hoverUnlock) {
+    if (!passthrough) return;
+    setPassthroughGhost(false);
+    if (hoverUnlock) {
       hoverUnlock = false;
       api.setPassthrough(true, { hoverUnlock: false }).catch(() => {});
     }
@@ -972,8 +989,12 @@
       $('copy').dataset.hint = '复制文字';
       $('pin-text').textContent = result.data.text;
       document.title = '随序 · 文字钉图';
-      menu.querySelector('[data-command=copy]').firstChild.textContent = '复制文字 ';
-      menu.querySelector('[data-command=save]').firstChild.textContent = '文字另存为 ';
+      const copyLabel = menu.querySelector('[data-command=copy] .pin-menu-label');
+      const saveLabel = menu.querySelector('[data-command=save] .pin-menu-label');
+      const visualHead = $('pin-menu-visual-head');
+      if (copyLabel) copyLabel.textContent = '复制文字';
+      if (saveLabel) saveLabel.textContent = '文字另存为';
+      if (visualHead) visualHead.textContent = '交互模式';
     } else $('pin-image').src = result.data.url;
     baseW = result.data.width;
     baseH = result.data.height;

@@ -39,6 +39,11 @@ contextBridge.exposeInMainWorld('pinApi', {
     ipcRenderer.on('pin:passthrough-changed', handler);
     return () => ipcRenderer.removeListener('pin:passthrough-changed', handler);
   },
+  onPassthroughHover: (callback) => {
+    const handler = (_event, hovered) => callback(Boolean(hovered));
+    ipcRenderer.on('pin:passthrough-hover', handler);
+    return () => ipcRenderer.removeListener('pin:passthrough-hover', handler);
+  },
   ocrRegion: (dataUrl, options) => ipcRenderer.invoke('pin:ocr', { dataUrl, noCopy: Boolean(options?.noCopy) }),
   translate: (text, target) => ipcRenderer.invoke('pin:translate', { text, target }),
   bounds: () => ipcRenderer.sendSync('pin:bounds'),

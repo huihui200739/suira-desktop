@@ -102,10 +102,66 @@
 .action-strip :focus-visible { outline:2px solid var(--focus-ring);outline-offset:1px; }
 .action-strip-menu-search input:focus-visible { outline:none; }
 
-/* Embedded pin menu & utility surfaces */
-.pin-menu .action-strip { display:block;padding:6px;border-top:0;background:transparent; }
-.pin-menu .action-strip-direct { display:grid;gap:3px;margin-top:4px; }
-.pin-menu .action-strip-direct button { width:100%;justify-content:space-between; }
+/* Embedded pin menu: unified icon-badge rows matching all native pin commands */
+.pin-menu .action-strip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0 6px;
+  margin-bottom: 4px;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.pin-menu .action-strip-label {
+  grid-column: 1; grid-row: 1;
+  padding: 3px 8px 3px;
+  margin: 0;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  color: var(--ink-muted);
+}
+.pin-menu .action-strip-label::after { display: none; }
+.pin-menu .action-strip > .action-strip-more {
+  grid-column: 2; grid-row: 1;
+  margin-inline-end: 4px;
+}
+.pin-menu .action-strip > .action-strip-more > summary {
+  width: 24px; height: 22px; border: 0; border-radius: 6px;
+  background: transparent; box-shadow: none; color: var(--ink-muted);
+}
+.pin-menu .action-strip > .action-strip-more > summary:hover,
+.pin-menu .action-strip > .action-strip-more[open] > summary {
+  background: var(--control-selected); color: var(--ink); box-shadow: none;
+}
+.pin-menu .action-strip-direct {
+  grid-column: 1 / -1; grid-row: 2;
+  display: flex; flex-direction: column; gap: 1px; margin-top: 2px;
+}
+.pin-menu .action-strip-direct button {
+  width: 100%; height: auto; min-height: 32px;
+  padding: 5px 8px; gap: 9px; justify-content: flex-start; text-align: left;
+  border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+  color: var(--ink); font: 500 12.5px/1.35 var(--font-ui);
+}
+.pin-menu .action-strip-direct button:hover,
+.pin-menu .action-strip-direct button:focus-visible {
+  background: var(--control-selected); border-color: transparent; box-shadow: none; color: var(--ink);
+}
+.pin-menu .action-strip-direct button .action-strip-icon {
+  width: 22px; height: 22px; border-radius: 6px;
+  background: var(--blue-3); color: var(--blue-11);
+}
+.pin-menu .action-strip-direct button[data-action-id="ocr.local"] .action-strip-icon { background: var(--jade-3); color: var(--jade-11); }
+.pin-menu .action-strip-direct button[data-action-id="text.translate"] .action-strip-icon { background: var(--violet-3); color: var(--violet-11); }
+.pin-menu .action-strip-direct button[data-action-id="item.to-shelf"] .action-strip-icon { background: var(--amber-3); color: var(--amber-11); }
+.pin-menu .action-strip-direct button .action-strip-icon svg { width: 13.5px; height: 13.5px; }
+.pin-menu .action-strip-direct button kbd {
+  min-width: 18px; height: 19px; padding: 0 5px; border-radius: 5px;
+  background: color-mix(in srgb, var(--slate-12) 6%, transparent); color: var(--ink-muted);
+}
+.pin-menu .action-strip-status { grid-column: 1 / -1; padding: 0 8px; }
+.pin-menu .action-strip-status:empty { display: none; }
 .pin-menu .action-strip-menu { inset:auto 0 0 auto;position:relative;width:auto;max-height:40vh;box-shadow:none; }
 .note-date-hint { border:0;background:transparent;color:var(--accent-deep);font:inherit;cursor:pointer; }
 .pin-text { margin:0;padding:var(--space-5);height:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.65 var(--font-ui);color:var(--ink);background:var(--paper);user-select:text; }
