@@ -64,10 +64,10 @@ async function verify() {
             ready:true,days,today:'2026-12-22',summary:{today,yesterday:empty,range:{...today,legacyUv:6,legacyPv:10},total:today},
             series:Array.from({length:days},(_,i)=>({day:new Date(Date.UTC(2026,11,23-days+i)).toISOString().slice(0,10),
               ...(i===days-1?today:empty)})),
-            downloads:{web:group('Suira-0.2.102-x64.exe',today.dl,today.dlUv),test:group('Suira-0.2.100-x64.exe',9,1),
+            downloads:{web:group('Suira-0.2.103-x64.exe',today.dl,today.dlUv),test:group('Suira-0.2.100-x64.exe',9,1),
               unmatched:group('',0,0),legacy:group('Suira-0.2.99-x64.exe',30,13)},
             events:['web:download','test:download','unmatched:download','download'].map(kind=>
-              ({kind,created_at:'2026-12-21 19:22:00',label:'Suira-0.2.102-x64.exe'}))
+              ({kind,created_at:'2026-12-21 19:22:00',label:'Suira-0.2.103-x64.exe'}))
           });
         }
         if (url === '/api/inbox/history') return Response.json({items:[]});
@@ -186,9 +186,9 @@ async function verify() {
     await evaluate('findId("shot-dialog-close").click();true');
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
-    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.102" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--outline").href'));
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.103" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--outline").href'));
     await wait(350);
-    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.102"'));
+    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.103"'));
     await shot('releases');
     for (const width of [1101,1001,801,320,390,1440]) {
       await resize(width,820);
@@ -225,7 +225,7 @@ async function verify() {
     const features = await evaluate("Array.from(findId('allowances').querySelectorAll('tbody tr'),r=>Array.from(r.cells,c=>c.innerText))");
     assert.deepEqual(features.slice(0,7), [
       ['步骤捕手','基础教程','高级模板、PDF 导出'],
-      ['截图标注','局部橡皮擦、高光\n框选或涂抹打码\n美化/水印/脱敏预览','截图美化成图导出\n自定义与自动水印\n一键智能脱敏导出'],
+      ['截图标注','6 种形状、箭头旋转、高光\n局部橡皮擦、手动打码\n美化/水印/脱敏预览','截图美化成图导出\n水印工坊（5 种风格与自动水印）\n一键精准脱敏（可选姓名/电话）'],
       ['剪贴板','最近 100 条','更多历史、智能分类'],
       ['OCR 识字','单张识别\n表格结构预览','批量识别与导出\n表格复制 Excel/MD'],
       ['录屏','1080p 30 帧\nGIF 25 帧','1080p 60 帧\nGIF 50 帧\n本地 SRT 字幕'],
