@@ -54,7 +54,11 @@ const MOCK = `
           displays: [{ id:1, bounds:{x:0,y:0,width:800,height:600}, scaleFactor:1 }]
         };
       },
-      finish: async function(p){ window.__finish = p; return { ok:true, item:{id:'img1'}, output:{ id:'txt1', text:'识别出的文字' } }; },
+      finish: async function(p){
+        window.__finish = p;
+        if (window.__freePreview && p.proFeatures?.watermark) return {ok:false,proRequired:true,features:['水印']};
+        return { ok:true, item:{id:'img1'}, output:{ id:'txt1', text:'识别出的文字' } };
+      },
       cancel: async function(){ window.__canceled = true; return { ok:true }; },
       // 预热覆盖层契约：主进程每次唤起截图前发 capture:shown
       onShown: function(cb){
@@ -1128,7 +1132,17 @@ const check = (name, cond, detail) => {
       const directHighlight=state.annotations.at(-1)?.type==='spotlight';
       state.payload.capturePro=false;
       click('#tool-more');click('[data-action="watermark"]');
-      const freeGate=watermarkPanel.hidden;
+      window.__freePreview=true;
+      const previewOpen=!watermarkPanel.hidden;
+      field.value='免费预览';field.dispatchEvent(new Event('input',{bubbles:true}));
+      await finish('copy');
+      const gate=document.querySelector('#pro-export-gate');
+      const gated=!gate.hidden && window.__finish?.proFeatures?.watermark &&
+        document.querySelector('#pro-gate-title').textContent.includes('水印');
+      click('#pro-gate-strip');
+      const freeGate=previewOpen && gated && gate.hidden && !state.watermark.enabled &&
+        window.__finish?.action==='copy' && window.__finish?.proFeatures?.watermark===false;
+      window.__freePreview=false;
       click('[data-tool="rect"]'); drag(440,242,665,466);
       const box = state.annotations.at(-1);
       const originalBox = JSON.stringify(box);

@@ -603,20 +603,20 @@ async function run() {
         assert.equal(init.headers.has('X-Suira-Test'),false);
         const rng = init?.headers?.get('Range');
         if (rng === 'bytes=0-65535') {
-          return new Response('installer-stream',{status:206,headers:{'Content-Range':'bytes 0-65535/216072833','Content-Length':'65536'}});
+          return new Response('installer-stream',{status:206,headers:{'Content-Range':'bytes 0-65535/216087856','Content-Length':'65536'}});
         }
         if (rng === 'bytes=0-15') {
-          return new Response('MZ0123456789abcd', { status: 206, headers: { 'Content-Range': 'bytes 0-15/216072833', 'Content-Length': '16' } });
+          return new Response('MZ0123456789abcd', { status: 206, headers: { 'Content-Range': 'bytes 0-15/216087856', 'Content-Length': '16' } });
         }
-        return new Response('installer-stream', { status: 200, headers: { 'Content-Length': '216072833' } });
+        return new Response('installer-stream', { status: 200, headers: { 'Content-Length': '216087856' } });
       };
       // Tiny probe range must not be counted as a real download
-      const probeDl = await worker.fetch(new Request(origin+'/download/Suira-0.2.101-x64.exe', {
+      const probeDl = await worker.fetch(new Request(origin+'/download/Suira-0.2.102-x64.exe', {
         headers: { Range: 'bytes=0-15', 'cf-connecting-ip': '198.51.100.20', 'user-agent': 'Mozilla/5.0 Windows' }
       }), feedbackEnv);
       assert.equal(probeDl.status, 206);
       const start = async (headers = {}, method = 'GET', status = 200) => {
-        const response = await worker.fetch(new Request(origin+'/download/Suira-0.2.101-x64.exe', {
+        const response = await worker.fetch(new Request(origin+'/download/Suira-0.2.102-x64.exe', {
           method, headers:{'cf-connecting-ip': visitorIp, 'user-agent':browserUa, ...headers}
         }),feedbackEnv);
         assert.equal(response.status,status);
@@ -644,7 +644,7 @@ async function run() {
     assert.equal(stats.devices.desktop,1);
     assert.equal(stats.devices.mobile,1);
     assert.ok(stats.sources.some(s => s.name === '微信内打开' && s.count === 1));
-    assert.deepEqual(stats.downloads.web.installers,[{name:'Suira-0.2.101-x64.exe',dl:2,dlUv:1}]);
+    assert.deepEqual(stats.downloads.web.installers,[{name:'Suira-0.2.102-x64.exe',dl:2,dlUv:1}]);
     assert.equal(stats.events[0].kind,'web:download');
     assert.equal(stats.events.length,5);
     assert.equal(stats.downloads.test.dl,2);
@@ -763,7 +763,7 @@ async function run() {
       LICENSE_SEATS: seats
     };
 
-    const packagePath = '/download/Suira-0.2.101-x64.exe';
+    const packagePath = '/download/Suira-0.2.102-x64.exe';
     const download = (path, init) => worker.fetch(new Request('https://suira.me'+path, init), workerEnv);
     const oldFetch = global.fetch;
     try {
@@ -776,7 +776,7 @@ async function run() {
         assert.equal(init.headers.get('Range'), 'bytes=1-3');
         if (fetches === 1) return Response.redirect('https://release-assets.githubusercontent.com/example');
         return new Response('abc',{status:206, headers:{
-          'Content-Range':'bytes 1-3/216072833','Content-Length':'3','Set-Cookie':'private=test'
+          'Content-Range':'bytes 1-3/216087856','Content-Length':'3','Set-Cookie':'private=test'
         }});
       };
       assert.equal((await download('/download/other.exe')).status,404);
