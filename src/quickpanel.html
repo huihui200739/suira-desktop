@@ -50,7 +50,8 @@
       <button type="button" role="menuitem" data-menu-section="display" aria-expanded="false">显示模式<span>›</span></button>
       <div data-menu-group="display" hidden><button type="button" role="menuitemradio" data-display="window">窗口</button><button type="button" role="menuitemradio" data-display="fullscreen">全屏</button></div>
       <button type="button" role="menuitem" data-menu-action="shortcuts">键位与快捷键<span>›</span></button>
-      <button type="button" role="menuitem" data-menu-action="keymap-poster">生成键位名片<span>自定义</span></button>
+      <button type="button" role="menuitem" data-menu-action="keymap-presets">一键装填职业模板<span>5 套预设</span></button>
+      <button type="button" role="menuitem" data-menu-action="keymap-poster">生成键位名片<span>工坊</span></button>
       <button type="button" role="menuitem" data-menu-action="keymap-export">导出键位包<span>选择内容</span></button>
       <button type="button" role="menuitem" data-menu-action="keymap-import">导入键位包<span>预览</span></button>
       <button type="button" role="menuitem" data-menu-section="layout" aria-expanded="false">布局<span>›</span></button>
@@ -160,10 +161,20 @@
       <button id="hotkey-status-chip" class="hotkey-status-chip" type="button" hidden></button>
       <button id="next-event-chip" class="next-event-chip" type="button" hidden></button>
       <div id="key-drag-status" class="key-drag-status" hidden role="status"></div>
-      <button type="button" id="quick-layout" aria-pressed="false" aria-label="只看已绑定键位" title="只看已绑定键位" aria-controls="key-grid">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6.5 9h1m3 0h1m3 0h1m2 0h.5M8 14h8"/></svg>
-        <span>隐藏空键</span>
-      </button>
+      <div class="foot-actions">
+        <button type="button" id="quick-presets" class="foot-action-btn" aria-haspopup="dialog" aria-label="一键装填职业模板" title="一键装填职业键位模板">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5v7M13.5 17h7"/></svg>
+          <span>模板</span>
+        </button>
+        <button type="button" id="quick-poster" class="foot-action-btn is-poster" aria-haspopup="dialog" aria-label="生成键位名片" title="生成我的 38 键桌搭名片">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9.2" cy="10.2" r="1.6"/><path d="m21 15.5-4.6-4.6a1.4 1.4 0 0 0-2 0L7.5 19"/></svg>
+          <span>晒键位</span>
+        </button>
+        <button type="button" id="quick-layout" class="foot-action-btn" aria-pressed="false" aria-label="只看已绑定键位" title="只看已绑定键位" aria-controls="key-grid">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6.5 9h1m3 0h1m3 0h1m2 0h.5M8 14h8"/></svg>
+          <span>隐藏空键</span>
+        </button>
+      </div>
       <div class="quick-status">
         <button id="quick-update" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden></button>
         <button id="quick-license-btn" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden>免费版 · 升级 Pro</button>
@@ -241,21 +252,71 @@
       <div class="poster-card" data-glass>
         <header class="poster-head">
           <div>
-            <b id="poster-title">键位名片</b>
-            <small id="poster-subtitle">预览当前键位，分享前可隐藏自定义名称</small>
+            <b id="poster-title">键位名片工坊</b>
+            <small id="poster-subtitle">挑一套喜欢的质感，把你的 38 键桌面变成精致桌搭海报</small>
           </div>
           <button id="poster-close" class="binding-icon-button" type="button" aria-label="关闭键位名片"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </header>
-        <div class="poster-controls">
-          <input id="poster-name" type="text" maxlength="18" placeholder="我的随序键位" aria-label="名片标题">
-          <select id="poster-palette" aria-label="名片配色"><option value="">跟随主题</option><option value="blue">晴蓝</option><option value="jade">松绿</option><option value="amber">琥珀</option></select>
-          <select id="poster-size" aria-label="导出分辨率"><option value="2">高清 2×</option><option value="1">标准 1×</option></select>
-          <label><input type="checkbox" id="poster-private"> 隐藏自定义名称</label>
-        </div>
         <div class="poster-stage"><canvas id="poster-canvas" width="1280" height="720"></canvas></div>
+        <div class="poster-controls">
+          <div class="poster-row poster-row-style">
+            <div class="poster-skins" id="poster-skins" role="group" aria-label="名片质感皮肤">
+              <button type="button" class="poster-skin-btn" data-poster-skin="frost" aria-pressed="true"><span class="poster-swatch is-frost" aria-hidden="true"></span><span>晴空磨砂</span></button>
+              <button type="button" class="poster-skin-btn" data-poster-skin="obsidian" aria-pressed="false"><span class="poster-swatch is-obsidian" aria-hidden="true"></span><span>深空暗夜</span></button>
+              <button type="button" class="poster-skin-btn" data-poster-skin="warm" aria-pressed="false"><span class="poster-swatch is-warm" aria-hidden="true"></span><span>暖纸杂志</span></button>
+              <button type="button" class="poster-skin-btn" data-poster-skin="aurora" aria-pressed="false"><span class="poster-swatch is-aurora" aria-hidden="true"></span><span>霓虹桌搭</span></button>
+              <button type="button" class="poster-skin-btn" data-poster-skin="minimal" aria-pressed="false"><span class="poster-swatch is-minimal" aria-hidden="true"></span><span>极简纯白</span></button>
+            </div>
+            <div class="poster-format-group">
+              <div class="poster-aspect-group" id="poster-aspects" role="group" aria-label="画幅比例">
+                <button type="button" class="poster-aspect-btn" data-poster-aspect="16:9" aria-pressed="true">16:9 横版</button>
+                <button type="button" class="poster-aspect-btn" data-poster-aspect="4:3" aria-pressed="false">4:3 卡片</button>
+              </div>
+              <select id="poster-size" aria-label="导出分辨率"><option value="2">高清 2×</option><option value="1">标准 1×</option></select>
+            </div>
+          </div>
+          <div class="poster-row poster-row-meta">
+            <input id="poster-name" type="text" maxlength="22" placeholder="我的 38 键随序桌搭" aria-label="名片标题">
+            <input id="poster-slogan" type="text" maxlength="34" placeholder="个性签名（如 Alt+按键，少点 80% 鼠标）" aria-label="名片签名">
+            <select id="poster-persona" aria-label="效率流派标签">
+              <option value="auto">流派 · 自动识别</option>
+              <option value="geek">极客效率流</option>
+              <option value="creator">内容创作流</option>
+              <option value="pro">全能工作台</option>
+              <option value="minimal">轻简专注流</option>
+            </select>
+          </div>
+          <div class="poster-row poster-row-toggles">
+            <label class="poster-toggle"><input type="checkbox" id="poster-private"><span>隐藏自定义名称</span></label>
+            <label class="poster-toggle"><input type="checkbox" id="poster-hide-empty"><span>虚化空键</span></label>
+            <label class="poster-toggle"><input type="checkbox" id="poster-qr" checked><span>附带 suira.me 二维码</span></label>
+          </div>
+        </div>
         <footer class="poster-foot">
-          <button id="poster-save" class="quiet" type="button">保存 PNG</button>
-          <button id="poster-copy" class="primary" type="button">复制图片</button>
+          <button id="poster-export-pack" class="quiet" type="button">导出同款键位包</button>
+          <div class="poster-foot-right">
+            <button id="poster-save" class="quiet" type="button">保存 PNG</button>
+            <button id="poster-copy" class="primary" type="button">复制名片图片</button>
+          </div>
+        </footer>
+      </div>
+    </div>
+    <div id="preset-dialog" class="preset-dialog" role="dialog" aria-modal="true" aria-labelledby="preset-title" hidden>
+      <div class="preset-card" data-glass>
+        <header class="poster-head">
+          <div>
+            <b id="preset-title">一键装填职业模板</b>
+            <small id="preset-subtitle">安全补充空位与离线组合动作，不会覆盖你已自定义的键位</small>
+          </div>
+          <button id="preset-close" class="binding-icon-button" type="button" aria-label="关闭职业模板"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </header>
+        <div id="preset-list" class="preset-grid" role="radiogroup" aria-label="选择职业键位模板"></div>
+        <footer class="poster-foot">
+          <span class="preset-note">装填后随时可右键微调单个键位</span>
+          <div class="poster-foot-right">
+            <button id="preset-cancel" class="quiet" type="button">取消</button>
+            <button id="preset-apply" class="primary" type="button">立即装填</button>
+          </div>
         </footer>
       </div>
     </div>

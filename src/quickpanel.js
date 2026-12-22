@@ -632,6 +632,33 @@ function renderBindingActions() {
   });
 }
 
+function flashKeyBounce(keys) {
+  if (reducedMotion.matches) return;
+  const list = (Array.isArray(keys) ? keys : [keys]).map(k => String(k || '').toUpperCase()).filter(Boolean);
+  list.forEach((keyChar, index) => {
+    const el = $$('.key', $('#key-grid')).find(btn => btn.dataset.key === keyChar);
+    if (!el) return;
+    setTimeout(() => {
+      el.classList.remove('is-just-bound');
+      void el.offsetWidth;
+      el.classList.add('is-just-bound');
+      clearTimeout(el._bounceTimer);
+      el._bounceTimer = setTimeout(() => el.classList.remove('is-just-bound'), 420);
+    }, index * 40);
+  });
+}
+
+function maybeNudgePoster() {
+  try {
+    if (localStorage.getItem('suira_poster_nudge_seen')) return;
+    const bound = state.keys.filter(k => k.state === 'bound' || k.state === 'custom').length;
+    if (bound >= 12) {
+      localStorage.setItem('suira_poster_nudge_seen', '1');
+      setTimeout(() => toast(`已装填 ${bound} 个键位，点右下角「晒键位」可生成桌搭名片`), 1800);
+    }
+  } catch { /* ignore storage errors */ }
+}
+
 async function setKeyBinding(binding, key = bindingState.key) {
   if (!key || bindingState.busy) return;
   setBindingBusy(true);
@@ -641,6 +668,8 @@ async function setKeyBinding(binding, key = bindingState.key) {
     toast(result.message || '已绑定');
     closeBindingEditor(false);
     await loadState();
+    flashKeyBounce(key);
+    if (binding?.type !== 'none') maybeNudgePoster();
     $$('.key').find(button => button.dataset.key === key)?.focus({ preventScroll: true });
   } catch (error) {
     toast(error?.message || '绑定失败', 'error');
@@ -760,6 +789,7 @@ async function finishKeyDrag(event) {
     const result = await window.suira.panel.moveBinding({ fromKey, toKey });
     if (!result?.ok) { toast(result?.error || '键位移动失败', 'error'); return; }
     await loadState();
+    flashKeyBounce([toKey, fromKey]);
     $$('.key', $('#key-grid')).find(button => button.dataset.key === toKey)?.focus({ preventScroll: true });
     toast(result.message || `已移到 ${toKey} 键`);
   } catch (error) {
@@ -841,6 +871,8 @@ async function handleExternalKeyDrop(event) {
       return;
     }
     await loadState();
+    flashKeyBounce(targetKey);
+    maybeNudgePoster();
     $$('.key', $('#key-grid')).find((button) => button.dataset.key === targetKey)?.focus({ preventScroll: true });
     toast(saved.message || `${targetKey} 键已绑定「${inspected.binding.name}」`);
   } catch (error) {
@@ -2080,6 +2112,7 @@ function installEvents() {
   $$('#panel-more-menu [data-menu-action]').forEach(button=>listen(button,'click',async()=>{
     const action=button.dataset.menuAction;closeMoreMenu(false);
     if(action==='settings'||action==='shortcuts')await window.suira.quick.showMain(action==='shortcuts'?'settings:shortcuts':'settings');
+    else if(action==='keymap-presets')await openPresetDialog();
     else if(action==='keymap-poster')await openKeymapPoster();
     else if(action==='keymap-export')await exportKeymapFile();
     else if(action==='keymap-import')await importKeymapFile();
@@ -2481,7 +2514,7 @@ function installEvents() {
     frame: 0,
     suppressClickUntil: 0
   };
-  const PANEL_DRAG_BLOCKED = 'button, input, textarea, select, a, .key, .app-item, .tool-item, .command-item, .search-field, .panel-modes, .panel-more-menu, .panel-more-submenu, .binding-card, .recent-context, .panel-guide, .update-card, .ocr-panel';
+  const PANEL_DRAG_BLOCKED = 'button, input, textarea, select, a, .key, .app-item, .tool-item, .command-item, .search-field, .panel-modes, .panel-more-menu, .panel-more-submenu, .binding-card, .recent-context, .panel-guide, .update-card, .ocr-panel, .poster-card, .preset-card';
   const canDragPanelFrom = (target) => {
     if (presentation !== 'window') return false;
     if (dragState.source || bindingState.busy || bindingEditorOpen()) return false;
@@ -2803,6 +2836,113 @@ function installEvents() {
     }
   });
 
+  const posterSvgCache = new Map();
+  let posterStudioState = { skin: 'frost', aspect: '16:9' };
+
+  function serializeStyledSvg(svgEl) {
+    const clone = svgEl.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const origNodes = [svgEl, ...svgEl.querySelectorAll('*')];
+    const cloneNodes = [clone, ...clone.querySelectorAll('*')];
+    const props = ['stop-color', 'stop-opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-opacity', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'letter-spacing'];
+    for (let i = 0; i < origNodes.length; i += 1) {
+      const src = origNodes[i], dst = cloneNodes[i];
+      if (!dst || src.nodeType !== 1) continue;
+      const cs = getComputedStyle(src);
+      const tag = src.tagName.toLowerCase();
+      if (tag === 'stop') {
+        const sc = cs.getPropertyValue('stop-color');
+        const so = cs.getPropertyValue('stop-opacity');
+        if (sc) dst.setAttribute('stop-color', sc);
+        if (so && so !== '1') dst.setAttribute('stop-opacity', so);
+      } else if (tag !== 'svg' && tag !== 'defs' && !tag.endsWith('gradient')) {
+        for (const p of props) {
+          if (p.startsWith('stop-')) continue;
+          const v = cs.getPropertyValue(p);
+          if (!v || v === 'none' && p === 'stroke' || v === 'normal' && p === 'letter-spacing') continue;
+          if (p === 'fill' && dst.getAttribute('fill')?.startsWith('url(')) continue;
+          if (p === 'stroke' && dst.getAttribute('stroke')?.startsWith('url(')) continue;
+          dst.style.setProperty(p, v);
+        }
+      }
+      dst.removeAttribute('class');
+    }
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+  }
+
+  function loadImageUrl(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  let posterBrandCache = null;
+
+  function buildUntaintedBrandSvgUrl() {
+    const cs = getComputedStyle(document.documentElement);
+    const tok = (k) => cs.getPropertyValue(k).trim() || 'currentColor';
+    const cA = tok('--poster-brand-a'), cB = tok('--poster-brand-b'), cC = tok('--poster-brand-c');
+    const wA = tok('--poster-brand-wing-a'), wB = tok('--poster-brand-wing-b');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">` +
+      `<defs>` +
+      `<linearGradient id="bg" x1="54" y1="28" x2="458" y2="484" gradientUnits="userSpaceOnUse">` +
+      `<stop offset="0%" stop-color="${cA}"/><stop offset="48%" stop-color="${cB}"/><stop offset="100%" stop-color="${cC}"/>` +
+      `</linearGradient>` +
+      `<linearGradient id="wt" x1="580" y1="740" x2="1740" y2="1480" gradientUnits="userSpaceOnUse">` +
+      `<stop offset="0%" stop-color="${wA}"/><stop offset="100%" stop-color="${wB}"/>` +
+      `</linearGradient>` +
+      `</defs>` +
+      `<rect x="16" y="16" width="480" height="480" rx="116" fill="url(#bg)"/>` +
+      `<g transform="translate(256,256) scale(0.245) translate(-1080,-1377)">` +
+      `<path fill="url(#wt)" fill-opacity="0.78" d="M1383.7 1259.7A133.9 133.9 0 0 1 1574.2 1422.6L1501.3 1624.2A234.4 234.4 0 0 1 1347.6 1769.1L539.4 2009A100.4 100.4 0 0 1 416.8 1877.3L477.7 1715.8A178.6 178.6 0 0 1 603.4 1605.1L1337.6 1430.1A100.4 100.4 0 0 0 1383.7 1259.7Z"/>` +
+      `<path fill="url(#wt)" d="M776.3 1494.3A133.9 133.9 0 0 1 585.8 1331.4L658.7 1129.8A234.4 234.4 0 0 1 812.4 984.9L1620.6 745A100.4 100.4 0 0 1 1743.2 876.7L1682.3 1038.2A178.6 178.6 0 0 1 1556.6 1148.9L822.4 1323.9A100.4 100.4 0 0 0 776.3 1494.3Z"/>` +
+      `</g></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  async function collectPosterAssets() {
+    const icons = {};
+    const tasks = [];
+    let brandIcon = posterBrandCache;
+    if (!brandIcon) {
+      tasks.push(loadImageUrl(buildUntaintedBrandSvgUrl()).then((img) => {
+        if (img) { posterBrandCache = img; brandIcon = img; }
+      }));
+    }
+
+    for (const btn of $$('.key', $('#key-grid'))) {
+      const k = btn.dataset.key;
+      const st = btn.dataset.state;
+      if (!k || (st !== 'bound' && st !== 'custom')) continue;
+      const appImg = btn.querySelector('.key-app-icon img');
+      if (appImg && appImg.complete && appImg.naturalWidth > 0 && /^data:image\//i.test(appImg.getAttribute('src') || appImg.src || '')) {
+        icons[k] = appImg;
+        continue;
+      }
+      const svg = btn.querySelector('.suira-art svg.art-svg');
+      if (svg) {
+        const artId = btn.querySelector('.suira-art')?.dataset.artId || btn.dataset.action || k;
+        const cacheKey = `${artId}:${document.documentElement.dataset.resolvedTheme || ''}`;
+        if (posterSvgCache.has(cacheKey)) {
+          icons[k] = posterSvgCache.get(cacheKey);
+        } else {
+          const url = serializeStyledSvg(svg);
+          tasks.push(loadImageUrl(url).then((img) => {
+            if (img) {
+              posterSvgCache.set(cacheKey, img);
+              icons[k] = img;
+            }
+          }));
+        }
+      }
+    }
+    if (tasks.length) await Promise.all(tasks);
+    return { icons, brandIcon };
+  }
+
   async function openKeymapPoster() {
     const dialogEl = $('#poster-dialog');
     const canvasEl = $('#poster-canvas');
@@ -2812,45 +2952,85 @@ function installEvents() {
     }
     const recipes = await window.suira.recipes?.list?.().catch(() => []);
     const customRecipes = (Array.isArray(recipes) ? recipes : []).filter(r => String(r?.id || '').startsWith('user.'));
-    const paletteSelect = $('#poster-palette');
+    let assets = { icons: {}, brandIcon: null };
     let frame;
+    const syncStudioButtons = () => {
+      $$('.poster-skin-btn', dialogEl).forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.posterSkin === posterStudioState.skin)));
+      $$('.poster-aspect-btn', dialogEl).forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.posterAspect === posterStudioState.aspect)));
+    };
     function paint() {
       frame = 0;
-      const css = getComputedStyle(document.documentElement);
-      const token = key => css.getPropertyValue(key).trim();
-      const palette = {};
-      const tone = paletteSelect.value;
-      if (tone) {
-        palette['--on-accent'] = token('--drawing-black') || token('--blue-12');
-        for (const step of [3,9,11]) palette['--accent-'+step] = token('--'+tone+'-'+step);
-      }
-      const privateNames = $('#poster-private').checked;
+      const privateNames = Boolean($('#poster-private')?.checked);
+      const hideEmpty = Boolean($('#poster-hide-empty')?.checked);
+      const showQr = $('#poster-qr') ? Boolean($('#poster-qr').checked) : true;
+      const persona = $('#poster-persona')?.value || 'auto';
+      const customSlogan = $('#poster-slogan')?.value?.trim();
+      const defaultSlogan = state.globalEnabled ? 'Alt + 按键 · 随时直达我的高频工具' : '打开随手面板 · 按键直达高频工具';
+      const skinMeta = window.SuiraKeymapPoster.POSTER_SKINS?.find(s => s.id === posterStudioState.skin);
       const model = window.SuiraKeymapPoster.buildPosterModel({
-        keys: state.keys.map(k => privateNames && k.state === 'custom' ? {...k,label:'自定义',hint:''} : k),
-        title: $('#poster-name').value.trim() || '我的随序键位',
-        subtitle: state.globalEnabled ? 'Alt + 按键，随时打开工具' : '打开随手面板，按键启动工具',
+        keys: state.keys.map(k => privateNames && k.state === 'custom' ? { ...k, label: '自定义', hint: '' } : k),
+        title: $('#poster-name')?.value?.trim() || '我的 38 键随序桌搭',
+        subtitle: customSlogan || defaultSlogan,
         recipes: customRecipes,
-        themeName: tone ? paletteSelect.selectedOptions[0].textContent : '随序'
+        skin: posterStudioState.skin,
+        aspect: posterStudioState.aspect,
+        persona,
+        hideEmpty,
+        showQr,
+        themeName: skinMeta?.name || '晴空磨砂'
       });
-      window.SuiraKeymapPoster.renderKeymapPoster(canvasEl, model, { scale:Number($('#poster-size').value), document, palette });
+      const activeIcons = privateNames
+        ? Object.fromEntries(Object.entries(assets.icons).filter(([k]) => state.keys.find(item => item.key === k)?.state !== 'custom'))
+        : assets.icons;
+      window.SuiraKeymapPoster.renderKeymapPoster(canvasEl, model, {
+        scale: Number($('#poster-size')?.value) || 2,
+        document,
+        skin: posterStudioState.skin,
+        icons: activeIcons,
+        brandIcon: assets.brandIcon
+      });
     }
-    dialogEl.querySelector('.poster-controls').oninput = () => {
+    const schedulePaint = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => { if (!dialogEl.hidden) paint(); });
     };
+    const controls = dialogEl.querySelector('.poster-controls');
+    controls.oninput = schedulePaint;
+    controls.onchange = schedulePaint;
+    controls.onclick = (event) => {
+      const skinBtn = event.target.closest('.poster-skin-btn');
+      if (skinBtn) {
+        posterStudioState.skin = skinBtn.dataset.posterSkin || 'frost';
+        syncStudioButtons();
+        schedulePaint();
+        return;
+      }
+      const aspectBtn = event.target.closest('.poster-aspect-btn');
+      if (aspectBtn) {
+        posterStudioState.aspect = aspectBtn.dataset.posterAspect || '16:9';
+        syncStudioButtons();
+        schedulePaint();
+      }
+    };
     canvasEl.flush = () => { if (frame) { cancelAnimationFrame(frame); paint(); } };
+    syncStudioButtons();
     dialogEl.hidden = false;
     paint();
     $('#poster-copy')?.focus();
+    collectPosterAssets().then((loaded) => {
+      assets = loaded;
+      if (!dialogEl.hidden) paint();
+    }).catch(() => {});
   }
   function closeKeymapPoster() {
     const dialogEl = $('#poster-dialog');
     if (dialogEl) {
       dialogEl.hidden = true;
-      dialogEl.querySelector('.poster-controls').oninput = null;
+      const controls = dialogEl.querySelector('.poster-controls');
+      if (controls) { controls.oninput = null; controls.onchange = null; controls.onclick = null; }
       $('#poster-canvas').flush = null;
       $('#poster-canvas').width = 1;
-      $('#panel-more').focus();
+      ($('#quick-poster')?.offsetParent ? $('#quick-poster') : $('#panel-more'))?.focus();
     }
   }
   $('#poster-close')?.addEventListener('click', closeKeymapPoster);
@@ -2861,8 +3041,8 @@ function installEvents() {
     event.stopPropagation();
     if (event.key === 'Escape') { event.preventDefault(); closeKeymapPoster(); }
     if (event.key === 'Tab') {
-      const inputs = [...event.currentTarget.querySelectorAll('button,input,select')];
-      if (event.target === (event.shiftKey ? inputs[0] : inputs.at(-1))) {
+      const inputs = [...event.currentTarget.querySelectorAll('button,input,select')].filter(el => !el.disabled && el.offsetParent !== null);
+      if (inputs.length && event.target === (event.shiftKey ? inputs[0] : inputs.at(-1))) {
         event.preventDefault();
         (event.shiftKey ? inputs.at(-1) : inputs[0]).focus();
       }
@@ -2874,7 +3054,7 @@ function installEvents() {
     canvasEl.flush?.();
     const dataUrl = canvasEl.toDataURL('image/png');
     const res = await window.suira.panel.copyPoster(dataUrl);
-    if (res?.ok) { toast('键位名片已复制', '', true); closeKeymapPoster(); }
+    if (res?.ok) { toast('键位名片已复制，可直接粘贴分享', '', true); closeKeymapPoster(); }
     else toast(res?.error || '复制海报失败', 'error');
   });
   listen($('#poster-save'), 'click', async () => {
@@ -2886,6 +3066,81 @@ function installEvents() {
     if (res?.ok) { toast('桌搭海报 PNG 已保存', '', true); closeKeymapPoster(); }
     else if (!res?.canceled) toast(res?.error || '保存海报失败', 'error');
   });
+  listen($('#poster-export-pack'), 'click', async () => { await exportKeymapFile(); });
+  listen($('#quick-poster'), 'click', async () => { await openKeymapPoster(); });
+
+  /* ---------- 一键装填职业模板 ---------- */
+  let presetSelectedId = 'balanced';
+  let presetApplying = false;
+
+  async function openPresetDialog() {
+    const dialogEl = $('#preset-dialog');
+    const listEl = $('#preset-list');
+    if (!dialogEl || !listEl) return;
+    const [data, settings] = await Promise.all([
+      window.suira.onboarding?.presets?.().catch(() => null),
+      window.suira.settings?.get?.().catch(() => null)
+    ]);
+    const presets = Array.isArray(data?.presets) ? data.presets : [];
+    if (!presets.length) { toast('职业模板尚未就绪', 'error'); return; }
+    presetSelectedId = presets.some(p => p.id === settings?.onboardingPreset)
+      ? settings.onboardingPreset
+      : presets[0].id;
+    listEl.innerHTML = presets.map((p) => `
+      <button type="button" class="preset-item" role="radio" data-preset-id="${escapeHtml(p.id)}" aria-checked="${String(p.id === presetSelectedId)}">
+        <div class="preset-item-head">
+          <b>${escapeHtml(p.name)}</b>
+          <span class="preset-badge">${escapeHtml(p.badge || '模板')}</span>
+        </div>
+        <p>${escapeHtml(p.summary)}</p>
+        <div class="preset-tags">${(p.highlights || []).slice(0, 2).map(h => `<span>${escapeHtml(h)}</span>`).join('')}</div>
+      </button>
+    `).join('');
+    listEl.onclick = (event) => {
+      const btn = event.target.closest('.preset-item');
+      if (!btn) return;
+      presetSelectedId = btn.dataset.presetId;
+      $$('.preset-item', listEl).forEach(el => el.setAttribute('aria-checked', String(el.dataset.presetId === presetSelectedId)));
+    };
+    dialogEl.hidden = false;
+    $('#preset-apply')?.focus();
+  }
+  function closePresetDialog() {
+    const dialogEl = $('#preset-dialog');
+    if (dialogEl) {
+      dialogEl.hidden = true;
+      ($('#quick-presets')?.offsetParent ? $('#quick-presets') : $('#panel-more'))?.focus();
+    }
+  }
+  $('#preset-close')?.addEventListener('click', closePresetDialog);
+  $('#preset-cancel')?.addEventListener('click', closePresetDialog);
+  $('#preset-dialog')?.addEventListener('click', (event) => {
+    if (event.target === $('#preset-dialog')) closePresetDialog();
+  });
+  $('#preset-dialog')?.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); closePresetDialog(); }
+  });
+  listen($('#preset-apply'), 'click', async () => {
+    if (presetApplying) return;
+    presetApplying = true;
+    const prevBound = new Set(state.keys.filter(k => k.state === 'bound' || k.state === 'custom').map(k => k.key));
+    try {
+      const res = await window.suira.onboarding?.apply?.({ presetId: presetSelectedId });
+      if (!res?.ok) { toast(res?.error || '装填模板失败', 'error'); return; }
+      if (res.settings) syncMaterial(res.settings);
+      await loadState();
+      const added = state.keys.filter(k => (k.state === 'bound' || k.state === 'custom') && !prevBound.has(k.key)).map(k => k.key);
+      closePresetDialog();
+      if (added.length) flashKeyBounce(added);
+      else flashKeyBounce(['1', '2', '3']);
+      const chosenName = $(`.preset-item[data-preset-id="${presetSelectedId}"] b`)?.textContent || '职业模板';
+      toast(`已装填「${chosenName}」，可点右下角「晒键位」生成名片`, '', true);
+    } finally {
+      presetApplying = false;
+    }
+  });
+  listen($('#quick-presets'), 'click', async () => { await openPresetDialog(); });
   async function exportKeymapFile() {
     const res = await window.suira.panel.exportKeymap();
     if (res?.ok) {

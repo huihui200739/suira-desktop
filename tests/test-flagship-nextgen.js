@@ -708,6 +708,29 @@ function pixelAt(png, x, y) {
     assert.ok(drawnTexts.includes('GitHub'), 'custom Quicklink label should appear on poster');
     assert.ok(drawnTexts.includes('C') && drawnTexts.includes('M'), 'keycap letters should appear on poster');
     assert.ok(drawnTexts.some((t) => t.includes('组合动作 1')));
+    assert.ok(drawnTexts.some((t) => t.includes('suira.me')), 'suira.me brand link should appear on poster');
+
+    // 验证 5 套皮肤定义、4:3 社媒卡片画幅、25x25 二维码矩阵、智能人设推断与 0 配方自动隐藏
+    assert.equal(KeymapPoster.POSTER_SKINS.length, 5);
+    assert.equal(KeymapPoster.SUIRA_QR_MATRIX.length, 25);
+    assert.ok(KeymapPoster.SUIRA_QR_MATRIX.every((r) => r.length === 25));
+    const cardModel = KeymapPoster.buildPosterModel({
+      keys: layout.keys,
+      recipes: [],
+      skin: 'aurora',
+      aspect: '4:3',
+      hideEmpty: true
+    });
+    assert.equal(cardModel.width, 1200);
+    assert.equal(cardModel.height, 900);
+    assert.equal(cardModel.isCard, true);
+    assert.equal(cardModel.persona, '轻简专注流');
+    const cardTexts = [];
+    const cardMockCtx = { ...mockCtx, fillText: (txt) => cardTexts.push(String(txt)) };
+    const cardRendered = KeymapPoster.renderKeymapPoster({ width: 0, height: 0, getContext: () => cardMockCtx }, cardModel, { scale: 2, palette });
+    assert.equal(cardRendered.width, 2400);
+    assert.equal(cardRendered.height, 1800);
+    assert.ok(!cardTexts.some((t) => t.includes('组合动作 0')), '0 组合动作不应显示尴尬计数');
   });
 
   await test('四大杀手锏入口注册、IPC 接线与颜色令牌铁律契约校验', () => {
