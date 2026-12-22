@@ -993,7 +993,11 @@ function drawHistoryLayer() {
   const dpr = metrics.dpr || 1;
   const pixelW = Math.max(1, Math.round(metrics.width * dpr));
   const pixelH = Math.max(1, Math.round(metrics.height * dpr));
-  const key = `${pixelW}x${pixelH}:${imageSerial}`;
+  const hasSpotlight = state.annotations.some((item) => item && item.type === 'spotlight');
+  const selKey = hasSpotlight && state.selection
+    ? `:${Math.round(state.selection.x)},${Math.round(state.selection.y)},${Math.round(state.selection.w)},${Math.round(state.selection.h)}`
+    : '';
+  const key = `${pixelW}x${pixelH}:${imageSerial}${selKey}`;
   const resized = historyCanvas.width !== pixelW || historyCanvas.height !== pixelH;
   if (resized) { historyCanvas.width = pixelW; historyCanvas.height = pixelH; }
   // 只比较对象引用：状态变化（增/删/撤销/换画面）都能被发现，成本远低于重绘
@@ -1006,7 +1010,10 @@ function drawHistoryLayer() {
     historyCtx.clearRect(0, 0, metrics.width, metrics.height);
     historyCtx.lineCap = 'round';
     historyCtx.lineJoin = 'round';
-    for (const item of state.annotations) drawAnnotation(item, historyCtx);
+    if (hasSpotlight) drawSpotlightLayer(historyCtx, state.annotations, state.selection);
+    for (const item of state.annotations) {
+      if (item && item.type !== 'spotlight') drawAnnotation(item, historyCtx);
+    }
     historyItems = state.annotations.slice();
     historyKey = key;
   }
@@ -2203,23 +2210,70 @@ function drawAnnotationToContext(ctx, item) {
   drawAnnotation(item, ctx);
 }
 
+function watermarkTokens() {
+  return {
+    white: themePaint('wm-color-white') || themePaint('drawing-white'),
+    dark: themePaint('wm-color-dark') || themePaint('drawing-black'),
+    blue: themePaint('wm-color-blue'),
+    coral: themePaint('wm-color-coral'),
+    amber: themePaint('wm-color-amber'),
+    jade: themePaint('wm-color-jade'),
+    violet: themePaint('wm-color-violet'),
+    gradA: themePaint('wm-grad-a'),
+    gradB: themePaint('wm-grad-b'),
+    gradC: themePaint('wm-grad-c'),
+    gradD: themePaint('wm-grad-d'),
+    badgeLightBg: themePaint('wm-badge-light-bg'),
+    badgeDarkBg: themePaint('wm-badge-dark-bg'),
+    badgeRimLight: themePaint('wm-badge-rim-light'),
+    badgeRimDark: themePaint('wm-badge-rim-dark')
+  };
+}
+
 function drawWatermark(ctx) {
   if (!hasSelection()) return;
-  SuiraCaptureMark.draw(ctx,state.watermark,state.selection,themePaint('font-ui'),
-    themePaint('drawing-white'),themePaint('drawing-black'));
+  SuiraCaptureMark.draw(ctx, state.watermark, state.selection, themePaint('font-ui'),
+    themePaint('drawing-white'), themePaint('drawing-black'), watermarkTokens());
 }
 
 function syncMarkFields() {
   const mark = state.watermark;
-  for (const key of ['enabled','auto']) $('#watermark-'+key).checked = mark[key];
-  for (const key of ['size','opacity']) $('#watermark-'+key).value = mark[key];
-  $('#mark-alpha').textContent = mark.opacity+'%';
+  for (const key of ['enabled', 'auto']) {
+    const el = $('#watermark-' + key);
+    if (el) el.checked = Boolean(mark[key]);
+  }
+  for (const key of ['size', 'opacity', 'angle']) {
+    const el = $('#watermark-' + key);
+    if (el && mark[key] !== undefined) el.value = mark[key];
+  }
+  $('#mark-alpha').textContent = mark.opacity + '%';
   $('#mark-size').textContent = mark.size;
+  const angleOut = $('#mark-angle');
+  if (angleOut) angleOut.textContent = `${mark.angle || 0}°`;
+  const boldBtn = $('#watermark-bold');
+  if (boldBtn) boldBtn.setAttribute('aria-pressed', String(mark.bold !== false));
   $('#mark-status').textContent = !state.payload?.capturePro
     ? '实时预览免费 · 导出带水印成图与自动水印需要 Pro'
     : mark.auto && !mark.text.trim() ? '输入文字后自动水印才会生效' : '';
   for (const button of watermarkPanel.querySelectorAll('[data-mark]')) {
-    button.setAttribute('aria-pressed',String(mark.layout===button.dataset.mark));
+    button.setAttribute('aria-pressed', String(mark.layout === button.dataset.mark));
+  }
+  for (const button of watermarkPanel.querySelectorAll('[data-mark-style]')) {
+    button.setAttribute('aria-pressed', String((mark.style || 'plain') === button.dataset.markStyle));
+  }
+  for (const button of watermarkPanel.querySelectorAll('[data-mark-tone]')) {
+    button.setAttribute('aria-pressed', String((mark.color || 'white') === button.dataset.markTone));
+  }
+  for (const button of watermarkPanel.querySelectorAll('[data-mark-font]')) {
+    button.setAttribute('aria-pressed', String((mark.font || 'sans') === button.dataset.markFont));
+  }
+  const customWrap = $('#watermark-custom-wrap');
+  const customInput = $('#watermark-custom-color');
+  if (customWrap) {
+    const isCustom = mark.color === 'custom' && !!mark.customColor;
+    customWrap.classList.toggle('is-active', isCustom);
+    customWrap.style.background = isCustom ? mark.customColor : '';
+    if (customInput && mark.customColor) customInput.value = mark.customColor;
   }
 }
 
@@ -3227,19 +3281,53 @@ function setupEvents() {
     mark.auto = $('#watermark-auto').checked;
     mark.opacity = Number($('#watermark-opacity').value);
     mark.size = Number($('#watermark-size').value);
-    if (target.dataset.mark) mark.layout = target.dataset.mark;
+    const angleInput = $('#watermark-angle');
+    if (angleInput) mark.angle = Number(angleInput.value);
+    if (target?.dataset?.mark) {
+      const nextLayout = target.dataset.mark;
+      if (nextLayout === 'tile' && mark.layout !== 'tile' && !mark.angle) mark.angle = -25;
+      else if (nextLayout !== 'tile' && mark.layout === 'tile' && mark.angle === -25) mark.angle = 0;
+      mark.layout = nextLayout;
+    }
+    if (target?.dataset?.markStyle) mark.style = target.dataset.markStyle;
+    if (target?.dataset?.markTone) mark.color = target.dataset.markTone;
+    if (target?.dataset?.markFont) mark.font = target.dataset.markFont;
+    if (target?.id === 'watermark-custom-color') {
+      mark.color = 'custom';
+      mark.customColor = target.value;
+    }
+    if (target?.id === 'watermark-bold') {
+      mark.bold = mark.bold === false;
+    }
+    if (target?.dataset?.markInsert) {
+      const now = new Date();
+      const pad2 = n => String(n).padStart(2, '0');
+      const snippets = {
+        date: `${now.getFullYear()}.${pad2(now.getMonth() + 1)}.${pad2(now.getDate())}`,
+        copyright: '© 随序 SUIRA',
+        internal: '仅限内部审阅'
+      };
+      const piece = snippets[target.dataset.markInsert] || '';
+      if (piece) {
+        const cur = mark.text.trim();
+        mark.text = (cur ? `${cur} · ${piece}` : piece).slice(0, 80);
+        $('#watermark-text').value = mark.text;
+      }
+    }
     mark.enabled = $('#watermark-enabled').checked ||
-      (target.id === 'watermark-auto' && mark.auto) ||
-      (target.id !== 'watermark-enabled' && target.id !== 'watermark-auto' && !!mark.text);
+      (target?.id === 'watermark-auto' && mark.auto) ||
+      (target?.id !== 'watermark-enabled' && target?.id !== 'watermark-auto' && !!mark.text);
     syncMarkFields();
     renderAnnotations();
     updateBeautifyPreview();
   }
   watermarkPanel.addEventListener('input', event => editMark(event.target));
   watermarkPanel.addEventListener('change', saveMark);
+  $('#watermark-close')?.addEventListener('click', () => { watermarkPanel.hidden = true; });
   watermarkPanel.addEventListener('click', event => {
-    if (!event.target.dataset.mark) return;
-    editMark(event.target);
+    const btn = event.target.closest('[data-mark], [data-mark-style], [data-mark-tone], [data-mark-font], [data-mark-insert], #watermark-bold');
+    if (!btn) return;
+    editMark(btn);
     void saveMark();
   });
   for (const mode of ['copy', 'open']) {

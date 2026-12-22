@@ -175,6 +175,23 @@
     --poster-brand-c: #0b163b;
     --poster-brand-wing-a: #ffffff;
     --poster-brand-wing-b: #bfe5ff;
+
+    /* Watermark Studio Palette & Gradient Tokens */
+    --wm-color-white: #ffffff;
+    --wm-color-dark: #181c24;
+    --wm-color-blue: #2563eb;
+    --wm-color-coral: #f43f5e;
+    --wm-color-amber: #f59e0b;
+    --wm-color-jade: #10b981;
+    --wm-color-violet: #8b5cf6;
+    --wm-grad-a: #38bdf8;
+    --wm-grad-b: #8b5cf6;
+    --wm-grad-c: #f43f5e;
+    --wm-grad-d: #f59e0b;
+    --wm-badge-light-bg: rgb(15 23 42 / 56%);
+    --wm-badge-dark-bg: rgb(255 255 255 / 84%);
+    --wm-badge-rim-light: rgb(255 255 255 / 34%);
+    --wm-badge-rim-dark: rgb(15 23 42 / 14%);
   }
 }
 

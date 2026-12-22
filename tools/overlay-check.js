@@ -1103,9 +1103,23 @@ const check = (name, cond, detail) => {
       click('#tool-more'); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
       const menuDismissed=toolMenu.hidden&&document.activeElement===moreButton;
       click('[data-mark="tile"]');
+      click('[data-mark-style="gradient"]');
+      click('[data-mark-tone="rainbow"]');
+      click('[data-mark-font="kai"]');
       click('#watermark-auto');
-      const persisted=window.__mark?.auto && window.__mark.layout==='tile' && window.__mark.text===field.value;
+      const persisted=window.__mark?.auto && window.__mark.layout==='tile' && window.__mark.style==='gradient' &&
+        window.__mark.color==='rainbow' && window.__mark.font==='kai' && window.__mark.text===field.value;
       state.watermark.enabled=false;
+      // 回归验证：已有高光（Spotlight）标注后拖拽画箭头期间，高光压暗层不得消失
+      state.annotations=[]; renderAnnotations();
+      click('[data-tool="spotlight"]'); drag(500,260,640,360);
+      click('[data-tool="arrow"]');
+      root.dispatchEvent(new PointerEvent('pointerdown',{clientX:430,clientY:400,button:0,buttons:1,pointerId:9,bubbles:true}));
+      root.dispatchEvent(new PointerEvent('pointermove',{clientX:560,clientY:300,button:0,buttons:1,pointerId:9,bubbles:true}));
+      renderAnnotationsWithPreview({ ...state.drawing });
+      const spotDragAlpha = annotationCanvas.getContext('2d').getImageData(Math.round(440*(metrics.dpr||1)),Math.round(230*(metrics.dpr||1)),1,1).data[3];
+      root.dispatchEvent(new PointerEvent('pointerup',{clientX:560,clientY:300,button:0,buttons:0,pointerId:9,bubbles:true}));
+      const spotlightPersistsDuringArrow = spotDragAlpha > 80;
       state.annotations=[]; renderAnnotations();
       const source=compositeSelection({withoutAnnotations:true});
       const at=(canvas,x,y)=>pix(canvas,Math.round(x*canvas.width/300),Math.round(y*canvas.height/270));
@@ -1158,7 +1172,7 @@ const check = (name, cond, detail) => {
       const committedStyle=textItem.backdrop && !textItem.bold && textItem.width===6;
       click('[data-style="bold"]');click('[data-style="backdrop"]');
       const postStyle=textItem.bold && !textItem.backdrop;
-      return {nestedLines,liveStyle,committedStyle,postStyle,maskErased,inkErased,persisted,partialErase,restoreStroke,restoreErase,freeMask,directHighlight,freeGate,circle,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
+      return {nestedLines,liveStyle,committedStyle,postStyle,maskErased,inkErased,persisted,spotlightPersistsDuringArrow,partialErase,restoreStroke,restoreErase,freeMask,directHighlight,freeGate,circle,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
     })()`);
     for (const [name, ok] of Object.entries(compactTools)) check(name, ok);
 

@@ -145,16 +145,80 @@
     </div>
 
     <div class="capture-popover sticker-grid" id="sticker-grid" role="group" aria-label="贴纸" hidden></div>
-    <div class="capture-popover capture-fields" id="watermark-panel" role="group" aria-label="水印" hidden>
-      <label><input type="checkbox" id="watermark-enabled"> 本张添加水印</label>
-      <input type="text" id="watermark-text" aria-label="水印文字" maxlength="80" placeholder="输入水印文字">
-      <div class="mark-layouts" role="group" aria-label="水印样式">
-        <button type="button" data-mark="corner">右下角</button><button type="button" data-mark="left">左下角</button>
-        <button type="button" data-mark="center">居中</button><button type="button" data-mark="tile">斜向平铺</button>
+    <div class="capture-popover capture-fields wm-studio" id="watermark-panel" role="group" aria-label="水印" hidden>
+      <div class="wm-head">
+        <span class="wm-title">水印工坊</span>
+        <div class="wm-head-actions">
+          <label class="wm-switch-label" title="开启或关闭本张水印"><input type="checkbox" id="watermark-enabled"><span>启用</span></label>
+          <button type="button" id="watermark-close" class="wm-close" aria-label="关闭水印面板">×</button>
+        </div>
       </div>
-      <label>透明度<input id="watermark-opacity" type="range" min="10" max="100" step="5" value="60"><output id="mark-alpha">60%</output></label>
-      <label>字号<input id="watermark-size" type="range" min="10" max="48" value="18"><output id="mark-size">18</output></label>
-      <label class="mark-auto"><input type="checkbox" id="watermark-auto"> 以后截图自动添加</label>
+      <div class="wm-text-wrap">
+        <input type="text" id="watermark-text" aria-label="水印文字" maxlength="80" placeholder="输入水印文字，如 @你的昵称">
+        <div class="wm-quick-chips" role="group" aria-label="快捷文字">
+          <button type="button" class="wm-chip" data-mark-insert="date">+ 日期</button>
+          <button type="button" class="wm-chip" data-mark-insert="copyright">+ © 版权</button>
+          <button type="button" class="wm-chip" data-mark-insert="internal">+ 仅限内部</button>
+        </div>
+      </div>
+      <div class="wm-section">
+        <span class="wm-label">风格</span>
+        <div class="wm-pills wm-styles" role="group" aria-label="水印风格">
+          <button type="button" data-mark-style="plain" aria-pressed="true">简约</button>
+          <button type="button" data-mark-style="badge" aria-pressed="false">胶囊</button>
+          <button type="button" data-mark-style="stamp" aria-pressed="false">印章</button>
+          <button type="button" data-mark-style="gradient" aria-pressed="false">流光彩</button>
+          <button type="button" data-mark-style="neon" aria-pressed="false">霓虹</button>
+        </div>
+      </div>
+      <div class="wm-section">
+        <span class="wm-label">颜色</span>
+        <div class="wm-colors" role="group" aria-label="水印颜色">
+          <button type="button" class="wm-dot is-white" data-mark-tone="white" aria-label="极简白" title="极简白" aria-pressed="true"></button>
+          <button type="button" class="wm-dot is-dark" data-mark-tone="dark" aria-label="曜石黑" title="曜石黑" aria-pressed="false"></button>
+          <button type="button" class="wm-dot is-blue" data-mark-tone="blue" aria-label="晴空蓝" title="晴空蓝" aria-pressed="false"></button>
+          <button type="button" class="wm-dot is-coral" data-mark-tone="coral" aria-label="珊瑚红" title="珊瑚红" aria-pressed="false"></button>
+          <button type="button" class="wm-dot is-amber" data-mark-tone="amber" aria-label="琥珀金" title="琥珀金" aria-pressed="false"></button>
+          <button type="button" class="wm-dot is-jade" data-mark-tone="jade" aria-label="松石绿" title="松石绿" aria-pressed="false"></button>
+          <button type="button" class="wm-dot is-violet" data-mark-tone="violet" aria-label="暮光紫" title="暮光紫" aria-pressed="false"></button>
+          <button type="button" class="wm-dot is-rainbow" data-mark-tone="rainbow" aria-label="流光彩色" title="流光彩色" aria-pressed="false"></button>
+          <label class="wm-dot is-custom" id="watermark-custom-wrap" title="自由调色">
+            <input type="color" id="watermark-custom-color" aria-label="自定义水印颜色">
+            <span aria-hidden="true">+</span>
+          </label>
+        </div>
+      </div>
+      <div class="wm-section">
+        <span class="wm-label">字体</span>
+        <div class="wm-font-row">
+          <div class="wm-pills wm-fonts" role="group" aria-label="水印字体">
+            <button type="button" class="font-sans" data-mark-font="sans" aria-pressed="true">现代</button>
+            <button type="button" class="font-serif" data-mark-font="serif" aria-pressed="false">宋体</button>
+            <button type="button" class="font-kai" data-mark-font="kai" aria-pressed="false">楷体</button>
+            <button type="button" class="font-mono" data-mark-font="mono" aria-pressed="false">等宽</button>
+            <button type="button" class="font-display" data-mark-font="display" aria-pressed="false">粗黑</button>
+          </div>
+          <button type="button" id="watermark-bold" class="wm-bold-btn" aria-pressed="true" title="文字加粗">B</button>
+        </div>
+      </div>
+      <div class="wm-section">
+        <span class="wm-label">位置</span>
+        <div class="mark-layouts" role="group" aria-label="水印位置">
+          <button type="button" data-mark="top-left">左上</button>
+          <button type="button" data-mark="top-right">右上</button>
+          <button type="button" data-mark="center">居中</button>
+          <button type="button" data-mark="left">左下</button>
+          <button type="button" data-mark="corner">右下</button>
+          <button type="button" data-mark="tile">平铺</button>
+          <button type="button" data-mark="band">底栏</button>
+        </div>
+      </div>
+      <div class="wm-sliders">
+        <label class="wm-slider-row"><span>透明度</span><input id="watermark-opacity" type="range" min="10" max="100" step="5" value="68"><output id="mark-alpha">68%</output></label>
+        <label class="wm-slider-row"><span>字号</span><input id="watermark-size" type="range" min="10" max="56" value="18"><output id="mark-size">18</output></label>
+        <label class="wm-slider-row"><span>角度</span><input id="watermark-angle" type="range" min="-45" max="45" step="5" value="0"><output id="mark-angle">0°</output></label>
+      </div>
+      <label class="mark-auto"><input type="checkbox" id="watermark-auto"><span>以后截图自动添加</span></label>
       <small id="mark-status" role="status"></small>
     </div>
     <div class="capture-popover capture-fields" id="qr-panel" role="group" aria-label="二维码识别结果" hidden>
