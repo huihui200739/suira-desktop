@@ -476,7 +476,20 @@ async function run() {
     let allowed = true;
     const feedbackEnv = {
       FEEDBACK_LIMIT: { limit: async () => ({success:allowed}) },
-      FEEDBACK_DB: { prepare: sql => wrap(feedbackDb.prepare(sql)) }
+      FEEDBACK_DB: {
+        prepare: sql => wrap(feedbackDb.prepare(sql)),
+        batch(statements) {
+          feedbackDb.exec('BEGIN');
+          try {
+            const results = statements.map(statement => statement.all());
+            feedbackDb.exec('COMMIT');
+            return results;
+          } catch (err) {
+            feedbackDb.exec('ROLLBACK');
+            throw err;
+          }
+        }
+      }
     };
     const sample = { id:crypto.randomUUID(), category:'idea', message:"I’d like a 'save' option", email:'test@example.com', version:'0.2.97' };
     const sendFeedback = (patch={}, origin='https://suira.me', method='POST') => worker.fetch(new Request('https://suira.me/api/feedback', {
@@ -571,18 +584,27 @@ async function run() {
       method:'POST',headers:{origin:'https://evil.example','content-type':'application/json'},
       body:JSON.stringify({page:'/'})
     }),feedbackEnv)).status,403);
-    const sendVisit=(page,ip,ua,ref='')=>worker.fetch(new Request(origin+'/api/visit',{
-      method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':ip,'user-agent':ua},
+    const sendVisit=(page,ip,ua,ref='',extra={})=>worker.fetch(new Request(origin+'/api/visit',{
+      method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':ip,'user-agent':ua,...extra},
       body:JSON.stringify({page,ref})
     }),feedbackEnv);
     assert.equal((await sendVisit('/','198.51.100.10','Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131')).status,204);
     assert.equal((await sendVisit('/releases.html','198.51.100.10','Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131')).status,204);
     assert.equal((await sendVisit('/','198.51.100.11','Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) MicroMessenger/8.0')).status,204);
     assert.equal((await sendVisit('/','198.51.100.12','Googlebot/2.1')).status,204);
+    const browserUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131';
+    const visitorIp = '198.51.100.10';
+    await sendVisit('/', '198.51.100.18', browserUa, '', {cookie:session});
+    await sendVisit('/', '198.51.100.19', browserUa, '', {'X-Suira-Test':'1'});
     const savedFetch = global.fetch;
     try {
       global.fetch = async (_url, init) => {
+        assert.equal(init.headers.has('Cookie'),false);
+        assert.equal(init.headers.has('X-Suira-Test'),false);
         const rng = init?.headers?.get('Range');
+        if (rng === 'bytes=0-65535') {
+          return new Response('installer-stream',{status:206,headers:{'Content-Range':'bytes 0-65535/216072833','Content-Length':'65536'}});
+        }
         if (rng === 'bytes=0-15') {
           return new Response('MZ0123456789abcd', { status: 206, headers: { 'Content-Range': 'bytes 0-15/216072833', 'Content-Length': '16' } });
         }
@@ -593,15 +615,21 @@ async function run() {
         headers: { Range: 'bytes=0-15', 'cf-connecting-ip': '198.51.100.20', 'user-agent': 'Mozilla/5.0 Windows' }
       }), feedbackEnv);
       assert.equal(probeDl.status, 206);
-      // Full GET counts once per unique downloader, twice for total download starts
-      const fullDl1 = await worker.fetch(new Request(origin+'/download/Suira-0.2.101-x64.exe', {
-        headers: { 'cf-connecting-ip': '198.51.100.10', 'user-agent': 'Mozilla/5.0 Windows' }
-      }), feedbackEnv);
-      assert.equal(fullDl1.status, 200);
-      const fullDl2 = await worker.fetch(new Request(origin+'/download/Suira-0.2.101-x64.exe', {
-        headers: { 'cf-connecting-ip': '198.51.100.10', 'user-agent': 'Mozilla/5.0 Windows' }
-      }), feedbackEnv);
-      assert.equal(fullDl2.status, 200);
+      const start = async (headers = {}, method = 'GET', status = 200) => {
+        const response = await worker.fetch(new Request(origin+'/download/Suira-0.2.101-x64.exe', {
+          method, headers:{'cf-connecting-ip': visitorIp, 'user-agent':browserUa, ...headers}
+        }),feedbackEnv);
+        assert.equal(response.status,status);
+      };
+      await start({},'HEAD');
+      await start({Range:'bytes=0-1'});
+      await start({Range:'bytes=12345-'});
+      await start({'Sec-Purpose':'prefetch'});
+      await start({'user-agent':'Googlebot'});
+      await start({cookie:session, Range:'bytes=0-65535'},'GET',206);
+      await start({'X-Suira-Test':'1','user-agent':'curl/8'});
+      await start({'user-agent':'Mozilla/5.0 Windows'}); // same IP, no matching visit
+      await Promise.all([start(), start({cookie:'__Host-inbox='+crypto.randomUUID()})]);
     } finally { global.fetch = savedFetch; }
     const statsRes = await call('stats',{range:7},session);
     assert.equal(statsRes.status,200);
@@ -616,10 +644,41 @@ async function run() {
     assert.equal(stats.devices.desktop,1);
     assert.equal(stats.devices.mobile,1);
     assert.ok(stats.sources.some(s => s.name === '微信内打开' && s.count === 1));
-    assert.equal(stats.installers[0].name,'Suira-0.2.101-x64.exe');
-    assert.equal(stats.installers[0].totalDl,2);
-    assert.equal(stats.installers[0].totalDlUv,1);
-    assert.equal(stats.events[0].kind,'download');
+    assert.deepEqual(stats.downloads.web.installers,[{name:'Suira-0.2.101-x64.exe',dl:2,dlUv:1}]);
+    assert.equal(stats.events[0].kind,'web:download');
+    assert.equal(stats.events.length,5);
+    assert.equal(stats.downloads.test.dl,2);
+    assert.deepEqual(stats.events.filter(e=>e.kind==='test:download').map(e=>e.meta).sort(),['管理台登录','脚本标记'].sort());
+    assert.equal(stats.downloads.unmatched.dl,1);
+    assert.equal(stats.downloads.legacy.dl,0);
+    assert.equal(stats.summary.total.dl,2);
+    assert.equal(stats.series.at(-1).dlUv,1);
+    assert.equal(stats.summary.range.dlUv / stats.summary.range.uv,0.5);
+
+    // Legacy counters cannot prove attribution, even on the day of rollout.
+    const {beijingDay,recordDownload} = await import('./analytics.mjs');
+    const oldDay = beijingDay(Date.now() - 9 * 86400000);
+    const insertMetric = feedbackDb.prepare('INSERT INTO site_daily VALUES(?,?,?,?)');
+    insertMetric.run(stats.today,'uv','',6);
+    insertMetric.run(stats.today,'dl_uv_all','',13);
+    insertMetric.run(stats.today,'dl','old.exe',30);
+    insertMetric.run(stats.today,'dl_uv','old.exe',13);
+    insertMetric.run(oldDay,'dl','older.exe',5);
+    feedbackDb.prepare("INSERT INTO site_events(kind,label) VALUES('download','old.exe')").run();
+    const req = new Request(origin, {headers:{'cf-connecting-ip':visitorIp,'user-agent':browserUa}});
+    const digest = text => crypto.createHash('sha256').update(text).digest('hex');
+    await recordDownload(req,'second.exe',feedbackEnv,digest);
+    const updated = await (await call('stats',{range:7},session)).json();
+    assert.equal(updated.downloads.web.installers.length,2);
+    assert.equal(updated.downloads.web.dl,3);
+    assert.equal(updated.downloads.web.dlUv,1);
+    assert.equal(updated.summary.range.uv,2);
+    assert.equal(updated.summary.range.dlUv,1);
+    assert.equal(updated.summary.range.legacyUv,6);
+    assert.equal(updated.downloads.legacy.dl,30);
+    assert.equal(updated.downloads.legacy.dlUv,13);
+    assert.equal(updated.events[1].kind,'download');
+    assert.equal((await (await call('stats',{range:14},session)).json()).downloads.legacy.dl,35);
     assert.equal(stats.feedback.active,1);
     assert.equal(stats.feedback.new,1);
     console.log('PASS product analytics: cookieless visits, download dedupe, probe filtering, and authenticated dashboard stats');

@@ -55,6 +55,21 @@ async function verify() {
           document.cookie='mockSession=1; Path=/';
           return Response.json({ok:true});
         }
+        if (url === '/api/inbox/stats') {
+          const days = JSON.parse(options.body).range;
+          const empty = {uv:0,pv:0,dl:0,dlUv:0};
+          const today = window.noVisitors ? empty : {uv:6,pv:10,dl:3,dlUv:2};
+          const group = (name,dl,dlUv) => ({dl,dlUv,installers:dl ? [{name,dl,dlUv}] : []});
+          return Response.json({
+            ready:true,days,today:'2026-12-22',summary:{today,yesterday:empty,range:{...today,legacyUv:6,legacyPv:10},total:today},
+            series:Array.from({length:days},(_,i)=>({day:new Date(Date.UTC(2026,11,23-days+i)).toISOString().slice(0,10),
+              ...(i===days-1?today:empty)})),
+            downloads:{web:group('Suira-0.2.101-x64.exe',today.dl,today.dlUv),test:group('Suira-0.2.100-x64.exe',9,1),
+              unmatched:group('',0,0),legacy:group('Suira-0.2.99-x64.exe',30,13)},
+            events:['web:download','test:download','unmatched:download','download'].map(kind=>
+              ({kind,created_at:'2026-12-21 19:22:00',label:'Suira-0.2.101-x64.exe'}))
+          });
+        }
         if (url === '/api/inbox/history') return Response.json({items:[]});
         if (url === '/api/inbox/reply') {window.reply=JSON.parse(options.body);return Response.json({state:'accepted'});}
         if (url === '/api/inbox/list') {
@@ -210,9 +225,9 @@ async function verify() {
     const features = await evaluate("Array.from(findId('allowances').querySelectorAll('tbody tr'),r=>Array.from(r.cells,c=>c.innerText))");
     assert.deepEqual(features.slice(0,7), [
       ['步骤捕手','基础教程','高级模板、PDF 导出'],
-      ['截图标注','局部橡皮擦、高光\n框选或涂抹打码','自定义与自动水印\n一键智能脱敏'],
+      ['截图标注','局部橡皮擦、高光\n框选或涂抹打码\n美化/水印/脱敏预览','截图美化成图导出\n自定义与自动水印\n一键智能脱敏导出'],
       ['剪贴板','最近 100 条','更多历史、智能分类'],
-      ['OCR 识字','单张识别','批量识别与导出'],
+      ['OCR 识字','单张识别\n表格结构预览','批量识别与导出\n表格复制 Excel/MD'],
       ['录屏','1080p 30 帧\nGIF 25 帧','1080p 60 帧\nGIF 50 帧\n本地 SRT 字幕'],
       ['图片处理','单张编辑','批量压缩、转换、加水印'],
       ['工作现场','保存 3 个','不限数量']
@@ -312,6 +327,25 @@ async function verify() {
     await until('window.reply?.text==="收到，感谢建议！" && !findId("reply").value');
     await resize(320,710);
     console.log('PASS private inbox desktop and mobile');
+    await send('Page.navigate',{url:origin+'/inbox'});
+    await until('findId("kpi-conv-rate")?.textContent==="33.3%"');
+    await resize(1360,900);
+    await shot('overview');
+    assert.equal(await evaluate('findId("kpi-dl-today").textContent'),'2');
+    assert.equal(await evaluate('findId("recent-events").querySelector("time").textContent.includes("03:22")'),true);
+    await evaluate('findId("download-groups").children[1].click();true');
+    await until('findId("list-installers").textContent.includes("0.2.100")');
+    await resize(390,844);
+    await shot('overview-phone');
+    await evaluate('findId("range-switch").lastElementChild.click();true');
+    await until('findId("download-period").textContent.includes("30 天")');
+    assert.equal(await evaluate('findId("installers-total").textContent.includes("内部测试")'),true);
+    await resize(320,710);
+    await evaluate('findId("download-groups").children[2].click();true');
+    await until('findId("list-installers").textContent.includes("暂无下载")');
+    await evaluate('window.noVisitors=true;findId("reload-stats").click();true');
+    await until('findId("kpi-conv-rate").textContent==="—"');
+    console.log('PASS download attribution, range selection, conversion and mobile dashboard');
     console.log('PASS feedback retry and receipt');
     console.log('PASS fixed navigation, reduced motion, release links, responsive layout, crop, PNG copy, navigation, gallery, simulated payment and recovery');
   } finally {

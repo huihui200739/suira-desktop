@@ -14,7 +14,7 @@ async function checkPortal(host) {
   assert.ok(page.ok && html.includes('随序'), 'Unexpected portal homepage');
   const download = html.match(/href="(\/download\/Suira-[\d.]+-x64\.exe)"/)?.[1];
   assert.ok(download, 'No first-party Windows download');
-  const bytes = await fetch(origin + download, {headers:{Range:'bytes=0-15'}, redirect:'manual', signal:AbortSignal.timeout(20000)});
+  const bytes = await fetch(origin + download, {headers:{Range:'bytes=0-15','X-Suira-Test':'1'}, redirect:'manual', signal:AbortSignal.timeout(20000)});
   assert.equal(bytes.status,206,'Windows download does not support partial requests');
   assert.match(bytes.headers.get('content-range') || '', /^bytes 0-15\/\d+$/);
   const prefix = Buffer.from(await bytes.arrayBuffer());

@@ -1,3 +1,5 @@
+import { readInboxSession } from './inbox-session.mjs';
+
 const ALLOWED_PAGES = new Set(['/', '/releases.html', '/feedback.html', '/privacy.html']);
 const BOT_PATTERN = /bot|crawl|spider|slurp|mediapartners|headless|lighthouse|pagespeed|curl|wget|python-requests|go-http-client|postman|insomnia|uptime|monitor/i;
 const MOBILE_PATTERN = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MicroMessenger.*Mobile/i;
@@ -57,11 +59,33 @@ export async function visitorFingerprint(request, day, hash) {
   return digest.slice(0, 24);
 }
 
-async function bumpDaily(db, day, metric, dim = '', delta = 1) {
-  await db.prepare(
-    'INSERT INTO site_daily(day,metric,dim,count) VALUES (?,?,?,?) ' +
-    'ON CONFLICT(day,metric,dim) DO UPDATE SET count=count+excluded.count'
-  ).bind(day, metric, dim, delta).run();
+// Explicit test headers only classify this request. They confer no inbox privileges.
+async function testSource(request, db, hash) {
+  if (request.headers.get('X-Suira-Test') === '1') return '脚本标记';
+  const { session } = await readInboxSession(request, db, hash);
+  return session ? '管理台登录' : '';
+}
+
+function dailyStatement(db, day, metric, dim = '', unique = null) {
+  const condition = unique
+    ? 'WHERE NOT EXISTS (SELECT 1 FROM site_uniques WHERE day=? AND scope=? AND visitor=?) '
+    : '';
+  return db.prepare(
+    'INSERT INTO site_daily(day,metric,dim,count) SELECT ?,?,?,1 ' + condition +
+    'ON CONFLICT(day,metric,dim) DO UPDATE SET count=count+1'
+  ).bind(day, metric, dim, ...(unique ? [day, unique.scope, unique.visitor] : []));
+}
+
+// Check first, then claim in the same D1 transaction. Concurrent starts cannot double-count UV.
+function uniqueStatements(db, day, visitor, scope, dimensions) {
+  return [
+    ...dimensions.map(([metric, dim]) => dailyStatement(db, day, metric, dim, { scope, visitor })),
+    db.prepare('INSERT OR IGNORE INTO site_uniques(day,scope,visitor) VALUES (?,?,?)').bind(day, scope, visitor)
+  ];
+}
+
+async function bumpDaily(db, day, metric, dim) {
+  await dailyStatement(db, day, metric, dim).run();
 }
 
 async function claimUnique(db, day, scope, visitor) {
@@ -71,10 +95,10 @@ async function claimUnique(db, day, scope, visitor) {
   return Boolean(row?.visitor);
 }
 
-async function logEvent(db, kind, label = '', meta = '') {
-  await db.prepare(
+function eventStatement(db, kind, label = '', meta = '') {
+  return db.prepare(
     'INSERT INTO site_events(kind,label,meta) VALUES (?,?,?)'
-  ).bind(kind, String(label || '').slice(0, 80), String(meta || '').slice(0, 64)).run();
+  ).bind(kind, String(label || '').slice(0, 80), String(meta || '').slice(0, 64));
 }
 
 export async function recordVisit(request, env, hash) {
@@ -85,7 +109,9 @@ export async function recordVisit(request, env, hash) {
   if (!env?.FEEDBACK_DB) return new Response(null, { status: 204 });
 
   const ua = request.headers.get('User-Agent') || '';
-  if (BOT_PATTERN.test(ua)) return new Response(null, { status: 204 });
+  if (!ua || BOT_PATTERN.test(ua) || await testSource(request, env.FEEDBACK_DB, hash)) {
+    return new Response(null, { status: 204 });
+  }
 
   let body = {};
   try {
@@ -106,13 +132,12 @@ export async function recordVisit(request, env, hash) {
   const device = detectDevice(ua);
 
   try {
-    await bumpDaily(db, day, 'pv', page);
-    const isNewUv = await claimUnique(db, day, 'uv', visitor);
-    if (isNewUv) {
-      await bumpDaily(db, day, 'uv', '');
-      await bumpDaily(db, day, 'ref', source);
-      await bumpDaily(db, day, 'device', device);
-    }
+    await db.batch([
+      dailyStatement(db, day, 'web:pv', page),
+      ...uniqueStatements(db, day, visitor, 'web:uv', [
+        ['web:uv', ''], ['web:ref', source], ['web:device', device]
+      ])
+    ]);
   } catch { /* Analytics must never fail page views. */ }
 
   return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
@@ -121,22 +146,24 @@ export async function recordVisit(request, env, hash) {
 export async function recordDownload(request, installer, env, hash) {
   if (!env?.FEEDBACK_DB || !installer) return;
   const ua = request.headers.get('User-Agent') || '';
-  if (BOT_PATTERN.test(ua)) return;
   const day = beijingDay();
   const db = env.FEEDBACK_DB;
-  const visitor = await visitorFingerprint(request, day, hash);
-  const device = detectDevice(ua) === 'mobile' ? '手机端' : 'Windows / 电脑端';
   try {
-    await bumpDaily(db, day, 'dl', installer);
-    const isNewDl = await claimUnique(db, day, 'dl:' + installer, visitor);
-    if (isNewDl) {
-      await bumpDaily(db, day, 'dl_uv', installer);
-    }
-    const isNewOverallDl = await claimUnique(db, day, 'dl_all', visitor);
-    if (isNewOverallDl) {
-      await bumpDaily(db, day, 'dl_uv_all', '');
-    }
-    await logEvent(db, 'download', installer, device);
+    const test = await testSource(request, db, hash);
+    if (!test && (!ua || BOT_PATTERN.test(ua))) return;
+    const visitor = await visitorFingerprint(request, day, hash);
+    // Only a prior visit on this Beijing day can qualify as a website conversion.
+    const visited = !test && await db.prepare(
+      "SELECT 1 FROM site_uniques WHERE day=? AND scope='web:uv' AND visitor=?"
+    ).bind(day, visitor).first();
+    const group = test ? 'test' : visited ? 'web' : 'unmatched';
+    const device = detectDevice(ua) === 'mobile' ? '手机端' : '电脑端';
+    await db.batch([
+      dailyStatement(db, day, group + ':dl', installer),
+      ...uniqueStatements(db, day, visitor, group + ':dl:' + installer, [[group + ':dl_uv', installer]]),
+      ...uniqueStatements(db, day, visitor, group + ':dl_all', [[group + ':dl_uv_all', '']]),
+      eventStatement(db, group + ':download', installer, test || device)
+    ]);
   } catch { /* Never interrupt download delivery. */ }
 }
 
@@ -147,7 +174,7 @@ export async function recordActivation(env, { promo, maskedKey, deviceName }) {
   const dim = promo ? 'promo' : 'paid';
   try {
     await bumpDaily(db, day, 'act', dim);
-    await logEvent(db, promo ? 'activate_promo' : 'activate_paid', maskedKey || 'Pro 激活', String(deviceName || 'Windows PC').slice(0, 32));
+    await eventStatement(db, promo ? 'activate_promo' : 'activate_paid', maskedKey || 'Pro 激活', String(deviceName || 'Windows PC').slice(0, 32)).run();
   } catch { /* Never interrupt activation. */ }
 }
 
@@ -177,7 +204,21 @@ export async function pruneAnalytics(env) {
 }
 
 function emptyBucket() {
-  return { pv: 0, uv: 0, dl: 0, dlUv: 0, actPaid: 0, actPromo: 0, checkout: 0 };
+  return { pv: 0, uv: 0, dl: 0, dlUv: 0, actPaid: 0, actPromo: 0, checkout: 0, legacyPv: 0, legacyUv: 0 };
+}
+
+function addMetric(bucket, { metric, dim, count }) {
+  const n = Number(count);
+  switch (metric) {
+    case 'web:pv': bucket.pv += n; break;
+    case 'web:uv': bucket.uv += n; break;
+    case 'web:dl': bucket.dl += n; break;
+    case 'web:dl_uv_all': bucket.dlUv += n; break;
+    case 'act': bucket[dim === 'promo' ? 'actPromo' : 'actPaid'] += n; break;
+    case 'checkout': bucket.checkout += n; break;
+    case 'pv': bucket.legacyPv += n; break;
+    case 'uv': bucket.legacyUv += n; break;
+  }
 }
 
 export async function queryStats(env, rangeDays = 14) {
@@ -185,18 +226,17 @@ export async function queryStats(env, rangeDays = 14) {
   const dayList = recentDays(days);
   const startDay = dayList[0];
   const today = dayList[dayList.length - 1];
-  const yesterday = beijingDay(Date.now() - 86400 * 1000);
+  const yesterday = dayList[dayList.length - 2];
 
   const seriesMap = new Map(dayList.map((d) => [d, { day: d, ...emptyBucket() }]));
-  const todayStats = emptyBucket();
-  const yesterdayStats = emptyBucket();
   const rangeStats = emptyBucket();
   const totalStats = emptyBucket();
   const pageMap = new Map();
   const sourceMap = new Map();
   const devices = { desktop: 0, mobile: 0 };
-  const installerRange = new Map();
-  const installerTotal = new Map();
+  const downloads = Object.fromEntries(['web', 'test', 'unmatched', 'legacy'].map(group => [
+    group, { dl: 0, dlUv: 0, installers: new Map() }
+  ]));
   let events = [];
   let feedbackCounts = { new: 0, active: 0, done: 0, total: 0 };
   let ready = true;
@@ -211,83 +251,39 @@ export async function queryStats(env, rangeDays = 14) {
   } catch {}
 
   try {
-    const allTotals = await db.prepare(
-      'SELECT metric, dim, SUM(count) AS total FROM site_daily GROUP BY metric, dim'
-    ).all();
-    for (const row of allTotals.results || []) {
-      const n = Number(row.total) || 0;
-      if (row.metric === 'pv') totalStats.pv += n;
-      else if (row.metric === 'uv') totalStats.uv += n;
-      else if (row.metric === 'dl') {
-        totalStats.dl += n;
-        const entry = installerTotal.get(row.dim) || { name: row.dim, dl: 0, dlUv: 0 };
-        entry.dl += n;
-        installerTotal.set(row.dim, entry);
-      } else if (row.metric === 'dl_uv') {
-        const entry = installerTotal.get(row.dim) || { name: row.dim, dl: 0, dlUv: 0 };
-        entry.dlUv += n;
-        installerTotal.set(row.dim, entry);
-      } else if (row.metric === 'dl_uv_all') {
-        totalStats.dlUv += n;
-      } else if (row.metric === 'act') {
-        if (row.dim === 'promo') totalStats.actPromo += n;
-        else totalStats.actPaid += n;
-      } else if (row.metric === 'checkout') {
-        totalStats.checkout += n;
-      }
-    }
+    // Read one snapshot so a concurrent visit cannot appear in just one card.
+    const [totals, rangeRows, recentEv] = await db.batch([
+      db.prepare('SELECT metric, dim, SUM(count) AS count FROM site_daily WHERE day<=? GROUP BY metric, dim').bind(today),
+      db.prepare('SELECT day, metric, dim, count FROM site_daily WHERE day BETWEEN ? AND ?').bind(startDay, today),
+      db.prepare('SELECT created_at, kind, label, meta FROM site_events WHERE created_at>=? ORDER BY id DESC LIMIT 20')
+        .bind(new Date(Date.parse(startDay + 'T00:00:00+08:00')).toISOString().slice(0, 19).replace('T', ' '))
+    ]);
+    for (const row of totals.results) addMetric(totalStats, row);
+    for (const row of rangeRows.results) {
+      addMetric(seriesMap.get(row.day), row);
+      addMetric(rangeStats, row);
 
-    const minQueryDay = startDay < yesterday ? startDay : yesterday;
-    const rangeRows = await db.prepare(
-      'SELECT day, metric, dim, count FROM site_daily WHERE day>=?'
-    ).bind(minQueryDay).all();
+      const n = Number(row.count);
+      if (row.metric === 'web:pv') pageMap.set(row.dim, (pageMap.get(row.dim) || 0) + n);
+      if (row.metric === 'web:ref') sourceMap.set(row.dim, (sourceMap.get(row.dim) || 0) + n);
+      if (row.metric === 'web:device') devices[row.dim === 'mobile' ? 'mobile' : 'desktop'] += n;
 
-    for (const row of rangeRows.results || []) {
-      const n = Number(row.count) || 0;
-      const inRange = row.day >= startDay;
-      const seriesItem = seriesMap.get(row.day);
-      const targets = [];
-      if (seriesItem) targets.push(seriesItem);
-      if (inRange) targets.push(rangeStats);
-      if (row.day === today) targets.push(todayStats);
-      if (row.day === yesterday) targets.push(yesterdayStats);
-
-      if (row.metric === 'pv') {
-        for (const t of targets) t.pv += n;
-        if (inRange) pageMap.set(row.dim, (pageMap.get(row.dim) || 0) + n);
-      } else if (row.metric === 'uv') {
-        for (const t of targets) t.uv += n;
-      } else if (row.metric === 'ref' && inRange) {
-        sourceMap.set(row.dim, (sourceMap.get(row.dim) || 0) + n);
-      } else if (row.metric === 'device' && inRange) {
-        if (row.dim === 'mobile') devices.mobile += n;
-        else devices.desktop += n;
-      } else if (row.metric === 'dl') {
-        for (const t of targets) t.dl += n;
-        if (inRange) {
-          const entry = installerRange.get(row.dim) || { name: row.dim, dl: 0, dlUv: 0 };
+      // Unprefixed rows predate attribution. Never guess their origin from a version or device.
+      const match = /^(?:(web|test|unmatched):)?(dl|dl_uv|dl_uv_all)$/.exec(row.metric);
+      if (!match) continue;
+      const group = downloads[match[1] || 'legacy'];
+      if (match[2] === 'dl_uv_all') {
+        group.dlUv += n;
+      } else {
+        const entry = group.installers.get(row.dim) || { name: row.dim, dl: 0, dlUv: 0 };
+        if (match[2] === 'dl') {
+          group.dl += n;
           entry.dl += n;
-          installerRange.set(row.dim, entry);
-        }
-      } else if (row.metric === 'dl_uv' && inRange) {
-        const entry = installerRange.get(row.dim) || { name: row.dim, dl: 0, dlUv: 0 };
-        entry.dlUv += n;
-        installerRange.set(row.dim, entry);
-      } else if (row.metric === 'dl_uv_all') {
-        for (const t of targets) t.dlUv += n;
-      } else if (row.metric === 'act') {
-        for (const t of targets) {
-          if (row.dim === 'promo') t.actPromo += n;
-          else t.actPaid += n;
-        }
-      } else if (row.metric === 'checkout') {
-        for (const t of targets) t.checkout += n;
+        } else entry.dlUv += n;
+        group.installers.set(row.dim, entry);
       }
     }
 
-    const recentEv = await db.prepare(
-      'SELECT created_at, kind, label, meta FROM site_events ORDER BY id DESC LIMIT 20'
-    ).all();
     events = recentEv.results || [];
   } catch {
     ready = false;
@@ -298,26 +294,17 @@ export async function queryStats(env, rangeDays = 14) {
     .sort((a, b) => b.count - a.count)
     .slice(0, limit);
 
-  const installers = [...installerTotal.values()]
-    .map((item) => {
-      const r = installerRange.get(item.name);
-      return {
-        name: item.name,
-        totalDl: item.dl,
-        totalDlUv: item.dlUv,
-        rangeDl: r?.dl || 0,
-        rangeDlUv: r?.dlUv || 0
-      };
-    })
-    .sort((a, b) => b.totalDlUv - a.totalDlUv || b.totalDl - a.totalDl);
+  for (const group of Object.values(downloads)) {
+    group.installers = [...group.installers.values()].sort((a, b) => b.dlUv - a.dlUv || b.dl - a.dl);
+  }
 
   return {
     ready,
     today,
     days,
     summary: {
-      today: todayStats,
-      yesterday: yesterdayStats,
+      today: seriesMap.get(today),
+      yesterday: seriesMap.get(yesterday),
       range: rangeStats,
       total: totalStats
     },
@@ -325,7 +312,7 @@ export async function queryStats(env, rangeDays = 14) {
     pages: sortTop(pageMap, 8),
     sources: sortTop(sourceMap, 8),
     devices,
-    installers,
+    downloads,
     events,
     feedback: feedbackCounts
   };

@@ -1,3 +1,4 @@
+import {readInboxSession} from './inbox-session.mjs';
 import {mailbox,submitMail} from './smtp.mjs';
 import {queryStats} from './analytics.mjs';
 // The insert trigger makes the outbox durable even if waitUntil is interrupted.
@@ -144,9 +145,7 @@ export async function inbox(request, env, hash, ctx) {
   if (!page && (request.method !== 'POST' || request.headers.get('Origin') !== origin ||
       request.headers.get('Content-Type') !== 'application/json')) return response(403);
   const action = pathname.slice('/api/inbox/'.length);
-  const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-inbox=([a-f0-9-]{36})(?:;|$)/)?.[1];
-  const digest = token && await hash('session:' + token);
-  const session = digest && await db.prepare('SELECT 1 FROM inbox_sessions WHERE digest=? AND expires>unixepoch()').bind(digest).first();
+  const {digest, session} = await readInboxSession(request, db, hash);
   if (page) {
     return new Response(session ? view : login, {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
@@ -254,7 +253,7 @@ function shell(content) {
   return `<!doctype html><html lang="zh-CN"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>产品管理台 · 随序</title><link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/inbox.css?v=4"><script defer src="/inbox.js?v=4"></script></head>
+  <link rel="stylesheet" href="/inbox.css?v=5"><script defer src="/inbox.js?v=5"></script></head>
   <body><header><div class="header-brand"><a href="/"><img src="/icon.png" width="32" height="32" alt="">随序</a>
   <span>产品管理台</span></div>${loggedIn ? `<nav id="mode-tabs" class="mode-tabs" aria-label="管理模块">
     <button type="button" data-tab="overview" aria-pressed="true">数据概览</button>
@@ -305,19 +304,41 @@ export const view = shell(`<div id="panel-overview" class="panel-overview">
         <small id="kpi-uv-sub">今日浏览 — · 累计浏览 —</small>
       </div>
       <div class="kpi-card kpi-card--green">
-        <div class="kpi-top"><span>今日下载人数</span><em id="kpi-dl-delta" class="delta"></em></div>
+        <div class="kpi-top"><span>今日官网下载人数</span><em id="kpi-dl-delta" class="delta"></em></div>
         <strong id="kpi-dl-today" class="kpi-num">—</strong>
-        <small id="kpi-dl-sub">累计下载 — 人 · 共 — 次</small>
+        <small id="kpi-dl-sub">今日开始 — 次</small>
       </div>
       <div class="kpi-card">
         <div class="kpi-top"><span id="kpi-conv-label">近 14 天下载转化</span></div>
         <strong id="kpi-conv-rate" class="kpi-num">—</strong>
-        <small id="kpi-conv-sub">周期访客 — · 扫码意向 —</small>
+        <small id="kpi-conv-sub">同日下载访客 / 官网访客</small>
       </div>
       <div class="kpi-card kpi-card--accent">
         <div class="kpi-top"><span>Pro 累计激活</span><button type="button" id="jump-pending" class="mini-link" hidden></button></div>
         <strong id="kpi-act-total" class="kpi-num">—</strong>
         <small id="kpi-act-sub">买断 — · 赠码 — · 今日 +—</small>
+      </div>
+    </section>
+
+    <section class="card download-card" aria-label="下载来源">
+      <div class="card-head"><h2>下载来源</h2><small id="download-period"></small></div>
+      <div id="download-groups" role="group" aria-label="选择来源查看安装包分布">
+        <button type="button" data-group="web" aria-pressed="true">官网访客<strong>—</strong></button>
+        <button type="button" data-group="test" aria-pressed="false">内部测试<strong>—</strong></button>
+        <button type="button" data-group="unmatched" aria-pressed="false">未匹配访问<strong>—</strong></button>
+        <button type="button" data-group="legacy" aria-pressed="false">历史未分类<strong>—</strong></button>
+      </div>
+      <div class="download-detail">
+        <div>
+          <h3 id="installers-total">安装包下载分布</h3>
+          <div id="list-installers" class="rank-list"></div>
+        </div>
+        <div class="count-guide">
+          <h3>如何区分测试下载</h3>
+          <p>在当前登录的浏览器中<a href="/" target="_blank" rel="noopener">打开官网测试</a>，访问和下载均不计入用户指标。自动化脚本可加请求头 <code>X-Suira-Test: 1</code>。</p>
+          <p>官网转化只统计当天先访问再下载的访客。直链等无法匹配的下载和旧记录单列。按北京时间每日去重，跨日按人次累加。</p>
+          <p id="legacy-note" hidden></p>
+        </div>
       </div>
     </section>
 
@@ -329,7 +350,7 @@ export const view = shell(`<div id="panel-overview" class="panel-overview">
         </div>
         <div class="legend" aria-hidden="true">
           <span><i class="dot dot-uv"></i>访客 UV</span>
-          <span><i class="dot dot-dl"></i>下载人数</span>
+          <span><i class="dot dot-dl"></i>官网访客下载</span>
           <span><i class="dot dot-pv"></i>浏览 PV</span>
         </div>
       </div>
@@ -337,10 +358,6 @@ export const view = shell(`<div id="panel-overview" class="panel-overview">
     </section>
 
     <section class="breakdown-grid" aria-label="细项分布">
-      <div class="card">
-        <div class="card-head"><h2>安装包下载分布</h2><small id="installers-total"></small></div>
-        <div id="list-installers" class="rank-list"></div>
-      </div>
       <div class="card">
         <div class="card-head"><h2>访问来源与设备</h2><small id="device-summary"></small></div>
         <div id="device-bar" class="device-bar"></div>
@@ -353,7 +370,7 @@ export const view = shell(`<div id="panel-overview" class="panel-overview">
     </section>
 
     <section class="card events-card" aria-label="最近动态">
-      <div class="card-head"><h2>最近动态</h2><small>实时记录安装包下载与 Pro 激活</small></div>
+      <div class="card-head"><h2>最近动态</h2><small>最近 20 条下载与 Pro 激活记录 · 北京时间</small></div>
       <div id="recent-events" class="events-list"></div>
     </section>
   </div>

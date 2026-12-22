@@ -457,10 +457,13 @@ async function downloadInstaller(request, pathname, env, ctx) {
       for (const k of ['Content-Length','Content-Range','ETag','Last-Modified']) {
         if (src.headers.has(k)) out.set(k, src.headers.get(k));
       }
-      const shouldCount = request.method === 'GET' && env?.FEEDBACK_DB && (
-        src.status === 200 ||
-        (src.status === 206 && part && +part[1] === 0 && (length >= 65536 || +part[2] === bytes - 1))
-      );
+      // Ignore probes and resumes even if the upstream ignores Range and returns 200.
+      const purpose = request.headers.get('Sec-Purpose') || request.headers.get('Purpose') || '';
+      const firstRange = /^bytes=0-([0-9]*)$/.exec(range || '');
+      const minBytes = 65536;
+      const startsFile = !range || (firstRange && (!firstRange[1] || Number(firstRange[1]) + 1 >= minBytes));
+      const shouldCount = request.method === 'GET' && env?.FEEDBACK_DB && !/prefetch/i.test(purpose) &&
+        startsFile && (src.status === 200 || (+part[1] === 0 && length >= minBytes));
       if (shouldCount) {
         const job = recordDownload(request, installer, env, sha256Hex);
         if (ctx) ctx.waitUntil(job);

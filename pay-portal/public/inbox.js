@@ -122,7 +122,7 @@
   const title = item => item.category === 'bug' ? '问题反馈' : '功能建议';
   const formatTime = raw => new Date(raw.replace(' ', 'T') + 'Z').toLocaleString('zh-CN', { hour12: false });
   const shortTime = raw => new Date(raw.replace(' ', 'T') + 'Z').toLocaleString('zh-CN', {
-    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Shanghai'
   });
   const date = item => formatTime(item.created_at);
 
@@ -312,7 +312,10 @@
     '/privacy.html': '隐私与联网说明'
   };
   const EVENT_KINDS = {
-    download: { text: '下载安装包', cls: 'ev-dl' },
+    'web:download': { text: '官网访客', cls: 'ev-dl' },
+    'test:download': { text: '内部测试', cls: 'ev-test' },
+    'unmatched:download': { text: '未匹配访问', cls: 'ev-other' },
+    download: { text: '历史未分类', cls: 'ev-other' },
     activate_promo: { text: '赠码激活', cls: 'ev-promo' },
     activate_paid: { text: '买断激活', cls: 'ev-paid' }
   };
@@ -382,8 +385,8 @@
     if (mPct > 0) svg.append(svgEl('rect', { x: dPct, y: 0, width: mPct, height: 8, rx: 4, class: 'meter-teal' }));
     const meta = node('div', '', 'device-meta');
     meta.append(
-      node('span', '电脑端 ' + num(desktop) + ' 人'),
-      node('span', '手机端 ' + num(mobile) + ' 人')
+      node('span', '电脑端 ' + num(desktop) + ' 人次'),
+      node('span', '手机端 ' + num(mobile) + ' 人次')
     );
     wrap.append(svg, meta);
   }
@@ -515,6 +518,31 @@
     }
   }
 
+  let selectedGroup = 'web', downloads, displayedRange;
+  const groupButtons = $('download-groups').querySelectorAll('button');
+  function renderDownloads() {
+    if (!downloads) return;
+    for (const button of groupButtons) {
+      const key = button.dataset.group;
+      const { dl, dlUv } = downloads[key];
+      button.setAttribute('aria-pressed', String(selectedGroup === key));
+      button.querySelector('strong').textContent = num(dlUv) + ' 人次 · ' + num(dl) + ' 次';
+      if (selectedGroup === key) $('installers-total').textContent = button.firstChild.textContent + ' · 安装包下载分布';
+    }
+    renderRankList(
+      $('list-installers'),
+      downloads[selectedGroup].installers.map(it => ({ label: it.name, value: it.dlUv, dl: it.dl })),
+      'meter-green', '该来源在所选周期内暂无下载记录',
+      it => num(it.value) + ' 人次 / ' + num(it.dl) + ' 次'
+    );
+  }
+  for (const button of groupButtons) {
+    button.onclick = () => {
+      selectedGroup = button.dataset.group;
+      renderDownloads();
+    };
+  }
+
   async function loadStats() {
     const seq = ++statsSeq;
     const errEl = $('stats-error');
@@ -523,10 +551,11 @@
     try {
       const data = await api('stats', { range: statsRange });
       if (seq !== statsSeq) return;
+      if (!data.ready) throw Error('统计暂不可用，请刷新重试或检查 D1 统计表。');
       syncBadge(data.feedback?.new || 0);
 
       const { today, yesterday, range, total } = data.summary;
-      $('stats-meta').textContent = '统计日期 ' + data.today + '（北京时间）· 实时聚合';
+      $('stats-meta').textContent = '统计日期 ' + data.today + '（北京时间）· 核心指标已排除测试下载';
 
       $('kpi-uv-today').textContent = num(today.uv);
       setDelta($('kpi-uv-delta'), today.uv, yesterday.uv);
@@ -534,28 +563,26 @@
 
       $('kpi-dl-today').textContent = num(today.dlUv);
       setDelta($('kpi-dl-delta'), today.dlUv, yesterday.dlUv);
-      $('kpi-dl-sub').textContent = '累计下载 ' + num(total.dlUv) + ' 人 · 共 ' + num(total.dl) + ' 次';
+      $('kpi-dl-sub').textContent = '今日下载 ' + num(today.dl) + ' 次 · 累计 ' + num(total.dl) + ' 次';
 
-      $('kpi-conv-label').textContent = '近 ' + data.days + ' 天下载转化';
-      const conv = range.uv > 0 ? ((range.dlUv / range.uv) * 100) : 0;
-      $('kpi-conv-rate').textContent = range.uv > 0 ? conv.toFixed(1) + '%' : '0%';
-      $('kpi-conv-sub').textContent = '周期访客 ' + num(range.uv) + ' 人 · 扫码意向 ' + num(range.checkout);
+      $('kpi-conv-label').textContent = '近 ' + data.days + ' 天下载转化率';
+      $('kpi-conv-rate').textContent = range.uv ? (100 * range.dlUv / range.uv).toFixed(1) + '%' : '—';
+      $('kpi-conv-sub').textContent = '下载 ' + num(range.dlUv) + ' / 访客 ' + num(range.uv) + ' 人次';
 
       const totalAct = (total.actPaid || 0) + (total.actPromo || 0);
       const todayAct = (today.actPaid || 0) + (today.actPromo || 0);
       $('kpi-act-total').textContent = num(totalAct);
-      $('kpi-act-sub').textContent = '买断 ' + num(total.actPaid) + ' · 赠码 ' + num(total.actPromo) + ' · 今日 +' + num(todayAct);
+      $('kpi-act-sub').textContent = '买断 ' + num(total.actPaid) + ' · 赠码 ' + num(total.actPromo) + ' · 今日 +' + num(todayAct) + '\n近 ' + data.days + ' 天扫码意向 ' + num(range.checkout);
 
       renderChart(data.series);
 
-      $('installers-total').textContent = '累计 ' + num(total.dlUv) + ' 人';
-      renderRankList(
-        $('list-installers'),
-        (data.installers || []).map(it => ({ label: it.name, value: it.totalDlUv || it.totalDl, extra: it })),
-        'meter-green',
-        '暂无安装包下载记录',
-        it => num(it.extra.totalDlUv) + ' 人 / ' + num(it.extra.totalDl) + ' 次'
-      );
+      $('download-period').textContent = '近 ' + data.days + ' 天 · 按下载开始统计，点击来源查看版本';
+      displayedRange = data.days;
+      downloads = data.downloads;
+      renderDownloads();
+      $('legacy-note').hidden = !range.legacyPv && !range.legacyUv;
+      $('legacy-note').textContent = '同期另有旧版访客 ' + num(range.legacyUv) + ' 人次、浏览 ' +
+        num(range.legacyPv) + ' 次，未计入官网指标。';
 
       renderDeviceBar(data.devices);
       renderRankList(
@@ -563,7 +590,7 @@
         (data.sources || []).map(it => ({ label: it.name, value: it.count })),
         'meter-blue',
         '近 ' + data.days + ' 天暂无来源记录',
-        it => num(it.value) + ' 人'
+        it => num(it.value) + ' 人次'
       );
 
       $('pages-total').textContent = '近 ' + data.days + ' 天 ' + num(range.pv) + ' 次';
@@ -576,12 +603,12 @@
       );
 
       renderEvents(data.events);
-      if (data.ready === false) {
-        errEl.textContent = '统计数据表尚未初始化，请先在 D1 执行 analytics.sql 迁移。';
-        errEl.hidden = false;
-      }
     } catch (err) {
       if (seq === statsSeq) {
+        if (displayedRange && displayedRange !== statsRange) {
+          statsRange = displayedRange;
+          syncRange();
+        }
         errEl.textContent = err.message;
         errEl.hidden = false;
       }
@@ -612,12 +639,15 @@
   for (const btn of $('mode-tabs').children) {
     btn.onclick = () => switchTab(btn.dataset.tab);
   }
+  function syncRange() {
+    for (const b of $('range-switch').children) b.setAttribute('aria-pressed', String(Number(b.dataset.range) === statsRange));
+  }
   for (const btn of $('range-switch').children) {
     btn.onclick = () => {
       const next = Number(btn.dataset.range);
       if (next === statsRange) return;
       statsRange = next;
-      for (const b of $('range-switch').children) b.setAttribute('aria-pressed', String(Number(b.dataset.range) === statsRange));
+      syncRange();
       loadStats();
     };
   }
