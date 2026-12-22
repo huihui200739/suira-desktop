@@ -57,6 +57,70 @@ const stickerGrid = $('#sticker-grid');
 const watermarkPanel = $('#watermark-panel');
 const qrPanel = $('#qr-panel');
 const annotationDeleteBtn = $('#annotation-delete');
+const privacyFilterBtn = $('#privacy-filter-btn');
+const privacyRedactBar = $('#privacy-redact-bar');
+const privacyRedactChips = $('#privacy-redact-chips');
+const privacyRedactClose = $('#privacy-redact-close');
+const PRIVACY_CAT_STORAGE_KEY = 'suira_privacy_redact_cats';
+const PRIVACY_CAT_LABELS = { phone: '电话', name: '姓名', email: '邮箱', id: '证件', secret: '密钥/IP' };
+const PRIVACY_CAT_DEFAULTS = { phone: true, name: false, email: true, id: true, secret: true };
+let privacyRedactCats = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PRIVACY_CAT_STORAGE_KEY) || '{}');
+    const next = { ...PRIVACY_CAT_DEFAULTS };
+    for (const key of Object.keys(PRIVACY_CAT_DEFAULTS)) {
+      if (typeof saved?.[key] === 'boolean') next[key] = saved[key];
+    }
+    return next;
+  } catch {
+    return { ...PRIVACY_CAT_DEFAULTS };
+  }
+})();
+let privacyScanCache = null;
+function savePrivacyRedactCats() {
+  try { localStorage.setItem(PRIVACY_CAT_STORAGE_KEY, JSON.stringify(privacyRedactCats)); } catch {}
+}
+function validPrivacyScanCache() {
+  return privacyScanCache &&
+    privacyScanCache.showSeq === showSeq &&
+    privacyScanCache.selectionRev === selectionRev &&
+    state.selection
+    ? privacyScanCache : null;
+}
+function syncPrivacyRedactBar() {
+  if (!privacyRedactBar) return;
+  const cache = validPrivacyScanCache();
+  const counts = {};
+  if (cache) {
+    for (const m of cache.matches) {
+      const cat = m.category || 'secret';
+      counts[cat] = (counts[cat] || 0) + 1;
+    }
+  }
+  $$('[data-redact-cat]', privacyRedactBar).forEach((btn) => {
+    const cat = btn.dataset.redactCat;
+    const on = Boolean(privacyRedactCats[cat]);
+    const hitCount = cache ? (counts[cat] || 0) : null;
+    btn.classList.toggle('is-on', on);
+    btn.classList.toggle('has-hits', Boolean(hitCount && hitCount > 0));
+    btn.classList.toggle('is-zero', hitCount === 0);
+    btn.setAttribute('aria-pressed', String(on));
+    const badge = btn.querySelector('.privacy-chip-count');
+    if (badge) {
+      badge.textContent = hitCount ? String(hitCount) : '0';
+      badge.hidden = !(hitCount && hitCount > 0);
+    }
+  });
+  const open = !privacyRedactBar.hidden;
+  privacyFilterBtn?.classList.toggle('is-active', open);
+  privacyFilterBtn?.setAttribute('aria-expanded', String(open));
+}
+function setPrivacyRedactBar(open) {
+  if (!privacyRedactBar) return;
+  privacyRedactBar.hidden = !open;
+  syncPrivacyRedactBar();
+  if (open) positionSubBars();
+}
 const beautifyToggle = $('#beautify-toggle');
 const beautifyPopover = $('#beautify-popover');
 const beautifyEnabledInput = $('#beautify-enabled');
@@ -481,6 +545,7 @@ function positionSubBars() {
   if (toolDock.hidden) {
     setHidden(toolOptions, true);
     setHidden(beautifyPopover, true);
+    if (privacyRedactBar) setHidden(privacyRedactBar, true);
     return;
   }
   const dockLeft = editorMode ? parseFloat(toolDock.style.left) || 0 : (Number.isFinite(lastDock.left) ? lastDock.left : 12);
@@ -497,6 +562,18 @@ function positionSubBars() {
     const optLeft = clamp(dockLeft, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - toolOptions.offsetWidth));
     toolOptions.style.left = `${optLeft}px`;
     toolOptions.style.top = `${optTop}px`;
+  }
+  if (privacyRedactBar && !privacyRedactBar.hidden) {
+    const minTop = editorMode ? (8 - metrics.top) : 8;
+    const anchorTop = toolOptions.hidden ? dockTop : (parseFloat(toolOptions.style.top) || dockTop);
+    const barW = privacyRedactBar.offsetWidth || 320;
+    const barH = privacyRedactBar.offsetHeight || 36;
+    const optRight = toolOptions.hidden ? (dockLeft + dockW) : ((parseFloat(toolOptions.style.left) || dockLeft) + toolOptions.offsetWidth);
+    const barLeft = clamp(optRight - barW, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - barW));
+    const above = anchorTop - barH - 6;
+    const barTop = above >= minTop ? above : clamp(dockTop + dockH + 8, minTop, Math.max(minTop, viewBottom - barH));
+    privacyRedactBar.style.left = `${barLeft}px`;
+    privacyRedactBar.style.top = `${barTop}px`;
   }
   for (const panel of [toolMenu, stickerGrid, watermarkPanel, qrPanel]) {
     if (panel.hidden) continue;
@@ -548,6 +625,7 @@ function closeCapturePopovers() {
   setStickerGrid(false);
   watermarkPanel.hidden = true;
   qrPanel.hidden = true;
+  setPrivacyRedactBar(false);
 }
 
 function setDockFolded(folded) {
@@ -629,7 +707,10 @@ function syncToolOptions() {
   });
   annotationDeleteBtn.hidden = !selected;
   const privacyBtn = $('#privacy-blur-btn');
-  if (privacyBtn) privacyBtn.hidden = !['mosaic', 'mosaicBrush', 'blur'].includes(type);
+  const showPrivacy = ['mosaic', 'mosaicBrush', 'blur'].includes(type);
+  if (privacyBtn) privacyBtn.hidden = !showPrivacy;
+  if (privacyFilterBtn) privacyFilterBtn.hidden = !showPrivacy;
+  if (!showPrivacy && privacyRedactBar && !privacyRedactBar.hidden) setPrivacyRedactBar(false);
   positionSubBars();
 }
 
@@ -2049,13 +2130,109 @@ function invalidatePrivacyBlur() {
   selectionRev += 1;
   privacyBlurToken += 1;
   privacyBlurBusy = false;
+  privacyScanCache = null;
+  setPrivacyRedactBar(false);
   clearOverlayLive();
   selectionEl?.classList.remove('is-ocr-scanning');
+}
+function makeAutoRedactAnnotation(match, sel, isPreviewOnly) {
+  return {
+    id: nextAnnotationId++,
+    type: 'blur',
+    x: sel.x + match.x * sel.w,
+    y: sel.y + match.y * sel.h,
+    w: Math.max(12, match.w * sel.w),
+    h: Math.max(10, match.h * sel.h),
+    color: state.color,
+    width: 8,
+    redactSource: 'auto',
+    redactCategory: match.category || 'secret',
+    ...(isPreviewOnly ? { autoRedact: true } : {})
+  };
+}
+function applyPrivacyMatchesForCurrentCats(cache, { pushUndo = true } = {}) {
+  const isPreviewOnly = !state.payload?.capturePro;
+  const enabledMatches = cache.matches.filter((m) => privacyRedactCats[m.category || 'secret']);
+  const skippedMatches = cache.matches.filter((m) => !privacyRedactCats[m.category || 'secret']);
+  const hadAuto = state.annotations.some((item) => item?.redactSource === 'auto');
+  if (pushUndo && (hadAuto || enabledMatches.length)) pushUndoSnapshot();
+  state.annotations = state.annotations.filter((item) => item?.redactSource !== 'auto');
+  for (const m of enabledMatches) {
+    state.annotations.push(makeAutoRedactAnnotation(m, cache.sel, isPreviewOnly));
+  }
+  if (state.selectedAnnotationId && !selectedAnnotation()) state.selectedAnnotationId = null;
+  renderAnnotations();
+  syncToolOptions();
+  updateBeautifyPreview();
+  setPrivacyRedactBar(true);
+  const enabledLabels = [...new Set(enabledMatches.map((m) => m.label))].slice(0, 3).join(' / ');
+  const skippedLabels = [...new Set(skippedMatches.map((m) => PRIVACY_CAT_LABELS[m.category] || m.label))].slice(0, 2).join('、');
+  if (enabledMatches.length && skippedMatches.length) {
+    showAction(isPreviewOnly
+      ? `已预览脱敏 ${enabledMatches.length} 处（${enabledLabels}）· 另检测到 ${skippedMatches.length} 处${skippedLabels}，点上方芯片可一键勾选`
+      : `已自动脱敏 ${enabledMatches.length} 处（${enabledLabels}）· 另检测到 ${skippedMatches.length} 处${skippedLabels}，点上方「${skippedLabels}」可一并打码`);
+  } else if (enabledMatches.length) {
+    showAction(isPreviewOnly
+      ? `已预览脱敏 ${enabledMatches.length} 处（${enabledLabels}）· 导出时解锁 Pro，手动打码永久免费`
+      : `已自动脱敏 ${enabledMatches.length} 处（${enabledLabels}），点上方芯片可切换脱敏范围`);
+  } else if (skippedMatches.length) {
+    showAction(`检测到 ${skippedMatches.length} 处${skippedLabels}（当前未勾选），点击上方「${skippedLabels}」即可一键打码`);
+  } else {
+    showAction('未检测到电话、姓名、邮箱、证件或密钥等敏感信息');
+  }
+}
+function togglePrivacyCategory(cat) {
+  if (!Object.prototype.hasOwnProperty.call(PRIVACY_CAT_DEFAULTS, cat)) return;
+  const nextOn = !privacyRedactCats[cat];
+  privacyRedactCats[cat] = nextOn;
+  savePrivacyRedactCats();
+  const label = PRIVACY_CAT_LABELS[cat] || cat;
+  const cache = validPrivacyScanCache();
+  if (cache) {
+    const catMatches = cache.matches.filter((m) => (m.category || 'secret') === cat);
+    const hasExisting = state.annotations.some((item) => item?.redactSource === 'auto' && item?.redactCategory === cat);
+    if (nextOn) {
+      if (catMatches.length) {
+        pushUndoSnapshot();
+        const isPreviewOnly = !state.payload?.capturePro;
+        state.annotations = state.annotations.filter((item) => !(item?.redactSource === 'auto' && item?.redactCategory === cat));
+        for (const m of catMatches) {
+          state.annotations.push(makeAutoRedactAnnotation(m, cache.sel, isPreviewOnly));
+        }
+        renderAnnotations();
+        syncToolOptions();
+        updateBeautifyPreview();
+        showAction(`已为 ${catMatches.length} 处${label}打码（偏好已记住）`);
+      } else {
+        showAction(`已开启「${label}」自动脱敏（当前选区未检测到${label}）`);
+      }
+    } else {
+      if (hasExisting) {
+        pushUndoSnapshot();
+        state.annotations = state.annotations.filter((item) => !(item?.redactSource === 'auto' && item?.redactCategory === cat));
+        if (state.selectedAnnotationId && !selectedAnnotation()) state.selectedAnnotationId = null;
+        renderAnnotations();
+        syncToolOptions();
+        updateBeautifyPreview();
+        showAction(`已取消「${label}」自动打码（偏好已记住）`);
+      } else {
+        showAction(`已关闭「${label}」自动脱敏（偏好已记住）`);
+      }
+    }
+  } else {
+    showAction(nextOn ? `已开启「${label}」自动脱敏，点击「一键智能脱敏」立即生效` : `已关闭「${label}」自动脱敏（偏好已记住）`);
+  }
+  syncPrivacyRedactBar();
 }
 async function runPrivacyAutoBlur() {
   if (privacyBlurBusy) return;
   const sel = state.selection ? { ...state.selection } : null;
   if (!sel || sel.w < 8 || sel.h < 8) { showAction('请先框选区域后再一键脱敏', 'error'); return; }
+  const cached = validPrivacyScanCache();
+  if (cached) {
+    applyPrivacyMatchesForCurrentCats(cached, { pushUndo: true });
+    return;
+  }
   if (typeof window.suira?.ocr?.redactBoxes !== 'function') { showAction('离线智能脱敏接口不可用', 'error'); return; }
   const dataUrl = dataUrlOfSelection({ withoutAnnotations: true });
   if (!dataUrl) { showAction('无法读取选区画面', 'error'); return; }
@@ -2070,33 +2247,8 @@ async function runPrivacyAutoBlur() {
     if (token !== privacyBlurToken || startSeq !== showSeq || startSelRev !== selectionRev || !state.selection) return;
     if (!res?.ok) throw new Error(res?.error || '脱敏扫描失败');
     const matches = Array.isArray(res.matches) ? res.matches : [];
-    if (!matches.length) {
-      showAction('未检测到手机号、邮箱、身份证或密钥等敏感信息');
-      return;
-    }
-    pushUndoSnapshot();
-    const isPreviewOnly = !state.payload?.capturePro;
-    for (const m of matches) {
-      const x = sel.x + m.x * sel.w;
-      const y = sel.y + m.y * sel.h;
-      const w = Math.max(12, m.w * sel.w);
-      const h = Math.max(10, m.h * sel.h);
-      state.annotations.push({
-        id: nextAnnotationId++,
-        type: 'blur',
-        x, y, w, h,
-        color: state.color,
-        width: 8,
-        ...(isPreviewOnly ? { autoRedact: true } : {})
-      });
-    }
-    renderAnnotations();
-    syncToolOptions();
-    updateBeautifyPreview();
-    const kinds = [...new Set(matches.map(m => m.label))].slice(0, 3).join(' / ');
-    showAction(isPreviewOnly
-      ? `已预览脱敏 ${matches.length} 处（${kinds}）· 导出时解锁 Pro，手动打码永久免费`
-      : `已自动脱敏 ${matches.length} 处（${kinds}），Ctrl+Z 可撤销`);
+    privacyScanCache = { showSeq: startSeq, selectionRev: startSelRev, sel, matches };
+    applyPrivacyMatchesForCurrentCats(privacyScanCache, { pushUndo: true });
   } catch (error) {
     if (token === privacyBlurToken && startSeq === showSeq) showAction(error?.message || '智能脱敏失败', 'error');
   } finally {
@@ -3144,7 +3296,7 @@ function setupEvents() {
   // 标注拖拽必须继续入队（画笔靠这些点连线，矩形/箭头靠它们实时预览），
   // 只是这期间不显示取色放大镜；只有指针压在面板控件上才整帧丢弃。
   root.addEventListener('pointermove', (event) => {
-    const blocked = overlayLive.active || event.target.closest('button, textarea, .tool-dock, .ocr-live-dock, .tool-options, .beautify-popover, .ocr-result, .original-viewer, .text-editor, .color-popover, .capture-hint, .loading-state, .overlay-live-layer, .pro-export-gate');
+    const blocked = overlayLive.active || event.target.closest('button, textarea, .tool-dock, .ocr-live-dock, .tool-options, .privacy-redact-bar, .beautify-popover, .ocr-result, .original-viewer, .text-editor, .color-popover, .capture-hint, .loading-state, .overlay-live-layer, .pro-export-gate');
     if (blocked) {
       dropPendingPointer(); setMagnifierVisible(false);
       if (!state.drawing && root.style.cursor) root.style.cursor = '';
@@ -3654,7 +3806,13 @@ function setupEvents() {
     }
     if (event.target.closest('#annotation-delete')) deleteSelectedAnnotation();
     if (event.target.closest('#privacy-blur-btn')) runPrivacyAutoBlur();
+    if (event.target.closest('#privacy-filter-btn')) setPrivacyRedactBar(Boolean(privacyRedactBar?.hidden));
   });
+  privacyRedactChips?.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-redact-cat]');
+    if (chip) togglePrivacyCategory(chip.dataset.redactCat);
+  });
+  privacyRedactClose?.addEventListener('click', () => setPrivacyRedactBar(false));
 
   document.addEventListener('click', (event) => {
     if (!event.target.closest('#tool-more, #tool-menu')) setMoreMenu(false);
@@ -3723,11 +3881,11 @@ function setupEvents() {
       if (event.key === 'Escape') { event.preventDefault(); closeOcrResult(); }
       return;
     }
-    if (event.key === 'Escape' && [toolMenu, stickerGrid, watermarkPanel, qrPanel].some(panel => !panel.hidden)) {
+    if (event.key === 'Escape' && [toolMenu, stickerGrid, watermarkPanel, qrPanel, privacyRedactBar].some(panel => panel && !panel.hidden)) {
       event.preventDefault();
-      const trigger = !stickerGrid.hidden ? stickerToggle : moreButton;
+      const trigger = !stickerGrid.hidden ? stickerToggle : (privacyRedactBar && !privacyRedactBar.hidden ? privacyFilterBtn : moreButton);
       closeCapturePopovers();
-      trigger.focus();
+      trigger?.focus();
       return;
     }
     // 焦点在文本框里时，键盘属于文本输入：Ctrl+A 必须是「全选文字」，
@@ -4052,6 +4210,8 @@ function resetOverlay() {
   closeProExportGate();
   setHidden(toolDock, true);
   setHidden(toolOptions, true);
+  setPrivacyRedactBar(false);
+  privacyScanCache = null;
   setHidden(beautifyPopover, true);
   beautifyToggle?.classList.remove('is-enabled');
   beautifyToggle?.setAttribute('aria-expanded', 'false');

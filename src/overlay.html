@@ -139,8 +139,21 @@
         <button type="button" class="option-pill option-width" data-font-only data-width="10" hidden></button>
         <button type="button" class="option-pill option-width" data-font-only data-width="12" hidden></button>
       </div>
-      <button type="button" class="option-pill" id="privacy-blur-btn" hidden title="离线识别手机号/邮箱/身份证/密钥并自动打码">一键智能脱敏 <span class="capture-pro">Pro</span></button>
+      <button type="button" class="option-pill" id="privacy-blur-btn" hidden title="离线精准识别电话/姓名/邮箱/证件/密钥并自动打码">一键智能脱敏 <span class="capture-pro">Pro</span></button>
+      <button type="button" class="option-pill option-icon-btn" id="privacy-filter-btn" hidden aria-expanded="false" aria-controls="privacy-redact-bar" title="自选脱敏类型（可开关姓名/电话/邮箱等）"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
       <button type="button" class="option-pill option-danger" id="annotation-delete" hidden>删除标注</button>
+    </div>
+
+    <div class="privacy-redact-bar" id="privacy-redact-bar" role="group" aria-label="智能脱敏范围" hidden>
+      <span class="privacy-redact-title">脱敏项</span>
+      <div class="privacy-redact-chips" id="privacy-redact-chips">
+        <button type="button" class="privacy-chip is-on" data-redact-cat="phone" aria-pressed="true"><span>电话</span><em class="privacy-chip-count" hidden>0</em></button>
+        <button type="button" class="privacy-chip" data-redact-cat="name" aria-pressed="false"><span>姓名</span><em class="privacy-chip-count" hidden>0</em></button>
+        <button type="button" class="privacy-chip is-on" data-redact-cat="email" aria-pressed="true"><span>邮箱</span><em class="privacy-chip-count" hidden>0</em></button>
+        <button type="button" class="privacy-chip is-on" data-redact-cat="id" aria-pressed="true"><span>证件</span><em class="privacy-chip-count" hidden>0</em></button>
+        <button type="button" class="privacy-chip is-on" data-redact-cat="secret" aria-pressed="true"><span>密钥/IP</span><em class="privacy-chip-count" hidden>0</em></button>
+      </div>
+      <button type="button" class="privacy-redact-close" id="privacy-redact-close" aria-label="收起脱敏项" title="收起">×</button>
     </div>
 
     <div class="capture-popover sticker-grid" id="sticker-grid" role="group" aria-label="贴纸" hidden></div>

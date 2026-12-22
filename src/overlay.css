@@ -286,6 +286,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .tool-capsule [hidden] { display: none; }
 #capture-root.is-annotating-drag .tool-dock,
 #capture-root.is-annotating-drag .tool-options,
+#capture-root.is-annotating-drag .privacy-redact-bar,
 #capture-root.is-annotating-drag .beautify-popover {
   opacity: 0;
   pointer-events: none;
@@ -1440,3 +1441,117 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 }
 .pro-gate-secondary:hover { background: var(--surface-hover); color: var(--ink); }
 .pro-gate-secondary[hidden] { display: none; }
+
+/* 智能脱敏分类筛选胶囊栏 */
+.option-pill.option-icon-btn {
+  min-width: 28px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.privacy-redact-bar {
+  position: absolute;
+  z-index: 46;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--overlay-capsule-edge, var(--floating-edge));
+  background: var(--overlay-capsule-sub-bg, var(--surface));
+  box-shadow: var(--overlay-capsule-shadow, var(--shadow-lift));
+  backdrop-filter: blur(18px) saturate(1.16);
+  font-size: var(--text-1);
+  color: var(--ink);
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(4px); }
+}
+.privacy-redact-bar[hidden] { display: none; }
+.privacy-redact-title {
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+}
+.privacy-redact-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.privacy-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--control-field);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), opacity var(--dur-quick) var(--ease-out);
+}
+.privacy-chip:hover {
+  background: var(--control-selected);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.privacy-chip.is-on {
+  background: var(--overlay-tool-active-bg, var(--accent-3));
+  border-color: var(--overlay-tool-active-edge, var(--accent-8));
+  color: var(--overlay-tool-active-ink, var(--accent-11));
+  font-weight: 600;
+}
+.privacy-chip.has-hits:not(.is-on) {
+  border-color: color-mix(in srgb, var(--jade-9) 55%, var(--line));
+  background: color-mix(in srgb, var(--jade-3) 56%, var(--paper-raised));
+  color: var(--jade-11);
+}
+.privacy-chip.is-zero {
+  opacity: 0.62;
+}
+.privacy-chip.is-zero:hover {
+  opacity: 1;
+}
+.privacy-chip-count {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent-9) 16%, transparent);
+  color: inherit;
+}
+.privacy-chip.has-hits:not(.is-on) .privacy-chip-count {
+  background: var(--jade-9);
+  color: var(--on-accent);
+}
+.privacy-chip-count[hidden] { display: none; }
+.privacy-redact-close {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+.privacy-redact-close:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
