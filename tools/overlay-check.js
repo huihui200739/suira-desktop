@@ -1062,9 +1062,37 @@ const check = (name, cond, detail) => {
       const drag=(x1,y1,x2,y2)=>{sendPointer('pointerdown',x1,y1);sendPointer('pointermove',x2,y2,true);sendPointer('pointerup',x2,y2,true);};
       const click=selector=>document.querySelector(selector).click();
       const inViewport=el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;};
-      click('[data-tool="ellipse"]'); click('[data-style="filled"]'); drag(440,260,485,278);
+      click('[data-tool="rect"]'); click('[data-variant="ellipse"]'); click('[data-style="filled"]'); drag(440,260,485,278);
       const ellipse=state.annotations.at(-1);
       const circle=ellipse.w===ellipse.h&&OverlayTools.hitTestSingle(ellipse,{x:460,y:280});
+      // Unfilled ellipse interior drag, shape group conversion & arrow secondary edit + midpoint rotate (cleaned up after)
+      const savedBeforeShapeTest = state.annotations.slice();
+      state.selectedAnnotationId = null;
+      click('[data-style="filled"]');
+      click('[data-variant="ellipse"]'); drag(520,250,620,330);
+      const unfilledEllipse = state.annotations.at(-1);
+      const ellipseInteriorHit = unfilledEllipse?.type === 'ellipse' && OverlayTools.hitTestSingle(unfilledEllipse, { x: 570, y: 290 });
+      click('[data-variant="star"]');
+      const convertedToStar = unfilledEllipse?.type === 'star';
+      click('[data-tool="arrow"]'); drag(520,360,640,360);
+      const arrowItem = state.annotations.at(-1);
+      const arrowHasRotateHandle = Boolean(OverlayTools.annotationHandles(arrowItem).find(h => h.id === 'rotate'));
+      root.dispatchEvent(new PointerEvent('pointerdown',{clientX:640,clientY:360,button:0,buttons:1,pointerId:31,bubbles:true}));
+      root.dispatchEvent(new PointerEvent('pointermove',{clientX:640,clientY:320,button:0,buttons:1,pointerId:31,bubbles:true}));
+      flushPointerNow();
+      root.dispatchEvent(new PointerEvent('pointerup',{clientX:640,clientY:320,button:0,buttons:0,pointerId:31,bubbles:true}));
+      const arrowEndpointEdited = Math.round(arrowItem.to.y) === 320;
+      const midNow = OverlayTools.annotationHandles(arrowItem).find(h => h.id === 'rotate');
+      const lenBeforeRot = Math.hypot(arrowItem.to.x - arrowItem.from.x, arrowItem.to.y - arrowItem.from.y);
+      root.dispatchEvent(new PointerEvent('pointerdown',{clientX:midNow.x,clientY:midNow.y,button:0,buttons:1,pointerId:32,bubbles:true}));
+      root.dispatchEvent(new PointerEvent('pointermove',{clientX:midNow.x,clientY:midNow.y+40,button:0,buttons:1,pointerId:32,bubbles:true}));
+      flushPointerNow();
+      root.dispatchEvent(new PointerEvent('pointerup',{clientX:midNow.x,clientY:midNow.y+40,button:0,buttons:0,pointerId:32,bubbles:true}));
+      const lenAfterRot = Math.hypot(arrowItem.to.x - arrowItem.from.x, arrowItem.to.y - arrowItem.from.y);
+      const arrowRotated = Math.abs(lenAfterRot - lenBeforeRot) < 1.5 && Math.abs(arrowItem.to.x - arrowItem.from.x) < 2 && arrowItem.to.y > arrowItem.from.y;
+      state.annotations = savedBeforeShapeTest;
+      state.selectedAnnotationId = null;
+      renderAnnotations();
       const propertyBar=Math.abs(toolDock.getBoundingClientRect().top-toolOptions.getBoundingClientRect().bottom-6)<1&&inViewport(toolOptions);
       click('[data-tool="line"]'); click('[data-style="dashed"]'); drag(505,260,560,302);
       const line=state.annotations.at(-1);
@@ -1172,7 +1200,7 @@ const check = (name, cond, detail) => {
       const committedStyle=textItem.backdrop && !textItem.bold && textItem.width===6;
       click('[data-style="bold"]');click('[data-style="backdrop"]');
       const postStyle=textItem.bold && !textItem.backdrop;
-      return {nestedLines,liveStyle,committedStyle,postStyle,maskErased,inkErased,persisted,spotlightPersistsDuringArrow,partialErase,restoreStroke,restoreErase,freeMask,directHighlight,freeGate,circle,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
+      return {nestedLines,liveStyle,committedStyle,postStyle,maskErased,inkErased,persisted,spotlightPersistsDuringArrow,partialErase,restoreStroke,restoreErase,freeMask,directHighlight,freeGate,circle,ellipseInteriorHit,convertedToStar,arrowHasRotateHandle,arrowEndpointEdited,arrowRotated,propertyBar,dashedLine,horizontalHighlight,stickerPanel,scaled,undoScale,redoScale,menuFits,menuKeys,watermark,exportPixels,folded,expanded,menuDismissed};
     })()`);
     for (const [name, ok] of Object.entries(compactTools)) check(name, ok);
 

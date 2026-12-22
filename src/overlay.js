@@ -46,8 +46,9 @@ const toolVariants = $('#tool-variants');
 const toolColorSep = $('#tool-color-sep');
 const toolOptionsSep = $('#tool-options-sep');
 const toolWidths = $('#tool-widths');
-const COLOR_TOOLS = ['pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'line', 'text', 'steps'];
-const WIDTH_TOOLS = ['eraser', 'mosaicBrush', 'pen', 'highlighter', 'rect', 'ellipse', 'arrow', 'line', 'text', 'blur', 'mosaic'];
+const SHAPE_TYPES = ['rect', 'roundRect', 'ellipse', 'triangle', 'diamond', 'star'];
+const COLOR_TOOLS = ['pen', 'highlighter', ...SHAPE_TYPES, 'arrow', 'line', 'text', 'steps'];
+const WIDTH_TOOLS = ['eraser', 'mosaicBrush', 'pen', 'highlighter', ...SHAPE_TYPES, 'arrow', 'line', 'text', 'blur', 'mosaic'];
 const toolStyles = $('#tool-styles');
 const moreButton = $('#tool-more');
 const toolMenu = $('#tool-menu');
@@ -65,12 +66,36 @@ const beautifySwatches = $('#beautify-swatches');
 const OverlayTools = window.SuiraOverlayTools;
 
 const isStroke = type => ['pen','highlighter','eraser','mosaicBrush'].includes(type);
-const ANNOTATION_TYPES = ['eraser','mosaicBrush', 'pen', 'highlighter', 'rect', 'ellipse', 'spotlight', 'arrow', 'line', 'mosaic', 'blur'];
+const ANNOTATION_TYPES = ['eraser','mosaicBrush', 'pen', 'highlighter', ...SHAPE_TYPES, 'spotlight', 'arrow', 'line', 'mosaic', 'blur'];
 const mosaicModes = [['mosaic','框选','M'],['mosaicBrush','涂抹','M'],['blur','模糊','B']];
-const TOOL_GROUPS = { mosaic:mosaicModes, mosaicBrush:mosaicModes, blur:mosaicModes };
+const shapeModes = [
+  ['rect', '矩形', 'R'],
+  ['roundRect', '圆角', 'R'],
+  ['ellipse', '椭圆', 'E'],
+  ['triangle', '三角', 'R'],
+  ['diamond', '菱形', 'R'],
+  ['star', '星形', 'R']
+];
+const SHAPE_ICONS = {
+  rect: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/></svg>',
+  roundRect: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="5.5"/></svg>',
+  ellipse: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg>',
+  triangle: '<svg viewBox="0 0 24 24"><path d="M12 4.5 20 19H4Z"/></svg>',
+  diamond: '<svg viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="m12 3.5 2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.5l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7Z"/></svg>'
+};
+const TOOL_GROUPS = {
+  mosaic: mosaicModes, mosaicBrush: mosaicModes, blur: mosaicModes,
+  rect: shapeModes, roundRect: shapeModes, ellipse: shapeModes,
+  triangle: shapeModes, diamond: shapeModes, star: shapeModes
+};
 const TOOL_STYLES = {
   rect: [['filled', '■', '实心'], ['rounded', '▢', '圆角']],
+  roundRect: [['filled', '■', '实心']],
   ellipse: [['filled', '●', '实心']],
+  triangle: [['filled', '▲', '实心']],
+  diamond: [['filled', '◆', '实心']],
+  star: [['filled', '★', '实心']],
   line: [['dashed', '┄', '虚线']],
   highlighter: [['straight', '―', '水平直线']],
   text: [['bold', 'B', '加粗'], ['backdrop', '▣', '文字底色']]
@@ -707,7 +732,12 @@ function setTool(tool) {
     state.selectedAnnotationId = null;
   }
   root.dataset.tool = tool;
-  const dockGroup = { mosaicBrush: 'mosaic', blur: 'mosaic' }[tool] || tool;
+  const dockGroup = {
+    mosaicBrush: 'mosaic', blur: 'mosaic',
+    roundRect: 'rect', ellipse: 'rect', triangle: 'rect', diamond: 'rect', star: 'rect'
+  }[tool] || tool;
+  const shapeBtn = $('#shape-tool-btn');
+  if (shapeBtn && SHAPE_ICONS[tool]) shapeBtn.innerHTML = SHAPE_ICONS[tool];
   $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => button.classList.toggle('is-active', button.dataset.tool === dockGroup));
   toolDock.querySelector('[data-tool="select"]').classList.toggle('is-active', tool === 'select');
   state.colorPickActive = false;
@@ -1172,14 +1202,36 @@ function drawSelectionIndicator(ctx) {
       ctx.shadowColor = shadowInk;
       ctx.shadowBlur = 4;
       ctx.shadowOffsetY = 1;
-      ctx.beginPath();
-      ctx.arc(h.x, h.y, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = handleFill;
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.lineWidth = 1.75;
-      ctx.strokeStyle = handleRing;
-      ctx.stroke();
+      if (h.kind === 'rotate') {
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 8, 0, Math.PI * 2);
+        ctx.fillStyle = handleRing;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = handleFill;
+        ctx.stroke();
+        // Crisp circular rotate icon inside midpoint knob
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 3.8, -Math.PI * 0.72, Math.PI * 0.82);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = handleFill;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(h.x + 1.8, h.y - 4.4);
+        ctx.lineTo(h.x + 4.3, h.y - 3.3);
+        ctx.lineTo(h.x + 2.7, h.y - 1.1);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 4.8, 0, Math.PI * 2);
+        ctx.fillStyle = handleFill;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = 1.75;
+        ctx.strokeStyle = handleRing;
+        ctx.stroke();
+      }
       ctx.restore();
     }
   } else {
@@ -1341,10 +1393,13 @@ function drawAnnotation(item, ctx = annotationCtx) {
     ctx.moveTo(item.points[0].x, item.points[0].y);
     for (let i = 1; i < item.points.length; i++) ctx.lineTo(item.points[i].x, item.points[i].y);
     ctx.stroke();
-  } else if (item.type === 'rect') {
+  } else if (item.type === 'rect' || item.type === 'roundRect') {
     const box = OverlayTools.annotationBounds(item);
     ctx.beginPath();
-    ctx.roundRect(box.x, box.y, box.w, box.h, item.rounded ? Math.min(8, box.w / 2, box.h / 2) : 0);
+    const radius = item.type === 'roundRect'
+      ? Math.min(14, box.w * 0.24, box.h * 0.24)
+      : item.rounded ? Math.min(8, box.w / 2, box.h / 2) : 0;
+    ctx.roundRect(box.x, box.y, box.w, box.h, radius);
     if (item.filled) ctx.fill(); else ctx.stroke();
   } else if (item.type === 'ellipse') {
     const cx = item.x + item.w / 2, cy = item.y + item.h / 2;
@@ -1352,6 +1407,44 @@ function drawAnnotation(item, ctx = annotationCtx) {
     if (rx > 0.5 && ry > 0.5) {
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      if (item.filled) ctx.fill(); else ctx.stroke();
+    }
+  } else if (item.type === 'triangle') {
+    const box = OverlayTools.annotationBounds(item);
+    if (box.w > 1 && box.h > 1) {
+      ctx.beginPath();
+      ctx.moveTo(box.x + box.w / 2, box.y);
+      ctx.lineTo(box.x + box.w, box.y + box.h);
+      ctx.lineTo(box.x, box.y + box.h);
+      ctx.closePath();
+      if (item.filled) ctx.fill(); else ctx.stroke();
+    }
+  } else if (item.type === 'diamond') {
+    const box = OverlayTools.annotationBounds(item);
+    if (box.w > 1 && box.h > 1) {
+      const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, box.y);
+      ctx.lineTo(box.x + box.w, cy);
+      ctx.lineTo(cx, box.y + box.h);
+      ctx.lineTo(box.x, cy);
+      ctx.closePath();
+      if (item.filled) ctx.fill(); else ctx.stroke();
+    }
+  } else if (item.type === 'star') {
+    const box = OverlayTools.annotationBounds(item);
+    if (box.w > 2 && box.h > 2) {
+      const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+      const rx = box.w / 2, ry = box.h / 2;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i += 1) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+        const ratio = i % 2 === 0 ? 1 : 0.42;
+        const px = cx + Math.cos(angle) * rx * ratio;
+        const py = cy + Math.sin(angle) * ry * ratio;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
       if (item.filled) ctx.fill(); else ctx.stroke();
     }
   } else if (item.type === 'arrow') {
@@ -2574,17 +2667,25 @@ async function copyOcrText(translated = false, paste = false) {
 
 function startAnnotationResize(item, handle, p) {
   state.selectedAnnotationId = item.id;
+  const originSegment = (item.type === 'arrow' || item.type === 'line') && item.from && item.to
+    ? {
+        mx: (item.from.x + item.to.x) / 2,
+        my: (item.from.y + item.to.y) / 2,
+        halfLen: Math.hypot(item.to.x - item.from.x, item.to.y - item.from.y) / 2
+      }
+    : null;
   state.drawing = {
     type: 'resize-annotation',
     id: item.id,
     handle: handle.id,
     start: p,
-    handleOffset: { dx: handle.x - p.x, dy: handle.y - p.y },
+    handleOffset: handle.kind === 'rotate' ? { dx: 0, dy: 0 } : { dx: handle.x - p.x, dy: handle.y - p.y },
     origin: OverlayTools.annotationBounds(item, measureCanvasText),
+    originSegment,
     moved: false,
     snapshot: { annotations: cloneAnnotations(), steps: state.steps }
   };
-  root.style.cursor = handle.cursor || 'nwse-resize';
+  root.style.cursor = handle.kind === 'rotate' ? 'grabbing' : (handle.cursor || 'nwse-resize');
   renderAnnotations();
   syncToolOptions();
 }
@@ -2604,40 +2705,42 @@ function startAnnotationMove(item, p) {
   syncToolOptions();
 }
 
-function findAnyAnnotationHandle(p, radius = 9) {
+function findAnyAnnotationHandle(p, radius = 9, onlyTypes = null) {
   if (!OverlayTools || !Array.isArray(state.annotations)) return null;
   for (let i = state.annotations.length - 1; i >= 0; i -= 1) {
     const ann = state.annotations[i];
+    if (onlyTypes && !onlyTypes.includes(ann?.type)) continue;
     const handle = OverlayTools.hitTestAnnotationHandle(ann, p, radius, measureCanvasText);
     if (handle) return { item: ann, handle };
   }
   return null;
 }
 
-function tryInteractAnnotation(p, { allowUnselected = true } = {}) {
+function tryInteractAnnotation(p, { allowUnselected = true, onlyTypes = null } = {}) {
   if (!OverlayTools) return false;
   const sel = selectedAnnotation();
   if (sel) {
-    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 9, measureCanvasText);
+    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 10, measureCanvasText);
     if (handle) {
       startAnnotationResize(sel, handle, p);
       return true;
     }
   }
-  // 多个框/标注共存时，直接拖拽任意一个已有框的四角/四边中点即可立即选中并调节，不必先切换工具
+  // 多个框/标注共存时，直接拖拽任意一个已有框的四角/端点/旋转手柄即可立即选中并调节，不必先切换工具
   if (allowUnselected) {
-    const anyHandle = findAnyAnnotationHandle(p, 9);
+    const anyHandle = findAnyAnnotationHandle(p, 10, onlyTypes);
     if (anyHandle) {
       startAnnotationResize(anyHandle.item, anyHandle.handle, p);
       return true;
     }
   }
-  if (sel && OverlayTools.hitTestSingle(sel, p, 10, measureCanvasText)) {
+  if (sel && (!onlyTypes || onlyTypes.includes(sel.type)) && OverlayTools.hitTestSingle(sel, p, 10, measureCanvasText)) {
     startAnnotationMove(sel, p);
     return true;
   }
   if (!allowUnselected) return false;
-  const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 10, measureCanvasText);
+  const candidates = onlyTypes ? state.annotations.filter(a => a && onlyTypes.includes(a.type)) : state.annotations;
+  const hit = OverlayTools.hitTestAnnotations(candidates, p, 10, measureCanvasText);
   if (hit) {
     startAnnotationMove(hit, p);
     return true;
@@ -2647,22 +2750,25 @@ function tryInteractAnnotation(p, { allowUnselected = true } = {}) {
 
 function updateAnnotationHoverCursor(p) {
   if (state.drawing || !hasSelection() || !OverlayTools) return;
-  if (state.mode === 'annotate' && ['line','arrow'].includes(state.tool)) { root.style.cursor = 'crosshair'; return; }
+  const isLineTool = state.mode === 'annotate' && ['line', 'arrow'].includes(state.tool);
+  const onlyTypes = isLineTool ? ['arrow', 'line'] : null;
   const sel = selectedAnnotation();
   if (sel) {
-    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 9, measureCanvasText);
+    const handle = OverlayTools.hitTestAnnotationHandle(sel, p, 10, measureCanvasText);
     if (handle) { root.style.cursor = handle.cursor || 'nwse-resize'; return; }
   }
   const allowHoverAny = state.mode === 'select' || (state.mode === 'annotate' && !isStroke(state.tool) && state.tool !== 'text');
   if (allowHoverAny) {
-    const anyHandle = findAnyAnnotationHandle(p, 9);
+    const anyHandle = findAnyAnnotationHandle(p, 10, onlyTypes);
     if (anyHandle) { root.style.cursor = anyHandle.handle.cursor || 'nwse-resize'; return; }
   }
-  if (sel && OverlayTools.hitTestSingle(sel, p, 10, measureCanvasText)) { root.style.cursor = 'move'; return; }
+  if (sel && (!onlyTypes || onlyTypes.includes(sel.type)) && OverlayTools.hitTestSingle(sel, p, 10, measureCanvasText)) { root.style.cursor = 'move'; return; }
   if (allowHoverAny) {
-    const hit = OverlayTools.hitTestAnnotations(state.annotations, p, 10, measureCanvasText);
+    const candidates = onlyTypes ? state.annotations.filter(a => a && onlyTypes.includes(a.type)) : state.annotations;
+    const hit = OverlayTools.hitTestAnnotations(candidates, p, 10, measureCanvasText);
     if (hit) { root.style.cursor = 'move'; return; }
   }
+  if (isLineTool) { root.style.cursor = 'crosshair'; return; }
   if (root.style.cursor) root.style.cursor = '';
 }
 
@@ -2741,8 +2847,11 @@ function startAnnotation(event, p) {
   if (!state.selection) return;
   const s = state.selection;
   const isFreehand = isStroke(state.tool);
-  if (!isFreehand && !['text','arrow','line'].includes(state.tool) && !event.altKey && tryInteractAnnotation(p)) {
-    return;
+  if (!isFreehand && state.tool !== 'text' && !event.altKey) {
+    const lineMode = ['arrow', 'line'].includes(state.tool);
+    if (tryInteractAnnotation(p, { allowUnselected: true, onlyTypes: lineMode ? ['arrow', 'line'] : null })) {
+      return;
+    }
   }
   if (state.tool === 'text') {
     if (!textEditor.hidden) {
@@ -2779,7 +2888,7 @@ function startAnnotation(event, p) {
   if (state.tool === 'sticker') {
     setStickerGrid(false);
     addAnnotation({ type: 'sticker', x: p.x, y: p.y, size: 40, glyph: state.sticker }, { select: true });
-  } else if (['mosaic', 'blur', 'rect', 'ellipse', 'spotlight'].includes(state.tool)) {
+  } else if (['mosaic', 'blur', ...SHAPE_TYPES, 'spotlight'].includes(state.tool)) {
     state.drawing = { ...style, type: state.tool, start: p, current: p, x: p.x, y: p.y, w: 0, h: 0, color: state.color, width: state.lineWidth };
   } else if (isStroke(state.tool)) {
     state.drawing = { ...style, type: state.tool, points: [p], color: state.color, width: state.lineWidth };
@@ -2818,9 +2927,9 @@ function updateMove(p) {
 function updateAnnotation(p) {
   if (!state.drawing) return;
   const d = state.drawing;
-  if (['rect', 'ellipse', 'spotlight', 'arrow', 'line', 'mosaic', 'blur'].includes(d.type)) {
+  if ([...SHAPE_TYPES, 'spotlight', 'arrow', 'line', 'mosaic', 'blur'].includes(d.type)) {
     p = boundedAnnotationPoint(p);
-    if (p.shiftKey && (d.type === 'ellipse' || d.type === 'line')) {
+    if (p.shiftKey && (SHAPE_TYPES.includes(d.type) || d.type === 'line' || d.type === 'arrow')) {
       p = OverlayTools.constrainPoint(d.type, d.start, p, state.selection);
     }
     d.current = p;
@@ -2862,7 +2971,13 @@ function updateAnnotationResize(p) {
   if (!state.drawing.moved && dist < 2) return;
   state.drawing.moved = true;
   const off = state.drawing.handleOffset || { dx: 0, dy: 0 };
-  OverlayTools.resizeAnnotation(item, state.drawing.handle, { x: p.x + off.dx, y: p.y + off.dy }, state.drawing.origin);
+  OverlayTools.resizeAnnotation(
+    item,
+    state.drawing.handle,
+    { x: p.x + off.dx, y: p.y + off.dy, shiftKey: Boolean(p.shiftKey) },
+    state.drawing.origin,
+    state.drawing.originSegment
+  );
   renderAnnotations();
 }
 
@@ -2955,7 +3070,7 @@ function endAnnotation() {
   state.drawing = null;
   if (isStroke(d.type)) {
     if (d.points.length > 1 || d.type === 'eraser' || d.type === 'mosaicBrush') addAnnotation(d);
-  } else if (d.type === 'rect' || d.type === 'ellipse' || d.type === 'spotlight') {
+  } else if (SHAPE_TYPES.includes(d.type) || d.type === 'spotlight') {
     const rect = { ...d, x: Math.min(d.start.x, d.current.x), y: Math.min(d.start.y, d.current.y), w: Math.abs(d.current.x - d.start.x), h: Math.abs(d.current.y - d.start.y) };
     if (rect.w > 2 && rect.h > 2) addAnnotation(rect, { select: true });
   } else if (d.type === 'arrow' || d.type === 'line') {
@@ -3510,9 +3625,17 @@ function setupEvents() {
     if (variantBtn) {
       const selected = selectedAnnotation();
       const variant = variantBtn.dataset.variant;
-      if (selected && ['mosaic','blur'].includes(selected.type) && ['mosaic', 'blur'].includes(variant) && variant !== selected.type) {
+      if (selected && (
+        (['mosaic','blur'].includes(selected.type) && ['mosaic', 'blur'].includes(variant)) ||
+        (SHAPE_TYPES.includes(selected.type) && SHAPE_TYPES.includes(variant))
+      ) && variant !== selected.type) {
         pushUndoSnapshot();
         selected.type = variant;
+        if (SHAPE_TYPES.includes(variant)) {
+          state.tool = variant;
+          const shapeBtn = $('#shape-tool-btn');
+          if (shapeBtn && SHAPE_ICONS[variant]) shapeBtn.innerHTML = SHAPE_ICONS[variant];
+        }
         renderAnnotations();
         syncToolOptions();
         updateBeautifyPreview();
@@ -3750,7 +3873,7 @@ function setupEvents() {
       const color = $$('[data-color]', colorPopover).find(button => button.dataset.colorKey === key);
       if (color) { event.preventDefault(); color.click(); return; }
     }
-    const extraToolShortcuts = { k: 'spotlight', b: 'blur' };
+    const extraToolShortcuts = { k: 'spotlight', b: 'blur', e: 'ellipse' };
     if (!toolDock.hidden && extraToolShortcuts[key]) {
       event.preventDefault();
       if (state.folded) setDockFolded(false);

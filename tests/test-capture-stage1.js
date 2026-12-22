@@ -185,11 +185,18 @@ function makeValidPngBuffer(w = 4, h = 4) {
   tools.resizeAnnotation(rectCopy, 'nw', { x: 300, y: 260 }, { x: 100, y: 100, w: 160, h: 110 });
   assert.deepEqual({ x: rectCopy.x, y: rectCopy.y, w: rectCopy.w, h: rectCopy.h }, { x: 260, y: 210, w: 40, h: 50 });
   const arrowCopy = tools.cloneAnnotation(items[5]);
-  assert.equal(tools.annotationHandles(arrowCopy).length, 2, 'Arrow exposes 2 endpoint handles');
+  assert.deepEqual(tools.annotationHandles(arrowCopy).map(h => h.id), ['from', 'to', 'rotate'], 'Arrow exposes endpoints + midpoint rotate handle');
   assert.equal(tools.hitTestAnnotationHandle(arrowCopy, { x: 500, y: 380 }, 10)?.id, 'to');
   tools.resizeAnnotation(arrowCopy, 'to', { x: 560, y: 420 });
   assert.deepEqual(arrowCopy.to, { x: 560, y: 420 });
   assert.deepEqual(arrowCopy.from, { x: 400, y: 340 });
+  const preLen = Math.hypot(arrowCopy.to.x - arrowCopy.from.x, arrowCopy.to.y - arrowCopy.from.y);
+  const seg = { mx: 480, my: 380, halfLen: preLen / 2 };
+  tools.resizeAnnotation(arrowCopy, 'rotate', { x: 480, y: 430 }, null, seg);
+  const postLen = Math.hypot(arrowCopy.to.x - arrowCopy.from.x, arrowCopy.to.y - arrowCopy.from.y);
+  assert.ok(Math.abs(postLen - preLen) < 1e-6 && Math.abs(arrowCopy.to.x - arrowCopy.from.x) < 1e-6 && arrowCopy.to.y > arrowCopy.from.y, 'Midpoint rotate preserves length and rotates angle');
+  const ellipseUnfilled = { id: 99, type: 'ellipse', x: 100, y: 100, w: 120, h: 80, width: 4, filled: false };
+  assert.equal(tools.hitTestSingle(ellipseUnfilled, { x: 160, y: 140 }), true, 'Unfilled ellipse supports interior drag hit-test');
 
   // 4. Beautify layout computation (normal + 8000x5000 upper-bound clamp)
   const layout = tools.computeBeautifyLayout(400, 300, { padding: 48, radius: 18, windowChrome: true });

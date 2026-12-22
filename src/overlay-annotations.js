@@ -202,11 +202,10 @@
       const r = 14 * (item.unit || 1) + 4;
       return Math.hypot(p.x - item.x, p.y - item.y) <= r;
     }
-    if (item.type === 'rect') {
+    if (item.type === 'rect' || item.type === 'roundRect' || item.type === 'triangle' || item.type === 'diamond' || item.type === 'star') {
       const b = annotationBounds(item, measureFn);
       const hit = Math.max(tolerance, (item.width || 4) / 2 + 4);
-      const inOuter = p.x >= b.x - hit && p.x <= b.x + b.w + hit && p.y >= b.y - hit && p.y <= b.y + b.h + hit;
-      return inOuter;
+      return p.x >= b.x - hit && p.x <= b.x + b.w + hit && p.y >= b.y - hit && p.y <= b.y + b.h + hit;
     }
     if (item.type === 'ellipse') {
       const b = annotationBounds(item, measureFn);
@@ -215,10 +214,7 @@
       const cx = b.x + rx, cy = b.y + ry;
       const hit = Math.max(tolerance, (item.width || 4) / 2 + 4);
       const nxOuter = (p.x - cx) / (rx + hit), nyOuter = (p.y - cy) / (ry + hit);
-      if (nxOuter * nxOuter + nyOuter * nyOuter > 1) return false;
-      if (item.filled || rx <= hit || ry <= hit) return true;
-      const nxInner = (p.x - cx) / (rx - hit), nyInner = (p.y - cy) / (ry - hit);
-      return nxInner * nxInner + nyInner * nyInner >= 1;
+      return nxOuter * nxOuter + nyOuter * nyOuter <= 1;
     }
     const b = annotationBounds(item, measureFn);
     if (!b) return false;
@@ -263,15 +259,26 @@
     return item;
   }
 
-  const RESIZABLE_BOX_TYPES = ['rect', 'ellipse', 'spotlight', 'mosaic', 'blur'];
+  const SHAPE_TYPES = ['rect', 'roundRect', 'ellipse', 'triangle', 'diamond', 'star'];
+  const RESIZABLE_BOX_TYPES = [...SHAPE_TYPES, 'spotlight', 'mosaic', 'blur'];
 
   function annotationHandles(item, measureFn = null) {
     if (!item) return [];
     if ((item.type === 'arrow' || item.type === 'line') && item.from && item.to) {
-      return [
+      const handles = [
         { id: 'from', x: item.from.x, y: item.from.y, cursor: 'grab' },
         { id: 'to', x: item.to.x, y: item.to.y, cursor: 'grab' }
       ];
+      if (Math.hypot(item.to.x - item.from.x, item.to.y - item.from.y) >= 24) {
+        handles.push({
+          id: 'rotate',
+          kind: 'rotate',
+          x: (item.from.x + item.to.x) / 2,
+          y: (item.from.y + item.to.y) / 2,
+          cursor: 'grab'
+        });
+      }
+      return handles;
     }
     if (item.type === 'sticker') {
       const b = annotationBounds(item);
@@ -307,10 +314,11 @@
     if (!item || !p) return null;
     const handles = annotationHandles(item, measureFn);
     let best = null;
-    let bestDist = radius;
+    let bestDist = Infinity;
     for (const h of handles) {
+      const limit = h.kind === 'rotate' ? radius + 3 : radius;
       const d = Math.hypot(p.x - h.x, p.y - h.y);
-      if (d <= bestDist) {
+      if (d <= limit && d < bestDist) {
         best = h;
         bestDist = d;
       }
@@ -318,11 +326,40 @@
     return best;
   }
 
-  function resizeAnnotation(item, handleId, p, originBounds) {
+  function resizeAnnotation(item, handleId, p, originBounds, originSegment = null) {
     if (!item || !handleId || !p) return item;
     if (item.type === 'arrow' || item.type === 'line') {
-      if (handleId === 'from') item.from = { x: p.x, y: p.y };
-      else if (handleId === 'to') item.to = { x: p.x, y: p.y };
+      if (handleId === 'rotate') {
+        const mx = originSegment ? originSegment.mx : (item.from.x + item.to.x) / 2;
+        const my = originSegment ? originSegment.my : (item.from.y + item.to.y) / 2;
+        const halfLen = originSegment ? originSegment.halfLen : Math.hypot(item.to.x - item.from.x, item.to.y - item.from.y) / 2;
+        const dx = p.x - mx;
+        const dy = p.y - my;
+        if (Math.hypot(dx, dy) >= 4 && halfLen > 0.5) {
+          let angle = Math.atan2(dy, dx);
+          if (p.shiftKey) angle = Math.round(angle / (Math.PI / 12)) * (Math.PI / 12);
+          item.from = { x: mx - Math.cos(angle) * halfLen, y: my - Math.sin(angle) * halfLen };
+          item.to = { x: mx + Math.cos(angle) * halfLen, y: my + Math.sin(angle) * halfLen };
+        }
+        return item;
+      }
+      if (handleId === 'from') {
+        if (p.shiftKey && item.to) {
+          const dx = p.x - item.to.x, dy = p.y - item.to.y, len = Math.hypot(dx, dy);
+          const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12);
+          item.from = { x: item.to.x + Math.cos(angle) * len, y: item.to.y + Math.sin(angle) * len };
+        } else {
+          item.from = { x: p.x, y: p.y };
+        }
+      } else if (handleId === 'to') {
+        if (p.shiftKey && item.from) {
+          const dx = p.x - item.from.x, dy = p.y - item.from.y, len = Math.hypot(dx, dy);
+          const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12);
+          item.to = { x: item.from.x + Math.cos(angle) * len, y: item.from.y + Math.sin(angle) * len };
+        } else {
+          item.to = { x: p.x, y: p.y };
+        }
+      }
       return item;
     }
     if (item.type === 'sticker') {
@@ -358,7 +395,7 @@
   function constrainPoint(type, start, end, bounds) {
     const dx = end.x - start.x, dy = end.y - start.y;
     if (type === 'highlighter') return { x: end.x, y: start.y };
-    if (type === 'ellipse') {
+    if (SHAPE_TYPES.includes(type)) {
       const maxX = dx < 0 ? start.x - bounds.x : bounds.x + bounds.w - start.x;
       const maxY = dy < 0 ? start.y - bounds.y : bounds.y + bounds.h - start.y;
       const size = Math.min(Math.max(Math.abs(dx), Math.abs(dy)), maxX, maxY);
@@ -433,6 +470,7 @@
   }
 
   const api = {
+    SHAPE_TYPES,
     buildSnapStack,
     wrapTextLines,
     annotationBounds,
