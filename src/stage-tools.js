@@ -231,7 +231,7 @@
   }
  }
  $('recipe-existing').onchange=()=>load($('recipe-existing').value);$('recipe-new').onclick=()=>load();$('recipe-add-step').onclick=()=>{if(steps.length<12){steps.push({action:'text.clean',onError:'stop'});renderSteps();}};
- $('recipe-save').onclick=async()=>{try{const id=currentId||'user.'+crypto.randomUUID();const result=await api.recipes.save({id,title:$('recipe-name').value,steps,commit:{action:$('recipe-commit').value}});if(!result.ok)throw Error(result.error);await refresh();load(result.recipe.id);message('已保存。面板右键 → 组合动作，即可绑定。');}catch(error){message(error.message,true);}};
+ $('recipe-save').onclick=async()=>{try{const id=currentId||'user.'+crypto.randomUUID();const result=await api.recipes.save({id,title:$('recipe-name').value,steps,commit:{action:$('recipe-commit').value}});if(!result.ok){if(result.proRequired)window.suiraShowProBlock?.(result);throw Error(result.error);}await refresh();load(result.recipe.id);message('已保存。面板右键 → 组合动作，即可绑定。');}catch(error){message(error.message,true);}};
  $('recipe-delete').onclick=()=>{const recipe=recipes.find(recipe=>recipe.id===currentId);if(!recipe)return;openModal('删除组合动作','输入「'+recipe.title+'」确认删除',async()=>{await api.recipes.remove(recipe.id);await refresh();load();},{expect:recipe.title,confirmLabel:'删除'});};
  $('setting-currency').onchange=async event=>{const result=await api.settings.update({currencyEnabled:event.target.checked});if(!result?.ok){event.target.checked=!event.target.checked;$('currency-status').textContent=result?.error||'设置失败';}};
  api.settings.get().then(settings=>$('setting-currency').checked=settings.currencyEnabled===true).catch(()=>{});api.settings.onChanged?.(settings=>$('setting-currency').checked=settings.currencyEnabled===true);

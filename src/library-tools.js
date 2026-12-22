@@ -91,7 +91,13 @@
       if (action==='workflow') {
         const captureWorkflow=find('input[name=capture-flow]:checked')?.value || 'off';
         const result=await window.suira.settings.update({captureWorkflow});
-        if (!result?.ok || result.settings?.captureWorkflow!==captureWorkflow) throw Error(result.error || '保存失败');
+        if (!result?.ok || result.settings?.captureWorkflow!==captureWorkflow) {
+          if (result?.proRequired) {
+            window.suiraShowProBlock?.(result);
+            await refresh();
+          }
+          throw Error(result?.error || '保存失败');
+        }
         message='已保存处理方式';
       } else if (action.startsWith('portable-')) {
         const password=find('[data-pass]').value;

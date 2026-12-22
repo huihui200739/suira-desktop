@@ -521,3 +521,51 @@ test('fails over across configured portal endpoints when primary endpoints fail 
   assert.equal(res.licenseKey, 'SUIRA-FAILOVER-0001');
   assert.equal(license.getStatus(store).activated, true);
 });
+
+test('automation Pro gates enforce 2 free recipes, 5 free snippets, Pro local scripts and capture workflow', async () => {
+  assert.deepEqual(license.FREE_AUTOMATION_LIMITS, { recipes: 2, snippets: 5 });
+
+  const { registerSnippetIpc } = require('../lib/snippet-ipc');
+  const handlers = new Map();
+  const fakeStore = { data: { snippets: [] }, async save() {} };
+  let proFlag = false;
+  registerSnippetIpc({
+    windowIpc: { handle: (ch, fn) => handlers.set(ch, fn) },
+    store: fakeStore,
+    snippetExpander: { sync: async () => {} },
+    readClipboardText: async () => '',
+    writeClipboardText: async () => {},
+    isPro: () => proFlag
+  });
+  const saveSnippet = handlers.get('snippets:save');
+  for (let i = 1; i <= 5; i++) {
+    const okRes = await saveSnippet(null, { trigger: `;t${i}`, body: `body ${i}` });
+    assert.equal(okRes.ok, true, `free user should create snippet #${i}`);
+  }
+  const sixthBlocked = await saveSnippet(null, { trigger: ';t6', body: 'body 6' });
+  assert.equal(sixthBlocked.ok, false);
+  assert.equal(sixthBlocked.proRequired, true);
+  assert.equal(sixthBlocked.limit, 5);
+
+  const editExisting = await saveSnippet(null, { id: fakeStore.data.snippets[0].id, trigger: ';t5', body: 'updated' });
+  assert.equal(editExisting.ok, true, 'free user can still edit existing snippet');
+
+  proFlag = true;
+  const sixthPro = await saveSnippet(null, { trigger: ';t6', body: 'body 6' });
+  assert.equal(sixthPro.ok, true, 'Pro user can create unlimited snippets');
+
+  const { createCaptureWorkflow } = require('../lib/capture-workflow');
+  const wfCalls = [];
+  const wfStore = { getSettings: () => ({ captureWorkflow: 'archive' }), getItem: () => ({ id: 'x' }) };
+  const freeWf = createCaptureWorkflow({
+    store: wfStore, broadcast() {}, report() {}, isPro: () => false,
+    actions: { async execute(_id, act) { wfCalls.push(act); return { ok: true, output: { id: 'y' } }; } }
+  });
+  await freeWf.enqueue('x');
+  assert.deepEqual(wfCalls, [], 'free user captureWorkflow enqueue must not execute');
+
+  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.ok(mainSource.includes('FREE_AUTOMATION_LIMITS.recipes'), 'main.js must enforce free custom recipe limit');
+  assert.ok(mainSource.includes('运行自定义本地脚本属于随序 Pro 权益'), 'main.js must gate local scripts behind Pro');
+  assert.ok(mainSource.includes('截图后后台自动整理与翻译归档属于随序 Pro 权益'), 'main.js must gate captureWorkflow setting behind Pro');
+});

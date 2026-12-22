@@ -2179,7 +2179,11 @@ function bindTranslateSettings() {
       const trigger = $('#snippet-trigger')?.value || '';
       const body = $('#snippet-body')?.value || '';
       const res = await window.suira.snippets?.save?.({ trigger, body });
-      if (!res?.ok) { showGlobalToast(res?.error || '保存短语失败', 'error'); return; }
+      if (!res?.ok) {
+        if (res?.proRequired) window.suiraShowProBlock?.(res);
+        showGlobalToast(res?.error || '保存短语失败', 'error');
+        return;
+      }
       $('#snippet-trigger').value = '';
       $('#snippet-body').value = '';
       renderSnippets(res.snippets);
@@ -2192,13 +2196,17 @@ function bindTranslateSettings() {
     try {
       const picked = await window.suira.scripts?.pick?.();
       if (!picked?.ok) {
+        if (picked?.proRequired) window.suiraShowProBlock?.(picked);
         if (!picked?.canceled) showGlobalToast(picked?.error || '选择脚本失败', 'error');
         return;
       }
       showGlobalToast(`正在运行 ${picked.name}…`);
       const res = await window.suira.scripts.run(picked.filePath);
       if (res?.ok) showGlobalToast(res.stdout ? `脚本完成，输出已复制（${res.stdout.length} 字）` : '脚本已执行完成', 'success');
-      else showGlobalToast(res?.error || '脚本执行失败', 'error');
+      else {
+        if (res?.proRequired) window.suiraShowProBlock?.(res);
+        showGlobalToast(res?.error || '脚本执行失败', 'error');
+      }
     } catch (error) {
       showGlobalToast(error.message || '脚本执行失败', 'error');
     }

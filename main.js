@@ -5277,8 +5277,12 @@ function registerIpc() {
   windowIpc.handle('recipes:save', (_event, payload) => queuePanelConfiguration(async () => {
     const recipe = require('./lib/recipes').cleanRecipe(payload);
     if (!recipe) return { ok: false, error: '组合动作无效：需要名称与 1–12 个有效步骤' };
+    const freeLimit = licenseService.FREE_AUTOMATION_LIMITS.recipes;
     const saved = await store.mutateRecipes((values, bindings) => {
       const previous = values.find(value => value.id === recipe.id);
+      if (!previous && !hasProAccess() && values.filter(v => String(v?.id || '').startsWith('user.')).length >= freeLimit) {
+        return { ok: false, proRequired: true, limit: freeLimit, error: `免费版最多创建 ${freeLimit} 条自定义组合动作，解锁随序 Pro 可无限创建。` };
+      }
       if (values.length >= 50 && !previous) return { ok: false, error: '最多保存 50 个组合动作' };
       recipe.version = (previous?.version || 0) + 1;
       store.data.recipes = [...values.filter(value => value.id !== recipe.id), recipe];
@@ -5624,7 +5628,7 @@ function registerIpc() {
   snippetExpander.sync().catch(() => {});
 
   require('./lib/snippet-ipc').registerSnippetIpc({
-    windowIpc,store,snippetExpander,readClipboardText,writeClipboardText
+    windowIpc,store,snippetExpander,readClipboardText,writeClipboardText,isPro:hasProAccess
   });
   const approvedScriptPaths = new Set();
   const normalizeApprovedScript = (rawPath) => {
@@ -5642,6 +5646,9 @@ function registerIpc() {
     return Boolean(key && approvedScriptPaths.has(key));
   };
   windowIpc.handle('scripts:pick', async (event) => {
+    if (!hasProAccess()) {
+      return { ok: false, proRequired: true, error: '运行自定义本地脚本属于随序 Pro 权益，¥9.90 一次买断即可无限使用。' };
+    }
     const owner = senderWindow(event) || mainWindow;
     const picked = await dialog.showOpenDialog(owner, {
       title: '选择脚本文件',
@@ -5656,6 +5663,9 @@ function registerIpc() {
     return { ok: true, filePath: chosen, name: path.basename(chosen) };
   });
   windowIpc.handle('scripts:run', async (_event, payload) => {
+    if (!hasProAccess()) {
+      return { ok: false, proRequired: true, error: '运行自定义本地脚本属于随序 Pro 权益，¥9.90 一次买断即可无限使用。' };
+    }
     const scriptPath = String(payload?.scriptPath || '');
     if (!scriptPath || !isApprovedScript(scriptPath)) {
       return { ok: false, error: '只能运行用户通过系统窗口明确选择的本机脚本' };
@@ -6483,7 +6493,7 @@ function registerIpc() {
   }
 
   captureWorkflow = require('./lib/capture-workflow').createCaptureWorkflow({
-    store, actions, broadcast, report: error=>reportDiagnostic('warn','capture-workflow',error)
+    store, actions, broadcast, report: error=>reportDiagnostic('warn','capture-workflow',error), isPro: hasProAccess
   });
   undoLastDeletion = require('./lib/library-backup').registerLibraryTools({
     windowIpc,store,recoveryCenter,report:reportDiagnostic,key:keyVault.key,dialog,broadcast,app,clipboardCacheStats,clearClipboardCaches,captureWorkflow,ocr
@@ -6498,6 +6508,9 @@ function registerIpc() {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
     delete incoming.recordingDirectory;
     if (Object.hasOwn(incoming, 'license') || Object.hasOwn(incoming, 'proTrials')) return { ok: false, error: '请通过许可证窗口修改授权' };
+    if (Object.hasOwn(incoming, 'captureWorkflow') && ['archive', 'translate'].includes(incoming.captureWorkflow) && !hasProAccess()) {
+      return { ok: false, proRequired: true, error: '截图后后台自动整理与翻译归档属于随序 Pro 权益，¥9.90 一次买断即可开启。' };
+    }
     if (Object.keys(incoming).some(key => /^(translate|voice)(Provider|ApiKey|ApiKeyEnc|BaseUrl|Model|Region)$/.test(key))) {
       return { ok: false, error: '此版本仅使用本地模型' };
     }
