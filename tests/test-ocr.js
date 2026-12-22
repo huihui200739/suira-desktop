@@ -342,6 +342,42 @@ async function idleTests() {
   }
   const cells='<path fill="#242528" d="M10 8h15v16H10zM28 8h15v16H28zM185 8h15v16h-15zM203 8h15v16h-15z"/>';
   for (const scale of [1,2,3]) {
+    const ink = '<path fill="#25282d" d="M60 8h13v16H60zM76 8h13v16H76z"/>';
+    const dot = '<circle cx="38" cy="16" r="4"/>';
+    const outside = await raster(ink+dot,scale);
+    const inside = await raster(ink+dot+'<path fill="#146ade" d="M52 9h3v14h-3z"/>',scale);
+    const period = await raster(ink+'<circle cx="38" cy="23" r="4"/>',scale);
+    const inline = await raster(ink+dot+'<path d="M16 8h14v16H16z"/>',scale);
+    const ring = await raster(ink+'<circle cx="38" cy="16" r="4" fill="none" stroke="black"/>',scale);
+    function read(png, text, x=58, extra=[]) {
+      const {width,height}=png;
+      const line={text,mean:.98,box:[[x,4],[92,4],[92,28],[x,28]].map(([a,b])=>[a*scale,b*scale])};
+      return buildPaddleBoxes({texts:[line,...extra]},
+        {width,height,origW:width,origH:height,scale:1,pad:0},png);
+    }
+    t('恢复行首圆点并同步全文、框选和复制内容，倍率 '+scale, () => {
+      const result=read(outside,'开始');
+      assert.equal(result.text,'• 开始');
+      assert.equal(result.boxes[0].text,result.text);
+      assert.equal(result.blocks[0].text,result.text);
+      assert.ok(result.boxes[0].x*240 <= 35);
+      assert.ok(Math.abs((result.boxes[0].x+result.boxes[0].w)*240-92)<.01);
+      assert.equal(read(inside,'·index.html',32).text,'• index.html');
+      assert.equal(read(inside,'• index.html',32).text,'• index.html');
+      const isolated={text:'·',mean:.93,box:[[32,10],[44,10],[44,22],[32,22]].map(([a,b])=>[a*scale,b*scale])};
+      assert.equal(read(outside,'开始',58,[isolated]).text,'• 开始');
+      assert.equal(read(outside,'·开始',58,[isolated]).text,'• 开始');
+      const {mergeLines}=require('../src/text-spacing');
+      assert.equal(mergeLines(result.text+'\n续行\n'+read(outside,'第二项').text,{ocr:true}),'• 开始续行\n• 第二项');
+    });
+    t('不把低位句点、行内分隔符和空心图形当成黑圆点，倍率 '+scale, () => {
+      assert.equal(read(period,'文件').text,'文件');
+      assert.equal(read(inline,'姓名 · 时间',14).text,'姓名 · 时间');
+      assert.equal(read(inline,'时间').text,'时间');
+      assert.equal(read(ring,'项目').text,'项目');
+    });
+  }
+  for (const scale of [1,2,3]) {
     const badge=await raster(cells+'<g transform="translate(160 7)" stroke="white"><rect width="18" height="18" rx="2" stroke="none" fill="#26BE72"/>'+check+'</g>',scale);
     const tick=await raster(cells+'<g transform="translate(160 7)" stroke="#26BE72">'+check+'</g>',scale);
     const plain=await raster(cells+'<rect x="160" y="7" width="18" height="18" fill="#26BE72"/>',scale);
