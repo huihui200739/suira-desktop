@@ -620,6 +620,55 @@ const check = (name, cond, detail) => {
 
     console.log('\n== 马赛克 / 标注仍能真的画出来（去掉 getImageData 热点后）==');
 
+    const privacyTools = await evaluate(send, `(async () => {
+      const click = selector => document.querySelector(selector).click();
+      const visible = selector => document.querySelector(selector).getClientRects().length > 0;
+      const closed = () => !visible('#privacy-filter-btn') && !visible('#privacy-blur-btn') &&
+        !visible('#privacy-redact-bar') && privacyFilterBtn.getAttribute('aria-expanded') === 'false';
+      click('.tool-button[data-tool="mosaic"]');
+      const group = document.querySelector('#tool-variants .mosaic-modes');
+      const grouped = group?.querySelector('[data-variant="mosaic"]') &&
+        !!group.querySelector('[data-variant="mosaicBrush"]') && !group.querySelector('[data-variant="blur"]') &&
+        visible('#tool-variants [data-variant="blur"]') && visible('#privacy-filter-btn');
+      click('[data-variant="mosaicBrush"]');
+      click('#privacy-filter-btn');
+      const opened = visible('#privacy-filter-btn') && visible('#privacy-redact-bar');
+      click('[data-variant="blur"]');
+      const blur = closed() && visible('#tool-widths') && state.tool === 'blur';
+      click('[data-variant="mosaic"]');
+      click('#privacy-filter-btn');
+      click('.tool-button[data-tool="select"]');
+      const select = closed();
+      click('.tool-button[data-tool="mosaic"]');
+      const oldOcr = window.suira.ocr;
+      const oldName = privacyRedactCats.name;
+      privacyRedactCats.name = false;
+      window.suira.ocr = { redactBoxes: async () => ({ok:true, matches:[{category:'name',label:'姓名',x:0.1,y:0.1,w:0.2,h:0.1}]}) };
+      try {
+        const scan = runPrivacyAutoBlur();
+        click('.tool-button[data-tool="pen"]');
+        await scan;
+      } finally {
+        window.suira.ocr = oldOcr;
+        privacyRedactCats.name = oldName;
+        privacyScanCache = null;
+      }
+      const pen = closed() && visible('#tool-widths') && actionToast.textContent.includes('马赛克');
+      click('#tool-more');
+      const badges = [...toolMenu.querySelectorAll('.capture-pro')].map(el => el.getBoundingClientRect());
+      const keys = [...toolMenu.querySelectorAll('kbd')].map(el => el.getBoundingClientRect());
+      const aligned = badges.length === 2 && badges[0].width > 0 && badges[0].left === badges[1].left &&
+        keys.length > 1 && keys.every(k => k.right === keys[0].right && k.left > badges[0].right);
+      click('#tool-more');
+      return { grouped, opened, blur, select, pen, aligned };
+    })()`);
+    check('框选与涂抹共用马赛克分组，模糊独立', privacyTools.grouped);
+    check('涂抹模式可打开脱敏项', privacyTools.opened);
+    check('模糊仅保留强度与模式切换', privacyTools.blur);
+    check('切回选区时收起脱敏项', privacyTools.select);
+    check('切到画笔后筛选按钮不占位，扫描返回也不重开脱敏项', privacyTools.pen);
+    check('更多菜单的 Pro 和快捷键各自对齐', privacyTools.aligned);
+
     const annotationPixels = () => evaluate(send, `(function(){
       var c = document.getElementById('annotation-canvas');
       var data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;

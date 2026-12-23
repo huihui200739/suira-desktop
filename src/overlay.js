@@ -57,6 +57,7 @@ const stickerGrid = $('#sticker-grid');
 const watermarkPanel = $('#watermark-panel');
 const qrPanel = $('#qr-panel');
 const annotationDeleteBtn = $('#annotation-delete');
+const privacyBtn = $('#privacy-blur-btn');
 const privacyFilterBtn = $('#privacy-filter-btn');
 const privacyRedactBar = $('#privacy-redact-bar');
 const privacyRedactChips = $('#privacy-redact-chips');
@@ -117,6 +118,8 @@ function syncPrivacyRedactBar() {
 }
 function setPrivacyRedactBar(open) {
   if (!privacyRedactBar) return;
+  // 离线扫描返回时，用户可能已经切换工具或收起了选项栏。
+  if (open && (toolOptions.hidden || privacyFilterBtn.hidden)) return;
   privacyRedactBar.hidden = !open;
   syncPrivacyRedactBar();
   if (open) positionSubBars();
@@ -131,7 +134,8 @@ const OverlayTools = window.SuiraOverlayTools;
 
 const isStroke = type => ['pen','highlighter','eraser','mosaicBrush'].includes(type);
 const ANNOTATION_TYPES = ['eraser','mosaicBrush', 'pen', 'highlighter', ...SHAPE_TYPES, 'spotlight', 'arrow', 'line', 'mosaic', 'blur'];
-const mosaicModes = [['mosaic','框选','M'],['mosaicBrush','涂抹','M'],['blur','模糊','B']];
+const mosaicModes = [['mosaic', '框选', 'M'], ['mosaicBrush', '涂抹', '']];
+const isMosaic = type => mosaicModes.some(([id]) => id === type);
 const shapeModes = [
   ['rect', '矩形', 'R'],
   ['roundRect', '圆角', 'R'],
@@ -147,11 +151,6 @@ const SHAPE_ICONS = {
   triangle: '<svg viewBox="0 0 24 24"><path d="M12 4.5 20 19H4Z"/></svg>',
   diamond: '<svg viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="m12 3.5 2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.5l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7Z"/></svg>'
-};
-const TOOL_GROUPS = {
-  mosaic: mosaicModes, mosaicBrush: mosaicModes, blur: mosaicModes,
-  rect: shapeModes, roundRect: shapeModes, ellipse: shapeModes,
-  triangle: shapeModes, diamond: shapeModes, star: shapeModes
 };
 const TOOL_STYLES = {
   rect: [['filled', '■', '实心'], ['rounded', '▢', '圆角']],
@@ -652,14 +651,19 @@ function setAnnotationStyle(key) {
 }
 
 function syncToolOptions() {
-  if (toolDock.hidden || !hasSelection() || state.selecting || state.folded) {
-    setHidden(toolOptions, true);
-    return;
-  }
   const selected = textEditor.hidden ? selectedAnnotation() : null;
   const activeTool = !textEditor.hidden ? 'text' : state.mode === 'select' ? 'select' : state.tool;
   const type = selected?.type || activeTool;
-  const variants = TOOL_GROUPS[type];
+  const hideOptions = toolDock.hidden || !hasSelection() || state.selecting || state.folded;
+  const showPrivacy = !hideOptions && isMosaic(activeTool) && isMosaic(type);
+  setHidden(privacyBtn, !showPrivacy);
+  setHidden(privacyFilterBtn, !showPrivacy);
+  if (!showPrivacy && !privacyRedactBar.hidden) setPrivacyRedactBar(false);
+  if (hideOptions) {
+    setHidden(toolOptions, true);
+    return;
+  }
+  const variants = isMosaic(type) || type === 'blur' ? mosaicModes : SHAPE_TYPES.includes(type) ? shapeModes : null;
   const styles = TOOL_STYLES[type] || [];
   const showSteps = activeTool === 'steps' && !selected;
   const showColors = state.colorPickActive || COLOR_TOOLS.includes(type);
@@ -672,9 +676,13 @@ function syncToolOptions() {
   setHidden(toolOptions, false);
   toolOptions.classList.toggle('is-color-picking', Boolean(state.colorPickActive));
   if (variants) {
-    toolVariants.innerHTML = variants.map(([id, label, key]) =>
-      `<button type="button" class="option-pill${id === type ? ' is-active' : ''}" data-variant="${id}" title="${label} (${key})">${label}</button>`
-    ).join('');
+    const variantButton = ([id, label, key]) => (
+      `<button type="button" class="option-pill${id === type ? ' is-active' : ''}" data-variant="${id}" aria-pressed="${id === type}" title="${label}${key ? ' (' + key + ')' : ''}">${label}</button>`
+    );
+    const buttons = variants.map(variantButton).join('');
+    toolVariants.innerHTML = variants === mosaicModes
+      ? `<div class="mosaic-modes" role="group" aria-label="马赛克"><span>马赛克</span>${buttons}</div>${variantButton(['blur', '模糊', 'B'])}`
+      : buttons;
   } else if (showSteps) {
     toolVariants.innerHTML = `<span class="option-pill">下一序号 #${state.steps + 1}</span><button type="button" class="option-pill" data-reset-steps="1">重置为 1</button>`;
   } else {
@@ -706,11 +714,6 @@ function syncToolOptions() {
     btn.classList.toggle('is-active', Number(btn.dataset.width) === currentWidth);
   });
   annotationDeleteBtn.hidden = !selected;
-  const privacyBtn = $('#privacy-blur-btn');
-  const showPrivacy = ['mosaic', 'mosaicBrush', 'blur'].includes(type);
-  if (privacyBtn) privacyBtn.hidden = !showPrivacy;
-  if (privacyFilterBtn) privacyFilterBtn.hidden = !showPrivacy;
-  if (!showPrivacy && privacyRedactBar && !privacyRedactBar.hidden) setPrivacyRedactBar(false);
   positionSubBars();
 }
 
@@ -833,7 +836,7 @@ function setTool(tool) {
   } else if (tool === 'spotlight') {
     showAction('拖拽框出高亮焦点区，周围自动压暗');
   } else if (tool === 'blur') {
-    showAction('拖拽涂抹区域以高斯模糊脱敏');
+    showAction('拖拽框选要模糊的区域');
   }
   // 工具栏按钮的高亮 / 提示切换后重新贴合选区（尺寸用的是缓存值，不会触发布局）
   if (!toolDock.hidden) { syncToolOptions(); positionDock(); }
@@ -2167,7 +2170,10 @@ function applyPrivacyMatchesForCurrentCats(cache, { pushUndo = true } = {}) {
   setPrivacyRedactBar(true);
   const enabledLabels = [...new Set(enabledMatches.map((m) => m.label))].slice(0, 3).join(' / ');
   const skippedLabels = [...new Set(skippedMatches.map((m) => PRIVACY_CAT_LABELS[m.category] || m.label))].slice(0, 2).join('、');
-  if (enabledMatches.length && skippedMatches.length) {
+  if (privacyRedactBar.hidden && cache.matches.length) {
+    const result = isPreviewOnly ? '已预览脱敏' : '已自动脱敏';
+    showAction(`检测到 ${cache.matches.length} 处，${result} ${enabledMatches.length} 处，可在「马赛克」中调整脱敏项`);
+  } else if (enabledMatches.length && skippedMatches.length) {
     showAction(isPreviewOnly
       ? `已预览脱敏 ${enabledMatches.length} 处（${enabledLabels}）· 另检测到 ${skippedMatches.length} 处${skippedLabels}，点上方芯片可一键勾选`
       : `已自动脱敏 ${enabledMatches.length} 处（${enabledLabels}）· 另检测到 ${skippedMatches.length} 处${skippedLabels}，点上方「${skippedLabels}」可一并打码`);

@@ -851,6 +851,24 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .option-pill.option-danger { color: var(--danger); }
 .option-pill.option-danger:hover { background: var(--danger-soft); color: var(--danger); }
 .option-pill[hidden], .tool-option-group[hidden] { display: none; }
+.mosaic-modes {
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--control-selected);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.mosaic-modes span {
+  padding: 0 6px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mosaic-modes .option-pill { height: 24px; border-radius: 6px; }
+.mosaic-modes + [data-variant="blur"] { margin-left: 5px; }
+.mosaic-modes + [data-variant="blur"]:not(.is-active) { box-shadow: inset 0 0 0 1px var(--line); }
 .option-style, .option-width { min-width: 24px; padding: 0 5px; font-weight: 650; }
 .option-width.option-font-size { padding: 0 3px; font-variant-numeric:tabular-nums; }
 .option-width:not(.option-font-size)::before {
@@ -880,12 +898,13 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   @starting-style { opacity: 0; transform: translateY(4px); }
 }
 .capture-popover[hidden] { display: none; }
-.tool-menu { display: grid; width: 164px; }
-.tool-menu button {
-  display: flex;
+.tool-menu { display: grid; width: 180px; }
+.tool-menu button:where(:not([hidden])) {
+  display: grid;
+  grid-template-columns: 1fr 30px 44px;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  text-align: left;
+  gap: 6px;
   min-height: 30px;
   padding: 0 8px;
   border: 0;
@@ -895,7 +914,14 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   white-space: nowrap;
 }
 .tool-menu button:hover, .tool-menu button:focus-visible { background: var(--control-selected); }
-.tool-menu kbd { color: var(--ink-muted); font: inherit; }
+.tool-menu .capture-pro {
+  grid-column: 2;
+  text-align: center;
+  border-radius: 5px;
+  background: var(--control-selected);
+  line-height: 17px;
+}
+.tool-menu kbd { grid-column: 3; text-align: right; color: var(--ink-muted); font: inherit; }
 .sticker-grid { display: grid; grid-template-columns: repeat(5, 34px); gap: 2px; }
 .sticker-grid button { height: 34px; padding: 0; font-size: 21px; }
 .capture-fields { display: grid; width: 226px; gap: 6px; padding: 8px; }
@@ -1443,7 +1469,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .pro-gate-secondary[hidden] { display: none; }
 
 /* 智能脱敏分类筛选胶囊栏 */
-.option-pill.option-icon-btn {
+.option-pill.option-icon-btn:not([hidden]) {
   min-width: 28px;
   padding: 0 7px;
   display: inline-flex;
