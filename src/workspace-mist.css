@@ -101,12 +101,12 @@
     --wb-action-glow: var(--t3-action-glow);
     --primitive-switch-track-on: var(--t3-action-bg);
     --primitive-switch-thumb-on: var(--t3-action-ink);
-    --wb-tactile-card-bg: var(--t3-card);
+    --wb-tactile-card-bg: var(--t3-card-surface, var(--t3-card));
     --wb-tactile-card-edge: var(--t3-line);
     --wb-control-border: var(--t3-control-edge);
-    --wb-capsule-track: var(--t3-wash);
-    --wb-capsule-track-edge: var(--t3-strong-line);
-    --wb-capsule-active-bg: var(--t3-card);
+    --wb-capsule-track: var(--t3-capsule-track, var(--t3-wash));
+    --wb-capsule-track-edge: var(--t3-line);
+    --wb-capsule-active-bg: var(--t3-capsule-active, var(--t3-card));
     --wb-capsule-active-edge: var(--t3-capsule-edge);
 
     /* Workbench & Immersive Paper Layer tokens (workbench-surface.css reads these). */
@@ -507,14 +507,12 @@
   html.workbench .task-filters button .filter-count { margin-left: 4px; font-size: var(--text-1); font-weight: 400; color: var(--ink-muted); }
   html.workbench .titlebar .win-tabs {
     --selection-fill: var(--wb-capsule-active-bg);
-    --selection-edge: color-mix(in srgb, var(--ink) 7%, transparent);
+    --selection-edge: var(--wb-capsule-active-edge);
     --selection-ink: var(--ink);
   }
   html.workbench .titlebar .win-tabs > .shared-selection {
-    border-color: color-mix(in srgb, var(--ink) 7%, transparent);
-    box-shadow:
-      0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent),
-      0 3px 8px -2px color-mix(in srgb, var(--ink) 6%, transparent);
+    border-color: var(--wb-capsule-active-edge);
+    box-shadow: var(--wb-capsule-active-shadow);
   }
   html.workbench .main-scroll:has(#page-library.is-active) {
     background: color-mix(in srgb, var(--ink) 2.8%, var(--tier-paper-canvas, var(--wb-canvas)));
