@@ -42,7 +42,7 @@ function createAppServer() {
     const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
     const pathname = url.pathname;
 
-    if (['/download/Suira-0.2.92-x64.exe','/download/Suira-0.2.93-x64.exe','/download/Suira-0.2.94-x64.exe','/download/Suira-0.2.95-x64.exe','/download/Suira-0.2.96-x64.exe','/download/Suira-0.2.97-x64.exe','/download/Suira-0.2.98-x64.exe','/download/Suira-0.2.99-x64.exe','/download/Suira-0.2.100-x64.exe','/download/Suira-0.2.101-x64.exe','/download/Suira-0.2.102-x64.exe','/download/Suira-0.2.103-x64.exe'].includes(pathname) && ['GET','HEAD'].includes(req.method)) {
+    if (['/download/Suira-0.2.92-x64.exe','/download/Suira-0.2.93-x64.exe','/download/Suira-0.2.94-x64.exe','/download/Suira-0.2.95-x64.exe','/download/Suira-0.2.96-x64.exe','/download/Suira-0.2.97-x64.exe','/download/Suira-0.2.98-x64.exe','/download/Suira-0.2.99-x64.exe','/download/Suira-0.2.100-x64.exe','/download/Suira-0.2.101-x64.exe','/download/Suira-0.2.102-x64.exe','/download/Suira-0.2.103-x64.exe','/download/Suira-0.2.104-x64.exe'].includes(pathname) && ['GET','HEAD'].includes(req.method)) {
       res.writeHead(302, {Location:'https://suira.me' + pathname});
       return res.end();
     }
