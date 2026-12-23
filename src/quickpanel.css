@@ -211,8 +211,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   box-shadow: 0 1px 3px color-mix(in srgb, var(--key-tint) 40%, transparent), 0 0 0 2px var(--floating-edge);
 }
 @media (prefers-color-scheme: dark) {
-  /* 暗色下动作色是浅彩，角标文字换深墨才有对比 */
-  .key-badge { color: var(--slate-2); }
+  .key-badge { color: var(--cap-badge-ink, var(--ink-soft)); }
 }
 
 /* 空键位保留位置，尚未实现的动作用淡轮廓区分。 */
@@ -867,7 +866,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .panel[data-presentation="fullscreen"] .key-glyph { color:var(--panel-panel-fullscreen-key-glyph-ink); background:var(--panel-panel-fullscreen-key-glyph-surface); }
 .panel[data-presentation="fullscreen"] .key-badge { color:var(--panel-panel-fullscreen-key-badge-ink); background:transparent; }
 .panel[data-presentation="fullscreen"] .key:hover .key-card { background:var(--panel-key-hover-key-card-surface); }
-@media(prefers-color-scheme:dark) { .panel[data-presentation="window"] { background:var(--panel-panel-window-surface); border-color:var(--tool-edge); box-shadow:none; } }
+@media(prefers-color-scheme:dark) { .panel[data-presentation="window"] { background:var(--panel-panel-window-surface); border-color:var(--cap-panel-window-edge,var(--tool-edge)); box-shadow:var(--cap-panel-window-shadow,none); } }
 @media(max-width:640px) { .panel .key-card { padding:var(--space-1); border-radius:8px; }.panel .key-glyph { width:24px; height:24px; border-radius:6px; }.panel .key-glyph svg { width:18px; height:18px; }.panel .key-name { font-size:12px; }.panel .key-badge { right:calc(var(--space-1) * 0.25); bottom:0; font-size:12px; } }
 @media(prefers-reduced-transparency:reduce) { .panel[data-presentation="window"] { background:var(--paper); } }
 .panel-foot .foot-hints{display:none}.panel-foot{padding-block:calc(var(--space-1) * 1.5) var(--space-3);margin-top:0;justify-content:space-between;align-items:center}.panel-foot .clipboard-chip{margin-left:auto}

@@ -820,12 +820,12 @@
     --ar-badge-ink: #f8fafc;
     --ar-backdrop: color-mix(in srgb, #000000 54%, transparent);
 
-    --floating-surface: color-mix(in srgb, var(--slate-6) 42%, transparent);
-    --shadow-card: 0 0 0 1px rgb(0 0 0 / .3), inset 0 1px 0 rgb(255 255 255 / .06), 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .3);
-    --floating-light: color-mix(in srgb, var(--slate-11) 10%, transparent);
-    --floating-key: color-mix(in srgb, var(--slate-11) 10%, transparent);
-    --floating-edge: color-mix(in srgb, var(--accent-12) 24%, transparent);
-    --floating-foot: color-mix(in srgb, var(--slate-11) 5%, transparent);
+    --floating-surface: color-mix(in srgb, #0e121b var(--dark-glass-density, 80%), transparent);
+    --shadow-card: 0 0 0 1px rgb(0 0 0 / .34), inset 0 1px 0 rgb(255 255 255 / .08), 0 1px 2px rgb(0 0 0 / .34), 0 8px 24px rgb(0 0 0 / .38);
+    --floating-light: rgba(132, 174, 255, 0.085);
+    --floating-key: rgba(28, 35, 50, 0.62);
+    --floating-edge: rgba(218, 232, 255, 0.16);
+    --floating-foot: rgba(9, 13, 22, 0.44);
     --control-top: color-mix(in srgb, var(--slate-11) 16%, transparent);
     --control-bottom: color-mix(in srgb, var(--slate-11) 5%, transparent);
     --control-rim: color-mix(in srgb, var(--accent-12) 36%, transparent);
@@ -1171,6 +1171,9 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
 }
 .panel,.key-drag-preview {
   --cap-ink:var(--ink);
+  --cap-badge-ink: var(--cap-ink);
+  --cap-idle-ink: var(--ink-muted);
+  --cap-idle-edge: var(--line);
   --cap-top: rgba(255, 255, 255, .54);
   --cap-bottom: rgba(235, 240, 244, .40);
   --cap-hover-top: rgba(255, 255, 255, .74);
@@ -1222,22 +1225,26 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
 }
 @media(prefers-color-scheme:dark) {
 .panel,.key-drag-preview {
-  --cap-ink:var(--slate-1);
-  --cap-top: rgba(132, 146, 158, .34);
-  --cap-bottom: rgba(98, 112, 124, .24);
-  --cap-hover-top: rgba(164, 178, 190, .44);
-  --cap-hover-bottom: rgba(128, 142, 154, .32);
-  --cap-side: rgba(12, 18, 24, .56);
-  --cap-edge: rgba(255, 255, 255, .18);
-  --cap-shadow: rgba(0, 0, 0, .30);
-  --cap-idle-top: rgba(74, 86, 98, .32);
-  --cap-idle-bottom: rgba(56, 68, 78, .24);
+  --cap-ink: rgba(236, 243, 255, 0.94);
+  --cap-badge-ink: #eef4ff;
+  --cap-idle-ink: rgba(202, 216, 238, 0.58);
+  --cap-idle-edge: rgba(214, 228, 252, 0.13);
+  --cap-top: rgba(48, 58, 78, 0.82);
+  --cap-bottom: rgba(28, 35, 49, 0.88);
+  --cap-hover-top: rgba(64, 77, 102, 0.92);
+  --cap-hover-bottom: rgba(39, 48, 67, 0.94);
+  --cap-side: rgba(8, 11, 18, 0.72);
+  --cap-edge: rgba(218, 232, 255, 0.16);
+  --cap-shadow: rgba(0, 0, 0, 0.44);
+  --cap-idle-top: rgba(24, 30, 44, 0.46);
+  --cap-idle-bottom: rgba(16, 21, 32, 0.38);
 }
 }
 @media(prefers-color-scheme:dark) {
 .panel[data-presentation="window"] {
-  --cap-panel-window-surface: linear-gradient(145deg,#ffffff05,transparent 40%),rgba(24,31,38,var(--panel-opacity,.94));
-  --cap-panel-window-edge: #ffffff24;
+  --cap-panel-window-surface: linear-gradient(155deg, rgba(140, 178, 255, 0.065), transparent 44%), color-mix(in srgb, #0e121b var(--dark-glass-density, 80%), transparent);
+  --cap-panel-window-edge: rgba(218, 232, 255, 0.16);
+  --cap-panel-window-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(0, 0, 0, 0.36);
 }
 }
 @media(prefers-color-scheme:dark) {
@@ -2371,20 +2378,25 @@ html,body {
 }
 @media(prefers-color-scheme:dark) {
   :root {
-    --panel-search-surface: color-mix(in srgb, var(--slate-12) 10%, color-mix(in srgb, var(--slate-2) 48%, transparent));
-    --panel-search-hover: color-mix(in srgb, var(--slate-12) 14%, color-mix(in srgb, var(--slate-2) 56%, transparent));
-    --panel-search-focus: color-mix(in srgb, var(--slate-12) 16%, color-mix(in srgb, var(--slate-2) 68%, transparent));
-    --panel-search-edge: color-mix(in srgb, var(--slate-12) 16%, transparent);
-    --panel-search-hover-edge: color-mix(in srgb, var(--slate-12) 26%, transparent);
-    --panel-search-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent), inset 0 -1px 0 color-mix(in srgb, #000000 22%, transparent);
-    --panel-search-placeholder: color-mix(in srgb, var(--slate-12) 78%, transparent);
-    --panel-more-hover: color-mix(in srgb, var(--slate-12) 14%, transparent);
-    --panel-seg-surface: color-mix(in srgb, var(--slate-12) 9%, color-mix(in srgb, var(--slate-2) 46%, transparent));
-    --panel-seg-edge: color-mix(in srgb, var(--slate-12) 16%, transparent);
-    --panel-seg-active: color-mix(in srgb, var(--slate-12) 20%, color-mix(in srgb, var(--slate-2) 62%, transparent));
-    --panel-seg-active-edge: color-mix(in srgb, var(--slate-12) 22%, transparent);
-    --panel-seg-active-shadow: 0 1px 4px color-mix(in srgb, #000000 32%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 14%, transparent);
+    --dark-glass-density: 80%;
+    --floating-surface: color-mix(in srgb, #0e121b var(--dark-glass-density), transparent);
+    --panel-search-surface: rgba(8, 12, 20, 0.56);
+    --panel-search-hover: rgba(14, 19, 31, 0.70);
+    --panel-search-focus: rgba(14, 20, 32, 0.84);
+    --panel-search-edge: rgba(214, 228, 252, 0.14);
+    --panel-search-hover-edge: rgba(214, 228, 252, 0.24);
+    --panel-search-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36), 0 1px 0 rgba(255, 255, 255, 0.06);
+    --panel-search-placeholder: rgba(204, 216, 236, 0.74);
+    --panel-more-hover: rgba(214, 228, 252, 0.12);
+    --panel-seg-surface: rgba(8, 12, 20, 0.52);
+    --panel-seg-edge: rgba(214, 228, 252, 0.12);
+    --panel-seg-active: linear-gradient(180deg, rgba(56, 68, 92, 0.90), rgba(38, 47, 66, 0.92));
+    --panel-seg-active-edge: rgba(226, 236, 255, 0.18);
+    --panel-seg-active-shadow: 0 2px 6px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
+  :root[data-glass-mode="clear"] { --dark-glass-density: 62%; }
+  :root[data-glass-mode="soft"] { --dark-glass-density: 88%; }
+  :root[data-glass-mode="solid"] { --dark-glass-density: 100%; }
 }
 :root[data-glass-mode="solid"] {
   --tier-float-bg: var(--slate-2);
@@ -2449,12 +2461,12 @@ html,body {
 }
 @media(prefers-color-scheme:dark) {
   :root[data-theme] :is(.panel,.key-drag-preview) {
-    --cap-top:color-mix(in srgb,var(--slate-11) 24%,transparent);
-    --cap-bottom:color-mix(in srgb,var(--slate-10) 16%,transparent);
-    --cap-hover-top:color-mix(in srgb,var(--slate-12) 34%,transparent);
-    --cap-hover-bottom:color-mix(in srgb,var(--slate-11) 24%,transparent);
-    --cap-idle-top:color-mix(in srgb,var(--slate-6) 34%,transparent);
-    --cap-idle-bottom:color-mix(in srgb,var(--slate-5) 26%,transparent);
+    --cap-top: rgba(48, 58, 78, 0.82);
+    --cap-bottom: rgba(28, 35, 49, 0.88);
+    --cap-hover-top: rgba(64, 77, 102, 0.92);
+    --cap-hover-bottom: rgba(39, 48, 67, 0.94);
+    --cap-idle-top: rgba(24, 30, 44, 0.46);
+    --cap-idle-bottom: rgba(16, 21, 32, 0.38);
   }
   :root[data-theme="paper"] { --on-accent:#ffffff; }
   :root[data-theme="pine"],:root[data-theme="midnight"] { --on-accent:#000000; }

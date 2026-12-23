@@ -179,12 +179,14 @@ html { background:transparent!important; color-scheme:normal!important; }
 
 /* The readable key layer sits above the translucent desktop tint. */
 .liquid-ui .glass-window>.glass-scene { background:var(--floating-surface); }
-.liquid-ui .panel .key:is(.is-bound,.is-custom,.is-unbound,.is-unimplemented) .key-face { background:linear-gradient(145deg,var(--cap-top),var(--cap-bottom)); }
+.liquid-ui .panel .key:is(.is-bound,.is-custom) .key-face { background:linear-gradient(145deg,var(--cap-top),var(--cap-bottom)); }
 .liquid-ui .panel .key:is(.is-bound,.is-custom):is(.is-key-hover,:hover) .key-face { background:linear-gradient(145deg,var(--cap-hover-top),var(--cap-hover-bottom)); }
 .liquid-ui [data-selection-group] { --selection-fill:var(--wb-capsule-active-bg);--selection-edge:var(--wb-capsule-active-edge);--selection-light:transparent; }
 .liquid-ui :is(.view-switch,.agenda-tabs) { background:var(--wb-capsule-track);border:1px solid var(--wb-capsule-track-edge);box-shadow:none; }
 .liquid-ui :is(.view-switch,.agenda-tabs) button.is-active { background:var(--wb-capsule-active-bg);color:var(--ink);border-color:var(--wb-capsule-active-edge);box-shadow:var(--wb-capsule-active-shadow);font-weight:600; }
 .liquid-ui.tool-window .agenda-card { box-shadow:var(--shadow-card); }
 
-.panel[data-presentation] .key .key-face :is(.key-letter,.key-badge) { color:var(--cap-ink); }
+.panel[data-presentation] .key .key-face .key-badge { color:var(--cap-badge-ink,var(--cap-ink)); }
+.panel[data-presentation] .key .key-face .key-letter { color:var(--cap-idle-ink,var(--cap-ink)); }
+.panel[data-presentation] .key:is(:hover,:focus-visible) .key-face .key-letter { color:var(--cap-ink); }
 }
