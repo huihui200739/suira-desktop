@@ -1607,6 +1607,10 @@ html, body {
   --panel-app-icon-filter: drop-shadow(0 3px 3px #14263816);
 }
 .tool-item {
+  --panel-tool-tile-bg: linear-gradient(145deg,color-mix(in srgb,var(--control-top) 52%,transparent),color-mix(in srgb,var(--control-bottom) 20%,transparent));
+  --panel-tool-tile-hover-bg: linear-gradient(145deg,color-mix(in srgb,var(--control-top) 74%,transparent),color-mix(in srgb,var(--control-bottom) 36%,transparent));
+  --panel-tool-tile-edge: var(--floating-edge);
+  --panel-tool-tile-shadow: var(--shadow-card);
   --panel-tool-item-shadow: inset 0 1px 0 var(--floating-edge),0 3px 10px #14263808;
 }
 .tool-mark[data-tool="translate"],.tool-mark[data-tool="island"] {
@@ -1775,6 +1779,14 @@ html, body {
 }
 .panel[data-presentation="fullscreen"] .key:hover .key-card {
   --panel-key-hover-key-card-surface: #ffffff35;
+}
+@media(prefers-color-scheme:dark) {
+.panel .tool-item {
+  --panel-tool-tile-bg: linear-gradient(145deg, rgba(48, 58, 78, 0.80), rgba(28, 35, 49, 0.88));
+  --panel-tool-tile-hover-bg: linear-gradient(145deg, rgba(64, 77, 102, 0.92), rgba(39, 48, 67, 0.94));
+  --panel-tool-tile-edge: rgba(218, 232, 255, 0.16);
+  --panel-tool-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px -4px rgba(0, 0, 0, 0.44);
+}
 }
 @media(prefers-color-scheme:dark) {
 .panel[data-presentation="window"] {
