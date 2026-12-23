@@ -72,7 +72,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: color-mix(in srgb, var(--slate-12) 42%, transparent);
+  background: var(--scrim-backdrop);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
@@ -172,9 +172,9 @@
   width: 100%;
   height: 42px;
   border-radius: 12px;
-  border: 1px solid var(--tier-paper-border);
-  background: var(--slate-12);
-  color: var(--slate-1);
+  border: 1px solid var(--cta-brand-edge);
+  background: var(--cta-brand-bg);
+  color: var(--cta-brand-ink);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
@@ -243,11 +243,12 @@
   color: var(--slate-10);
 }
 .license-buy-link {
-  border: 0;
+  border: 1px solid var(--cta-brand-edge);
   border-radius: 10px;
   padding: 10px 16px;
-  background: var(--slate-12);
-  color: var(--slate-1);
+  background: var(--cta-brand-bg);
+  color: var(--cta-brand-ink);
+  box-shadow: var(--cta-brand-shadow);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;

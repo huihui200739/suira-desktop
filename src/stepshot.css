@@ -159,13 +159,31 @@ html, body {
 }
 
 .ss-btn.ss-primary {
-  background: var(--accent-9);
-  color: var(--on-accent);
-  border-color: transparent;
+  background: var(--cta-brand-bg);
+  color: var(--cta-brand-ink);
+  border-color: var(--cta-brand-edge);
+  box-shadow: var(--cta-brand-shadow);
 }
 
 .ss-btn.ss-primary:hover:not(:disabled) {
-  background: var(--accent-10);
+  background: var(--cta-brand-hover);
+}
+
+.ss-foot select {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-2);
+  font-weight: 500;
+  cursor: pointer;
+}
+.ss-foot select:hover {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
 }
 
 .ss-btn.ss-danger {

@@ -126,7 +126,7 @@ html { background:transparent!important; color-scheme:normal!important; }
 .liquid-ui .calendar-day.selected { background:var(--glass-selected); }
 .liquid-ui .calendar-day small { background:transparent; }
 .liquid-ui .countdown-row,.liquid-ui .agenda-item { background:transparent; border-color:var(--tool-edge); }
-.liquid-ui .bar-card { background:var(--tool-content); border-radius:14px; }
+.liquid-ui .bar-card { background:var(--bar-card-bg, var(--tool-content)); border-radius:14px; }
 .liquid-ui .note-body { background:var(--glass-liquid-ui-note-body-surface); }
 .liquid-ui .panel .key.is-unbound .key-face { background:var(--glass-key-is-unbound-key-face-surface); border-color:var(--glass-key-is-unbound-key-face-edge); }
 .liquid-ui .panel .key.is-bound .key-face,.liquid-ui .panel .key.is-custom .key-face { background:var(--glass-key-is-custom-key-face-surface); }

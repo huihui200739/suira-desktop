@@ -2,7 +2,7 @@
 :root {
   --studio-wash: color-mix(in srgb, var(--wb-action-bg) 8%, transparent);
   --studio-ring: color-mix(in srgb, var(--wb-action-bg) 48%, transparent);
-  --studio-lift: 0 12px 30px -14px color-mix(in srgb,var(--ink) 22%,transparent);
+  --studio-lift: var(--shadow-ambient-lg);
 }
 #page-settings .sw-find, #settings-finder button, #page-library :is(.collection-strip,[id="collection-batch"]) button {
   -webkit-app-region:no-drag;
@@ -18,10 +18,10 @@
 }
 #settings-finder {
   box-sizing:border-box; margin:70px auto auto; padding:0; width:min(450px,calc(100vw - 40px));
-  border-radius:20px; border:1px solid var(--line); background:var(--slate-1); color:var(--ink);
-  box-shadow:0 30px 90px -22px color-mix(in srgb,var(--slate-12) 32%,transparent);
+  border-radius:20px; border:1px solid var(--tier-paper-border-strong, var(--line)); background:var(--tier-paper-elevated); color:var(--ink);
+  box-shadow:var(--shadow-float);
 }
-#settings-finder::backdrop { background:color-mix(in srgb,var(--slate-12) 15%,transparent); backdrop-filter:blur(5px) }
+#settings-finder::backdrop { background:var(--scrim-backdrop-soft); backdrop-filter:blur(5px) }
 #settings-finder form {display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
 #settings-finder input {min-width:0;width:100%;padding:5px 0;background:none;color:inherit;outline:none;border:0;box-shadow:none;font:inherit;font-size:16px}
 #settings-finder form button {height:23px;border:1px solid var(--line);font-size:11px;padding:0 6px;border-radius:6px}
@@ -101,14 +101,14 @@ html.settings-window #page-settings #scene-tools {
 #scene-tools .scene-tip {font-size:13px;color:var(--ink-soft);margin:0 0 14px;line-height:1.6;max-width:58%}
 #page-settings #scene-tools #tour-replay {
   display:inline-flex;gap:8px;align-items:center;
-  background:var(--slate-12);color:var(--slate-1);border:1px solid color-mix(in srgb,var(--slate-1) 14%,transparent);
+  background:var(--cta-brand-bg);color:var(--cta-brand-ink);border:1px solid var(--cta-brand-edge);
   border-radius:10px;padding:8px 15px;
-  box-shadow:0 6px 16px -8px color-mix(in srgb,var(--slate-12) 44%,transparent),inset 0 1px 0 color-mix(in srgb,var(--slate-1) 18%,transparent);
+  box-shadow:var(--cta-brand-shadow);
   font-size:13px;font-weight:580;margin-bottom:6px;
   transition:transform var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out);
 }
 #tour-replay svg {width:14px;height:14px;transition:transform var(--dur-fast) var(--ease-out)}
-#tour-replay:hover {background:var(--slate-11);transform:translateY(-1px);box-shadow:0 8px 20px -8px color-mix(in srgb,var(--slate-12) 52%,transparent)}
+#tour-replay:hover {background:var(--cta-brand-hover);transform:translateY(-1px);box-shadow:var(--cta-brand-shadow)}
 #tour-replay:hover svg {transform:translateX(3px)}
 #tour-replay:active {transform:scale(.97)}
 @media(max-width:540px){#scene-tools .scene-art {display:none} #scene-tools .scene-tip {max-width:none}}

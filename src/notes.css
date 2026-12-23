@@ -2,7 +2,7 @@
 /* Notebook layout, collapsible stationery sidebar, and editor controls. */
 html,body { height:100%; margin:0; overflow:hidden; background:transparent; }
 html.notes-window {
-  color-scheme:light;
+  color-scheme:light dark;
   --ink:var(--writing-ink);
   --ink-soft:var(--writing-muted);
   --ink-muted:var(--writing-muted);

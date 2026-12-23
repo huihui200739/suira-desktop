@@ -197,9 +197,9 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   height: 30px;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--paper-raised) 28%, transparent);
-  background: color-mix(in srgb, var(--ink) 64%, transparent);
-  color: var(--paper-raised);
+  border: 1px solid var(--media-scrim-edge);
+  background: var(--media-scrim-bg);
+  color: var(--media-scrim-ink);
   display: inline-grid;
   place-items: center;
   cursor: pointer;

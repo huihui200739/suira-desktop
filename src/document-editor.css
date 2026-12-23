@@ -551,7 +551,7 @@
 
 /* A neutral writing palette also covers chrome, focus, menus and form controls. */
 html.liquid-ui.tool-window[data-tool="markdown"] {
-  color-scheme: light;
+  color-scheme: light dark;
   --ink: var(--writing-ink);
   --ink-muted: var(--writing-muted);
   --ink-soft: var(--writing-muted);
@@ -606,7 +606,7 @@ html.liquid-ui.tool-window[data-tool="markdown"] {
 .md-list-item > .md-row-delete:hover { background:var(--writing-selected); color:var(--writing-ink); }
 .md-row-delete svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 #md-delete-dialog {
-  color-scheme:light; width:min(360px,calc(100% - 32px)); padding:20px;
+  color-scheme:light dark; width:min(360px,calc(100% - 32px)); padding:20px;
   border:1px solid var(--writing-line); border-radius:12px;
   background:var(--writing-paper); color:var(--writing-ink);
 }

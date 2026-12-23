@@ -515,7 +515,7 @@
     box-shadow: var(--wb-capsule-active-shadow);
   }
   html.workbench .main-scroll:has(#page-library.is-active) {
-    background: color-mix(in srgb, var(--ink) 2.8%, var(--tier-paper-canvas, var(--wb-canvas)));
+    background: var(--lib-canvas-bg);
     padding: 20px 32px 44px;
   }
   html.workbench #page-library .page-head {
@@ -536,9 +536,9 @@
   }
   html.workbench #page-library .searchbox {
     height: 36px; border-radius: 10px;
-    background: var(--wb-tactile-card-bg);
-    border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
+    background: var(--wb-search-bg, var(--wb-tactile-card-bg));
+    border: 1px solid var(--wb-search-edge, color-mix(in srgb, var(--ink) 8%, transparent));
+    box-shadow: var(--wb-search-shadow, var(--shadow-ambient-xs));
   }
   html.workbench #page-library .library-grid {
     grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
@@ -555,19 +555,11 @@
     border-radius: 14px;
     overflow: hidden;
     background: var(--wb-tactile-card-bg);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 90%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent),
-      0 1px 3px color-mix(in srgb, var(--ink) 4%, transparent),
-      0 6px 16px -10px color-mix(in srgb, var(--ink) 10%, transparent);
+    box-shadow: var(--lib-card-shadow);
     transition: box-shadow 140ms var(--ease-out);
   }
   html.workbench #page-library .library-card:hover {
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 96%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent),
-      0 4px 12px -4px color-mix(in srgb, var(--ink) 8%, transparent),
-      0 12px 24px -12px color-mix(in srgb, var(--ink) 13%, transparent);
+    box-shadow: var(--lib-card-hover-shadow);
   }
   html.workbench #page-library .library-load-more {
     grid-column: 1 / -1;
@@ -663,11 +655,7 @@
   /* 2) Editorial Paper Note Object */
   html.workbench #page-library .library-card[data-kind="text"]:not(.is-short-snippet) {
     background: linear-gradient(180deg, color-mix(in srgb, var(--kind-blue-bg) 32%, var(--wb-tactile-card-bg)) 0%, var(--wb-tactile-card-bg) 34%);
-    box-shadow:
-      inset 0 2.5px 0 color-mix(in srgb, var(--kind-blue) 58%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--ink) 6.5%, transparent),
-      0 2px 4px color-mix(in srgb, var(--ink) 4%, transparent),
-      0 8px 20px -10px color-mix(in srgb, var(--ink) 11%, transparent);
+    box-shadow: var(--lib-text-card-shadow);
   }
   html.workbench #page-library .library-card .shelf-text {
     flex: 1 1 auto; min-height: 0; margin: 0;
@@ -713,10 +701,11 @@
   }
   html.workbench #page-library .library-card .lib-site-badge {
     width: 34px; height: 34px; border-radius: 10px;
-    background: var(--ink); color: var(--paper);
+    background: var(--lib-site-badge-bg); color: var(--lib-site-badge-ink);
+    border: 1px solid var(--lib-site-badge-edge);
     font-size: var(--text-3); font-weight: 700;
     display: grid; place-items: center;
-    box-shadow: 0 4px 10px color-mix(in srgb, var(--ink) 18%, transparent);
+    box-shadow: var(--shadow-ambient-sm);
   }
   html.workbench #page-library .library-card .lib-link-arrow {
     width: 26px; height: 26px; border-radius: 8px;
@@ -779,9 +768,7 @@
     border: 0;
     background: color-mix(in srgb, var(--wb-tactile-card-bg) 96%, transparent);
     backdrop-filter: none;
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent),
-      0 4px 12px -3px color-mix(in srgb, var(--ink) 16%, transparent);
+    box-shadow: var(--lib-actions-shadow);
     justify-content: flex-end; align-items: center;
     opacity: 0; pointer-events: none;
     transition: opacity 120ms var(--ease-out);
@@ -806,8 +793,8 @@
     z-index: 3;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--ink) 92%, var(--accent-9));
-    color: var(--paper);
+    background: var(--lib-copied-bg);
+    color: var(--lib-copied-ink);
     font-size: var(--text-3);
     font-weight: 650;
     letter-spacing: 0.04em;

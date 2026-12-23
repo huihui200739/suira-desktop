@@ -56,7 +56,7 @@ html, body {
 .tool-glyph { flex:none; width:16px; height:16px; }
 .ocr-mark {
   display:grid; place-items:center; width:24px; height:24px; border-radius:7px;
-  color:var(--on-accent); background:linear-gradient(145deg,var(--tool-button),var(--tool-color));
+  color:var(--cta-blue-ink); background:linear-gradient(145deg,var(--tool-button),var(--tool-color));
 }
 [data-mode="translate"] .ocr-mark svg:first-child, .ocr-win-shell:not([data-mode="translate"]) .ocr-mark svg:last-child,
 [data-mode="translate"] .ocr-section-name { display:none; }
@@ -337,7 +337,11 @@ html, body {
 .ocr-win-status[data-tone="error"]:not(:empty) { color:var(--danger); }
 .ocr-copy-all-btn {
   display:flex; align-items:center; justify-content:center; gap:7px; border:none; width:100%; height:38px;
-  font-size:13px; font-weight:600; border-radius:10px; background:var(--tool-button); color:var(--on-accent);
+  font-size:13px; font-weight:600; border-radius:10px; background:var(--cta-blue-bg); color:var(--cta-blue-ink);
+  box-shadow:var(--cta-blue-shadow);
+}
+.ocr-win-shell[data-mode="translate"] .ocr-copy-all-btn {
+  background:var(--cta-jade-bg); color:var(--cta-jade-ink);
 }
 .ocr-copy-all-btn:hover { filter:brightness(1.07); }
 .ocr-copy-all-btn kbd { font:500 10px var(--font-ui); border-radius:5px; padding:2px 5px; background:color-mix(in srgb,currentColor 14%,transparent); }
@@ -388,7 +392,7 @@ html, body {
 .ocr-table-preview-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .ocr-table-preview-foot span { font-size: 11.5px; color: var(--ink-soft); }
 .ocr-table-unlock-btn {
-  height: 28px; padding: 0 11px; border: 0; border-radius: 8px;
-  background: var(--slate-12); color: var(--slate-1); font: 600 12px/1 var(--font-ui); cursor: pointer;
+  height: 28px; padding: 0 11px; border: 1px solid var(--cta-brand-edge); border-radius: 8px;
+  background: var(--cta-brand-bg); color: var(--cta-brand-ink); font: 600 12px/1 var(--font-ui); cursor: pointer;
 }
 .ocr-table-unlock-btn:hover { opacity: .9; }

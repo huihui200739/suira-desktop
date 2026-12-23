@@ -1375,7 +1375,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   display: grid;
   place-items: center;
   padding: 20px;
-  background: color-mix(in srgb, var(--slate-12) 34%, transparent);
+  background: var(--scrim-backdrop);
   backdrop-filter: blur(8px);
 }
 .pro-export-gate[hidden] { display: none; }

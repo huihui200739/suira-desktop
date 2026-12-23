@@ -100,7 +100,7 @@ html, body {
   height: 62px;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--ink) 44%, transparent) 100%);
+  background: var(--media-fade-bottom);
 }
 #capture-preview.is-long .capture-preview-long-fade {
   display: block;

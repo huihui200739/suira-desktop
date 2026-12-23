@@ -396,13 +396,13 @@ select:focus-visible {
   margin:0; padding:2px; border-radius:12px; cursor:pointer;
 }
 #quick-convert input::before {
-  content:""; display:block; width:12px; height:12px; border-radius:50%; background:var(--tier-paper-elevated);
+  content:""; display:block; width:12px; height:12px; border-radius:50%; background:var(--t3-switch-thumb, var(--paper-raised));
 }
-#quick-convert input:checked { background:var(--blue-11); }
+#quick-convert input:checked { background:var(--blue-9); }
 #quick-convert input:checked::before { transform:translateX(12px); }
 .text-tool-foot button { border-radius:9px; padding-inline:16px; min-height:36px; font-weight:550; }
 #tool-run:not(:disabled),#tool-content[data-ready="true"] ~ footer #tool-copy {
-  background:var(--blue-11); color:var(--on-accent); border-color:transparent;
+  background:var(--cta-blue-bg); color:var(--cta-blue-ink); box-shadow:var(--cta-blue-shadow); border-color:transparent;
 }
 #tool-content[data-ready="true"] ~ footer #tool-run {
   background:var(--blue-3); color:var(--blue-11); border-color:transparent;
