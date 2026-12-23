@@ -1820,6 +1820,7 @@ async function refreshSettings() {
   $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;renderSelectionExclusions(settings.selectionExcludedApps||[]);
   $('#setting-global-shortcuts').checked=settings.globalShortcutsEnabled===true;
   syncAutoLaunchUi(settings);
+  if ($('#setting-launchpad-mouse')) $('#setting-launchpad-mouse').value = settings.launchpadMouse || 'off';
   if($('#setting-alt-hold-peek'))$('#setting-alt-hold-peek').checked=settings.altHoldPeek!==false;
   if($('#setting-snippet-expander'))$('#setting-snippet-expander').checked=settings.snippetExpanderEnabled===true;
   applyTranslateSettings(settings);
@@ -1945,6 +1946,13 @@ function bindSettings() {
       showGlobalToast(error.message || '保存静默启动设置失败', 'error');
     } finally {
       syncAutoLaunchUi(state.settings || {});
+    }
+  });
+  $('#setting-launchpad-mouse')?.addEventListener('change', async event => {
+    const result = await window.suira.settings.update({ launchpadMouse: event.target.value });
+    if (!result?.ok) {
+      event.target.value = (await window.suira.settings.get()).launchpadMouse || 'off';
+      showGlobalToast(result?.error || '侧键设置失败', 'error');
     }
   });
   $('#setting-alt-hold-peek')?.addEventListener('change', async event => {
@@ -2371,6 +2379,7 @@ function bindShortcutEditors() {
     { name: 'longCapture', input: $('#setting-key-longCapture'), status: $('#status-longCapture') },
     { name: 'capture', input: $('#setting-key-capture'), status: $('#status-capture') },
     { name: 'momentary', input: $('#setting-key-momentary'), status: $('#status-momentary') },
+    { name: 'launchpad', input: $('#setting-key-launchpad'), status: $('#status-launchpad') },
     { name: 'panelCycle', input: $('#setting-key-panelCycle'), status: $('#status-panelCycle') },
     { name: 'pinnedToggle', input: $('#setting-key-pinnedToggle'), status: $('#status-pinnedToggle') },
     { name: 'voice', input: $('#setting-key-voice'), status: $('#status-voice') },
@@ -2663,6 +2672,7 @@ async function refreshShortcuts() {
     render('capture', '#setting-key-capture', '#status-capture');
     render('longCapture', '#setting-key-longCapture', '#status-longCapture');
     window.WorkspaceUI?.shortcuts(snapshot);
+    render('launchpad', '#setting-key-launchpad', '#status-launchpad');
     render('panelCycle', '#setting-key-panelCycle', '#status-panelCycle');
     render('pinnedToggle', '#setting-key-pinnedToggle', '#status-pinnedToggle');
     render('voice', '#setting-key-voice', '#status-voice');

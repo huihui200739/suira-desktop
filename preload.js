@@ -201,6 +201,8 @@ contextBridge.exposeInMainWorld('suira', {
   apps: {
     search: (query, refresh = false) => ipcRenderer.invoke('apps:search', query, refresh),
     list: () => ipcRenderer.invoke('apps:list'),
+    layout: () => ipcRenderer.invoke('apps:layout'),
+    saveLayout: layout => ipcRenderer.invoke('apps:save-layout', layout),
     icons: (filePaths) => ipcRenderer.invoke('apps:icons', filePaths)
   },
   app: {

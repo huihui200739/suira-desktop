@@ -258,7 +258,7 @@ const QUICKPANEL_MOCK = `
       apply: async () => ({ ok: true, state: { conflictCount: 0 } })
     },
     apps: {
-      list: async () => apps.slice(),
+      list: async () => [apps[4], apps[3], ...apps.slice(5), ...apps.slice(0, 3)],
       search: async () => apps.slice(),
       icons: async (paths) => Object.fromEntries(paths.filter((p) => !p.includes('Obsidian')).map((p) => [p, iconSvg]))
     },
@@ -657,7 +657,7 @@ const { openPageSession } = require('../tools/cdp-browser');
 
       // Defect 6: Apps mode MRU boost + system utility demotion + 1..9/0/-/= badges & Alt+0/-/= launch + monogram
       await client.evaluate('document.getElementById("mode-apps").click(); true');
-      await until(() => client.evaluate('document.querySelectorAll("#apps-grid .app-item").length === 12'), 5000, 'apps 12-grid');
+      await until(() => client.evaluate('document.querySelectorAll("#apps-grid .app-item").length === 15'), 5000, 'apps full list');
       await wait(160);
 
       const appsInfo = await client.evaluate(`(() => {
@@ -668,11 +668,11 @@ const { openPageSession } = require('../tools/cdp-browser');
           hasMonogram: Boolean(document.querySelector('#apps-grid .app-monogram[data-tone]'))
         };
       })()`);
-      assert.equal(appsInfo.names[0], 'Visual Studio Code', `MRU app must rank #1, got ${appsInfo.names[0]}`);
+      assert.equal(appsInfo.names[0], 'Visual Studio Code', `Initial index order should be preserved, got ${appsInfo.names[0]}`);
       for (const demoted of ['LiveCaptions', 'VoiceAccess', 'Administrative Tools']) {
-        assert.equal(appsInfo.names.includes(demoted), false, `unlaunched system utility ${demoted} must be demoted off page 1`);
+        assert.ok(appsInfo.names.indexOf(demoted) >= 12, `unlaunched system utility ${demoted} must follow regular apps`);
       }
-      assert.deepEqual(appsInfo.keys, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=']);
+      assert.deepEqual(appsInfo.keys.slice(0, 12), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=']);
       assert.equal(appsInfo.hasMonogram, true, 'app without icon must render soft .app-monogram[data-tone]');
 
       // When #search is focused and empty in apps mode, plain 1/0/-/= (without Alt) must NEVER launch apps or preventDefault
@@ -745,7 +745,7 @@ const { openPageSession } = require('../tools/cdp-browser');
       // Wait for openApp MRU usage update to settle and refresh rendered grid so DOM matches current slots 10-12
       await wait(60);
       await client.evaluate('document.getElementById("mode-actions").click(); document.getElementById("mode-apps").click(); true');
-      await until(() => client.evaluate('document.querySelectorAll("#apps-grid .app-item").length === 12'), 3000, 'apps re-rendered');
+      await until(() => client.evaluate('document.querySelectorAll("#apps-grid .app-item").length === 15'), 3000, 'apps re-rendered');
       await wait(80);
 
       // When #search is blurred, plain 0/-/= directly on panel must launch slots 10, 11, 12 (and Shift+- must not)
@@ -777,6 +777,73 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.deepEqual(launchedBlurred.prevented, [true, true, true], 'blurred panel direct 0/-/= must preventDefault');
       assert.deepEqual(launchedBlurred.opened, launchedBlurred.expectedSlots,
         `blurred direct 0/-/= must launch current slots 10-12 (${JSON.stringify(launchedBlurred.expectedSlots)}), got ${JSON.stringify(launchedBlurred.opened)}`);
+    });
+
+    await test('启动台 7×5、自适应布局、拖动与跨页、按住 Alt、快速输入回车', async () => {
+      await client.evaluate(`(() => {
+        window.__openedApps = [];
+        const apps = Array.from({length:73}, (_,i) => ({name:'软件 '+i,filePath:'fixture'+i}));
+        window.suira.apps.list = async () => apps;
+        window.suira.apps.layout = async () => window.__layout || [];
+        window.suira.apps.saveLayout = async entries => {window.__layout=entries;return {ok:true}};
+        return loadApps().then(() => layoutWrites);
+      })()`);
+      const count = () => client.evaluate("document.querySelectorAll('#apps-grid .app-item').length");
+      assert.equal(await count(), 35);
+      const badge = () => client.evaluate("getComputedStyle(document.querySelector('.app-launch-number')).display");
+      assert.equal(await badge(), 'none');
+      for (const type of ['keydown','keyup']) {
+        await client.evaluate(`document.dispatchEvent(new KeyboardEvent('${type}',{key:'Alt'}))`);
+        assert.equal(await badge(), type === 'keydown' ? 'grid' : 'none');
+      }
+      const point = index => client.evaluate(`(() => {
+        const r = document.querySelectorAll('#apps-grid .app-item')[${index}].querySelector('.app-icon').getBoundingClientRect();
+        return {x:r.x+r.width/2,y:r.y+r.height/2};
+      })()`);
+      const mouse = (type, point) => client.send('Input.dispatchMouseEvent', {
+        type, button:'left', buttons:type==='mouseReleased'?0:1, clickCount:1, ...point
+      });
+      const first = await point(0), second = await point(1);
+      await mouse('mousePressed',first);
+      await mouse('mouseMoved',second);
+      await mouse('mouseReleased',second);
+      assert.deepEqual(await client.evaluate("layoutSnapshot()[0].paths"), ['fixture1','fixture0']);
+      await client.evaluate("document.querySelector('#apps-grid button').click();true");
+      const inside = await point(1);
+      await mouse('mousePressed',inside);
+      await mouse('mouseMoved',first);
+      await mouse('mouseReleased',first);
+      assert.deepEqual(await client.evaluate("layoutSnapshot().slice(0,2)"), ['fixture1','fixture0']);
+      await mouse('mousePressed',await point(1));
+      const before = {...first,x:first.x-50};
+      await mouse('mouseMoved',before);
+      await mouse('mouseReleased',before);
+      assert.deepEqual(await client.evaluate("layoutSnapshot().slice(0,2)"), ['fixture0','fixture1']);
+      await mouse('mousePressed',await point(0));
+      await mouse('mouseMoved',{x:1140,y:220});
+      await until(()=>client.evaluate('state.appPage === 1'),2000,'edge turn');
+      await mouse('mouseMoved',before);
+      await mouse('mouseReleased',before);
+      assert.equal(await client.evaluate("layoutSnapshot().indexOf('fixture0')"),35);
+      assert.equal(await client.evaluate('window.__openedApps.length'),0);
+      await client.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:240,y:260,deltaX:0,deltaY:120});
+      await until(()=>client.evaluate('state.appPage===2'),2000,'mouse wheel snap');
+      assert.equal(await count(),3);
+      await client.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:240,y:260,deltaX:-360,deltaY:0});
+      await until(()=>client.evaluate('state.appPage===1'),2000,'horizontal swipe snap');
+      await client.send('Emulation.setDeviceMetricsOverride',{width:720,height:510,deviceScaleFactor:1,mobile:false});
+      await until(async()=>await count()===20,2000,'small screen grid');
+      assert.equal(await client.evaluate("document.getElementById('apps-grid').scrollHeight <= document.getElementById('apps-grid').clientHeight+1"),true);
+      await client.evaluate(`(() => {
+        window.suira.search.query = async value => [{title:value,kind:'app',appPath:value,id:'app:'+value}];
+        const search=document.getElementById('search');
+        search.focus();
+        search.value='wx';
+        search.dispatchEvent(new Event('input'));
+        search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+      })()`);
+      await until(()=>client.evaluate('window.__openedApps.length===1'),1500,'fast enter');
+      assert.deepEqual(await client.evaluate('window.__openedApps'),['wx']);
     });
 
     await test('随手面板许可证胶囊、键盘隔离与回链自动激活', async () => {

@@ -227,7 +227,7 @@
       if (dialog.open) (skipped ? $('guide-close') : $('guide-apply')).focus();
     }
   }
-  async function open({automatic=false,trigger=document.activeElement,finish}={}) {
+  async function open({automatic=false,trigger=document.activeElement,finish,canShow}={}) {
     if (opening || pending || dialog.open || (automatic && dismissed)) return;
     opening = true;
     try {
@@ -259,6 +259,7 @@
       $('tour-chord').textContent = capture && !['conflict','protected','duplicate'].includes(capture.state)
         ? '在其他应用中按 '+capture.accelerator.replaceAll('+',' + ')+' 截图。' : '在其他应用中也能使用随序快捷键。';
       refreshOptions();
+      if (canShow && !canShow()) return;
       dialog.classList.remove('tour-keyboard');
       dialog.hidden = false;
       dialog.showModal();

@@ -29,6 +29,26 @@ async function test(name, fn) {
 }
 
 (async () => {
+  await test('launchpad accepts a complete flat layout, rejects duplicate, unknown and nested paths', () => {
+    const { validateLauncherLayout, isNoiseShortcut } = require('../lib/app-index');
+    const apps = ['a','b','c'].map(filePath => ({ filePath }));
+    const layout = ['a', { name: '办公', paths: ['c','b'] }];
+    assert.deepEqual(validateLauncherLayout(layout, apps), layout);
+    for (const bad of [['a'], ['a','a','c'], ['a','b','x'], ['a',{name:'组',paths:['b',['c']]}],
+      ['a',{name:' ',paths:['b','c']}], ['a','b',{name:'组',paths:['c']}], null]) {
+      assert.equal(validateLauncherLayout(bad, apps), null);
+    }
+    for (const label of ['Electron','年度报表.xlsx','项目.zip','资料.7z - 快捷方式']) assert.ok(isNoiseShortcut(label));
+    for (const label of ['Electron Fiddle','7-Zip File Manager','Visual Studio Code']) assert.ok(!isNoiseShortcut(label));
+  });
+  await test('launchpad fuzzy search complements Chinese, pinyin and initials without widening the binding picker', () => {
+    const { searchAppCandidates } = require('../lib/search');
+    const items = ['微信开发者工具','Visual Studio Code','Terminal'].map(title=>({title, id:title, kind:'app'}));
+    for (const q of ['微信','weixin','wx','wxf','vsc','trmnl']) {
+      assert.equal(searchAppCandidates(q, items, {fuzzy:true}).length, 1, q);
+    }
+    assert.equal(searchAppCandidates('trmnl',items).length,0);
+  });
   await test('resolves .lnk shortcuts with mtime caching and strict Squirrel wrappers only', () => {
     let reads = 0;
     const resolve = createShortcutResolver({

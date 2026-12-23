@@ -793,6 +793,20 @@
                   </div>
                 </div>
                 <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-launchpad">
+                    <span class="shortcut-edit-head"><b>应用启动台</b><span class="shortcut-status" id="status-launchpad"></span></span>
+                    <small>直接打开全屏应用，再按收起。支持自定义手势的触控板可在 Windows「触摸板 → 高级手势」为四指轻点或滑动录入此快捷键。</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-launchpad" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="launchpad" type="button">清除</button>
+                  </div>
+                </div>
+                <label class="setting-row" for="setting-launchpad-mouse">
+                  <span><b>鼠标侧键打开启动台</b><small>需启用全局快捷键。侧键原有的前进或后退操作仍会生效。</small></span>
+                  <select id="setting-launchpad-mouse"><option value="off">关闭</option><option value="back">后退键</option><option value="forward">前进键</option></select>
+                </label>
+                <div class="setting-row shortcut-edit">
                   <div class="shortcut-edit-copy">
                     <label for="setting-key-panelCycle" class="shortcut-edit-head"><b>切换面板视图</b><span class="shortcut-status" id="status-panelCycle"></span></label>
                     <small>在动作、应用和工具箱之间轮换</small>

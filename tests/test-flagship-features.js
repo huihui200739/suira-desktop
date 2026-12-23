@@ -768,7 +768,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.ok(!barJs.includes('state.actionsApi'));
     const qpJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'quickpanel.js'), 'utf8');
     const resetIdx = qpJs.indexOf('state.appPage = 0;', qpJs.indexOf('onPrepare'));
-    const setModeIdx = qpJs.indexOf("setMode(presentation==='fullscreen'?state.mode:'actions')", qpJs.indexOf('onPrepare'));
+    const setModeIdx = qpJs.indexOf("setMode(directApps ?", qpJs.indexOf('onPrepare'));
     assert.ok(resetIdx > 0 && setModeIdx > resetIdx, 'appPage must reset before setMode in onPrepare');
     const wsJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'workspace.js'), 'utf8');
     assert.ok(wsJs.includes('isSlashCaretValid') && wsJs.includes("'Backspace'"));

@@ -112,7 +112,7 @@ const { RECIPES, getRecipe, listRecipes, runRecipe } = require('./lib/recipes');
 const { searchCandidates, searchAppCandidates, COMMANDS } = require('./lib/search');
 const { shouldExcludeCapture, summarizeLargeText } = require('./lib/clipboard-guard');
 const { captureTarget, validateTarget, decideCommit, normalizeHwnd, ClipboardWriteLedger } = require('./lib/return-target');
-const { AppIndex, sortAppsByUsage } = require('./lib/app-index');
+const { AppIndex, sortAppsByUsage, validateLauncherLayout } = require('./lib/app-index');
 const { findNextUpcomingEvent } = require('./lib/ics-parser');
 const { detectContextScene } = require('./lib/context-row');
 const { runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode } = require('./lib/snippets-scripts');
@@ -363,7 +363,7 @@ let quickInvocationTarget = null;
 let clipboardSessionTarget = null;
 let clipboardClickTarget = null;
 const clipboardLedger = new ClipboardWriteLedger();
-const appIndex = new AppIndex();
+const appIndex = new AppIndex({ readShortcutLink: file => shell.readShortcutLink(file) });
 const appLauncher = createAppLauncher({ shell });
 const foregroundProbe = new ForegroundProbe({
   onWarn(message, error) {
@@ -464,6 +464,7 @@ function shortcutBindings() {
     quick: settings.shortcutQuick ?? DEFAULT_BINDINGS.quick,
     capture: settings.shortcutCapture ?? DEFAULT_BINDINGS.capture,
     longCapture: settings.shortcutLongCapture ?? (actionKey(store.getPanelBindings(),'long-capture') ? panelAccelerator(actionKey(store.getPanelBindings(),'long-capture')) : ''),
+    launchpad: settings.shortcutLaunchpad ?? DEFAULT_BINDINGS.launchpad,
     panelCycle: settings.shortcutPanelCycle ?? DEFAULT_BINDINGS.panelCycle,
     pinnedToggle: settings.shortcutPinnedToggle ?? DEFAULT_BINDINGS.pinnedToggle,
     clipboardBar: settings.shortcutClipboardBar ?? DEFAULT_BINDINGS.clipboardBar
@@ -480,6 +481,7 @@ const SHORTCUT_SETTING_KEYS = {
   quick: 'shortcutQuick',
   capture: 'shortcutCapture',
   longCapture: 'shortcutLongCapture',
+  launchpad: 'shortcutLaunchpad',
   panelCycle: 'shortcutPanelCycle',
   pinnedToggle: 'shortcutPinnedToggle',
   clipboardBar: 'shortcutClipboardBar',
@@ -1483,7 +1485,7 @@ function createQuickWindow() {
   quickWindow.webContents.once('did-finish-load', () => {
     quickReady = true;
     if (quickWindow && !quickWindow.isDestroyed()) quickWindow.webContents.send('content:changed');
-    primeQuickFrame(quickWindow);
+    primeQuickFrame(quickWindow, quickWindow.__directApps);
   });
   quickWindow.on('blur', () => {
     if (!quickWindow || quickWindow.isDestroyed() || quickWindow.getChildWindows().length || quickWindow.__showingSync || altPeek.isPeekOpen || panelBindingPickerOpen || quickWindow.__panelDragging || isCaptureSurfaceActive() || quickWindow.webContents.isDevToolsOpened()) return;
@@ -1563,22 +1565,30 @@ function cancelIdleTeardown(win) {
 }
 
 let quickFrameRevision=0;
-function primeQuickFrame(win){
+function primeQuickFrame(win, launchpad = false){
   if(!win||win.isDestroyed())return Promise.resolve();
   const token=++quickFrameRevision;
-  const mode = store?.getSettings().panelPresentation === 'fullscreen' ? 'fullscreen' : 'window';
+  const mode = launchpad || store?.getSettings().panelPresentation === 'fullscreen' ? 'fullscreen' : 'window';
   win.__prepareShow?.cancel();
   win.__frameReady=new Promise(resolve=>{
     const timer=setTimeout(()=>{if(win.__prepareShow?.token===token)win.__prepareShow=null;resolve();},2000);
     const finish=()=>{clearTimeout(timer);if(win.__prepareShow?.token===token)win.__prepareShow=null;resolve();};
     win.__prepareShow={token,finish,cancel:finish};
-    win.webContents.send('quick:prepare',{token,mode});
+    win.webContents.send('quick:prepare',{token,mode,view:launchpad?'apps':undefined});
   });
   return win.__frameReady;
 }
-async function showQuickPanel({ focus = true } = {}) {
+function toggleLaunchpad() {
+  altPeek.resetAll();
+  if (captureBusy || longCapture || longCaptureStarting || shortcutCaptureActive) return;
+  if (quickWindow?.__directApps && (quickWindow.__showRequested || quickWindow.isVisible())) hideQuickPanel();
+  else return showQuickPanel({ launchpad: true });
+}
+
+async function showQuickPanel({ focus = true, launchpad = false } = {}) {
   if (!quickWindow || quickWindow.isDestroyed()) createQuickWindow();
   const win=quickWindow,revision=++quickShowRevision;win.__showRequested=true;
+  win.__directApps = launchpad;
   try {
     cancelIdleTeardown(win);
     // Capture the exact pre-focus process identity without waiting on helper IO.
@@ -1586,7 +1596,7 @@ async function showQuickPanel({ focus = true } = {}) {
     const desktopForeground = Boolean(snapshot ? snapshot.isDesktop : panelNative.isDesktopForeground());
     if(!snapshot && !desktopForeground)snapshot=await Promise.race([queryForeground(),new Promise(resolve=>setTimeout(()=>resolve(null),100))]);
     await rememberReturnTarget('panel',snapshot);quickInvocationTarget=clipboardTarget(snapshot,process.pid);if(quickInvocationTarget&&snapshot?.focusHwnd)quickInvocationTarget.focusHwnd=snapshot.focusHwnd;returnTarget=quickInvocationTarget;panelSelection=null;
-    if(focus&&!desktopForeground&&store?.getSettings().selectionEnabled&&snapshot&&Number(snapshot.pid)!==process.pid&&foregroundProbe.isReady()){
+    if(!launchpad&&focus&&!desktopForeground&&store?.getSettings().selectionEnabled&&snapshot&&Number(snapshot.pid)!==process.pid&&foregroundProbe.isReady()){
       const identified=await foregroundProbe.query(snapshot.hwnd);
       const isExplorerDesktop=identified?.processName?.toLowerCase()==='explorer'&&(!identified.title||identified.title==='Program Manager');
       if(identified&&!isExplorerDesktop&&revision===quickShowRevision){
@@ -1598,11 +1608,11 @@ async function showQuickPanel({ focus = true } = {}) {
     if(revision!==quickShowRevision||win.isDestroyed())return;
     await win.__loaded;
     if (revision!==quickShowRevision || win.isDestroyed()) return;
-    if (!win.isVisible()) {
+    if (launchpad || !win.isVisible()) {
       const before = win.getBounds();
-      positionQuickPanel(win, undefined, { skipClip: true });
+      positionQuickPanel(win, launchpad ? 'fullscreen' : undefined, { skipClip: true });
       const after = win.getBounds();
-      if (before.width !== after.width || before.height !== after.height) primeQuickFrame(win);
+      if (launchpad || before.width !== after.width || before.height !== after.height) primeQuickFrame(win, launchpad);
     }
     await win.__frameReady;
     // Coalesce a hide/toggle queued in the same input turn without a timed fade.
@@ -1642,6 +1652,7 @@ function hideQuickPanel() {
   if (quickWindow && !quickWindow.isDestroyed()) {
     quickWindow.__panelDragging = false;
     quickDragState = null;
+    quickWindow.__directApps = false;
     quickWindow.__showRequested=false;quickWindow.__prepareShow?.cancel();
     quickWindow.hide();
     // Keep the panel warm briefly for repeated hotkey use.
@@ -2501,11 +2512,34 @@ async function setupAltPeekProbe() {
   return started;
 }
 
-/**
- * 启动/重启按住型侦测。
- * 键位为空（用户清除绑定）时只停掉侦测，不报错。
- */
+// Optional side buttons share the native input pump and respect shortcut capture.
+let launcherMouseWatch = null;
+async function syncLauncherMouse() {
+  const key = store?.getSettings().launchpadMouse;
+  const vk = key === 'back' ? 5 : key === 'forward' ? 6 : 0;
+  const enabled = vk && globalShortcutsEnabled() && !shortcutCaptureActive && !isQuitting;
+  if (enabled && launcherMouseWatch?.vk === vk) return true;
+  const old = launcherMouseWatch;
+  launcherMouseWatch = null;
+  if (old) await old.adapter.stop();
+  if (!enabled) return true;
+  if (!nativeInputBridgeAvailable()) return false;
+  const adapter = require('./lib/native-input-bridge').createNativeKeyWatchAdapter({
+    vkCodes: [vk],
+    onDown: () => {
+      if (launcherMouseWatch?.adapter === adapter && globalShortcutsEnabled()) toggleLaunchpad();
+    },
+    onError: () => reportDiagnostic('warn', 'launchpad-mouse')
+  });
+  launcherMouseWatch = { vk, adapter };
+  const result = await adapter.start();
+  if (!result.ok && launcherMouseWatch?.adapter === adapter) launcherMouseWatch = null;
+  return result.ok;
+}
+
+// Clear all watchers while recording a shortcut, then restore the configured triggers.
 async function setupMomentaryProbe() {
+  await syncLauncherMouse();
   await setupAltPeekProbe().catch(error => reportDiagnostic('warn', 'alt-peek-setup', error));
   const accelerator = momentaryAccelerator();
   if (momentaryProbe) {
@@ -5376,7 +5410,7 @@ function registerIpc() {
       }
       return searchCandidates(value,candidates,{limit:500}).map(({id,kind})=>({id,kind}));
     }
-    if(options?.scope==='apps'){const apps=searchAppCandidates(value,await appIndex.candidates(),{limit:40}),command=require('./lib/search').commandCandidate(value,{exchangeEnabled:store.getSettings().currencyEnabled===true});return command?[command,...apps].slice(0,40):apps;}
+    if(options?.scope==='apps'){const apps=searchAppCandidates(value,await appIndex.candidates(),{limit:40,fuzzy:true}),command=require('./lib/search').commandCandidate(value,{exchangeEnabled:store.getSettings().currencyEnabled===true});return command?[command,...apps].slice(0,40):apps;}
     const candidates = [];
     for (const command of COMMANDS) candidates.push(command);
     // 应用搜索：开始菜单快捷方式（开发方案 5.1，不做全盘索引）
@@ -6002,6 +6036,13 @@ function registerIpc() {
     return searchAppCandidates(String(query||'').trim().slice(0,200),await appIndex.candidates(),{limit:200})
       .map(entry=>({name:entry.title,filePath:entry.appPath}));
   });
+  windowIpc.handle('apps:layout', () => store.getLauncherLayout());
+  windowIpc.handle('apps:save-layout', async (_event, input) => {
+    const layout = validateLauncherLayout(input, await appIndex.ensure());
+    if (!layout) return { ok: false, error: '应用列表有变化，请重新打开启动台后整理' };
+    await store.setLauncherLayout(layout);
+    return { ok: true };
+  });
   windowIpc.handle('apps:list', async () => {
     let shortcuts = [];
     try {
@@ -6009,15 +6050,9 @@ function registerIpc() {
     } catch {
       shortcuts = [];
     }
-    const sorted = sortAppsByUsage(shortcuts, store.getAppUsage());
-    // 只返回名称、路径与常用标记，保证首帧快；图标走 apps:icons 按需取
-    return sorted.map((entry) => ({
-      name: entry.name,
-      filePath: entry.filePath,
-      frequent: Boolean(entry.frequent),
-      launchCount: entry.launchCount || 0,
-      lastUsed: entry.lastUsed || 0
-    }));
+    // Only seed the first grid from usage. The saved layout owns all subsequent positions.
+    const initial = store.getLauncherLayout()?.length ? shortcuts : sortAppsByUsage(shortcuts, store.getAppUsage());
+    return initial.map(({ name, filePath }) => ({ name, filePath }));
   });
   windowIpc.handle('apps:icons', async (_event, filePaths) => {
     const list = Array.isArray(filePaths) ? filePaths.slice(0, 64) : [];
@@ -6556,6 +6591,10 @@ function registerIpc() {
       }
     }
     if(incoming.selectionEnabled===false){panelSelection=null;broadcast('quick:selection',null);}
+    if (incoming.launchpadMouse !== undefined && !await syncLauncherMouse()) {
+      await store.updateSettings({ launchpadMouse: 'off' });
+      return { ok: false, error: '鼠标侧键监听不可用，请改用启动台快捷键' };
+    }
     if (incoming.altHoldPeek !== undefined) {
       await setupAltPeekProbe();
       broadcast('panel:changed');
@@ -6645,6 +6684,7 @@ function buildTrayMenu() {
   return Menu.buildFromTemplate([
     { label: '打开随序', click: () => showMain('shelf') },
     { label: '随手面板', click: () => showQuickPanel() },
+    { label: '应用启动台', click: toggleLaunchpad },
     { label: '设置', click: () => showMain('settings') },
     { type: 'separator' },
     { label: '截图', click: () => beginScreenCapture('tray') },
@@ -6757,6 +6797,7 @@ function registerShortcuts() {
       quick: toggleQuickPanel,
       capture: () => beginScreenCapture('shortcut'),
       longCapture: () => dispatchGlobalPanelAction('long-capture'),
+      launchpad: toggleLaunchpad,
       panelCycle: cyclePanelMode,
       pinnedToggle: togglePinnedVisibility,
       clipboardBar: toggleClipboardBar,
@@ -7336,6 +7377,7 @@ app.on('will-quit', event => {
   require('./lib/job-process').stopJobs().catch(error => reportDiagnostic('warn','worker-stop',error));
   ocr?.terminate().catch(error => reportDiagnostic('warn', 'ocr-shutdown', error));
   foregroundProbe.dispose();
+  launcherMouseWatch?.adapter.stop().catch(error => reportDiagnostic('warn', 'launchpad-mouse-stop', error));
   momentaryProbe?.stop().catch(error => reportDiagnostic('warn', 'key-watch-shutdown', error));
   altPeekProbe?.stop().catch(error => reportDiagnostic('warn', 'alt-peek-shutdown', error));
 });
