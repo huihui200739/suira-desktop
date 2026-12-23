@@ -19,6 +19,12 @@ function buildEditor(entry, name) {
   return result;
 }
 const bundle = buildEditor('tools/document-editor-entry.mjs', 'document-editor.js');
+buildEditor('tools/video-worker-entry.mjs', 'video-worker.js');
+const mediaRoot = path.join(root, 'node_modules/mediabunny');
+const mediaVersion = require(path.join(mediaRoot, 'package.json')).version;
+fs.writeFileSync(path.join(out, 'mediabunny-LICENSE.txt'),
+  'Mediabunny ' + mediaVersion + ' source: https://registry.npmjs.org/mediabunny/-/mediabunny-' +
+  mediaVersion + '.tgz\n\n' + fs.readFileSync(path.join(mediaRoot, 'LICENSE'), 'utf8'));
 // Use the exact files from the Windows port revision, even for an offline build.
 const portRoot=path.join(root,'vendor/miaoyan-windows');
 const portOrigin=require(path.join(portRoot,'origin.json'));

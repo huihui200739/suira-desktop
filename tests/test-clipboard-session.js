@@ -25,7 +25,7 @@ async function testBatchPaste() {
   const sandbox = {
     windowIpc: { handle(channel, fn) { send = fn; } },
     clipboardBarWindow: win, clipboardShowRevision: 3, clipboardSessionTarget: a, clipboardClickTarget: null,
-    process: { pid: owner }, path, fsp: { stat: async () => ({ isFile: () => true }) },
+    process: { pid: owner }, path, fsp: { stat: async () => ({ isFile: () => true, size: 123 }) },
     store: { getSettings: () => ({}), getItem: id => ({ kind:'image', filePath:file(id) }) },
     currentPasteTarget, decideCommit: require('../lib/return-target').decideCommit,
     queryForeground: async () => self,
@@ -72,11 +72,24 @@ async function testBatchPaste() {
   });
   current = A;
   assert.equal((await single()).pasted, true);
+  busy = false;
+  for (const processName of ['Weixin', 'WeChat.exe']) {
+    current = {...A, processName};
+    written = null;
+    assert.equal((await single()).pasted, true);
+    assert.deepEqual(written, [item.filePath], 'WeChat accepts a single original file');
+  }
+  written = null;
+  await sandbox.tryReturnToTarget(item, 'copy-only', {clipboardBar:win, target:a, revision:3});
+  assert.equal(written, null, 'manual copy still uses PNG');
+  current = {...B, processName:'Weixin'};
+  assert.equal((await single()).canPaste, false);
+  assert.equal(written, null, 'a swapped target cannot receive file paths');
   current = B;
   assert.equal((await single()).canPaste, false);
   sandbox.readStoredPng = async () => { sandbox.clipboardShowRevision++; return bytes; };
   assert.equal((await single()).copyFailed, true);
-  assert.equal(pastes, 2);
+  assert.equal(pastes, 4);
   console.log('PASS single image reuses PNG, checks target and rejects stale windows');
   console.log('PASS multi-image IPC handles double click, preserves order and keeps failed paste visible');
 }

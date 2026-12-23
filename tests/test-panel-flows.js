@@ -49,6 +49,7 @@ function makePanel(overrides = {}) {
     capture: async (intent) => { calls.capture.push(intent); return { ok: true }; },
     pin: (filePath, size) => calls.pin.push({ filePath, size }),
     switchToDesktop: () => { calls.desktop++; return { ok: true, message: '已显示桌面', closePanel: true }; },
+    toggleDesktopIcons: () => ({ ok: true, message: '已隐藏桌面图标' }),
     lockWorkstation: () => { calls.lock++; return { ok: true, message: '正在锁屏', closePanel: true }; },
     // 速记：打开最近一条（没有才新建），窗口由主进程负责
     openNote: async () => { calls.note.push('open'); return { ok: true, id: 'note-1' }; },
@@ -294,6 +295,13 @@ function makePanel(overrides = {}) {
     const r = await broken.run('note');
     assert.strictEqual(r.ok, false);
     assert.match(r.error, /数据未就绪/);
+  });
+
+  await ta('桌面图标开关成功后收起面板，失败保留提示', async () => {
+    const result = await panel.run('desktop-icons');
+    assert.strictEqual(result.closePanel, true);
+    const unavailable = makePanel({ toggleDesktopIcons: () => ({ ok: false, error: '无法切换' }) });
+    assert.deepStrictEqual(await unavailable.run('desktop-icons'), { ok: false, error: '无法切换', closePanel: false });
   });
 
   console.log('\n== 未实现动作的边界 ==');

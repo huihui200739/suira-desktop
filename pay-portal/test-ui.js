@@ -64,10 +64,10 @@ async function verify() {
             ready:true,days,today:'2026-12-22',summary:{today,yesterday:empty,range:{...today,legacyUv:6,legacyPv:10},total:today},
             series:Array.from({length:days},(_,i)=>({day:new Date(Date.UTC(2026,11,23-days+i)).toISOString().slice(0,10),
               ...(i===days-1?today:empty)})),
-            downloads:{web:group('Suira-0.2.104-x64.exe',today.dl,today.dlUv),test:group('Suira-0.2.100-x64.exe',9,1),
+            downloads:{web:group('Suira-0.2.105-x64.exe',today.dl,today.dlUv),test:group('Suira-0.2.100-x64.exe',9,1),
               unmatched:group('',0,0),legacy:group('Suira-0.2.99-x64.exe',30,13)},
             events:['web:download','test:download','unmatched:download','download'].map(kind=>
-              ({kind,created_at:'2026-12-21 19:22:00',label:'Suira-0.2.104-x64.exe'}))
+              ({kind,created_at:'2026-12-21 19:22:00',label:'Suira-0.2.105-x64.exe'}))
           });
         }
         if (url === '/api/inbox/history') return Response.json({items:[]});
@@ -186,9 +186,9 @@ async function verify() {
     await evaluate('findId("shot-dialog-close").click();true');
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
-    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.104" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--outline").href'));
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.105" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--outline").href'));
     await wait(350);
-    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.104"'));
+    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.105"'));
     await shot('releases');
     for (const width of [1101,1001,801,320,390,1440]) {
       await resize(width,820);

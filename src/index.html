@@ -198,7 +198,7 @@
             <div>
               <h1>素材库<span class="lib-count"></span></h1>
             </div>
-            <div class="page-actions"><button class="quiet-btn" type="button" id="library-select" aria-pressed="false">选择</button><button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button></div>
+            <div class="page-actions"><button class="quiet-btn" type="button" id="library-select" aria-pressed="false">多选</button><button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button></div>
           </div>
           <div class="toolbar">
             <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 4.1 4.1"/></svg><input id="library-search" type="search" placeholder="搜索文字、图片内容、标签或来源" title="空格分隔多个关键词，用引号精确查找短语。图片内容需先提取文字。" autocomplete="off"></div>
@@ -235,6 +235,7 @@
             <button type="button" data-batch="favorite">收藏</button><button type="button" data-batch="unfavorite">取消收藏</button>
             <button type="button" data-batch="export" title="导出图片原件和文字，文件条目导出路径">导出</button>
             <button type="button" data-batch="ocr" title="按顺序识别选中图片，尽量保留缩进和表格列，结果保存到素材库">批量识字</button><button type="button" data-batch="stop" hidden>停止</button>
+            <button type="button" data-batch="remove" title="将选中的素材移入回收站">删除所选</button>
           </div>
           <div class="library-grid" id="library-grid"></div>
           <nav id="collection-pager" hidden aria-label="素材翻页">

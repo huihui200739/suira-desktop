@@ -5,7 +5,8 @@
   const canvas = $('rec-canvas');
   const ctx = canvas.getContext('2d');
   const stageCanvas = document.createElement('canvas');
-  const stageCtx = stageCanvas.getContext('2d');
+  // Desktop pixels are opaque. Avoid recording a second VP9 alpha stream.
+  const stageCtx = stageCanvas.getContext('2d', { alpha: false });
   const reviewVideo = $('rec-review-video');
   const gifScratch = document.createElement('canvas');
   const gifCtx = gifScratch.getContext('2d', { willReadFrequently: true });
@@ -129,9 +130,16 @@
     $('rec-recording-controls').hidden = mode !== 'recording';
     $('rec-studio-review').hidden = mode !== 'review';
     try {
-      const result = await window.suira?.recorder?.setMode?.(mode, { sourceBounds: activeSourceMeta?.bounds || null });
+      const result = await window.suira?.recorder?.setMode?.(mode, {
+        sourceBounds: activeSourceMeta?.bounds || null,
+        hideIcons: mode === 'recording' && Boolean($('rec-hide-icons')?.checked)
+      });
+      if (mode === 'recording' && result?.error) throw Error(result.error);
       return result?.ok !== false;
-    } catch { return false; }
+    } catch (error) {
+      if (mode === 'recording') throw error;
+      return false;
+    }
   }
 
   function formatTime(ms) {
@@ -392,38 +400,11 @@
     const hudBg = styles.getPropertyValue('--paper-raised').trim() || styles.getPropertyValue('--paper').trim();
     const hudInk = styles.getPropertyValue('--ink').trim();
     const hudLine = styles.getPropertyValue('--line-strong').trim();
-    const bg = resolveBgColors(bgKey);
-
-    const pad = beautify && !bg.none ? 34 : 0;
-    const rad = beautify && !bg.none ? (Number.isFinite(radius) ? radius : 16) : 0;
-    if (!bg.none) {
-      const grad = targetCtx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, bg.a);
-      grad.addColorStop(1, bg.b);
-      targetCtx.fillStyle = grad;
-      targetCtx.fillRect(0, 0, w, h);
-    } else {
-      targetCtx.clearRect(0, 0, w, h);
-    }
-
-    const dw = w - pad * 2;
-    const dh = h - pad * 2;
-    targetCtx.save();
-    if (beautify && shadowOn && !bg.none) {
-      targetCtx.shadowColor = styles.getPropertyValue('--shadow-color').trim() || styles.getPropertyValue('--slate-12').trim();
-      targetCtx.shadowBlur = 24;
-      targetCtx.shadowOffsetY = 10;
-    }
-    roundedRectPath(targetCtx, pad, pad, dw, dh, rad);
-    targetCtx.clip();
-
     const vw = sourceMedia.videoWidth || sourceMedia.width || w;
     const vh = sourceMedia.videoHeight || sourceMedia.height || h;
-    const crop = (zoomOn && camera) ? camera.computeCrop(vw, vh) : { sx: 0, sy: 0, sw: vw, sh: vh, zoom: 1 };
-    targetCtx.drawImage(sourceMedia, crop.sx, crop.sy, crop.sw, crop.sh, pad, pad, dw, dh);
-
-    // Desktop capture already contains the system cursor.
-    targetCtx.restore();
+    const crop = (zoomOn && camera) ? camera.computeCrop(vw, vh) : { sx: 0, sy: 0, sw: vw, sh: vh };
+    window.paintRecordingFrame(targetCtx, w, h, frameColors(bgKey, shadowOn), radius,
+      (x, y, dw, dh) => targetCtx.drawImage(sourceMedia, crop.sx, crop.sy, crop.sw, crop.sh, x, y, dw, dh));
 
     // Floating Keystroke HUD pill
     if (keyHudOn && hud.keys.length) {
@@ -751,92 +732,24 @@
     return { width: gifScratch.width, height: gifScratch.height, delayCs: 10, framesBase64: outFrames };
   }
 
-  async function renderTrimmedVideoBuffer(startSec, endSec, format, bgKey, radius) {
-    const mime = pickMime(format);
-    const outStream = canvas.captureStream(reviewState.advanced?60:30);
-    const outChunks = [];
-    let rec = null;
-    try {
-      rec = new MediaRecorder(outStream, { mimeType: mime, videoBitsPerSecond: reviewState.advanced?9_000_000:4_500_000 });
-      rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) outChunks.push(e.data); };
-      let settleStopped = null;
-      const stopped = new Promise((resolve, reject) => {
-        settleStopped = { resolve, reject };
-        rec.onstop = () => resolve();
-        rec.onerror = (e) => reject(e?.error || new Error('视频合成编码失败'));
-      });
-      stopped.catch(() => {});
-
-      reviewVideo.pause();
-      reviewVideo.currentTime = startSec;
-      await new Promise((resolve) => {
-        reviewVideo.addEventListener('seeked', resolve, { once: true });
-        setTimeout(resolve, 350);
-      });
-
-      rec.start(250);
-      await reviewVideo.play();
-      const deadline = performance.now() + Math.max(6000, (endSec - startSec) * 1000 * 3 + 4000);
-      await new Promise((resolve, reject) => {
-        const onErr = () => reject(new Error('预览视频解码失败'));
-        reviewVideo.addEventListener('error', onErr, { once: true });
-        const finish = () => {
-          reviewVideo.removeEventListener('error', onErr);
-          reviewVideo.pause();
-          resolve();
-        };
-        const pump = () => {
-          if (reviewVideo.error) { finish(); return; }
-          paintCompositeFrame(ctx, reviewVideo, {
-            w: canvas.width,
-            h: canvas.height,
-            bgKey,
-            beautify: bgKey !== 'none',
-            radius,
-            shadowOn: true,
-            zoomOn: false,
-            keyHudOn: false,
-            now: performance.now()
-          });
-          if (reviewVideo.ended || reviewVideo.currentTime >= endSec - 0.02 || performance.now() >= deadline) {
-            finish();
-            return;
-          }
-          requestAnimationFrame(pump);
-        };
-        requestAnimationFrame(pump);
-      });
-
-      if (rec.state !== 'inactive') rec.stop();
-      let stopTimer = 0;
-      try {
-        await Promise.race([
-          stopped,
-          new Promise((_resolve, reject) => {
-            stopTimer = setTimeout(() => {
-              const err = new Error('视频编码停止超时');
-              settleStopped?.reject?.(err);
-              reject(err);
-            }, 5000);
-          })
-        ]);
-      } finally {
-        clearTimeout(stopTimer);
-      }
-      const blob = new Blob(outChunks, { type: mime });
-      const buf = new Uint8Array(await blob.arrayBuffer());
-      return { base64: bytesToBase64(buf), sourceFormat: mime.startsWith('video/mp4') ? 'mp4' : 'webm' };
-    } finally {
-      reviewVideo.pause();
-      try { if (rec && rec.state !== 'inactive') rec.stop(); } catch {}
-      outStream.getTracks().forEach(t => t.stop());
-    }
+  function frameColors(bgKey, shadowOn) {
+    const bg = resolveBgColors(bgKey);
+    if (bg.none) return null;
+    const styles = getComputedStyle(document.documentElement);
+    const shadow = styles.getPropertyValue('--shadow-color').trim() || styles.getPropertyValue('--slate-12').trim();
+    return [bg.a, bg.b, shadowOn ? shadow : ''];
   }
+
+  window.suira.recorder.onProgress?.(percent => {
+    if (exporting) setStatus(percent === 'subtitles' ? '视频已保存，正在生成讲解字幕…' : '正在合成视频 · ' + percent + '%');
+  });
 
   async function exportFromReview() {
     if (!reviewState || exporting) return;
     exporting = true;
     stopReviewLoop();
+    reviewVideo.pause();
+    $('rec-studio-review').inert = true;
     $('rec-export').disabled = true;
     $('rec-discard').disabled = true;
     const targetFormat = $('rec-review-format')?.value || 'webm';
@@ -899,25 +812,20 @@
       }
 
       const trimUntouched = reviewState.trimStart <= 0.005 && Math.abs(reviewState.trimEnd - reviewState.durationSec) <= 0.005;
-      const containerDirectOk = targetFormat === reviewState.sourceFormat || (targetFormat === 'mp4' && reviewState.sourceFormat === 'webm');
-      const untouched = trimUntouched && bgKey === 'none' && containerDirectOk;
-      let payload;
-      if (untouched) {
-        const buf = new Uint8Array(await reviewState.blob.arrayBuffer());
-        payload = {
-          base64: bytesToBase64(buf),
-          format: targetFormat,
-          sourceFormat: reviewState.sourceFormat
-        };
-      } else {
-        setStatus('正在按裁剪区间与成片样式合成导出…');
-        const rendered = await renderTrimmedVideoBuffer(reviewState.trimStart, reviewState.trimEnd, targetFormat, bgKey, radius);
-        payload = { base64: rendered.base64, format: targetFormat, sourceFormat: rendered.sourceFormat };
-      }
-      payload.advanced=reviewState.advanced;
+      const direct = trimUntouched && bgKey === 'none' && targetFormat === reviewState.sourceFormat;
+      setStatus(direct ? '正在保存原片…' : '正在合成视频 · 0%');
+      const payload = {
+        bytes: await reviewState.blob.arrayBuffer(),
+        format: targetFormat,
+        sourceFormat: reviewState.sourceFormat,
+        advanced: reviewState.advanced,
+        edit: direct ? null : {
+          start: reviewState.trimStart, end: reviewState.trimEnd,
+          colors: frameColors(bgKey, true), radius
+        }
+      };
       if (reviewState.speech) {
-        setStatus('正在本地生成讲解字幕，视频与 SRT 会保存在一起…');
-        payload.speech=reviewState.speech.slice(Math.round(reviewState.trimStart*16000),Math.round(reviewState.trimEnd*16000)).buffer;
+        payload.speech = reviewState.speech.slice(Math.round(reviewState.trimStart * 16000), Math.round(reviewState.trimEnd * 16000)).buffer;
       }
       const saved = await window.suira.recorder.save(payload);
       if (saved?.ok) {
@@ -931,6 +839,7 @@
       setStatus('导出失败：' + (error?.message || '未知错误'));
     } finally {
       exporting = false;
+      $('rec-studio-review').inert = false;
       $('rec-export').disabled = false;
       $('rec-discard').disabled = false;
       if (reviewState) startReviewLoop();
@@ -1027,6 +936,14 @@
     $('rec-start').disabled = true;
     let myStream = null;
     try {
+      // Hide before requesting pixels so the first frame cannot reuse an
+      // earlier desktop snapshot with visible icons.
+      const hideIcons = Boolean($('rec-hide-icons')?.checked);
+      if (hideIcons) {
+        sessionActive = true;
+        if (!await setRecorderMode('recording')) throw Error('无法隐藏桌面图标');
+        if (mySession !== sessionId) return;
+      }
       myStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
@@ -1094,7 +1011,7 @@
         return;
       }
 
-      if (!await setRecorderMode('recording')) throw Error('无法切换录屏控制条');
+      if (!hideIcons && !await setRecorderMode('recording')) throw Error('无法切换录屏控制条');
       if (mySession !== sessionId || !sessionActive) return;
       drawFrame();
       startedAt = Date.now();

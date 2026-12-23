@@ -11,15 +11,29 @@ app.setPath('userData',root);
 const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
 app.whenReady().then(async () => {
   const start = Date.now();
+  const fullHD = process.argv.includes('--1080p');
+  const width = fullHD ? 1920 : 1280;
+  const height = fullHD ? 1080 : 720;
+  const seconds = fullHD ? 12 : 4;
   let shown, sourceTypes, win, saved, settings = {};
+  const srcDir = path.resolve(__dirname, '../src');
+  const boundary = require('../lib/window-ipc').createWindowBoundary({ipcMain, BrowserWindow, srcDir});
+  let worker, jobs = 0;
   const controller = registerRecorderIpc({
     windowIpc:{
+      ...boundary,
       create(role, options) {
-        win = new BrowserWindow(options);
+        const created = boundary.create(role, options);
+        if (role === 'videoWorker') {
+          jobs++;
+          worker = created;
+          assert.equal(worker.isVisible(), false);
+          return created;
+        }
+        win = created;
         win.once('show', () => { shown = Date.now() - start; });
         return win;
-      },
-      handle: (channel, handler) => ipcMain.handle(channel,handler)
+      }
     },
     app, srcDir:path.resolve(__dirname,'../src'),
     store:{getSettings:()=>settings, updateSettings:patch=>Object.assign(settings,patch)},
@@ -35,8 +49,8 @@ app.whenReady().then(async () => {
   assert.ok((await controller.open()).ok);
   const run = code => win.webContents.executeJavaScript(code);
   async function until(check) {
-    for(let n=0;n<120;n++){if(await check()) return; await wait(60);}
-    throw Error('Timed out: '+check);
+    for(let n=0;n<400;n++){if(await check()) return; await wait(60);}
+    throw Error('Timed out: '+check+' '+await run('document.getElementById("rec-status").textContent'));
   }
   await until(()=>shown);
   assert.equal(await run('document.getElementById("rec-source").value'),'');
@@ -50,9 +64,14 @@ app.whenReady().then(async () => {
   }
   await run(`(function(){
     const canvas=document.createElement('canvas');
-    canvas.width=1280; canvas.height=720;
+    canvas.width=${width}; canvas.height=${height};
     const ctx=canvas.getContext('2d');
-    setInterval(()=>{ctx.fillStyle='white';ctx.fillRect(0,0,1280,720);ctx.fillStyle='black';ctx.font='28px sans-serif';ctx.fillText(String(performance.now()),20,80);},30);
+    setInterval(()=>{
+      ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle='black';ctx.font='28px sans-serif';
+      for(let i=0;i<12;i++)ctx.fillText('Suira Desktop    '+String(i)+'    '+Math.round(performance.now()),20,80+i*43);
+      ctx.fillRect((performance.now()/5)%canvas.width,canvas.height-95,50,50);
+    },30);
     navigator.mediaDevices.getUserMedia=async()=>canvas.captureStream(25);
     document.getElementById('rec-cursor-zoom').checked=false;
     document.querySelector('[data-profile=gif]').click();
@@ -71,6 +90,66 @@ app.whenReady().then(async () => {
   assert.equal(data.readUInt16LE(6),640);
   assert.equal(data.at(-1),59);
   console.log('PASS recorder setup shown after',shown,'ms with delayed source, stored directory, simulated video, GIF worker and save',data.length);
+  const { Input, BufferSource, WEBM, MP4, EncodedPacketSink } = require('mediabunny');
+  const formats = ['webm'];
+  if (await run("VideoEncoder.isConfigSupported({codec:'avc1.42001f',width:1280,height:720}).then(r=>r.supported)")) formats.push('mp4');
+  for (const format of formats) {
+    saved = null;
+    await until(()=>run('document.getElementById("rec-shell").dataset.stage==="setup"'));
+    await run(`document.querySelector('[data-profile=normal]').click();
+      document.getElementById('rec-format').value='${fullHD ? format : 'webm'}';
+      document.getElementById('rec-start').click(); true`);
+    await until(()=>run('!document.getElementById("rec-stop").disabled'));
+    await wait(seconds * 1000 + 1100);
+    await run('document.getElementById("rec-stop").click();true');
+    await until(()=>run('document.getElementById("rec-shell").dataset.stage==="review"'));
+    const before = Date.now();
+    await run(`(() => {
+      for(const [id,value] of [['rec-trim-start',0.5],['rec-trim-end',${seconds + 0.5}],['rec-review-format','${format}']]) {
+        const el=document.getElementById(id); el.value=value; el.dispatchEvent(new Event('change'));
+      }
+      document.getElementById('rec-export').click(); return true;
+    })()`);
+    await until(()=>saved);
+    const elapsed = Date.now() - before;
+    assert.ok(worker.isDestroyed());
+    assert.ok(saved.endsWith('.'+format));
+    const encoded = fs.readFileSync(saved);
+    const input = new Input({source:new BufferSource(encoded),formats:[WEBM,MP4]});
+    const track = await input.getPrimaryVideoTrack();
+    const duration = await track.computeDuration();
+    assert.equal(await track.getDisplayWidth(),width);
+    assert.ok(Math.abs(duration-seconds)<0.15, 'duration '+duration);
+    const stats = await track.computePacketStats();
+    assert.ok(stats.packetCount>20);
+    console.log('PASS',format,'styled',height+'p trim',duration,'s',stats.packetCount,'frames exported in',elapsed,'ms',encoded.length);
+    const keyFrame = await new EncodedPacketSink(track).getFirstKeyPacket();
+    const config = await track.getDecoderConfig();
+    const description = config.description && Buffer.from(config.description).toString('base64');
+    input.dispose();
+    const pixels = await run(`(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width=${width}; canvas.height=${height};
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      const decoder = new VideoDecoder({
+        output: frame => {ctx.drawImage(frame,0,0);frame.close();},
+        error: error => { throw error; }
+      });
+      decoder.configure({codec:'${config.codec}',description:${description ? "Uint8Array.fromBase64('"+description+"')" : "undefined"}});
+      decoder.decode(new EncodedVideoChunk({type:'key',timestamp:0,data:Uint8Array.fromBase64('${Buffer.from(keyFrame.data).toString('base64')}')}));
+      await decoder.flush();
+      decoder.close();
+      const pixel = (x,y) => Array.from(ctx.getImageData(x,y,1,1).data);
+      const bytes = Uint8Array.fromBase64('${encoded.toString('base64')}');
+      const direct = await window.suira.recorder.save({format:'${format}',sourceFormat:'${format}',bytes:bytes.buffer});
+      if (!direct.ok) throw Error(direct.error);
+      return {center:pixel(canvas.width/2,canvas.height/2),edge:pixel(7,7)};
+    })()`);
+    assert.ok(pixels.center.every(v=>v>235), 'video content decoded '+JSON.stringify(pixels));
+    assert.ok(pixels.edge.some(v=>v<252), 'background visible outside video');
+    assert.deepEqual(fs.readFileSync(saved), encoded, 'unmodified recordings preserve their exact bytes');
+  }
+  assert.equal(jobs, formats.length);
   win.destroy();
 }).catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>app.exit(process.exitCode||0));
 app.on('quit',()=>{

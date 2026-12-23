@@ -50,6 +50,8 @@ html.workbench #page-library .toolbar .searchbox {flex:1 1 175px;min-width:145px
   background:var(--tier-paper-elevated);border-radius:15px;box-shadow:var(--studio-lift);border:1px solid var(--line)}
 #collection-batch b {font-size:12px;margin-inline:4px auto;font-weight:650}
 #page-library #collection-batch [data-batch=ocr]:enabled {background:var(--wb-action-bg);color:var(--wb-action-ink)}
+#page-library #collection-batch [data-batch=remove] {color:var(--danger)}
+#page-library #collection-batch [data-batch=remove]:enabled:hover {background:var(--danger-btn-bg);color:var(--on-danger)}
 #page-library :is(#collection-batch,#collection-pager) button:disabled {opacity:.45}
 #page-library [hidden]:is(#collection-pager,#collection-batch,[data-batch]) {display:none}
 html.workbench #page-library .selecting .library-card {cursor:pointer}

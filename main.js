@@ -2655,9 +2655,25 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
         await writeClipboardText(clean, { beforeWrite });
       }
     } else if (item?.kind === 'image') {
-      const png = await readStoredPng(item, hashBuffer);
-      const image = png ? null : await loadClipboardNativeImage(item.filePath);
-      await writeClipboardImage(image, { beforeWrite: () => barIsCurrent() && (!beforeWrite || beforeWrite()), png });
+      // The fast HWND snapshot intentionally omits the process name. Look
+      // up this exact target, never infer the destination from a chat title.
+      const destination = bar && target && intent !== 'copy-only'
+        ? await foregroundProbe.query(target.hwnd).catch(() => null) : null;
+      const wechat = /^(?:WeChat|Weixin)(?:\.exe)?$/i.test(destination?.processName || '') &&
+        decideCommit({ target, current: destination, intent, pasteAfterCopy: true }).canPaste;
+      const canWrite = () => barIsCurrent() && (!beforeWrite || beforeWrite());
+      if (wechat && path.isAbsolute(item.filePath || '') && /\.(?:png|jpe?g|gif|webp|bmp)$/i.test(item.filePath)) {
+        // WeChat accepts original image files through the same CF_HDROP
+        // clipboard format used for multi-image paste.
+        const file = await fsp.stat(item.filePath).catch(() => null);
+        if (!file?.isFile() || !file.size) throw Error('原图片不存在或已被清理');
+        if (!canWrite()) throw Error('操作会话已过期');
+        writeClipboardFileList(bar, [item.filePath]);
+      } else {
+        const png = await readStoredPng(item, hashBuffer);
+        const image = png ? null : await loadClipboardNativeImage(item.filePath);
+        await writeClipboardImage(image, { beforeWrite: canWrite, png });
+      }
     } else if ((bar || options.fileClipboardWindow) && item?.kind === 'files') {
       const files = [...new Set(String(item.text || item.filePath || '').split(/\r?\n/).filter(Boolean))];
       if (!files.length || files.some(file => !islandModel.isShelfablePath(file))) throw Error('文件路径无效');
@@ -4133,6 +4149,8 @@ function appIndexReady() {
  * 之前在这里直接创建会把 null 永久捕获进去，第一次按键就 TypeError。
  */
 let panelActions = null;
+const desktopIcons = require('./lib/desktop-icons').createDesktopIcons({ changed: refreshTrayMenu });
+app.once('before-quit', () => desktopIcons.restore());
 let recorderControllerRef = null;
 let openLanShareRef = null;
 let lanShareWindow = null;
@@ -4145,6 +4163,7 @@ function getPanelActions() {
       capture: (intent, source = 'panel', sender) => beginScreenCapture(source, { intent, sender }),
       pin: (filePath, size) => createPinWindow(pathToFileURL(filePath).href, size),
       switchToDesktop,
+      toggleDesktopIcons: desktopIcons.toggle,
       lockWorkstation,
       toggleIsland,
       // 速记：接着最近一条写，没有才新建
@@ -4771,6 +4790,7 @@ function registerIpc() {
     return { ok: true, id: created.id };
   });
   const recorderController = registerRecorderIpc({
+    desktopIcons,
     isPro:hasProAccess, transcribe:localTasks.transcribe, voiceReady:()=>modelPacks.ready('voice'),
     windowIpc, store,
     desktopCapturer,
@@ -6227,7 +6247,7 @@ function registerIpc() {
         const target = currentPasteTarget(current, process.pid, fallback, true);
         decision = await tryReturnToTarget(item, intent, { clipboardBar: bar, target, revision, plainText });
         if (!decision.copyFailed && intent !== 'copy-only' && !bar.isDestroyed() && revision === clipboardShowRevision) {
-          decision.keptOpen = Boolean(bar.__shelfPinned || payload?.keepOpen);
+          decision.keptOpen = Boolean(bar.__shelfPinned || payload?.keepOpen || (item.kind === 'image' && !decision.pasted));
           if (!decision.keptOpen) hideClipboardBar();
         }
       } finally {
@@ -6690,6 +6710,10 @@ function buildTrayMenu() {
     { label: '截图', click: () => beginScreenCapture('tray') },
     { label: '长截图', click: () => beginScreenCapture('tray', { intent: 'long' }) },
     { label: '录屏', click: () => recorderControllerRef?.open?.() },
+    { label: desktopIcons.active ? '恢复桌面图标' : '隐藏桌面图标', click: async () => {
+      const result = await desktopIcons.toggle();
+      if (!result.ok) toastToUser(result.error, 'warn');
+    } },
     { label: '剪贴板', click: () => toggleClipboardBar() },
     { label: '速记', click: noteDomain.openLatest },
     { type: 'separator' },

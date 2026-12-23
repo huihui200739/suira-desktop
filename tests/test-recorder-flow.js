@@ -40,7 +40,19 @@ class FakeWindow extends EventEmitter {
 }
 
 async function main() {
+  const desktop = { list: 10, explorer: 20, visible: true };
+  const writes = [];
+  const desktopIcons = require('../lib/desktop-icons').createDesktopIcons({ connect: () => ({
+    read: () => ({ ...desktop }),
+    setVisible: (list, visible) => {
+      assert.equal(list, desktop.list);
+      writes.push(visible);
+      desktop.visible = visible;
+      return true;
+    }
+  }) });
   const controller = registerRecorderIpc({
+    desktopIcons,
     windowIpc: {
       create(_role, options) { const win = new FakeWindow(options); windows.push(win); return win; },
       handle(channel, fn) { handlers.set(channel, fn); }
@@ -108,6 +120,31 @@ async function main() {
     assert.equal(excludeCalls.at(-1).exclude, mode === 'recording', 'only the live toolbar is excluded');
   }
   assert.equal(win.alwaysOnTop, false, 'discard returns the window to normal stacking');
+  const hide = () => invalid(event, { mode: 'recording', hideIcons: true });
+  assert.deepEqual(writes, [], 'default recording leaves Explorer untouched');
+  assert.equal((await hide()).ok, true);
+  assert.equal(desktop.visible, false);
+  await invalid(event, {mode: 'review'});
+  assert.deepEqual(writes, [false, true]);
+  desktop.visible = false;
+  await hide();
+  await invalid(event, {mode: 'setup'});
+  assert.deepEqual(writes, [false, true], 'never reveal icons already hidden by the user');
+  desktop.visible = true;
+  await desktopIcons.toggle();
+  await hide();
+  await invalid(event, {mode: 'setup'});
+  assert.equal(desktop.visible, false, 'manual presentation mode outlives a recording');
+  await desktopIcons.toggle();
+  assert.equal(desktop.visible, true);
+  await hide();
+  desktop.explorer++;
+  desktopIcons.endRecording();
+  assert.equal(desktop.visible, false, 'do not change a replacement shell');
+  desktop.visible = true;
+  await hide();
+  win.destroy();
+  assert.equal(desktop.visible, true, 'closing mid-recording restores icons');
 
   const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
   const roleIpc = fs.readFileSync(path.join(root, 'lib', 'window-ipc.js'), 'utf8');
@@ -125,10 +162,54 @@ async function main() {
   assert.ok(styles.includes('.rec-shell[data-stage="recording"]') && styles.includes('-webkit-app-region: no-drag'));
 
   await verifyRecorderRendererInteractions(renderer);
+  await verifyVideoWorker();
 
   controller.cleanup();
-  win.destroy();
   console.log('PASS recorder flow: compact setup → recording pill → pause/resume/cancel/zero-frame GIF/stop-race → review → discard/setup, bounded IPC and capture exclusion');
+}
+
+async function verifyVideoWorker() {
+  const channels = new Map();
+  const sender = new EventEmitter();
+  let job, progress;
+  sender.isDestroyed = () => false;
+  sender.send = (channel, value) => { assert.equal(channel, 'recorder:progress'); progress = value; };
+  const video = require('../lib/video-job').createVideoJobs({
+    handle: (channel, fn) => channels.set(channel, fn),
+    create(role, options) {
+      assert.equal(role, 'videoWorker');
+      assert.equal(options.show, false);
+      job = new FakeWindow(options);
+      job.webContents = new EventEmitter();
+      return job;
+    }
+  }, root);
+  const edit = { start: 1, end: 2, radius: 16, colors: null };
+  const input = { bytes: new ArrayBuffer(16), format: 'webm', edit };
+  for (const invalid of [{end: 0}, {start: NaN}, {radius: 50}, {colors: ['one']}]) {
+    assert.equal((await video.run(sender, {...input, edit: {...edit, ...invalid}})).ok, false);
+  }
+  assert.equal(job, undefined);
+  const pending = video.run(sender, input);
+  assert.equal((await video.run(sender, input)).ok, false);
+  const event = { sender: job.webContents };
+  const take = channels.get('video:take');
+  const update = channels.get('video:update');
+  assert.equal(take({sender}), null);
+  assert.equal(take(event).bytes, input.bytes);
+  assert.equal(take(event), null);
+  assert.equal(update({sender}, {progress: 25}), false);
+  assert.equal(update(event, {progress: 30}), true);
+  assert.equal(progress, 30);
+  sender.emit('destroyed');
+  assert.match((await pending).error, /取消/);
+  assert.equal(job.isDestroyed(), true);
+  const retry = video.run(sender, input);
+  assert.equal(update(event, {error: 'late response'}), false);
+  job.webContents.emit('render-process-gone');
+  assert.match((await retry).error, /异常退出/);
+  assert.equal(sender.listenerCount('destroyed'), 0);
+  assert.equal(job.isDestroyed(), true);
 }
 
 function createMockElement(id, initial = {}) {

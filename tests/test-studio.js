@@ -114,6 +114,38 @@ async function run() {
     store.removeItem(image.id);
     await store.save();
     assert.equal(store.db.prepare('SELECT count(*) n FROM image_previews').get().n,0);
+    const originalPath=path.join(temp,'capture-2026-01-02T03-04-05-007Z.png');
+    await fs.writeFile(originalPath,'batch fixture');
+    const photos=Array.from({length:120},(_,i)=>store.addItem({kind:'image',title:'photo '+i,
+      filePath:originalPath,source:{acquisitionMethod:'screen-capture'}}));
+    const ids=photos.map(row=>row.id);
+    const task=store.createTask('batch');
+    const original=[ids[1],item.id,ids[0],ids[2]];
+    task.itemIds=original.slice();
+    await store.save();
+    let confirmed=false;
+    registerCollection({store,handle:(name,fn)=>handles[name]=fn,broadcast(){},enrich(){},
+      senderWindow:()=>({}),dialog:{showMessageBox:async()=>({response:Number(confirmed)})}});
+    const remove=selection=>handles['content:batch']({}, {action:'remove',ids:selection});
+    assert.equal((await remove(ids)).canceled,true);
+    assert.equal((await remove([...ids,'missing'])).ok,false);
+    confirmed=true;
+    const save=store.save;
+    store.save=async()=>{throw Error('disk full');};
+    assert.equal((await remove(ids)).ok,false);
+    store.save=save;
+    assert.deepEqual(task.itemIds,original);
+    assert.equal(store.recycle.list().length,0);
+    assert.deepEqual(await remove(ids),{ok:true,count:120});
+    assert.deepEqual(task.itemIds,[item.id]);
+    assert.equal(store.recycle.list().length,1);
+    await store.dispose();
+    store=open();
+    assert.ok(store.recycle.referencedFiles().includes(originalPath));
+    await store.recycle.change(store.recycle.list()[0].token);
+    assert.deepEqual(store.getTask(task.id).itemIds,original);
+    assert.ok(ids.every(id=>store.getItem(id)));
+    assert.equal(await fs.readFile(originalPath,'utf8'),'batch fixture');
   } finally {
     await store.dispose();
     assert.equal(path.dirname(temp),path.resolve(os.tmpdir()));

@@ -17,6 +17,7 @@
     calendar: 'orange',
     'edit-image': 'iris',
     desktop: 'slate',
+    'desktop-icons': 'blue',
     lock: 'iris',
     annotate: 'blue',
     'text-clean': 'jade',
@@ -40,6 +41,7 @@
     calendar: 'calendar',
     markdown: 'markdown',
     desktop: 'desktop window-deck',
+    'desktop-icons': 'desktop',
     'long-capture': 'scroll',
     voice: 'voice-object',
     annotate: 'annotation',
@@ -77,6 +79,12 @@
           '<circle class="art-aperture-core" cx="24" cy="24" r="1.4"/>'
         );
 
+      case 'desktop-icons':
+        return (
+          `<rect class="art-rim-hi" x="9" y="12" width="30" height="21" rx="4" fill="${gh}"/>` +
+          '<path class="art-stroke-92" stroke-width="2" d="M24 33v4m-7 0h14M12 10l24 28"/>' +
+          '<path class="art-ink" d="M14 22h4v4h-4zM24 16h4v4h-4zM30 16h4v4h-4z"/>'
+        );
       case 'recorder':
         return (
           `<rect class="art-rim-hi" x="10.5" y="15" width="19.5" height="18" rx="5" fill="${gh}"/>` +

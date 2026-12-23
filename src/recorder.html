@@ -125,6 +125,10 @@
       </div>
       <div class="rec-output">
         <button id="rec-directory" type="button" class="rec-quiet"><span>保存到</span><b id="rec-path">视频</b><span>更改</span></button>
+        <label class="rec-check suira-switch is-chip" title="开始录制时隐藏桌面图标，停止或取消后自动恢复">
+          <input type="checkbox" id="rec-hide-icons">
+          <span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span><span class="suira-switch-label">录制时隐藏桌面图标</span>
+        </label>
         <label class="rec-field-label"><span>导出格式</span>
             <select id="rec-format" class="rec-format" aria-label="录制格式和 GIF 帧率">
               <option value="webm" selected>WebM</option><option value="gif">GIF 流畅 · 25 帧</option><option value="gif-fast">GIF 高帧 · 50 帧 · Pro</option><option value="gif-fast-small">GIF 高帧小巧 · 50 帧 · Pro</option><option value="gif-detail">GIF 清晰 · 20 帧</option><option value="gif-small">GIF 小巧 · 10 帧</option><option value="mp4">MP4</option>
@@ -181,6 +185,7 @@
   <script src="vendor/suira-components.js"></script>
   <script src="gif-palette.js"></script>
   <script src="pcm-converter.js"></script>
+  <script src="recorder-frame.js"></script>
   <script src="recorder.js"></script>
 </body>
 </html>

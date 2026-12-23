@@ -188,6 +188,10 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   await bar.evaluate('window.suira.clipboardBar.hide()');
   await main.evaluate('window.suira.quick.show()');
   await until(async () => (await info()).visible);
+  // A delayed focus change after closing the clipboard bar dismisses the
+  // picker. Simulate the focus a native click would give the panel.
+  await panel.send('Page.bringToFront');
+  await until(()=>panel.evaluate('document.hasFocus()'));
   console.log('PASS clipboard source icons use the native loader and are restricted to the history bar');
   await panel.evaluate(`document.getElementById('mode-actions').click();document.querySelector('.key[data-key="Q"]').click();document.getElementById('binding-app').click();true`);
   await until(()=>panel.evaluate('document.querySelectorAll(".binding-app-option").length===4'));

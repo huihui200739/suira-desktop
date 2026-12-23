@@ -2311,6 +2311,7 @@ function installEvents() {
         { id: 'p-lay', group: '动作钻取', icon: '窗', title: '桌面窗口布局', detail: '钻取选择分屏或专注模式', keywords: 'layout window buju', children: layoutChildren },
         { id: 'p-mat', group: '动作钻取', icon: '玻', title: '切换玻璃材质', detail: '实时玻璃 / 柔和磨砂 / 轻透 / 纯色', keywords: 'glass material caizhi', children: materialChildren },
         { id: 'p-rec', group: '快捷工具', icon: '录', title: '轻量美化录屏', detail: 'Mini Screen Studio', keywords: 'record gif video luping', run: () => window.suira.recorder?.open?.() },
+        { id: 'p-desktop-icons', group: '快捷工具', icon: '桌', title: '隐藏 / 恢复桌面图标', detail: '演示与录屏', keywords: 'desktop icons hide zhuomian yincang', run: () => runAction('desktop-icons') },
         { id: 'p-lan', group: '快捷工具', icon: '传', title: '局域网扫码互传', detail: '手机与电脑双向传原图 / 文件 / 文字', keywords: 'lan qr share transfer airdrop saoma huchuan', run: () => window.suira.lanTransfer?.open?.() },
         { id: 'p-cap', group: '快捷工具', icon: '截', title: '区域截图', detail: '标注、脱敏与实况翻译', shortcut: 'C', keywords: 'capture screenshot jietu', run: () => runAction('capture') },
         { id: 'p-apps', group: '视图切换', icon: '用', title: '应用启动台', detail: '浏览、搜索和整理全部应用', shortcut: 'Space', keywords: 'apps yingyong', run: () => setMode('apps') },

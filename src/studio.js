@@ -156,7 +156,7 @@
   },true);
   select.onclick=()=>{
     bar.hidden=!bar.hidden;
-    select.textContent=bar.hidden?'选择':'完成';
+    select.textContent=bar.hidden?'多选':'完成';
     select.setAttribute('aria-pressed',String(!bar.hidden));
     if(bar.hidden) selected.clear();
     paint();
@@ -240,6 +240,12 @@
         const result=await window.suira.content.batch({action,ids});
         if(result.canceled) return;
         if(!result.ok) throw Error(result.error);
+        if (action==='remove') {
+          selected.clear();
+          showGlobalToast('已将 '+result.count+' 项素材移入回收站，可从托盘撤销删除','success');
+          await refreshLibrary();
+          return;
+        }
         const verb={export:'导出',favorite:'收藏',unfavorite:'取消收藏'}[action];
         showGlobalToast('已'+verb+' '+result.count+' 项'+(result.failed?'，失败 '+result.failed+' 项':''),result.failed?'error':'success');
         if(!result.failed) selected.clear();
