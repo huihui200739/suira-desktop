@@ -145,6 +145,7 @@ const MOCK = `
   ];
 
   ALL[0].meta = { width: 3158, height: 1974, byteSize: 695296 };
+  ALL[6].meta = { paths: ['C:/demo/report.pdf', 'C:/demo/summary.pdf'] };
   var calls = window.__calls = { list: 0, commit: [], hide: 0 };
   window.__commitResult = { ok: true, copied: true, pasted: true };
   var shownCallbacks = [];
@@ -318,6 +319,20 @@ const PROBE = `
     var output = { scenario: scenario };
     await sleep(350);
     output.initial = metrics();
+    if (scenario === 'main') {
+      const file = document.querySelector('[data-id="files-1"]');
+      const badge = file.querySelector('.card-smart-badge');
+      const label = file.querySelector('.card-type');
+      output.fileBadge = badge?.textContent === '2 文件' &&
+        getComputedStyle(badge).backgroundColor === getComputedStyle(label).backgroundColor &&
+        getComputedStyle(badge).color === getComputedStyle(label).color;
+      output.labelsAligned = ['files-1', 'text-1', 'link-1'].every(id => {
+        const card = document.querySelector('[data-id="' + id + '"]');
+        const tag = card.querySelector('.card-type').getBoundingClientRect();
+        const body = card.querySelector('.card-visual').getBoundingClientRect();
+        return tag.width > 0 && Math.abs(tag.left - body.left) < 1;
+      });
+    }
 
     if (scenario === 'empty' || scenario === 'offline' || scenario === 'layout') {
       output.final = metrics();
@@ -549,6 +564,8 @@ async function runChecks(send) {
   console.log('\n== 9 条记录：渲染 / 选中 / 浏览 / 提交 ==');
   const main = await runScenario(send, 'main');
   const initial = main.initial;
+  check('文件数量徽标与文件类型标签同色', main.fileBadge);
+  check('文件、文字和链接标签与卡片内容左对齐', main.labelsAligned);
   check('渲染出 9 张卡片', initial.cardCount === 9, 'cards=' + initial.cardCount);
   check('有内容时隐藏空态、显示轨道', initial.emptyHidden === true && initial.trackHidden === false,
     'emptyHidden=' + initial.emptyHidden + ' trackHidden=' + initial.trackHidden);

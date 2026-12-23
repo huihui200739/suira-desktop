@@ -78,16 +78,16 @@ kbd {
 .card-smart-bar {
   display: flex; align-items: center; gap: 6px; margin-top: auto;
   padding: 4px 7px; border-radius: 7px;
-  background: color-mix(in srgb, var(--accent-3) 55%, var(--slate-2));
-  border: 1px solid color-mix(in srgb, var(--accent-7) 40%, var(--slate-5));
+  background: var(--slate-2);
+  border: 1px solid var(--slate-4);
   font-size: var(--text-1); color: var(--slate-12); min-width: 0;
 }
 .card-smart-bar.is-code-bar {
   justify-content: space-between;
 }
 .card-smart-badge {
-  flex: none; padding: 1px 5px; border-radius: 4px;
-  background: var(--accent-9); color: var(--on-accent); font-weight: 600; font-size: var(--text-1);
+  flex: none; padding: 1px 6px; border-radius: 5px;
+  background: var(--blue-3); color: var(--blue-11); font-weight: 500; font-size: var(--text-1);
 }
 .card-smart-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--slate-11); }
 .card-smart-action {
@@ -250,6 +250,11 @@ kbd {
   opacity: 0; pointer-events: none; position: relative; z-index: 2;
   transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-quick) var(--ease-out);
 }
+/* 横排卡片的类型标签与勾选按钮交替显示，共用左上角。图片多选时仍需保留收藏标记的位置。 */
+.bar:not(.is-split-view) .bar-card:not([data-kind="image"]) .card-select {
+  position: absolute;
+  inset-inline-start: 0;
+}
 .bar-card:is(.is-checked, :hover, :focus-visible, :has(:focus-visible)) .card-select { opacity: 1; pointer-events: auto; }
 .bar-card.is-checked .card-select, .has-checked-images .bar-card[data-kind="image"] .card-select { opacity: 1; pointer-events: auto; transition-duration: 0ms; }
 #bar-done-selecting { white-space: nowrap; }
@@ -307,7 +312,7 @@ kbd {
 }
 .bar-card[data-kind="image"] .card-type { color: var(--jade-11); background: var(--jade-3); }
 .bar-card[data-kind="link"] .card-type { color: var(--blue-11); background: var(--blue-3); }
-.bar-card[data-kind="files"] .card-type { color: var(--amber-11); background: var(--amber-3); }
+.bar-card[data-kind="files"] :is(.card-type, .card-smart-badge) { color: var(--amber-11); background: var(--amber-3); }
 .bar-card[data-color-card="true"] .card-type { color: var(--amber-11); background: var(--amber-3); }
 .bar-tag-filters {
   display: inline-flex; align-items: center; gap: 4px; flex: none;
@@ -524,6 +529,7 @@ kbd {
 
 @media (hover: none) {
   .bar-card.is-selected :is(.card-actions, .card-select) { opacity:1; translate: 0 0; pointer-events:auto; }
+  .bar-card.is-selected .card-type { opacity:0; pointer-events:none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bar-card, .bar-search, .card-select, .card-select-check, .card-actions, .bar-notice, .bar-preview, #bar-shelf-pin svg {

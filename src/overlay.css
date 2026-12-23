@@ -663,7 +663,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   min-width: 48px;
   max-width: min(420px, calc(100vw - 24px));
   padding: 2px 4px;
-  border: 1.5px dashed var(--accent-9);
+  border: 1.5px dashed var(--overlay-frame-edge);
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
@@ -693,6 +693,10 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 /* The annotation frame already supplies the editing outline. */
 #text-editor #text-input:is(:focus, :focus-visible) {
   border:0 !important; outline:none !important; box-shadow:none !important;
+}
+.text-editor textarea::-webkit-resizer {
+  background: linear-gradient(135deg, transparent 52%, var(--overlay-frame-edge) 53% 59%,
+    transparent 60% 72%, var(--overlay-frame-edge) 73% 79%, transparent 80%) bottom right / 10px 10px no-repeat;
 }
 .text-editor textarea::placeholder { color: color-mix(in srgb, var(--text-editor-color, var(--drawing-red)) 55%, transparent); }
 .text-editor > div {

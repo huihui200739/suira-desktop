@@ -1258,7 +1258,9 @@ function drawSelectionIndicator(ctx) {
   const b = OverlayTools.annotationBounds(item, measureCanvasText);
   if (!b) return;
   const handles = OverlayTools.annotationHandles(item, measureCanvasText);
-  const handleRing = themePaint('accent-deep') || themePaint('drawing-black');
+  const handleRing = item.type === 'text'
+    ? themePaint('overlay-frame-edge')
+    : themePaint('accent-deep') || themePaint('drawing-black');
   const handleFill = themePaint('drawing-white');
   const shadowInk = themePaint('drawing-black');
   ctx.save();

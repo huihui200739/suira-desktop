@@ -803,10 +803,20 @@ const check = (name, cond, detail) => {
       ta.focus();
       const singleFrame = getComputedStyle(ta).outlineStyle === 'none' && getComputedStyle(ta).borderTopWidth === '0px'
         && getComputedStyle(ed).borderTopStyle === 'dashed';
+      const frameColor = getComputedStyle(ed).borderTopColor;
       ta.value = '这是一段自动换行测试文字用来验证宽边界换行和直接拖拽功能';
       document.getElementById('text-confirm').click();
       await pause();
       const item = state.annotations.filter(a => a.type === 'text').at(-1);
+      const probe = document.createElement('canvas').getContext('2d');
+      probe.strokeStyle = frameColor;
+      const editingColor = probe.strokeStyle;
+      probe.strokeStyle = themePaint('overlay-frame-edge');
+      const expectedColor = probe.strokeStyle;
+      let selectionColor;
+      probe.strokeRect = () => { selectionColor = probe.strokeStyle; };
+      drawSelectionIndicator(probe);
+      const blueFrames = editingColor === expectedColor && selectionColor === expectedColor;
       const startX = item?.x, startY = item?.y;
       const hasMaxWidth = Number(item?.maxWidth) >= 120;
       // 仍在 text 工具下，直接按住已有文字并拖拽即可移动
@@ -827,8 +837,9 @@ const check = (name, cond, detail) => {
       document.querySelector('[data-action="copy"]').click();
       await pause();
       const draftCommittedOnFinish = ed.hidden && state.annotations.some(a => a.type === 'text' && a.text === 'DRAFT') && window.__finish?.action === 'copy';
-      return { noDigits, singleFrame, transparentBg, hasMaxWidth, moved, imeKeptOpen, draftCommittedOnFinish };
+      return { noDigits, singleFrame, blueFrames, transparentBg, hasMaxWidth, moved, imeKeptOpen, draftCommittedOnFinish };
     })()`);
+    check('文字输入框与确认后的选中框均使用截图选区蓝色', textPolish.blueFrames);
     check('色板圆点去掉丑陋数字、T 文字工具透明内联自动换行、可直接拖拽、IME 安全且完成自动提交草稿',
       textPolish.singleFrame && textPolish.noDigits && textPolish.transparentBg && textPolish.hasMaxWidth && textPolish.moved && textPolish.imeKeptOpen && textPolish.draftCommittedOnFinish,
       JSON.stringify(textPolish));
