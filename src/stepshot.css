@@ -129,8 +129,8 @@ html, body {
 }
 
 .ss-doc-title:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--line-strong);
 }
 
 .ss-controls, .ss-export-actions {

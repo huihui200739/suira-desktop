@@ -6,7 +6,8 @@ h1 { font-size:17px; margin:0; }
 button,input { color:inherit; font:inherit; border-radius:9px; border:0; background:transparent; -webkit-app-region:no-drag; }
 button { cursor:pointer; padding:8px; gap:10px; }
 button:hover,button:focus-visible { background:var(--control-selected); }
-button:focus-visible,input:focus { outline:2px solid var(--accent); outline-offset:-2px; }
+button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+input:focus { outline:none; border-color:var(--line-strong); }
 input { padding:0 12px; border:1px solid var(--line); background:var(--paper-soft); }
 section { overflow:auto; margin:12px -6px 0; padding:0 6px; }
 section button { width:100%; text-align:left; padding:9px 10px; }

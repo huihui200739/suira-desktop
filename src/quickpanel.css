@@ -68,8 +68,8 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
 }
 .search-field:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-glow);
+  border-color: var(--panel-search-hover-edge, var(--line-strong));
+  box-shadow: var(--panel-search-shadow, inset 0 1px 1px var(--control-shade), 0 1px 0 var(--floating-edge));
 }
 .search-field svg { width: 18px; height: 18px; fill: none; stroke: var(--ink-muted); stroke-width: 1.7; flex: 0 0 auto; }
 .search-field input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; font-size: var(--text-2); }
@@ -499,7 +499,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   background: var(--control-field);
   color: var(--ink);
 }
-.binding-url-view input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.binding-url-view input:focus { outline: none; border-color: var(--line-strong); }
 .binding-url-view button { padding: calc(var(--space-1) * 2.25) calc(var(--space-1) * 3.5); border-radius: 9px; background:var(--accent-9); color:var(--panel-binding-url-view-ink); font-weight:600; }
 .binding-foot { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--space-1) * 2.5); padding: var(--space-2) var(--space-1) calc(var(--space-1) * 0.5); border-top: 1px solid var(--line); min-height: 35px; }
 .binding-hint { min-width: 0; font-size: var(--text-1); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -648,7 +648,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .binding-apps-view, .binding-folders-view { display:flex; flex-direction:column; min-height:0; gap:calc(var(--space-1) * 1.5); }
 .binding-apps-toolbar { display:flex; align-items:center; gap:calc(var(--space-1) * 1.25); padding:calc(var(--space-1) * 0.75); }
 #binding-app-search, #binding-folder-search { width:100%; min-width:0; border:1px solid var(--line); border-radius:9px; padding:calc(var(--space-1) * 2.25) calc(var(--space-1) * 2.5); background:var(--control-field); color:var(--ink); outline:none; }
-#binding-app-search:focus, #binding-folder-search:focus { border-color:var(--accent); }
+#binding-app-search:focus, #binding-folder-search:focus { outline:none; border-color:var(--line-strong); }
 .binding-app-list { overflow:auto; max-height:min(310px,calc(100vh - 230px)); min-height:60px; }
 .binding-folder-roots { display:flex; flex-wrap:wrap; gap:var(--space-1); padding:0 calc(var(--space-1) * 0.5); }
 .binding-folder-root { padding:var(--space-1) var(--space-2); border-radius:7px; border:1px solid var(--line); background:transparent; color:var(--ink-soft); font-size:var(--text-1); transition:background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast); }
@@ -740,7 +740,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .panel[data-presentation="fullscreen"] .search-slot{position:absolute;left:50%;transform:translateX(-50%);flex:none;width:var(--immersive-search-width);height:30px}
 .search-slot .search-field,.search-slot .search-field.is-expanded{width:100%;height:36px;gap:var(--space-1);padding:0 calc(var(--space-1) * 1.25) 0 calc(var(--space-1) * 0.5);border-radius:18px;transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out);background:var(--panel-search-surface);border-color:var(--panel-search-edge);box-shadow:var(--panel-search-shadow);overflow:visible}
 .panel[data-presentation="window"] .search-slot .search-field:hover{background:var(--panel-search-hover);border-color:var(--panel-search-hover-edge)}
-.panel[data-presentation="window"] .search-slot .search-field:focus-within{background:var(--panel-search-focus);border-color:var(--accent);box-shadow:var(--panel-search-shadow),0 0 0 3px var(--accent-glow)}
+.panel[data-presentation="window"] .search-slot .search-field:focus-within{background:var(--panel-search-focus);border-color:var(--panel-search-hover-edge);box-shadow:var(--panel-search-shadow)}
 .panel[data-presentation="window"] .search-slot .search-field svg{stroke:var(--panel-search-placeholder)}
 .panel[data-presentation="window"] .search-slot .search-field:focus-within svg{stroke:var(--ink)}
 .panel[data-presentation="window"] .search-slot .search-field input{color:var(--ink);border:0;outline:none;box-shadow:none;background:transparent}
@@ -1460,7 +1460,8 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .panel .command-item:focus-visible,.panel .panel-head button:focus-visible {outline:2px solid var(--wb-action-bg);outline-offset:-2px}
 .panel .command-copy small {line-height:1.5}
 .panel .search-slot .search-field:focus-within {
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--wb-action-bg) 12%,transparent),var(--tier-paper-highlight);
+  border-color:var(--panel-search-hover-edge);
+  box-shadow:var(--panel-search-shadow);
 }
 
 /* 应用启动台。系统提供实时模糊，两种显示模式共享同一个网格。 */
@@ -1505,7 +1506,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   background:color-mix(in srgb,var(--tool-surface) 92%,transparent);
   border:1px solid var(--pad-edge); box-shadow:var(--shadow-card);
 }
-#panel[data-mode="apps"] .search-field:focus-within {box-shadow:0 0 0 2px var(--pad-faint),var(--shadow-card)}
+#panel[data-mode="apps"] .search-field:focus-within {box-shadow:var(--shadow-card)}
 #panel[data-mode="apps"] .search-field input {
   visibility:visible; opacity:1; flex:1; min-width:0; font-size:15px; color:var(--ink); pointer-events:auto;
 }

@@ -799,9 +799,7 @@
   }
 
   .ar-search-box:focus-within {
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--ar-provider-antigravity) 56%, transparent),
-      0 0 0 3px color-mix(in srgb, var(--ar-provider-antigravity) 12%, transparent);
+    box-shadow: 0 0 0 1px var(--ar-card-ring-hover);
   }
 
   .ar-search-box svg {

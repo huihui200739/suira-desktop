@@ -256,7 +256,7 @@
 
 :root .has-shared-selection>button:is([aria-pressed="true"],.is-active) { color:var(--selection-ink, var(--on-accent)); }
 
-:where(button, [role="button"], a[href], input, textarea, select, summary):focus-visible {
+:where(button, [role="button"], a[href], input[type="checkbox"], input[type="radio"], input[type="range"], select, summary):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

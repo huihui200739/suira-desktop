@@ -912,11 +912,14 @@
 /* 选中文字统一成强调色 */
 ::selection { background: var(--accent-glow); color: var(--ink); }
 
-/* 键盘焦点环：只在键盘操作时出现 */
-:where(button, input, textarea, select, summary, a[href], [tabindex]):focus-visible {
+/* 键盘焦点环：仅作用于键盘导航控件；文本输入框点击不弹外扩描边 */
+:where(button, input[type="checkbox"], input[type="radio"], input[type="range"], select, summary, a[href], [tabindex]):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: inherit;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea):focus-visible {
+  outline: none;
 }
 
 /* 极细现代滚动条（深色/浅色通用），终结粗大灰底原生滚动条 */

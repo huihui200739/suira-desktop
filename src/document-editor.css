@@ -644,7 +644,7 @@ html.liquid-ui.tool-window[data-tool="markdown"] {
 .trace-search{display:flex;gap:8px;align-items:center;width:min(320px,45%);min-width:160px;padding:8px 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--wb-surface);color:var(--ink-muted)}
 .trace-search svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;flex:none}
 .trace-search input{width:100%;min-width:0;background:transparent;color:var(--ink);border:0;outline:0;font:13px/1.5 var(--font-ui);font-variant-numeric:tabular-nums}
-.trace-search:focus-within{outline:var(--trail-trace-search-outline);outline-offset:2px}
+.trace-search:focus-within{outline:none;border-color:var(--line-strong)}
 .trace-match-count{font-size:var(--text-1);color:var(--ink-muted);margin:0 0 12px}
 #page-trail .trail-list{display:flex;flex-direction:column;gap:12px}
 .trace-group{border:1px solid var(--line);background:var(--wb-surface);border-radius:10px;overflow:hidden}
@@ -763,7 +763,8 @@ button.trace-content:hover{border-color:var(--line-strong)}
 .tool-window[data-tool="markdown"] .mia-shell .md-excerpt { font-size:12px; margin-block:2px; }
 .tool-window[data-tool="markdown"] .mia-shell .mia-row time { font-size:11px; color:var(--md-muted); }
 .tool-window[data-tool="markdown"] .mia-shell #md-search { border:1px solid var(--md-rule); background:var(--md-page); box-shadow:none; }
-.tool-window[data-tool="markdown"] .mia-shell #md-search:focus { border-color:var(--blue-11); }
+.tool-window[data-tool="markdown"] .mia-shell #md-search:is(:focus,:focus-visible) { border-color:var(--line-strong); outline:none; box-shadow:none; }
+.tool-window[data-tool="markdown"] .mia-shell input:is(:focus,:focus-visible) { outline:none; box-shadow:none; }
 .tool-window[data-tool="markdown"] .mia-shell .mia-location[aria-current=true] { background:var(--md-page); color:var(--blue-11); box-shadow:0 1px 4px color-mix(in srgb,var(--md-text) 8%,transparent); }
 .tool-window[data-tool="markdown"] #md-file-menu {
   background:var(--md-page); color:var(--md-text); border:1px solid var(--md-rule); padding:7px;

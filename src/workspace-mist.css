@@ -190,12 +190,11 @@
   html:is(.workbench, .tool-window)[data-theme] :is(.modal-input, .text-input)[aria-invalid="true"] {
     border-color: var(--danger);
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select, textarea):focus {
-    border-color: var(--focus-ring);
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
+  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, textarea):focus {
+    border-color: var(--line-strong);
+    outline: none;
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(button, [role="button"], a[href], select, summary, input[type="checkbox"], input[type="radio"], input[type="range"], [tabindex]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .task-column {
     background: var(--t3-card);
@@ -440,8 +439,8 @@
   html.workbench.liquid-ui .derived-card { border-radius: var(--radius-inner); }
   html.workbench :is(.task-search, .searchbox):focus-within {
     outline: none;
-    border-color: color-mix(in srgb, var(--focus-ring) 55%, var(--line));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 13%, transparent);
+    border-color: var(--line-strong);
+    box-shadow: none;
   }
   html.workbench :is(#task-search, #library-search, #shelf-search, #ar-search-input):is(:focus, :focus-visible) {
     outline: none;
