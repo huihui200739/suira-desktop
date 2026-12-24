@@ -2295,6 +2295,72 @@ function redo() {
   showAction('已恢复一步');
 }
 
+let beautifyGrainTile = null;
+
+function hexToRgba(hex, alpha) {
+  const clean = String(hex || '').trim().replace(/^#/, '');
+  if (clean.length !== 6) return hex;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function getBeautifyGrainTile() {
+  if (beautifyGrainTile) return beautifyGrainTile;
+  const tile = document.createElement('canvas');
+  tile.width = 96;
+  tile.height = 96;
+  const gctx = tile.getContext('2d');
+  const img = gctx.createImageData(96, 96);
+  let seed = 0x51a7c3d9;
+  for (let i = 0; i < img.data.length; i += 4) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const v = (seed >>> 24) & 255;
+    img.data[i] = v;
+    img.data[i + 1] = v;
+    img.data[i + 2] = v;
+    img.data[i + 3] = 7;
+  }
+  gctx.putImageData(img, 0, 0);
+  beautifyGrainTile = tile;
+  return tile;
+}
+
+function paintBeautifyBackground(ctx, width, height, preset) {
+  if ((preset.mode === 'bloom' || preset.mode === 'bloom-dark') && Array.isArray(preset.clouds) && preset.clouds.length >= 3) {
+    const isDark = preset.mode === 'bloom-dark';
+    ctx.fillStyle = themePaint(isDark ? 'beautify-bloom-dark-base' : 'beautify-bloom-base');
+    ctx.fillRect(0, 0, width, height);
+    const diag = Math.hypot(width, height);
+    const clouds = [
+      { cx: width * 0.22, cy: height * 0.24, r: diag * 0.56, color: themePaint(preset.clouds[0]), peak: isDark ? 0.84 : 0.88 },
+      { cx: width * 0.78, cy: height * 0.76, r: diag * 0.60, color: themePaint(preset.clouds[2]), peak: isDark ? 0.82 : 0.86 },
+      { cx: width * 0.54, cy: height * 0.44, r: diag * 0.54, color: themePaint(preset.clouds[1]), peak: isDark ? 0.68 : 0.78 }
+    ];
+    for (const c of clouds) {
+      const rg = ctx.createRadialGradient(c.cx, c.cy, 0, c.cx, c.cy, Math.max(1, c.r));
+      rg.addColorStop(0, hexToRgba(c.color, c.peak));
+      rg.addColorStop(0.38, hexToRgba(c.color, +(c.peak * 0.56).toFixed(3)));
+      rg.addColorStop(0.72, hexToRgba(c.color, +(c.peak * 0.16).toFixed(3)));
+      rg.addColorStop(1, hexToRgba(c.color, 0));
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, width, height);
+    }
+    const pattern = ctx.createPattern(getBeautifyGrainTile(), 'repeat');
+    if (pattern) {
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, width, height);
+    }
+    return;
+  }
+  const grad = ctx.createLinearGradient(0, 0, width, height);
+  grad.addColorStop(0, themePaint(preset.start));
+  grad.addColorStop(1, themePaint(preset.end));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+}
+
 function applyBeautifyFrame(sourceCanvas, config) {
   if (!config?.enabled || !OverlayTools) return sourceCanvas;
   const layout = OverlayTools.computeBeautifyLayout(sourceCanvas.width, sourceCanvas.height, config);
@@ -2303,11 +2369,7 @@ function applyBeautifyFrame(sourceCanvas, config) {
   out.width = layout.width;
   out.height = layout.height;
   const ctx = out.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, layout.width, layout.height);
-  grad.addColorStop(0, themePaint(preset.start));
-  grad.addColorStop(1, themePaint(preset.end));
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, layout.width, layout.height);
+  paintBeautifyBackground(ctx, layout.width, layout.height, preset);
 
   if (config.shadow && config.shadow !== 'none') {
     ctx.save();

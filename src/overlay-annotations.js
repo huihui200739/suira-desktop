@@ -410,12 +410,16 @@
   }
 
   const BEAUTIFY_PRESETS = [
-    { id: 'aurora', label: '晨雾极光', start: 'beautify-1-a', end: 'beautify-1-b', angle: 135 },
-    { id: 'sunset', label: '暖霞橘粉', start: 'beautify-2-a', end: 'beautify-2-b', angle: 135 },
-    { id: 'ocean', label: '深海青蓝', start: 'beautify-3-a', end: 'beautify-3-b', angle: 135 },
-    { id: 'mint', label: '青岚薄荷', start: 'beautify-4-a', end: 'beautify-4-b', angle: 135 },
-    { id: 'obsidian', label: '夜幕石板', start: 'beautify-5-a', end: 'beautify-5-b', angle: 135 },
-    { id: 'paper', label: '纯白留白', start: 'beautify-6-a', end: 'beautify-6-b', angle: 135 }
+    { id: 'aurora', label: '冰川雾蓝', mode: 'bloom', start: 'beautify-1-a', end: 'beautify-1-c', clouds: ['beautify-1-a', 'beautify-1-b', 'beautify-1-c'], angle: 135 },
+    { id: 'sunset', label: '蜜桃晴云', mode: 'bloom', start: 'beautify-2-a', end: 'beautify-2-c', clouds: ['beautify-2-a', 'beautify-2-b', 'beautify-2-c'], angle: 135 },
+    { id: 'wisteria', label: '紫藤晨雾', mode: 'bloom', start: 'beautify-7-a', end: 'beautify-7-c', clouds: ['beautify-7-a', 'beautify-7-b', 'beautify-7-c'], angle: 135 },
+    { id: 'mint', label: '抹茶清露', mode: 'bloom', start: 'beautify-4-a', end: 'beautify-4-c', clouds: ['beautify-4-a', 'beautify-4-b', 'beautify-4-c'], angle: 135 },
+    { id: 'coral', label: '珊瑚晨曦', mode: 'bloom', start: 'beautify-8-a', end: 'beautify-8-c', clouds: ['beautify-8-a', 'beautify-8-b', 'beautify-8-c'], angle: 135 },
+    { id: 'ocean', label: '海风青蓝', mode: 'bloom', start: 'beautify-3-a', end: 'beautify-3-c', clouds: ['beautify-3-a', 'beautify-3-b', 'beautify-3-c'], angle: 135 },
+    { id: 'rose', label: '玫瑰石英', mode: 'bloom', start: 'beautify-9-a', end: 'beautify-9-c', clouds: ['beautify-9-a', 'beautify-9-b', 'beautify-9-c'], angle: 135 },
+    { id: 'champagne', label: '蜂蜜香槟', mode: 'bloom', start: 'beautify-10-a', end: 'beautify-10-c', clouds: ['beautify-10-a', 'beautify-10-b', 'beautify-10-c'], angle: 135 },
+    { id: 'obsidian', label: '夜幕石板', mode: 'bloom-dark', start: 'beautify-5-a', end: 'beautify-5-c', clouds: ['beautify-5-a', 'beautify-5-b', 'beautify-5-c'], angle: 135 },
+    { id: 'paper', label: '纯白留白', mode: 'linear', start: 'beautify-6-a', end: 'beautify-6-b', angle: 135 }
   ];
 
   const MAX_EXPORT_SIDE = 16384;

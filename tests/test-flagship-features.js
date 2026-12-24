@@ -797,13 +797,14 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     assert.ok(wbCss.includes('--selection-ink:var(--ink)') && wbCss.includes('--selection-fill:var(--wb-capsule-active-bg)') && wbCss.includes('--selection-edge:var(--wb-capsule-active-edge)'), 'active navigation uses the current capsule fill, edge, and readable ink tokens');
     assert.ok(motionCss.includes('color:var(--selection-ink, var(--on-accent))'));
 
-    // 2. Keep the wash subtle and tied to the current page tone.
+    // 2. Keep the Air Bloom stationery wash subtle and tied to the current page tone.
     for (let i = 0; i < 6; i++) {
       assert.ok(themeCss.includes('--note-tone-' + i + '-accent:'));
+      assert.ok(themeCss.includes('--note-tone-' + i + '-bloom:'));
     }
     assert.ok(themeCss.includes('--writing-muted: #4b5360;'));
     assert.doesNotMatch(notesCss, /--note-page-wash|--note-card-bg/);
-    assert.match(notesCss, /\.note-writing\s*\{[^}]*background:linear-gradient\([^}]*var\(--note-tone\) 6%,var\(--note-paper\)/);
+    assert.match(notesCss, /\.note-page\s*\{[^}]*background:var\(--note-bloom\),\s*var\(--note-paper\)/);
 
     // 3. Maximized frameless window edge resize: zero-displacement guard, cleanup on crash/blur, and async save guard
     assert.ok(mainJs.includes('win.exitMaximizeInPlace(drag.bounds)'));

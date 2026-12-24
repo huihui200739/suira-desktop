@@ -618,16 +618,32 @@
   --ocr-win-canvas-bg: color-mix(in srgb, var(--slate-3) 76%, var(--paper));
   --ocr-win-zoom-bg: rgba(255, 255, 255, .86);
   --ocr-win-zoom-shadow: 0 8px 24px rgba(15, 23, 42, .14), inset 0 1px 0 rgba(255, 255, 255, .85);
-  --beautify-1-a: #38bdf8; --beautify-1-b: #0284c7;
-  --beautify-2-a: #fb7185; --beautify-2-b: #f59e0b;
-  --beautify-3-a: #0ea5e9; --beautify-3-b: #1e3a8a;
-  --beautify-4-a: #10b981; --beautify-4-b: #06b6d4;
-  --beautify-5-a: #334155; --beautify-5-b: #0f172a;
-  --beautify-6-a: #f8fafc; --beautify-6-b: #e2e8f0;
-  --beautify-shadow-soft: rgba(15, 23, 42, .24);
-  --beautify-shadow-deep: rgba(15, 23, 42, .38);
-  --beautify-frame-edge: rgba(255, 255, 255, .28);
-  --beautify-chrome-bg: rgba(255, 255, 255, .92);
+  --beautify-bloom-base: #ffffff;
+  --beautify-bloom-dark-base: #0f141f;
+  --beautify-1-a: #a2efe8; --beautify-1-b: #70c4fa; --beautify-1-c: #4e8bff;
+  --beautify-2-a: #ffabab; --beautify-2-b: #fe9e8e; --beautify-2-c: #fb9d6a;
+  --beautify-3-a: #c0f4dc; --beautify-3-b: #68d4da; --beautify-3-c: #3b92e8;
+  --beautify-4-a: #e3f4a0; --beautify-4-b: #96e0aa; --beautify-4-c: #4fc098;
+  --beautify-5-a: #234982; --beautify-5-b: #322764; --beautify-5-c: #144d4a;
+  --beautify-6-a: #fcfdff; --beautify-6-b: #eef2f7;
+  --beautify-7-a: #f7c2e4; --beautify-7-b: #c6a8fc; --beautify-7-c: #87a8ff;
+  --beautify-8-a: #b2daff; --beautify-8-b: #ffb0ba; --beautify-8-c: #fc9272;
+  --beautify-9-a: #e6ccfa; --beautify-9-b: #f8aeba; --beautify-9-c: #ee7f76;
+  --beautify-10-a: #f8e6c6; --beautify-10-b: #ebc194; --beautify-10-c: #d69470;
+  --beautify-swatch-aurora: radial-gradient(circle at 28% 36%, #a2efe8 0%, transparent 66%), radial-gradient(circle at 72% 64%, #4e8bff 0%, transparent 70%), radial-gradient(circle at 52% 48%, #70c4fa 0%, transparent 74%), #ffffff;
+  --beautify-swatch-sunset: radial-gradient(circle at 30% 68%, #ffabab 0%, transparent 66%), radial-gradient(circle at 72% 32%, #fb9d6a 0%, transparent 70%), radial-gradient(circle at 50% 50%, #fe9e8e 0%, transparent 74%), #ffffff;
+  --beautify-swatch-wisteria: radial-gradient(circle at 28% 66%, #f7c2e4 0%, transparent 66%), radial-gradient(circle at 74% 38%, #87a8ff 0%, transparent 70%), radial-gradient(circle at 50% 50%, #c6a8fc 0%, transparent 74%), #ffffff;
+  --beautify-swatch-mint: radial-gradient(circle at 28% 34%, #e3f4a0 0%, transparent 66%), radial-gradient(circle at 74% 66%, #4fc098 0%, transparent 70%), radial-gradient(circle at 52% 50%, #96e0aa 0%, transparent 74%), #ffffff;
+  --beautify-swatch-coral: radial-gradient(circle at 28% 28%, #b2daff 0%, transparent 66%), radial-gradient(circle at 72% 68%, #fc9272 0%, transparent 70%), radial-gradient(circle at 48% 58%, #ffb0ba 0%, transparent 74%), #ffffff;
+  --beautify-swatch-ocean: radial-gradient(circle at 28% 70%, #c0f4dc 0%, transparent 66%), radial-gradient(circle at 74% 32%, #3b92e8 0%, transparent 70%), radial-gradient(circle at 50% 52%, #68d4da 0%, transparent 74%), #ffffff;
+  --beautify-swatch-rose: radial-gradient(circle at 26% 36%, #e6ccfa 0%, transparent 66%), radial-gradient(circle at 72% 66%, #ee7f76 0%, transparent 70%), radial-gradient(circle at 52% 50%, #f8aeba 0%, transparent 74%), #ffffff;
+  --beautify-swatch-champagne: radial-gradient(circle at 28% 66%, #f8e6c6 0%, transparent 66%), radial-gradient(circle at 72% 34%, #d69470 0%, transparent 70%), radial-gradient(circle at 50% 50%, #ebc194 0%, transparent 74%), #ffffff;
+  --beautify-swatch-obsidian: radial-gradient(circle at 26% 28%, rgba(78, 139, 255, .52) 0%, transparent 64%), radial-gradient(circle at 74% 72%, rgba(79, 192, 152, .38) 0%, transparent 68%), #0f141f;
+  --beautify-swatch-paper: linear-gradient(135deg, #fcfdff, #e9eef6);
+  --beautify-shadow-soft: rgba(15, 23, 42, .16);
+  --beautify-shadow-deep: rgba(15, 23, 42, .26);
+  --beautify-frame-edge: rgba(255, 255, 255, .64);
+  --beautify-chrome-bg: rgba(255, 255, 255, .94);
   --beautify-dot-red: #ff5f57; --beautify-dot-yellow: #febc2e; --beautify-dot-green: #28c840;
 
   font-family: var(--font-ui);
@@ -929,19 +945,43 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --writing-focus: #6c7482;
   --writing-scrim: #18202c2e;
 
-  /* 速记仅以小标记区分页面，书写区保留纯色纸张。 */
-  --note-tone-0-accent: #0284c7;
-  --note-tone-0-pill: rgba(2, 132, 199, 0.11);
-  --note-tone-1-accent: #d95d22;
-  --note-tone-1-pill: rgba(217, 93, 34, 0.11);
-  --note-tone-2-accent: #0f8a6e;
-  --note-tone-2-pill: rgba(15, 138, 110, 0.11);
-  --note-tone-3-accent: #6d4aff;
-  --note-tone-3-pill: rgba(109, 74, 255, 0.10);
-  --note-tone-4-accent: #d62865;
-  --note-tone-4-pill: rgba(214, 40, 101, 0.10);
-  --note-tone-5-accent: #b4690e;
-  --note-tone-5-pill: rgba(180, 105, 14, 0.12);
+  /* 速记 6 套 Air Bloom 呼吸感柔雾信纸（浅色：大留白 + 边缘多核柔雾） */
+  --note-tone-0-accent: #2c7be5;
+  --note-tone-0-pill: rgba(78, 139, 255, 0.13);
+  --note-tone-0-bloom:
+    radial-gradient(ellipse 62% 52% at 92% 10%, rgba(78, 139, 255, 0.22) 0%, rgba(112, 196, 250, 0.11) 42%, transparent 72%),
+    radial-gradient(ellipse 52% 46% at 68% 4%, rgba(162, 239, 232, 0.26) 0%, rgba(162, 239, 232, 0.08) 48%, transparent 74%),
+    radial-gradient(ellipse 48% 44% at 96% 94%, rgba(112, 196, 250, 0.16) 0%, transparent 68%);
+  --note-tone-1-accent: #e06d44;
+  --note-tone-1-pill: rgba(251, 157, 106, 0.16);
+  --note-tone-1-bloom:
+    radial-gradient(ellipse 62% 52% at 92% 10%, rgba(251, 157, 106, 0.24) 0%, rgba(254, 158, 142, 0.12) 42%, transparent 72%),
+    radial-gradient(ellipse 52% 46% at 68% 4%, rgba(255, 171, 171, 0.24) 0%, rgba(255, 171, 171, 0.08) 48%, transparent 74%),
+    radial-gradient(ellipse 48% 44% at 96% 94%, rgba(254, 158, 142, 0.16) 0%, transparent 68%);
+  --note-tone-2-accent: #1f9d76;
+  --note-tone-2-pill: rgba(79, 192, 152, 0.14);
+  --note-tone-2-bloom:
+    radial-gradient(ellipse 62% 52% at 92% 10%, rgba(79, 192, 152, 0.22) 0%, rgba(150, 224, 170, 0.12) 42%, transparent 72%),
+    radial-gradient(ellipse 52% 46% at 68% 4%, rgba(227, 244, 160, 0.28) 0%, rgba(227, 244, 160, 0.09) 48%, transparent 74%),
+    radial-gradient(ellipse 48% 44% at 96% 94%, rgba(150, 224, 170, 0.16) 0%, transparent 68%);
+  --note-tone-3-accent: #6f5ce8;
+  --note-tone-3-pill: rgba(135, 168, 255, 0.15);
+  --note-tone-3-bloom:
+    radial-gradient(ellipse 62% 52% at 92% 10%, rgba(135, 168, 255, 0.23) 0%, rgba(198, 168, 252, 0.12) 42%, transparent 72%),
+    radial-gradient(ellipse 52% 46% at 68% 4%, rgba(247, 194, 228, 0.25) 0%, rgba(247, 194, 228, 0.08) 48%, transparent 74%),
+    radial-gradient(ellipse 48% 44% at 96% 94%, rgba(198, 168, 252, 0.16) 0%, transparent 68%);
+  --note-tone-4-accent: #d4557c;
+  --note-tone-4-pill: rgba(238, 127, 118, 0.14);
+  --note-tone-4-bloom:
+    radial-gradient(ellipse 62% 52% at 92% 10%, rgba(238, 127, 118, 0.22) 0%, rgba(248, 174, 186, 0.12) 42%, transparent 72%),
+    radial-gradient(ellipse 52% 46% at 68% 4%, rgba(230, 204, 250, 0.26) 0%, rgba(230, 204, 250, 0.08) 48%, transparent 74%),
+    radial-gradient(ellipse 48% 44% at 96% 94%, rgba(248, 174, 186, 0.16) 0%, transparent 68%);
+  --note-tone-5-accent: #b87443;
+  --note-tone-5-pill: rgba(214, 148, 112, 0.15);
+  --note-tone-5-bloom:
+    radial-gradient(ellipse 62% 52% at 92% 10%, rgba(214, 148, 112, 0.22) 0%, rgba(235, 193, 148, 0.12) 42%, transparent 72%),
+    radial-gradient(ellipse 52% 46% at 68% 4%, rgba(248, 230, 198, 0.30) 0%, rgba(248, 230, 198, 0.10) 48%, transparent 74%),
+    radial-gradient(ellipse 48% 44% at 96% 94%, rgba(235, 193, 148, 0.16) 0%, transparent 68%);
 
   /* 随序 v5 统一琉璃序匣 × 自由内容物件 × 高可读流 × 独立设置小窗语义令牌（浅色） */
   --jewel-cap-top: #ffffff;
@@ -1064,18 +1104,42 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
     --writing-muted: #8c98ae;
     --writing-focus: #68a4ff;
     --writing-scrim: rgba(4, 6, 11, 0.64);
-    --note-tone-0-accent: #5ab4f8;
-    --note-tone-0-pill: rgba(90, 180, 248, 0.16);
-    --note-tone-1-accent: #f2905a;
-    --note-tone-1-pill: rgba(242, 144, 90, 0.16);
-    --note-tone-2-accent: #44c79c;
-    --note-tone-2-pill: rgba(68, 199, 156, 0.16);
-    --note-tone-3-accent: #a58bff;
-    --note-tone-3-pill: rgba(165, 139, 255, 0.16);
-    --note-tone-4-accent: #f26b96;
-    --note-tone-4-pill: rgba(242, 107, 150, 0.16);
-    --note-tone-5-accent: #e8aa46;
-    --note-tone-5-pill: rgba(232, 170, 70, 0.16);
+    --note-tone-0-accent: #6cb8ff;
+    --note-tone-0-pill: rgba(112, 196, 250, 0.17);
+    --note-tone-0-bloom:
+      radial-gradient(ellipse 62% 52% at 92% 10%, rgba(78, 139, 255, 0.15) 0%, rgba(112, 196, 250, 0.06) 44%, transparent 72%),
+      radial-gradient(ellipse 52% 46% at 68% 4%, rgba(162, 239, 232, 0.10) 0%, transparent 70%),
+      radial-gradient(ellipse 48% 44% at 96% 94%, rgba(78, 139, 255, 0.08) 0%, transparent 68%);
+    --note-tone-1-accent: #fb9d6a;
+    --note-tone-1-pill: rgba(251, 157, 106, 0.17);
+    --note-tone-1-bloom:
+      radial-gradient(ellipse 62% 52% at 92% 10%, rgba(251, 157, 106, 0.15) 0%, rgba(254, 158, 142, 0.06) 44%, transparent 72%),
+      radial-gradient(ellipse 52% 46% at 68% 4%, rgba(255, 171, 171, 0.10) 0%, transparent 70%),
+      radial-gradient(ellipse 48% 44% at 96% 94%, rgba(254, 158, 142, 0.08) 0%, transparent 68%);
+    --note-tone-2-accent: #52cfa3;
+    --note-tone-2-pill: rgba(79, 192, 152, 0.17);
+    --note-tone-2-bloom:
+      radial-gradient(ellipse 62% 52% at 92% 10%, rgba(79, 192, 152, 0.15) 0%, rgba(150, 224, 170, 0.06) 44%, transparent 72%),
+      radial-gradient(ellipse 52% 46% at 68% 4%, rgba(227, 244, 160, 0.09) 0%, transparent 70%),
+      radial-gradient(ellipse 48% 44% at 96% 94%, rgba(79, 192, 152, 0.08) 0%, transparent 68%);
+    --note-tone-3-accent: #a698ff;
+    --note-tone-3-pill: rgba(198, 168, 252, 0.17);
+    --note-tone-3-bloom:
+      radial-gradient(ellipse 62% 52% at 92% 10%, rgba(135, 168, 255, 0.15) 0%, rgba(198, 168, 252, 0.06) 44%, transparent 72%),
+      radial-gradient(ellipse 52% 46% at 68% 4%, rgba(247, 194, 228, 0.10) 0%, transparent 70%),
+      radial-gradient(ellipse 48% 44% at 96% 94%, rgba(198, 168, 252, 0.08) 0%, transparent 68%);
+    --note-tone-4-accent: #f48da0;
+    --note-tone-4-pill: rgba(248, 174, 186, 0.17);
+    --note-tone-4-bloom:
+      radial-gradient(ellipse 62% 52% at 92% 10%, rgba(238, 127, 118, 0.14) 0%, rgba(248, 174, 186, 0.06) 44%, transparent 72%),
+      radial-gradient(ellipse 52% 46% at 68% 4%, rgba(230, 204, 250, 0.10) 0%, transparent 70%),
+      radial-gradient(ellipse 48% 44% at 96% 94%, rgba(248, 174, 186, 0.08) 0%, transparent 68%);
+    --note-tone-5-accent: #e6b482;
+    --note-tone-5-pill: rgba(235, 193, 148, 0.17);
+    --note-tone-5-bloom:
+      radial-gradient(ellipse 62% 52% at 92% 10%, rgba(214, 148, 112, 0.15) 0%, rgba(235, 193, 148, 0.06) 44%, transparent 72%),
+      radial-gradient(ellipse 52% 46% at 68% 4%, rgba(248, 230, 198, 0.09) 0%, transparent 70%),
+      radial-gradient(ellipse 48% 44% at 96% 94%, rgba(214, 148, 112, 0.08) 0%, transparent 68%);
   }
 }
 .liquid-ui.tool-window[data-tool="markdown"]:not(.md-home) {

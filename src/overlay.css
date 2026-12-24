@@ -985,24 +985,29 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .beautify-row > span,
 .beautify-row > .beautify-row-label { color: var(--ink-soft); flex: 0 0 auto; }
 .beautify-row > .beautify-row-label { cursor: pointer; user-select: none; }
-.beautify-swatches { display: flex; gap: 6px; }
+.beautify-swatches { display: grid; grid-template-columns: repeat(5, 24px); gap: 7px; }
 .beautify-swatch {
   width: 24px;
   height: 24px;
   border-radius: 50%;
   border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   cursor: pointer;
   padding: 0;
-  transition: transform var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
+  transition: transform var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out);
 }
 .beautify-swatch:hover { transform: scale(1.1); }
-.beautify-swatch.is-active { border-color: var(--ink); }
-.beautify-swatch[data-preset="aurora"] { background: linear-gradient(135deg, var(--beautify-1-a), var(--beautify-1-b)); }
-.beautify-swatch[data-preset="sunset"] { background: linear-gradient(135deg, var(--beautify-2-a), var(--beautify-2-b)); }
-.beautify-swatch[data-preset="ocean"] { background: linear-gradient(135deg, var(--beautify-3-a), var(--beautify-3-b)); }
-.beautify-swatch[data-preset="mint"] { background: linear-gradient(135deg, var(--beautify-4-a), var(--beautify-4-b)); }
-.beautify-swatch[data-preset="obsidian"] { background: linear-gradient(135deg, var(--beautify-5-a), var(--beautify-5-b)); }
-.beautify-swatch[data-preset="paper"] { background: linear-gradient(135deg, var(--beautify-6-a), var(--beautify-6-b)); }
+.beautify-swatch.is-active { border-color: var(--ink); box-shadow: 0 0 0 1px var(--paper-raised); }
+.beautify-swatch[data-preset="aurora"] { background: var(--beautify-swatch-aurora); }
+.beautify-swatch[data-preset="sunset"] { background: var(--beautify-swatch-sunset); }
+.beautify-swatch[data-preset="wisteria"] { background: var(--beautify-swatch-wisteria); }
+.beautify-swatch[data-preset="mint"] { background: var(--beautify-swatch-mint); }
+.beautify-swatch[data-preset="coral"] { background: var(--beautify-swatch-coral); }
+.beautify-swatch[data-preset="ocean"] { background: var(--beautify-swatch-ocean); }
+.beautify-swatch[data-preset="rose"] { background: var(--beautify-swatch-rose); }
+.beautify-swatch[data-preset="champagne"] { background: var(--beautify-swatch-champagne); }
+.beautify-swatch[data-preset="obsidian"] { background: var(--beautify-swatch-obsidian); }
+.beautify-swatch[data-preset="paper"] { background: var(--beautify-swatch-paper); }
 .beautify-pills { display: flex; gap: 3px; }
 .beautify-pills button {
   height: 24px;
