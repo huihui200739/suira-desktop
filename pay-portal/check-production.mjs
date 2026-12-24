@@ -17,6 +17,16 @@ async function checkPortal(host) {
   assert.ok(html.includes('/download-fast.html#start'),'Missing accelerated download');
   const manifest = await (await endpoint(origin+'/installer.json')).json();
   assert.equal(download, '/download/'+manifest.artifact);
+  assert.ok(html.includes('href="https://download.suira.me/Suira-Setup.exe"'));
+  const latest=await endpoint('https://download.suira.me/Suira-Setup.exe');
+  assert.equal(latest.status,307);
+  const target='https://download.suira.me/'+manifest.artifact;
+  assert.equal(latest.headers.get('location'),target);
+  const probe=await fetch(target,{headers:{Range:'bytes=0-15','X-Suira-Test':'1'}, signal:AbortSignal.timeout(20000)});
+  assert.equal(probe.status,206);
+  assert.ok(['assets','cache'].includes(probe.headers.get('x-suira-source')));
+  assert.equal(probe.headers.get('etag'),'"'+manifest.sha256+'"');
+  assert.equal(Buffer.from(await probe.arrayBuffer()).toString('ascii',0,2),'MZ');
   const bytes = await fetch(origin + download, {headers:{Range:'bytes=0-15','X-Suira-Test':'1'}, redirect:'manual', signal:AbortSignal.timeout(20000)});
   assert.equal(bytes.status,206,'Windows download does not support partial requests');
   assert.equal(bytes.headers.get('x-suira-source'),'assets','Installer fell back to GitHub');

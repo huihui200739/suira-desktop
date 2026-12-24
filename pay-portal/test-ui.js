@@ -1,6 +1,7 @@
 'use strict';
 // The page is served on loopback. All checkout requests are intercepted in
 // this disposable browser context. No payment or clipboard write leaves it.
+const desktop = require('../package.json').version;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -186,9 +187,9 @@ async function verify() {
     await evaluate('findId("shot-dialog-close").click();true');
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
-    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v0.2.106" && document.querySelector(".release-head .button").href===document.querySelector(".quick-actions .button--outline").href'));
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v'+desktop+'" && document.querySelector(".release-head .button").href==="https://download.suira.me/Suira-'+desktop+'-x64.exe" && document.querySelector(".quick-actions .button--outline").href==="https://download.suira.me/Suira-Setup.exe"'));
     await wait(350);
-    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v0.2.106"'));
+    assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v'+desktop+'"'));
     await shot('releases');
     for (const width of [1101,1001,801,320,390,1440]) {
       await resize(width,820);

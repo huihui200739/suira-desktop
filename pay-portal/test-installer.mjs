@@ -63,3 +63,35 @@ try {
   }
 } finally {global.fetch=realFetch;}
 console.log('PASS first-party installer, HEAD, ranges, invalid ranges, header isolation, missing asset');
+
+const base='https://download.suira.me';
+const direct=(path,options={})=>worker.fetch(new Request(base+path, options),{ASSETS:{fetch:asset}});
+const stable=await direct('/Suira-Setup.exe?test=1');
+assert.equal(stable.status,307);
+assert.equal(stable.headers.get('location'),base+'/'+artifact);
+assert.equal(stable.headers.get('cache-control'),'no-store');
+assert.equal((await direct('/api/health')).status,404);
+assert.equal((await direct('/voice/unknown')).status,404);
+assert.equal((await direct('/'+artifact,{method:'POST'})).status,405);
+const head=await direct('/'+artifact,{method:'HEAD'});
+assert.equal(head.headers.get('content-length'),String(bytes));
+assert.match(head.headers.get('cache-control'),/31536000/);
+const oldCache=globalThis.caches;
+try {
+  const data=new Uint8Array(16);
+  let lookup;
+  globalThis.caches={default:{match:async request=>{
+    lookup=request.url;
+    assert.equal(request.headers.get('Range'),'bytes=0-15');
+    assert.ok(!request.headers.has('Cookie'));
+    return new Response(data,{status:206,headers:{
+      ETag:'"'+sha256+'"','Content-Length':'16','Content-Range':'bytes 0-15/'+bytes
+    }});
+  }}};
+  const hit=await direct('/'+artifact+'?ignore=1',{headers:{Range:'bytes=0-15',Cookie:'private'}});
+  assert.equal(lookup,base+'/'+artifact);
+  assert.equal(hit.status,206);
+  assert.equal(hit.headers.get('x-suira-source'),'cache');
+  assert.equal((await hit.arrayBuffer()).byteLength,16);
+} finally { globalThis.caches=oldCache; }
+console.log('PASS dedicated domain, stable link, cache hit, request isolation');

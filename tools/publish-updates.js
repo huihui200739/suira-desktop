@@ -56,7 +56,14 @@ async function main(){
   }
   assert.ok(value,'Create a verified draft first');verifyAssets(value,files);
   if(value.draft)value=await api('PATCH',base+'/releases/'+value.id,{body:{draft:false,prerelease:false,make_latest:'true'}});
-  assert.equal(value.draft,false);console.log('Published '+value.html_url);
+  assert.equal(value.draft,false);
+  const live=await api('GET',base+'/releases/latest');
+  verifyAssets(live,files);
+  const filename=path.join(root,'docs','release-'+version+'.json');
+  const manifest=JSON.parse(fs.readFileSync(filename));
+  manifest.published=true;
+  fs.writeFileSync(filename,JSON.stringify(manifest,null,2)+'\n');
+  console.log('Published '+value.html_url);
 }
 if(require.main===module)main().catch(error=>{console.error(error.message);process.exitCode=1;});
 module.exports={bundle,verifyAssets};

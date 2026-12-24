@@ -430,3 +430,31 @@ test('一键下载跳过已安装包，暂停后不会启动下一个包，可�
   assert.deepEqual(calls,['en','en','zh']);
   assert.ok(models.status().every(p=>p.ready && !p.batch && !p.downloading));
 });
+
+test('optional voice downloads use the verified mirror, resume and reuse the installed model offline', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-voice-pack-'));
+  t.after(() => fs.rmSync(dir, {recursive:true,force:true}));
+  const spec = data => ({size:data.length,sha256:createHash('sha256').update(data).digest('hex')});
+  const manifest = { voice: { model:'model',revision:'v',files:{graph:spec('original')},bundledFiles:{graph:spec('fast')} } };
+  const opts = {manifest,voiceMirror:true,fetchImpl:async(url,{headers})=>{
+    assert.equal(url,'https://download.suira.me/voice/'+spec('fast').sha256);
+    assert.equal(headers.Range,'bytes=2-');
+    return new Response('st',{status:206,headers:{'Content-Range':'bytes 2-3/4'}});
+  }};
+  fs.mkdirSync(path.join(dir,'suira-voice-v1/model'),{recursive:true});
+  fs.writeFileSync(path.join(dir,'suira-voice-v1/model/graph.part'),'fa');
+  const models=createModelPacks(dir,opts);
+  assert.equal(models.ready('voice'),false);
+  assert.equal((await models.install('voice')).ok,true);
+  assert.equal(await models.verify('voice'),true);
+  const next=createModelPacks(dir,{...opts,fetchImpl:()=>assert.fail('unexpected fetch')});
+  assert.equal(next.ready('voice'),true);
+  assert.equal(next.status()[0].bundled,false);
+  assert.equal((await next.install('voice')).ok,true);
+  fs.writeFileSync(path.join(next.rootFor('voice'),'model/graph'),'oops');
+  assert.equal(await next.verify('voice'),false);
+  const repair=createModelPacks(dir,{...opts,fetchImpl:async url=>url.includes('huggingface.co')?new Response('original'):new Response('oops')});
+  assert.equal((await repair.install('voice')).ok,true);
+  assert.equal(await repair.verify('voice'),true);
+  assert.equal(repair.rootFor('voice'),dir);
+});

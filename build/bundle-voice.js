@@ -5,9 +5,10 @@ const { createModelPacks } = require('../lib/offline-packs');
 const { voice } = require('../lib/offline-models.json');
 const { createHash } = require('node:crypto');
 
-const { transform, encoder, decoder } = require('./whisper-graphs');
 
-module.exports = async function bundleVoice(resources) {
+
+exports.prepareMirror = async function prepareMirror(resources) {
+  const { transform, encoder, decoder } = require('./whisper-graphs');
   const target = path.join(resources, 'offline-models');
   const packs = createModelPacks(target);
   const source = process.env.SUIRA_MODEL_SOURCE;
@@ -31,6 +32,9 @@ module.exports = async function bundleVoice(resources) {
     }
     await fs.writeFile(output, bytes);
   }
+};
+
+exports.copyNotices = async function copyNotices(resources) {
   const licenseDir = path.join(resources, 'licenses');
   await fs.mkdir(licenseDir, { recursive: true });
   for (const name of ['Apache-2.0.txt', 'Whisper-MIT.txt', 'offline-models.txt']) {

@@ -227,7 +227,7 @@ async function run() {
       }
       const productInfo = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
       assert.equal(productInfo.softwareVersion, require('../package.json').version);
-      assert.ok(html.includes('href="' + new URL(productInfo.downloadUrl).pathname + '"'));
+      assert.ok(html.includes('href="' + productInfo.downloadUrl + '"'));
       for (const asset of ['/robots.txt','/sitemap.xml',new URL(productInfo.image).pathname]) {
         assert.equal((await fetch(appBase + asset)).status,200,asset);
       }
@@ -242,8 +242,10 @@ async function run() {
       assert.match(script.headers.get('content-type') || '', /javascript/);
       const js = await script.text();
       const logPage = await (await fetch(appBase + '/releases.html')).text();
-      const installer = html.match(/href="([^"]+Suira-[\d.]+-x64\.exe)"/)[1];
-      const latest = installer.match(/Suira-([\d.]+)-x64/)[1];
+      const latest = productInfo.softwareVersion;
+      assert.equal(productInfo.downloadUrl,'https://download.suira.me/Suira-Setup.exe');
+      const installer='https://download.suira.me/Suira-'+latest+'-x64.exe';
+      assert.ok(html.includes('https://github.com/huihui200739/suira-updates/releases/download/v'+latest+'/'));
       assert.ok(logPage.includes('href="' + installer + '"'), 'release download must match the homepage');
       assert.equal(logPage.match(/<article id="v([\d.]+)"/)[1], latest, 'show latest desktop version first');
       for (const [,id] of logPage.matchAll(/<a href="#(v[\d.]+)">/g)) {

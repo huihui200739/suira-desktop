@@ -43,6 +43,10 @@ header .actions { justify-content:flex-end }
 .intro small a:hover { text-decoration:underline }
 .fast-link { display:inline-block; margin-top:10px; color:#145ac4; font-weight:600; font-size:14px; text-underline-offset:4px }
 .fast-link:hover { text-decoration:underline }
+.download-options { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:12px; color:var(--muted); font-size:13px }
+.download-options a { color:#145ac4; font-weight:600; padding:4px 2px; text-underline-offset:4px }
+.download-options a:hover { text-decoration:underline }
+@media(max-width:800px){ .download-options { justify-content:center; font-size:12px; gap:3px } }
 @media (prefers-reduced-motion:no-preference) {
   .button { transition:transform .2s,box-shadow .2s,color .2s,background .2s }
   .button:hover { transform:translateY(-2px) }

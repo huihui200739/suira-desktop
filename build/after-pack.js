@@ -53,7 +53,7 @@ async function afterPack(context) {
   if (context.electronPlatformName !== 'win32') return;
 
   prunePackagedDir(stage);
-  await require('./bundle-voice')(path.join(stage, 'resources'));
+  await require('./bundle-voice').copyNotices(path.join(stage, 'resources'));
   const sourceDir = path.resolve(__dirname, '../assets');
   await Promise.all(Object.entries(hosts).map(async ([name, { references }]) => {
     const result = await ensureNativeHost({

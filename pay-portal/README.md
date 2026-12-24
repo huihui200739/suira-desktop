@@ -54,12 +54,13 @@ npm start
 - 在仓库根目录执行 node pay-portal/check-production.mjs。只读检查首页、HTTPS 跳转、商品、名额存储与签发接口，不提交用户数据。当前首批价格为 ¥9.90，确认新价格后再调整检查值。检查不通过时不要宣称名额控制或联网发放已生效。
 - LICENSE_SEATS 为每把授权分配独立的 SQLite Durable Object，串行登记和解绑，缺失绑定时停止发放。已在历史版本激活且离线的设备要等再次激活后才会计入，离线凭证无法远程撤销。
 - GET /api/daily-grant 应返回 405。绑定检查无法证明签名配对正确，还应在隔离环境用同一组公私钥完成签发、跨日、重装与 Pro 断网回归。
-### 官网安装包与断点续传
+### 官网安装包、备用线路与语音包
 
-- `/download/` 只允许下载已登记的安装包。最新版优先从本次 Worker 部署附带的静态分段流式返回，旧版和首段不可用的请求仍由官网代理 GitHub Release。支持 HEAD、单区间 Range、If-Range。下载开始后断线可用 Range 续传。
-- 先发布公开安装包，核对 `docs/release-版本.json` 的 published、文件名、字节数和 SHA-256，再同步首页与下载白名单。部署时 Wrangler 自动运行 `node prepare-download.mjs`，优先使用本地 dist，缺失时从公开发布页取回。脚本校验后生成 8 MiB 分段和 `public/installer.json`。提交清单，勿提交 `public/_installer/`。
-- 在 pay-portal 运行 `node prepare-download.mjs`、`node test-installer.mjs --assets`、`npm test` 和 `npm run test:ui`。上线后用 `node check-production.mjs` 检查两个域名，确认实际 GET 命中 assets。全量校验时带 X-Suira-Test 头。
-- `/download-fast.html` 最多并行四路，使用浏览器 Cache Storage 暂存已校验分段，同浏览器、同域名可续传。浏览器禁用缓存时只保留本页进度。整包 SHA-256 通过后才提供保存并清理缓存。`#start` 链接会直接开始下载。
+- 固定入口为 [下载随序](https://download.suira.me/Suira-Setup.exe)，307 跳转到当前版本，跳转本身不缓存。版本化文件允许缓存一年。已命中的整包可响应单区间 Range，冷缓存仍能直接从静态分段传输。缓存按节点保存，随时可能被淘汰。免费方案为避免双流超过子请求预算，超过 22 块仅使用分段流。当前不依赖 R2。
+- 备用线路保留官网原有 /download/、分段下载页及 GitHub Releases。主页探测新域名连接失败时会回退到同版本官网直链。下载域名只分发登记的版本及模型，拒绝支付和管理 API。下载页会在本机暂存已校验分段，支持续传。整包校验通过后再保存。
+- 在根目录更新版本、releaseNotesFile 和 docs/distribution 对应的说明。运行 npm test、npm run dist 和 node tools/release-package-check.js 后，使用 npm run release:live 上传并验证草稿、正式发布、同步官网及部署。已发布版本可以单独运行 npm --prefix pay-portal run deploy 重试官网部署。使用已登录的 Wrangler 及原有 GitHub 发布权限。
+- 官网构建以 docs/release-版本.json 中的 published、文件名、字节数和 SHA-256 为准。优先读本地 dist，缺失时从 GitHub 正式发布包取回。自动同步公开清单、历史版本白名单、更新日志与各下载入口。提交生成的 HTML 和 JSON，不提交 public/_installer/ 或 public/_voice/。站点刚部署时如遇旧缓存，等待同步后重跑 node pay-portal/check-production.mjs。
+- 桌面端发行包只包含语音功能和许可。建站时按 lib/offline-models.json 的摘要校验已生成的可选模型。可用 SUIRA_VOICE_MIRROR_SOURCE 指定优化模型根目录，或用 SUIRA_MODEL_SOURCE 指定上游模型根目录。在线回归用 node tools/check-voice-download.js，旧版升级验证用 node tools/updater-public-check.js --from=上一版本。检查不会安装应用。
 
 ## 官网反馈与产品管理台
 

@@ -1,4 +1,5 @@
 // Build immutable installer assets from the verified public Windows release.
+import {syncRelease} from './sync-release.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
@@ -7,10 +8,11 @@ import path from 'node:path';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const read = name => readFile(path.join(root, name));
-const homepage = await read('public/index.html');
-const version = homepage.toString().match(/href="\/download\/Suira-(\d+\.\d+\.\d+)-x64\.exe"/)?.[1];
-assert.ok(version, 'Missing website release');
-const {artifact,bytes,sha256,published} = JSON.parse(await read('../docs/release-' + version + '.json'));
+const {version}=JSON.parse(await read('../package.json'));
+assert.match(version,/^\d+\.\d+\.\d+$/);
+const release=JSON.parse(await read('../docs/release-'+version+'.json'));
+assert.equal(release.version,version);
+const {artifact,bytes,sha256,published}=release;
 assert.equal(artifact, 'Suira-' + version + '-x64.exe');
 assert.equal(published, true, 'Only published release bundles may be mirrored');
 const digest = data => createHash('sha256').update(data).digest('hex').toUpperCase();
@@ -23,6 +25,7 @@ const source = await read('../dist/' + artifact).catch(async error => {
 });
 assert.equal(source.length,bytes);
 assert.equal(digest(source),sha256);
+await syncRelease(release);
 const blockSize = 8 * 1024 * 1024;
 const blocks = [];
 const dir = path.join(root,'public','_installer');

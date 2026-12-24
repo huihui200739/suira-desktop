@@ -1,0 +1,48 @@
+// Invoked by the website build after verifying the published installer bytes.
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+
+const read=file=>readFile(new URL(file,import.meta.url),'utf8');
+const write=(file,data)=>writeFile(new URL(file,import.meta.url),data);
+const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+export async function syncRelease({version,artifact,bytes,sha256,signature,published}) {
+  assert.ok(published && /^\d+\.\d+\.\d+$/.test(version) && artifact==='Suira-'+version+'-x64.exe');
+  const homepage=await read('public/index.html');
+  const previous=homepage.match(/"softwareVersion":"([\d.]+)"/)?.[1];
+  assert.ok(previous);
+  const downloads=JSON.parse(await read('downloads.json'));
+  if (downloads[version]) assert.equal(downloads[version],bytes,'Never replace an existing installer');
+  downloads[version]=bytes;
+  const host='https://download.suira.me/';
+  const primary=host+'Suira-Setup.exe';
+  const github='https://github.com/huihui200739/suira-updates/releases/download/v'+version+'/'+artifact;
+  let log=await read('public/releases.html');
+  if(!log.includes('<article id="v'+version+'">')){
+    const prior=log.match(/      <article id="v[\d.]+">[\s\S]*?<\/article>/)?.[0];
+    assert.ok(prior && prior.includes('id="v'+previous+'"'));
+    const notes=(await read('../docs/distribution/'+version+'.md')).split(/\r?\n/)
+      .filter(line=>line.startsWith('- ')).map(line=>'          <li>'+escape(line.slice(2))+'</li>');
+    assert.ok(notes.length);
+    const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
+    const sign=signature==='valid'?'已通过 Windows 代码签名验证':'尚未进行 Windows 代码签名';
+    notes.push('          <li>安装包 '+(bytes/1e6).toFixed(1)+' MB，'+sign+'。SHA-256 <code style="overflow-wrap:anywhere">'+sha256+'</code></li>');
+    const entry=prior.replaceAll(previous,version)
+      .replace(/<time [^>]+>[^<]+<\/time>/,'<time datetime="'+date+'">'+date+'</time>')
+      .replace(/href="[^"]*Suira-[\d.]+-x64.exe"/,'href="'+host+artifact+'"')
+      .replace(/<ol>[\s\S]*?<\/ol>/,()=>'<ol>\n'+notes.join('\n')+'\n        </ol>');
+    log=log.replace(/        <a href="#v[\d.]+">v[\d.]+<\/a>/,row=>row.replaceAll(previous,version)+'\n'+row)
+      .replace(prior,()=>entry+'\n'+prior.replace('下载最新版','下载此版本'));
+  }
+  if(!log.includes('href="'+primary+'"'))log=log.replace(/href="\/download\/Suira-[\d.]+-x64.exe"/,'href="'+primary+'"');
+  assert.ok(log.includes(sha256) && log.includes('href="'+host+artifact+'"'));
+  for(const file of ['index.html','feedback.html','feedback.js','privacy.html','download-fast.html']){
+    const html=await read('public/'+file);
+    const next=html.replaceAll(previous,version)
+      .replace(/href="\/download\/Suira-[\d.]+-x64.exe"(?! data-origin-download)/g,'href="'+primary+'"')
+      .replace(/"downloadUrl":"[^"]+"/,'"downloadUrl":"'+primary+'"')
+      .replace(/href="[^"]*" data-github-download/g,'href="'+github+'" data-github-download');
+    if(html!==next) await write('public/'+file,next);
+  }
+  await write('public/releases.html',log);
+  await write('downloads.json',JSON.stringify(downloads,null,2)+'\n');
+}

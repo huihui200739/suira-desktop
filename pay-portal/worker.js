@@ -1,5 +1,6 @@
 import { inbox, notify, retryInbox } from './inbox.mjs';
-import { localInstaller, readRange } from './installer.mjs';
+import released from './downloads.json' with {type:'json'};
+import { localInstaller, readRange, voiceFile, fromEdge, downloadHost, latestFile } from './installer.mjs';
 import { recordVisit, recordDownload, recordActivation, recordCheckout, pruneAnalytics } from './analytics.mjs';
 const DEFAULT_OUT_PRODUCT_ID = 'DIRECT_afb4dc262986303788566930c717598c';
 const DEFAULT_GATEWAY = 'https://openapi.alipay.com/gateway.do';
@@ -412,23 +413,8 @@ async function dailyGrant(request, env) {
 }
 
 // Serve only reviewed releases. No caller-controlled upstream, query or credentials.
-const downloads = new Map([
-  ['/download/Suira-0.2.92-x64.exe', {version:'0.2.92', bytes:216301870}],
-  ['/download/Suira-0.2.93-x64.exe', {version:'0.2.93', bytes:216304134}],
-  ['/download/Suira-0.2.94-x64.exe', {version:'0.2.94', bytes:216320475}],
-  ['/download/Suira-0.2.95-x64.exe', {version:'0.2.95', bytes:216322381}],
-  ['/download/Suira-0.2.96-x64.exe', {version:'0.2.96', bytes:216323710}],
-  ['/download/Suira-0.2.97-x64.exe', {version:'0.2.97', bytes:216323795}],
-  ['/download/Suira-0.2.98-x64.exe', {version:'0.2.98', bytes:216330181}],
-  ['/download/Suira-0.2.99-x64.exe', {version:'0.2.99', bytes:216070776}],
-  ['/download/Suira-0.2.100-x64.exe', {version:'0.2.100', bytes:216071398}],
-  ['/download/Suira-0.2.101-x64.exe', {version:'0.2.101', bytes:216072833}],
-  ['/download/Suira-0.2.102-x64.exe', {version:'0.2.102', bytes:216087856}],
-  ['/download/Suira-0.2.103-x64.exe', {version:'0.2.103', bytes:216096985}],
-  ['/download/Suira-0.2.104-x64.exe', {version:'0.2.104', bytes:216097504}],
-  ['/download/Suira-0.2.105-x64.exe', {version:'0.2.105', bytes:216206334}],
-  ['/download/Suira-0.2.106-x64.exe', {version:'0.2.106', bytes:216208045}]
-]);
+const downloads = new Map(Object.entries(released).map(([version,bytes])=>
+  ['/download/Suira-'+version+'-x64.exe',{version,bytes}]));
 async function downloadInstaller(request, pathname, env, ctx) {
   if (!downloads.has(pathname)) return new Response(null, {status:404});
   const {version, bytes} = downloads.get(pathname);
@@ -439,7 +425,9 @@ async function downloadInstaller(request, pathname, env, ctx) {
   const headers = new Headers({'Accept-Encoding':'identity', 'User-Agent':'Suira-download'});
   if (range) headers.set('Range', range);
   try {
-    const local=await localInstaller(request,env.ASSETS,installer,bytes,range).catch(()=>null);
+    const dedicated=new URL(request.url).hostname===downloadHost;
+    const cached=dedicated && await fromEdge(request,env.ASSETS,installer,bytes,range,ctx).catch(()=>null);
+    const local=cached || await localInstaller(request,env.ASSETS,installer,bytes,range).catch(()=>null);
     let target = 'https://github.com/huihui200739/suira-updates/releases/download/v' + version + '/' + installer;
     for (let hop = 0; hop < 3; hop++) {
       const src = local || await fetch(target, { method: request.method, headers, redirect:'manual' });
@@ -460,9 +448,9 @@ async function downloadInstaller(request, pathname, env, ctx) {
         break;
       }
       const out = new Headers({
-        'X-Suira-Source':local?'assets':'github',
+        'X-Suira-Source':cached?'cache':local?'assets':'github',
         'Content-Type':'application/octet-stream', 'Content-Disposition':'attachment; filename="' + installer + '"',
-        'Cache-Control':'public, max-age=86400, immutable', 'X-Content-Type-Options':'nosniff', 'Accept-Ranges':'bytes'
+        'Cache-Control':dedicated?'public, max-age=31536000, immutable':'public, max-age=86400, immutable', 'X-Content-Type-Options':'nosniff', 'Accept-Ranges':'bytes'
       });
       for (const k of ['Content-Length','Content-Range','ETag','Last-Modified']) {
         if (src.headers.has(k)) out.set(k, src.headers.get(k));
@@ -537,6 +525,15 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
+    if (pathname.startsWith('/voice/')) return voiceFile(request,env.ASSETS,pathname.slice(7));
+    if (url.hostname===downloadHost) {
+      if (!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});
+      if (pathname==='/' || pathname==='/Suira-Setup.exe') {
+        return new Response(null,{status:307,headers:{Location:'https://'+downloadHost+'/'+latestFile,'Cache-Control':'no-store'}});
+      }
+      // Only names in the release whitelist, never payment or admin routes.
+      return downloadInstaller(request,'/download'+pathname,env,ctx);
+    }
     if (pathname === '/api/visit') {
       try { return await recordVisit(request, env, sha256Hex); }
       catch { return new Response(null, { status: 204 }); }

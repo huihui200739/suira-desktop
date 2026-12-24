@@ -179,7 +179,7 @@ async function startRecording() {
     const {status,context,stream,source,processor,mute,attach,error}=await window.voiceStart;
     window.voiceStart=null;
     if (error) throw error;
-    if (!status?.configured) return notice('configure', '下载离线语音包');
+    if (!status?.configured) return notice('configure', '点击下载语音包');
     state.stream=stream;
     state.context=context;
     if (state.closing) return releaseMicrophone();

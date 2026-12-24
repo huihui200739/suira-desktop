@@ -1,4 +1,14 @@
 (() => {
+  // Keep the main CTA usable on networks where the download subdomain
+  // cannot resolve or complete TLS. HEAD never records a download.
+  const fallback = document.querySelector('[data-origin-download]');
+  const latest = 'https://download.suira.me/Suira-Setup.exe';
+  if (fallback && ['suira.me','www.suira.me'].includes(location.hostname)) {
+    fetch(latest, { method:'HEAD', mode:'no-cors', credentials:'omit', cache:'no-store',
+      signal:AbortSignal.timeout(4500) }).catch(() => {
+      for (const link of document.links) if (link.href === latest) link.href = fallback.href;
+    });
+  }
   const toggle = document.getElementById("menu-toggle");
   const nav = document.getElementById("primary-nav");
   if (!toggle || !nav) return;

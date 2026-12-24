@@ -1,6 +1,6 @@
 {
   "name": "suira-desktop",
-  "version": "0.2.106",
+  "version": "0.2.107",
   "description": "随序 SUIRA — Windows 随手工作台。截图、剪贴板、日历与 Markdown，让零散内容自然接成工作流。",
   "main": "main.js",
   "author": "huihui200739",
@@ -58,6 +58,7 @@
     "dist:portable": "electron-builder --win portable --publish never",
     "license:issue": "node tools/issue-offline-license.js",
     "release:updates": "node tools/publish-updates.js",
+    "release:live": "npm run release:updates -- --draft && npm run release:updates -- --publish && npm --prefix pay-portal run deploy",
     "verify:island": "node tools/electron-island-check.js",
     "verify:core": "node tools/electron-core-check.js",
     "verify:notes": "node tools/electron-notes-check.js",
@@ -132,7 +133,7 @@
     "appId": "com.suira.desktop",
     "productName": "随序",
     "artifactName": "Suira-${version}-${arch}.${ext}",
-    "releaseInfo": { "releaseNotesFile": "docs/distribution/0.2.106.md" },
+    "releaseInfo": { "releaseNotesFile": "docs/distribution/0.2.107.md" },
     "directories": {
       "output": "dist"
     },

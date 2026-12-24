@@ -7,6 +7,7 @@ const payload=path.join(stage,'resources','app.asar'),installer=path.join(root,'
 const unpacked=path.join(path.dirname(payload),'app.asar.unpacked');
 for(const name of ['udata','debug.log'])assert.equal(fs.existsSync(path.join(stage,name)),false,'Runtime-owner cache must not ship: '+name);
 assert.deepEqual(fs.readdirSync(path.join(stage, 'locales')).sort(), windowsLocales, 'Unexpected packaged Electron locales');
+assert.ok(!fs.existsSync(path.join(stage,'resources','offline-models')), 'Speech packs must stay out of the installer');
 const files=asar.listPackage(payload).map(file=>file.replace(/\\/g,'/').replace(/^\//,''));
 assert.ok(!files.some(file=>/(^|\/)(?:__fx_[^/]*|suira-data\.(?:json|key)|\.workbuddy|\.git|shortcut-fallback[^/]*)(?:\/|$)/.test(file)),'Development files or obsolete fallback leaked into payload');
 const onnxRoot = 'node_modules/onnxruntime-node/bin/napi-v6';

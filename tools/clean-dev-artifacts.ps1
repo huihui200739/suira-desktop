@@ -285,10 +285,45 @@ if ($IncludeReleaseArtifacts) {
     if (Get-ChildItem -LiteralPath $dir -Force | Where-Object { $_.Name -notmatch '^(win-unpacked|builder-debug\.yml|latest\.yml|Suira-0\.2\.9[45]-test\.1-x64\.exe(\.blockmap)?)$' }) { continue }
     Add-Target $dir $dist 'superseded-test-build'
   }
-  $temp = Join-Path $work 'nsis106temp'
+  # Only verified, reproducible mirror files. Never inspect a user's model store.
+  $voiceOut = Join-Path $portalPublic '_voice'
+  if ((Test-Path -LiteralPath $voiceOut -PathType Container) -and
+      !($processes | Where-Object { $_.CommandLine -match 'wrangler|prepare-voice\.mjs' }) -and
+      !(@((Split-Path -Parent $portalPublic), $portalPublic, $voiceOut) | Where-Object {
+        (Get-Item -LiteralPath $_ -Force).Attributes -band [IO.FileAttributes]::ReparsePoint
+      })) {
+    $speech = (Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $repoRoot 'lib\offline-models.json') | ConvertFrom-Json).voice
+    foreach ($entry in $speech.files.PSObject.Properties) {
+      $spec = $speech.bundledFiles.($entry.Name)
+      if (!$spec) { $spec = $entry.Value }
+      if ($spec.sha256 -notmatch '^[a-f0-9]{64}$') { continue }
+      $chunks = @()
+      $digest = [Security.Cryptography.SHA256]::Create()
+      try {
+        for ($offset=0; $offset -lt $spec.size; $offset+=8MB) {
+          $file = Join-Path $voiceOut ($spec.sha256 + '-' + $chunks.Count + '.bin')
+          $item = Get-Item -LiteralPath $file -ErrorAction SilentlyContinue
+          if (!$item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+              $item.Length -ne [math]::Min([long]8MB, [long]($spec.size - $offset))) { break }
+          $bytes = [IO.File]::ReadAllBytes($file)
+          [void]$digest.TransformBlock($bytes,0,$bytes.Length,$bytes,0)
+          $chunks += $file
+        }
+        [void]$digest.TransformFinalBlock([byte[]]@(),0,0)
+        if ([BitConverter]::ToString($digest.Hash).Replace('-', '') -eq $spec.sha256) {
+          foreach ($chunk in $chunks) { Add-Target $chunk $voiceOut 'website-voice-chunks' }
+        }
+      } finally { $digest.Dispose() }
+    }
+  }
+  $temp = Join-Path $work ('nsis' + ([version]$current).Build + 'temp')
   if ((Test-Path -LiteralPath $temp -PathType Container) -and
       !((Get-Item -LiteralPath $temp).Attributes -band [IO.FileAttributes]::ReparsePoint) -and
-      !(Get-ChildItem -LiteralPath $temp -Force | Where-Object Name -NotIn @('jiti','node-compile-cache'))) {
+      !(Get-ChildItem -LiteralPath $temp -Force | Where-Object {
+        $_.Name -notin @('jiti','node-compile-cache') -and
+        ($_.Name -notmatch '^electron-download-[a-zA-Z0-9]+$' -or !$_.PSIsContainer -or
+         ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Get-ChildItem -Force -LiteralPath $_.FullName))
+      })) {
     Add-Target $temp $work 'nsis-build-cache'
   }
 }

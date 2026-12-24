@@ -4,6 +4,7 @@
   "private": true,
   "description": "随序 SUIRA 官网与支付宝 AI 付（Vibe Pay 即刻收直连）买断授权服务",
   "scripts": {
+    "deploy": "node prepare-download.mjs && node prepare-voice.mjs && npm test && node test-installer.mjs --assets && npm run test:ui && npx --yes wrangler deploy && node check-production.mjs",
     "inbox": "node open-inbox.mjs",
     "start": "node server.js",
     "test": "node test.js && node test-installer.mjs",

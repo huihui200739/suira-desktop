@@ -4,12 +4,13 @@ main = "worker.js"
 workers_dev = true
 routes = [
   { pattern = "suira.me", custom_domain = true },
-  { pattern = "www.suira.me", custom_domain = true }
+  { pattern = "www.suira.me", custom_domain = true },
+  { pattern = "download.suira.me", custom_domain = true }
 ]
 compatibility_date = "2026-01-01"
 
 [build]
-command = "node prepare-download.mjs"
+command = "node prepare-download.mjs && node prepare-voice.mjs"
 
 [[durable_objects.bindings]]
 name = "DAILY_GRANTS"
@@ -26,6 +27,7 @@ new_sqlite_classes = ["DailyGrant", "LicenseSeats"]
 [assets]
 directory = "./public"
 binding = "ASSETS"
+run_worker_first = ["/", "/index.html", "/index"]
 
 [vars]
 ALIPAY_OUT_PRODUCT_ID = "DIRECT_afb4dc262986303788566930c717598c"

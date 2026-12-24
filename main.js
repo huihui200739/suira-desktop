@@ -625,7 +625,8 @@ async function migrateShortcutDefaults() {
 app.setName(APP_NAME);
 const modelRoot = path.join(app.getPath('userData'), 'offline-models');
 const modelPacks = createModelPacks(modelRoot, {
-  bundledRoot: path.join(process.resourcesPath, 'offline-models')
+  bundledRoot: path.join(process.resourcesPath, 'offline-models'),
+  voiceMirror: true
 });
 const localTasks = createLocalTasks({ root: modelRoot, models: modelPacks, runJob: require('./lib/job-process').runJob,
   startJob: require('./lib/job-process').startJob,
