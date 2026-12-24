@@ -947,17 +947,33 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --writing-muted: #4b5360;
   --writing-focus: #6c7482;
   --writing-scrim: #18202c2e;
-  --md-quote-bar: #c2cad6;
-  --md-quote-bg: #f6f8fb;
-  --md-code-bg: #f7f8fb;
-  --md-code-head-bg: #eef1f6;
-  --md-code-inline-bg: #f1f3f8;
-  --md-code-inline-edge: #e2e6ef;
-  --md-code-inline-ink: #2b3445;
-  --md-row-active-bg: #ffffff;
-  --md-row-active-edge: #dfe4ec;
-  --md-row-active-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-  --md-accent-bar: #3b74e6;
+  --md-quote-bar: #d4d2cb;
+  --md-quote-bg: transparent;
+  --md-code-bg: #f5f4ef;
+  --md-code-head-bg: #eeede7;
+  --md-code-inline-bg: #f2f1ec;
+  --md-code-inline-edge: transparent;
+  --md-code-inline-ink: #383631;
+  --md-row-active-bg: #ecebe4;
+  --md-row-active-edge: transparent;
+  --md-row-active-shadow: none;
+  --md-accent-bar: #2c7a56;
+  /* 妙言 1:1 暖纸三栏与温和语法配色（浅色） */
+  --md-paper-warm: #fdfdfb;
+  --md-side-warm: #f7f6f2;
+  --md-list-warm: #fbfaf7;
+  --md-rule-warm: #eceae3;
+  --md-hover-warm: #f1f0ea;
+  --md-selected-warm: #ecebe4;
+  --md-ink-warm: #272725;
+  --md-muted-warm: #8a8880;
+  --md-brand-pine: #2c7a56;
+  --md-syntax-heading: #554eb8;
+  --md-syntax-emphasis: #a86b24;
+  --md-syntax-code: #9d6322;
+  --md-syntax-link: #2c7a56;
+  --md-syntax-quote: #84827a;
+  --md-syntax-marker: #9e9b92;
 
   /* 速记 6 套 Air Bloom 呼吸感柔雾信纸（浅色：大留白 + 边缘多核柔雾） */
   --note-tone-0-accent: #2c7be5;
@@ -1118,17 +1134,33 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
     --writing-muted: #8c98ae;
     --writing-focus: #68a4ff;
     --writing-scrim: rgba(4, 6, 11, 0.64);
-    --md-quote-bar: rgba(130, 160, 210, 0.42);
-    --md-quote-bg: rgba(255, 255, 255, 0.032);
-    --md-code-bg: #0f131b;
-    --md-code-head-bg: rgba(255, 255, 255, 0.035);
-    --md-code-inline-bg: rgba(214, 228, 250, 0.085);
-    --md-code-inline-edge: rgba(214, 228, 250, 0.12);
-    --md-code-inline-ink: #dce6f7;
-    --md-row-active-bg: #1b2230;
-    --md-row-active-edge: rgba(214, 228, 250, 0.13);
-    --md-row-active-shadow: 0 2px 8px rgba(0, 0, 0, 0.34);
-    --md-accent-bar: #5b93ff;
+    --md-quote-bar: rgba(230, 226, 216, 0.24);
+    --md-quote-bg: transparent;
+    --md-code-bg: #2a2927;
+    --md-code-head-bg: #31302d;
+    --md-code-inline-bg: #2e2d2a;
+    --md-code-inline-edge: transparent;
+    --md-code-inline-ink: #e0b063;
+    --md-row-active-bg: #2e2d2b;
+    --md-row-active-edge: transparent;
+    --md-row-active-shadow: none;
+    --md-accent-bar: #60b88f;
+    /* 妙言 1:1 偏暖深灰三栏与温和语法配色（深色） */
+    --md-paper-warm: #222120;
+    --md-side-warm: #1c1b1a;
+    --md-list-warm: #1f1e1d;
+    --md-rule-warm: rgba(255, 250, 240, 0.085);
+    --md-hover-warm: #282725;
+    --md-selected-warm: #2e2d2b;
+    --md-ink-warm: #e6e4de;
+    --md-muted-warm: #8d8a82;
+    --md-brand-pine: #60b88f;
+    --md-syntax-heading: #8f87f0;
+    --md-syntax-emphasis: #e0b063;
+    --md-syntax-code: #d9a75c;
+    --md-syntax-link: #60b88f;
+    --md-syntax-quote: #938f86;
+    --md-syntax-marker: #76736c;
     --note-tone-0-accent: #6cb8ff;
     --note-tone-0-pill: rgba(112, 196, 250, 0.17);
     --note-tone-0-bloom:
@@ -1168,13 +1200,14 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   }
 }
 .liquid-ui.tool-window[data-tool="markdown"]:not(.md-home) {
-  --md-page: var(--writing-paper);
-  --md-side: var(--writing-side);
-  --md-rule: var(--writing-line);
-  --md-hover: var(--writing-hover);
-  --md-text: var(--writing-ink);
-  --md-muted: var(--writing-muted);
-  --md-selected: var(--writing-selected);
+  --md-page: var(--md-paper-warm);
+  --md-side: var(--md-side-warm);
+  --md-list-bg: var(--md-list-warm);
+  --md-rule: var(--md-rule-warm);
+  --md-hover: var(--md-hover-warm);
+  --md-text: var(--md-ink-warm);
+  --md-muted: var(--md-muted-warm);
+  --md-selected: var(--md-selected-warm);
   --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
   --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 }

@@ -146,6 +146,10 @@
     border-bottom-color: var(--t3-line);
     backdrop-filter: none;
   }
+  html.tool-window[data-tool="markdown"][data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar {
+    background: var(--md-side);
+    border-bottom-color: var(--md-rule);
+  }
   html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar::before { display: none; }
 
   html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar {
@@ -380,14 +384,14 @@
 @media (prefers-color-scheme: dark) and (forced-colors: none) {
   html.liquid-ui.tool-window[data-tool="markdown"][data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) {
     color-scheme: dark;
-    --writing-paper: var(--t3-canvas);
-    --writing-side: var(--t3-rail);
-    --writing-line: var(--t3-line);
-    --writing-hover: var(--t3-wash);
-    --writing-selected: var(--md-row-active-bg, var(--t3-wash));
-    --writing-ink: var(--t3-ink);
-    --writing-muted: var(--t3-muted);
-    --writing-focus: var(--t3-accent-ink);
+    --writing-paper: var(--md-paper-warm);
+    --writing-side: var(--md-side-warm);
+    --writing-line: var(--md-rule-warm);
+    --writing-hover: var(--md-hover-warm);
+    --writing-selected: var(--md-selected-warm);
+    --writing-ink: var(--md-ink-warm);
+    --writing-muted: var(--md-muted-warm);
+    --writing-focus: var(--md-brand-pine);
   }
 }
 

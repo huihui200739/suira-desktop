@@ -1360,10 +1360,8 @@
     const title = $('md-title');
     const rename = $('md-rename');
     if (!rename) return;
-    const first = editor.value.match(/^\s*#\s+([^\n]+)/)?.[1].trim();
-    const duplicate = first && first === title.value.trim() && document.activeElement !== title;
-    title.hidden = Boolean(duplicate);
-    rename.hidden = !duplicate;
+    title.hidden = false;
+    rename.hidden = true;
   }
   function dirty(updatePreview = true) {
     syncDocumentTitle();
@@ -1381,7 +1379,7 @@
   $('md-title').oninput = () => dirty(false);
   const docSearch=$('md-search');
   docSearch.title='搜索标题或正文 · Ctrl + Shift + K';
-  docSearch.placeholder='搜索标题或正文';
+  docSearch.placeholder='搜索';
   docSearch.oninput=()=>{docList();$('md-list').scrollTop=0;};
   docSearch.onkeydown=event=>{
     if(event.isComposing)return;
