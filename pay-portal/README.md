@@ -57,7 +57,8 @@ npm start
 ### 官网安装包、备用线路与语音包
 
 - 固定入口为 [下载随序](https://download.suira.me/Suira-Setup.exe)，307 跳转到当前版本，跳转本身不缓存。版本化文件允许缓存一年。已命中的整包可响应单区间 Range，冷缓存仍能直接从静态分段传输。缓存按节点保存，随时可能被淘汰。免费方案为避免双流超过子请求预算，超过 22 块仅使用分段流。当前不依赖 R2。
-- 备用线路保留官网原有 /download/、分段下载页及 GitHub Releases。主页探测新域名连接失败时会回退到同版本官网直链。下载域名只分发登记的版本及模型，拒绝支付和管理 API。下载页会在本机暂存已校验分段，支持续传。整包校验通过后再保存。
+- 备用线路保留官网原有 /download/、分段下载页及 GitHub Releases。主按钮先指向同版本官网直链，页面并行读取主站和独立域名各 48 KiB，验证范围、长度和 MZ 文件头。这两次探测不计下载量。独立域名在 3.5 秒内成功且不比主站慢 500 毫秒以上时优先使用。两边均超时或失败时引导到分段下载。只调整当期版本的按钮，历史版本链接保持不变。
+- 下载域名只分发登记的版本及模型，拒绝支付和管理 API。公开安装包范围请求允许跨域读取。分段页在本机暂存已校验分段，主站失败后可从独立域名重试，整包校验通过后再保存。
 - 在根目录更新版本、releaseNotesFile 和 docs/distribution 对应的说明。运行 npm test、npm run dist 和 node tools/release-package-check.js 后，使用 npm run release:live 上传并验证草稿、正式发布、同步官网及部署。已发布版本可以单独运行 npm --prefix pay-portal run deploy 重试官网部署。使用已登录的 Wrangler 及原有 GitHub 发布权限。
 - 官网构建以 docs/release-版本.json 中的 published、文件名、字节数和 SHA-256 为准。优先读本地 dist，缺失时从 GitHub 正式发布包取回。自动同步公开清单、历史版本白名单、更新日志与各下载入口。提交生成的 HTML 和 JSON，不提交 public/_installer/ 或 public/_voice/。站点刚部署时如遇旧缓存，等待同步后重跑 node pay-portal/check-production.mjs。
 - 桌面端发行包只包含语音功能和许可。建站时按 lib/offline-models.json 的摘要校验已生成的可选模型。可用 SUIRA_VOICE_MIRROR_SOURCE 指定优化模型根目录，或用 SUIRA_MODEL_SOURCE 指定上游模型根目录。在线回归用 node tools/check-voice-download.js，旧版升级验证用 node tools/updater-public-check.js --from=上一版本。检查不会安装应用。

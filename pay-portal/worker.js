@@ -452,6 +452,11 @@ async function downloadInstaller(request, pathname, env, ctx) {
         'Content-Type':'application/octet-stream', 'Content-Disposition':'attachment; filename="' + installer + '"',
         'Cache-Control':dedicated?'public, max-age=31536000, immutable':'public, max-age=86400, immutable', 'X-Content-Type-Options':'nosniff', 'Accept-Ranges':'bytes'
       });
+      if (dedicated && range) {
+        // Only public installer ranges are read cross-origin by the website.
+        out.set('Access-Control-Allow-Origin','*');
+        out.set('Access-Control-Expose-Headers','Content-Range');
+      }
       for (const k of ['Content-Length','Content-Range','ETag','Last-Modified']) {
         if (src.headers.has(k)) out.set(k, src.headers.get(k));
       }

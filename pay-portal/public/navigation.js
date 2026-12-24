@@ -1,13 +1,41 @@
 (() => {
-  // Keep the main CTA usable on networks where the download subdomain
-  // cannot resolve or complete TLS. HEAD never records a download.
-  const fallback = document.querySelector('[data-origin-download]');
-  const latest = 'https://download.suira.me/Suira-Setup.exe';
-  if (fallback && ['suira.me','www.suira.me'].includes(location.hostname)) {
-    fetch(latest, { method:'HEAD', mode:'no-cors', credentials:'omit', cache:'no-store',
-      signal:AbortSignal.timeout(4500) }).catch(() => {
-      for (const link of document.links) if (link.href === latest) link.href = fallback.href;
-    });
+  // A successful HEAD can still lead to a stalled body. Test two small ranges
+  // below the download-count threshold, without credentials or a cached reply.
+  const downloadLinks = [...document.querySelectorAll('a[data-auto-download]')];
+  const artifact = downloadLinks[0]?.pathname.split('/').pop();
+  if (['suira.me','www.suira.me'].includes(location.hostname) &&
+      /^Suira-\d+\.\d+\.\d+-x64\.exe$/.test(artifact) && window.AbortSignal?.timeout) {
+    const base = 'https://download.suira.me/';
+    const edge = base + artifact;
+    const origin = '/download/' + artifact;
+    const choose = url => { for (const a of downloadLinks) a.href = url; };
+    choose(origin); // Safe even when clicked before the subdomain finishes resolving.
+    const probe = async url => {
+      const start = performance.now();
+      try {
+        const r = await fetch(url, { headers:{Range:'bytes=0-49151'}, credentials:'omit',
+          redirect:'error', cache:'no-store', signal:AbortSignal.timeout(3500) });
+        if (r.status !== 206 || !/^bytes 0-49151\/\d+$/.test(r.headers.get('Content-Range')) ||
+            r.headers.get('Content-Length') !== '49152') {
+          await r.body?.cancel();
+          return Infinity;
+        }
+        const data = new Uint8Array(await r.arrayBuffer());
+        if (data.length === 49152 && data[0] === 77 && data[1] === 90) return performance.now()-start;
+      } catch { /* DNS, TLS, timeout, or interruption while receiving the body */ }
+      return Infinity;
+    };
+    if (downloadLinks.length) {
+      const main = probe(origin);
+      const dedicated = probe(edge).then(ms => {
+        if (Number.isFinite(ms)) choose(edge);
+        return ms;
+      });
+      Promise.all([main,dedicated]).then(([a,b]) => {
+        if (!Number.isFinite(Math.min(a,b))) choose('/download-fast.html#start');
+        else choose(b <= a+500 ? edge : origin);
+      });
+    }
   }
   const toggle = document.getElementById("menu-toggle");
   const nav = document.getElementById("primary-nav");

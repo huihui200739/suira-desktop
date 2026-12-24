@@ -15,6 +15,7 @@ export async function syncRelease({version,artifact,bytes,sha256,signature,publi
   downloads[version]=bytes;
   const host='https://download.suira.me/';
   const primary=host+'Suira-Setup.exe';
+  const auto='href="/download/'+artifact+'" data-auto-download';
   const github='https://github.com/huihui200739/suira-updates/releases/download/v'+version+'/'+artifact;
   let log=await read('public/releases.html');
   if(!log.includes('<article id="v'+version+'">')){
@@ -28,21 +29,25 @@ export async function syncRelease({version,artifact,bytes,sha256,signature,publi
     notes.push('          <li>安装包 '+(bytes/1e6).toFixed(1)+' MB，'+sign+'。SHA-256 <code style="overflow-wrap:anywhere">'+sha256+'</code></li>');
     const entry=prior.replaceAll(previous,version)
       .replace(/<time [^>]+>[^<]+<\/time>/,'<time datetime="'+date+'">'+date+'</time>')
-      .replace(/href="[^"]*Suira-[\d.]+-x64.exe"/,'href="'+host+artifact+'"')
+      .replace(/href="[^"]*Suira-[\d.]+-x64.exe"(?: data-auto-download)?/,auto)
       .replace(/<ol>[\s\S]*?<\/ol>/,()=>'<ol>\n'+notes.join('\n')+'\n        </ol>');
     log=log.replace(/        <a href="#v[\d.]+">v[\d.]+<\/a>/,row=>row.replaceAll(previous,version)+'\n'+row)
-      .replace(prior,()=>entry+'\n'+prior.replace('下载最新版','下载此版本'));
+      .replace(prior,()=>entry+'\n'+prior.replace(' data-auto-download','').replace('下载最新版','下载此版本'));
   }
-  if(!log.includes('href="'+primary+'"'))log=log.replace(/href="\/download\/Suira-[\d.]+-x64.exe"/,'href="'+primary+'"');
-  assert.ok(log.includes(sha256) && log.includes('href="'+host+artifact+'"'));
+  assert.ok(log.includes(sha256));
   for(const file of ['index.html','feedback.html','feedback.js','privacy.html','download-fast.html']){
     const html=await read('public/'+file);
     const next=html.replaceAll(previous,version)
-      .replace(/href="\/download\/Suira-[\d.]+-x64.exe"(?! data-origin-download)/g,'href="'+primary+'"')
       .replace(/"downloadUrl":"[^"]+"/,'"downloadUrl":"'+primary+'"')
       .replace(/href="[^"]*" data-github-download/g,'href="'+github+'" data-github-download');
     if(html!==next) await write('public/'+file,next);
   }
   await write('public/releases.html',log);
+  for(const file of ['index.html','feedback.html','privacy.html','releases.html']){
+    const html=await read('public/'+file);
+    const next=html.replace(/href="[^"]+" data-auto-download/g,auto);
+    assert.ok(next.includes(auto),'Missing installer routing in '+file);
+    if(next!==html)await write('public/'+file,next);
+  }
   await write('downloads.json',JSON.stringify(downloads,null,2)+'\n');
 }

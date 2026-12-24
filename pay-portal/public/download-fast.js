@@ -40,11 +40,14 @@ async function fetchPart(index,size,signal,report) {
     };
     try {
       reset();
-      // Count the first range once. Subsequent blocks use the static assets.
-      const ranged=index===0 ? attempt===0 : attempt>=2;
+      // If the main site's transfer stalls, retry that block on the separate
+      // host. Keep the final retry on the main site even if the host is down.
+      const alternate=attempt===2 && ['suira.me','www.suira.me'].includes(location.hostname);
+      const ranged=alternate || (index===0 ? attempt===0 : attempt>=2);
       const start=index*info.blockSize, end=start+size-1;
-      const response=await fetch(ranged ? '/download/'+info.artifact : key,{
-        signal:controller.signal,cache:'no-store',
+      const url=alternate ? 'https://download.suira.me/'+info.artifact : ranged ? '/download/'+info.artifact : key;
+      const response=await fetch(url,{
+        signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error',
         headers:ranged ? {Range:'bytes='+start+'-'+end} : {}
       });
       if (ranged ? response.status!==206 || response.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+info.bytes

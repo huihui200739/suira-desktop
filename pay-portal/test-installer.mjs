@@ -91,7 +91,43 @@ try {
   const hit=await direct('/'+artifact+'?ignore=1',{headers:{Range:'bytes=0-15',Cookie:'private'}});
   assert.equal(lookup,base+'/'+artifact);
   assert.equal(hit.status,206);
+  assert.equal(hit.headers.get('access-control-allow-origin'),'*');
+  assert.equal(hit.headers.get('access-control-expose-headers'),'Content-Range');
   assert.equal(hit.headers.get('x-suira-source'),'cache');
   assert.equal((await hit.arrayBuffer()).byteLength,16);
 } finally { globalThis.caches=oldCache; }
 console.log('PASS dedicated domain, stable link, cache hit, request isolation');
+
+// Exercise the production hostname guard, including a reset after the headers.
+const {runInNewContext}=await import('node:vm');
+const script=await readFile(new URL('./public/navigation.js',import.meta.url),'utf8');
+async function route(main,edge,expected) {
+  const latest={pathname:'/download/'+artifact,href:'/download/'+artifact};
+  const pinned={...latest};
+  const historical={href:base+'/Suira-0.1.0-x64.exe'};
+  const calls=[];
+  const document={querySelectorAll:()=>[latest,pinned],getElementById:()=>null};
+  runInNewContext(script,{document,location:{hostname:'suira.me'},window:{AbortSignal},AbortSignal,
+    performance,fetch:async (url,options)=>{
+      calls.push([url,options.headers.Range,options.credentials]);
+      const result=url.startsWith(base)?edge:main;
+      if(result==='reset') throw Error('ECONNRESET');
+      const data=new Uint8Array(49152);
+      if(result!=='invalid')data.set([77,90]);
+      if(result==='broken')return {status:206,headers:new Headers({'Content-Range':'bytes 0-49151/'+bytes,
+        'Content-Length':'49152'}),arrayBuffer:async()=>{throw Error('Interrupted')}};
+      return new Response(data,{status:206,headers:{'Content-Range':'bytes 0-49151/'+bytes,'Content-Length':'49152'}});
+    }});
+  assert.equal(latest.href,'/download/'+artifact);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls, ['/download/'+artifact,base+'/'+artifact].map(u=>[u,'bytes=0-49151','omit']));
+  assert.equal(latest.href,expected);
+  assert.equal(pinned.href,expected);
+  assert.equal(historical.href,base+'/Suira-0.1.0-x64.exe');
+}
+await route('ok','ok',base+'/'+artifact);
+await route('ok','reset','/download/'+artifact);
+await route('reset','ok',base+'/'+artifact);
+await route('ok','broken','/download/'+artifact);
+await route('invalid','broken','/download-fast.html#start');
+console.log('PASS installer routing before probe, verified ranges, resets, interrupted bodies and both routes unavailable');

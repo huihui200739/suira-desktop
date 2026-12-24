@@ -187,7 +187,7 @@ async function verify() {
     await evaluate('findId("shot-dialog-close").click();true');
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
-    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v'+desktop+'" && document.querySelector(".release-head .button").href==="https://download.suira.me/Suira-'+desktop+'-x64.exe" && document.querySelector(".quick-actions .button--outline").href==="https://download.suira.me/Suira-Setup.exe"'));
+    assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v'+desktop+'" && document.querySelector(".release-head .button").pathname==="/download/Suira-'+desktop+'-x64.exe" && document.querySelector(".quick-actions .button--outline").pathname==="/download/Suira-'+desktop+'-x64.exe"'));
     await wait(350);
     assert.ok(await evaluate('document.querySelector(".versions [aria-current]")?.hash==="#v'+desktop+'"'));
     await shot('releases');
