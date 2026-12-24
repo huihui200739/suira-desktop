@@ -426,7 +426,8 @@ const downloads = new Map([
   ['/download/Suira-0.2.102-x64.exe', {version:'0.2.102', bytes:216087856}],
   ['/download/Suira-0.2.103-x64.exe', {version:'0.2.103', bytes:216096985}],
   ['/download/Suira-0.2.104-x64.exe', {version:'0.2.104', bytes:216097504}],
-  ['/download/Suira-0.2.105-x64.exe', {version:'0.2.105', bytes:216206334}]
+  ['/download/Suira-0.2.105-x64.exe', {version:'0.2.105', bytes:216206334}],
+  ['/download/Suira-0.2.106-x64.exe', {version:'0.2.106', bytes:216208045}]
 ]);
 async function downloadInstaller(request, pathname, env, ctx) {
   if (!downloads.has(pathname)) return new Response(null, {status:404});

@@ -24,7 +24,7 @@
     const fail = text => { error.textContent = text; error.hidden = false; };
     if (data.message.length < 5) return fail('请至少写 5 个字，方便我们了解情况。');
     if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return fail('请检查邮箱格式，或留空。');
-    if (data.version && !/^v?\d{1,4}(\.\d{1,4}){1,3}(-[a-z0-9.]{1,12})?$/i.test(data.version)) return fail('请填写版本号，例如 0.2.105，或留空。');
+    if (data.version && !/^v?\d{1,4}(\.\d{1,4}){1,3}(-[a-z0-9.]{1,12})?$/i.test(data.version)) return fail('请填写版本号，例如 0.2.106，或留空。');
     const key = JSON.stringify(data);
     if (previous !== key) { id = crypto.randomUUID(); previous = key; }
     error.hidden = true;

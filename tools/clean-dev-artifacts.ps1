@@ -1,6 +1,7 @@
 # Remove only known Suira development artifacts. Never clean the live user profile.
 param(
   [switch]$Preview,
+  [switch]$IncludeReleaseArtifacts,
   [switch]$IncludeObsoletePackages,
   [switch]$InstalledOnly,
   [switch]$IncludeLegacyRuntimes,
@@ -244,6 +245,52 @@ if ($IncludeObsoletePackages -or $InstalledOnly) {
   Add-Target (Join-Path $investigation 'installer-extracted') $investigation 'obsolete-installer-extraction'
   foreach ($name in @('locales','resources')) { Add-Target (Join-Path $investigation ('rename-probe\' + $name)) $investigation 'obsolete-upgrade-runtime' }
   foreach ($name in @('old-uninstaller.exe','install-write-probe.tmp')) { Add-Target (Join-Path $investigation $name) $investigation 'obsolete-upgrade-probes' }
+}
+# Opt in after verifying a public release. Never target the active unpacked build.
+if ($IncludeReleaseArtifacts) {
+  $dist = Join-Path $repoRoot 'dist'
+  $work = Join-Path $repoRoot '.workbuddy'
+  foreach ($base in @($dist, $work)) {
+    if ((Get-Item -LiteralPath $base -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unsafe release root: $base" }
+  }
+  $current = (Get-Content -Encoding UTF8 -Raw -LiteralPath (Join-Path $repoRoot 'package.json') | ConvertFrom-Json).version
+  if ($current -notmatch '^\d+\.\d+\.\d+$') { throw 'Unexpected release version' }
+  $live = Get-Content -Raw -LiteralPath (Join-Path $repoRoot "docs\release-$current.json") | ConvertFrom-Json
+  if (!$live.published -or $live.version -ne $current -or $live.artifact -ne "Suira-$current-x64.exe") { throw 'Release not verified' }
+  function Test-ReleaseArtifact($manifest) {
+    $exe = Join-Path $dist $manifest.artifact
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { return $false }
+    $item = Get-Item -LiteralPath $exe -Force
+    if ($item.Length -ne $manifest.bytes -or $item.Attributes -band [IO.FileAttributes]::ReparsePoint) { return $false }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($exe)
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') -eq $manifest.sha256 }
+    finally { $stream.Dispose(); $sha.Dispose() }
+  }
+  if (!(Test-ReleaseArtifact $live)) { throw 'Current installer not verified' }
+  Get-ChildItem -LiteralPath $dist -File -Filter 'Suira-*-x64.exe' | ForEach-Object {
+    if ($_.Name -notmatch '^Suira-(\d+\.\d+\.\d+)-x64\.exe$') { return }
+    $prior = $Matches[1]
+    $record = Join-Path $repoRoot "docs\release-$prior.json"
+    if ([version]$prior -ge [version]$current -or !(Test-Path -LiteralPath $record)) { return }
+    $old = Get-Content -Raw -LiteralPath $record | ConvertFrom-Json
+    if ($old.published -and $old.artifact -eq $_.Name -and (Test-ReleaseArtifact $old)) {
+      Add-Target $_.FullName $dist 'superseded-installer'
+      Add-Target ($_.FullName + '.blockmap') $dist 'superseded-blockmap'
+    }
+  }
+  foreach ($name in @('local-094','test-final-094','ux-095-test')) {
+    $dir = Join-Path $dist $name
+    if (!(Test-Path -LiteralPath $dir -PathType Container) -or ((Get-Item -LiteralPath $dir).Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+    if (Get-ChildItem -LiteralPath $dir -Force | Where-Object { $_.Name -notmatch '^(win-unpacked|builder-debug\.yml|latest\.yml|Suira-0\.2\.9[45]-test\.1-x64\.exe(\.blockmap)?)$' }) { continue }
+    Add-Target $dir $dist 'superseded-test-build'
+  }
+  $temp = Join-Path $work 'nsis106temp'
+  if ((Test-Path -LiteralPath $temp -PathType Container) -and
+      !((Get-Item -LiteralPath $temp).Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+      !(Get-ChildItem -LiteralPath $temp -Force | Where-Object Name -NotIn @('jiti','node-compile-cache'))) {
+    Add-Target $temp $work 'nsis-build-cache'
+  }
 }
 if ($Preview) {
   $targets | Group-Object Group | ForEach-Object {
