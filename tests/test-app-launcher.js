@@ -29,6 +29,27 @@ async function test(name, fn) {
 }
 
 (async () => {
+  await test('launcher relegates developer companions and support shortcuts once, without unpacking folders', () => {
+    const { isLowPrioritySystemApp } = require('../lib/app-index');
+    for (const name of ['Visual Studio 命令提示符','Install Additional Tools for Node.js','Node.js command prompt',
+      'x64_x86 Cross Tools Command Prompt for VS 2022','Sample Desktop Apps','Tools for UWP Apps',
+      'Git Bash','Git CMD','Git FAQs (Frequently Asked Questions)','Git GUI','Remote Desktop Connection',
+      'Windows Performance Analyzer','联想超级文件','Application Verifier (x64)','WinRAR help']) {
+      assert.ok(isLowPrioritySystemApp(name), name);
+    }
+    for (const name of ['Visual Studio 2022','微信开发者工具','Visual Studio Code','GitHub Desktop','WinRAR','微信']) {
+      assert.ok(!isLowPrioritySystemApp(name), name);
+    }
+    const source = require('node:fs').readFileSync(require.resolve('../src/launchpad.js'),'utf8');
+    const merge = require('node:vm').runInNewContext(source+'\nmergeLauncherApps');
+    const helper = {name:'Git Bash',auxiliary:true,demoteOnce:true};
+    const folder = {name:'工作',children:[helper,{name:'Excel'}]};
+    const normal = {name:'微信'};
+    assert.deepEqual(Array.from(merge([helper,folder],[normal])),[folder,normal,helper]);
+    helper.demoteOnce = false;
+    assert.deepEqual(Array.from(merge([helper,normal],[folder])),[helper,normal,folder]);
+    assert.deepEqual(Array.from(merge([folder,helper],[normal])),[folder,normal,helper]);
+  });
   await test('launchpad accepts a complete flat layout, rejects duplicate, unknown and nested paths', () => {
     const { validateLauncherLayout, isNoiseShortcut } = require('../lib/app-index');
     const apps = ['a','b','c'].map(filePath => ({ filePath }));

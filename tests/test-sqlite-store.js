@@ -148,6 +148,26 @@ test('兼容 SuiraStore 的读写、直接修改、排序、配置和撤销', as
   }
 });
 
+test('启动台旧布局只整理一次，手动拖动后重启仍保留顺序和文件夹', async t => {
+  const directory = await fixture(t);
+  const folder = {name:'工作',paths:['Excel.lnk','Word.lnk']};
+  const manual = ['Git Bash.lnk',folder,'微信.lnk'];
+  let store = new SqliteSuiraStore(directory, OPTIONS);
+  try {
+    store.data.launcherLayout = manual;
+    await store.save();
+    await store.dispose();
+    store = new SqliteSuiraStore(directory, OPTIONS);
+    assert.equal(store.needsLauncherSort(),true);
+    await store.setLauncherLayout([folder,'微信.lnk','Git Bash.lnk']);
+    await store.setLauncherLayout(manual);
+    await store.dispose();
+    store = new SqliteSuiraStore(directory, OPTIONS);
+    assert.equal(store.needsLauncherSort(),false);
+    assert.deepEqual(store.getLauncherLayout(),manual);
+  } finally { await store.dispose(); }
+});
+
 test('加密内容只进入内存 FTS，数据库、WAL 和共享内存没有明文', async t => {
   const directory = await fixture(t);
   const secret = 'TOP_SECRET_CLIPBOARD_TOKEN_98765';

@@ -232,6 +232,32 @@ async function capture(send, name) {
     await evaluate(send, `document.getElementById('mode-actions').click(); document.activeElement.blur(); true`);
     console.log('  PASS  分段控件支持空格 / Enter 激活并同步选中态');
 
+    // Real Space key events exercise the animated path rather than element.click().
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    for (const [mode,direction] of [['apps','forward'],['actions','back']]) {
+      await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32,text:' '});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+      const motion = await evaluate(send, `(async()=>{
+        for(let i=0;i<60;i++){
+          const animations=document.getAnimations().map(a=>a.animationName||'');
+          if(animations.includes('panel-in') && animations.some(n=>n.includes('panel-pill'))) return true;
+          await new Promise(requestAnimationFrame);
+        }
+        return false;
+      })()`);
+      await sleep(390);
+      const after = await evaluate(send, `(()=>{
+        const rect=s=>document.querySelector(s).getBoundingClientRect();
+        const active=rect('.panel-modes [aria-pressed=true]'),pill=rect('.panel-modes .shared-selection');
+        return [document.querySelector('#panel').dataset.mode, document.documentElement.dataset.panelDirection,
+          pill.width>0 && Math.abs(pill.x-active.x)<2, rect('.search-slot').right<=rect('.panel-modes').left];
+      })()`);
+      assert.deepEqual(after,[mode,direction,true,true]);
+      assert.ok(motion, 'Space should animate both the page and the active tab: '+mode);
+    }
+    await send('Emulation.setEmulatedMedia',{features:[]});
+    console.log('  PASS  Space 来回切换时页面横滑，选中块滑到对应标签');
+
     await send('Input.dispatchKeyEvent', {type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
     await evaluate(send, `document.querySelector('.key').focus(), true`);
     await sleep(30);

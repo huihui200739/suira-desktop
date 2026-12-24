@@ -9,33 +9,50 @@
     const edge = base + artifact;
     const origin = '/download/' + artifact;
     const choose = url => { for (const a of downloadLinks) a.href = url; };
-    choose(origin); // Safe even when clicked before the subdomain finishes resolving.
+    // A hostname cannot pin an anycast site. Prefer a verified Hong Kong
+    // connection, then other healthy routes. Only try a third host on LAX.
+    const alternate = 'https://' + (location.hostname === 'suira.me' ? 'www.suira.me' : 'suira.me') + origin;
+    let best, extra;
+    const deadline = AbortSignal.timeout(3500);
+    const hongKongDeadline = AbortSignal.timeout(7000);
     const probe = async url => {
       const start = performance.now();
+      if (deadline.aborted) return;
+      const controller = new AbortController();
+      const stop = () => controller.abort();
+      deadline.addEventListener('abort',stop,{once:true});
       try {
         const r = await fetch(url, { headers:{Range:'bytes=0-49151'}, credentials:'omit',
-          redirect:'error', cache:'no-store', signal:AbortSignal.timeout(3500) });
+          redirect:'error', cache:'no-store', signal:controller.signal });
         if (r.status !== 206 || !/^bytes 0-49151\/\d+$/.test(r.headers.get('Content-Range')) ||
             r.headers.get('Content-Length') !== '49152') {
           await r.body?.cancel();
-          return Infinity;
+          return;
         }
+        const route = r.headers.get('X-Suira-Route');
+        if (route === 'HKG') {
+          deadline.removeEventListener('abort',stop);
+          if (hongKongDeadline.aborted) return stop();
+          hongKongDeadline.addEventListener('abort',stop,{once:true});
+        }
+        if (route === 'LAX' && url !== alternate && best?.tier !== 0) extra ??= probe(alternate);
         const data = new Uint8Array(await r.arrayBuffer());
-        if (data.length === 49152 && data[0] === 77 && data[1] === 90) return performance.now()-start;
+        if (data.length !== 49152 || data[0] !== 77 || data[1] !== 90) return;
+        const tier = route === 'HKG' ? 0 : route === 'LAX' ? 2 : 1;
+        const score = performance.now()-start - (url === edge ? 500 : 0);
+        if (!best || tier < best.tier || (tier === best.tier && score < best.score)) {
+          best = { tier, score, url };
+          if (tier !== 2) choose(url);
+        }
       } catch { /* DNS, TLS, timeout, or interruption while receiving the body */ }
-      return Infinity;
+      finally {
+        deadline.removeEventListener('abort',stop);
+        hongKongDeadline.removeEventListener('abort',stop);
+      }
     };
-    if (downloadLinks.length) {
-      const main = probe(origin);
-      const dedicated = probe(edge).then(ms => {
-        if (Number.isFinite(ms)) choose(edge);
-        return ms;
-      });
-      Promise.all([main,dedicated]).then(([a,b]) => {
-        if (!Number.isFinite(Math.min(a,b))) choose('/download-fast.html#start');
-        else choose(b <= a+500 ? edge : origin);
-      });
-    }
+    Promise.all([probe(origin),probe(edge)]).then(() => extra).then(() => {
+      choose(best?.url || '/download-fast.html#start');
+    });
   }
   const toggle = document.getElementById("menu-toggle");
   const nav = document.getElementById("primary-nav");

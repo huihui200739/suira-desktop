@@ -26,7 +26,8 @@ async function checkPortal(host) {
   const probe=await fetch(target,{headers:{Origin:origin,Range:'bytes=0-49151','X-Suira-Test':'1'}, signal:AbortSignal.timeout(20000)});
   assert.equal(probe.status,206);
   assert.equal(probe.headers.get('access-control-allow-origin'),'*');
-  assert.equal(probe.headers.get('access-control-expose-headers'),'Content-Range');
+  assert.equal(probe.headers.get('access-control-expose-headers'),'Content-Range, X-Suira-Route');
+  assert.equal(probe.headers.get('cache-control'),'private, no-store');
   assert.equal(probe.headers.get('content-range'),'bytes 0-49151/'+manifest.bytes);
   assert.equal(probe.headers.get('content-length'),'49152');
   assert.ok(['assets','cache'].includes(probe.headers.get('x-suira-source')));

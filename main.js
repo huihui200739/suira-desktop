@@ -113,7 +113,7 @@ const { RECIPES, getRecipe, listRecipes, runRecipe } = require('./lib/recipes');
 const { searchCandidates, searchAppCandidates, COMMANDS } = require('./lib/search');
 const { shouldExcludeCapture, summarizeLargeText } = require('./lib/clipboard-guard');
 const { captureTarget, validateTarget, decideCommit, normalizeHwnd, ClipboardWriteLedger } = require('./lib/return-target');
-const { AppIndex, sortAppsByUsage, validateLauncherLayout } = require('./lib/app-index');
+const { AppIndex, sortAppsByUsage, validateLauncherLayout, isLowPrioritySystemApp } = require('./lib/app-index');
 const { findNextUpcomingEvent } = require('./lib/ics-parser');
 const { detectContextScene } = require('./lib/context-row');
 const { runScriptCommand, snapForegroundWindow, applyWorkspaceLayout, toggleFocusMode } = require('./lib/snippets-scripts');
@@ -6125,8 +6125,13 @@ function registerIpc() {
       shortcuts = [];
     }
     // Only seed the first grid from usage. The saved layout owns all subsequent positions.
-    const initial = store.getLauncherLayout()?.length ? shortcuts : sortAppsByUsage(shortcuts, store.getAppUsage());
-    return initial.map(({ name, filePath }) => ({ name, filePath }));
+    const usage = store.getAppUsage();
+    const initial = store.getLauncherLayout()?.length ? shortcuts : sortAppsByUsage(shortcuts, usage);
+    const migrate = store.needsLauncherSort();
+    return initial.map(({ name, filePath }) => {
+      const auxiliary = !usage[filePath.toLowerCase()]?.count && isLowPrioritySystemApp({ name, filePath });
+      return { name, filePath, auxiliary, demoteOnce: migrate && auxiliary };
+    });
   });
   windowIpc.handle('apps:icons', async (_event, filePaths) => {
     const list = Array.isArray(filePaths) ? filePaths.slice(0, 64) : [];

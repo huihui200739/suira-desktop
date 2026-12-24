@@ -1481,8 +1481,24 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   position:absolute; inset:0 0 auto; display:flex; align-items:center; justify-content:center;
   height:var(--pad-top); padding:0; z-index:4;
 }
+/* The floating panel keeps the same switch in both modes. A direct fullscreen
+   launch retains the distraction-free header. */
+#panel[data-presentation="window"][data-mode="apps"] .panel-head-actions {
+  display:flex; position:absolute; right:var(--panel-padding); top:calc(var(--space-1) * 6.5);
+}
+#panel[data-mode="apps"] #recent-context-trigger {display:none}
+#panel[data-presentation="window"][data-mode="apps"] .panel-modes {
+  background:color-mix(in srgb,var(--tool-surface) 90%,transparent);
+}
 #panel[data-mode="apps"] .search-slot {
   position:relative; left:auto; transform:none; width:min(82vw,clamp(320px,32vw,460px)); height:44px;
+}
+@media(max-width:800px) {
+  #panel[data-presentation="window"][data-mode="apps"] .panel-head {
+    justify-content:space-between; padding-inline:var(--space-3);
+  }
+  #panel[data-presentation="window"][data-mode="apps"] .panel-head-actions {position:static;flex:none}
+  #panel[data-presentation="window"][data-mode="apps"] .search-slot {min-width:0;flex:0 1 320px}
 }
 #panel[data-mode="apps"] .search-field {
   display:flex; width:100%; height:44px; border-radius:22px; padding:0 6px; gap:6px;
@@ -1597,10 +1613,29 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 #panel.is-searching:not([data-mode="apps"]) .command-hotkey {min-width:42px;text-align:center;font-size:12px}
 #panel.is-searching:not([data-mode="apps"]) .command-enter {display:none}
 @media (prefers-reduced-motion:no-preference) {
-  html::view-transition-old(root) {animation:panel-out 175ms ease-in both}
-  html::view-transition-new(root) {animation:panel-in 255ms cubic-bezier(.2,.75,.25,1) both}
-  @keyframes panel-out {to {opacity:0;transform:scale(1.035) translateY(-5px)}}
-  @keyframes panel-in {from {opacity:0;transform:scale(.965) translateY(8px)}}
+  #panel-body {view-transition-name:panel-page}
+  .panel-modes .shared-selection {view-transition-name:panel-pill}
+  #mode-actions {view-transition-name:panel-actions}
+  #mode-apps {view-transition-name:panel-apps}
+  #toolbox {view-transition-name:panel-tools}
+  html {--panel-travel:16%}
+  html[data-panel-direction="back"] {--panel-travel:-16%}
+  html::view-transition-group(panel-pill),
+  html::view-transition-group(panel-page),
+  html::view-transition-group(panel-actions),
+  html::view-transition-group(panel-apps),
+  html::view-transition-group(panel-tools) {
+    animation-duration:320ms; animation-timing-function:cubic-bezier(.22,.8,.25,1);
+  }
+  html::view-transition-group(panel-pill) {z-index:2}
+  html::view-transition-group(panel-actions),
+  html::view-transition-group(panel-apps),
+  html::view-transition-group(panel-tools) {z-index:3}
+  html::view-transition-old(root),html::view-transition-new(root) {animation-duration:260ms}
+  html::view-transition-old(panel-page) {animation:panel-out 220ms ease-in both}
+  html::view-transition-new(panel-page) {animation:panel-in 320ms cubic-bezier(.22,.8,.25,1) both}
+  @keyframes panel-out {to {opacity:0;transform:translateX(calc(-1 * var(--panel-travel)))}}
+  @keyframes panel-in {from {opacity:0;transform:translateX(var(--panel-travel))}}
   #panel.is-searching #command-section {animation:results-in .16s ease-out both}
   @keyframes results-in {from {opacity:0;translate:0 -4px}}
 }

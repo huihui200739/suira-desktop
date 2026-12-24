@@ -171,11 +171,24 @@ function switchMode(next, animate = true) {
     setMode(next);
     window.SuiraUI?.syncSelections?.();
   };
-  if (animate && next !== state.mode && window.SuiraUI?.transition) window.SuiraUI.transition(apply);
-  else apply();
+  if (!animate || next === state.mode || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    apply();
+    return;
+  }
+  const modes = ['actions','apps','toolbox'];
+  const forward = modes.indexOf(next) > modes.indexOf(state.mode);
+  document.documentElement.dataset.panelDirection = forward ? 'forward' : 'back';
+  if (document.startViewTransition && window.SuiraUI?.transition) {
+    window.SuiraUI.transition(apply);
+  } else {
+    apply();
+    $('#panel-body').animate([{ opacity:0, translate:forward ? '12% 0' : '-12% 0' },
+      { opacity:1, translate:'0 0' }], {duration:290, easing:'cubic-bezier(.22,.8,.25,1)'});
+  }
 }
 
 function toggleApps(event) {
+  if (event.repeat || event.isComposing) return;
   switchMode(state.mode === 'apps' ? 'actions' : 'apps', event.isTrusted);
 }
 
@@ -1059,7 +1072,7 @@ function saveLayout() {
   });
 }
 function restoreLayout(apps, layout) {
-  // Preserve the first scan's order (including legacy pins), then append only new items.
+  // Folders and old pins stay intact. Reorder the saved flat shortcuts just once.
   const remaining = new Map(apps.map(app => [app.filePath.toLowerCase(), app]));
   const ordered = [];
   const take = path => {
@@ -1084,8 +1097,9 @@ function restoreLayout(apps, layout) {
       if (app) ordered.push(app);
     }
   }
-  state.apps = ordered.concat([...remaining.values()]);
-  if (JSON.stringify(layoutSnapshot()) !== JSON.stringify(layout)) saveLayout();
+  const migrate = apps.some(app => app.demoteOnce);
+  state.apps = layout.length ? mergeLauncherApps(ordered, [...remaining.values()]) : ordered.concat([...remaining.values()]);
+  if (migrate || JSON.stringify(layoutSnapshot()) !== JSON.stringify(layout)) saveLayout();
 }
 function appTile(app, index) {
   const key = APP_LAUNCH_KEYS[index] || '';

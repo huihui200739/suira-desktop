@@ -1,5 +1,17 @@
 'use strict';
 
+function mergeLauncherApps(ordered, incoming) {
+  if (!ordered.length) return incoming;
+  const keep = ordered.filter(app => !app.demoteOnce);
+  const tail = ordered.filter(app => app.demoteOnce);
+  // Only insert new regular apps before the trailing utility group. Do not
+  // reshuffle a helper the user has deliberately dragged into an earlier page.
+  let end = keep.length;
+  while (end && keep[end - 1].auxiliary) end--;
+  return [...keep.slice(0,end), ...incoming.filter(app => !app.auxiliary),
+    ...keep.slice(end), ...tail, ...incoming.filter(app => app.auxiliary)];
+}
+
 // Keep one live page. Only build its neighbour while a gesture is in flight.
 function installLaunchpadGestures({ viewport, grid, folderBar, current, last, tiles, show, move, activate, context }) {
   let pointer = null, neighbour = null, direction = 0, offset = 0, animation = null;
