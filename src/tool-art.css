@@ -270,4 +270,118 @@
     opacity: 1;
   }
 }
+
+/* ==========================================================================
+   Calendar Desk Surface Tokens & Subscription Brand Art Colours
+   ========================================================================== */
+#page-calendar {
+  --cd-paper-bg: #ffffff;
+  --cd-paper-edge: rgb(15 23 42 / 7%);
+  --cd-paper-shadow: 0 12px 30px -12px rgb(15 23 42 / 12%), 0 2px 6px rgb(15 23 42 / 4%);
+  --cd-paper-stack: #f2f5fa;
+  --cd-pill-bg: rgb(15 23 42 / 5%);
+  --cd-pill-active: #ffffff;
+  --cd-pill-shadow: 0 2px 8px rgb(15 23 42 / 8%), 0 0 0 1px rgb(15 23 42 / 4%);
+  --cd-row-bg: rgb(255 255 255 / 76%);
+  --cd-row-hover: #ffffff;
+  --cd-row-edge: rgb(15 23 42 / 7%);
+  --cd-cell-hover: color-mix(in srgb, var(--accent-9) 9%, transparent);
+  --cd-cell-selected-bg: color-mix(in srgb, var(--accent-9) 11%, transparent);
+  --cd-ring-metal: linear-gradient(180deg, #94a3b8 0%, #f8fafc 34%, #cbd5e1 64%, #64748b 100%);
+  --cd-ring-hole: radial-gradient(circle, #94a3b8 0%, #cbd5e1 68%, #e2e8f0 100%);
+  --cd-ring-hole-shadow: inset 0 1px 2px rgb(0 0 0 / 26%);
+  --cd-ring-bar-shadow: 0 2px 4px rgb(0 0 0 / 20%), inset 0 1px 0 rgb(255 255 255 / 55%);
+  --cd-badge-bg: #ffffff;
+  --cd-badge-ink: #0f172a;
+  --cd-badge-shadow: 0 1px 4px rgb(15 23 42 / 22%);
+  --cd-tile-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+  --cd-multi-ink: #ffffff;
+  --cd-multi-shadow: 0 2px 5px rgb(0 0 0 / 24%);
+  --cd-today-bg: #0f172a;
+  --cd-today-ink: #ffffff;
+  --cd-holiday-dot: #ef4444;
+  --cd-danger-ink: #dc2626;
+  --cd-muted: #64748b;
+  --cd-faint: #94a3b8;
+}
+
+html[data-theme="warm"] #page-calendar {
+  --cd-paper-bg: #fffdf8;
+  --cd-paper-edge: rgb(120 88 52 / 12%);
+  --cd-paper-shadow: 0 12px 28px -12px rgb(88 60 28 / 15%), 0 2px 6px rgb(88 60 28 / 5%);
+  --cd-paper-stack: #f3eadb;
+  --cd-pill-bg: rgb(120 88 52 / 8%);
+  --cd-pill-active: #fffdf8;
+  --cd-row-bg: rgb(255 253 248 / 82%);
+  --cd-row-hover: #fffdf8;
+  --cd-row-edge: rgb(120 88 52 / 11%);
+  --cd-ring-metal: linear-gradient(180deg, #9a7b56 0%, #f7e6c9 35%, #c5a377 65%, #6e5334 100%);
+  --cd-ring-hole: radial-gradient(circle, #7c654c 0%, #bfa98e 70%, #e5d8c5 100%);
+  --cd-badge-bg: #fffdf8;
+  --cd-badge-ink: #292016;
+  --cd-today-bg: #292016;
+  --cd-today-ink: #fffdf8;
+  --cd-muted: #7c6b58;
+  --cd-faint: #a69580;
+}
+
+@media (prefers-color-scheme: dark) {
+  #page-calendar {
+    --cd-paper-bg: linear-gradient(180deg, #1b2436 0%, #161e2e 100%);
+    --cd-paper-edge: rgb(255 255 255 / 9%);
+    --cd-paper-shadow: 0 14px 32px -10px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 8%);
+    --cd-paper-stack: #111827;
+    --cd-pill-bg: rgb(255 255 255 / 7%);
+    --cd-pill-active: rgb(255 255 255 / 14%);
+    --cd-pill-shadow: 0 2px 10px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 14%);
+    --cd-row-bg: rgb(255 255 255 / 4.5%);
+    --cd-row-hover: rgb(255 255 255 / 9%);
+    --cd-row-edge: rgb(255 255 255 / 8%);
+    --cd-ring-metal: linear-gradient(180deg, #475569 0%, #cbd5e1 35%, #64748b 68%, #1e293b 100%);
+    --cd-ring-hole: radial-gradient(circle, #020617 0%, #0f172a 70%, #1e293b 100%);
+    --cd-badge-bg: #0f172a;
+    --cd-badge-ink: #f8fafc;
+    --cd-badge-shadow: 0 1px 5px rgb(0 0 0 / 65%), 0 0 0 1px rgb(255 255 255 / 14%);
+    --cd-today-bg: var(--accent-9);
+    --cd-today-ink: #082032;
+    --cd-danger-ink: #f87171;
+    --cd-muted: #94a3b8;
+    --cd-faint: #64748b;
+  }
+}
+
+.cd-icon-tile[data-brand="cursor"] { background: linear-gradient(135deg, #111827, #334155); border: 1px solid rgb(255 255 255 / 14%); color: #38bdf8; }
+.cd-icon-tile[data-brand="claude"] { background: linear-gradient(135deg, #d97757, #c25a3a); border: 1px solid rgb(217 119 87 / 45%); color: #fff7ed; }
+.cd-icon-tile[data-brand="chatgpt"] { background: #10a37f; border: 1px solid rgb(16 163 127 / 40%); color: #ffffff; }
+.cd-icon-tile[data-brand="notion"] { background: #ffffff; border: 1px solid rgb(15 23 42 / 14%); color: #111827; }
+.cd-icon-tile[data-brand="figma"] { background: #1e1e24; border: 1px solid rgb(255 255 255 / 14%); color: #a259ff; }
+.cd-icon-tile[data-brand="github"] { background: #161b22; border: 1px solid rgb(255 255 255 / 14%); color: #ffffff; }
+.cd-icon-tile[data-brand="icloud"] { background: linear-gradient(135deg, #38bdf8, #2563eb); border: 1px solid rgb(56 189 248 / 40%); color: #ffffff; }
+.cd-icon-tile[data-brand="spotify"] { background: #1db954; border: 1px solid rgb(29 185 84 / 35%); color: #082412; }
+.cd-icon-tile[data-brand="netflix"] { background: #111111; border: 1px solid rgb(229 9 20 / 40%); color: #e50914; }
+.cd-icon-tile[data-brand="youtube"] { background: #ef4444; border: 1px solid rgb(239 68 68 / 40%); color: #ffffff; }
+.cd-icon-tile[data-brand="bilibili"] { background: #fb7299; border: 1px solid rgb(251 114 153 / 40%); color: #ffffff; }
+.cd-icon-tile[data-brand="qqvideo"] { background: linear-gradient(135deg, #ff8c00, #2563eb); border: 1px solid rgb(37 99 235 / 30%); color: #ffffff; }
+.cd-icon-tile[data-brand="iqiyi"] { background: #00be06; border: 1px solid rgb(0 190 6 / 35%); color: #ffffff; }
+.cd-icon-tile[data-brand="netease"] { background: #e60026; border: 1px solid rgb(230 0 38 / 35%); color: #ffffff; }
+.cd-icon-tile[data-brand="baidu"] { background: #2563eb; border: 1px solid rgb(37 99 235 / 38%); color: #ffffff; }
+.cd-icon-tile[data-brand="wps"] { background: #ef4444; border: 1px solid rgb(239 68 68 / 38%); color: #ffffff; }
+.cd-icon-tile[data-brand="aliyun"] { background: linear-gradient(135deg, #ff6a00, #ea580c); border: 1px solid rgb(255 106 0 / 40%); color: #ffffff; }
+.cd-icon-tile[data-brand="adobe"] { background: #fa0f00; border: 1px solid rgb(250 15 0 / 40%); color: #ffffff; }
+.cd-icon-tile[data-brand="rent"] { background: linear-gradient(135deg, #f59e0b, #d97706); border: 1px solid rgb(245 158 11 / 40%); color: #ffffff; }
+.cd-icon-tile[data-brand="custom"] { background: linear-gradient(135deg, #6366f1, #4f46e5); border: 1px solid rgb(99 102 241 / 40%); color: #ffffff; }
+
+.cd-icon-tile[data-brand="figma"] .cd-fg-blue { fill: #1abcfe; }
+.cd-icon-tile[data-brand="figma"] .cd-fg-red { fill: #f24e1e; }
+.cd-icon-tile[data-brand="figma"] .cd-fg-coral { fill: #ff7262; }
+.cd-icon-tile[data-brand="figma"] .cd-fg-green { fill: #0acf83; }
+.cd-icon-tile[data-brand="figma"] .cd-fg-purple { fill: #a259ff; }
+
+.cd-icon-tile[data-ev-tone="sky"] { background: rgb(14 165 233 / 16%); border: 1px solid rgb(14 165 233 / 36%); }
+.cd-icon-tile[data-ev-tone="blue"] { background: rgb(59 130 246 / 16%); border: 1px solid rgb(59 130 246 / 36%); }
+.cd-icon-tile[data-ev-tone="violet"] { background: rgb(139 92 246 / 16%); border: 1px solid rgb(139 92 246 / 36%); }
+.cd-icon-tile[data-ev-tone="pink"] { background: rgb(236 72 153 / 16%); border: 1px solid rgb(236 72 153 / 36%); }
+.cd-icon-tile[data-ev-tone="emerald"] { background: rgb(16 185 129 / 16%); border: 1px solid rgb(16 185 129 / 36%); }
+.cd-icon-tile[data-ev-tone="amber"] { background: rgb(245 158 11 / 16%); border: 1px solid rgb(245 158 11 / 36%); }
+.cd-icon-tile[data-ev-tone="orange"] { background: rgb(249 115 22 / 16%); border: 1px solid rgb(249 115 22 / 36%); }
 }

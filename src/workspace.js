@@ -175,6 +175,7 @@
   let month = new Date(),
     selected = dateKey(month),
     events = [],
+    calendarDesk = null,
     editing = '',
     docs = [],
     current = '',
@@ -507,6 +508,7 @@
     events = await api.list('calendar');
     upcomingDays = window.CalendarData.upcoming(new Date());
     calendar();
+    await calendarDesk?.refresh();
   }
   const form = $('event-form');
   let eventBaseline = '',
@@ -561,6 +563,10 @@
     month = new Date(draft.date + 'T12:00:00');
     setAgendaMode('todo');
     calendar();
+    if (calendarDesk && calendarDesk.getMode() !== 'lunar') {
+      calendarDesk.openDraft(draft);
+      return;
+    }
     editEvent({ title: draft.title, text: draft.text, meta: draft }, true);
     const hint = document.createElement('p');
     hint.id = 'event-draft-hint';
@@ -2771,17 +2777,23 @@
           open: $('md-import')
         })
       };
+      const libraryHead = documentLayout.library.querySelector('.mia-library-head');
+      if (libraryHead) {
+        const brandEl = libraryHead.querySelector('.mia-brand');
+        if (brandEl) brandEl.textContent = '随序';
+        const openFolderTop = document.createElement('button');
+        openFolderTop.id = 'md-open-folder';
+        openFolderTop.type = 'button';
+        openFolderTop.className = 'mia-icon';
+        openFolderTop.title = '打开本地 Markdown 文件夹';
+        openFolderTop.setAttribute('aria-label', '打开本地 Markdown 文件夹');
+        openFolderTop.innerHTML =
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v11H3z M12 11v6 M9 14h6"/></svg>';
+        openFolderTop.onclick = safe(() => openLocalFolder(false));
+        libraryHead.append(openFolderTop);
+      }
       const libraryFoot = document.createElement('div');
       libraryFoot.className = 'mia-library-foot';
-      const openFolderBtn = document.createElement('button');
-      openFolderBtn.id = 'md-open-folder';
-      openFolderBtn.type = 'button';
-      openFolderBtn.className = 'mia-folder-btn';
-      openFolderBtn.title = '打开本地 Markdown 文件夹';
-      openFolderBtn.setAttribute('aria-label', '打开本地 Markdown 文件夹');
-      openFolderBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v11H3z M12 11v6 M9 14h6"/></svg><span>打开文件夹</span>';
-      openFolderBtn.onclick = safe(() => openLocalFolder(false));
       const importFileBtn = $('md-import');
       if (importFileBtn) {
         importFileBtn.className = 'mia-folder-btn mia-import-file-btn';
@@ -2800,7 +2812,7 @@
       refreshFolderBtn.innerHTML =
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6L20 9 M20 4v5h-5"/></svg>';
       refreshFolderBtn.onclick = safe(() => openLocalFolder(true));
-      libraryFoot.append(...[openFolderBtn, importFileBtn, refreshFolderBtn].filter(Boolean));
+      libraryFoot.append(...[importFileBtn, refreshFolderBtn].filter(Boolean));
       documentLayout.library.append(libraryFoot);
       const action = (id, icon, label) =>
         iconButton(Object.assign(document.createElement('button'), { id }), icon, label);
@@ -2830,9 +2842,8 @@
       matchMedia('(max-width: 540px)').addEventListener('change', syncMarkdownSidebarInert);
       syncMarkdownSidebarInert();
       documentLayout.listHead.prepend(back);
-      documentLayout.library.querySelector('.mia-library-head')?.remove();
-      documentLayout.library.prepend(documentLayout.listHead);
       documentLayout.sections.setAttribute('aria-label', '文档位置筛选');
+      $('md-search').placeholder = '搜索';
       top.remove();
       const shortTitle = document.querySelector('.brand b');
       shortTitle.textContent = 'Markdown';
@@ -3223,7 +3234,72 @@
       filterToggle.onclick = () => {
         filterToggle.setAttribute('aria-expanded', String(calendarControls.classList.toggle('is-open')));
       };
+      filterToggle.classList.add('cal-classic-filter-btn');
+      pin.classList.add('cal-classic-pin-btn');
       top.prepend(filterToggle);
+
+      // Route 1 Desk Calendar <-> Classic Lunar Toggle & Desktop Pin Tear-Off Controls
+      const lunarToggleBtn = document.createElement('button');
+      lunarToggleBtn.id = 'calendar-mode-lunar-btn';
+      lunarToggleBtn.type = 'button';
+      lunarToggleBtn.className = 'cal-mode-pill';
+      lunarToggleBtn.textContent = '🏮 农历';
+      lunarToggleBtn.title = '切换到农历、节假日与完整月历';
+      lunarToggleBtn.setAttribute('aria-pressed', 'false');
+
+      const pinTearOffBtn = document.createElement('button');
+      pinTearOffBtn.id = 'calendar-mode-pin-btn';
+      pinTearOffBtn.type = 'button';
+      pinTearOffBtn.className = 'cal-mode-pill';
+      pinTearOffBtn.textContent = '📌 钉住';
+      pinTearOffBtn.title = '收折为桌面迷你撕页挂件 (300×210)';
+
+      const expandFromPinBtn = document.createElement('button');
+      expandFromPinBtn.id = 'calendar-mode-expand-btn';
+      expandFromPinBtn.type = 'button';
+      expandFromPinBtn.className = 'cal-mode-pill';
+      expandFromPinBtn.textContent = '↗ 展开';
+      expandFromPinBtn.title = '展开回完整活页日历';
+
+      const syncCalendarModeButtons = (mode) => {
+        const isLunar = mode === 'lunar';
+        lunarToggleBtn.textContent = isLunar ? '🗓 活页' : '🏮 农历';
+        lunarToggleBtn.title = isLunar ? '返回活页订阅日历 (440×690)' : '切换到农历、节假日与完整月历 (980×700)';
+        lunarToggleBtn.setAttribute('aria-pressed', String(isLunar));
+        pinTearOffBtn.hidden = mode !== 'desk';
+        expandFromPinBtn.hidden = mode !== 'pin';
+      };
+
+      top.prepend(expandFromPinBtn, pinTearOffBtn, lunarToggleBtn);
+
+      calendarDesk = window.SuiraCalendarDesk?.mount({
+        page: $('page-calendar'),
+        api,
+        notify,
+        getEvents: () => events,
+        reloadEvents: loadCalendar,
+        onOpenLunarIcs: () => {
+          calendarDesk?.setMode('lunar');
+          const subsPanel = $('calendar-subs-panel');
+          if (subsPanel) subsPanel.hidden = false;
+        },
+        onModeChange: syncCalendarModeButtons
+      });
+
+      lunarToggleBtn.onclick = safe(async () => {
+        if (!calendarDesk) return;
+        const next = calendarDesk.getMode() === 'lunar' ? 'desk' : 'lunar';
+        await calendarDesk.setMode(next);
+        if (next === 'lunar') calendar();
+      });
+      pinTearOffBtn.onclick = safe(async () => {
+        await calendarDesk?.setMode('pin');
+      });
+      expandFromPinBtn.onclick = safe(async () => {
+        await calendarDesk?.setMode('desk');
+      });
+      calendarDesk?.init().catch((err) => notify(err.message, 'error'));
+
       tabs.querySelectorAll('button').forEach(
         (button) =>
           (button.onclick = () => {

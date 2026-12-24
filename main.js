@@ -2852,13 +2852,17 @@ function showWorkspaceWindow(type) {
   let win=workspaceWindows.get(type);
   if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();return win;}
   const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const bounds=require('./lib/display-geometry').centeredToolBounds(area,type==='markdown'?1300:1180,860,800,600);
+  const savedCalMode = type === 'calendar' && store?.getSettings()?.calendarWindowMode === 'lunar' ? 'lunar' : 'desk';
+  const bounds = type === 'markdown'
+    ? require('./lib/display-geometry').centeredToolBounds(area, 1300, 860, 800, 600)
+    : require('./lib/calendar-ipc').computeCalendarModeBounds(savedCalMode, area, null);
   win=windowIpc.create(type,{...bounds,show:false,frame:false,thickFrame:SYSTEM_GLASS,
     title:type==='markdown'?'Markdown · 随序':'日历 · 随序',transparent:true,backgroundColor:'#00000000',hasShadow:SYSTEM_GLASS,roundedCorners:true,icon:appWindowIcon(),
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
   prepareFloatingSurface(win, 12, false);
   prepareDesktopWindow(win);
   workspaceWindows.set(type,win);win.__tool=type;
+  if (type === 'calendar') win.__calendarMode = savedCalMode;
 
 
   win.loadFile(path.join(__dirname,'src/index.html'),{query:{tool:type}});
@@ -6456,6 +6460,29 @@ function registerIpc() {
   });
   stopCalendarSubTimer = require('./lib/calendar-ipc').registerCalendarIpc({
     windowIpc,store,workspace,broadcast,dialog,senderWindow,getMainWindow:()=>mainWindow,
+    getCalendarWindow:()=>workspaceWindows.get('calendar'),
+    screen,
+    captureBillingOcr: async (win) => {
+      if (!win || win.isDestroyed()) return { ok: false, error: '请从日历窗口发起识账单' };
+      if (documentCapture || captureBusy || longCapture || longCaptureStarting) return { ok: false, error: '请先完成当前截图' };
+      let resolve;
+      const result = new Promise((done) => { resolve = done; });
+      documentCapture = { win, resolve };
+      win.hide();
+      const closed = () => { if (documentCapture?.win === win) hideOverlayWindow(); };
+      win.once('closed', closed);
+      try {
+        await new Promise((done) => setTimeout(done, 40));
+        const started = await beginScreenCapture('document', { intent: 'document-text' });
+        if (!started.ok && documentCapture?.win === win) hideOverlayWindow({ documentResult: started });
+        return await result;
+      } catch (error) {
+        hideOverlayWindow({ documentResult: { ok: false, error: error.message } });
+        return await result;
+      } finally {
+        win.removeListener('closed', closed);
+      }
+    },
     report:error=>reportDiagnostic('warn','calendar-sync',error)
   });
   windowIpc.handle('text-tools:open',(event,payload)=>openTextTools(payload?.mode,payload?.text,require('./lib/text-tools').OPERATIONS.has(payload?.operation)?payload.operation:'compact',payload?.target,event.sender));
@@ -7119,6 +7146,7 @@ async function initialize() {
   }
   stopCalendarReminderTimer = require('./lib/calendar-reminders').startReminders({
     list: () => require('./lib/workspace').createWorkspace(store).list('calendar'),
+    listBilling: () => store.getCalendarBilling(),
     Notification, powerMonitor: require('electron').powerMonitor,
     open: () => showMain('calendar'), report: error => reportDiagnostic('warn','calendar-reminder',error)
   });
