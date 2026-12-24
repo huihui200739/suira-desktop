@@ -232,7 +232,24 @@ async function until(fn, timeoutMs = 6000, label = 'condition') {
             fs.writeFileSync(path.join(shotDir, `${name}.png`), Buffer.from(shot.data, 'base64'));
           };
 
-          // Step 0: Hero keycaps interactive feedback + zero overflow
+          // Step 0: Hero keycaps stay rock-steady under edge hover (zero hitbox jitter) + zero overflow
+          for (const slot of ['0', '3']) {
+            const beforeRect = await session.evaluate(`document.querySelector(".tour-hero-key[data-slot='${slot}']").getBoundingClientRect().toJSON()`);
+            await session.send('Input.dispatchMouseEvent', {
+              type: 'mouseMoved',
+              x: beforeRect.x + beforeRect.width / 2,
+              y: beforeRect.bottom - 2
+            });
+            await wait(240);
+            const hoverCheck = await session.evaluate(`(() => {
+              const btn = document.querySelector(".tour-hero-key[data-slot='${slot}']");
+              const rect = btn.getBoundingClientRect().toJSON();
+              return { hovered: btn.matches(':hover'), rect };
+            })()`);
+            assert.equal(hoverCheck.hovered, true, `Slot ${slot} must remain hovered at bottom edge without jitter`);
+            assert.ok(Math.abs(hoverCheck.rect.top - beforeRect.top) < 0.5, `Slot ${slot} hitbox must not shift on hover`);
+            assert.ok(Math.abs(hoverCheck.rect.left - beforeRect.left) < 0.5, `Slot ${slot} hitbox must not shift horizontally on hover`);
+          }
           await session.evaluate('document.querySelector(".tour-hero-key[data-slot=\'1\']").click(); true');
           const step0 = await session.evaluate(`(() => {
             const card = document.querySelector('.guide-card');

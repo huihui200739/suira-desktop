@@ -264,9 +264,6 @@ dialog.panel-guide.is-standalone::backdrop {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-  transition: transform 140ms ease-out;
 }
 .tour-logo-orb {
   position: relative;
@@ -274,7 +271,9 @@ dialog.panel-guide.is-standalone::backdrop {
   height: 82px;
   display: grid;
   place-items: center;
-  transform: translateZ(24px);
+  transform: translate3d(var(--orb-x, 0px), var(--orb-y, 0px), 0);
+  transition: transform 180ms ease-out;
+  pointer-events: none;
 }
 .tour-logo-orb::before {
   content: "";
@@ -294,18 +293,27 @@ dialog.panel-guide.is-standalone::backdrop {
 }
 .tour-hero-key {
   position: relative;
+  width: 64px;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+}
+.tour-hero-key-shell {
+  position: relative;
   width: 60px;
   height: 60px;
   border-radius: 16px;
   background: var(--tour-key-side);
   box-shadow: 0 12px 22px var(--tour-key-shadow);
-  transform-style: preserve-3d;
-  transition: transform 160ms cubic-bezier(.2, .85, .3, 1), box-shadow 160ms;
+  pointer-events: none;
+  transition: transform 180ms cubic-bezier(.22, .88, .32, 1), box-shadow 180ms ease-out;
+  will-change: transform;
 }
-.tour-hero-key[data-slot="0"] { transform: translateY(10px) rotate(-9deg); }
-.tour-hero-key[data-slot="1"] { transform: translateY(-4px) rotate(-4deg); }
-.tour-hero-key[data-slot="2"] { transform: translateY(-4px) rotate(4deg); }
-.tour-hero-key[data-slot="3"] { transform: translateY(10px) rotate(9deg); }
+.tour-hero-key[data-slot="0"] .tour-hero-key-shell { transform: translateY(6px) rotate(-8deg); }
+.tour-hero-key[data-slot="1"] .tour-hero-key-shell { transform: translateY(-2px) rotate(-3.5deg); }
+.tour-hero-key[data-slot="2"] .tour-hero-key-shell { transform: translateY(-2px) rotate(3.5deg); }
+.tour-hero-key[data-slot="3"] .tour-hero-key-shell { transform: translateY(6px) rotate(8deg); }
 .tour-hero-key-face {
   position: absolute;
   inset: 0 0 4px;
@@ -323,9 +331,15 @@ dialog.panel-guide.is-standalone::backdrop {
 .tour-hero-key-face b { font-size: 16px; font-weight: 700; line-height: 1.1; letter-spacing: -.3px; }
 .tour-hero-key-face small { font-size: 10px; font-weight: 600; color: var(--tour-key-sub); line-height: 1; }
 .tour-hero-key:hover,
+.tour-hero-key:focus-visible,
 .tour-hero-key.is-demo-hit {
-  transform: translateY(-6px) rotate(0deg) scale(1.06);
   z-index: 3;
+}
+.tour-hero-key:hover .tour-hero-key-shell,
+.tour-hero-key:focus-visible .tour-hero-key-shell,
+.tour-hero-key.is-demo-hit .tour-hero-key-shell {
+  transform: translateY(-5px) rotate(0deg) scale(1.05);
+  box-shadow: 0 16px 26px var(--tour-key-shadow);
 }
 .tour-hero-key:active .tour-hero-key-face,
 .tour-hero-key.is-demo-hit .tour-hero-key-face {
@@ -808,7 +822,8 @@ dialog.panel-guide.is-standalone::backdrop {
   .panel-guide:is([data-step="0"], [data-step="1"]) .tour-main { margin-top: calc((100dvh - 18px) * .54 - 50px); }
   .panel-guide #guide-title { font-size: 21px; }
   .panel-guide[data-step="0"] #guide-title { font-size: 25px; }
-  .tour-hero-key { width: 52px; height: 52px; border-radius: 13px; }
+  .tour-hero-key { width: 56px; height: 60px; }
+  .tour-hero-key-shell { width: 52px; height: 52px; border-radius: 13px; }
   .tour-logo-orb { width: 68px; height: 68px; }
   .tour-logo-orb img { width: 62px; height: 62px; }
   .tour-mock-scene { inset: 42px 26px 14px; }
@@ -838,7 +853,8 @@ dialog.panel-guide.is-standalone::backdrop {
   .panel-guide .guide-preset-card { grid-column: span 2; font-size: 12px; padding: 8px 2px; gap: 4px; border-radius: 11px; }
   .panel-guide .guide-preset-card:nth-child(n+4) { grid-column: span 3; }
   .guide-preset-card svg { width: 18px; height: 18px; }
-  .tour-hero-key { width: 46px; height: 46px; border-radius: 12px; }
+  .tour-hero-key { width: 50px; height: 54px; }
+  .tour-hero-key-shell { width: 46px; height: 46px; border-radius: 12px; }
   #tour-options label { gap: 8px; }
   .tour-symbol { display: none; }
 }
@@ -863,13 +879,13 @@ dialog.panel-guide.is-standalone::backdrop {
   .panel-guide[data-step="0"] .tour-logo-orb img {
     animation: tour-float 4.2s ease-in-out infinite alternate;
   }
-  .panel-guide[data-step="0"] .tour-hero-key {
-    animation: tour-key-drop 460ms cubic-bezier(.18, .92, .28, 1.12) both;
+  .panel-guide[data-step="0"] .tour-hero-key-shell {
+    animation: tour-key-drop 440ms cubic-bezier(.18, .92, .28, 1.08) backwards;
   }
-  .panel-guide[data-step="0"] .tour-hero-key[data-slot="0"] { animation-delay: 140ms; }
-  .panel-guide[data-step="0"] .tour-hero-key[data-slot="1"] { animation-delay: 210ms; }
-  .panel-guide[data-step="0"] .tour-hero-key[data-slot="2"] { animation-delay: 280ms; }
-  .panel-guide[data-step="0"] .tour-hero-key[data-slot="3"] { animation-delay: 350ms; }
+  .panel-guide[data-step="0"] .tour-hero-key[data-slot="0"] .tour-hero-key-shell { animation-delay: 140ms; }
+  .panel-guide[data-step="0"] .tour-hero-key[data-slot="1"] .tour-hero-key-shell { animation-delay: 210ms; }
+  .panel-guide[data-step="0"] .tour-hero-key[data-slot="2"] .tour-hero-key-shell { animation-delay: 280ms; }
+  .panel-guide[data-step="0"] .tour-hero-key[data-slot="3"] .tour-hero-key-shell { animation-delay: 350ms; }
 
   @keyframes tour-viewfinder {
     0% { opacity: 0; transform: scale(1.12); }

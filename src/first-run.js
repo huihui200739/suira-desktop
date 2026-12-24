@@ -118,15 +118,12 @@
   let packTimer, packRevision = 0, packNotice = '';
 
   function renderHeroKeyMarkup() {
-    const left = HERO_KEYS.slice(0, 2).map((item, i) =>
-      `<button type="button" class="tour-hero-key" data-slot="${i}" data-tip="${item.tip}" aria-label="${item.key} ${item.sub}">` +
-      `<span class="tour-hero-key-face"><b>${item.key}</b><small>${item.sub}</small></span></button>`
-    ).join('');
-    const right = HERO_KEYS.slice(2, 4).map((item, i) =>
-      `<button type="button" class="tour-hero-key" data-slot="${i + 2}" data-tip="${item.tip}" aria-label="${item.key} ${item.sub}">` +
-      `<span class="tour-hero-key-face"><b>${item.key}</b><small>${item.sub}</small></span></button>`
-    ).join('');
-    return `${left}<div class="tour-logo-orb"><img src="../assets/suira-icon-runtime.png" alt=""></div>${right}`;
+    const renderKey = (item, slot) =>
+      `<button type="button" class="tour-hero-key" data-slot="${slot}" data-tip="${item.tip}" aria-label="${item.key} ${item.sub}">` +
+      `<span class="tour-hero-key-shell" aria-hidden="true"><span class="tour-hero-key-face"><b>${item.key}</b><small>${item.sub}</small></span></span></button>`;
+    const left = HERO_KEYS.slice(0, 2).map((item, i) => renderKey(item, i)).join('');
+    const right = HERO_KEYS.slice(2, 4).map((item, i) => renderKey(item, i + 2)).join('');
+    return `${left}<div class="tour-logo-orb" id="tour-logo-orb"><img src="../assets/suira-icon-runtime.png" alt=""></div>${right}`;
   }
 
   function mount() {
@@ -227,19 +224,22 @@
   function wireHeroStage() {
     const art = $('tour-art');
     const deck = $('tour-deck');
+    const orb = $('tour-logo-orb');
     const hint = $('tour-hero-hint');
     if (!art || !deck) return;
+    // Keep parallax strictly on the non-interactive center logo orb so keycap hitboxes never shift under the pointer.
     art.addEventListener('pointermove', event => {
-      if (step !== 0 || reducedMotion()) return;
+      if (step !== 0 || reducedMotion() || !orb) return;
       const rect = art.getBoundingClientRect();
       const nx = ((event.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
       const ny = ((event.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-      deck.style.setProperty('--tilt-y', (nx * 7).toFixed(2) + 'deg');
-      deck.style.setProperty('--tilt-x', (-ny * 6).toFixed(2) + 'deg');
+      orb.style.setProperty('--orb-x', (nx * 4).toFixed(2) + 'px');
+      orb.style.setProperty('--orb-y', (ny * 3).toFixed(2) + 'px');
     });
     art.addEventListener('pointerleave', () => {
-      deck.style.setProperty('--tilt-x', '0deg');
-      deck.style.setProperty('--tilt-y', '0deg');
+      if (!orb) return;
+      orb.style.setProperty('--orb-x', '0px');
+      orb.style.setProperty('--orb-y', '0px');
     });
     deck.querySelectorAll('.tour-hero-key').forEach(btn => {
       const showTip = () => {
