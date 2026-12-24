@@ -98,64 +98,86 @@ try {
 } finally { globalThis.caches=oldCache; }
 console.log('PASS dedicated domain, stable link, cache hit, request isolation');
 
-// Exercise the production hostname guard, including a reset after the headers.
+// Use a virtual clock to separate connection latency from data transfer.
 const {runInNewContext}=await import('node:vm');
 const script=await readFile(new URL('./public/navigation.js',import.meta.url),'utf8');
-const third='https://www.suira.me/download/'+artifact;
-async function route(main,edge,expected,other='reset',slow=false) {
-  const latest={pathname:'/download/'+artifact,href:'/download/'+artifact};
+const urls=['/download/'+artifact,base+'/'+artifact,'https://www.suira.me/download/'+artifact];
+const fallback='/download-fast.html#start';
+const size=262144;
+const sampleRange='bytes=0-'+(size-1);
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+async function route(timings,expected,{early=false,refresh=false}={}) {
+  const handlers={},assigned=[],calls=[],jobs=[],status={};
+  let now=0;
+  const latest={pathname:urls[0],href:urls[0],addEventListener:(name,cb)=>{handlers[name]=cb;},
+    setAttribute(){},removeAttribute(){}};
   const pinned={...latest};
-  const historical={href:base+'/Suira-0.1.0-x64.exe'};
-  const calls=[];
-  const document={querySelectorAll:()=>[latest,pinned],getElementById:()=>null};
-  const deadlines=new Map();
-  const clock={timeout(ms){const c=new AbortController();deadlines.set(ms,c);return c.signal;}};
-  runInNewContext(script,{document,location:{hostname:'suira.me'},window:{AbortSignal},AbortSignal:clock,AbortController,
-    performance,fetch:async (url,options)=>{
-      calls.push([url,options.headers.Range,options.credentials]);
-      const result=url===third?other:url.startsWith(base)?edge:main;
-      if(result==='reset') throw Error('ECONNRESET');
-      const data=new Uint8Array(49152);
-      if(result!=='invalid')data.set([77,90]);
-      if(result==='broken')return {status:206,headers:new Headers({'Content-Range':'bytes 0-49151/'+bytes,
-        'Content-Length':'49152'}),arrayBuffer:async()=>{throw Error('Interrupted')}};
-      const response=new Response(data,{status:206,headers:{'Content-Range':'bytes 0-49151/'+bytes,'Content-Length':'49152','X-Suira-Route':result}});
-      if(slow && url===base+'/'+artifact)response.arrayBuffer=async()=>{
-        deadlines.get(3500).abort();
-        if(slow==='expired')deadlines.get(7000).abort();
-        options.signal.throwIfAborted();
-        return data.buffer;
-      };
-      return response;
+  const document={querySelectorAll:s=>s==='a[data-auto-download]'?[latest,pinned]:[],
+    getElementById:id=>id==='download-route'?status:null};
+  const location={hostname:'suira.me',href:'https://suira.me/',assign:u=>assigned.push(u)};
+  const clock={timeout(ms){
+    assert.equal(ms,6000);
+    const controller=new AbortController();
+    jobs.push([now+ms,()=>controller.abort()]);
+    return controller.signal;
+  }};
+  const later=(ms,fn)=>new Promise(resolve=>jobs.push([now+ms,()=>resolve(fn())]));
+  runInNewContext(script,{document,location,URL,window:{AbortSignal},AbortSignal:clock,
+    performance:{now:()=>now},fetch:async (url,options)=>{
+      const i=urls.findIndex(u=>url===u+'?probe=1');
+      calls.push([url,options.headers.Range,options.credentials,options.cache]);
+      const [setup,body,error]=timings[i];
+      if(error==='reset')throw Error('reset');
+      const data=new Uint8Array(error==='short'?16:size);
+      if(error!=='invalid')data.set([77,90]);
+      return later(setup,()=>({
+        status:error==='status'?200:206,
+        headers:new Headers({'Content-Range':'bytes 0-262143/'+bytes,'Content-Length':String(size)}),
+        arrayBuffer:async()=>{
+          if(error==='broken')throw Error('interrupted');
+          return later(body,()=>data.buffer);
+        }
+      }));
     }});
-  assert.equal(latest.href,'/download/'+artifact);
-  await new Promise(resolve=>setImmediate(resolve));
-  const urls=['/download/'+artifact,base+'/'+artifact];
-  if([main,edge].includes('LAX'))urls.push(third);
-  assert.deepEqual(calls, urls.map(u=>[u,'bytes=0-49151','omit']));
+  assert.equal(latest.href,urls[0]);
+  const click=()=>handlers.click({button:0,preventDefault(){}});
+  if(early){click();click();assert.deepEqual(assigned,[]);}
+  async function drain(){
+    while(jobs.length){
+      jobs.sort((a,b)=>a[0]-b[0]);
+      const [t,job]=jobs.shift();
+      now=t;job();await tick();
+    }
+  }
+  await drain();
+  assert.deepEqual(calls,urls.map(u=>[u+'?probe=1',sampleRange,'omit','no-store']));
   assert.equal(latest.href,expected);
   assert.equal(pinned.href,expected);
-  assert.equal(historical.href,base+'/Suira-0.1.0-x64.exe');
+  assert.deepEqual(assigned,early?[expected]:[]);
+  handlers.focus();
+  assert.equal(calls.length,3);
+  if(refresh){
+    now+=121000;
+    timings[0]=[10,1];
+    handlers.pointerenter();
+    await drain();
+    assert.equal(calls.length,6);
+    assert.equal(latest.href,urls[0]);
+  }
 }
-await route('ok','ok',base+'/'+artifact);
-await route('ok','reset','/download/'+artifact);
-await route('reset','ok',base+'/'+artifact);
-await route('ok','broken','/download/'+artifact);
-await route('invalid','broken','/download-fast.html#start');
-await route('HKG','LAX','/download/'+artifact);
-await route('LAX','HKG',base+'/'+artifact);
-await route('LAX','LAX',third,'HKG');
-await route('ok','LAX','/download/'+artifact);
-await route('LAX','reset','/download/'+artifact);
-await route('ok','HKG',base+'/'+artifact,'reset',true);
-await route('ok','HKG','/download/'+artifact,'reset','expired');
-await route('ok','ok','/download/'+artifact,'reset',true);
-for(const country of ['CN','JP']){
-  const req=new Request(base+'/'+artifact,{headers:{Range:'bytes=0-49151'}});
-  Object.defineProperty(req,'cf',{value:{country,colo:'HKG'}});
+await route([[20,400],[50,200],[800,80]],urls[2],{early:true,refresh:true});
+await route([[800,50],[10,120],[5,110]],urls[0]);
+await route([[30,100],[20,100],[40,200]],urls[1]);
+await route([[1,1,'short'],[30,80],[0,1,'reset']],urls[1]);
+await route([[1,1,'invalid'],[1,1,'status'],[0,50]],urls[2]);
+await route([[5500,550],[1,2,'broken'],[0,0,'reset']],fallback,{early:true});
+for(const url of [base+'/'+artifact,root,'https://www.suira.me/download/'+artifact]){
+  const req=new Request(url+'?probe=1',{headers:{Range:sampleRange}});
   const sample=await worker.fetch(req,{ASSETS:{fetch:asset}});
-  assert.equal(sample.headers.get('X-Suira-Route'),country==='CN'?'HKG':null);
+  assert.equal(sample.status,206);
+  assert.equal(sample.headers.get('access-control-allow-origin'),'*');
+  assert.equal(sample.headers.get('access-control-expose-headers'),'Content-Range');
   assert.equal(sample.headers.get('Cache-Control'),'private, no-store');
-  await sample.arrayBuffer();
+  assert.equal((await sample.arrayBuffer()).byteLength,size);
 }
-console.log('PASS installer routing before probe, verified ranges, resets, interrupted bodies and both routes unavailable');
+console.log('PASS fastest throughput across three hosts, latency ties, repeat clicks, refresh and failed transfers');

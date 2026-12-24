@@ -607,6 +607,9 @@ async function run() {
         if (rng === 'bytes=0-65535') {
           return new Response('installer-stream',{status:206,headers:{'Content-Range':'bytes 0-65535/216208045','Content-Length':'65536'}});
         }
+        if (rng === 'bytes=0-262143') {
+          return new Response(new Uint8Array(262144),{status:206,headers:{'Content-Range':'bytes 0-262143/216208045','Content-Length':'262144'}});
+        }
         if (rng === 'bytes=0-15') {
           return new Response('MZ0123456789abcd', { status: 206, headers: { 'Content-Range': 'bytes 0-15/216208045', 'Content-Length': '16' } });
         }
@@ -617,6 +620,11 @@ async function run() {
         headers: { Range: 'bytes=0-15', 'cf-connecting-ip': '198.51.100.20', 'user-agent': 'Mozilla/5.0 Windows' }
       }), feedbackEnv);
       assert.equal(probeDl.status, 206);
+      const speedProbe = await worker.fetch(new Request(origin+'/download/Suira-0.2.106-x64.exe?probe=1', {
+        headers: { Range:'bytes=0-262143','cf-connecting-ip':'198.51.100.21','user-agent':browserUa }
+      }),feedbackEnv);
+      assert.equal(speedProbe.status,206);
+      await speedProbe.arrayBuffer();
       const start = async (headers = {}, method = 'GET', status = 200) => {
         const response = await worker.fetch(new Request(origin+'/download/Suira-0.2.106-x64.exe', {
           method, headers:{'cf-connecting-ip': visitorIp, 'user-agent':browserUa, ...headers}

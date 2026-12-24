@@ -1,58 +1,79 @@
 (() => {
-  // A successful HEAD can still lead to a stalled body. Test two small ranges
-  // below the download-count threshold, without credentials or a cached reply.
-  const downloadLinks = [...document.querySelectorAll('a[data-auto-download]')];
-  const artifact = downloadLinks[0]?.pathname.split('/').pop();
+  // Test real installer data. For a large download, body throughput matters
+  // much more than which connection finished TLS first.
+  const linksToInstaller = [...document.querySelectorAll('a[data-auto-download]')];
+  const artifact = linksToInstaller[0]?.pathname.split('/').pop();
   if (['suira.me','www.suira.me'].includes(location.hostname) &&
       /^Suira-\d+\.\d+\.\d+-x64\.exe$/.test(artifact) && window.AbortSignal?.timeout) {
-    const base = 'https://download.suira.me/';
-    const edge = base + artifact;
     const origin = '/download/' + artifact;
-    const choose = url => { for (const a of downloadLinks) a.href = url; };
-    // A hostname cannot pin an anycast site. Prefer a verified Hong Kong
-    // connection, then other healthy routes. Only try a third host on LAX.
-    const alternate = 'https://' + (location.hostname === 'suira.me' ? 'www.suira.me' : 'suira.me') + origin;
-    let best, extra;
-    const deadline = AbortSignal.timeout(3500);
-    const hongKongDeadline = AbortSignal.timeout(7000);
-    const probe = async url => {
-      const start = performance.now();
-      if (deadline.aborted) return;
-      const controller = new AbortController();
-      const stop = () => controller.abort();
-      deadline.addEventListener('abort',stop,{once:true});
+    const other = location.hostname === 'suira.me' ? 'www.suira.me' : 'suira.me';
+    const routes = [origin, 'https://download.suira.me/' + artifact, 'https://' + other + origin];
+    const fallback = '/download-fast.html#start';
+    const status = document.getElementById('download-route');
+    const sample = 256 * 1024;
+    let pending, checkedAt, waiting = false;
+
+    async function probe(url, signal) {
       try {
-        const r = await fetch(url, { headers:{Range:'bytes=0-49151'}, credentials:'omit',
-          redirect:'error', cache:'no-store', signal:controller.signal });
-        if (r.status !== 206 || !/^bytes 0-49151\/\d+$/.test(r.headers.get('Content-Range')) ||
-            r.headers.get('Content-Length') !== '49152') {
+        const start = performance.now();
+        const r = await fetch(url+'?probe=1', {
+          headers:{Range:'bytes=0-'+(sample-1)}, credentials:'omit', redirect:'error', cache:'no-store', signal
+        });
+        const headersAt = performance.now();
+        const range = /^bytes 0-(\d+)\/(\d+)$/.exec(r.headers.get('Content-Range'));
+        if (r.status !== 206 || !range || +range[1] !== sample-1 || +range[2] < sample ||
+            Number(r.headers.get('Content-Length')) !== sample) {
           await r.body?.cancel();
           return;
         }
-        const route = r.headers.get('X-Suira-Route');
-        if (route === 'HKG') {
-          deadline.removeEventListener('abort',stop);
-          if (hongKongDeadline.aborted) return stop();
-          hongKongDeadline.addEventListener('abort',stop,{once:true});
-        }
-        if (route === 'LAX' && url !== alternate && best?.tier !== 0) extra ??= probe(alternate);
         const data = new Uint8Array(await r.arrayBuffer());
-        if (data.length !== 49152 || data[0] !== 77 || data[1] !== 90) return;
-        const tier = route === 'HKG' ? 0 : route === 'LAX' ? 2 : 1;
-        const score = performance.now()-start - (url === edge ? 500 : 0);
-        if (!best || tier < best.tier || (tier === best.tier && score < best.score)) {
-          best = { tier, score, url };
-          if (tier !== 2) choose(url);
+        const end = performance.now();
+        if (signal.aborted || data.length !== sample || data[0] !== 77 || data[1] !== 90) return;
+        return {url, rate:sample/Math.max(1,end-headersAt), elapsed:end-start};
+      } catch { /* DNS, TLS, timeout, or interrupted transfer */ }
+    }
+
+    function measure() {
+      if (pending || (checkedAt !== undefined && performance.now()-checkedAt < 120000)) return;
+      if (status) status.textContent = '自动测速中…';
+      const signal = AbortSignal.timeout(6000);
+      pending = Promise.all(routes.map(url => probe(url,signal))).then(results => {
+        const valid = results.filter(Boolean).sort((a,b) => b.rate-a.rate || a.elapsed-b.elapsed);
+        const best = valid[0];
+        const url = best?.url || fallback;
+        for (const a of linksToInstaller) a.href = url;
+        if (status) {
+          status.textContent = !best ? '已切换到分段下载' : valid.length > 1 ? '已选最快线路' : '已选可用线路';
+          status.title = valid.map(r => new URL(r.url,location.href).hostname+' · 采样 '+(r.rate/1000).toFixed(2)+' MB/s').join('\n');
         }
-      } catch { /* DNS, TLS, timeout, or interruption while receiving the body */ }
-      finally {
-        deadline.removeEventListener('abort',stop);
-        hongKongDeadline.removeEventListener('abort',stop);
-      }
-    };
-    Promise.all([probe(origin),probe(edge)]).then(() => extra).then(() => {
-      choose(best?.url || '/download-fast.html#start');
-    });
+        checkedAt = performance.now();
+        pending = null;
+        return url;
+      });
+    }
+
+    for (const link of linksToInstaller) {
+      link.addEventListener('pointerenter',measure);
+      link.addEventListener('focus',measure);
+      link.addEventListener('click',async event => {
+        if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        measure();
+        if (!pending) return;
+        event.preventDefault();
+        if (waiting) return;
+        waiting = true;
+        const label = link.lastChild;
+        const text = label?.nodeType === 3 ? label.nodeValue : null;
+        if (text) label.nodeValue = '测速中…';
+        link.setAttribute('aria-busy','true');
+        const url = await pending;
+        link.removeAttribute('aria-busy');
+        if (text) label.nodeValue = text;
+        waiting = false;
+        location.assign(url);
+      });
+    }
+    measure();
   }
   const toggle = document.getElementById("menu-toggle");
   const nav = document.getElementById("primary-nav");

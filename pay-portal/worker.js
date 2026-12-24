@@ -425,7 +425,10 @@ async function downloadInstaller(request, pathname, env, ctx) {
   const headers = new Headers({'Accept-Encoding':'identity', 'User-Agent':'Suira-download'});
   if (range) headers.set('Range', range);
   try {
-    const dedicated=new URL(request.url).hostname===downloadHost;
+    const url=new URL(request.url);
+    const dedicated=url.hostname===downloadHost;
+    // Keep the old small range readable for pages open during deployment.
+    const probe=range==='bytes=0-49151' || (range==='bytes=0-262143' && url.searchParams.get('probe')==='1');
     const cached=dedicated && await fromEdge(request,env.ASSETS,installer,bytes,range,ctx).catch(()=>null);
     const local=cached || await localInstaller(request,env.ASSETS,installer,bytes,range).catch(()=>null);
     let target = 'https://github.com/huihui200739/suira-updates/releases/download/v' + version + '/' + installer;
@@ -452,18 +455,11 @@ async function downloadInstaller(request, pathname, env, ctx) {
         'Content-Type':'application/octet-stream', 'Content-Disposition':'attachment; filename="' + installer + '"',
         'Cache-Control':dedicated?'public, max-age=31536000, immutable':'public, max-age=86400, immutable', 'X-Content-Type-Options':'nosniff', 'Accept-Ranges':'bytes'
       });
-      const probe = range === 'bytes=0-49151' && src.status === 206;
-      if (probe) {
-        // Apply the hint after cache lookup. It describes this connection only.
-        out.set('Cache-Control','private, no-store');
-        if (request.cf?.country === 'CN' && ['HKG','LAX'].includes(request.cf.colo)) {
-          out.set('X-Suira-Route',request.cf.colo);
-        }
-      }
+      if (probe) out.set('Cache-Control','private, no-store');
       if ((dedicated && range) || probe) {
         // Only public installer ranges are read cross-origin by the website.
         out.set('Access-Control-Allow-Origin','*');
-        out.set('Access-Control-Expose-Headers',probe ? 'Content-Range, X-Suira-Route' : 'Content-Range');
+        out.set('Access-Control-Expose-Headers','Content-Range');
       }
       for (const k of ['Content-Length','Content-Range','ETag','Last-Modified']) {
         if (src.headers.has(k)) out.set(k, src.headers.get(k));
@@ -473,7 +469,7 @@ async function downloadInstaller(request, pathname, env, ctx) {
       const firstRange = /^bytes=0-([0-9]*)$/.exec(range || '');
       const minBytes = 65536;
       const startsFile = !range || (firstRange && (!firstRange[1] || Number(firstRange[1]) + 1 >= minBytes));
-      const shouldCount = request.method === 'GET' && env?.FEEDBACK_DB && !/prefetch/i.test(purpose) &&
+      const shouldCount = !probe && request.method === 'GET' && env?.FEEDBACK_DB && !/prefetch/i.test(purpose) &&
         startsFile && (src.status === 200 || (+part[1] === 0 && length >= minBytes));
       if (shouldCount) {
         const job = recordDownload(request, installer, env, sha256Hex);
