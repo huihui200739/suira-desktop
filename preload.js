@@ -75,7 +75,9 @@ contextBridge.exposeInMainWorld('suira', {
   },
   onboarding: {
     presets: () => ipcRenderer.invoke('onboarding:presets'),
-    apply: (payload) => ipcRenderer.invoke('onboarding:apply', payload)
+    apply: (payload) => ipcRenderer.invoke('onboarding:apply', payload),
+    open: (options) => ipcRenderer.invoke('onboarding:open', options),
+    close: (payload) => ipcRenderer.invoke('onboarding:close', payload)
   },
   lanTransfer: {
     start: () => ipcRenderer.invoke('lan:start'),

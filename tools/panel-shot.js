@@ -106,7 +106,7 @@ function buildPage(tmp) {
   fs.writeFileSync(path.join(tmp, '__mock.js'), MOCK + bindingFixture, 'utf8');
   require('./browser-fixture').writeFixture(path.join(tmp, 'panel.html'), html);
   fs.copyFileSync(path.join(ROOT, 'assets', 'suira-icon-runtime.png'), path.join(tmp, 'suira-icon-runtime.png'));
-  for (const asset of ['vendor/suira-components.js', 'theme.css', 'quickpanel.css', 'launchpad.js', 'quickpanel.js', 'first-run.js','first-run.css','tour-lake.svg', 'ui-motion.css', 'ui-motion.js', 'tool-art.css', 'tool-art.js', 'icons.js','glass-select.js','glass-select.css','liquid-glass.js','liquid-glass.css', 'keycap-material.css', 'keycap-motion.js','action-strip.js','action-strip.css','panel-context.css','panel-context.js','relay-surfaces.js','stage-tools.css']) {
+  for (const asset of ['vendor/suira-components.js', 'theme.css', 'quickpanel.css', 'launchpad.js', 'quickpanel.js', 'first-run.js','first-run.css', 'ui-motion.css', 'ui-motion.js', 'tool-art.css', 'tool-art.js', 'icons.js','glass-select.js','glass-select.css','liquid-glass.js','liquid-glass.css', 'keycap-material.css', 'keycap-motion.js','action-strip.js','action-strip.css','panel-context.css','panel-context.js','relay-surfaces.js','stage-tools.css']) {
     fs.mkdirSync(path.dirname(path.join(tmp, asset)), { recursive: true });
     fs.copyFileSync(path.join(ROOT, 'src', asset), path.join(tmp, asset));
   }

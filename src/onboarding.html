@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>欢迎使用随序</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="first-run.css">
+</head>
+<body class="onboarding-stage">
+  <div class="tour-intro-frame" aria-hidden="true">
+    <b></b><b></b><b></b><b></b>
+    <span class="tour-intro-cross"></span>
+  </div>
+  <dialog id="panel-guide" class="panel-guide is-standalone" aria-labelledby="guide-title" aria-describedby="tour-caption" hidden></dialog>
+  <script src="first-run.js"></script>
+  <script>
+    (() => {
+      const replay = new URLSearchParams(location.search).get('replay') === '1';
+      window.SuiraTour?.open({ standalone: true, replay }).catch(() => {
+        window.suira?.onboarding?.close?.({ skipped: true });
+      });
+    })();
+  </script>
+</body>
+</html>

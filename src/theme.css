@@ -3282,58 +3282,130 @@ html,body {
 /* END GENERATED THEME SCALES */
 }
 
-/* First-run illustration, controls and surfaces. */
-dialog.panel-guide {
-  --tour-paper:#fdfefe;
-  --tour-tone:#142640;
-  --tour-sub:#596d86;
-  --tour-line:#dbe5ef;
-  --tour-soft:#f2f6fb;
-  --tour-blue:#1762ce;
-  --tour-active:#eaf3ff;
-  --tour-rim: #ffffff70;
-  --tour-shadow: #08224c35;
-  --tour-soft-shadow: #09225210;
-  --tour-backdrop: rgba(16,35,66,.28);
-  --tour-focus: #509ffc;
-  --tour-brand: #15395c;
-  --tour-skip-ink: #214264;
-  --tour-skip-fill: #ffffff78;
-  --tour-white: #fff;
-  --tour-sky: #c1defa;
-  --tour-logo-shadow: #10468640;
-  --tour-key-ink: #285c94;
+/* First-run desktop stage, liquid glass card, keycaps, and interactive mockups. */
+dialog.panel-guide,
+.onboarding-stage {
+  --tour-paper: rgba(249, 252, 255, .94);
+  --tour-stage-card: linear-gradient(162deg, rgba(252, 254, 255, .94) 0%, rgba(238, 246, 255, .90) 100%);
+  --tour-tone: #10233d;
+  --tour-sub: #4d6480;
+  --tour-line: rgba(26, 62, 108, .12);
+  --tour-soft: rgba(232, 242, 253, .72);
+  --tour-blue: #1762ce;
+  --tour-active: rgba(23, 98, 206, .12);
+  --tour-rim: rgba(255, 255, 255, .82);
+  --tour-inner-glow: rgba(255, 255, 255, .62);
+  --tour-shadow: rgba(9, 32, 68, .28);
+  --tour-soft-shadow: rgba(12, 39, 82, .11);
+  --tour-backdrop: rgba(12, 29, 56, .34);
+  --tour-focus: #3b92ff;
+  --tour-brand: #edf5ff;
+  --tour-brand-ink: #123156;
+  --tour-skip-ink: rgba(240, 247, 255, .94);
+  --tour-skip-fill: rgba(13, 33, 62, .36);
+  --tour-skip-hover: rgba(13, 33, 62, .56);
+  --tour-skip-light-ink: #24456a;
+  --tour-skip-light-fill: rgba(22, 62, 114, .08);
+  --tour-skip-light-hover: rgba(22, 62, 114, .15);
+  --tour-white: #ffffff;
+  --tour-sky: #0e2444;
+  --tour-hero-bg:
+    radial-gradient(110% 130% at 16% 12%, rgba(62, 148, 255, .36) 0%, transparent 56%),
+    radial-gradient(92% 115% at 86% 18%, rgba(56, 211, 232, .26) 0%, transparent 52%),
+    linear-gradient(155deg, #0b1c36 0%, #112d54 52%, #184274 100%);
+  --tour-hero-grid: rgba(186, 222, 255, .09);
+  --tour-hero-fade: linear-gradient(180deg, rgba(249, 252, 255, 0) 0%, rgba(249, 252, 255, .86) 76%, rgba(249, 252, 255, .98) 100%);
+  --tour-sheen: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, .28) 49%, transparent 76%);
+  --tour-frame-line: rgba(132, 200, 255, .82);
+  --tour-frame-glow: rgba(74, 166, 255, .45);
+  --tour-logo-aura: radial-gradient(circle, rgba(72, 168, 255, .46) 0%, rgba(45, 204, 230, .18) 48%, transparent 72%);
+  --tour-logo-shadow: rgba(5, 19, 44, .54);
+  --tour-key-ink: #143662;
+  --tour-key-sub: #4e6f96;
+  --tour-key-top: #ffffff;
+  --tour-key-bottom: #e3f0fd;
+  --tour-key-side: #a9c6e5;
+  --tour-key-edge: rgba(255, 255, 255, .92);
+  --tour-key-shadow: rgba(7, 25, 56, .34);
+  --tour-key-active-top: #2b7df0;
+  --tour-key-active-bottom: #1456ba;
+  --tour-key-active-side: #0c3b86;
+  --tour-key-active-ink: #ffffff;
   --tour-key-fill: #e6f4ffb8;
   --tour-key-inset: #a9c6e266;
-  --tour-key-edge: #b7d1e8;
-  --tour-key-shadow: #17498233;
-  --tour-scrim: #11294445;
-  --tour-grip-shadow: #09285666;
-  --tour-result: #15304cd9;
-  --tour-picked-shadow: #3279ef12;
-  --tour-switch: #99a7b8;
-  --tour-thumb-shadow: #15284944;
-  --tour-on: #206ddb;
+  --tour-mock-surface: rgba(255, 255, 255, .94);
+  --tour-mock-edge: rgba(255, 255, 255, .74);
+  --tour-mock-shadow: rgba(6, 22, 48, .34);
+  --tour-mock-ink: #132842;
+  --tour-mock-muted: #56708e;
+  --tour-mock-chip: rgba(23, 98, 206, .11);
+  --tour-mock-swatch-a: #1762ce;
+  --tour-mock-swatch-b: #16a3b8;
+  --tour-mock-swatch-c: #f08a24;
+  --tour-scan-beam: linear-gradient(180deg, transparent 0%, rgba(78, 178, 255, .72) 50%, rgba(160, 234, 255, .95) 55%, transparent 100%);
+  --tour-scrim: rgba(7, 20, 40, .44);
+  --tour-grip-shadow: rgba(6, 22, 48, .55);
+  --tour-result: rgba(11, 28, 52, .88);
+  --tour-result-edge: rgba(132, 200, 255, .36);
+  --tour-result-chip: rgba(255, 255, 255, .12);
+  --tour-picked-shadow: rgba(23, 98, 206, .16);
+  --tour-switch: #9cb0c7;
+  --tour-thumb-shadow: rgba(15, 36, 68, .32);
+  --tour-on: #1b6ce0;
+  --tour-ok: #189e64;
+  --tour-ok-soft: rgba(24, 158, 100, .13);
+  --tour-warn: #c77710;
+  --tour-warn-soft: rgba(199, 119, 16, .13);
   --tour-error: #d24944;
-  --tour-button: #1764d9;
-  --tour-highlight: #ffffff29;
-  --tour-button-shadow: #1764d92b;
-  --tour-pressed: #0e54c4;
-  --tour-dim-rim: #ffffff22;
-  --tour-shade-start: #21376f66;
-  --tour-shade-end: #152f5e33;
-  --tour-brand-shadow: #0b315399;
-  --tour-skip-dark: #132a4ba6;
-  --tour-skip-hover: #183d68;
+  --tour-button: linear-gradient(180deg, #2579ef 0%, #155fd2 100%);
+  --tour-highlight: rgba(255, 255, 255, .28);
+  --tour-button-shadow: rgba(21, 95, 210, .32);
+  --tour-pressed: linear-gradient(180deg, #1b6de2 0%, #0e50b8 100%);
+  --tour-dim-rim: rgba(255, 255, 255, .18);
+  --tour-shade-start: rgba(14, 34, 68, .28);
+  --tour-shade-end: rgba(10, 25, 50, .12);
+  --tour-brand-shadow: rgba(6, 18, 40, .55);
+  --tour-skip-dark: rgba(14, 34, 64, .56);
+  --tour-progress-track: rgba(23, 98, 206, .14);
 }
 @media (prefers-color-scheme: dark) {
-  dialog.panel-guide {
-    --tour-paper:#142133;
-    --tour-tone:#f5f9ff;
-    --tour-sub:#b8cae1;
-    --tour-line:#37485c;
-    --tour-blue:#87bcff;
-    --tour-soft:#1d3049;
-    --tour-active:#234572;
+  dialog.panel-guide,
+  .onboarding-stage {
+    --tour-paper: rgba(16, 28, 46, .95);
+    --tour-stage-card: linear-gradient(162deg, rgba(18, 31, 52, .94) 0%, rgba(12, 22, 38, .92) 100%);
+    --tour-tone: #f2f7ff;
+    --tour-sub: #a9c0dc;
+    --tour-line: rgba(165, 204, 255, .14);
+    --tour-soft: rgba(31, 52, 82, .72);
+    --tour-blue: #6db3ff;
+    --tour-active: rgba(94, 169, 255, .18);
+    --tour-rim: rgba(168, 210, 255, .24);
+    --tour-inner-glow: rgba(196, 226, 255, .14);
+    --tour-shadow: rgba(2, 8, 20, .62);
+    --tour-soft-shadow: rgba(2, 10, 24, .34);
+    --tour-backdrop: rgba(4, 10, 22, .52);
+    --tour-brand-ink: #eaf3ff;
+    --tour-skip-light-ink: #d2e4fa;
+    --tour-skip-light-fill: rgba(173, 212, 255, .12);
+    --tour-skip-light-hover: rgba(173, 212, 255, .22);
+    --tour-hero-fade: linear-gradient(180deg, rgba(16, 28, 46, 0) 0%, rgba(16, 28, 46, .84) 76%, rgba(16, 28, 46, .98) 100%);
+    --tour-key-ink: #eaf4ff;
+    --tour-key-sub: #9eb9d9;
+    --tour-key-top: #253d60;
+    --tour-key-bottom: #192b46;
+    --tour-key-side: #0e1a2d;
+    --tour-key-edge: rgba(176, 214, 255, .26);
+    --tour-key-shadow: rgba(2, 8, 20, .58);
+    --tour-mock-surface: rgba(24, 41, 66, .92);
+    --tour-mock-edge: rgba(168, 208, 255, .22);
+    --tour-mock-ink: #eef6ff;
+    --tour-mock-muted: #9eb9d8;
+    --tour-mock-chip: rgba(109, 179, 255, .18);
+    --tour-ok: #46d191;
+    --tour-ok-soft: rgba(70, 209, 145, .16);
+    --tour-warn: #f4b350;
+    --tour-warn-soft: rgba(244, 179, 80, .16);
+    --tour-switch: #465d79;
+    --tour-progress-track: rgba(109, 179, 255, .18);
   }
 }

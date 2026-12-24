@@ -29,6 +29,7 @@ const CHROME_TESTS = new Set([
   'tests/test-agent-radar-ui.js',
   'tests/test-design-spec-rules.js',
   'tests/test-eight-ui-fixes.js',
+  'tests/test-onboarding-stage.js',
   'tests/test-perf-hygiene.js',
   'tests/test-render.js',
   'tests/test-shelf-view.js',

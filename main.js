@@ -99,6 +99,7 @@ function updates(){
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const { createPinWindows } = require('./lib/pin-windows');
 const { createToastWindowController } = require('./lib/toast-window');
+const { createOnboardingWindowController } = require('./lib/onboarding-window');
 const { makeId } = require('./lib/store');
 const { createAgentRadarService } = require('./lib/agent-radar');
 const { registerAgentRadarIpc } = require('./lib/agent-radar-ipc');
@@ -4458,6 +4459,11 @@ const desktopToast = createToastWindowController({
     }
   },
   onAction: async (actionId, ctx) => {
+    if (ctx?.kind === 'onboarding-ready') {
+      if (actionId === 'try-capture') return beginScreenCapture('shortcut');
+      if (actionId === 'open-main') { showMain('shelf'); return { ok: true }; }
+      return { ok: false, error: '不支持的快捷动作' };
+    }
     const itemId = String(ctx?.itemId || '');
     if (!itemId) return { ok: false, error: '内容已不存在' };
     if (actionId === 'pin') return actions.execute(itemId, 'image.pin');
@@ -4470,6 +4476,43 @@ const desktopToast = createToastWindowController({
     return { ok: false, error: '不支持的快捷动作' };
   }
 });
+
+const onboardingWindow = createOnboardingWindowController({
+  windowIpc,
+  screen,
+  report: reportDiagnostic
+});
+
+function showOnboardingReadyToast() {
+  const captureEntry = currentShortcutReport().find(item => item.name === 'capture');
+  const captureChord = captureEntry && !['conflict', 'protected', 'duplicate'].includes(captureEntry.state) && captureEntry.accelerator
+    ? captureEntry.accelerator.replaceAll('+', ' + ')
+    : 'Alt + C';
+  const subtitle = globalShortcutsEnabled()
+    ? `现在按 ${captureChord} 试截第一张图，或轻点 Alt 唤起面板`
+    : '双击右下角托盘图标，即可随时打开随序';
+  desktopToast.show({
+    title: '随序已准备就绪',
+    subtitle,
+    type: 'info',
+    durationMs: 6500,
+    actions: [
+      { id: 'try-capture', label: '立即试截', primary: true },
+      { id: 'open-main', label: '打开工作台' }
+    ],
+    context: { kind: 'onboarding-ready' }
+  }).catch(() => {});
+}
+
+async function handleOnboardingClosed({ completed = false, skipped = false, openMain = false } = {}) {
+  const hasMain = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible());
+  if (openMain || (skipped && !hasMain)) {
+    showMain('shelf');
+  }
+  if (completed) {
+    showOnboardingReadyToast();
+  }
+}
 
 function registerIpc() {
   registerAgentRadarIpc({
@@ -5121,7 +5164,7 @@ function registerIpc() {
     version: app.getVersion(),
     userData: userRoot(),
     dataPath: store.dbPath,
-    showFirstRun: store.newLibrary === true && !store.getSettings().panelGuideSeen && !pendingLicenseKey,
+    showFirstRun: store.newLibrary === true && !store.getSettings().panelGuideSeen && !pendingLicenseKey && !onboardingWindow.isOpen(),
     dataRootNotice,
     shortcuts: shortcutBindings(),
     nativeBlur: Boolean(senderWindow(event)?.__nativeBlur),
@@ -5776,7 +5819,10 @@ function registerIpc() {
   });
   require('./lib/onboarding-ipc').registerOnboardingIpc({
     windowIpc,store,queuePanelConfiguration,globalShortcutsEnabled,currentShortcutReport,
-    commitPanelConfiguration,registerShortcuts,setupMomentaryProbe,broadcast,publicSettings,panelState
+    commitPanelConfiguration,registerShortcuts,setupMomentaryProbe,broadcast,publicSettings,panelState,
+    openOnboardingWindow: options => onboardingWindow.open(options),
+    closeOnboardingWindow: () => onboardingWindow.close(),
+    onOnboardingClosed: handleOnboardingClosed
   });
   windowIpc.handle('panel:run', async (_event, actionId, options) => {
     const id = String(actionId || '');
@@ -6746,6 +6792,7 @@ function buildTrayMenu() {
       const result=await undoLastDeletion();
       toastToUser(result.ok?'已恢复最近删除的记录':result.error,result.ok?'success':'warn');
     } },
+    { label: '重新体验新手引导', click: () => onboardingWindow.open({ replay: true }) },
     { type: 'separator' },
     { label: '重启随序', click: () => restartApplication() },
     {
@@ -7049,6 +7096,9 @@ async function initialize() {
   if (pendingLicenseKey) revealPendingLicense();
   else if (!startHidden) {
     if (IS_PREVIEW_MODE && process.argv.includes('--panel')) void showQuickPanel();
+    else if (store.newLibrary === true && !store.getSettings().panelGuideSeen && !process.argv.includes('--diag')) {
+      onboardingWindow.open({ replay: false });
+    }
     else createMainWindow();
   }
   createTray();
@@ -7404,6 +7454,7 @@ app.on('will-quit', event => {
   try { stopLanTransfer?.(); } catch {}
   try { stopCalendarReminderTimer?.(); } catch {}
   try { desktopToast?.dispose(); } catch {}
+  try { onboardingWindow?.dispose(); } catch {}
   try { devHotReloader?.close(); devHotReloader = null; } catch {}
   themeController?.dispose();
   clearIslandRest();

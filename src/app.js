@@ -3421,8 +3421,15 @@ async function init() {
   }) || null;
   installEvents();
   $('#tour-replay')?.addEventListener('click', event => {
-    window.SuiraTour.open({trigger:event.currentTarget,finish:refreshShortcuts})
-      .catch(error=>showGlobalToast(error.message,'error'));
+    const trigger = event.currentTarget;
+    if (window.suira?.onboarding?.open) {
+      window.suira.onboarding.open({ replay: true })
+        .catch(() => window.SuiraTour.open({ trigger, finish: refreshShortcuts }))
+        .catch(error => showGlobalToast(error.message, 'error'));
+      return;
+    }
+    window.SuiraTour.open({ trigger, finish: refreshShortcuts })
+      .catch(error => showGlobalToast(error.message, 'error'));
   });
   if (standaloneTool === 'settings') {
     const initialTab = new URLSearchParams(location.search).get('tab') || 'general';
