@@ -727,12 +727,6 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
    light-theme button color over the immersive dark surface. */
 .panel[data-presentation="fullscreen"]{color:var(--panel-panel-fullscreen-ink)}
 .panel[data-presentation="fullscreen"] input,.panel[data-presentation="fullscreen"] button{color:inherit}
-.panel[data-presentation="fullscreen"] .command-section{background:var(--panel-panel-fullscreen-command-section-surface);border-color:var(--panel-panel-fullscreen-command-section-edge);backdrop-filter:blur(20px);box-shadow:var(--panel-panel-fullscreen-command-section-shadow);width:min(700px,100%);max-height:min(680px,100%)}
-.panel[data-presentation="fullscreen"] .command-copy b{color:var(--panel-panel-fullscreen-command-copy-ink);font-weight:600}
-.panel[data-presentation="fullscreen"] .command-copy small,.panel[data-presentation="fullscreen"] .command-type{color:var(--panel-panel-fullscreen-command-type-ink)}
-.panel[data-presentation="fullscreen"] .command-item{min-height:52px;color:var(--panel-panel-fullscreen-command-item-ink)}
-.panel[data-presentation="fullscreen"] .command-item.is-selected{background:var(--panel-fullscreen-command-item-is-selected-surface);border-color:var(--panel-fullscreen-command-item-is-selected-edge)}
-.panel[data-presentation="fullscreen"] .command-item:hover{background:var(--panel-fullscreen-command-item-hover-surface)}
 .panel[data-presentation="fullscreen"] .search-field,.panel[data-presentation="fullscreen"] .search-field.is-expanded{background:var(--panel-fullscreen-search-field-is-expanded-surface);border-color:var(--panel-fullscreen-search-field-is-expanded-edge)}
 .panel[data-presentation="fullscreen"] .search-field input{color:var(--panel-panel-fullscreen-search-field-ink-alt);caret-color:var(--panel-panel-fullscreen-search-field-caret-color);font-size:13px}
 .panel[data-presentation="fullscreen"] .search-field input::placeholder{color:var(--panel-panel-fullscreen-search-field-ink)}
@@ -1507,7 +1501,109 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 #panel[data-mode="apps"] .panel-body {
   position:absolute; inset:var(--pad-top) 4% 0; padding:0; overflow:hidden;
 }
-#panel[data-mode="apps"] .command-section {width:min(720px,100%);margin:0 auto 18px;background:var(--tool-surface);border-radius:18px}
+#search-clear {
+  flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:50%;
+  background:var(--control-selected); color:var(--ink-muted);
+}
+#search-clear:hover { color:var(--ink); background:var(--surface-hover) }
+#search-clear svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+
+/* Filter the launchpad in place, keeping large icons on the same backdrop. */
+#panel[data-mode="apps"] #command-section {
+  width:min(1280px,100%); flex:1; margin:0 auto; padding:0 0 16px; border:0;
+  color:var(--pad-ink); background:transparent; box-shadow:none;
+}
+#panel[data-mode="apps"] .command-heading {display:none}
+#panel[data-mode="apps"] #command-list {
+  --match-icon:clamp(52px,min(7.2vw,13vh),96px);
+  display:flex; flex-flow:row wrap; justify-content:center; align-content:flex-start; gap:8px;
+  padding:clamp(14px,4vh,50px) 6px; scrollbar-width:thin;
+}
+#panel[data-mode="apps"] .command-item {
+  position:relative; width:clamp(106px,12vw,158px); flex:none; flex-direction:column;
+  gap:10px; padding:12px 5px; border:0; border-radius:18px; color:var(--pad-ink);
+  background:none; box-shadow:none; transition:background-color .14s ease;
+}
+#panel[data-mode="apps"] .command-item:hover {background:var(--pad-faint)}
+#panel[data-mode="apps"] .command-item.is-selected {
+  background:color-mix(in srgb,var(--pad-ink) 19%,transparent);
+  box-shadow:inset 0 0 0 1px var(--pad-edge);
+}
+#panel[data-mode="apps"] .command-icon {
+  width:var(--match-icon);height:var(--match-icon);overflow:visible;background:none;
+  filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--drawing-black) 30%,transparent));
+}
+#panel[data-mode="apps"] .command-icon img {min-width:0;min-height:0}
+#panel[data-mode="apps"] .command-icon .app-monogram {font-size:calc(var(--match-icon) * .38);border-radius:23%}
+#panel[data-mode="apps"] .command-copy {width:100%;text-align:center}
+#panel[data-mode="apps"] .command-copy b, #panel[data-mode="apps"] .command-empty {
+  color:var(--pad-ink);font-size:clamp(13px,1.18vw,15px);font-weight:500;
+  text-shadow:0 1px 3px color-mix(in srgb,var(--drawing-black) 76%,transparent);
+}
+#panel[data-mode="apps"] .command-copy mark {background:none;color:inherit}
+#panel[data-mode="apps"] :is(.command-type,.command-copy small,.command-enter,.command-hotkey) {display:none}
+#panel[data-mode="apps"].is-alt-reveal .command-hotkey {
+  position:absolute;display:block;top:5px;right:5px;color:var(--ink);background:var(--tool-surface);
+}
+
+/* One continuous search surface for actions, apps and local content. */
+#panel.is-searching:not([data-mode="apps"]) {
+  --finder-width:min(660px,92vw);
+  --finder-top:clamp(12px,6vh,90px);
+  --finder-bar:56px;
+}
+#panel.is-searching:not([data-mode="apps"]) :is(.panel-brand,.panel-head-actions,.panel-foot,.context-scene-row,.immersive-back,#panel-more) {display:none}
+#panel.is-searching:not([data-mode="apps"]) .panel-head {
+  position:absolute;inset:var(--finder-top) 0 auto;display:flex;justify-content:center;
+  padding:0;height:var(--finder-bar);z-index:3;
+}
+#panel.is-searching:not([data-mode="apps"]) .search-slot {
+  position:static;transform:none;width:var(--finder-width);height:100%;flex:none;
+}
+#panel.is-searching:not([data-mode="apps"]) .search-field {
+  display:flex;align-items:center;padding:0 17px 0 12px;height:100%;gap:10px;
+  background:var(--tool-surface);border:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:none;
+}
+#panel.is-searching:not([data-mode="apps"]) .search-toggle {
+  display:grid;place-items:center;color:var(--ink-muted);background:none;
+}
+#panel.is-searching:not([data-mode="apps"]) .search-toggle svg {width:21px;height:21px;stroke:currentColor}
+#panel.is-searching:not([data-mode="apps"]) #search {font-size:20px;font-weight:500;color:var(--ink);height:100%;padding:0}
+#panel.is-searching:not([data-mode="apps"]) .panel-body {
+  position:absolute;inset:calc(var(--finder-top) + var(--finder-bar)) 0 18px;
+  overflow:hidden;align-items:center;padding:0;
+}
+#panel.is-searching:not([data-mode="apps"]) #command-section {
+  width:var(--finder-width);margin:0;padding:0;max-height:min(100%,580px);border-radius:0 0 20px 20px;
+  border:1px solid var(--line);border-top:none;background:var(--tool-surface);box-shadow:var(--shadow-card);
+  overflow:hidden;
+}
+#panel.is-searching:not([data-mode="apps"]) .command-heading {
+  order:1;align-items:center;background:var(--tool-surface);color:var(--ink-muted);
+  font-size:12px;padding:10px 18px;border-top:1px solid var(--line);
+}
+#panel.is-searching:not([data-mode="apps"]) #command-list {padding:8px;gap:2px;scrollbar-width:thin}
+#panel.is-searching:not([data-mode="apps"]) .command-item {
+  flex:none;min-height:46px;padding:6px 12px;gap:12px;border:0;box-shadow:none;color:var(--ink);
+}
+#panel.is-searching:not([data-mode="apps"]) .command-item:hover {background:var(--surface-hover)}
+#panel.is-searching:not([data-mode="apps"]) .command-item.is-selected {
+  background:color-mix(in srgb,var(--blue-9) 17%,var(--tool-surface));
+}
+#panel.is-searching:not([data-mode="apps"]) .command-icon {width:30px;height:30px;color:var(--blue-11)}
+#panel.is-searching:not([data-mode="apps"]) .command-copy b {color:var(--ink);font-size:15px;font-weight:550}
+#panel.is-searching:not([data-mode="apps"]) .command-copy small {color:var(--ink-muted);font-size:12px}
+#panel.is-searching:not([data-mode="apps"]) .command-type {color:var(--ink-muted)}
+#panel.is-searching:not([data-mode="apps"]) .command-hotkey {min-width:42px;text-align:center;font-size:12px}
+#panel.is-searching:not([data-mode="apps"]) .command-enter {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  html::view-transition-old(root) {animation:panel-out 175ms ease-in both}
+  html::view-transition-new(root) {animation:panel-in 255ms cubic-bezier(.2,.75,.25,1) both}
+  @keyframes panel-out {to {opacity:0;transform:scale(1.035) translateY(-5px)}}
+  @keyframes panel-in {from {opacity:0;transform:scale(.965) translateY(8px)}}
+  #panel.is-searching #command-section {animation:results-in .16s ease-out both}
+  @keyframes results-in {from {opacity:0;translate:0 -4px}}
+}
 #apps-panel {gap:0; padding-bottom:clamp(32px,6vh,64px); color:var(--pad-ink)}
 #apps-viewport {position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;container-type:size}
 #apps-viewport .apps-grid {

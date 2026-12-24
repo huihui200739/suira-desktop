@@ -28,7 +28,8 @@
       <div class="panel-brand" aria-label="随序 随手工作台"><span class="brand-symbol" aria-hidden="true"><img src="../assets/suira-icon-runtime.png" alt="" width="44" height="44"></span><span><b>随序</b><small>随手工作台</small></span></div>
       <div class="search-slot"><div class="search-field" data-glass><button class="immersive-back" id="immersive-back" type="button" aria-label="切换到键位面板" title="切换应用与键位面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button class="search-toggle" id="search-toggle" type="button" aria-label="搜索" aria-expanded="false" aria-controls="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg>
-        </button><input id="search" type="text" autocomplete="off" spellcheck="false" placeholder="搜索工具、应用、内容" aria-label="搜索工具、应用、内容、任务、速记、文档和日程">
+        </button><input id="search" type="text" autocomplete="off" spellcheck="false" placeholder="搜索工具、应用、内容" aria-label="搜索工具、应用、内容、任务、速记、文档和日程" role="combobox" aria-controls="command-list" aria-autocomplete="list" aria-expanded="false">
+        <button type="button" id="search-clear" hidden aria-label="清空搜索" title="清空搜索 (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg></button>
         <kbd class="search-mode" id="mode-chip">动作</kbd>
         <button id="panel-more" class="panel-more" type="button" aria-label="更多选项" aria-haspopup="menu" aria-expanded="false" aria-controls="panel-more-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
       </div></div>
@@ -98,7 +99,7 @@
 
       <!-- 搜索结果 -->
       <section class="command-section" id="command-section" hidden>
-        <div class="command-heading"><b id="command-heading">搜索结果</b><span>↑ ↓ 选择　Enter 打开　Alt+1~9 直达</span></div>
+        <div class="command-heading"><b id="command-heading" aria-live="polite">搜索结果</b><span>↑ ↓ 选择　Enter 打开　Alt+1~9 直达</span></div>
         <div class="command-list" id="command-list" role="listbox" aria-label="搜索结果"></div>
       </section>
     </section>

@@ -2409,8 +2409,8 @@ function bindShortcutEditors() {
           editor.status.className = 'shortcut-status is-error';
         }
         return result;
-      }).catch(error => {
-        editor.status.textContent = error?.message || '无法暂停其他快捷键';
+      }).catch(() => {
+        editor.status.textContent = '无法开始录入，请重新打开快捷键设置后再试';
         editor.status.className = 'shortcut-status is-error';
         return { ok: false };
       }).finally(() => { captureStarting = false; });
@@ -2880,6 +2880,28 @@ function closeModal() {
 
 /* ---------- events ---------- */
 
+function cycleWorkbenchPage(event) {
+  if (standaloneTool || event.defaultPrevented || event.key !== ' ' || event.isComposing || event.keyCode === 229 ||
+      event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
+  // Only the page background and the navigation itself own this shortcut.
+  // Inputs, task cards, buttons and custom controls retain their native Space.
+  const target = event.target;
+  const tab = target.closest?.('.win-tabs .nav-item');
+  if (!tab && target !== document.body && target !== document.documentElement && target !== $('#main-scroll')) return false;
+  if (target.isContentEditable || $('dialog[open], :popover-open, .cmd-overlay-backdrop') ||
+      !$('#modal').hidden || !$('#preview').hidden || !$('#ar-detail-backdrop').hidden || !$('#license-backdrop').hidden) return false;
+  const tabs = $$('.win-tabs .nav-item[data-page]').filter(item => !item.hidden && !item.disabled);
+  const index = tabs.findIndex(item => item.dataset.page === state.page);
+  if (index < 0 || tabs.length < 2) return false;
+  event.preventDefault();
+  if (!event.repeat) {
+    const next = tabs[(index + 1) % tabs.length];
+    navigate(next.dataset.page);
+    if (tab) next.focus({ preventScroll: true });
+  }
+  return true;
+}
+
 function installEvents() {
   $$('.nav-item').forEach((item) => item.addEventListener('click', (event) => {
     const page = item.dataset.page;
@@ -3283,6 +3305,7 @@ function installEvents() {
 
   document.addEventListener('keydown', (event) => {
     if ($('#license-backdrop')?.hidden === false) return;
+    if (cycleWorkbenchPage(event)) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
         && $('#modal').hidden && $('#preview').hidden && !document.querySelector('.cmd-overlay-backdrop')) {
       const field = state.page === 'agents' && $('#ar-detail-backdrop').hidden ? $('#ar-search-input') : state.page === 'library' ? $('#library-search') : state.page === 'shelf' && state.shelfViewMode === 'overview' ? $('#task-search') : null;

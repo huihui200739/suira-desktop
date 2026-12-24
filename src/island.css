@@ -11,6 +11,7 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
   --ink-faint:var(--edge-faint);
   position:relative; width:100%; height:100%; overflow:hidden; color:var(--edge-ink); background:transparent;
 }
+.island:not([data-mode="sleep"]) { border-radius:0 0 var(--radius-island) var(--radius-island); }
 .island[data-mode="sleep"] { background:var(--island-island-sleep-surface); }
 .island[data-mode="sleep"] .sheet, .island[data-mode="sleep"] .toast { display:none !important; }
 .island-beacon {

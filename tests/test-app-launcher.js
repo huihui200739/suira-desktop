@@ -43,6 +43,12 @@ async function test(name, fn) {
   });
   await test('launchpad fuzzy search complements Chinese, pinyin and initials without widening the binding picker', () => {
     const { searchAppCandidates } = require('../lib/search');
+    const crowded = [...Array.from({length:45}, (_,i)=>'Windows Tool '+i),'Wallpaper Engine','微信开发者工具','微信']
+      .map(title=>({id:title,title,kind:'app',keywords:title,subtitle:'应用'}));
+    for (const q of ['w','W','wx','wei','weixin','微信']) {
+      assert.equal(searchAppCandidates(q,crowded,{limit:12,fuzzy:true})[0].title,'微信',q);
+      assert.equal(require('../lib/search').searchCandidates(q,crowded,{limit:12})[0].title,'微信',q);
+    }
     const items = ['微信开发者工具','Visual Studio Code','Terminal'].map(title=>({title, id:title, kind:'app'}));
     for (const q of ['微信','weixin','wx','wxf','vsc','trmnl']) {
       assert.equal(searchAppCandidates(q, items, {fuzzy:true}).length, 1, q);

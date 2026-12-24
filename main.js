@@ -1754,7 +1754,7 @@ function syncIslandFrame() {
   win.setBounds(bounds);
   if (process.platform === 'win32') {
     try {
-      win.setBackgroundMaterial(islandMode === 'sleep' ? 'none' : 'acrylic');
+      // The native material stays off. The sheet paints the rounded surface.
       win.setShape(islandMode === 'sleep' ? [] : edgeWindowShape(bounds.width, bounds.height));
       panelNative.disableWindowBorder(win);
     } catch (error) { console.warn('[文件暂存] 使用半透明贴边外观:', error.message); }
@@ -2940,7 +2940,15 @@ function createMainWindow() {
   }, 2500);
   if (revealTimer.unref) revealTimer.unref();
   mainWindow.on('hide', () => agentRadarService?.setWatching(false));
-  mainWindow.on('closed', () => agentRadarService?.setWatching(false));
+  let saveTimer = null;
+  const workbench = mainWindow;
+  workbench.once('closed', () => {
+    clearTimeout(revealTimer);
+    clearTimeout(saveTimer);
+    if (mainWindow !== workbench) return;
+    mainWindow = null;
+    agentRadarService?.setWatching(false);
+  });
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
       mainWindow.__wasMaximized = mainWindow.isMaximized();
@@ -2960,7 +2968,6 @@ function createMainWindow() {
   });
 
   // 移动/缩放结束后记忆窗口状态（500ms 防抖，避免拖动过程中频繁写盘）
-  let saveTimer = null;
   const flushWindowState = mainWindow.__flushWindowState = () => {
     clearTimeout(saveTimer);
     saveTimer = null;
@@ -6098,8 +6105,14 @@ function registerIpc() {
   });
 
   windowIpc.handle('shortcuts:capture', (event, active) => {
-    if (event.sender !== mainWindow?.webContents && event.sender !== settingsWindow?.webContents) return { ok: false, error: '无权录入快捷键' };
-    return queuePanelConfiguration(() => active ? beginShortcutCapture() : endShortcutCapture());
+    // Standalone settings can stay open after the hidden workbench is destroyed.
+    const owner = senderWindow(event);
+    return queuePanelConfiguration(() => {
+      if (!owner || owner.isDestroyed() || (owner !== mainWindow && owner !== settingsWindow)) {
+        return { ok: false, error: '请重新打开快捷键设置后再录入' };
+      }
+      return active ? beginShortcutCapture() : endShortcutCapture();
+    });
   });
 
   windowIpc.handle('shortcuts:check', () => ({ok:true,entries:currentShortcutReport(),note:'全局快捷键只在系统允许注册时生效；按住型使用后台侦测，不会抢占其他程序或系统快捷键。'}));

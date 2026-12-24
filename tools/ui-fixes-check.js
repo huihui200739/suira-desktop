@@ -19,6 +19,41 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
  const main=await page('/index.html');
  // Preload exposes suira before document parsing and navigation have finished.
  await until(()=>main.evaluate('document.readyState==="complete" && Boolean(document.querySelector("[data-page=shelf]"))'));
+ const activePage=()=>main.evaluate('document.querySelector(".win-tabs [aria-current=page]").dataset.page');
+ const space=async()=>{
+   for(const type of ['keyDown','keyUp']) await main.send('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+ };
+ await main.evaluate('document.activeElement.blur()');
+ await space();
+ assert.equal(await activePage(),'library');
+ await main.evaluate('document.querySelector(".win-tabs [aria-current=page]").focus()');
+ await space();
+ assert.equal(await activePage(),'agents');
+ assert.equal(await main.evaluate('document.activeElement.dataset.page'),'agents');
+ await space();
+ assert.equal(await activePage(),'shelf');
+ const ignored=await main.evaluate(`(()=>{
+   const dispatch=opts=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',
+     {key:' ',code:'Space',cancelable:true,bubbles:true,...opts}));
+   document.activeElement.blur();
+   const results=[{isComposing:true},{ctrlKey:true},{shiftKey:true},{altKey:true},{metaKey:true}].map(dispatch);
+   dispatch({repeat:true});
+   for(const selector of ['#task-search','#open-settings-btn']) {
+     document.querySelector(selector).focus();
+     results.push(dispatch({}));
+   }
+   document.activeElement.blur();
+   for(const selector of ['#modal','#preview','#ar-detail-backdrop','#license-backdrop']) {
+     const overlay=document.querySelector(selector);
+     overlay.hidden=false;
+     results.push(dispatch({}));
+     overlay.hidden=true;
+   }
+   return results;
+ })()`);
+ assert.ok(ignored.every(Boolean),'Space is not intercepted during input, composition or modal interaction');
+ assert.equal(await activePage(),'shelf');
+ console.log('PASS Space cycles workbench pages once per press and preserves controls and dialogs');
  const move=async(client,x,y)=>client.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
  // CDP 合成的 mouseMoved 偶尔会被合并/丢失；重新派发到状态生效，别误判成功能回归。
  const moveAndWait=async(client,x,y,expr,label)=>{

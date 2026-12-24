@@ -38,6 +38,12 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   const main=await until(()=>connect(port,t=>t.url.endsWith('/index.html')));sockets.push(main.ws);await until(()=>main.evaluate('Boolean(window.suira?.apps)'));
   await main.evaluate('window.suira.quick.show()');
   const panel=await until(()=>connect(port,t=>t.url.endsWith('/quickpanel.html')));sockets.push(panel.ws);
+  async function searchShot(name) {
+    if (!process.env.SUIRA_REVIEW_SHOTS) return;
+    await wait(330);
+    const shot=await panel.send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(path.join(process.env.SUIRA_REVIEW_SHOTS,name+'.png'),Buffer.from(shot.data,'base64'));
+  }
   await until(()=>panel.evaluate('document.querySelectorAll(".key").length===38'));
   const info=async()=> (await main.evaluate('window.suira.app.info()')).windows.find(w=>w.url.endsWith('/quickpanel.html'));
   await until(async()=>(await info()).visible);await wait(200);assert.equal((await info()).nativeBlur,nativeBackdropExpected,'Rounded panel follows native backdrop support');
@@ -171,10 +177,34 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   await until(()=>panel.evaluate('document.querySelectorAll(".app-item").length===4'));
   await until(()=>panel.evaluate('[...document.querySelectorAll(".app-icon img")].length===4&&[...document.querySelectorAll(".app-icon img")].every(i=>i.naturalWidth>0)'));
   assert.equal(await panel.evaluate(`getComputedStyle(document.querySelector('.app-item')).backgroundColor`),'rgba(0, 0, 0, 0)');
-  await panel.evaluate(`(()=>{const input=document.getElementById('search');input.value='wx';input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
+  await panel.evaluate(`(()=>{const input=document.getElementById('search');input.value='w';input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
   await until(()=>panel.evaluate('document.querySelectorAll(".command-item").length===2')).catch(async error=>{console.error('Search state:',await panel.evaluate(`({query:document.getElementById('search').value,mode:document.getElementById('panel').dataset.mode,body:document.getElementById('command-list').textContent})`));throw error;});
   assert.equal(await panel.evaluate('[...document.querySelectorAll(".command-item")].every(b=>b.dataset.kind==="app")'),true);
   await until(()=>panel.evaluate('[...document.querySelectorAll(".command-icon img")].length===2&&[...document.querySelectorAll(".command-icon img")].every(i=>i.naturalWidth>0)'));
+  assert.equal(await panel.evaluate("document.querySelector('.command-copy b').textContent"),'微信');
+  assert.ok(await panel.evaluate("document.getElementById('result-0').offsetLeft < document.getElementById('result-1').offsetLeft"));
+  await searchShot('launchpad-search');
+  await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+  assert.equal(await panel.evaluate("document.querySelector('.command-item.is-selected').id"),'result-1');
+  await panel.evaluate("document.getElementById('search-clear').click();true");
+  await panel.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await panel.evaluate(`window.__switchMotion=[];document.addEventListener('animationstart',e=>{
+    if (e.animationName==='panel-in'||e.animationName==='panel-out') window.__switchMotion.push(e.animationName);
+  },true);true`);
+  await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});
+  await panel.send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+  await until(()=>panel.evaluate("state.mode==='actions'"));
+  await until(()=>panel.evaluate("window.__switchMotion.includes('panel-in') && window.__switchMotion.includes('panel-out')"));
+  console.log('PASS Space starts both outgoing and incoming panel animations');
+  await panel.evaluate("focusSearch();document.getElementById('search').value='w';updateSearch('w');true");
+  await until(()=>panel.evaluate("state.commandResults.some(item=>item.title==='微信')"));
+  await searchShot('actions-search');
+  assert.ok(await panel.evaluate(`(()=>{
+    const input=document.querySelector('.search-field').getBoundingClientRect();
+    const list=document.getElementById('command-section').getBoundingClientRect();
+    return Math.abs(input.width-list.width)<2 && Math.abs(input.bottom-list.top)<2;
+  })()`));
+  await panel.evaluate("clearSearch();true");
   console.log('PASS app grid has no glass cards; application search excludes content and renders real native icons');
   const sourceNames = '["notepad.exe","记事本"]';
   assert.equal((await panel.evaluate(`window.suira.clipboardBar.sourceIcons(${sourceNames})`)).code, 'IPC_FORBIDDEN');
@@ -245,14 +275,16 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
     await panel.evaluate(`(()=>{const input=document.getElementById('search');input.value='wx';input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
     await until(()=>panel.evaluate('document.querySelectorAll(".command-item").length===2'));
     const colors=await panel.evaluate(`(()=>{const p=document.createElement('span');p.style.color='var(--ink)';p.style.background='var(--tool-surface)';document.body.append(p);const expected={ink:getComputedStyle(p).color,surface:getComputedStyle(p).backgroundColor};p.remove();return {...expected,title:getComputedStyle(document.querySelector('.command-copy b')).color,input:getComputedStyle(document.getElementById('search')).color,background:getComputedStyle(document.querySelector('.command-section')).backgroundColor};})()`);
-    assert.equal(colors.title,colors.ink);assert.equal(colors.input,colors.ink);assert.equal(colors.background,colors.surface);
+    assert.equal(colors.input,colors.ink);
+    assert.equal(colors.title,await panel.evaluate("getComputedStyle(document.querySelector('#apps-panel')).color"));
+    assert.equal(colors.background,'rgba(0, 0, 0, 0)','Launchpad matches stay on the native backdrop');
     await panel.evaluate(`document.getElementById('mode-apps').click();true`);
   }
   await panel.evaluate('window.suira.quick.toggle()');
   await until(async()=>!(await info()).visible);
   await main.evaluate('window.suira.quick.show()');await until(async()=>(await info()).full&&(await info()).visible);
   await panel.evaluate(`window.suira.quick.setPresentation('fullscreen')`);await until(async()=>(await info()).full);
-  console.log('PASS light/dark search foreground and near-opaque results; shortcut toggle hides and reopens the selected fullscreen mode');
+  console.log('PASS light/dark search foreground and icon grid; shortcut toggle hides and reopens the selected fullscreen mode');
   console.log('PASS five-row / 35-app pages, interactive page dots and live native background without a wallpaper image');
   await panel.evaluate('window.suira.quick.hide()');await until(async()=>!(await info()).visible);
   await main.evaluate('window.suira.quick.show()');await until(async()=>(await info()).full&&(await info()).visible);
@@ -293,6 +325,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   const settings = await until(() => connect(port, t => t.url.includes('tool=settings')));sockets.push(settings.ws);
   await until(() => settings.evaluate('Boolean(document.querySelector("[data-setting-tab=shortcuts]"))'));
   await until(() => settings.evaluate('document.querySelector("[data-setting-tab=shortcuts]").classList.contains("is-active")'));
+  await until(() => settings.evaluate('document.documentElement.classList.contains("settings-painted") && !document.hidden'));
   console.log('PASS shortcuts menu opens the standalone shortcut settings window');
   await resumed.evaluate('window.suira.quick.show()');await again.evaluate(`window.suira.quick.setPresentation('window')`);
   await again.evaluate('window.suira.quick.hide()');await resumed.evaluate('window.suira.quick.show()');
@@ -316,6 +349,36 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   await resumed.evaluate('window.suira.quick.show()');
   await until(()=>again.evaluate("state.mode==='actions' && presentation==='window'"));
   console.log('PASS dedicated app shortcut toggles fullscreen and preserves normal workbench preferences');
+  // A standalone settings window can outlive the hidden workbench.
+  await again.evaluate('window.suira.quick.hide()');
+  await resumed.evaluate('window.suira.window.close()');
+  await settings.send('Page.bringToFront');
+  await until(async()=>!(await settings.evaluate('window.suira.app.info()')).windows.some(w=>w.url.endsWith('/index.html')));
+  const recordLaunchpad = async () => {
+    const point = await settings.evaluate(`(()=>{
+      const input=document.getElementById('setting-key-launchpad');
+      input.scrollIntoView({block:'center',behavior:'instant'});
+      const r=input.getBoundingClientRect();
+      return {x:r.x+r.width/2,y:r.y+r.height/2};
+    })()`);
+    for (const type of ['mousePressed','mouseReleased']) {
+      await settings.send('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...point});
+    }
+    await until(()=>settings.evaluate(`document.activeElement.id==='setting-key-launchpad' ||
+      document.getElementById('status-launchpad').classList.contains('is-error')`));
+    assert.equal(await settings.evaluate('document.activeElement.id'),'setting-key-launchpad',
+      await settings.evaluate("document.getElementById('status-launchpad').textContent"));
+  };
+  await recordLaunchpad();
+  await settings.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  await until(()=>settings.evaluate("document.activeElement.id!=='setting-key-launchpad'"));
+  assert.equal((await settings.evaluate('window.suira.shortcuts.get()')).bindings.launchpad,'Alt+F2');
+  await recordLaunchpad();
+  await settings.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'F6',ctrlKey:true,bubbles:true}))");
+  await until(async()=>(await settings.evaluate('window.suira.shortcuts.get()')).bindings.launchpad==='Control+F6');
+  await until(()=>settings.evaluate("document.activeElement.id!=='setting-key-launchpad'"));
+  assert.equal((await settings.evaluate('window.suira.shortcuts.get()')).status.launchpad.recording,undefined);
+  console.log('PASS standalone settings can cancel, re-record and save the launchpad shortcut after workbench teardown');
 })().catch(error=>{console.error(error);if(fs.existsSync(path.join(tmp,'app.log')))console.error(fs.readFileSync(path.join(tmp,'app.log'),'utf8').slice(-1700));process.exitCode=1;}).finally(async()=>{
   sockets.forEach(ws=>ws.close());if(child&&child.exitCode===null)child.kill();await wait(500);
   const absolute=path.resolve(tmp);if(path.dirname(absolute)!==path.resolve(os.tmpdir())||!path.basename(absolute).startsWith('suira-workspace-'))throw Error('Unsafe cleanup path');fs.rmSync(absolute,{recursive:true,force:true,maxRetries:4,retryDelay:300});

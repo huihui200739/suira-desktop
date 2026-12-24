@@ -786,6 +786,18 @@ async function runChecks(send) {
   const shotExpanded = await capture(send, 'island-expanded.png');
   await runScenario(send, 'full', 600, 196, 2);
   const shotFull = await capture(send, 'island-full.png');
+  await send('Emulation.setDefaultBackgroundColorOverride',{color:{r:0,g:0,b:0,a:0}});
+  for (const scale of [1,1.5,2]) {
+    await runScenario(send,'full',600,196,scale);
+    await evaluate(send,`document.documentElement.style.background='transparent';document.body.style.background='transparent';true`);
+    await sleep(300);
+    const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true});
+    const png=require('pngjs').PNG.sync.read(Buffer.from(data,'base64'));
+    const alpha=(x,y)=>png.data[(y*png.width+x)*4+3];
+    const bottom=png.height-2;
+    check('浮引岛底部两角透明且中间有底色，缩放 '+scale,
+      alpha(1,bottom)===0 && alpha(png.width-2,bottom)===0 && alpha(png.width/2,bottom)>150);
+  }
   for (const [label, file] of [['收起态', shotCollapsed], ['展开态', shotExpanded], ['满额 24 个', shotFull]]) {
     const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
     check('截图已生成：' + label, size > 2000, file);

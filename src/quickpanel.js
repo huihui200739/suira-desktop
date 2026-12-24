@@ -165,9 +165,18 @@ function setMode(mode) {
   fitFullscreenKeys();
 }
 
-function toggleApps() {
-  if (state.query) clearSearch();
-  setMode(state.mode === 'apps' ? 'actions' : 'apps');
+function switchMode(next, animate = true) {
+  const apply = () => {
+    if (state.query) resetSearch();
+    setMode(next);
+    window.SuiraUI?.syncSelections?.();
+  };
+  if (animate && next !== state.mode && window.SuiraUI?.transition) window.SuiraUI.transition(apply);
+  else apply();
+}
+
+function toggleApps(event) {
+  switchMode(state.mode === 'apps' ? 'actions' : 'apps', event.isTrusted);
 }
 
 /* ---------- 动作面板 ---------- */
@@ -1222,11 +1231,25 @@ function cancelCommands() {
   state.commandError = '';
 }
 
-function clearSearch() {
+function syncSearchState() {
+  const active = Boolean(state.query);
+  $('#panel').classList.toggle('is-searching', active);
+  $('#search-clear').hidden = !active;
+  $('#search').setAttribute('aria-expanded', String(active));
+  $('#search').removeAttribute('aria-activedescendant');
+  $('#command-list').replaceChildren();
+}
+
+function resetSearch() {
   cancelCommands();
   state.query = '';
   state.commandResults = [];
   $('#search').value = '';
+  syncSearchState();
+}
+
+function clearSearch() {
+  resetSearch();
   setMode(state.mode === 'apps' ? 'apps' : 'actions');
 }
 
@@ -1237,6 +1260,7 @@ function updateSearch(value) {
   state.query = value.trim();
   state.commandIndex = 0;
   state.commandResults = [];
+  syncSearchState();
   if (!state.query) {
     state.commandResults = [];
     $('#key-grid').hidden = state.mode !== 'actions';
@@ -1257,7 +1281,7 @@ function updateSearch(value) {
   $('#command-section').hidden = false;
   state.commandLoading = true;
   renderCommands();
-  commandTimer = setTimeout(refreshCommands, state.mode === 'apps' ? 35 : 90);
+  commandTimer = setTimeout(refreshCommands, state.mode === 'apps' ? 30 : 55);
 }
 
 async function refreshCommands() {
@@ -1267,7 +1291,7 @@ async function refreshCommands() {
   try {
     const results = await window.suira.search.query(query,{scope:state.mode==='apps'?'apps':'all'});
     if (revision !== commandRevision) return;
-    state.commandResults = Array.isArray(results) ? results.slice(0, 12) : [];
+    state.commandResults = Array.isArray(results) ? results.slice(0, state.mode === 'apps' ? 40 : 20) : [];
   } catch (error) {
     if (revision !== commandRevision) return;
     state.commandResults = [];
@@ -1298,16 +1322,17 @@ function highlightQuery(text, query) {
 function renderCommands() {
   const list = $('#command-list');
   const results = state.commandResults;
-  $('#command-heading').textContent=state.mode==='apps'?'搜索应用':'搜索结果';
+  const apps = state.mode === 'apps';
+  $('#command-heading').textContent = results.length ? results.length + (apps ? ' 项匹配' : ' 项结果') : '搜索结果';
   if (!results.length) {
-    list.innerHTML = `<div class="command-empty" role="status">${state.commandLoading ? '正在搜索…' : state.commandError ? `搜索失败：${escapeHtml(state.commandError)}` : '没有匹配的命令、应用或内容'}</div>`;
+    list.innerHTML = `<div class="command-empty" role="status">${state.commandLoading ? '正在搜索…' : state.commandError ? `搜索失败：${escapeHtml(state.commandError)}` : apps ? '没有找到应用，试试拼音或首字母' : '没有找到匹配项，试试其他关键词'}</div>`;
     return;
   }
-  list.innerHTML = results.slice(0, 12).map((entry, index) => {
+  list.innerHTML = results.map((entry, index) => {
     const appPath=entry.kind==='app'?(entry.appPath||String(entry.id).replace(/^app:/,'')):'';
     const action=String(entry.action||'').replace('navigate:','');
     const glyph=appPath?appIconMarkup(appPath,'',entry.title):GLYPHS[action]||GLYPHS[entry.kind==='task'?'shelf':entry.contentKind==='image'?'edit-image':'note']||BINDING_GLYPHS.file;
-    return `<button class="command-item ${index === state.commandIndex ? 'is-selected' : ''}" type="button" role="option" aria-selected="${index===state.commandIndex}" data-index="${index}" data-kind="${escapeHtml(entry.kind)}" data-id="${escapeHtml(entry.id)}">
+    return `<button id="result-${index}" class="command-item ${index === state.commandIndex ? 'is-selected' : ''}" type="button" role="option" tabindex="-1" title="${escapeHtml(entry.title)}" aria-selected="${index===state.commandIndex}" data-index="${index}" data-kind="${escapeHtml(entry.kind)}" data-id="${escapeHtml(entry.id)}">
       <span class="command-icon" ${appPath?`data-icon-path="${escapeHtml(appPath)}"`:''}>${glyph}</span>
       <span class="command-copy"><b>${highlightQuery(entry.title, state.query)}</b><small>${escapeHtml(entry.subtitle || '')}</small></span>
       <span class="command-type">${({app:'应用',command:'工具',task:'任务',content:'内容'})[entry.kind]||'内容'}</span>${index < 9 ? `<kbd class="command-hotkey" aria-hidden="true">Alt+${index + 1}</kbd>` : ''}<kbd class="command-enter">↵</kbd>
@@ -1316,8 +1341,31 @@ function renderCommands() {
   $$('.command-item', list).forEach((button) => {
     listen(button, 'click', () => runCommand(Number(button.dataset.index)));
   });
-  $('.command-item.is-selected',list)?.scrollIntoView({block:'nearest'});
+  list.scrollTop = 0;
+  $('#search').setAttribute('aria-activedescendant', 'result-' + state.commandIndex);
   loadAppIcons();
+}
+
+function moveResult(event) {
+  const vertical = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+  if (!vertical && (state.mode !== 'apps' || !['ArrowLeft','ArrowRight'].includes(event.key))) return false;
+  if (!state.commandResults.length || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return false;
+  event.preventDefault();
+  const items = $$('#command-list .command-item');
+  const wrap = vertical && state.mode === 'apps' ? items.findIndex(item => item.offsetTop !== items[0].offsetTop) : -1;
+  const step = Math.max(1, wrap);
+  const delta = ['ArrowDown','ArrowRight'].includes(event.key) ? step : -step;
+  const index = Math.max(0, Math.min(items.length - 1, state.commandIndex + delta));
+  const previous = items[state.commandIndex], next = items[index];
+  if (!next || next === previous) return true;
+  previous.classList.remove('is-selected');
+  previous.setAttribute('aria-selected', 'false');
+  state.commandIndex = index;
+  next.classList.add('is-selected');
+  next.setAttribute('aria-selected', 'true');
+  $('#search').setAttribute('aria-activedescendant', next.id);
+  next.scrollIntoView({block:'nearest'});
+  return true;
 }
 
 async function runCommand(index) {
@@ -2116,7 +2164,7 @@ function installEvents() {
     }else button.addEventListener('pointerenter',()=>{clearTimeout(submenuSwitchTimer);submenuSwitchTimer=setTimeout(()=>{if(!$$('[data-menu-group]').some(group=>!group.hidden&&group.matches(':hover')))closeMoreSubmenu();},180);});
   });
   $$('[data-display]').forEach(button=>listen(button,'click',async()=>{closeMoreMenu(false);await changePresentation(button.dataset.display);}));
-  $$('[data-layout]').forEach(button=>button.onclick=()=>{clearSearch();setMode(button.dataset.layout);closeMoreMenu(false);});
+  $$('[data-layout]').forEach(button=>button.onclick=event=>{closeMoreMenu(false);switchMode(button.dataset.layout, event.isTrusted);});
   $$('[data-menu-group] [data-theme]').forEach(button=>listen(button,'click',async()=>{
     const result=await window.suira.settings.update({theme:button.dataset.theme,themeChosen:true});
     if(!result?.ok)throw Error(result?.error||'外观保存失败');closeMoreMenu();
@@ -2193,6 +2241,7 @@ function installEvents() {
       (typeof node.closest === 'function' && node.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]'))
     )
   );
+  $('#search-clear').addEventListener('click', () => { clearSearch(); focusSearch(); });
   input.addEventListener('input', (event) => {
     if (event.target.value) closeRecentContext(false);
     updateSearch(event.target.value);
@@ -2240,20 +2289,13 @@ function installEvents() {
       // 带修饰键的空格要放过去：那是「按住型唤起」的键位，不能被面板吃掉。
       event.preventDefault();
       event.stopPropagation();
-      toggleApps();
+      if (!event.repeat) toggleApps(event);
       return;
     }
     if (event.key === 'Escape' || event.key === 'Tab') return;
     // 搜索模式下 ↑↓ 与 Enter 只作用于搜索结果列表；没有结果时 Enter
     // 不做任何事（也不会回落到动作执行），避免"按了没反应"或误执行
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (!state.commandResults.length) return;
-      event.preventDefault();
-      const delta = event.key === 'ArrowDown' ? 1 : -1;
-      state.commandIndex = Math.max(0, Math.min(state.commandResults.length - 1, state.commandIndex + delta));
-      renderCommands();
-      return;
-    }
+    if (moveResult(event)) return;
     if (event.key === 'Enter') {
       if (!state.commandResults.length) {
         // 结果是异步拉取的，按得太早时给一次明确反馈，而不是静默
@@ -2374,8 +2416,7 @@ function installEvents() {
         event.preventDefault();
         closeMoreMenu(false);
         closeRecentContext();
-        clearSearch();
-        setMode(['actions', 'apps', 'toolbox'][modeDigit - 1]);
+        switchMode(['actions', 'apps', 'toolbox'][modeDigit - 1], event.isTrusted);
         return;
       }
     }
@@ -2383,9 +2424,7 @@ function installEvents() {
       event.preventDefault();
       closeMoreMenu(false);
       closeRecentContext();
-      const next = adjacentMode(event.shiftKey);
-      clearSearch();
-      setMode(next);
+      switchMode(adjacentMode(event.shiftKey), event.isTrusted);
       return;
     }
     // Alt+1..9 launches search commands; Alt+1..9/0/-/= launches paged apps even when search input is focused.
@@ -2424,7 +2463,7 @@ function installEvents() {
     if (!targetInInput && document.activeElement === input && !state.query
       && event.key === ' ' && !event.ctrlKey && !event.altKey && !event.metaKey) {
       event.preventDefault();
-      toggleApps();
+      toggleApps(event);
       return;
     }
     if (inInput) return; // 输入框自行处理，避免把字母、数字或符号解释成动作/应用启动
@@ -2432,14 +2471,7 @@ function installEvents() {
     if (event.target.closest?.('button') && (event.key === ' ' || event.key === 'Enter')) return;
     // 搜索进行中：键盘只服务结果列表，不能把字母再解释成 38 键动作
     if (state.query) {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        if (!state.commandResults.length) return;
-        event.preventDefault();
-        const delta = event.key === 'ArrowDown' ? 1 : -1;
-        state.commandIndex = Math.max(0, Math.min(state.commandResults.length - 1, state.commandIndex + delta));
-        renderCommands();
-        return;
-      }
+      if (moveResult(event)) return;
       if (event.key === 'Enter') {
         if (!state.commandResults.length) return;
         event.preventDefault();
@@ -2471,7 +2503,7 @@ function installEvents() {
     }
     if (event.key === ' ' && !event.ctrlKey && !event.altKey && !event.metaKey) {
       event.preventDefault();
-      toggleApps();
+      toggleApps(event);
       return;
     }
     if (state.mode === 'apps' && !event.ctrlKey && !event.altKey && !event.metaKey) {
@@ -2517,19 +2549,11 @@ function installEvents() {
     }
   });
 
-  const switchMode = (next, event) => {
-    const apply = () => {
-      if (next !== 'actions' || state.mode !== 'toolbox') clearSearch();
-      setMode(next);
-    };
-    if (event?.isTrusted && event.detail > 0 && window.SuiraUI?.transition) window.SuiraUI.transition(apply);
-    else apply();
-  };
   $('#toolbox').addEventListener('click', (event) => {
-    switchMode(state.mode === 'toolbox' ? 'actions' : 'toolbox', event);
+    switchMode(state.mode === 'toolbox' ? 'actions' : 'toolbox', event.isTrusted && event.detail > 0);
   });
-  $('#mode-actions').addEventListener('click', (event) => switchMode('actions', event));
-  $('#mode-apps').addEventListener('click', (event) => switchMode('apps', event));
+  $('#mode-actions').addEventListener('click', (event) => switchMode('actions', event.isTrusted && event.detail > 0));
+  $('#mode-apps').addEventListener('click', (event) => switchMode('apps', event.isTrusted && event.detail > 0));
   const showPage = page => {
     state.appPage = page;
     renderApps();
@@ -2689,7 +2713,7 @@ function installEvents() {
   $('#binding-editor').addEventListener('click', (event) => {
     if (event.target === $('#binding-editor')) closeBindingEditor();
   });
-  $('#immersive-back').addEventListener('click',()=>{clearSearch();setMode(state.mode==='apps'?'actions':'apps');});
+  $('#immersive-back').addEventListener('click',toggleApps);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Alt') $('#panel')?.classList.add('is-alt-reveal');
   });
@@ -3273,9 +3297,8 @@ function installEvents() {
     if (!['actions','apps','toolbox'].includes(mode)) return;
     cancelKeyDrag();
     closeBindingEditor(false);
-    clearSearch();
-    setMode(mode);
-    window.SuiraUI?.syncSelections?.();
+    // IPC callers need the new mode in place before the next key arrives.
+    switchMode(mode, false);
   });
   window.suira.quick.onPeek?.((active) => {
     state.peek = Boolean(active);
