@@ -947,6 +947,17 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --writing-muted: #4b5360;
   --writing-focus: #6c7482;
   --writing-scrim: #18202c2e;
+  --md-quote-bar: #c2cad6;
+  --md-quote-bg: #f6f8fb;
+  --md-code-bg: #f7f8fb;
+  --md-code-head-bg: #eef1f6;
+  --md-code-inline-bg: #f1f3f8;
+  --md-code-inline-edge: #e2e6ef;
+  --md-code-inline-ink: #2b3445;
+  --md-row-active-bg: #ffffff;
+  --md-row-active-edge: #dfe4ec;
+  --md-row-active-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --md-accent-bar: #3b74e6;
 
   /* 速记 6 套 Air Bloom 呼吸感柔雾信纸（浅色：大留白 + 边缘多核柔雾） */
   --note-tone-0-accent: #2c7be5;
@@ -1107,6 +1118,17 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
     --writing-muted: #8c98ae;
     --writing-focus: #68a4ff;
     --writing-scrim: rgba(4, 6, 11, 0.64);
+    --md-quote-bar: rgba(130, 160, 210, 0.42);
+    --md-quote-bg: rgba(255, 255, 255, 0.032);
+    --md-code-bg: #0f131b;
+    --md-code-head-bg: rgba(255, 255, 255, 0.035);
+    --md-code-inline-bg: rgba(214, 228, 250, 0.085);
+    --md-code-inline-edge: rgba(214, 228, 250, 0.12);
+    --md-code-inline-ink: #dce6f7;
+    --md-row-active-bg: #1b2230;
+    --md-row-active-edge: rgba(214, 228, 250, 0.13);
+    --md-row-active-shadow: 0 2px 8px rgba(0, 0, 0, 0.34);
+    --md-accent-bar: #5b93ff;
     --note-tone-0-accent: #6cb8ff;
     --note-tone-0-pill: rgba(112, 196, 250, 0.17);
     --note-tone-0-bloom:

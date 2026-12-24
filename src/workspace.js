@@ -1024,6 +1024,36 @@
     imagePreviewDocument = showImages ? id : null;
     const scroll = previewPane.scrollTop;
     previewPane.innerHTML = html;
+    for (const pre of previewPane.querySelectorAll('pre')) {
+      const code = pre.querySelector(':scope > code');
+      if (!code) continue;
+      const langMatch = (code.className || '').match(/language-([a-z0-9_+-]+)/i);
+      const lang = langMatch ? langMatch[1] : '';
+      const bar = document.createElement('div');
+      bar.className = 'md-code-head';
+      const label = document.createElement('span');
+      label.className = 'md-code-lang';
+      label.textContent = lang || 'code';
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'md-code-copy';
+      copyBtn.textContent = '复制';
+      copyBtn.onclick = () => {
+        const raw = code.textContent || '';
+        const done = () => {
+          copyBtn.textContent = '已复制';
+          copyBtn.dataset.copied = 'true';
+          setTimeout(() => {
+            copyBtn.textContent = '复制';
+            delete copyBtn.dataset.copied;
+          }, 1400);
+        };
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(raw).then(done).catch(() => {});
+      };
+      bar.append(label, copyBtn);
+      pre.classList.add('has-code-head');
+      pre.prepend(bar);
+    }
     if (showImages && images.length) {
       const referenced = new Set(images);
       for (const placeholder of previewPane.querySelectorAll('[data-md-local-image]')) {
@@ -1113,7 +1143,7 @@
       const locations = [
         { id: 'all', label: '全部', icon: 'library', count: countFor('all') },
         { id: 'recent', label: '近 14 天打开或编辑', icon: 'recent', count: countFor('recent') },
-        { id: 'local', label: '随序文档', icon: 'files', count: countFor('local') },
+        { id: 'local', label: '随序草稿', icon: 'files', count: countFor('local') },
         ...[...folders]
           .sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'))
           .map(([key, folder]) => ({
@@ -1140,7 +1170,7 @@
           btn.dataset.location = item.id;
           btn.title = (item.title || item.label) + ' · ' + item.count + ' 篇';
           if (!item.id.startsWith('folder:')) {
-            btn.querySelector('span').textContent = {all:'全部',recent:'近两周',local:'内置'}[item.id];
+            btn.querySelector('span').textContent = {all:'全部',recent:'最近',local:'草稿'}[item.id];
             return;
           }
           const badge = document.createElement('small');
@@ -1288,7 +1318,7 @@
       $('md-title').value = item.title;
       editor.value = item.text;
       editor._baseExternalHash = item.meta?.externalHash || '';
-      $('md-status').textContent = item.meta?.externalPath ? '本地文件；Ctrl+S 保存到原位置' : '已保存';
+      $('md-status').textContent = item.meta?.externalPath ? '本地文件 · 已同步' : '已保存';
       editor.scrollTop = 0;
       previewPane.scrollTop = 0;
       setDocumentView(requestedView, true);
@@ -2754,11 +2784,11 @@
       openFolderBtn.onclick = safe(() => openLocalFolder(false));
       const importFileBtn = $('md-import');
       if (importFileBtn) {
-        importFileBtn.className = 'mia-icon mia-import-file-btn';
+        importFileBtn.className = 'mia-folder-btn mia-import-file-btn';
         importFileBtn.title = '打开单个 Markdown 文件';
         importFileBtn.setAttribute('aria-label', '打开单个 Markdown 文件');
         importFileBtn.innerHTML =
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 16v-5m-2.5 2.5L12 11l2.5 2.5"/></svg>';
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 16v-5m-2.5 2.5L12 11l2.5 2.5"/></svg><span>打开文件</span>';
       }
       const refreshFolderBtn = document.createElement('button');
       refreshFolderBtn.id = 'md-refresh-folder';
