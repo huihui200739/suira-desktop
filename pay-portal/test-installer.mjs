@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import worker from './worker.js';
+import current from './public/installer.json' with {type:'json'};
+import {readRange} from './installer.mjs';
+
+const {artifact,bytes,blockSize,blocks,sha256}=current;
+const manifest=JSON.parse(await readFile(new URL('../docs/release-'+current.version+'.json',import.meta.url)));
+assert.equal(manifest.sha256,sha256);
+assert.equal(manifest.artifact,artifact);
+assert.equal(manifest.bytes,bytes);
+const root='https://suira.me/download/'+artifact;
+const asset=async request=>{
+  const url=new URL(request.url);
+  const key=url.pathname.split('/').pop();
+  assert.equal(url.origin,'https://suira.me');
+  assert.equal(url.search,'');
+  assert.ok(!request.headers.has('cookie') && !request.headers.has('authorization'));
+  const i=blocks.indexOf(key.slice(0,-4));
+  assert.ok(i>=0);
+  const data=Buffer.alloc(Math.min(blockSize,bytes-i*blockSize),i);
+  return new Response(data,{headers:{'Content-Length':String(data.length)}});
+};
+const call=(range,method='GET',fetch=asset)=>worker.fetch(new Request(root+'?from=probe',{
+  method,headers:{...(range ? {Range:range}:{}),Cookie:'private',Authorization:'private'}
+}),{ASSETS:{fetch}});
+const realFetch=global.fetch;
+global.fetch=async()=>{throw Error('unexpected upstream')};
+try {
+  const head=await call('','HEAD');
+  assert.equal(head.body,null);
+  assert.equal(head.headers.get('content-length'),String(bytes));
+  for(const range of ['bytes=-0','bytes=10-1','bytes=-','bytes='+bytes+'-','bytes=0-1,2-3']){
+    const r=await call(range);
+    assert.equal(r.status,416);
+    assert.equal(r.headers.get('content-range'),'bytes */'+bytes);
+  }
+  for(const range of ['bytes=0-15','bytes=-8','bytes='+(bytes-7)+'-','bytes='+(blockSize-7)+'-'+(blockSize+12)]){
+    const r=await call(range);
+    const {start,end}=readRange(range,bytes);
+    assert.equal(r.status,206);
+    assert.equal(r.headers.get('content-range'),'bytes '+start+'-'+end+'/'+bytes);
+    const data=Buffer.from(await r.arrayBuffer());
+    assert.equal(data.length,end-start+1);
+    assert.ok(data.every((b,i)=>b===Math.floor((start+i)/blockSize)));
+  }
+  const streamed=await call('bytes=0-15','GET',async req=>new Response((await asset(req)).body));
+  assert.equal(streamed.headers.get('X-Suira-Source'),'assets');
+  assert.equal((await streamed.arrayBuffer()).byteLength,16);
+  const missing=await call('bytes=0-1','GET',async()=>new Response('Not found',{status:404}));
+  assert.equal(missing.status,502);
+  if(process.argv.includes('--assets')){
+    const response=await call(null,'GET',async req=>{
+      const data=await readFile(new URL('./public'+new URL(req.url).pathname,import.meta.url));
+      return new Response(data,{headers:{'Content-Length':String(data.length)}});
+    });
+    assert.equal(response.status,200);
+    const hash=createHash('sha256');
+    for await(const chunk of response.body) hash.update(chunk);
+    assert.equal(hash.digest('hex').toUpperCase(),sha256);
+    console.log('PASS full streamed installer hash',sha256);
+  }
+} finally {global.fetch=realFetch;}
+console.log('PASS first-party installer, HEAD, ranges, invalid ranges, header isolation, missing asset');

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 // Read-only production checks. Never submit a device, order, key or payment.
 const failures = new Set();
 async function endpoint(url) {
-  return fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+  return fetch(url, { headers:{'X-Suira-Test':'1'}, redirect: 'manual', signal: AbortSignal.timeout(12000) });
 }
 async function checkPortal(host) {
   const origin = 'https://' + host;
@@ -14,9 +14,14 @@ async function checkPortal(host) {
   assert.ok(page.ok && html.includes('随序'), 'Unexpected portal homepage');
   const download = html.match(/href="(\/download\/Suira-[\d.]+-x64\.exe)"/)?.[1];
   assert.ok(download, 'No first-party Windows download');
+  assert.ok(html.includes('/download-fast.html#start'),'Missing accelerated download');
+  const manifest = await (await endpoint(origin+'/installer.json')).json();
+  assert.equal(download, '/download/'+manifest.artifact);
   const bytes = await fetch(origin + download, {headers:{Range:'bytes=0-15','X-Suira-Test':'1'}, redirect:'manual', signal:AbortSignal.timeout(20000)});
   assert.equal(bytes.status,206,'Windows download does not support partial requests');
-  assert.match(bytes.headers.get('content-range') || '', /^bytes 0-15\/\d+$/);
+  assert.equal(bytes.headers.get('x-suira-source'),'assets','Installer fell back to GitHub');
+  assert.equal(bytes.headers.get('content-range'),'bytes 0-15/'+manifest.bytes);
+  assert.equal(bytes.headers.get('etag'),'"'+manifest.sha256+'"');
   const prefix = Buffer.from(await bytes.arrayBuffer());
   assert.equal(prefix.length, 16);
   assert.equal(prefix.toString('ascii',0,2),'MZ');

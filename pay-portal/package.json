@@ -6,8 +6,8 @@
   "scripts": {
     "inbox": "node open-inbox.mjs",
     "start": "node server.js",
-    "test": "node test.js",
-    "test:ui": "node test-ui.js"
+    "test": "node test.js && node test-installer.mjs",
+    "test:ui": "node test-ui.js && node test-download-ui.js"
   },
   "engines": {
     "node": ">=18.0.0"

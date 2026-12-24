@@ -54,7 +54,12 @@ npm start
 - 在仓库根目录执行 node pay-portal/check-production.mjs。只读检查首页、HTTPS 跳转、商品、名额存储与签发接口，不提交用户数据。当前首批价格为 ¥9.90，确认新价格后再调整检查值。检查不通过时不要宣称名额控制或联网发放已生效。
 - LICENSE_SEATS 为每把授权分配独立的 SQLite Durable Object，串行登记和解绑，缺失绑定时停止发放。已在历史版本激活且离线的设备要等再次激活后才会计入，离线凭证无法远程撤销。
 - GET /api/daily-grant 应返回 405。绑定检查无法证明签名配对正确，还应在隔离环境用同一组公私钥完成签发、跨日、重装与 Pro 断网回归。
-- /download/ 下仅代理登记过的安装包，更新下载清单时核对版本、字节数和发布页 SHA-256，保留上一版本。
+### 官网安装包与断点续传
+
+- `/download/` 只允许下载已登记的安装包。最新版优先从本次 Worker 部署附带的静态分段流式返回，旧版和首段不可用的请求仍由官网代理 GitHub Release。支持 HEAD、单区间 Range、If-Range。下载开始后断线可用 Range 续传。
+- 先发布公开安装包，核对 `docs/release-版本.json` 的 published、文件名、字节数和 SHA-256，再同步首页与下载白名单。部署时 Wrangler 自动运行 `node prepare-download.mjs`，优先使用本地 dist，缺失时从公开发布页取回。脚本校验后生成 8 MiB 分段和 `public/installer.json`。提交清单，勿提交 `public/_installer/`。
+- 在 pay-portal 运行 `node prepare-download.mjs`、`node test-installer.mjs --assets`、`npm test` 和 `npm run test:ui`。上线后用 `node check-production.mjs` 检查两个域名，确认实际 GET 命中 assets。全量校验时带 X-Suira-Test 头。
+- `/download-fast.html` 最多并行四路，使用浏览器 Cache Storage 暂存已校验分段，同浏览器、同域名可续传。浏览器禁用缓存时只保留本页进度。整包 SHA-256 通过后才提供保存并清理缓存。`#start` 链接会直接开始下载。
 
 ## 官网反馈与产品管理台
 

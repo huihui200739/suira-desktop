@@ -87,6 +87,31 @@ if (Test-Path -LiteralPath (Join-Path $repoRoot '.workbuddy')) {
     Add-Target $_.FullName $repoRoot 'workspace-logs'
   }
 }
+# Only verified, generated website chunks are disposable after a deployment.
+$portalPublic = Join-Path $repoRoot 'pay-portal\public'
+$chunkRoot = Join-Path $portalPublic '_installer'
+$chunkManifest = Join-Path $portalPublic 'installer.json'
+if ((Test-Path -LiteralPath $chunkRoot -PathType Container) -and
+    (Test-Path -LiteralPath $chunkManifest -PathType Leaf) -and
+    -not ($processes | Where-Object { $_.CommandLine -match 'wrangler(\.js)?\s+(?:deploy|dev|versions)|prepare-download\.mjs|test-installer\.mjs' }) -and
+    -not (@((Split-Path -Parent $portalPublic), $portalPublic, $chunkRoot, $chunkManifest) | Where-Object {
+      (Get-Item -LiteralPath $_ -Force).Attributes -band [IO.FileAttributes]::ReparsePoint
+    })) {
+  $chunkList = Get-Content -Raw -LiteralPath $chunkManifest | ConvertFrom-Json
+  foreach ($hash in $chunkList.blocks) {
+    if ($hash -cnotmatch '^[A-F0-9]{64}$') { continue }
+    $chunk = Join-Path $chunkRoot ($hash + '.bin')
+    if (-not (Test-Path -LiteralPath $chunk -PathType Leaf) -or
+        ((Get-Item -LiteralPath $chunk -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($chunk)
+    try { $actual = [BitConverter]::ToString($algorithm.ComputeHash($stream)).Replace('-', '') }
+    finally { $stream.Dispose(); $algorithm.Dispose() }
+    if ($actual -eq $hash) {
+      Add-Target $chunk $chunkRoot 'website-installer-chunks'
+    }
+  }
+}
 $verificationReports = Join-Path $repoRoot '.workbuddy\verification-reports'
 if ((Test-Path -LiteralPath $verificationReports -PathType Container) -and
     -not ((Get-Item -LiteralPath (Split-Path -Parent $verificationReports) -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -and

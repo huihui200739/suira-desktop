@@ -8,6 +8,9 @@ routes = [
 ]
 compatibility_date = "2026-01-01"
 
+[build]
+command = "node prepare-download.mjs"
+
 [[durable_objects.bindings]]
 name = "DAILY_GRANTS"
 class_name = "DailyGrant"

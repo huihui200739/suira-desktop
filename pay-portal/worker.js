@@ -1,4 +1,5 @@
 import { inbox, notify, retryInbox } from './inbox.mjs';
+import { localInstaller, readRange } from './installer.mjs';
 import { recordVisit, recordDownload, recordActivation, recordCheckout, pruneAnalytics } from './analytics.mjs';
 const DEFAULT_OUT_PRODUCT_ID = 'DIRECT_afb4dc262986303788566930c717598c';
 const DEFAULT_GATEWAY = 'https://openapi.alipay.com/gateway.do';
@@ -433,13 +434,14 @@ async function downloadInstaller(request, pathname, env, ctx) {
   const installer = 'Suira-' + version + '-x64.exe';
   if (!['HEAD','GET'].includes(request.method)) return new Response(null, {status:405});
   const range = request.headers.get('Range');
-  if (range && !/^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$/.test(range)) return new Response(null, {status:416});
+  if (!readRange(range,bytes)) return new Response(null, {status:416,headers:{'Content-Range':'bytes */'+bytes}});
   const headers = new Headers({'Accept-Encoding':'identity', 'User-Agent':'Suira-download'});
   if (range) headers.set('Range', range);
   try {
+    const local=await localInstaller(request,env.ASSETS,installer,bytes,range).catch(()=>null);
     let target = 'https://github.com/huihui200739/suira-updates/releases/download/v' + version + '/' + installer;
     for (let hop = 0; hop < 3; hop++) {
-      const src = await fetch(target, { method: request.method, headers, redirect:'manual' });
+      const src = local || await fetch(target, { method: request.method, headers, redirect:'manual' });
       if ([301,302,303,307,308].includes(src.status)) {
         await src.body?.cancel();
         const redirect = new URL(src.headers.get('location'));
@@ -447,14 +449,17 @@ async function downloadInstaller(request, pathname, env, ctx) {
         target = redirect.href;
         continue;
       }
-      if (src.status === 416) return new Response(null, {status:416});
+      if (src.status === 416) return new Response(null, {status:416,headers:{'Content-Range':'bytes */'+bytes}});
       const length = Number(src.headers.get('content-length'));
       const part = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(src.headers.get('content-range'));
-      if (!(src.status === 200 && length === bytes || src.status === 206 && range && part && +part[3] === bytes && length === +part[2] - +part[1] + 1)) {
+      const interval = readRange(range,bytes);
+      if (!(src.status === 200 && length === bytes || src.status === 206 && range && part && +part[3] === bytes &&
+          +part[1]===interval.start && +part[2]===interval.end && length === +part[2] - +part[1] + 1)) {
         await src.body?.cancel();
         break;
       }
       const out = new Headers({
+        'X-Suira-Source':local?'assets':'github',
         'Content-Type':'application/octet-stream', 'Content-Disposition':'attachment; filename="' + installer + '"',
         'Cache-Control':'public, max-age=86400, immutable', 'X-Content-Type-Options':'nosniff', 'Accept-Ranges':'bytes'
       });
