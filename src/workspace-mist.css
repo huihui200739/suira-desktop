@@ -384,7 +384,7 @@
     --writing-side: var(--t3-rail);
     --writing-line: var(--t3-line);
     --writing-hover: var(--t3-wash);
-    --writing-selected: var(--t3-accent);
+    --writing-selected: var(--md-row-active-bg, var(--t3-wash));
     --writing-ink: var(--t3-ink);
     --writing-muted: var(--t3-muted);
     --writing-focus: var(--t3-accent-ink);
