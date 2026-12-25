@@ -1348,7 +1348,7 @@ function prepareFloatingSurface(win, radius = 12, blur = false) {
 function prepareDesktopWindow(win) {
   win.__desktopWindow=true;
   if(process.platform==='win32')installFramelessMaximize(win,screen);
-  const minimum=win.getMinimumSize();let nativeMoving=false,nativeResizing=false,adjusting=false,timer;
+  win.__baseMinimumSize=win.getMinimumSize();let nativeMoving=false,nativeResizing=false,adjusting=false,timer;
   const state=()=>{if(!win.isDestroyed())win.webContents.send('window:state',{focused:win.isFocused(),maximized:win.isMaximized()});};
   const fit=async()=>{
     if(win.isDestroyed()||adjusting||nativeMoving||nativeResizing||win.__edgeResizing||win.isMinimized()||win.isFullScreen())return;
@@ -1359,6 +1359,7 @@ function prepareDesktopWindow(win) {
     const next=fitWorkArea(bounds,area,2);
     adjusting=true;
     try {
+      const minimum=Array.isArray(win.__baseMinimumSize)?win.__baseMinimumSize:win.getMinimumSize();
       const nextMinimum=[Math.min(minimum[0],area.width),Math.min(minimum[1],area.height)],currentMinimum=win.getMinimumSize();
       if(nextMinimum.some((value,index)=>value!==currentMinimum[index]))win.setMinimumSize(...nextMinimum);
       if(win.__restorePhysicalSize||bounds.width-next.width>1||bounds.height-next.height>1||Math.abs(next.x-bounds.x)>1||Math.abs(next.y-bounds.y)>1){
@@ -2852,17 +2853,16 @@ function showWorkspaceWindow(type) {
   let win=workspaceWindows.get(type);
   if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();return win;}
   const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const savedCalMode = type === 'calendar' && store?.getSettings()?.calendarWindowMode === 'lunar' ? 'lunar' : 'desk';
   const bounds = type === 'markdown'
     ? require('./lib/display-geometry').centeredToolBounds(area, 1300, 860, 800, 600)
-    : require('./lib/calendar-ipc').computeCalendarModeBounds(savedCalMode, area, null);
+    : require('./lib/calendar-ipc').computeCalendarModeBounds('desk', area, null);
   win=windowIpc.create(type,{...bounds,show:false,frame:false,thickFrame:SYSTEM_GLASS,
     title:type==='markdown'?'Markdown · 随序':'日历 · 随序',transparent:true,backgroundColor:'#00000000',hasShadow:SYSTEM_GLASS,roundedCorners:true,icon:appWindowIcon(),
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
   prepareFloatingSurface(win, 12, false);
   prepareDesktopWindow(win);
   workspaceWindows.set(type,win);win.__tool=type;
-  if (type === 'calendar') win.__calendarMode = savedCalMode;
+  if (type === 'calendar') win.__calendarMode = 'desk';
 
 
   win.loadFile(path.join(__dirname,'src/index.html'),{query:{tool:type}});

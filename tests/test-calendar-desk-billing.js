@@ -108,10 +108,10 @@ const { SuiraStore } = require('../lib/store');
   assert.equal(lunar.height, 700);
   assert.equal(lunar.x + lunar.width, desk.x + desk.width);
 
-  // Morph lunar -> pin shrinks cleanly to 300x210
+  // Morph lunar -> pin shrinks cleanly to 292x184
   const pin = computeCalendarModeBounds('pin', area125, lunar);
-  assert.equal(pin.width, 300);
-  assert.equal(pin.height, 210);
+  assert.equal(pin.width, 292);
+  assert.equal(pin.height, 184);
   assert.equal(pin.x + pin.width, lunar.x + lunar.width);
 
   // Compact 1080p@150% screen (height=672): desk height clamps safely inside workArea!
@@ -127,13 +127,15 @@ const { SuiraStore } = require('../lib/store');
   try {
     const store = new SuiraStore(filePath);
     assert.equal(store.getSettings().calendarWindowMode, 'desk');
+    assert.equal(store.getSettings().calendarShowLunar, false);
     const saved = await store.saveCalendarBillingItem({ name: 'Spotify', amount: 15, day: 18, cycle: 'monthly' });
     assert.equal(saved.ok, true);
     assert.equal(saved.items.length, 1);
-    await store.updateSettings({ calendarWindowMode: 'lunar' });
+    await store.updateSettings({ calendarWindowMode: 'lunar', calendarShowLunar: true });
 
     const reloaded = new SuiraStore(filePath);
     assert.equal(reloaded.getSettings().calendarWindowMode, 'lunar');
+    assert.equal(reloaded.getSettings().calendarShowLunar, true);
     assert.equal(reloaded.getCalendarBilling().length, 1);
     assert.equal(reloaded.getCalendarBilling()[0].brand, 'spotify');
 

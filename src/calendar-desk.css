@@ -8,7 +8,7 @@
 }
 
 /* ==========================================================================
-   Mode Switching Visibility (desk / pin vs classic lunar)
+   Mode Switching Visibility (desk / pin)
    ========================================================================== */
 #page-calendar:is([data-cal-mode="desk"], [data-cal-mode="pin"]) > .page-head,
 #page-calendar:is([data-cal-mode="desk"], [data-cal-mode="pin"]) > .calendar-subs-panel,
@@ -22,7 +22,18 @@
   display: none !important;
 }
 
-/* Standalone Calendar Tool Window Chrome Adjustments per Mode */
+/* Standalone Calendar Tool Window Chrome Adjustments */
+html.tool-window[data-tool="calendar"] .titlebar {
+  padding: 0 10px 0 14px !important;
+  gap: 6px !important;
+}
+html.tool-window[data-tool="calendar"] .tool-top-actions {
+  flex: 0 1 auto !important;
+  overflow: visible !important;
+  justify-content: flex-end;
+  gap: 5px !important;
+  margin-left: auto;
+}
 html.tool-window[data-tool="calendar"][data-cal-mode="desk"] .tool-top-actions > #calendar-export,
 html.tool-window[data-tool="calendar"][data-cal-mode="desk"] .tool-top-actions > #calendar-clock,
 html.tool-window[data-tool="calendar"][data-cal-mode="desk"] .tool-top-actions > .cal-classic-filter-btn,
@@ -30,11 +41,14 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] .tool-top-actions >
   display: none !important;
 }
 
+html.tool-window[data-tool="calendar"][data-cal-mode="pin"] .app-shell {
+  grid-template-rows: 28px minmax(0, 1fr) !important;
+}
 html.tool-window[data-tool="calendar"][data-cal-mode="pin"] .titlebar {
-  height: 30px;
-  min-height: 30px;
-  padding: 0 6px 0 10px;
-  border-bottom-color: transparent;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 6px 0 10px !important;
+  border-bottom-color: transparent !important;
 }
 html.tool-window[data-tool="calendar"][data-cal-mode="pin"] .brand span,
 html.tool-window[data-tool="calendar"][data-cal-mode="pin"] .tool-top-actions > :not(#calendar-mode-expand-btn),
@@ -44,14 +58,18 @@ html.tool-window[data-tool="calendar"][data-cal-mode="pin"] #maximize {
 }
 html.tool-window[data-tool="calendar"][data-cal-mode="pin"] .brand b {
   font-size: 12px;
-  opacity: 0.78;
+  opacity: 0.72;
 }
 html.tool-window[data-tool="calendar"][data-cal-mode="pin"] .main-scroll {
-  padding: 2px 10px 10px !important;
+  padding: 0 10px 10px !important;
   overflow: hidden !important;
 }
+html.tool-window[data-tool="calendar"][data-cal-mode="pin"] #page-calendar {
+  padding: 0 !important;
+  height: 100%;
+}
 html.tool-window[data-tool="calendar"][data-cal-mode="desk"] .main-scroll {
-  padding: 8px 14px 14px !important;
+  padding: 6px 14px 12px !important;
 }
 html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   padding: 0 !important;
@@ -60,23 +78,24 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   flex-direction: column;
 }
 
-/* Titlebar Mode Toggle Pill (🏮 农历 <-> 🗓 活页) & Pin Tear-off Button */
+/* Titlebar Mode Toggle Pill (🏮 农历 & 📌 钉住) */
 .cal-mode-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px !important;
   border-radius: 999px;
   border: 1px solid var(--cd-row-edge);
   background: var(--cd-pill-bg);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 11.5px !important;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   -webkit-app-region: no-drag;
-  transition: background 160ms ease, border-color 160ms ease, transform 120ms var(--cd-spring);
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms var(--cd-spring);
 }
 .cal-mode-pill:hover {
   background: var(--accent-soft);
@@ -88,8 +107,9 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 }
 .cal-mode-pill[aria-pressed="true"] {
   background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent-9) 38%, transparent);
+  border-color: color-mix(in srgb, var(--accent-9) 42%, transparent);
   color: var(--accent-deep);
+  font-weight: 600;
 }
 
 /* ==========================================================================
@@ -108,7 +128,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  gap: 12px;
+  gap: 10px;
 }
 
 #page-calendar[data-cal-mode="pin"] .cd-full-view {
@@ -155,7 +175,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-seg-btn {
   position: relative;
   z-index: 1;
-  height: 30px;
+  height: 29px;
   border: 0;
   background: transparent;
   color: var(--cd-muted);
@@ -176,7 +196,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  gap: 12px;
+  gap: 10px;
 }
 
 @media (min-width: 740px) {
@@ -188,14 +208,14 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   }
   .cd-col-list {
     height: 100%;
-    max-height: calc(100vh - 130px);
+    max-height: calc(100vh - 120px);
   }
 }
 
 .cd-col-main {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -210,7 +230,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 /* Hero Rolling Odometer Metric */
 .cd-hero {
   text-align: center;
-  padding: 2px 0 0;
+  padding: 0;
 }
 
 .cd-hero-btn {
@@ -239,14 +259,14 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 }
 
 .cd-hero-prefix {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 700;
   color: var(--cd-muted);
 }
 
 .cd-hero-num {
-  font-size: 36px;
-  line-height: 1.05;
+  font-size: 34px;
+  line-height: 1.04;
   font-weight: 800;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -254,14 +274,14 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 }
 
 .cd-hero-suffix {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--cd-muted);
   margin-left: 2px;
 }
 
 .cd-hero-sub {
-  margin-top: 4px;
+  margin-top: 3px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -269,7 +289,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   border-radius: 999px;
   background: var(--cd-pill-bg);
   color: var(--cd-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
 }
 
@@ -279,7 +299,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-spiral-wrap {
   position: relative;
   perspective: 1100px;
-  padding-top: 9px;
+  padding-top: 8px;
   margin-bottom: 4px;
 }
 
@@ -288,7 +308,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   top: 0;
   left: 18px;
   right: 18px;
-  height: 20px;
+  height: 19px;
   display: flex;
   justify-content: space-between;
   pointer-events: none;
@@ -298,7 +318,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-spiral-ring {
   position: relative;
   width: 10px;
-  height: 20px;
+  height: 19px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -320,7 +340,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   position: relative;
   z-index: 2;
   width: 5.5px;
-  height: 15px;
+  height: 14px;
   border-radius: 999px;
   background: var(--cd-ring-metal);
   box-shadow: var(--cd-ring-bar-shadow);
@@ -359,7 +379,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   border: 1px solid var(--cd-paper-edge);
   border-radius: 18px;
   box-shadow: var(--cd-paper-shadow);
-  padding: 18px 12px 12px;
+  padding: 16px 12px 10px;
   transform-origin: top center;
 }
 
@@ -383,7 +403,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   align-items: center;
   justify-content: space-between;
   padding: 0 4px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .cd-month-title-wrap {
@@ -394,14 +414,14 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 
 .cd-month-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--ink);
 }
 
 .cd-month-lunar {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--cd-faint);
   font-weight: 500;
 }
@@ -413,8 +433,8 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 }
 
 .cd-nav-btn {
-  min-width: 26px;
-  height: 26px;
+  min-width: 25px;
+  height: 25px;
   padding: 0 6px;
   border: 0;
   border-radius: 8px;
@@ -440,7 +460,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
   text-align: center;
   margin-bottom: 4px;
 }
@@ -454,23 +474,30 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
 }
 
 .cd-cell {
   position: relative;
-  aspect-ratio: 1 / 1;
-  max-height: 44px;
+  height: 38px;
   width: 100%;
   border: 0;
-  border-radius: 12px;
+  border-radius: 11px;
   background: transparent;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   user-select: none;
+  padding: 0;
   transition: transform 200ms var(--cd-spring), background 160ms ease, box-shadow 200ms ease;
+}
+
+/* Slightly taller cells when inline Lunar & Holidays overlay is active */
+.cd-grid.is-lunar .cd-cell {
+  height: 44px;
+  gap: 1px;
 }
 
 .cd-cell:hover {
@@ -483,7 +510,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 
 .cd-cell.is-selected {
   background: var(--cd-cell-selected-bg);
-  box-shadow: 0 0 0 2px var(--accent-9);
+  box-shadow: 0 0 0 1.8px var(--accent-9);
   z-index: 3;
 }
 
@@ -493,7 +520,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 
 @keyframes cdTilePulse {
   0% { transform: scale(1); }
-  38% { transform: scale(1.14); }
+  38% { transform: scale(1.13); }
   72% { transform: scale(0.96); }
   100% { transform: scale(1.02); }
 }
@@ -508,14 +535,21 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 
 .cd-day-num {
   font-size: 12.5px;
+  line-height: 1.1;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
 }
 
+.cd-grid.is-lunar .cd-day-num {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .cd-day-today {
-  width: 27px;
-  height: 27px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
   background: var(--cd-today-bg);
   color: var(--cd-today-ink);
@@ -524,6 +558,60 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.cd-grid.is-lunar .cd-day-today {
+  width: 22px;
+  height: 22px;
+  font-size: 11.5px;
+}
+
+.cd-lunar-sub {
+  font-size: 9.5px;
+  line-height: 1.1;
+  color: var(--cd-faint);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+
+.cd-lunar-sub.is-holiday {
+  color: var(--cd-holiday-ink);
+  font-weight: 600;
+}
+
+.cd-lunar-sub.is-term {
+  color: var(--cd-term-ink);
+  background: var(--cd-term-bg);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-weight: 600;
+}
+
+.cd-work-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 8.5px;
+  line-height: 13px;
+  min-width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  text-align: center;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.cd-work-dot.is-rest {
+  background: var(--cd-rest-bg);
+  color: var(--cd-rest-ink);
+}
+
+.cd-work-dot.is-work {
+  background: var(--cd-work-bg);
+  color: var(--cd-work-ink);
 }
 
 .cd-day-holiday-dot {
@@ -537,37 +625,48 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 }
 
 .cd-icon-tile {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-shadow: var(--cd-tile-shadow);
-  font-size: 16px;
+  font-size: 15px;
   flex-shrink: 0;
 }
 
+.cd-icon-tile.is-sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
 .cd-icon-tile svg {
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
   display: block;
+}
+
+.cd-icon-tile.is-sm svg {
+  width: 16px;
+  height: 16px;
 }
 
 .cd-corner-date {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3.5px;
+  right: 1px;
+  bottom: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
   border-radius: 999px;
   background: var(--cd-badge-bg);
   color: var(--cd-badge-ink);
   box-shadow: var(--cd-badge-shadow);
   font-size: 9.5px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 15px;
   text-align: center;
   font-variant-numeric: tabular-nums;
   z-index: 4;
@@ -575,8 +674,8 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 
 .cd-multi-badge {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: -1px;
+  right: -1px;
   min-width: 15px;
   height: 15px;
   padding: 0 3.5px;
@@ -592,14 +691,14 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 }
 
 /* ==========================================================================
-   Upcoming List & Action Bar
+   Upcoming List & Action Bar (Refined Apple / @marten_maxxx Aesthetic)
    ========================================================================== */
 .cd-list-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 0 2px;
+  padding: 2px 2px 0;
 }
 
 .cd-list-title-wrap {
@@ -613,6 +712,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .cd-filter-chip {
@@ -624,6 +724,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   background: var(--accent-soft);
   color: var(--accent-deep);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .cd-list-actions {
@@ -671,14 +772,16 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   flex-direction: column;
   gap: 7px;
   padding-right: 2px;
+  padding-bottom: 2px;
 }
 
 .cd-row {
-  background: var(--cd-row-bg);
-  border: 1px solid var(--cd-row-edge);
-  border-radius: 13px;
-  padding: 9px 10px;
+  background: var(--cd-paper-bg);
+  border: 1px solid var(--cd-paper-edge);
+  border-radius: 14px;
+  padding: 9px 11px;
   cursor: pointer;
+  box-shadow: var(--cd-paper-shadow);
   transition: transform 180ms var(--cd-spring), background 150ms ease, border-color 150ms ease;
 }
 
@@ -689,7 +792,6 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 
 .cd-row.is-highlighted {
   border-color: var(--accent-9);
-  background: var(--cd-row-hover);
 }
 
 .cd-row.is-done {
@@ -813,32 +915,89 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   color: var(--cd-danger-ink);
 }
 
-/* Empty Onboarding Card with 1-click Starter Chips */
-.cd-empty-card {
-  background: var(--cd-row-bg);
-  border: 1px dashed var(--cd-row-edge);
-  border-radius: 14px;
-  padding: 14px 12px;
-  text-align: center;
+/* Redesigned Sleek Quick-Start Panel (Zero dashed border, Zero clipping) */
+.cd-empty-panel {
+  background: var(--cd-paper-bg);
+  border: 1px solid var(--cd-paper-edge);
+  border-radius: 16px;
+  box-shadow: var(--cd-paper-shadow);
+  padding: 11px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.cd-empty-card b {
-  display: block;
-  font-size: 12.5px;
+.cd-empty-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cd-empty-head b {
+  font-size: 12px;
+  font-weight: 700;
   color: var(--ink);
 }
 
-.cd-empty-card p {
-  margin: 4px 0 10px;
-  font-size: 11.5px;
-  color: var(--cd-muted);
+.cd-empty-head span {
+  font-size: 11px;
+  color: var(--cd-faint);
 }
 
-.cd-starter-chips {
+.cd-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.cd-starter-tile {
+  border: 1px solid var(--cd-row-edge);
+  background: var(--cd-pill-bg);
+  border-radius: 12px;
+  padding: 8px 4px 7px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 180ms var(--cd-spring), background 150ms ease, border-color 150ms ease;
+}
+
+.cd-starter-tile:hover {
+  background: var(--cd-row-hover);
+  border-color: color-mix(in srgb, var(--accent-9) 34%, transparent);
+  transform: translateY(-2px);
+}
+
+.cd-starter-tile:active {
+  transform: scale(0.95);
+}
+
+.cd-starter-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.cd-starter-price {
+  font-size: 10px;
+  color: var(--cd-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cd-empty-quiet {
+  background: var(--cd-paper-bg);
+  border: 1px solid var(--cd-paper-edge);
+  border-radius: 14px;
+  padding: 14px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--cd-muted);
 }
 
 /* ==========================================================================
@@ -939,18 +1098,19 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 }
 
 /* ==========================================================================
-   Mini Desktop Pin Tear-Off Widget (300 x 210)
+   Mini Desktop Pin Tear-Off Widget (292 x 184)
    ========================================================================== */
 .cd-pin-view {
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
+  padding-top: 2px;
 }
 
 .cd-pin-card {
   position: relative;
-  padding-top: 9px;
+  padding-top: 8px;
 }
 
 .cd-pin-paper {
@@ -958,16 +1118,20 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   border: 1px solid var(--cd-paper-edge);
   border-radius: 16px;
   box-shadow: var(--cd-paper-shadow);
-  padding: 18px 14px 12px;
+  padding: 18px 13px 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
+.cd-pin-left {
+  flex-shrink: 0;
+}
+
 .cd-pin-date-big {
-  font-size: 46px;
-  line-height: 0.95;
+  font-size: 44px;
+  line-height: 0.96;
   font-weight: 850;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
@@ -979,11 +1143,13 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   font-size: 11px;
   font-weight: 700;
   color: var(--accent-9);
+  white-space: nowrap;
 }
 
 .cd-pin-lunar-line {
   font-size: 11px;
   color: var(--cd-muted);
+  white-space: nowrap;
 }
 
 .cd-pin-right {
@@ -992,12 +1158,13 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 7px;
   text-align: right;
 }
 
 .cd-pin-next-box {
-  max-width: 155px;
+  width: 100%;
+  max-width: 146px;
   padding: 7px 9px;
   border-radius: 11px;
   background: var(--cd-pill-bg);
@@ -1006,6 +1173,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-pin-next-label {
   font-size: 10.5px;
   color: var(--cd-muted);
+  white-space: nowrap;
 }
 
 .cd-pin-next-val {
@@ -1021,6 +1189,10 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-pin-countdown {
   font-size: 11px;
   color: var(--cd-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 148px;
 }
 .cd-pin-countdown strong {
   color: var(--accent-9);

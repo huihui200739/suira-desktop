@@ -31,12 +31,10 @@
   };
 
   const STARTER_PRESETS = [
-    { brand: 'cursor', name: 'Cursor Pro', amount: 20, currency: 'USD', cycle: 'monthly' },
-    { brand: 'chatgpt', name: 'ChatGPT Plus', amount: 20, currency: 'USD', cycle: 'monthly' },
-    { brand: 'icloud', name: 'iCloud+ 200GB', amount: 21, currency: 'CNY', cycle: 'monthly' },
-    { brand: 'bilibili', name: 'B站大会员', amount: 25, currency: 'CNY', cycle: 'monthly' },
-    { brand: 'spotify', name: 'Spotify', amount: 15, currency: 'CNY', cycle: 'monthly' },
-    { brand: 'qqvideo', name: '腾讯视频 VIP', amount: 25, currency: 'CNY', cycle: 'monthly' }
+    { brand: 'cursor', short: 'Cursor', name: 'Cursor Pro', amount: 20, currency: 'USD', cycle: 'monthly' },
+    { brand: 'icloud', short: 'iCloud+', name: 'iCloud+ 200GB', amount: 21, currency: 'CNY', cycle: 'monthly' },
+    { brand: 'bilibili', short: 'B站大会员', name: 'B站大会员', amount: 25, currency: 'CNY', cycle: 'monthly' },
+    { brand: 'spotify', short: 'Spotify', name: 'Spotify', amount: 15, currency: 'CNY', cycle: 'monthly' }
   ];
 
   function eventEmoji(ev) {
@@ -121,7 +119,7 @@
   }
 
   function mount(opts) {
-    const { page, api, notify, getEvents, reloadEvents, onOpenLunarIcs } = opts;
+    const { page, api, notify, getEvents, reloadEvents } = opts;
     if (!page) return null;
 
     const root = document.createElement('div');
@@ -188,12 +186,13 @@
     page.prepend(root);
 
     const state = {
-      mode: 'desk', // 'desk' | 'lunar' | 'pin'
-      tab: 'subs',  // 'subs' | 'events'
+      mode: 'desk',     // 'desk' | 'pin'
+      showLunar: false, // inline lunar & holidays overlay inside spiral desk calendar!
+      tab: 'subs',      // 'subs' | 'events'
       month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
       selectedDay: null,
       heroAnnual: false,
-      sortBy: 'date', // 'date' | 'price'
+      sortBy: 'date',   // 'date' | 'price'
       expandedId: null,
       billingItems: [],
       composer: null,
@@ -263,9 +262,15 @@
         .filter((x) => x.date >= todayStr)
         .sort((a, b) => a.date.localeCompare(b.date));
       const next = all[0];
-      if (!next) return { days: 0, label: '最近暂无倒数目标' };
+      if (!next) return { days: 0, title: '', label: '最近暂无倒数目标', pinHtml: '近期无倒数日' };
       const days = Math.max(0, Math.round((Date.parse(next.date + 'T00:00:00Z') - todayUTC) / 86400000));
-      return { days, title: next.title, date: next.date, label: days === 0 ? `今天 · ${next.title}` : `距离 ${next.title}` };
+      const label = days === 0 ? `今天 · ${next.title}` : days === 1 ? `明天 · ${next.title}` : `距离 ${next.title}`;
+      const pinHtml = days === 0
+        ? `今天 · <strong>${esc(next.title)}</strong>`
+        : days === 1
+          ? `明天 · <strong>${esc(next.title)}</strong>`
+          : `${esc(next.title)} <strong>${days}天</strong>`;
+      return { days, title: next.title, date: next.date, label, pinHtml };
     }
 
     function getNextRenewal() {
@@ -296,7 +301,9 @@
       const now = new Date();
       const weekday = now.toLocaleDateString('zh-CN', { weekday: 'short' });
       const dayInfo = typeof window.CalendarData?.day === 'function' ? window.CalendarData.day(now) : null;
-      const lunarStr = dayInfo ? `${dayInfo.month}${dayInfo.lunar}${dayInfo.festival ? ' · ' + dayInfo.festival : dayInfo.term ? ' · ' + dayInfo.term : ''}` : '';
+      const lunarStr = dayInfo
+        ? `${dayInfo.month}${dayInfo.lunar}${dayInfo.festival ? ' · ' + dayInfo.festival : dayInfo.term ? ' · ' + dayInfo.term : ''}`
+        : '';
       const nextBill = getNextRenewal();
       const nextCd = getNearestCountdown();
 
@@ -311,7 +318,7 @@
         <div class="cd-pin-card">
           <div class="cd-spiral-bar" aria-hidden="true">${createSpiralRings(8)}</div>
           <div class="cd-pin-paper">
-            <div>
+            <div class="cd-pin-left">
               <div class="cd-pin-month-line">${now.getFullYear()} · ${now.getMonth() + 1}月 · ${esc(weekday)}</div>
               <div class="cd-pin-date-big">${now.getDate()}</div>
               <div class="cd-pin-lunar-line">${esc(lunarStr)}</div>
@@ -321,7 +328,7 @@
                 <div class="cd-pin-next-label">${esc(rightTopLabel)}</div>
                 <div class="cd-pin-next-val" title="${esc(rightTopVal)}">${esc(rightTopVal)}</div>
               </div>
-              <div class="cd-pin-countdown">${esc(nextCd.label)} <strong>${nextCd.days} 天</strong></div>
+              <div class="cd-pin-countdown">${nextCd.pinHtml}</div>
             </div>
           </div>
         </div>
@@ -544,12 +551,13 @@
         return;
       }
 
+      const now = new Date();
       const year = state.month.getFullYear();
       const month1 = state.month.getMonth() + 1;
       const mKey = monthKeyOf(year, month1);
       const totalDays = daysInMonth(year, month1);
       const firstOffset = (new Date(year, month1 - 1, 1).getDay() + 6) % 7;
-      const todayKey = dateKey(new Date());
+      const todayKey = dateKey(now);
 
       const seg = $r('cd-seg-bar');
       seg.dataset.active = state.tab;
@@ -559,11 +567,15 @@
         btn.setAttribute('aria-selected', String(active));
       });
 
+      // Use today's date when viewing current month, otherwise mid-month (15th) for accurate lunar month label
       $r('cd-month-title').textContent = `${year}年 ${month1}月`;
-      const firstDayInfo = typeof window.CalendarData?.day === 'function'
-        ? window.CalendarData.day(new Date(year, month1 - 1, 1))
-        : null;
-      $r('cd-month-lunar').textContent = firstDayInfo?.month || '';
+      const refDate = (year === now.getFullYear() && month1 === now.getMonth() + 1)
+        ? now
+        : new Date(year, month1 - 1, 15);
+      const refInfo = typeof window.CalendarData?.day === 'function' ? window.CalendarData.day(refDate) : null;
+      $r('cd-month-lunar').textContent = refInfo
+        ? (state.showLunar ? `${refInfo.month}${year === now.getFullYear() && month1 === now.getMonth() + 1 ? refInfo.lunar : ''}` : refInfo.month)
+        : '';
 
       const monthBills = billingInMonth(state.billingItems, year, month1);
       const allEvents = getEvents?.() || [];
@@ -584,24 +596,32 @@
 
         prefix.textContent = displaySym;
         suffix.textContent = '';
-        if (state.heroAnnual) {
+        if (!monthBills.length) {
+          state.heroAnnual = false;
+          rollNumber(numEl, 0, { decimals: 2 });
+          sub.textContent = `${month1}月暂无待扣订阅`;
+        } else if (state.heroAnnual) {
           rollNumber(numEl, displayTotal * 12, { decimals: 0 });
           sub.textContent = `按本月推算年化支出 · 点击切回月度 ↻`;
         } else {
           rollNumber(numEl, displayTotal, { decimals: 2 });
-          sub.textContent = monthBills.length
-            ? `${month1}月共 ${monthBills.length} 笔订阅 · 待扣 ${displaySym}${displayUnpaid.toFixed(0)} ↻`
-            : `${month1}月暂无订阅 · 点「识账单」或「记一笔」`;
+          sub.textContent = `${month1}月共 ${monthBills.length} 笔 · 待扣 ${displaySym}${displayUnpaid.toFixed(0)} ↻`;
         }
       } else {
         const cd = getNearestCountdown();
         prefix.textContent = '';
-        suffix.textContent = '天';
-        rollNumber(numEl, cd.days, { decimals: 0 });
-        sub.textContent = `${cd.label} · 本月 ${monthEvents.length} 项日程`;
+        suffix.textContent = cd.days === 0 && cd.title ? '' : '天';
+        if (cd.days === 0 && cd.title) {
+          numEl.textContent = cd.title;
+          sub.textContent = `就是今天 · 本月 ${monthEvents.length} 项日程`;
+        } else {
+          rollNumber(numEl, cd.days, { decimals: 0 });
+          sub.textContent = `${cd.label} · 本月 ${monthEvents.length} 项日程`;
+        }
       }
 
       const grid = $r('cd-grid');
+      grid.classList.toggle('is-lunar', state.showLunar);
       grid.innerHTML = '';
       for (let i = 0; i < firstOffset; i++) {
         grid.appendChild(document.createElement('div'));
@@ -622,32 +642,52 @@
           cell.title = `${month1}月${d}日 · ${info.month}${info.lunar}${info.festival ? ' · ' + info.festival : info.term ? ' · ' + info.term : ''}`;
         }
 
+        const renderLunarNumberCell = () => {
+          const numHtml = isToday
+            ? `<span class="cd-day-today">${d}</span>`
+            : `<span class="cd-day-num">${d}</span>`;
+          if (!state.showLunar || !info) {
+            return `${numHtml}${!isToday && (info?.festival || info?.term) ? '<span class="cd-day-holiday-dot" aria-hidden="true"></span>' : ''}`;
+          }
+          const badge = info.term || info.festival;
+          const subLabel = badge || (info.lunar === '初一' ? info.month : info.lunar);
+          const subClass = info.term ? 'is-term' : info.festival ? 'is-holiday' : '';
+          const workBadge = info.work !== null
+            ? `<span class="cd-work-dot ${info.work ? 'is-work' : 'is-rest'}">${info.work ? '班' : '休'}</span>`
+            : '';
+          return `${workBadge}${numHtml}<span class="cd-lunar-sub ${subClass}">${esc(subLabel)}</span>`;
+        };
+
         if (state.tab === 'subs') {
           const dayBills = monthBills.filter((b) => b.dueDay === d);
           if (dayBills.length) {
+            const workBadge = state.showLunar && info && info.work !== null
+              ? `<span class="cd-work-dot ${info.work ? 'is-work' : 'is-rest'}">${info.work ? '班' : '休'}</span>`
+              : '';
             cell.innerHTML = `
+              ${workBadge}
               ${renderBrandIcon(dayBills[0].brand, state.popDay === d ? 'cd-tile-pop' : '')}
               <span class="cd-corner-date">${d}</span>
               ${dayBills.length > 1 ? `<span class="cd-multi-badge">+${dayBills.length - 1}</span>` : ''}
             `;
           } else {
-            cell.innerHTML = isToday
-              ? `<span class="cd-day-today">${d}</span>`
-              : `<span class="cd-day-num">${d}</span>${info?.festival || info?.term ? '<span class="cd-day-holiday-dot" aria-hidden="true"></span>' : ''}`;
+            cell.innerHTML = renderLunarNumberCell();
           }
         } else {
           const dayEvs = monthEvents.filter((e) => e.meta?.date === dKey);
           if (dayEvs.length) {
             const visual = eventEmoji(dayEvs[0]);
+            const workBadge = state.showLunar && info && info.work !== null
+              ? `<span class="cd-work-dot ${info.work ? 'is-work' : 'is-rest'}">${info.work ? '班' : '休'}</span>`
+              : '';
             cell.innerHTML = `
+              ${workBadge}
               <span class="cd-icon-tile ${state.popDay === d ? 'cd-tile-pop' : ''}" data-ev-tone="${visual.tone}">${visual.emoji}</span>
               <span class="cd-corner-date">${d}</span>
               ${dayEvs.length > 1 ? `<span class="cd-multi-badge">+${dayEvs.length - 1}</span>` : ''}
             `;
           } else {
-            cell.innerHTML = isToday
-              ? `<span class="cd-day-today">${d}</span>`
-              : `<span class="cd-day-num">${d}</span>${info?.festival || info?.term ? '<span class="cd-day-holiday-dot" aria-hidden="true"></span>' : ''}`;
+            cell.innerHTML = renderLunarNumberCell();
           }
         }
 
@@ -663,8 +703,13 @@
 
       const filterChip = $r('cd-filter-chip');
       if (state.selectedDay) {
+        const selInfo = typeof window.CalendarData?.day === 'function'
+          ? window.CalendarData.day(new Date(year, month1 - 1, state.selectedDay))
+          : null;
         filterChip.hidden = false;
-        filterChip.textContent = `${month1}月${state.selectedDay}日 ×`;
+        filterChip.textContent = state.showLunar && selInfo
+          ? `${month1}月${state.selectedDay}日 ${selInfo.month}${selInfo.lunar} ×`
+          : `${month1}月${state.selectedDay}日 ×`;
         filterChip.onclick = () => { state.selectedDay = null; render(); };
       } else {
         filterChip.hidden = true;
@@ -673,15 +718,18 @@
       const actionsHost = $r('cd-list-actions');
       if (state.tab === 'subs') {
         $r('cd-list-title').textContent = '订阅明细';
+        const showSort = monthBills.length > 1;
         actionsHost.innerHTML = `
-          <button type="button" class="cd-action-pill" id="cd-sort-btn">${state.sortBy === 'date' ? '按日期' : '按金额'}</button>
+          ${showSort ? `<button type="button" class="cd-action-pill" id="cd-sort-btn">${state.sortBy === 'date' ? '按日期' : '按金额'}</button>` : ''}
           <button type="button" class="cd-action-pill is-primary" id="cd-ocr-btn" ${state.capturingOcr ? 'disabled' : ''}>${state.capturingOcr ? '识别中…' : '📸 识账单'}</button>
           <button type="button" class="cd-action-pill" id="cd-add-bill-btn">＋ 记一笔</button>
         `;
-        $r('cd-sort-btn').onclick = () => {
-          state.sortBy = state.sortBy === 'date' ? 'price' : 'date';
-          render();
-        };
+        if (showSort) {
+          $r('cd-sort-btn').onclick = () => {
+            state.sortBy = state.sortBy === 'date' ? 'price' : 'date';
+            render();
+          };
+        }
         $r('cd-add-bill-btn').onclick = () => openBillingComposer();
         $r('cd-ocr-btn').onclick = async () => {
           if (state.capturingOcr || typeof api.calendarBillingCapture !== 'function') return;
@@ -701,11 +749,19 @@
       } else {
         $r('cd-list-title').textContent = '本月日程';
         actionsHost.innerHTML = `
-          <button type="button" class="cd-action-pill" id="cd-ics-jump-btn" title="管理 .ics / WebCal 日历订阅">.ics</button>
+          <button type="button" class="cd-action-pill" id="cd-ics-import-btn" title="导入 .ics 日历文件">导入 .ics</button>
           <button type="button" class="cd-action-pill is-primary" id="cd-add-ev-btn">＋ 记日程</button>
         `;
         $r('cd-add-ev-btn').onclick = () => openEventComposer();
-        $r('cd-ics-jump-btn').onclick = () => onOpenLunarIcs?.();
+        $r('cd-ics-import-btn').onclick = async () => {
+          if (typeof api.calendarImportIcs !== 'function') return;
+          const res = await api.calendarImportIcs();
+          if (res?.canceled) return;
+          if (!res?.ok) return notify(res?.error || '导入失败', 'error');
+          notify(`已导入 ${res.imported} 条日程`);
+          await reloadEvents?.();
+          render();
+        };
       }
 
       renderComposer();
@@ -719,13 +775,21 @@
         items.sort((a, b) => (state.sortBy === 'date' ? a.dueDay - b.dueDay : b.cny - a.cny));
 
         if (!items.length) {
-          if (!state.billingItems.length && !state.selectedDay) {
+          if (!state.billingItems.length && !state.selectedDay && !state.composer) {
             listEl.innerHTML = `
-              <div class="cd-empty-card">
-                <b>把常忘取消的自动续费贴上台历</b>
-                <p>点上方「📸 识账单」截一张扣费图即可自动填入，或点常用服务快速建一笔：</p>
-                <div class="cd-starter-chips">
-                  ${STARTER_PRESETS.map((p, idx) => `<button type="button" class="cd-action-pill" data-starter="${idx}">${esc(p.name)}</button>`).join('')}
+              <div class="cd-empty-panel">
+                <div class="cd-empty-head">
+                  <b>常用订阅一键贴上</b>
+                  <span>或点右上「识账单」截屏识别</span>
+                </div>
+                <div class="cd-starter-grid">
+                  ${STARTER_PRESETS.map((p, idx) => `
+                    <button type="button" class="cd-starter-tile" data-starter="${idx}" title="快速添加 ${esc(p.name)}">
+                      ${renderBrandIcon(p.brand, 'is-sm')}
+                      <span class="cd-starter-name">${esc(p.short)}</span>
+                      <span class="cd-starter-price">${CURRENCY_SYM[p.currency]}${p.amount}/月</span>
+                    </button>
+                  `).join('')}
                 </div>
               </div>
             `;
@@ -735,8 +799,8 @@
                 if (preset) openBillingComposer(preset);
               };
             });
-          } else {
-            listEl.innerHTML = `<div class="cd-empty-card"><b>这一天没有扣费订阅</b><p>钱包安全，点「＋ 记一笔」可随时补充。</p></div>`;
+          } else if (!state.composer) {
+            listEl.innerHTML = `<div class="cd-empty-quiet">这一天没有扣费订阅，钱包安全 ✨</div>`;
           }
           return;
         }
@@ -835,7 +899,9 @@
         items.sort((a, b) => (a.meta.date + (a.meta.time || '')).localeCompare(b.meta.date + (b.meta.time || '')));
 
         if (!items.length) {
-          listEl.innerHTML = `<div class="cd-empty-card"><b>${state.selectedDay ? '这一天留白，适合深度专注' : '本月暂无安排'}</b><p>点上方「＋ 记日程」快速添一条，或点顶栏「🏮 农历」切回完整月历。</p></div>`;
+          if (!state.composer) {
+            listEl.innerHTML = `<div class="cd-empty-quiet">${state.selectedDay ? '这一天留白，适合专注深度工作 ☕' : '本月暂无日程 · 点右上「＋ 记日程」快速安排'}</div>`;
+          }
           return;
         }
 
@@ -914,7 +980,7 @@
     });
 
     $r('cd-hero-btn').onclick = () => {
-      if (state.tab === 'subs') {
+      if (state.tab === 'subs' && state.billingItems.length) {
         state.heroAnnual = !state.heroAnnual;
         render();
       }
@@ -933,40 +999,52 @@
     };
 
     async function setMode(nextMode, { resizeWindow = true } = {}) {
-      const safeMode = ['desk', 'lunar', 'pin'].includes(nextMode) ? nextMode : 'desk';
+      const safeMode = nextMode === 'pin' ? 'pin' : 'desk';
       state.mode = safeMode;
       page.dataset.calMode = safeMode;
       document.documentElement.dataset.calMode = safeMode;
       if (resizeWindow && typeof api.calendarSetWindowMode === 'function') {
         await api.calendarSetWindowMode(safeMode);
       }
-      if (safeMode !== 'lunar') {
-        await loadBilling();
-        render();
+      await loadBilling();
+      render();
+      opts.onModeChange?.(safeMode, state.showLunar);
+    }
+
+    async function setShowLunar(next, { persist = true } = {}) {
+      state.showLunar = Boolean(next);
+      if (persist && typeof window.suira?.settings?.update === 'function') {
+        window.suira.settings.update({ calendarShowLunar: state.showLunar }).catch(() => {});
       }
-      opts.onModeChange?.(safeMode);
+      render();
+      opts.onModeChange?.(state.mode, state.showLunar);
     }
 
     return {
       async init() {
-        // The first desk render reads Solar before the event list may be ready.
-        await window.CalendarData.ready();
         let initialMode = 'desk';
+        let initialLunar = false;
         if (typeof api.calendarGetWindowMode === 'function') {
           try {
             const res = await api.calendarGetWindowMode();
-            if (res?.ok && ['desk', 'lunar', 'pin'].includes(res.mode)) initialMode = res.mode;
+            if (res?.ok) {
+              if (res.mode === 'pin') initialMode = 'pin';
+              initialLunar = Boolean(res.showLunar);
+            }
           } catch {}
         }
+        state.showLunar = initialLunar;
         await loadBilling();
         await setMode(initialMode, { resizeWindow: false });
       },
       async refresh() {
         await loadBilling();
-        if (state.mode !== 'lunar') render();
+        render();
       },
       setMode,
       getMode: () => state.mode,
+      isLunar: () => state.showLunar,
+      toggleLunar: () => setShowLunar(!state.showLunar),
       openDraft(draft) {
         if (!draft) return;
         if (state.mode === 'pin') setMode('desk');

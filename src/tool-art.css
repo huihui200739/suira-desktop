@@ -300,6 +300,13 @@
   --cd-today-bg: #0f172a;
   --cd-today-ink: #ffffff;
   --cd-holiday-dot: #ef4444;
+  --cd-holiday-ink: #dc2626;
+  --cd-term-bg: rgb(245 158 11 / 14%);
+  --cd-term-ink: #b45309;
+  --cd-rest-bg: rgb(16 185 129 / 14%);
+  --cd-rest-ink: #047857;
+  --cd-work-bg: rgb(100 116 139 / 14%);
+  --cd-work-ink: #475569;
   --cd-danger-ink: #dc2626;
   --cd-muted: #64748b;
   --cd-faint: #94a3b8;
@@ -344,6 +351,13 @@ html[data-theme="warm"] #page-calendar {
     --cd-badge-shadow: 0 1px 5px rgb(0 0 0 / 65%), 0 0 0 1px rgb(255 255 255 / 14%);
     --cd-today-bg: var(--accent-9);
     --cd-today-ink: #082032;
+    --cd-holiday-ink: #fb7185;
+    --cd-term-bg: rgb(251 191 36 / 16%);
+    --cd-term-ink: #fbbf24;
+    --cd-rest-bg: rgb(52 211 153 / 16%);
+    --cd-rest-ink: #34d399;
+    --cd-work-bg: rgb(148 163 184 / 16%);
+    --cd-work-ink: #cbd5e1;
     --cd-danger-ink: #f87171;
     --cd-muted: #94a3b8;
     --cd-faint: #64748b;

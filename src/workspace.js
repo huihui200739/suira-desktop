@@ -3236,13 +3236,13 @@
       pin.classList.add('cal-classic-pin-btn');
       top.prepend(filterToggle);
 
-      // Route 1 Desk Calendar <-> Classic Lunar Toggle & Desktop Pin Tear-Off Controls
+      // Route 1 Desk Calendar Inline Lunar Toggle & Desktop Pin Tear-Off Controls
       const lunarToggleBtn = document.createElement('button');
       lunarToggleBtn.id = 'calendar-mode-lunar-btn';
       lunarToggleBtn.type = 'button';
       lunarToggleBtn.className = 'cal-mode-pill';
       lunarToggleBtn.textContent = '🏮 农历';
-      lunarToggleBtn.title = '切换到农历、节假日与完整月历';
+      lunarToggleBtn.title = '在活页日历中显示 / 隐藏农历、节气与法定节假日';
       lunarToggleBtn.setAttribute('aria-pressed', 'false');
 
       const pinTearOffBtn = document.createElement('button');
@@ -3250,7 +3250,7 @@
       pinTearOffBtn.type = 'button';
       pinTearOffBtn.className = 'cal-mode-pill';
       pinTearOffBtn.textContent = '📌 钉住';
-      pinTearOffBtn.title = '收折为桌面迷你撕页挂件 (300×210)';
+      pinTearOffBtn.title = '收折为桌面迷你撕页挂件 (292×184)';
 
       const expandFromPinBtn = document.createElement('button');
       expandFromPinBtn.id = 'calendar-mode-expand-btn';
@@ -3259,11 +3259,10 @@
       expandFromPinBtn.textContent = '↗ 展开';
       expandFromPinBtn.title = '展开回完整活页日历';
 
-      const syncCalendarModeButtons = (mode) => {
-        const isLunar = mode === 'lunar';
-        lunarToggleBtn.textContent = isLunar ? '🗓 活页' : '🏮 农历';
-        lunarToggleBtn.title = isLunar ? '返回活页订阅日历 (440×690)' : '切换到农历、节假日与完整月历 (980×700)';
-        lunarToggleBtn.setAttribute('aria-pressed', String(isLunar));
+      const syncCalendarModeButtons = (mode, showLunar = false) => {
+        lunarToggleBtn.textContent = showLunar ? '🏮 农历中' : '🏮 农历';
+        lunarToggleBtn.setAttribute('aria-pressed', String(Boolean(showLunar)));
+        lunarToggleBtn.hidden = mode === 'pin';
         pinTearOffBtn.hidden = mode !== 'desk';
         expandFromPinBtn.hidden = mode !== 'pin';
       };
@@ -3276,19 +3275,12 @@
         notify,
         getEvents: () => events,
         reloadEvents: loadCalendar,
-        onOpenLunarIcs: () => {
-          calendarDesk?.setMode('lunar');
-          const subsPanel = $('calendar-subs-panel');
-          if (subsPanel) subsPanel.hidden = false;
-        },
         onModeChange: syncCalendarModeButtons
       });
 
       lunarToggleBtn.onclick = safe(async () => {
         if (!calendarDesk) return;
-        const next = calendarDesk.getMode() === 'lunar' ? 'desk' : 'lunar';
-        await calendarDesk.setMode(next);
-        if (next === 'lunar') calendar();
+        await calendarDesk.toggleLunar();
       });
       pinTearOffBtn.onclick = safe(async () => {
         await calendarDesk?.setMode('pin');
