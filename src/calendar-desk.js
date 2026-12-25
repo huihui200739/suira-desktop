@@ -350,12 +350,22 @@
       calibratingKey: null, // `${accId}:${winId}`
       billingItems: [],
       quotaAccounts: [],
-      composer: null,       // null | { kind: 'billing'|'quota'|'event', data: {...} }
+      composer: null,       // null | { kind: 'billing'|'quota'|'event', data: {...}, ocrNotice?: {...} }
       capturingOcr: false,
+      capturingQuotaOcr: false,
       popDay: null
     };
 
     const $r = (id) => root.querySelector('#' + id);
+
+    // Allow Esc key to cleanly close any open composer sheet
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && state.composer && state.mode === 'desk') {
+        ev.preventDefault();
+        state.composer = null;
+        render();
+      }
+    });
 
     // Live 30s countdown refresh for active quota timers (pauses when hidden)
     const quotaTick = setInterval(() => {
@@ -539,21 +549,22 @@
       $r('cd-bill-name')?.focus();
     }
 
-    function openQuotaComposer(initial = {}) {
+    function openQuotaComposer(initial = {}, ocrNotice = null) {
       const preset = QUOTA_PRESETS[0];
       const baseWins = Array.isArray(initial.windows) && initial.windows.length
         ? initial.windows.map((w) => ({ ...w }))
         : preset.windows.map((w) => ({ ...w }));
       const shortWin = baseWins.find((w) => w.kind === 'rolling' && w.durationHours < 72)
-        || { id: 'w_short', kind: 'rolling', label: '5小时窗口', enabled: false, durationHours: 5, resetAt: null };
+        || { id: 'w_short', kind: 'rolling', label: '5小时窗口', enabled: false, durationHours: 5, resetAt: null, remainingPercent: null };
       const weekWin = baseWins.find((w) => w.kind === 'rolling' && w.durationHours >= 72)
-        || { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: false, durationHours: 168, resetAt: null };
+        || { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: false, durationHours: 168, resetAt: null, remainingPercent: null };
       const monthWin = baseWins.find((w) => w.kind === 'monthly')
         || { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: false, monthlyDay: new Date().getDate() };
 
       state.tab = 'quotas';
       state.composer = {
         kind: 'quota',
+        ocrNotice,
         data: {
           id: initial.id || '',
           name: initial.name || '',
@@ -597,12 +608,15 @@
 
     function renderComposer() {
       const host = $r('cd-composer-host');
+      const fullView = root.querySelector('.cd-full-view');
       if (!host) return;
       if (!state.composer) {
+        fullView?.classList.remove('is-composing');
         host.hidden = true;
         host.innerHTML = '';
         return;
       }
+      fullView?.classList.add('is-composing');
       host.hidden = false;
 
       if (state.composer.kind === 'billing') {
@@ -612,7 +626,10 @@
           <form class="cd-composer" id="cd-bill-form">
             <div class="cd-composer-head">
               <span>${d.id ? '编辑订阅' : '贴入新订阅'}</span>
-              <button type="button" class="cd-mini-btn" id="cd-parse-paste" title="从剪贴板里的账单文字自动识别">✨ 粘贴账单识别</button>
+              <div class="cd-composer-head-actions">
+                <button type="button" class="cd-mini-btn" id="cd-parse-paste" title="从剪贴板里的账单文字自动识别">✨ 粘贴识别</button>
+                <button type="button" class="cd-mini-btn" id="cd-composer-back">← 返回</button>
+              </div>
             </div>
             <div class="cd-brand-strip" role="listbox" aria-label="选择服务图标">
               ${quickBrands.map((b) => `<button type="button" class="cd-brand-chip ${d.brand === b ? 'is-active' : ''}" data-pick-brand="${b}">${esc(BRAND_VISUALS[b].label)}</button>`).join('')}
@@ -672,6 +689,7 @@
             notify('请先复制账单文字，或直接点「📸 识账单」截屏识别');
           }
         };
+        $r('cd-composer-back').onclick = () => { state.composer = null; render(); };
         $r('cd-composer-cancel').onclick = () => { state.composer = null; render(); };
         $r('cd-bill-form').onsubmit = async (ev) => {
           ev.preventDefault();
@@ -703,17 +721,28 @@
 
       if (state.composer.kind === 'quota') {
         const d = state.composer.data;
+        const ocr = state.composer.ocrNotice;
         const providers = ['chatgpt', 'claude', 'cursor', 'gemini', 'github', 'custom'];
+        const activeResetTs = d.weekWin.resetAt || d.shortWin.resetAt || null;
+        const activeResetLabel = d.weekWin.resetAt ? '每周额度重置时间' : (d.shortWin.resetAt ? '短周期重置时间' : '可选：直接指定恢复时间');
+        const bannerHtml = ocr
+          ? `<div class="cd-ocr-banner ${ocr.matched ? 'is-matched' : ''}">${esc(ocr.text)}</div>`
+          : '';
         host.innerHTML = `
           <form class="cd-composer" id="cd-quota-form">
             <div class="cd-composer-head">
-              <span>${d.id ? '编辑额度规则' : '新增 AI 额度账号'}</span>
+              <span>${d.id ? '更新额度状态' : '新增 AI 额度账号'}</span>
+              <div class="cd-composer-head-actions">
+                <button type="button" class="cd-mini-btn" id="cd-q-paste-parse" title="从剪贴板里的额度文字自动识别">✨ 粘贴识别</button>
+                <button type="button" class="cd-mini-btn" id="cd-composer-back">← 返回</button>
+              </div>
             </div>
+            ${bannerHtml}
             <div class="cd-brand-strip" role="listbox" aria-label="快捷方案模板">
               ${QUOTA_PRESETS.map((p) => `<button type="button" class="cd-brand-chip" data-q-preset="${p.id}">${esc(p.short)} · ${esc(p.desc)}</button>`).join('')}
             </div>
             <div class="cd-form-grid">
-              <input id="cd-q-name" class="cd-input" placeholder="账号别名（如 OpenAI #1 主力）" maxlength="60" value="${esc(d.name)}" required>
+              <input id="cd-q-name" class="cd-input" placeholder="账号名称（如 Quan Pham / OpenAI #1）" maxlength="60" value="${esc(d.name)}" required>
               <div class="cd-form-provider">
                 <select id="cd-q-provider" class="cd-input" aria-label="平台">
                   ${providers.map((p) => `<option value="${p}" ${d.provider === p ? 'selected' : ''}>${esc(BRAND_VISUALS[p].label)}</option>`).join('')}
@@ -738,14 +767,19 @@
                 <div class="cd-unit-field"><input id="cd-q-day-month" class="cd-input" type="number" min="1" max="31" value="${esc(d.monthWin.monthlyDay || 1)}" title="每月几号重置"><span class="cd-unit-tag">日</span></div>
               </div>
             </div>
+            <div class="cd-form-grid">
+              <div class="cd-unit-field"><input id="cd-q-pct-short" class="cd-input" type="number" min="0" max="100" placeholder="5h剩余" value="${d.shortWin.remainingPercent !== null && d.shortWin.remainingPercent !== undefined ? esc(d.shortWin.remainingPercent) : ''}"><span class="cd-unit-tag">5h%</span></div>
+              <div class="cd-unit-field"><input id="cd-q-pct-week" class="cd-input" type="number" min="0" max="100" placeholder="周剩余" value="${d.weekWin.remainingPercent !== null && d.weekWin.remainingPercent !== undefined ? esc(d.weekWin.remainingPercent) : ''}"><span class="cd-unit-tag">周%</span></div>
+            </div>
+            <input id="cd-q-reset-at" class="cd-input" type="datetime-local" title="${esc(activeResetLabel)}" aria-label="${esc(activeResetLabel)}" value="${activeResetTs ? esc(toDatetimeLocalValue(activeResetTs)) : ''}">
             <div class="cd-check-row">
               <label><input type="checkbox" class="cd-switch" id="cd-q-login" ${d.loggedIn ? 'checked' : ''}>当前已登录</label>
               <label><input type="checkbox" class="cd-switch" id="cd-q-remind" ${d.remindOnReset ? 'checked' : ''}>额度恢复时系统提醒</label>
             </div>
-            <input id="cd-q-note" class="cd-input" placeholder="备注（如邮箱尾号 / 哪台浏览器登录）" maxlength="160" value="${esc(d.note)}">
+            <input id="cd-q-note" class="cd-input" placeholder="备注（如邮箱尾号 / 额度余额）" maxlength="160" value="${esc(d.note)}">
             <div class="cd-composer-foot">
               <button type="button" class="cd-mini-btn" id="cd-composer-cancel">取消</button>
-              <button type="submit" class="cd-btn-solid">✓ 保存账号</button>
+              <button type="submit" class="cd-btn-solid">${d.id ? '✓ 更新账号状态' : '✓ 保存账号'}</button>
             </div>
           </form>
         `;
@@ -766,6 +800,25 @@
             });
           };
         });
+        $r('cd-q-paste-parse').onclick = async () => {
+          try {
+            const text = await navigator.clipboard.readText();
+            if (!text || !text.trim()) return notify('剪贴板里没有额度文字，也可以直接点「📸 识额度」截图');
+            const parsed = await api.calendarQuotaParse(text);
+            if (parsed?.draft) {
+              const notice = {
+                matched: Boolean(parsed.matchedAccountId),
+                text: parsed.matchedAccountId
+                  ? `✓ 已匹配已有账号「${parsed.matchedAccountName}」${parsed.summary ? ' · ' + parsed.summary : ''}`
+                  : `✨ 已识别账号「${parsed.draft.name}」${parsed.summary ? ' · ' + parsed.summary : ''}`
+              };
+              openQuotaComposer(parsed.draft, notice);
+            }
+          } catch {
+            notify('请先复制额度弹窗文字，或直接点「📸 识额度」截屏');
+          }
+        };
+        $r('cd-composer-back').onclick = () => { state.composer = null; render(); };
         $r('cd-composer-cancel').onclick = () => { state.composer = null; render(); };
         $r('cd-quota-form').onsubmit = async (ev) => {
           ev.preventDefault();
@@ -780,6 +833,23 @@
           const shortHrs = Math.max(0.5, Number($r('cd-q-hrs-short').value || 5));
           const weekDays = Math.max(1, Number($r('cd-q-days-week').value || 7));
           const monthDay = Math.max(1, Math.min(31, Number($r('cd-q-day-month').value || 1)));
+          const rawShortPct = $r('cd-q-pct-short').value;
+          const rawWeekPct = $r('cd-q-pct-week').value;
+          const shortPct = rawShortPct === '' ? null : Math.max(0, Math.min(100, Math.round(Number(rawShortPct))));
+          const weekPct = rawWeekPct === '' ? null : Math.max(0, Math.min(100, Math.round(Number(rawWeekPct))));
+          const rawResetVal = $r('cd-q-reset-at').value;
+          const parsedReset = rawResetVal ? Date.parse(rawResetVal) : NaN;
+          let shortReset = shortEn ? d.shortWin.resetAt : null;
+          let weekReset = weekEn ? d.weekWin.resetAt : null;
+          if (Number.isFinite(parsedReset)) {
+            const diffHrs = (parsedReset - Date.now()) / 3600000;
+            if (weekEn && (weekPct === 0 || !shortEn || diffHrs > shortHrs + 1)) {
+              weekReset = parsedReset;
+              if (shortPct !== null && shortPct > 0) shortReset = null;
+            } else if (shortEn) {
+              shortReset = parsedReset;
+            }
+          }
           const payload = {
             id: d.id || undefined,
             name,
@@ -789,8 +859,8 @@
             remindOnReset: $r('cd-q-remind').checked,
             note: $r('cd-q-note').value.trim(),
             windows: [
-              { id: d.shortWin.id || 'w_short', kind: 'rolling', label: $r('cd-q-lbl-short').value.trim() || `${shortHrs}小时窗口`, enabled: shortEn, durationHours: shortHrs, resetAt: shortEn ? d.shortWin.resetAt : null },
-              { id: d.weekWin.id || 'w_week', kind: 'rolling', label: $r('cd-q-lbl-week').value.trim() || '每周额度', enabled: weekEn, durationHours: weekDays * 24, resetAt: weekEn ? d.weekWin.resetAt : null },
+              { id: d.shortWin.id || 'w_short', kind: 'rolling', label: $r('cd-q-lbl-short').value.trim() || `${shortHrs}小时窗口`, enabled: shortEn, durationHours: shortHrs, resetAt: shortReset, remainingPercent: shortEn ? shortPct : null },
+              { id: d.weekWin.id || 'w_week', kind: 'rolling', label: $r('cd-q-lbl-week').value.trim() || '每周额度', enabled: weekEn, durationHours: weekDays * 24, resetAt: weekReset, remainingPercent: weekEn ? weekPct : null },
               { id: d.monthWin.id || 'w_month', kind: 'monthly', label: $r('cd-q-lbl-month').value.trim() || '每月充值/重置', enabled: monthEn, monthlyDay: monthDay }
             ]
           };
@@ -798,8 +868,15 @@
           if (!res?.ok) return notify(res?.error || '保存账号失败', 'error');
           state.quotaAccounts = res.accounts || [];
           state.composer = null;
-          notify('额度账号已保存');
+          const focusReset = weekReset || shortReset;
+          if (focusReset && focusReset > Date.now()) {
+            const dt = new Date(focusReset);
+            state.month = new Date(dt.getFullYear(), dt.getMonth(), 1);
+            state.popDay = dt.getDate();
+          }
+          notify(d.id ? `已更新「${name}」的最新额度状态` : `已保存账号「${name}」`);
           render();
+          state.popDay = null;
         };
         return;
       }
@@ -809,6 +886,7 @@
         <form class="cd-composer" id="cd-ev-form">
           <div class="cd-composer-head">
             <span>${d.id ? '编辑日程' : '记一条日程 / 倒数日'}</span>
+            <button type="button" class="cd-mini-btn" id="cd-composer-back">← 返回</button>
           </div>
           <input id="cd-ev-title" class="cd-input" placeholder="日程或倒数日标题（如：产品评审会 / 春节）" maxlength="120" value="${esc(d.title)}" required>
           <div class="cd-form-grid">
@@ -833,6 +911,7 @@
           </div>
         </form>
       `;
+      $r('cd-composer-back').onclick = () => { state.composer = null; render(); };
       $r('cd-composer-cancel').onclick = () => { state.composer = null; render(); };
       $r('cd-ev-form').onsubmit = async (ev) => {
         ev.preventDefault();
@@ -1074,7 +1153,7 @@
         actionsHost.innerHTML = `
           ${showSort ? `<button type="button" class="cd-action-pill" id="cd-sort-btn">${state.sortBy === 'date' ? '按日期' : '按金额'}</button>` : ''}
           <button type="button" class="cd-action-pill is-primary" id="cd-ocr-btn" ${state.capturingOcr ? 'disabled' : ''}>${state.capturingOcr ? '识别中…' : '📸 识账单'}</button>
-          <button type="button" class="cd-action-pill" id="cd-add-bill-btn">＋ 记一笔</button>
+          <button type="button" class="cd-action-pill" id="cd-add-bill-btn" ${state.composer?.kind === 'billing' ? 'hidden' : ''}>＋ 记一笔</button>
         `;
         if (showSort) {
           $r('cd-sort-btn').onclick = () => {
@@ -1082,7 +1161,10 @@
             render();
           };
         }
-        $r('cd-add-bill-btn').onclick = () => openBillingComposer();
+        $r('cd-add-bill-btn').onclick = () => {
+          if (state.composer?.kind === 'billing') { state.composer = null; render(); }
+          else openBillingComposer();
+        };
         $r('cd-ocr-btn').onclick = async () => {
           if (state.capturingOcr || typeof api.calendarBillingCapture !== 'function') return;
           state.capturingOcr = true;
@@ -1101,16 +1183,44 @@
       } else if (state.tab === 'quotas') {
         $r('cd-list-title').textContent = `账号额度 (${state.quotaAccounts.length})`;
         actionsHost.innerHTML = `
-          <button type="button" class="cd-action-pill is-primary" id="cd-add-quota-btn">＋ 添加账号</button>
+          <button type="button" class="cd-action-pill is-primary" id="cd-quota-ocr-btn" ${state.capturingQuotaOcr ? 'disabled' : ''}>${state.capturingQuotaOcr ? '识别中…' : '📸 识额度'}</button>
+          <button type="button" class="cd-action-pill" id="cd-add-quota-btn" ${state.composer?.kind === 'quota' ? 'hidden' : ''}>＋ 添加账号</button>
         `;
-        $r('cd-add-quota-btn').onclick = () => openQuotaComposer();
+        $r('cd-add-quota-btn').onclick = () => {
+          if (state.composer?.kind === 'quota') { state.composer = null; render(); }
+          else openQuotaComposer();
+        };
+        $r('cd-quota-ocr-btn').onclick = async () => {
+          if (state.capturingQuotaOcr || typeof api.calendarQuotaCapture !== 'function') return;
+          state.capturingQuotaOcr = true;
+          render();
+          try {
+            const res = await api.calendarQuotaCapture();
+            if (res?.canceled) return;
+            if (!res?.ok) return notify(res?.error || '未能识别额度截图', 'error');
+            const notice = {
+              matched: Boolean(res.matchedAccountId),
+              text: res.matchedAccountId
+                ? `✓ 已匹配已有账号「${res.matchedAccountName}」${res.summary ? ' · ' + res.summary : ''}`
+                : `✨ 已从截图自动识别「${res.draft?.name || 'AI 账号'}」${res.summary ? ' · ' + res.summary : ''}`
+            };
+            openQuotaComposer(res.draft || {}, notice);
+            notify(res.matchedAccountId ? `已自动匹配「${res.matchedAccountName}」，请确认更新` : '已离线识别账号与额度状态，核对后保存');
+          } finally {
+            state.capturingQuotaOcr = false;
+            render();
+          }
+        };
       } else {
         $r('cd-list-title').textContent = '本月日程';
         actionsHost.innerHTML = `
           <button type="button" class="cd-action-pill" id="cd-ics-import-btn" title="导入 .ics 日历文件">导入 .ics</button>
-          <button type="button" class="cd-action-pill is-primary" id="cd-add-ev-btn">＋ 记日程</button>
+          <button type="button" class="cd-action-pill is-primary" id="cd-add-ev-btn" ${state.composer?.kind === 'event' ? 'hidden' : ''}>＋ 记日程</button>
         `;
-        $r('cd-add-ev-btn').onclick = () => openEventComposer();
+        $r('cd-add-ev-btn').onclick = () => {
+          if (state.composer?.kind === 'event') { state.composer = null; render(); }
+          else openEventComposer();
+        };
         $r('cd-ics-import-btn').onclick = async () => {
           if (typeof api.calendarImportIcs !== 'function') return;
           const res = await api.calendarImportIcs();
@@ -1265,7 +1375,7 @@
               <div class="cd-empty-panel">
                 <div class="cd-empty-head">
                   <b>添加你的 AI 额度账号</b>
-                  <span>支持自定义 5h / 周 / 月规则</span>
+                  <span>点右上「📸 识额度」直接截弹窗自动录入</span>
                 </div>
                 <div class="cd-starter-grid">
                   ${topPresets.map((p) => `
@@ -1318,13 +1428,22 @@
             }
             const rem = w.resetAt ? w.resetAt - nowMs : 0;
             const cooling = rem > 0;
+            const hasPct = w.remainingPercent !== null && w.remainingPercent !== undefined;
+            const pct = hasPct ? Math.max(0, Math.min(100, Number(w.remainingPercent))) : null;
+            const fillTone = pct === 0 ? 'is-zero' : (pct !== null && pct <= 25 ? 'is-warn' : '');
+            const statusText = cooling
+              ? `${hasPct ? `剩 ${pct}% · ` : ''}剩 ${formatRemaining(rem)} (${formatResetClock(w.resetAt, nowMs)})`
+              : (hasPct ? `剩 ${pct}%` : '● 满血可用');
             const defaultTriggerLabel = w.durationHours >= 24 ? `记+${Math.round(w.durationHours / 24)}天` : `⚡ 触限+${w.durationHours}h`;
             return `
               <div>
-                <div class="cd-qwin-row ${cooling ? 'is-cooling' : ''}">
-                  <div class="cd-qwin-left">
-                    <span class="cd-qwin-label">${esc(w.label)}</span>
-                    <span class="cd-qwin-status">${cooling ? `剩 ${formatRemaining(rem)} · ${formatResetClock(w.resetAt, nowMs)}` : '● 满血可用'}</span>
+                <div class="cd-qwin-row ${cooling || pct === 0 ? 'is-cooling' : ''}">
+                  <div class="cd-qwin-meta-wrap">
+                    <div class="cd-qwin-left">
+                      <span class="cd-qwin-label">${esc(w.label)}</span>
+                      <span class="cd-qwin-status">${esc(statusText)}</span>
+                    </div>
+                    ${hasPct ? `<div class="cd-qwin-bar"><div class="cd-qwin-fill ${fillTone}" style="width:${pct}%"></div></div>` : ''}
                   </div>
                   <div class="cd-qwin-actions">
                     ${cooling

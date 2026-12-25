@@ -408,6 +408,8 @@ contextBridge.exposeInMainWorld('suira', {
     calendarQuotaList: () => ipcRenderer.invoke('workspace:calendar-quota-list'),
     calendarQuotaSave: (payload) => ipcRenderer.invoke('workspace:calendar-quota-save', payload),
     calendarQuotaRemove: (id) => ipcRenderer.invoke('workspace:calendar-quota-remove', id),
+    calendarQuotaParse: (text) => ipcRenderer.invoke('workspace:calendar-quota-parse', text),
+    calendarQuotaCapture: () => ipcRenderer.invoke('workspace:calendar-quota-capture'),
     calendarGetWindowMode: () => ipcRenderer.invoke('workspace:calendar-window-mode-get'),
     calendarSetWindowMode: (mode) => ipcRenderer.invoke('workspace:calendar-window-mode', mode),
     previewImages: (id,references) => ipcRenderer.invoke('workspace:preview-images',id,references),

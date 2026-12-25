@@ -220,6 +220,67 @@ const { SuiraStore } = require('../lib/store');
         assert.equal(sqq2.getCalendarQuotas()[1].windows[0].enabled, false);
         await sqq2.dispose?.();
       }
+      // 7b. Offline OCR quota parser: exact Codex Chinese popup (Image 3 scenario!) + auto-matching existing account
+      const codexPopupText = [
+        '你的使用额度已用完，将于 12月29日',
+        '21:12 重置',
+        '升级订阅或添加额度，即可立即获得更多',
+        '用量；也可以先开启新的即时聊天，等待',
+        '用量重置。',
+        '添加额度',
+        '5 小时用量上限 剩余 78%',
+        '每周限额 剩余 0%',
+        '额度 额度：0',
+        '管理用量',
+        'QP Quan Pham !'
+      ].join('\n');
+
+      const parsedNew = quota.parseQuotaFromText(codexPopupText, [], new Date(2026, 11, 25, 23, 6));
+      assert.equal(parsedNew.ok, true);
+      assert.equal(parsedNew.detectedName, 'Quan Pham');
+      assert.equal(parsedNew.draft.name, 'Quan Pham');
+      assert.equal(parsedNew.draft.provider, 'chatgpt');
+      assert.equal(parsedNew.draft.windows[0].enabled, true);
+      assert.equal(parsedNew.draft.windows[0].remainingPercent, 78);
+      assert.equal(parsedNew.draft.windows[0].resetAt, null);
+      assert.equal(parsedNew.draft.windows[1].enabled, true);
+      assert.equal(parsedNew.draft.windows[1].remainingPercent, 0);
+      assert.ok(parsedNew.draft.windows[1].resetAt > Date.parse('2026-12-29T12:00:00'));
+      const resetDt = new Date(parsedNew.draft.windows[1].resetAt);
+      assert.equal(resetDt.getMonth() + 1, 12);
+      assert.equal(resetDt.getDate(), 29);
+      assert.equal(resetDt.getHours(), 21);
+      assert.equal(resetDt.getMinutes(), 12);
+
+      // Re-scanning the same account automatically matches existing Quan Pham record!
+      const savedQuan = quota.cleanQuotaAccount(parsedNew.draft);
+      const parsedUpdate = quota.parseQuotaFromText(codexPopupText, [savedQuan], new Date(2026, 11, 25, 23, 6));
+      assert.equal(parsedUpdate.matchedAccountId, savedQuan.id);
+      assert.equal(parsedUpdate.draft.id, savedQuan.id);
+
+      // English Claude popup with relative reset time ("Resets in 2h 35m") & 5h hit 0%
+      const claudeEn = quota.parseQuotaFromText(
+        'Claude Pro\n5-hour limit 0% remaining\nResets in 2h 35m\nWeekly limit 64% left\nalice@example.com',
+        [],
+        new Date(2026, 11, 25, 10, 0)
+      );
+      assert.equal(claudeEn.draft.provider, 'claude');
+      assert.equal(claudeEn.draft.name, 'alice@example.com');
+      assert.equal(claudeEn.draft.windows[0].remainingPercent, 0);
+      assert.ok(claudeEn.draft.windows[0].resetAt > new Date(2026, 11, 25, 12, 0).getTime());
+      assert.equal(claudeEn.draft.windows[1].remainingPercent, 64);
+      assert.equal(claudeEn.draft.windows[1].resetAt, null);
+
+      // $100 tier screenshot with ONLY weekly limit (no 5h line)
+      const tier100Ocr = quota.parseQuotaFromText(
+        '每周限额 剩余 42%\n管理用量\nBob Chen',
+        [],
+        new Date(2026, 11, 25, 10, 0)
+      );
+      assert.equal(tier100Ocr.draft.name, 'Bob Chen');
+      assert.equal(tier100Ocr.draft.windows[0].enabled, false);
+      assert.equal(tier100Ocr.draft.windows[1].enabled, true);
+      assert.equal(tier100Ocr.draft.windows[1].remainingPercent, 42);
     }
 
     // 8. Syntax check on renderer desk module

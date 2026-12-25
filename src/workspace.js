@@ -3258,6 +3258,7 @@
       expandFromPinBtn.className = 'cal-mode-pill';
       expandFromPinBtn.textContent = '↗ 展开';
       expandFromPinBtn.title = '展开回完整活页日历';
+      expandFromPinBtn.hidden = true;
 
       const syncCalendarModeButtons = (mode, showLunar = false) => {
         lunarToggleBtn.textContent = showLunar ? '🏮 农历中' : '🏮 农历';

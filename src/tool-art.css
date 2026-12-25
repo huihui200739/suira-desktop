@@ -274,6 +274,7 @@
 /* ==========================================================================
    Calendar Desk Surface Tokens & Subscription Brand Art Colours
    ========================================================================== */
+html.tool-window[data-tool="calendar"],
 #page-calendar {
   --cd-paper-bg: #ffffff;
   --cd-paper-edge: rgb(15 23 42 / 7%);
@@ -322,11 +323,16 @@
   --cd-ok-ink: #047857;
   --cd-cool-bg: rgb(245 158 11 / 15%);
   --cd-cool-ink: #b45309;
+  --cd-bar-track: rgb(15 23 42 / 9%);
+  --cd-bar-ok: #10b981;
+  --cd-bar-warn: #f59e0b;
+  --cd-bar-zero: #ef4444;
   --cd-danger-ink: #dc2626;
   --cd-muted: #64748b;
   --cd-faint: #94a3b8;
 }
 
+html[data-theme="warm"].tool-window[data-tool="calendar"],
 html[data-theme="warm"] #page-calendar {
   --cd-paper-bg: #fffdf8;
   --cd-paper-edge: rgb(120 88 52 / 12%);
@@ -358,6 +364,7 @@ html[data-theme="warm"] #page-calendar {
 }
 
 @media (prefers-color-scheme: dark) {
+  html.tool-window[data-tool="calendar"],
   #page-calendar {
     --cd-paper-bg: linear-gradient(180deg, #1b2436 0%, #161e2e 100%);
     --cd-paper-edge: rgb(255 255 255 / 9%);
@@ -399,6 +406,10 @@ html[data-theme="warm"] #page-calendar {
     --cd-ok-ink: #34d399;
     --cd-cool-bg: rgb(251 191 36 / 17%);
     --cd-cool-ink: #fbbf24;
+    --cd-bar-track: rgb(255 255 255 / 12%);
+    --cd-bar-ok: #34d399;
+    --cd-bar-warn: #fbbf24;
+    --cd-bar-zero: #f87171;
     --cd-danger-ink: #f87171;
     --cd-muted: #94a3b8;
     --cd-faint: #64748b;
