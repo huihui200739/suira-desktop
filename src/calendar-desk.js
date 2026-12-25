@@ -643,7 +643,7 @@
             <input id="cd-bill-note" class="cd-input" placeholder="备注（如：不想续费记得月底前取消）" maxlength="160" value="${esc(d.note)}">
             <div class="cd-composer-foot">
               <button type="button" class="cd-mini-btn" id="cd-composer-cancel">取消</button>
-              <button type="submit" class="cd-action-pill is-primary">✓ 贴上活页历</button>
+              <button type="submit" class="cd-btn-solid">✓ 贴上活页历</button>
             </div>
           </form>
         `;
@@ -714,38 +714,38 @@
             </div>
             <div class="cd-form-grid">
               <input id="cd-q-name" class="cd-input" placeholder="账号别名（如 OpenAI #1 主力）" maxlength="60" value="${esc(d.name)}" required>
-              <div class="cd-form-amount" style="grid-template-columns:86px 1fr">
+              <div class="cd-form-provider">
                 <select id="cd-q-provider" class="cd-input" aria-label="平台">
                   ${providers.map((p) => `<option value="${p}" ${d.provider === p ? 'selected' : ''}>${esc(BRAND_VISUALS[p].label)}</option>`).join('')}
                 </select>
-                <input id="cd-q-plan" class="cd-input" placeholder="档位标签（如 $100无5h）" maxlength="30" value="${esc(d.planLabel)}">
+                <input id="cd-q-plan" class="cd-input" placeholder="档位（如 $100无5h）" maxlength="30" value="${esc(d.planLabel)}">
               </div>
             </div>
             <div class="cd-rule-box">
               <div class="cd-rule-line">
-                <label class="cd-rule-check"><input type="checkbox" id="cd-q-en-short" ${d.shortWin.enabled ? 'checked' : ''}>短周期</label>
+                <label class="cd-rule-check"><input type="checkbox" class="cd-switch" id="cd-q-en-short" ${d.shortWin.enabled ? 'checked' : ''}>短周期</label>
                 <input id="cd-q-lbl-short" class="cd-input" value="${esc(d.shortWin.label)}" placeholder="如 5小时窗口" maxlength="20">
-                <input id="cd-q-hrs-short" class="cd-input" type="number" step="0.5" min="0.5" max="72" value="${esc(d.shortWin.durationHours || 5)}" title="滚动小时数" placeholder="小时">
+                <div class="cd-unit-field"><input id="cd-q-hrs-short" class="cd-input" type="number" step="0.5" min="0.5" max="72" value="${esc(d.shortWin.durationHours || 5)}" title="滚动小时数"><span class="cd-unit-tag">小时</span></div>
               </div>
               <div class="cd-rule-line">
-                <label class="cd-rule-check"><input type="checkbox" id="cd-q-en-week" ${d.weekWin.enabled ? 'checked' : ''}>每周限</label>
+                <label class="cd-rule-check"><input type="checkbox" class="cd-switch" id="cd-q-en-week" ${d.weekWin.enabled ? 'checked' : ''}>每周限</label>
                 <input id="cd-q-lbl-week" class="cd-input" value="${esc(d.weekWin.label)}" placeholder="如 每周额度" maxlength="20">
-                <input id="cd-q-days-week" class="cd-input" type="number" min="1" max="31" value="${esc(Math.max(1, Math.round((d.weekWin.durationHours || 168) / 24)))}" title="滚动天数（默认7天）" placeholder="天数">
+                <div class="cd-unit-field"><input id="cd-q-days-week" class="cd-input" type="number" min="1" max="31" value="${esc(Math.max(1, Math.round((d.weekWin.durationHours || 168) / 24)))}" title="滚动天数（默认7天）"><span class="cd-unit-tag">天</span></div>
               </div>
               <div class="cd-rule-line">
-                <label class="cd-rule-check"><input type="checkbox" id="cd-q-en-month" ${d.monthWin.enabled ? 'checked' : ''}>月重置</label>
+                <label class="cd-rule-check"><input type="checkbox" class="cd-switch" id="cd-q-en-month" ${d.monthWin.enabled ? 'checked' : ''}>月重置</label>
                 <input id="cd-q-lbl-month" class="cd-input" value="${esc(d.monthWin.label)}" placeholder="如 每月充值/重置" maxlength="20">
-                <input id="cd-q-day-month" class="cd-input" type="number" min="1" max="31" value="${esc(d.monthWin.monthlyDay || 1)}" title="每月几号重置" placeholder="几号">
+                <div class="cd-unit-field"><input id="cd-q-day-month" class="cd-input" type="number" min="1" max="31" value="${esc(d.monthWin.monthlyDay || 1)}" title="每月几号重置"><span class="cd-unit-tag">日</span></div>
               </div>
             </div>
             <div class="cd-check-row">
-              <label><input type="checkbox" id="cd-q-login" ${d.loggedIn ? 'checked' : ''}>🟢 当前已登录</label>
-              <label><input type="checkbox" id="cd-q-remind" ${d.remindOnReset ? 'checked' : ''}>🔔 额度恢复时系统提醒</label>
+              <label><input type="checkbox" class="cd-switch" id="cd-q-login" ${d.loggedIn ? 'checked' : ''}>当前已登录</label>
+              <label><input type="checkbox" class="cd-switch" id="cd-q-remind" ${d.remindOnReset ? 'checked' : ''}>额度恢复时系统提醒</label>
             </div>
             <input id="cd-q-note" class="cd-input" placeholder="备注（如邮箱尾号 / 哪台浏览器登录）" maxlength="160" value="${esc(d.note)}">
             <div class="cd-composer-foot">
               <button type="button" class="cd-mini-btn" id="cd-composer-cancel">取消</button>
-              <button type="submit" class="cd-action-pill is-primary">✓ 保存账号</button>
+              <button type="submit" class="cd-btn-solid">✓ 保存账号</button>
             </div>
           </form>
         `;
@@ -829,7 +829,7 @@
           <input id="cd-ev-notes" class="cd-input" placeholder="备注或会议链接（可选）" maxlength="400" value="${esc(d.text)}">
           <div class="cd-composer-foot">
             <button type="button" class="cd-mini-btn" id="cd-composer-cancel">取消</button>
-            <button type="submit" class="cd-action-pill is-primary">✓ 保存日程</button>
+            <button type="submit" class="cd-btn-solid">✓ 保存日程</button>
           </div>
         </form>
       `;
