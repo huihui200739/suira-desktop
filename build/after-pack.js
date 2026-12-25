@@ -26,6 +26,10 @@ function prunePackagedDir(stageDir) {
   pruneDirectoryEntries(onnxBinaries, ['win32']);
   pruneDirectoryEntries(path.join(onnxBinaries, 'win32'), ['x64']);
 
+  // Only the optional DirectML backend uses this private compiler. Electron
+  // ships a different dxcompiler.dll at the application root for graphics.
+  for (const name of ['DirectML.dll', 'dxcompiler.dll']) removeEntry(path.join(onnxBinaries, 'win32', 'x64'), name);
+
   const koffi = path.join(modules, 'koffi');
   for (const name of koffiSourceDirs) removeEntry(koffi, name);
 
@@ -41,6 +45,26 @@ function prunePackagedDir(stageDir) {
   }
 }
 
+// electron-builder locks the differential NSIS dictionary to 1 MiB. Keep
+// per-file compression and the normal blockmap generator. Scope the change
+// to the synchronous option selection in this target, even on build failure.
+function configureInstaller(target) {
+  if (target.name !== 'nsis' || !target.isBuildDifferentialAware) return;
+  const differential = require('app-builder-lib/out/targets/differentialUpdateInfoBuilder');
+  const buildPackage = target.buildAppPackage;
+  target.buildAppPackage = function (...args) {
+    const configure = differential.configureDifferentialAwareArchiveOptions;
+    try {
+      differential.configureDifferentialAwareArchiveOptions = options => ({
+        ...configure(options), dictSize: 64, solid: false
+      });
+      return buildPackage.apply(this, args);
+    } finally {
+      differential.configureDifferentialAwareArchiveOptions = configure;
+    }
+  };
+}
+
 async function afterPack(context) {
   // NSIS may build through an ASCII junction to the checkout. Check the
   // actual destination, including any redirect inside the staging tree.
@@ -52,6 +76,7 @@ async function afterPack(context) {
   for (const name of ['udata', 'debug.log']) removeEntry(stage, name);
   if (context.electronPlatformName !== 'win32') return;
 
+  for (const target of context.targets) configureInstaller(target);
   prunePackagedDir(stage);
   await require('./bundle-voice').copyNotices(path.join(stage, 'resources'));
   const sourceDir = path.resolve(__dirname, '../assets');
@@ -68,4 +93,5 @@ async function afterPack(context) {
 
 module.exports = afterPack;
 afterPack.prunePackagedDir = prunePackagedDir;
+afterPack.configureInstaller = configureInstaller;
 afterPack.windowsLocales = windowsLocales;

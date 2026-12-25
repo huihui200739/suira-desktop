@@ -949,6 +949,8 @@
 
     return {
       async init() {
+        // The first desk render reads Solar before the event list may be ready.
+        await window.CalendarData.ready();
         let initialMode = 'desk';
         if (typeof api.calendarGetWindowMode === 'function') {
           try {

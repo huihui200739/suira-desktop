@@ -988,7 +988,9 @@ const { openPageSession } = require('../tools/cdp-browser');
     await test('实机 DOM 验收 7：日历右栏单行快速输入与详细按钮不折行、标题栏无跳秒', async () => {
       await loadPage('index.html?tool=calendar', 1180, 800);
       await until(() => client.evaluate('document.querySelectorAll("#calendar-grid .calendar-day").length > 0 && Boolean(document.getElementById("calendar-quick-form")) && Boolean(document.getElementById("calendar-clock")?.textContent)'), 6000, 'calendar tool window');
-      await wait(120);
+      await until(() => client.evaluate('document.documentElement.dataset.calMode === "desk" && Boolean(document.getElementById("cd-month-title")?.textContent)'), 6000, 'desk calendar data');
+      await client.evaluate('document.getElementById("calendar-mode-lunar-btn").click(); true');
+      await until(() => client.evaluate('document.documentElement.dataset.calMode === "lunar" && document.getElementById("calendar-quick-title").offsetWidth > 0'), 6000, 'switch to full month calendar');
 
       const cal = await client.evaluate(`(() => {
         const clockText = document.getElementById('calendar-clock')?.textContent?.trim() || '';

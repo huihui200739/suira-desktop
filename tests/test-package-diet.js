@@ -14,12 +14,23 @@ const unpacked = 'resources/app.asar.unpacked';
 const unpackedModules = `${unpacked}/node_modules`;
 const locales = ['en-US.pak', 'zh-CN.pak', 'zh-TW.pak'];
 const unwantedOnnx = [
+  `${onnx}/win32/x64/DirectML.dll`,
+  `${onnx}/win32/x64/dxcompiler.dll`,
   `${onnx}/linux/x64/libonnxruntime.so`,
   `${onnx}/darwin/arm64/libonnxruntime.dylib`,
   `${onnx}/win32/arm64/onnxruntime.dll`
 ];
 
 assert.equal(typeof afterPack, 'function');
+const differential = require('app-builder-lib/out/targets/differentialUpdateInfoBuilder');
+const original = differential.configureDifferentialAwareArchiveOptions;
+const target = {
+  name: 'nsis', isBuildDifferentialAware: true,
+  buildAppPackage() { return differential.configureDifferentialAwareArchiveOptions({ withoutDir: true }); }
+};
+afterPack.configureInstaller(target);
+assert.deepEqual(target.buildAppPackage(), { withoutDir: true, solid: false, compression: 'normal', dictSize: 64 });
+assert.equal(differential.configureDifferentialAwareArchiveOptions, original);
 assert.ok(!Object.hasOwn(pkg.dependencies, 'tesseract.js'));
 assert.ok(pkg.dependencies['@gutenye/ocr-node']);
 for (const rules of [pkg.build.files, pkg.build.asarUnpack]) {
@@ -32,11 +43,22 @@ const includeModule = getNodeModuleFileMatcher(root, root, value => value, {}, {
 }).createFilter();
 const unpack = new FileMatcher(root, root, value => value, pkg.build.asarUnpack).createFilter();
 const fileStat = { isDirectory: () => false };
+for (const name of ['opencc-js', 'opencc-js/t2cn', 'pinyin-pro', 'pngjs', 'protobufjs', 'dompurify', '@techstark/opencv-js']) {
+  assert.equal(includeModule(require.resolve(name), fileStat), true, name);
+}
 for (const file of unwantedOnnx) {
   assert.equal(includeModule(path.join(root, file), fileStat), false, file);
   assert.equal(unpack(path.join(root, file), fileStat), false, file);
 }
 for (const file of [
+  'node_modules/opencc-js/dist/esm/full.js',
+  'node_modules/opencc-js/dist/esm-lib/dict/STPhrases.js',
+  'node_modules/opencc-js/dist/umd/cn2t.js',
+  'node_modules/pinyin-pro/dist/esm/data/dict1.mjs',
+  'node_modules/pngjs/browser.js',
+  'node_modules/qrcode/node_modules/pngjs/browser.js',
+  'node_modules/protobufjs/dist/protobuf.js',
+  'node_modules/dompurify/dist/purify.cov.cjs.js',
   'node_modules/koffi/lib/native/CMakeLists.txt',
   'node_modules/koffi/src/koffi/ffi.hh',
   'node_modules/onnxruntime-node/dist/binding.js.map'
@@ -60,6 +82,7 @@ console.log('PASS packaging filters retain the Windows x64 offline OCR runtime, 
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-package-diet-'));
 try {
   const retained = new Map([
+    ['dxcompiler.dll', Buffer.from('Electron graphics')],
     ...locales.map(name => [`locales/${name}`, Buffer.from(name)]),
     ...[
       `${onnx}/win32/x64/onnxruntime.dll`,

@@ -4,6 +4,12 @@
 
 更新不会在后台自行下载或在普通退出时偷偷安装。安装前保存 Markdown 和速记的随序草稿；外部 Markdown 原文件仍通过 Ctrl+S 写回。保存失败会取消安装，正在截图时也需先完成截图。更新包校验失败不得安装。开发模式与便携版不提供自动安装。
 
+## Windows 安装包体积与兼容性
+
+0.2.110 的完整安装包为 141,898,907 字节。NSIS 继续逐文件压缩并生成 `.blockmap`，7-Zip 字典从 1 MiB 调整到 64 MiB。首次跨压缩参数升级会重新下载较多数据块。升级 electron-builder 后，先用 `node tests/test-package-diet.js` 检查过滤规则，再用 `node tools/release-package-check.js` 核验实际安装包的非固实压缩、字典大小和 145 MB 体积上限。
+
+Windows 识字与语音使用 CPU。仅排除 ONNX Runtime 私有目录内的 DirectML 和配套编译库，保留 Electron 根目录的 `dxcompiler.dll`、离线识字模型、完整 MiSans 字体及授权文件。若以后启用 DirectML，需同步调整过滤规则、打包后清理和验证。发布检查使用隔离目录启动成品，并实际运行离线识字、拼音、简繁转换和二维码生成。
+
 ## 分发源
 
 源码维护在 `huihui200739/suira-desktop`。0.2.13 起，安装包、更新元数据和说明发布在公开的 [suira-updates](https://github.com/huihui200739/suira-updates)。客户端匿名检查和下载，不包含 GitHub 访问令牌。

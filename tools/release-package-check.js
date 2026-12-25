@@ -16,6 +16,7 @@ for (const file of [...files, ...fs.readdirSync(unpacked, { recursive: true }).m
     !/(?:^|\/)(?:linux\/.*\.so(?:\.[^/]*)?|darwin\/.*\.dylib)$/.test(file), `Unexpected packaged file: ${file}`);
   if (file.startsWith(`${onnxRoot}/`)) {
     const binaryPath = file.slice(onnxRoot.length + 1);
+    assert.doesNotMatch(binaryPath, /\/(?:DirectML|dxcompiler)\.dll$/i, 'Unexpected GPU-only ONNX library');
     assert.match(binaryPath, /^win32(?:\/x64(?:\/|$)|$)/, `Unexpected packaged ONNX platform: ${file}`);
   }
 }
@@ -107,6 +108,13 @@ try{
       stdio: ['ignore', output, 'pipe'], windowsHide: true, timeout: 90000
     });
   } finally { fs.closeSync(output); }
+  const listing = execFileSync(sevenZip, ['l', '-slt', archive], { encoding: 'utf8', windowsHide: true });
+  assert.match(listing, /^Solid = -\r?$/m, 'Differential updates require independent file streams');
+  assert.match(listing, /LZMA2:26\b/, 'Expected 64 MiB NSIS compression dictionary');
+  assert.ok(fs.statSync(installer).size < 145_000_000, 'Installer exceeded the 145 MB release budget');
+  const installedAsar = execFileSync(sevenZip, ['e', '-so', archive, 'resources/app.asar'],
+    { windowsHide: true, timeout: 90000, maxBuffer: 64 * 1024 * 1024 });
+  assert.ok(installedAsar.equals(fs.readFileSync(payload)), 'Installer includes stale application code');
   for(const [name,expected] of [['MiSansVF.ttf',fontSource.sha256],['MiSans-LICENSE.pdf',fontSource.licenseSha256]]){
     const bytes=execFileSync(sevenZip,['e','-so',archive,'resources/app.asar.unpacked/assets/fonts/'+name],{windowsHide:true,timeout:90000,maxBuffer:32*1024*1024});
     assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),expected,'Installer font bytes differ: '+name);
@@ -140,6 +148,37 @@ try {
   const isolatedExe = path.join(isolatedStage,path.basename(executable));
   assert.equal(fileHash(isolatedExe),fileHash(executable));
   assert.equal(fileHash(path.join(isolatedStage,'resources','app.asar')),fileHash(payload));
+  // Exercise real CPU inference and CJS dictionaries outside the checkout.
+  // Running the packaged executable prevents fallback to development modules.
+  const smokeOutput = execFileSync(isolatedExe, ['-e', `
+    const assert = require('node:assert/strict');
+    const load = require('node:module').createRequire(process.argv[1]);
+    const { PaddleOcrEngine } = load('./lib/paddle-ocr');
+    async function check() {
+      assert.equal(load('opencc-js').Converter({ from: 'cn', to: 'tw' })('软件'), '軟件');
+      assert.equal(load('opencc-js/t2cn').Converter({ from: 'tw', to: 'cn' })('測試'), '测试');
+      assert.equal(load('pinyin-pro').pinyin('微信', { pattern: 'first', type: 'array' }).join(''), 'wx');
+      assert.ok((await load('qrcode').toBuffer('Suira')).length);
+      const image = await load('sharp')(Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100">' +
+        '<rect width="400" height="100" fill="white"/>' +
+        '<text x="20" y="70" font-family="Arial" font-size="52">12345678</text></svg>'
+      )).png().toBuffer();
+      const engine = new PaddleOcrEngine();
+      try {
+        const result = await engine.recognizeBuffer(image);
+        assert.match(result.text, /12345678/);
+      } finally {
+        await engine.dispose();
+      }
+    }
+    check().then(() => console.log('OCR passed'), error => { console.error(error); process.exitCode = 1; });
+  `, path.join(isolatedStage,'resources','app.asar','main.js')], {
+    cwd: isolatedStage, env: { ...env, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true,
+    timeout: 60000, encoding: 'utf8'
+  });
+  assert.match(smokeOutput, /OCR passed/, 'Packaged OCR did not finish');
+  console.log('PASS packaged offline inference, pinyin, character conversion and QR encoding');
   execFileSync(isolatedExe, ['--diag', `--user-data-dir=${profile}`], {
     cwd: isolatedStage, env, encoding: 'utf8', windowsHide: true, timeout: 45000,
   });
@@ -172,7 +211,7 @@ const manifest = {
   checks: ['source-payload-byte-match', 'no-test-profile-or-obsolete-key-hook', 'installer-archive-crc',
     'updater-feed-and-sha512-match', 'original-font-and-license-sha256-in-nsis-payload',
     'required-production-dependency-closure', 'windows-locales-and-offline-ocr-payload', 'native-dll-nsis-byte-match',
-    'isolated-packaged-startup', 'authenticode-verified-status'],
+    'non-solid-64m-nsis', 'isolated-cpu-ocr-and-dictionaries', 'isolated-packaged-startup', 'authenticode-verified-status'],
   fontSha256: fontSource.sha256, signature: installerStatus === 'Valid' ? 'valid' : 'unsigned', published: false,
   payloadSha256: fileHash(payload), executableSha256: fileHash(executable)
 };

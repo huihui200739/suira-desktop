@@ -1,6 +1,6 @@
 {
   "name": "suira-desktop",
-  "version": "0.2.109",
+  "version": "0.2.110",
   "description": "随序 SUIRA — Windows 随手工作台。截图、剪贴板、日历与 Markdown，让零散内容自然接成工作流。",
   "main": "main.js",
   "author": "huihui200739",
@@ -133,7 +133,7 @@
     "appId": "com.suira.desktop",
     "productName": "随序",
     "artifactName": "Suira-${version}-${arch}.${ext}",
-    "releaseInfo": { "releaseNotesFile": "docs/distribution/0.2.109.md" },
+    "releaseInfo": { "releaseNotesFile": "docs/distribution/0.2.110.md" },
     "directories": {
       "output": "dist"
     },
@@ -161,6 +161,16 @@
       "assets/fonts/**/*",
       "native/bin/win32-x64/*.dll",
       "!node_modules/onnxruntime-node/bin/napi-v6/{linux,darwin,win32/arm64}{,/**/*}",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/{DirectML,dxcompiler}.dll",
+      "!node_modules/opencc-js/dist/{esm,esm-lib}{,/**/*}",
+      "!node_modules/opencc-js/dist/umd/cn2t.js",
+      "!node_modules/pinyin-pro/dist/esm{,/**/*}",
+      "!node_modules/**/pngjs/browser.js",
+      "!node_modules/dompurify/dist/purify.cov.cjs.js",
+      "!node_modules/protobufjs/dist{,/**/*}",
+      "!node_modules/js-clipper/demo.js",
+      "!node_modules/@techstark/opencv-js/src/types{,/**/*}",
+      "!node_modules/**/*.map",
       "!node_modules/koffi/{doc,vendor,lib/native,src/abi}{,/**/*}",
       "!node_modules/koffi/**/{CMakeLists.txt,*.md,*.h,*.hh,*.S}",
       "!node_modules/{koffi,@koromix/koffi-win32-x64,jsqr,@gutenye/ocr-models,onnxruntime-node,sharp,@img/*}/**/*.{d.ts,map,test.js}"
@@ -177,7 +187,7 @@
       "lib/qr.js",
       "node_modules/jsqr/**/*",
       "node_modules/@gutenye/ocr-models/**/*",
-      "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/**/*",
+      "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/{onnxruntime.dll,onnxruntime_binding.node}",
       "node_modules/sharp/**/*",
       "node_modules/@img/**/*"
     ],
