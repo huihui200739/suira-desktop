@@ -11,6 +11,7 @@
     cursor: { label: 'Cursor', svg: '<svg viewBox="0 0 24 24"><path d="M5 4l14 7.2-6.2 1.8L10.8 19 5 4z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>' },
     claude: { label: 'Claude', svg: '<svg viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15M6.7 6.7l10.6 10.6M17.3 6.7L6.7 17.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' },
     chatgpt: { label: 'ChatGPT', svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 6.5v11M7.2 9.2l9.6 5.6M16.8 9.2l-9.6 5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
+    gemini: { label: 'Gemini', svg: '<svg viewBox="0 0 24 24"><path d="M12 3.5c1.1 4.6 3.9 7.4 8.5 8.5-4.6 1.1-7.4 3.9-8.5 8.5-1.1-4.6-3.9-7.4-8.5-8.5 4.6-1.1 7.4-3.9 8.5-8.5z" fill="currentColor"/></svg>' },
     notion: { label: 'Notion', svg: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 16.5V8l6.2 8.5V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
     figma: { label: 'Figma', svg: '<svg viewBox="0 0 24 24"><circle class="cd-fg-blue" cx="14.5" cy="12" r="2.6"/><path class="cd-fg-red" d="M9.5 6.8a2.6 2.6 0 1 1 0 5.2H12V6.8H9.5z"/><path class="cd-fg-coral" d="M12 6.8h2.5a2.6 2.6 0 1 1 0 5.2H12V6.8z"/><path class="cd-fg-green" d="M9.5 12H12v5.2a2.6 2.6 0 1 1-2.5-5.2z"/><path class="cd-fg-purple" d="M9.5 12a2.6 2.6 0 0 1 0-5.2"/></svg>' },
     github: { label: 'GitHub', svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 15.5c1.5.7 4.5.7 6 0M9.5 10.5v1M14.5 10.5v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' },
@@ -35,6 +36,63 @@
     { brand: 'icloud', short: 'iCloud+', name: 'iCloud+ 200GB', amount: 21, currency: 'CNY', cycle: 'monthly' },
     { brand: 'bilibili', short: 'B站大会员', name: 'B站大会员', amount: 25, currency: 'CNY', cycle: 'monthly' },
     { brand: 'spotify', short: 'Spotify', name: 'Spotify', amount: 15, currency: 'CNY', cycle: 'monthly' }
+  ];
+
+  const QUOTA_PRESETS = [
+    {
+      id: 'chatgpt_plus', short: 'GPT Plus', desc: '5h + 每周', provider: 'chatgpt',
+      name: 'OpenAI #1', planLabel: 'Plus · 5h+周',
+      windows: [
+        { id: 'w_short', kind: 'rolling', label: '5小时窗口', enabled: true, durationHours: 5, resetAt: null },
+        { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: true, durationHours: 168, resetAt: null },
+        { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: false, monthlyDay: 1 }
+      ]
+    },
+    {
+      id: 'chatgpt_100', short: 'GPT $100', desc: '无5h · 周/月', provider: 'chatgpt',
+      name: 'OpenAI $100', planLabel: '$100 · 无5h',
+      windows: [
+        { id: 'w_short', kind: 'rolling', label: '5小时窗口', enabled: false, durationHours: 5, resetAt: null },
+        { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: true, durationHours: 168, resetAt: null },
+        { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: true, monthlyDay: 1 }
+      ]
+    },
+    {
+      id: 'claude_pro', short: 'Claude', desc: '5h + 每周', provider: 'claude',
+      name: 'Claude #1', planLabel: 'Pro · 5h+周',
+      windows: [
+        { id: 'w_short', kind: 'rolling', label: '5小时窗口', enabled: true, durationHours: 5, resetAt: null },
+        { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: true, durationHours: 168, resetAt: null },
+        { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: false, monthlyDay: 1 }
+      ]
+    },
+    {
+      id: 'custom', short: '自定义规则', desc: '自由组合', provider: 'custom',
+      name: '我的 AI 账号', planLabel: '自定义',
+      windows: [
+        { id: 'w_short', kind: 'rolling', label: '短周期窗口', enabled: true, durationHours: 5, resetAt: null },
+        { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: false, durationHours: 168, resetAt: null },
+        { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: false, monthlyDay: 1 }
+      ]
+    },
+    {
+      id: 'cursor_pro', short: 'Cursor', desc: '按月重置', provider: 'cursor',
+      name: 'Cursor Pro', planLabel: '按月重置',
+      windows: [
+        { id: 'w_short', kind: 'rolling', label: '短周期窗口', enabled: false, durationHours: 5, resetAt: null },
+        { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: false, durationHours: 168, resetAt: null },
+        { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: true, monthlyDay: 1 }
+      ]
+    },
+    {
+      id: 'gemini_pro', short: 'Gemini', desc: '24h 重置', provider: 'gemini',
+      name: 'Gemini #1', planLabel: '24h 窗口',
+      windows: [
+        { id: 'w_short', kind: 'rolling', label: '24小时额度', enabled: true, durationHours: 24, resetAt: null },
+        { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: false, durationHours: 168, resetAt: null },
+        { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: false, monthlyDay: 1 }
+      ]
+    }
   ];
 
   function eventEmoji(ev) {
@@ -64,6 +122,36 @@
     return new Date(year, month1, 0).getDate();
   }
 
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function formatRemaining(ms) {
+    if (ms <= 0) return '已恢复';
+    const totalMins = Math.ceil(ms / 60000);
+    const days = Math.floor(totalMins / 1440);
+    const hours = Math.floor((totalMins % 1440) / 60);
+    const mins = totalMins % 60;
+    if (days >= 1) return `${days}天${hours ? hours + '时' : ''}`;
+    if (hours >= 1) return `${hours}时${pad2(mins)}分`;
+    return `${mins}分钟`;
+  }
+
+  function formatResetClock(ts, nowMs) {
+    const d = new Date(ts);
+    const now = new Date(nowMs);
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const isTomorrow = d.getFullYear() === tomorrow.getFullYear() && d.getMonth() === tomorrow.getMonth() && d.getDate() === tomorrow.getDate();
+    const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    if (sameDay) return `今天 ${hm}`;
+    if (isTomorrow) return `明天 ${hm}`;
+    return `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+  }
+
+  function toDatetimeLocalValue(ts) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
   function billingOccursInMonth(item, year, month1) {
     if (!item || item.paused) return false;
     if (item.cycle === 'yearly') return item.month === month1;
@@ -85,6 +173,57 @@
         const cny = Math.round((Number(it.amount) || 0) * (TO_CNY[it.currency] || 1) * 100) / 100;
         return { ...it, dueDay, monthKey: mKey, paid, cny };
       });
+  }
+
+  function quotaEventsInMonth(accounts, year, month1, nowMs) {
+    const maxD = daysInMonth(year, month1);
+    const byDay = new Map();
+    const push = (day, entry) => {
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day).push(entry);
+    };
+    for (const acc of accounts || []) {
+      for (const w of acc.windows || []) {
+        if (!w.enabled) continue;
+        if (w.kind === 'rolling' && w.resetAt && w.resetAt > nowMs) {
+          const dt = new Date(w.resetAt);
+          if (dt.getFullYear() === year && dt.getMonth() + 1 === month1) {
+            push(dt.getDate(), { acc, w, kind: 'rolling' });
+          }
+        } else if (w.kind === 'monthly') {
+          push(Math.min(Number(w.monthlyDay) || 1, maxD), { acc, w, kind: 'monthly' });
+        }
+      }
+    }
+    return byDay;
+  }
+
+  function getQuotaSummary(accounts, nowMs) {
+    let coolingAccounts = 0;
+    let loggedInCount = 0;
+    let nearest = null;
+    for (const acc of accounts || []) {
+      if (acc.loggedIn) loggedInCount += 1;
+      let accCooling = false;
+      for (const w of acc.windows || []) {
+        if (!w.enabled || w.kind !== 'rolling' || !w.resetAt) continue;
+        const rem = w.resetAt - nowMs;
+        if (rem > 0) {
+          accCooling = true;
+          if (!nearest || rem < nearest.rem) {
+            nearest = { acc, w, rem, resetAt: w.resetAt };
+          }
+        }
+      }
+      if (accCooling) coolingAccounts += 1;
+    }
+    return {
+      total: (accounts || []).length,
+      coolingAccounts,
+      availableAccounts: Math.max(0, (accounts || []).length - coolingAccounts),
+      loggedInCount,
+      nearest
+    };
   }
 
   const odometerPrev = new WeakMap();
@@ -118,6 +257,19 @@
     return Array.from({ length: count }, () => '<span class="cd-spiral-ring"></span>').join('');
   }
 
+  function cloneNextAccountName(baseName, existingAccounts) {
+    const used = new Set((existingAccounts || []).map((a) => a.name));
+    const m = String(baseName || 'AI 账号').match(/^(.*?)(\d+)$/);
+    if (m) {
+      let n = Number(m[2]) + 1;
+      while (used.has(`${m[1]}${n}`)) n += 1;
+      return `${m[1]}${n}`;
+    }
+    let n = 2;
+    while (used.has(`${baseName} #${n}`)) n += 1;
+    return `${baseName} #${n}`;
+  }
+
   function mount(opts) {
     const { page, api, notify, getEvents, reloadEvents } = opts;
     if (!page) return null;
@@ -129,14 +281,15 @@
         <div class="cd-top-strip">
           <div class="cd-seg-bar" id="cd-seg-bar" data-active="subs" role="tablist" aria-label="活页日历模式">
             <div class="cd-seg-thumb" aria-hidden="true"></div>
-            <button type="button" class="cd-seg-btn is-active" data-cd-tab="subs" role="tab" aria-selected="true">💳 订阅账单</button>
-            <button type="button" class="cd-seg-btn" data-cd-tab="events" role="tab" aria-selected="false">📅 日程与倒数</button>
+            <button type="button" class="cd-seg-btn is-active" data-cd-tab="subs" role="tab" aria-selected="true">💳 订阅</button>
+            <button type="button" class="cd-seg-btn" data-cd-tab="quotas" role="tab" aria-selected="false">⚡ 额度</button>
+            <button type="button" class="cd-seg-btn" data-cd-tab="events" role="tab" aria-selected="false">📅 日程</button>
           </div>
         </div>
         <div class="cd-layout">
           <div class="cd-col-main">
             <div class="cd-hero">
-              <button type="button" class="cd-hero-btn" id="cd-hero-btn" title="点击切换月度 / 年化统计">
+              <button type="button" class="cd-hero-btn" id="cd-hero-btn" title="点击切换统计口径">
                 <div class="cd-hero-value-row">
                   <span class="cd-hero-prefix" id="cd-hero-prefix">¥</span>
                   <span class="cd-hero-num" id="cd-hero-num">0.00</span>
@@ -187,27 +340,48 @@
 
     const state = {
       mode: 'desk',     // 'desk' | 'pin'
-      showLunar: false, // inline lunar & holidays overlay inside spiral desk calendar!
-      tab: 'subs',      // 'subs' | 'events'
+      showLunar: false,
+      tab: 'subs',      // 'subs' | 'quotas' | 'events'
       month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
       selectedDay: null,
       heroAnnual: false,
-      sortBy: 'date',   // 'date' | 'price'
+      sortBy: 'date',
       expandedId: null,
+      calibratingKey: null, // `${accId}:${winId}`
       billingItems: [],
-      composer: null,
+      quotaAccounts: [],
+      composer: null,       // null | { kind: 'billing'|'quota'|'event', data: {...} }
       capturingOcr: false,
       popDay: null
     };
 
     const $r = (id) => root.querySelector('#' + id);
 
-    async function loadBilling() {
-      if (typeof api.calendarBillingList !== 'function') return;
-      try {
-        const res = await api.calendarBillingList();
-        if (res?.ok && Array.isArray(res.items)) state.billingItems = res.items;
-      } catch {}
+    // Live 30s countdown refresh for active quota timers (pauses when hidden)
+    const quotaTick = setInterval(() => {
+      if (document.hidden || state.composer) return;
+      if (state.mode === 'pin' || state.tab === 'quotas') {
+        const hasCooling = state.quotaAccounts.some((acc) =>
+          (acc.windows || []).some((w) => w.enabled && w.kind === 'rolling' && w.resetAt && w.resetAt > Date.now() - 60000)
+        );
+        if (hasCooling) render();
+      }
+    }, 30000);
+    window.addEventListener('beforeunload', () => clearInterval(quotaTick));
+
+    async function loadBillingAndQuotas() {
+      const tasks = [];
+      if (typeof api.calendarBillingList === 'function') {
+        tasks.push(api.calendarBillingList().then((res) => {
+          if (res?.ok && Array.isArray(res.items)) state.billingItems = res.items;
+        }).catch(() => {}));
+      }
+      if (typeof api.calendarQuotaList === 'function') {
+        tasks.push(api.calendarQuotaList().then((res) => {
+          if (res?.ok && Array.isArray(res.accounts)) state.quotaAccounts = res.accounts;
+        }).catch(() => {}));
+      }
+      await Promise.all(tasks);
     }
 
     function flipPaper(dir) {
@@ -299,20 +473,27 @@
       const host = $r('cd-pin-view');
       if (!host) return;
       const now = new Date();
+      const nowMs = now.getTime();
       const weekday = now.toLocaleDateString('zh-CN', { weekday: 'short' });
       const dayInfo = typeof window.CalendarData?.day === 'function' ? window.CalendarData.day(now) : null;
       const lunarStr = dayInfo
         ? `${dayInfo.month}${dayInfo.lunar}${dayInfo.festival ? ' · ' + dayInfo.festival : dayInfo.term ? ' · ' + dayInfo.term : ''}`
         : '';
+      const qSum = getQuotaSummary(state.quotaAccounts, nowMs);
       const nextBill = getNextRenewal();
       const nextCd = getNearestCountdown();
 
-      const rightTopLabel = nextBill
-        ? (nextBill.days === 0 ? '今日扣费' : nextBill.days === 1 ? '明天续费' : `${nextBill.days} 天后续费`)
-        : '订阅账单';
-      const rightTopVal = nextBill
-        ? `${nextBill.name} · ${nextBill.sym}${Number(nextBill.amount).toFixed(0)}`
-        : '本月无待扣订阅';
+      let rightTopLabel, rightTopVal;
+      if (qSum.nearest) {
+        rightTopLabel = `⚡ ${qSum.nearest.acc.name} · ${qSum.nearest.w.label}`;
+        rightTopVal = `剩 ${formatRemaining(qSum.nearest.rem)}`;
+      } else if (nextBill) {
+        rightTopLabel = nextBill.days === 0 ? '今日扣费' : nextBill.days === 1 ? '明天续费' : `${nextBill.days} 天后续费`;
+        rightTopVal = `${nextBill.name} · ${nextBill.sym}${Number(nextBill.amount).toFixed(0)}`;
+      } else {
+        rightTopLabel = qSum.total > 0 ? 'AI 额度状态' : '订阅账单';
+        rightTopVal = qSum.total > 0 ? `${qSum.availableAccounts}/${qSum.total} 账号满血` : '本月无待扣订阅';
+      }
 
       host.innerHTML = `
         <div class="cd-pin-card">
@@ -358,6 +539,38 @@
       $r('cd-bill-name')?.focus();
     }
 
+    function openQuotaComposer(initial = {}) {
+      const preset = QUOTA_PRESETS[0];
+      const baseWins = Array.isArray(initial.windows) && initial.windows.length
+        ? initial.windows.map((w) => ({ ...w }))
+        : preset.windows.map((w) => ({ ...w }));
+      const shortWin = baseWins.find((w) => w.kind === 'rolling' && w.durationHours < 72)
+        || { id: 'w_short', kind: 'rolling', label: '5小时窗口', enabled: false, durationHours: 5, resetAt: null };
+      const weekWin = baseWins.find((w) => w.kind === 'rolling' && w.durationHours >= 72)
+        || { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: false, durationHours: 168, resetAt: null };
+      const monthWin = baseWins.find((w) => w.kind === 'monthly')
+        || { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: false, monthlyDay: new Date().getDate() };
+
+      state.tab = 'quotas';
+      state.composer = {
+        kind: 'quota',
+        data: {
+          id: initial.id || '',
+          name: initial.name || '',
+          provider: initial.provider || 'chatgpt',
+          planLabel: initial.planLabel || '',
+          loggedIn: initial.loggedIn !== undefined ? Boolean(initial.loggedIn) : state.quotaAccounts.filter((a) => a.loggedIn).length < 2,
+          remindOnReset: initial.remindOnReset !== false,
+          note: initial.note || '',
+          shortWin: { ...shortWin },
+          weekWin: { ...weekWin },
+          monthWin: { ...monthWin }
+        }
+      };
+      render();
+      $r('cd-q-name')?.focus();
+    }
+
     function openEventComposer(initial = {}) {
       const targetDate = initial.date
         || (state.selectedDay
@@ -391,9 +604,10 @@
         return;
       }
       host.hidden = false;
+
       if (state.composer.kind === 'billing') {
         const d = state.composer.data;
-        const quickBrands = ['cursor', 'claude', 'chatgpt', 'notion', 'figma', 'icloud', 'spotify', 'bilibili', 'qqvideo', 'iqiyi', 'netease', 'aliyun', 'wps', 'rent', 'custom'];
+        const quickBrands = ['cursor', 'claude', 'chatgpt', 'gemini', 'notion', 'figma', 'icloud', 'spotify', 'bilibili', 'qqvideo', 'iqiyi', 'netease', 'aliyun', 'wps', 'rent', 'custom'];
         host.innerHTML = `
           <form class="cd-composer" id="cd-bill-form">
             <div class="cd-composer-head">
@@ -484,65 +698,181 @@
           render();
           state.popDay = null;
         };
-      } else {
+        return;
+      }
+
+      if (state.composer.kind === 'quota') {
         const d = state.composer.data;
+        const providers = ['chatgpt', 'claude', 'cursor', 'gemini', 'github', 'custom'];
         host.innerHTML = `
-          <form class="cd-composer" id="cd-ev-form">
+          <form class="cd-composer" id="cd-quota-form">
             <div class="cd-composer-head">
-              <span>${d.id ? '编辑日程' : '记一条日程 / 倒数日'}</span>
+              <span>${d.id ? '编辑额度规则' : '新增 AI 额度账号'}</span>
             </div>
-            <input id="cd-ev-title" class="cd-input" placeholder="日程或倒数日标题（如：产品评审会 / 春节）" maxlength="120" value="${esc(d.title)}" required>
-            <div class="cd-form-grid">
-              <input id="cd-ev-date" class="cd-input" type="date" value="${esc(d.date)}" required>
-              <input id="cd-ev-time" class="cd-input" type="time" value="${esc(d.time)}" aria-label="时间（留空为全天）">
+            <div class="cd-brand-strip" role="listbox" aria-label="快捷方案模板">
+              ${QUOTA_PRESETS.map((p) => `<button type="button" class="cd-brand-chip" data-q-preset="${p.id}">${esc(p.short)} · ${esc(p.desc)}</button>`).join('')}
             </div>
             <div class="cd-form-grid">
-              <select id="cd-ev-category" class="cd-input" aria-label="分类">
-                <option value="work" ${d.category === 'work' ? 'selected' : ''}>工作</option>
-                <option value="personal" ${d.category === 'personal' ? 'selected' : ''}>生活</option>
-                <option value="study" ${d.category === 'study' ? 'selected' : ''}>学习</option>
-              </select>
-              <select id="cd-ev-priority" class="cd-input" aria-label="优先级">
-                <option value="normal" ${d.priority === 'normal' ? 'selected' : ''}>普通</option>
-                <option value="high" ${d.priority === 'high' ? 'selected' : ''}>重要</option>
-              </select>
+              <input id="cd-q-name" class="cd-input" placeholder="账号别名（如 OpenAI #1 主力）" maxlength="60" value="${esc(d.name)}" required>
+              <div class="cd-form-amount" style="grid-template-columns:86px 1fr">
+                <select id="cd-q-provider" class="cd-input" aria-label="平台">
+                  ${providers.map((p) => `<option value="${p}" ${d.provider === p ? 'selected' : ''}>${esc(BRAND_VISUALS[p].label)}</option>`).join('')}
+                </select>
+                <input id="cd-q-plan" class="cd-input" placeholder="档位标签（如 $100无5h）" maxlength="30" value="${esc(d.planLabel)}">
+              </div>
             </div>
-            <input id="cd-ev-notes" class="cd-input" placeholder="备注或会议链接（可选）" maxlength="400" value="${esc(d.text)}">
+            <div class="cd-rule-box">
+              <div class="cd-rule-line">
+                <label class="cd-rule-check"><input type="checkbox" id="cd-q-en-short" ${d.shortWin.enabled ? 'checked' : ''}>短周期</label>
+                <input id="cd-q-lbl-short" class="cd-input" value="${esc(d.shortWin.label)}" placeholder="如 5小时窗口" maxlength="20">
+                <input id="cd-q-hrs-short" class="cd-input" type="number" step="0.5" min="0.5" max="72" value="${esc(d.shortWin.durationHours || 5)}" title="滚动小时数" placeholder="小时">
+              </div>
+              <div class="cd-rule-line">
+                <label class="cd-rule-check"><input type="checkbox" id="cd-q-en-week" ${d.weekWin.enabled ? 'checked' : ''}>每周限</label>
+                <input id="cd-q-lbl-week" class="cd-input" value="${esc(d.weekWin.label)}" placeholder="如 每周额度" maxlength="20">
+                <input id="cd-q-days-week" class="cd-input" type="number" min="1" max="31" value="${esc(Math.max(1, Math.round((d.weekWin.durationHours || 168) / 24)))}" title="滚动天数（默认7天）" placeholder="天数">
+              </div>
+              <div class="cd-rule-line">
+                <label class="cd-rule-check"><input type="checkbox" id="cd-q-en-month" ${d.monthWin.enabled ? 'checked' : ''}>月重置</label>
+                <input id="cd-q-lbl-month" class="cd-input" value="${esc(d.monthWin.label)}" placeholder="如 每月充值/重置" maxlength="20">
+                <input id="cd-q-day-month" class="cd-input" type="number" min="1" max="31" value="${esc(d.monthWin.monthlyDay || 1)}" title="每月几号重置" placeholder="几号">
+              </div>
+            </div>
+            <div class="cd-check-row">
+              <label><input type="checkbox" id="cd-q-login" ${d.loggedIn ? 'checked' : ''}>🟢 当前已登录</label>
+              <label><input type="checkbox" id="cd-q-remind" ${d.remindOnReset ? 'checked' : ''}>🔔 额度恢复时系统提醒</label>
+            </div>
+            <input id="cd-q-note" class="cd-input" placeholder="备注（如邮箱尾号 / 哪台浏览器登录）" maxlength="160" value="${esc(d.note)}">
             <div class="cd-composer-foot">
               <button type="button" class="cd-mini-btn" id="cd-composer-cancel">取消</button>
-              <button type="submit" class="cd-action-pill is-primary">✓ 保存日程</button>
+              <button type="submit" class="cd-action-pill is-primary">✓ 保存账号</button>
             </div>
           </form>
         `;
+        host.querySelectorAll('[data-q-preset]').forEach((btn) => {
+          btn.onclick = () => {
+            const p = QUOTA_PRESETS.find((x) => x.id === btn.dataset.qPreset);
+            if (!p) return;
+            const suggestedName = d.id ? d.name : cloneNextAccountName(p.name, state.quotaAccounts);
+            openQuotaComposer({
+              id: d.id,
+              name: $r('cd-q-name').value.trim() || suggestedName,
+              provider: p.provider,
+              planLabel: p.planLabel,
+              loggedIn: $r('cd-q-login').checked,
+              remindOnReset: $r('cd-q-remind').checked,
+              note: $r('cd-q-note').value.trim(),
+              windows: p.windows.map((w) => ({ ...w }))
+            });
+          };
+        });
         $r('cd-composer-cancel').onclick = () => { state.composer = null; render(); };
-        $r('cd-ev-form').onsubmit = async (ev) => {
+        $r('cd-quota-form').onsubmit = async (ev) => {
           ev.preventDefault();
-          const title = $r('cd-ev-title').value.trim();
-          const date = $r('cd-ev-date').value;
-          if (!title || !date) return;
-          const res = await api.save('calendar', {
+          const name = $r('cd-q-name').value.trim();
+          if (!name) return;
+          const shortEn = $r('cd-q-en-short').checked;
+          const weekEn = $r('cd-q-en-week').checked;
+          const monthEn = $r('cd-q-en-month').checked;
+          if (!shortEn && !weekEn && !monthEn) {
+            return notify('请至少勾选一个重置周期（短周期 / 每周 / 每月）', 'error');
+          }
+          const shortHrs = Math.max(0.5, Number($r('cd-q-hrs-short').value || 5));
+          const weekDays = Math.max(1, Number($r('cd-q-days-week').value || 7));
+          const monthDay = Math.max(1, Math.min(31, Number($r('cd-q-day-month').value || 1)));
+          const payload = {
             id: d.id || undefined,
-            title,
-            date,
-            time: $r('cd-ev-time').value,
-            category: $r('cd-ev-category').value,
-            priority: $r('cd-ev-priority').value,
-            location: d.location || '',
-            text: $r('cd-ev-notes').value.trim(),
-            done: Boolean(d.done)
-          });
-          if (res?.ok === false) return notify(res.error || '保存日程失败', 'error');
+            name,
+            provider: $r('cd-q-provider').value,
+            planLabel: $r('cd-q-plan').value.trim(),
+            loggedIn: $r('cd-q-login').checked,
+            remindOnReset: $r('cd-q-remind').checked,
+            note: $r('cd-q-note').value.trim(),
+            windows: [
+              { id: d.shortWin.id || 'w_short', kind: 'rolling', label: $r('cd-q-lbl-short').value.trim() || `${shortHrs}小时窗口`, enabled: shortEn, durationHours: shortHrs, resetAt: shortEn ? d.shortWin.resetAt : null },
+              { id: d.weekWin.id || 'w_week', kind: 'rolling', label: $r('cd-q-lbl-week').value.trim() || '每周额度', enabled: weekEn, durationHours: weekDays * 24, resetAt: weekEn ? d.weekWin.resetAt : null },
+              { id: d.monthWin.id || 'w_month', kind: 'monthly', label: $r('cd-q-lbl-month').value.trim() || '每月充值/重置', enabled: monthEn, monthlyDay: monthDay }
+            ]
+          };
+          const res = await api.calendarQuotaSave(payload);
+          if (!res?.ok) return notify(res?.error || '保存账号失败', 'error');
+          state.quotaAccounts = res.accounts || [];
           state.composer = null;
-          const dt = new Date(date + 'T12:00:00');
-          state.month = new Date(dt.getFullYear(), dt.getMonth(), 1);
-          state.selectedDay = dt.getDate();
-          state.popDay = dt.getDate();
-          notify('日程已保存');
-          await reloadEvents?.();
+          notify('额度账号已保存');
           render();
-          state.popDay = null;
         };
+        return;
       }
+
+      const d = state.composer.data;
+      host.innerHTML = `
+        <form class="cd-composer" id="cd-ev-form">
+          <div class="cd-composer-head">
+            <span>${d.id ? '编辑日程' : '记一条日程 / 倒数日'}</span>
+          </div>
+          <input id="cd-ev-title" class="cd-input" placeholder="日程或倒数日标题（如：产品评审会 / 春节）" maxlength="120" value="${esc(d.title)}" required>
+          <div class="cd-form-grid">
+            <input id="cd-ev-date" class="cd-input" type="date" value="${esc(d.date)}" required>
+            <input id="cd-ev-time" class="cd-input" type="time" value="${esc(d.time)}" aria-label="时间（留空为全天）">
+          </div>
+          <div class="cd-form-grid">
+            <select id="cd-ev-category" class="cd-input" aria-label="分类">
+              <option value="work" ${d.category === 'work' ? 'selected' : ''}>工作</option>
+              <option value="personal" ${d.category === 'personal' ? 'selected' : ''}>生活</option>
+              <option value="study" ${d.category === 'study' ? 'selected' : ''}>学习</option>
+            </select>
+            <select id="cd-ev-priority" class="cd-input" aria-label="优先级">
+              <option value="normal" ${d.priority === 'normal' ? 'selected' : ''}>普通</option>
+              <option value="high" ${d.priority === 'high' ? 'selected' : ''}>重要</option>
+            </select>
+          </div>
+          <input id="cd-ev-notes" class="cd-input" placeholder="备注或会议链接（可选）" maxlength="400" value="${esc(d.text)}">
+          <div class="cd-composer-foot">
+            <button type="button" class="cd-mini-btn" id="cd-composer-cancel">取消</button>
+            <button type="submit" class="cd-action-pill is-primary">✓ 保存日程</button>
+          </div>
+        </form>
+      `;
+      $r('cd-composer-cancel').onclick = () => { state.composer = null; render(); };
+      $r('cd-ev-form').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const title = $r('cd-ev-title').value.trim();
+        const date = $r('cd-ev-date').value;
+        if (!title || !date) return;
+        const res = await api.save('calendar', {
+          id: d.id || undefined,
+          title,
+          date,
+          time: $r('cd-ev-time').value,
+          category: $r('cd-ev-category').value,
+          priority: $r('cd-ev-priority').value,
+          location: d.location || '',
+          text: $r('cd-ev-notes').value.trim(),
+          done: Boolean(d.done)
+        });
+        if (res?.ok === false) return notify(res.error || '保存日程失败', 'error');
+        state.composer = null;
+        const dt = new Date(date + 'T12:00:00');
+        state.month = new Date(dt.getFullYear(), dt.getMonth(), 1);
+        state.selectedDay = dt.getDate();
+        state.popDay = dt.getDate();
+        notify('日程已保存');
+        await reloadEvents?.();
+        render();
+        state.popDay = null;
+      };
+    }
+
+    async function mutateQuotaWindow(acc, winId, updater, toastMsg) {
+      const nextAcc = {
+        ...acc,
+        windows: (acc.windows || []).map((w) => (w.id === winId ? updater({ ...w }) : { ...w }))
+      };
+      const res = await api.calendarQuotaSave(nextAcc);
+      if (!res?.ok) return notify(res?.error || '更新额度状态失败', 'error');
+      state.quotaAccounts = res.accounts || [];
+      if (toastMsg) notify(toastMsg);
+      render();
     }
 
     function render() {
@@ -552,6 +882,7 @@
       }
 
       const now = new Date();
+      const nowMs = now.getTime();
       const year = state.month.getFullYear();
       const month1 = state.month.getMonth() + 1;
       const mKey = monthKeyOf(year, month1);
@@ -567,7 +898,6 @@
         btn.setAttribute('aria-selected', String(active));
       });
 
-      // Use today's date when viewing current month, otherwise mid-month (15th) for accurate lunar month label
       $r('cd-month-title').textContent = `${year}年 ${month1}月`;
       const refDate = (year === now.getFullYear() && month1 === now.getMonth() + 1)
         ? now
@@ -580,6 +910,8 @@
       const monthBills = billingInMonth(state.billingItems, year, month1);
       const allEvents = getEvents?.() || [];
       const monthEvents = allEvents.filter((e) => String(e.meta?.date || '').startsWith(mKey));
+      const quotaByDay = quotaEventsInMonth(state.quotaAccounts, year, month1, nowMs);
+      const qSummary = getQuotaSummary(state.quotaAccounts, nowMs);
 
       const prefix = $r('cd-hero-prefix');
       const numEl = $r('cd-hero-num');
@@ -606,6 +938,19 @@
         } else {
           rollNumber(numEl, displayTotal, { decimals: 2 });
           sub.textContent = `${month1}月共 ${monthBills.length} 笔 · 待扣 ${displaySym}${displayUnpaid.toFixed(0)} ↻`;
+        }
+      } else if (state.tab === 'quotas') {
+        prefix.textContent = '';
+        suffix.textContent = '';
+        if (!qSummary.total) {
+          numEl.textContent = '0 账号';
+          sub.textContent = '支持按需配置 5h / 每周 / 每月或无 5h 档位';
+        } else if (qSummary.nearest) {
+          numEl.textContent = formatRemaining(qSummary.nearest.rem);
+          sub.textContent = `${qSummary.nearest.acc.name} ${qSummary.nearest.w.label}恢复 · ${qSummary.availableAccounts}可用 / ${qSummary.loggedInCount}已登`;
+        } else {
+          numEl.textContent = `${qSummary.availableAccounts}/${qSummary.total} 可用`;
+          sub.textContent = `全部满血 · 当前已登录 ${qSummary.loggedInCount} 个账号`;
         }
       } else {
         const cd = getNearestCountdown();
@@ -642,6 +987,10 @@
           cell.title = `${month1}月${d}日 · ${info.month}${info.lunar}${info.festival ? ' · ' + info.festival : info.term ? ' · ' + info.term : ''}`;
         }
 
+        const workBadgeHtml = state.showLunar && info && info.work !== null
+          ? `<span class="cd-work-dot ${info.work ? 'is-work' : 'is-rest'}">${info.work ? '班' : '休'}</span>`
+          : '';
+
         const renderLunarNumberCell = () => {
           const numHtml = isToday
             ? `<span class="cd-day-today">${d}</span>`
@@ -652,23 +1001,29 @@
           const badge = info.term || info.festival;
           const subLabel = badge || (info.lunar === '初一' ? info.month : info.lunar);
           const subClass = info.term ? 'is-term' : info.festival ? 'is-holiday' : '';
-          const workBadge = info.work !== null
-            ? `<span class="cd-work-dot ${info.work ? 'is-work' : 'is-rest'}">${info.work ? '班' : '休'}</span>`
-            : '';
-          return `${workBadge}${numHtml}<span class="cd-lunar-sub ${subClass}">${esc(subLabel)}</span>`;
+          return `${workBadgeHtml}${numHtml}<span class="cd-lunar-sub ${subClass}">${esc(subLabel)}</span>`;
         };
 
         if (state.tab === 'subs') {
           const dayBills = monthBills.filter((b) => b.dueDay === d);
           if (dayBills.length) {
-            const workBadge = state.showLunar && info && info.work !== null
-              ? `<span class="cd-work-dot ${info.work ? 'is-work' : 'is-rest'}">${info.work ? '班' : '休'}</span>`
-              : '';
             cell.innerHTML = `
-              ${workBadge}
+              ${workBadgeHtml}
               ${renderBrandIcon(dayBills[0].brand, state.popDay === d ? 'cd-tile-pop' : '')}
               <span class="cd-corner-date">${d}</span>
               ${dayBills.length > 1 ? `<span class="cd-multi-badge">+${dayBills.length - 1}</span>` : ''}
+            `;
+          } else {
+            cell.innerHTML = renderLunarNumberCell();
+          }
+        } else if (state.tab === 'quotas') {
+          const dayQuotas = quotaByDay.get(d) || [];
+          if (dayQuotas.length) {
+            cell.innerHTML = `
+              ${workBadgeHtml}
+              ${renderBrandIcon(dayQuotas[0].acc.provider, state.popDay === d ? 'cd-tile-pop' : '')}
+              <span class="cd-corner-date">${d}</span>
+              ${dayQuotas.length > 1 ? `<span class="cd-multi-badge">+${dayQuotas.length - 1}</span>` : ''}
             `;
           } else {
             cell.innerHTML = renderLunarNumberCell();
@@ -677,11 +1032,8 @@
           const dayEvs = monthEvents.filter((e) => e.meta?.date === dKey);
           if (dayEvs.length) {
             const visual = eventEmoji(dayEvs[0]);
-            const workBadge = state.showLunar && info && info.work !== null
-              ? `<span class="cd-work-dot ${info.work ? 'is-work' : 'is-rest'}">${info.work ? '班' : '休'}</span>`
-              : '';
             cell.innerHTML = `
-              ${workBadge}
+              ${workBadgeHtml}
               <span class="cd-icon-tile ${state.popDay === d ? 'cd-tile-pop' : ''}" data-ev-tone="${visual.tone}">${visual.emoji}</span>
               <span class="cd-corner-date">${d}</span>
               ${dayEvs.length > 1 ? `<span class="cd-multi-badge">+${dayEvs.length - 1}</span>` : ''}
@@ -746,6 +1098,12 @@
             render();
           }
         };
+      } else if (state.tab === 'quotas') {
+        $r('cd-list-title').textContent = `账号额度 (${state.quotaAccounts.length})`;
+        actionsHost.innerHTML = `
+          <button type="button" class="cd-action-pill is-primary" id="cd-add-quota-btn">＋ 添加账号</button>
+        `;
+        $r('cd-add-quota-btn').onclick = () => openQuotaComposer();
       } else {
         $r('cd-list-title').textContent = '本月日程';
         actionsHost.innerHTML = `
@@ -890,82 +1248,322 @@
           };
           listEl.appendChild(row);
         }
-      } else {
-        let items = monthEvents.slice();
-        if (state.selectedDay) {
-          const targetKey = `${mKey}-${String(state.selectedDay).padStart(2, '0')}`;
-          items = items.filter((e) => e.meta?.date === targetKey);
-        }
-        items.sort((a, b) => (a.meta.date + (a.meta.time || '')).localeCompare(b.meta.date + (b.meta.time || '')));
+        return;
+      }
 
-        if (!items.length) {
-          if (!state.composer) {
-            listEl.innerHTML = `<div class="cd-empty-quiet">${state.selectedDay ? '这一天留白，适合专注深度工作 ☕' : '本月暂无日程 · 点右上「＋ 记日程」快速安排'}</div>`;
+      if (state.tab === 'quotas') {
+        let accounts = state.quotaAccounts.slice();
+        if (state.selectedDay) {
+          const ids = new Set((quotaByDay.get(state.selectedDay) || []).map((e) => e.acc.id));
+          accounts = accounts.filter((a) => ids.has(a.id));
+        }
+
+        if (!accounts.length) {
+          if (!state.quotaAccounts.length && !state.selectedDay && !state.composer) {
+            const topPresets = QUOTA_PRESETS.slice(0, 4);
+            listEl.innerHTML = `
+              <div class="cd-empty-panel">
+                <div class="cd-empty-head">
+                  <b>添加你的 AI 额度账号</b>
+                  <span>支持自定义 5h / 周 / 月规则</span>
+                </div>
+                <div class="cd-starter-grid">
+                  ${topPresets.map((p) => `
+                    <button type="button" class="cd-starter-tile" data-q-starter="${p.id}" title="${esc(p.short)} · ${esc(p.desc)}">
+                      ${renderBrandIcon(p.provider, 'is-sm')}
+                      <span class="cd-starter-name">${esc(p.short)}</span>
+                      <span class="cd-starter-price">${esc(p.desc)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+            listEl.querySelectorAll('[data-q-starter]').forEach((btn) => {
+              btn.onclick = () => {
+                const preset = QUOTA_PRESETS.find((x) => x.id === btn.dataset.qStarter);
+                if (preset) {
+                  openQuotaComposer({
+                    name: preset.name,
+                    provider: preset.provider,
+                    planLabel: preset.planLabel,
+                    windows: preset.windows.map((w) => ({ ...w }))
+                  });
+                }
+              };
+            });
+          } else if (!state.composer) {
+            listEl.innerHTML = `<div class="cd-empty-quiet">这一天没有额度重置记录 · 点「＋ 添加账号」补充</div>`;
           }
           return;
         }
 
-        for (const ev of items) {
-          const visual = eventEmoji(ev);
-          const dayNum = Number(String(ev.meta?.date || '').slice(-2)) || 1;
-          const isOpen = state.expandedId === ev.id;
+        for (const acc of accounts) {
+          const isOpen = state.expandedId === acc.id;
+          const enabledWins = (acc.windows || []).filter((w) => w.enabled);
           const row = document.createElement('div');
-          row.className = `cd-row ${state.selectedDay === dayNum ? 'is-highlighted' : ''} ${ev.meta?.done ? 'is-done' : ''}`;
+          row.className = 'cd-row';
+
+          const windowsHtml = enabledWins.map((w) => {
+            const calKey = `${acc.id}:${w.id}`;
+            const isCal = state.calibratingKey === calKey;
+            if (w.kind === 'monthly') {
+              return `
+                <div class="cd-qwin-row is-monthly">
+                  <div class="cd-qwin-left">
+                    <span class="cd-qwin-label">${esc(w.label)}</span>
+                    <span class="cd-qwin-status">每月 ${w.monthlyDay} 日重置</span>
+                  </div>
+                </div>
+              `;
+            }
+            const rem = w.resetAt ? w.resetAt - nowMs : 0;
+            const cooling = rem > 0;
+            const defaultTriggerLabel = w.durationHours >= 24 ? `记+${Math.round(w.durationHours / 24)}天` : `⚡ 触限+${w.durationHours}h`;
+            return `
+              <div>
+                <div class="cd-qwin-row ${cooling ? 'is-cooling' : ''}">
+                  <div class="cd-qwin-left">
+                    <span class="cd-qwin-label">${esc(w.label)}</span>
+                    <span class="cd-qwin-status">${cooling ? `剩 ${formatRemaining(rem)} · ${formatResetClock(w.resetAt, nowMs)}` : '● 满血可用'}</span>
+                  </div>
+                  <div class="cd-qwin-actions">
+                    ${cooling
+                      ? `<button type="button" class="cd-qwin-btn" data-qwin-act="clear" data-wid="${esc(w.id)}">↺ 恢复</button>`
+                      : `<button type="button" class="cd-qwin-btn" data-qwin-act="trigger" data-wid="${esc(w.id)}">${esc(defaultTriggerLabel)}</button>`}
+                    <button type="button" class="cd-qwin-btn" data-qwin-act="cal" data-wid="${esc(w.id)}" title="手动校准具体恢复时间">🕒</button>
+                  </div>
+                </div>
+                ${isCal ? `
+                  <div class="cd-qwin-calibrate" data-cal-box="${esc(w.id)}">
+                    <div class="cd-qwin-cal-row">
+                      <input type="datetime-local" class="cd-input" data-cal-input="${esc(w.id)}" value="${esc(toDatetimeLocalValue(cooling ? w.resetAt : nowMs + (w.durationHours || 5) * 3600000))}" style="flex:1;height:27px">
+                      <button type="button" class="cd-mini-btn is-accent" data-qwin-act="cal-save" data-wid="${esc(w.id)}">定此时间</button>
+                    </div>
+                    <div class="cd-qwin-cal-row">
+                      ${w.durationHours <= 24 ? `
+                        <button type="button" class="cd-mini-btn" data-qwin-act="offset" data-wid="${esc(w.id)}" data-hrs="${Math.max(0.5, w.durationHours - 1)}">1h前触限</button>
+                        <button type="button" class="cd-mini-btn" data-qwin-act="offset" data-wid="${esc(w.id)}" data-hrs="${Math.max(0.5, w.durationHours - 2)}">2h前触限</button>
+                      ` : `
+                        <button type="button" class="cd-mini-btn" data-qwin-act="offset" data-wid="${esc(w.id)}" data-hrs="${Math.max(24, w.durationHours - 24)}">昨天触限</button>
+                        <button type="button" class="cd-mini-btn" data-qwin-act="offset" data-wid="${esc(w.id)}" data-hrs="${Math.max(24, w.durationHours - 72)}">3天前触限</button>
+                      `}
+                      <button type="button" class="cd-mini-btn" data-qwin-act="cal-close" data-wid="${esc(w.id)}">收起</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+
           row.innerHTML = `
             <div class="cd-row-main">
               <div class="cd-row-left">
-                <span class="cd-icon-tile" data-ev-tone="${visual.tone}">${visual.emoji}</span>
+                ${renderBrandIcon(acc.provider, 'is-sm')}
                 <div class="cd-row-info">
                   <div class="cd-row-name-line">
-                    <span class="cd-row-name">${esc(ev.title)}</span>
-                    ${ev.meta?.priority === 'high' ? '<span class="cd-tag">重要</span>' : ''}
+                    <span class="cd-row-name">${esc(acc.name)}</span>
+                    ${acc.planLabel ? `<span class="cd-tag">${esc(acc.planLabel)}</span>` : ''}
                   </div>
-                  <div class="cd-row-sub">${month1}月${dayNum}日 ${esc(ev.meta?.time || '全天')}${ev.meta?.location ? ' · ' + esc(ev.meta.location) : ''}</div>
+                  ${acc.note ? `<div class="cd-row-sub">${esc(acc.note)}</div>` : ''}
                 </div>
               </div>
-              <div class="cd-row-right">
-                <button type="button" class="cd-mini-btn ${ev.meta?.done ? 'is-accent' : ''}" data-ev-act="done">${ev.meta?.done ? '✓ 已完成' : '○ 完成'}</button>
-              </div>
+              <button type="button" class="cd-quota-login ${acc.loggedIn ? 'is-on' : ''}" data-q-act="login" title="点击切换该账号当前是否已登录">${acc.loggedIn ? '🟢 已登录' : '⚪ 未登录'}</button>
             </div>
+            <div class="cd-quota-windows">${windowsHtml}</div>
             ${isOpen ? `
               <div class="cd-row-drawer">
-                <span class="cd-drawer-note">${esc(ev.text || '暂无备注')}</span>
                 <div class="cd-drawer-group">
-                  <button type="button" class="cd-mini-btn" data-ev-act="edit">编辑</button>
-                  <button type="button" class="cd-mini-btn is-danger" data-ev-act="del">删除</button>
+                  <button type="button" class="cd-mini-btn is-accent" data-q-act="clone">＋ 同款再加1个</button>
+                  <button type="button" class="cd-mini-btn" data-q-act="edit">编辑规则</button>
+                </div>
+                <div class="cd-drawer-group">
+                  <button type="button" class="cd-mini-btn is-danger" data-q-act="del">删除</button>
                 </div>
               </div>
             ` : ''}
           `;
-          row.onclick = async (e) => {
-            const btn = e.target.closest('[data-ev-act]');
-            if (btn) {
-              e.stopPropagation();
-              const act = btn.dataset.evAct;
-              if (act === 'done') {
-                await api.save('calendar', { id: ev.id, title: ev.title, text: ev.text, ...ev.meta, done: !ev.meta?.done });
-                await reloadEvents?.();
+
+          row.onclick = async (ev) => {
+            // Ignore clicks inside datetime input so user can type/pick freely
+            if (ev.target.closest('input')) { ev.stopPropagation(); return; }
+
+            const qwinBtn = ev.target.closest('[data-qwin-act]');
+            if (qwinBtn) {
+              ev.stopPropagation();
+              const act = qwinBtn.dataset.qwinAct;
+              const wid = qwinBtn.dataset.wid;
+              const targetWin = (acc.windows || []).find((x) => x.id === wid);
+              if (!targetWin) return;
+              if (act === 'trigger') {
+                const nextReset = Date.now() + (targetWin.durationHours || 5) * 3600000;
+                state.calibratingKey = null;
+                await mutateQuotaWindow(acc, wid, (w) => ({ ...w, triggeredAt: Date.now(), resetAt: nextReset }), `${acc.name} · ${targetWin.label}已开始倒计时`);
+                return;
+              }
+              if (act === 'clear') {
+                state.calibratingKey = null;
+                await mutateQuotaWindow(acc, wid, (w) => ({ ...w, resetAt: null }), `${acc.name} · ${targetWin.label}已恢复可用`);
+                return;
+              }
+              if (act === 'cal') {
+                const key = `${acc.id}:${wid}`;
+                state.calibratingKey = state.calibratingKey === key ? null : key;
                 render();
                 return;
               }
-              if (act === 'edit') {
-                openEventComposer({ id: ev.id, title: ev.title, text: ev.text, ...ev.meta });
+              if (act === 'cal-close') {
+                state.calibratingKey = null;
+                render();
                 return;
               }
-              if (act === 'del') {
-                await api.remove('calendar', ev.id);
-                state.expandedId = null;
-                await reloadEvents?.();
-                notify('日程已删除');
-                render();
+              if (act === 'cal-save') {
+                const inp = row.querySelector(`[data-cal-input="${wid}"]`);
+                const parsed = inp ? Date.parse(inp.value) : NaN;
+                if (!Number.isFinite(parsed)) return notify('请选择有效的恢复时间', 'error');
+                state.calibratingKey = null;
+                await mutateQuotaWindow(acc, wid, (w) => ({ ...w, resetAt: parsed }), `已校准恢复时间为 ${formatResetClock(parsed, Date.now())}`);
+                return;
+              }
+              if (act === 'offset') {
+                const hrs = Number(qwinBtn.dataset.hrs);
+                if (!Number.isFinite(hrs) || hrs <= 0) return;
+                const nextReset = Date.now() + hrs * 3600000;
+                state.calibratingKey = null;
+                await mutateQuotaWindow(acc, wid, (w) => ({ ...w, resetAt: nextReset }), `已校准为 ${formatResetClock(nextReset, Date.now())} 恢复`);
                 return;
               }
             }
-            state.expandedId = state.expandedId === ev.id ? null : ev.id;
+
+            const qBtn = ev.target.closest('[data-q-act]');
+            if (qBtn) {
+              ev.stopPropagation();
+              const act = qBtn.dataset.qAct;
+              if (act === 'login') {
+                const res = await api.calendarQuotaSave({ ...acc, loggedIn: !acc.loggedIn });
+                if (res?.ok) {
+                  state.quotaAccounts = res.accounts || [];
+                  render();
+                }
+                return;
+              }
+              if (act === 'clone') {
+                const clonedName = cloneNextAccountName(acc.name, state.quotaAccounts);
+                const payload = {
+                  name: clonedName,
+                  provider: acc.provider,
+                  planLabel: acc.planLabel,
+                  loggedIn: state.quotaAccounts.filter((a) => a.loggedIn).length < 2,
+                  remindOnReset: acc.remindOnReset,
+                  note: acc.note,
+                  windows: (acc.windows || []).map((w) => ({ ...w, resetAt: null, triggeredAt: null }))
+                };
+                const res = await api.calendarQuotaSave(payload);
+                if (res?.ok) {
+                  state.quotaAccounts = res.accounts || [];
+                  notify(`已快速新建同款账号「${clonedName}」`);
+                  render();
+                }
+                return;
+              }
+              if (act === 'edit') {
+                openQuotaComposer(acc);
+                return;
+              }
+              if (act === 'del') {
+                const res = await api.calendarQuotaRemove(acc.id);
+                if (res?.ok) {
+                  state.quotaAccounts = res.accounts || [];
+                  state.expandedId = null;
+                  notify('已移除额度账号');
+                  render();
+                }
+                return;
+              }
+            }
+
+            state.expandedId = state.expandedId === acc.id ? null : acc.id;
             render();
           };
           listEl.appendChild(row);
         }
+        return;
+      }
+
+      // Events Tab
+      let items = monthEvents.slice();
+      if (state.selectedDay) {
+        const targetKey = `${mKey}-${String(state.selectedDay).padStart(2, '0')}`;
+        items = items.filter((e) => e.meta?.date === targetKey);
+      }
+      items.sort((a, b) => (a.meta.date + (a.meta.time || '')).localeCompare(b.meta.date + (b.meta.time || '')));
+
+      if (!items.length) {
+        if (!state.composer) {
+          listEl.innerHTML = `<div class="cd-empty-quiet">${state.selectedDay ? '这一天留白，适合专注深度工作 ☕' : '本月暂无日程 · 点右上「＋ 记日程」快速安排'}</div>`;
+        }
+        return;
+      }
+
+      for (const ev of items) {
+        const visual = eventEmoji(ev);
+        const dayNum = Number(String(ev.meta?.date || '').slice(-2)) || 1;
+        const isOpen = state.expandedId === ev.id;
+        const row = document.createElement('div');
+        row.className = `cd-row ${state.selectedDay === dayNum ? 'is-highlighted' : ''} ${ev.meta?.done ? 'is-done' : ''}`;
+        row.innerHTML = `
+          <div class="cd-row-main">
+            <div class="cd-row-left">
+              <span class="cd-icon-tile" data-ev-tone="${visual.tone}">${visual.emoji}</span>
+              <div class="cd-row-info">
+                <div class="cd-row-name-line">
+                  <span class="cd-row-name">${esc(ev.title)}</span>
+                  ${ev.meta?.priority === 'high' ? '<span class="cd-tag">重要</span>' : ''}
+                </div>
+                <div class="cd-row-sub">${month1}月${dayNum}日 ${esc(ev.meta?.time || '全天')}${ev.meta?.location ? ' · ' + esc(ev.meta.location) : ''}</div>
+              </div>
+            </div>
+            <div class="cd-row-right">
+              <button type="button" class="cd-mini-btn ${ev.meta?.done ? 'is-accent' : ''}" data-ev-act="done">${ev.meta?.done ? '✓ 已完成' : '○ 完成'}</button>
+            </div>
+          </div>
+          ${isOpen ? `
+            <div class="cd-row-drawer">
+              <span class="cd-drawer-note">${esc(ev.text || '暂无备注')}</span>
+              <div class="cd-drawer-group">
+                <button type="button" class="cd-mini-btn" data-ev-act="edit">编辑</button>
+                <button type="button" class="cd-mini-btn is-danger" data-ev-act="del">删除</button>
+              </div>
+            </div>
+          ` : ''}
+        `;
+        row.onclick = async (e) => {
+          const btn = e.target.closest('[data-ev-act]');
+          if (btn) {
+            e.stopPropagation();
+            const act = btn.dataset.evAct;
+            if (act === 'done') {
+              await api.save('calendar', { id: ev.id, title: ev.title, text: ev.text, ...ev.meta, done: !ev.meta?.done });
+              await reloadEvents?.();
+              render();
+              return;
+            }
+            if (act === 'edit') {
+              openEventComposer({ id: ev.id, title: ev.title, text: ev.text, ...ev.meta });
+              return;
+            }
+            if (act === 'del') {
+              await api.remove('calendar', ev.id);
+              state.expandedId = null;
+              await reloadEvents?.();
+              notify('日程已删除');
+              render();
+              return;
+            }
+          }
+          state.expandedId = state.expandedId === ev.id ? null : ev.id;
+          render();
+        };
+        listEl.appendChild(row);
       }
     }
 
@@ -974,6 +1572,7 @@
         state.tab = btn.dataset.cdTab;
         state.selectedDay = null;
         state.expandedId = null;
+        state.calibratingKey = null;
         state.composer = null;
         render();
       };
@@ -1006,7 +1605,7 @@
       if (resizeWindow && typeof api.calendarSetWindowMode === 'function') {
         await api.calendarSetWindowMode(safeMode);
       }
-      await loadBilling();
+      await loadBillingAndQuotas();
       render();
       opts.onModeChange?.(safeMode, state.showLunar);
     }
@@ -1034,11 +1633,11 @@
           } catch {}
         }
         state.showLunar = initialLunar;
-        await loadBilling();
+        await loadBillingAndQuotas();
         await setMode(initialMode, { resizeWindow: false });
       },
       async refresh() {
-        await loadBilling();
+        await loadBillingAndQuotas();
         render();
       },
       setMode,

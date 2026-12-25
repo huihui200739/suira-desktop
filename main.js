@@ -7147,6 +7147,7 @@ async function initialize() {
   stopCalendarReminderTimer = require('./lib/calendar-reminders').startReminders({
     list: () => require('./lib/workspace').createWorkspace(store).list('calendar'),
     listBilling: () => store.getCalendarBilling(),
+    listQuotas: () => store.getCalendarQuotas(),
     Notification, powerMonitor: require('electron').powerMonitor,
     open: () => showMain('calendar'), report: error => reportDiagnostic('warn','calendar-reminder',error)
   });

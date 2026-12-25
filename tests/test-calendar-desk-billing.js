@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const billing = require('../lib/calendar-billing');
+const quota = require('../lib/calendar-quota');
 const { computeCalendarModeBounds } = require('../lib/calendar-ipc');
 const { SuiraStore } = require('../lib/store');
 
@@ -159,10 +160,72 @@ const { SuiraStore } = require('../lib/store');
       await sq2.dispose?.();
     }
 
-    // 7. Syntax check on renderer desk module
+    // 7. Quota accounts: Plus (5h+weekly) vs $100 (no 5h, weekly+monthly), state & reset notifications
+    {
+      const now = Date.now();
+      const plus1 = quota.cleanQuotaAccount({
+        name: 'OpenAI #1',
+        provider: 'chatgpt',
+        planLabel: 'Plus · 5h+周',
+        loggedIn: true,
+        windows: [
+          { id: 'w_short', kind: 'rolling', label: '5小时窗口', enabled: true, durationHours: 5, resetAt: now + 2 * 3600000 },
+          { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: true, durationHours: 168, resetAt: now + 96 * 3600000 }
+        ]
+      });
+      const tier100 = quota.cleanQuotaAccount({
+        name: 'OpenAI $100',
+        provider: 'chatgpt',
+        planLabel: '$100 · 无5h',
+        loggedIn: true,
+        windows: [
+          { id: 'w_short', kind: 'rolling', label: '5小时窗口', enabled: false, durationHours: 5, resetAt: now + 3600000 },
+          { id: 'w_week', kind: 'rolling', label: '每周额度', enabled: true, durationHours: 168, resetAt: null },
+          { id: 'w_month', kind: 'monthly', label: '每月充值/重置', enabled: true, monthlyDay: 15 }
+        ]
+      });
+      const stPlus = quota.evaluateAccountState(plus1, now);
+      assert.equal(stPlus.cooling, true);
+      assert.equal(stPlus.nearestReset.id, 'w_short');
+
+      // Disabled 5h window on $100 tier must NOT mark account as cooling!
+      const st100 = quota.evaluateAccountState(tier100, now);
+      assert.equal(st100.cooling, false);
+
+      // Reset notification triggers once right after resetAt passes
+      const justReset = { ...plus1, windows: [{ ...plus1.windows[0], resetAt: now - 30000 }] };
+      const notified = new Map();
+      const due = quota.dueQuotaResetNotifications([justReset, tier100], now, notified);
+      assert.equal(due.length, 1);
+      assert.match(due[0].title, /额度已重置/);
+      notified.set(due[0].key, now);
+      assert.equal(quota.dueQuotaResetNotifications([justReset], now, notified).length, 0);
+
+      // Store round-trip for 3 OpenAI Plus accounts (JSON + SQLite)
+      const qSaved = await reloaded.saveCalendarQuotaAccount(plus1);
+      assert.equal(qSaved.ok, true);
+      const qReload = new SuiraStore(filePath);
+      assert.equal(qReload.getCalendarQuotas().length, 1);
+      assert.equal(qReload.getCalendarQuotas()[0].loggedIn, true);
+      assert.equal(qReload.getCalendarQuotas()[0].windows[0].durationHours, 5);
+
+      if (sqliteMod.isSqliteAvailable && sqliteMod.isSqliteAvailable()) {
+        const dbPath2 = path.join(dir, 'library-quota.db');
+        const sqq = new sqliteMod.SqliteSuiraStore(dbPath2);
+        await sqq.saveCalendarQuotaAccount(plus1);
+        await sqq.saveCalendarQuotaAccount(tier100);
+        await sqq.dispose?.();
+        const sqq2 = new sqliteMod.SqliteSuiraStore(dbPath2);
+        assert.equal(sqq2.getCalendarQuotas().length, 2);
+        assert.equal(sqq2.getCalendarQuotas()[1].windows[0].enabled, false);
+        await sqq2.dispose?.();
+      }
+    }
+
+    // 8. Syntax check on renderer desk module
     const deskSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'calendar-desk.js'), 'utf8');
     new Function(deskSrc);
-    console.log('Calendar desk & billing checks passed.');
+    console.log('Calendar desk, billing & quota checks passed.');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

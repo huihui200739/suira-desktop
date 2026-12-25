@@ -307,6 +307,10 @@
   --cd-rest-ink: #047857;
   --cd-work-bg: rgb(100 116 139 / 14%);
   --cd-work-ink: #475569;
+  --cd-ok-bg: rgb(16 185 129 / 13%);
+  --cd-ok-ink: #047857;
+  --cd-cool-bg: rgb(245 158 11 / 15%);
+  --cd-cool-ink: #b45309;
   --cd-danger-ink: #dc2626;
   --cd-muted: #64748b;
   --cd-faint: #94a3b8;
@@ -358,6 +362,10 @@ html[data-theme="warm"] #page-calendar {
     --cd-rest-ink: #34d399;
     --cd-work-bg: rgb(148 163 184 / 16%);
     --cd-work-ink: #cbd5e1;
+    --cd-ok-bg: rgb(52 211 153 / 16%);
+    --cd-ok-ink: #34d399;
+    --cd-cool-bg: rgb(251 191 36 / 17%);
+    --cd-cool-ink: #fbbf24;
     --cd-danger-ink: #f87171;
     --cd-muted: #94a3b8;
     --cd-faint: #64748b;
@@ -367,6 +375,7 @@ html[data-theme="warm"] #page-calendar {
 .cd-icon-tile[data-brand="cursor"] { background: linear-gradient(135deg, #111827, #334155); border: 1px solid rgb(255 255 255 / 14%); color: #38bdf8; }
 .cd-icon-tile[data-brand="claude"] { background: linear-gradient(135deg, #d97757, #c25a3a); border: 1px solid rgb(217 119 87 / 45%); color: #fff7ed; }
 .cd-icon-tile[data-brand="chatgpt"] { background: #10a37f; border: 1px solid rgb(16 163 127 / 40%); color: #ffffff; }
+.cd-icon-tile[data-brand="gemini"] { background: linear-gradient(135deg, #4285f4, #8b5cf6); border: 1px solid rgb(99 102 241 / 42%); color: #ffffff; }
 .cd-icon-tile[data-brand="notion"] { background: #ffffff; border: 1px solid rgb(15 23 42 / 14%); color: #111827; }
 .cd-icon-tile[data-brand="figma"] { background: #1e1e24; border: 1px solid rgb(255 255 255 / 14%); color: #a259ff; }
 .cd-icon-tile[data-brand="github"] { background: #161b22; border: 1px solid rgb(255 255 255 / 14%); color: #ffffff; }
