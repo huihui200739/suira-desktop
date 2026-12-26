@@ -1011,6 +1011,108 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.ok(transfer.fits && transfer.hidden);
     });
 
+    await test('日历选日、保存、检索、切换保护、扣费月份和双周期额度', async () => {
+      await loadPage('index.html?tool=calendar', 460, 714);
+      await until(() => client.evaluate('!!document.querySelector("#cd-grid .cd-cell")'), 6000, 'calendar ready');
+      const value = await client.evaluate(`(async () => {
+        const el = id => document.getElementById(id);
+        const tab = name => document.querySelector('[data-cd-tab="'+name+'"]').click();
+        const tick = () => new Promise(resolve => setTimeout(resolve, 40));
+        const type = (id, text) => {
+          el(id).value = text;
+          el(id).dispatchEvent(new Event('input', { bubbles:true }));
+        };
+        const out = {};
+        const api = window.suira.workspace;
+        window.showGlobalToast ??= () => {};
+        api.save = async (_, payload) => {
+          out.saved = payload;
+          api.list = async () => [{ id:'a', title:payload.title, text:payload.text, meta:payload }];
+          return {ok:true};
+        };
+        tab('events');
+        el('cd-next').click();
+        const month = el('cd-jump').value.slice(0,7);
+        document.querySelector('#cd-grid [data-day="14"]').click();
+        el('cd-add-ev-btn').click();
+        out.date = el('cd-ev-date').value === month+'-14';
+        type('cd-ev-title','团队例会');
+        type('cd-ev-location','会议室 A');
+        type('cd-ev-notes','第一行\\n第二行');
+        el('calendar-mode-lunar-btn').click();
+        await tick();
+        tab('subs');
+        out.prompt = Boolean(document.querySelector('.cd-confirm[open]'));
+        document.querySelector('.cd-confirm [value=cancel]').click();
+        await tick();
+        out.preserved = el('cd-ev-title').value;
+        el('cd-ev-form').requestSubmit();
+        await tick();
+        type('cd-search','无匹配');
+        out.empty = !!document.querySelector('#cd-list .cd-empty-quiet');
+        type('cd-search','会议室 a');
+        out.found = document.querySelector('#cd-list .cd-row-name')?.textContent;
+        document.querySelector('#cd-status [data-index="2"]').click();
+        out.filtered = !document.querySelector('#cd-list .cd-row');
+        document.querySelector('#cd-status [data-index="0"]').click();
+        document.querySelector('#cd-list .cd-row-left').click();
+        document.querySelector('#cd-list [data-ev-act="del"]').click();
+        out.deletePrompt = Boolean(document.querySelector('.cd-confirm[open]'));
+        document.querySelector('.cd-confirm [value=cancel]').click();
+        await tick();
+        el('cd-next').click();
+        out.crossMonth = document.querySelector('#cd-list .cd-row-name')?.textContent;
+        tab('subs');
+        el('cd-add-bill-btn').click();
+        type('cd-bill-name','年费');
+        type('cd-bill-amount','99');
+        el('cd-bill-cycle').value='yearly';
+        el('cd-bill-cycle').dispatchEvent(new Event('change',{bubbles:true}));
+        type('cd-bill-month','2');
+        type('cd-bill-day','31');
+        api.calendarBillingSave = async bill => { out.bill = bill; return {ok:true,items:[bill]}; };
+        el('cd-bill-form').requestSubmit();
+        await tick();
+        out.due = document.querySelector('#cd-grid .is-selected')?.dataset.day;
+        el('cd-hero-btn').click();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        out.annual = el('cd-hero-num').textContent;
+        tab('quotas');
+        el('cd-add-quota-btn').click();
+        type('cd-q-name','我的账号');
+        for (const key of ['short','week']) {
+          const check = el('cd-q-en-'+key);
+          if (!check.checked) check.click();
+        }
+        type('cd-q-reset-short','2031-04-10T05:00');
+        type('cd-q-reset-week','2031-04-15T09:00');
+        api.calendarQuotaSave = async acc => {
+          out.times = acc.windows.slice(0,2).map(w => new Date(w.resetAt).getDate());
+          return {ok:true,accounts:[acc]};
+        };
+        el('cd-quota-form').requestSubmit();
+        await tick();
+        el('calendar-mode-pin-btn').click();
+        await tick();
+        document.querySelector('.cd-pin-left').click();
+        await tick();
+        out.expanded = document.documentElement.dataset.calMode === 'desk' && el('cd-seg-bar').dataset.active === 'events';
+        return out;
+      })()`);
+      assert.ok(value.date && value.prompt && value.expanded, JSON.stringify(value));
+      assert.equal(value.preserved,'团队例会');
+      assert.equal(value.saved.location,'会议室 A');
+      assert.equal(value.saved.text,'第一行\n第二行');
+      assert.ok(value.empty && value.filtered);
+      assert.equal(value.found,'团队例会');
+      assert.ok(value.deletePrompt);
+      assert.equal(value.crossMonth, value.found);
+      assert.equal(value.bill.month,2);
+      assert.equal(value.annual,'99.00');
+      assert.ok(['28','29'].includes(value.due));
+      assert.deepEqual(value.times,[10,15]);
+    });
+
     // Real DOM check for Defect 7: Calendar standalone tool window single-row quick form + HH:mm clock
     await test('实机 DOM 验收 7：日历右栏单行快速输入与详细按钮不折行、标题栏无跳秒', async () => {
       await loadPage('index.html?tool=calendar', 1180, 800);

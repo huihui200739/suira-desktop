@@ -965,6 +965,9 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --md-rule-warm: #eceae3;
   --md-hover-warm: #f1f0ea;
   --md-selected-warm: #ecebe4;
+  --md-window-close: #ea6861;
+  --md-window-minimize: #f4c646;
+  --md-window-maximize: #62c16b;
   --md-ink-warm: #272725;
   --md-muted-warm: #8a8880;
   --md-brand-pine: #2c7a56;

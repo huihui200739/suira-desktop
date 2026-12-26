@@ -62,7 +62,8 @@
     richKey = '';
   const views = new Set(['edit', 'split', 'preview', 'write']);
   const viewStorageKey = 'suira:markdown:view';
-  let requestedView = localStorage.getItem(viewStorageKey);
+  const layoutKey = 'suira:markdown:source-layout';
+  let requestedView = localStorage.getItem(layoutKey) ? localStorage.getItem(viewStorageKey) : 'edit';
   if (!views.has(requestedView)) requestedView = 'edit';
   let renderedText = null,
     focusedWriting = false,
@@ -144,6 +145,7 @@
       button.setAttribute('aria-pressed', String(focusedWriting));
       button.title = (focusedWriting ? '退出专注' : '专注模式') + ' · Ctrl+Shift+F';
       button.setAttribute('aria-label', button.title);
+      if (button.lastChild?.nodeType === Node.TEXT_NODE) button.lastChild.textContent = button.title;
     }
     if (focusedWriting && ['edit', 'split'].includes($('md-split').dataset.view)) editor.focus();
   }
@@ -533,7 +535,7 @@
     );
   const eventDirty = () =>
     !form.hidden && (form.dataset.draft === 'true' || JSON.stringify(eventFields()) !== eventBaseline);
-  const unsavedCalendarCount = () => Number(eventDirty()) + queuedCalendarDrafts.length;
+  const unsavedCalendarCount = () => Number(eventDirty()) + Number(Boolean(calendarDesk?.isDirty())) + queuedCalendarDrafts.length;
   function editEvent(item, fromDraft = false) {
     if (savingEvent || eventDirty()) {
       notify('请先保存或取消正在编辑的日程');
@@ -556,7 +558,7 @@
     return true;
   }
   function showQueuedDraft() {
-    if (!queuedCalendarDrafts.length || savingEvent || closingWorkspace || eventDirty()) return;
+    if (!queuedCalendarDrafts.length || calendarDesk?.isEditing() || savingEvent || closingWorkspace || eventDirty()) return;
     const draft = queuedCalendarDrafts.shift();
     updateDraftNotice();
     selected = draft.date;
@@ -672,7 +674,7 @@
   );
   document.addEventListener('keydown', (event) => {
     if (event.isComposing || event.defaultPrevented || $('md-delete-dialog')?.open) return;
-    if (!document.querySelector('#page-calendar.is-active')) return;
+    if (calendarDesk || !document.querySelector('#page-calendar.is-active')) return;
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
     if ((!event.altKey && event.key === 'PageUp') || (event.altKey && event.key === 'ArrowLeft')) {
@@ -1316,7 +1318,10 @@
     previewRevision++;
     api.activeDocument?.(current);
     revision = savedRevision = 0;
-    if (!current) setWritingFocus(false);
+    if (!current) {
+      documentLayout?.shell.classList.remove('mia-hide-library');
+      setWritingFocus(false);
+    }
     if (item) setNarrowNotesOnly(false);
     $('md-body').hidden = !item;
     $('md-empty').hidden = Boolean(item);
@@ -1654,6 +1659,7 @@
     if (!automatic) {
       requestedView = view;
       localStorage.setItem(viewStorageKey, view);
+      localStorage.setItem(layoutKey, '1');
     }
     // 扩展语法只对当前文档使用源码，不改用户为其他文档选的视图。
     if (view === 'write' && current && !supportsVisualEditing(editor.value)) {
@@ -1840,7 +1846,10 @@
     markActiveHeading();
   }
   document.querySelectorAll('[data-md-view]').forEach((button) => {
-    button.onclick = () => setDocumentView(button.dataset.mdView);
+    button.onclick = () => {
+      const mode = button.dataset.mdView;
+      setDocumentView(mode === $('md-split').dataset.view ? 'edit' : mode);
+    };
   });
   const findBar = document.createElement('div');
   findBar.id = 'md-find';
@@ -2061,6 +2070,21 @@
   };
   editor.addEventListener('pointerup', syncSlashSelection);
   editor.addEventListener('click', syncSlashSelection);
+  // Resolve a wiki link only on an explicit modified click in the source textarea.
+  editor.addEventListener('click', safe(async (event) => {
+    if (!(event.ctrlKey || event.metaKey) || !current) return;
+    const cursor = editor.selectionStart;
+    const start = editor.value.lastIndexOf('[[', cursor);
+    const end = editor.value.indexOf(']]', start + 2);
+    if (start < 0 || cursor > end + 1) return;
+    const token = editor.value.slice(start + 2, end);
+    if (/[\r\n[\]]/.test(token)) return;
+    const target = token.split(/[|#]/)[0].trim().replace(/\.md$/i, '').toLowerCase();
+    if (!target) return;
+    const matches = docs.filter(doc => doc.title.trim().replace(/\.md$/i, '').toLowerCase() === target);
+    if (matches.length === 1) await selectDoc(matches[0].id);
+    else notify(matches.length ? '找到多篇同名文档，请在列表中选择' : '没有找到对应的本地文档');
+  }));
   editor.addEventListener('keyup', (event) => {
     if (!slashDrawer) return;
     if (['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Enter', 'Escape', 'Backspace'].includes(event.key)) return;
@@ -2127,7 +2151,8 @@
       if (new URLSearchParams(location.search).get('tool') === 'calendar') {
         await loadCalendar();
         const match = events.find(event => event.id === payload.id);
-        if (match) editEvent(match);
+        if (match && calendarDesk) calendarDesk.openEvent(match);
+        else if (match) editEvent(match);
         return;
       }
       await flush();
@@ -2595,7 +2620,7 @@
       closingWorkspace = true;
       try {
         if (document.documentElement.dataset.tool === 'calendar') {
-          if (savingEvent) {
+          if (savingEvent || calendarDesk?.isSaving()) {
             await api.cancelClose();
             notify('正在保存日程，请稍后再关闭');
             return;
@@ -2845,7 +2870,7 @@
       top.remove();
       const shortTitle = document.querySelector('.brand b');
       shortTitle.textContent = 'Markdown';
-      document.querySelector('.titlebar .brand')?.after(panes);
+      panes.title = '显示或收起侧栏 · Ctrl+\\';
       const view = document.querySelector('.markdown-toolbar .view-switch');
       for (const button of view.querySelectorAll('button')) {
         const mode = button.dataset.mdView;
@@ -2973,7 +2998,10 @@
         toolbar.hidden = !toolbar.hidden;
         format.setAttribute('aria-expanded', String(!toolbar.hidden));
       };
-      actions.append(outline, view, pptToggle, focus, format, more);
+      // Keep the reading controls in the heading. Other modes stay available in the menu and via Ctrl+1…4.
+      const source = view.querySelector('[data-md-view="edit"]');
+      menu.prepend(source, focus, format);
+      actions.append(panes, outline, view, pptToggle, more);
       const compactMore = action('md-empty-more', 'more', '文档库操作');
       compactMore.setAttribute('aria-controls', menu.id);
       compactMore.setAttribute('aria-expanded', 'false');
@@ -3270,12 +3298,26 @@
 
       top.prepend(expandFromPinBtn, pinTearOffBtn, lunarToggleBtn);
 
+      const manage = document.createElement('dialog');
+      manage.className = 'cd-manage';
+      manage.setAttribute('aria-label', '管理日历');
+      manage.innerHTML = '<header><strong>管理日历</strong><button class="quiet-btn" type="button">关闭</button></header><section></section><h3>订阅在线日历</h3>';
+      manage.querySelector('button').onclick = () => manage.close();
+      manage.querySelector('section').append($('calendar-import-ics'), $('calendar-export'));
+      manage.append($('calendar-subs-panel'));
+      manage.onclose = () => { $('calendar-subs-panel').hidden = true; };
+      $('page-calendar').append(manage);
       calendarDesk = window.SuiraCalendarDesk?.mount({
         page: $('page-calendar'),
         api,
         notify,
         getEvents: () => events,
         reloadEvents: loadCalendar,
+        onEditorClosed: showQueuedDraft,
+        manageCalendars() {
+          manage.showModal();
+          $('calendar-subs-btn').click();
+        },
         onModeChange: syncCalendarModeButtons
       });
 
@@ -3308,9 +3350,15 @@
   writeButton.dataset.mdView = 'write';
   window.SuiraMarkdownLayout.iconButton(writeButton, 'new', '可视化写作');
   writeButton.onclick = () => setDocumentView('write');
-  document.querySelector('[data-md-view]').parentElement.prepend(writeButton);
+  const sourceButton = document.querySelector('[data-md-view="edit"]');
+  sourceButton.after(writeButton);
   document.querySelector('[data-md-view="edit"]').setAttribute('aria-label', 'Markdown 源码');
   document.querySelector('[data-md-view="edit"]').setAttribute('title', 'Markdown 源码');
+  for (const button of [sourceButton, writeButton, $('md-focus-toggle'), $('md-format-toggle')]) {
+    if (!button || !button.closest('#md-file-menu')) continue;
+    button.classList.add('md-menu-command');
+    button.append(document.createTextNode(button.getAttribute('aria-label')));
+  }
   sourceDocument = window.SuiraSourceDocument.create({
     element: $('md-editor'),
     preview: $('md-preview'),
@@ -3384,14 +3432,15 @@
         await loadCalendar();
         const opened = await api.openedFile?.();
         const match = events.find(event=>event.id===opened);
-        if (match) editEvent(match);
+        if (match && calendarDesk) calendarDesk.openEvent(match);
+        else if (match) editEvent(match);
       }
       else await loadDocs();
     }),
     flush,
     async calendarBlocksUpdate() {
       await calendarDraftRead;
-      return savingEvent || closingWorkspace || unsavedCalendarCount() > 0;
+      return savingEvent || calendarDesk?.isSaving() || closingWorkspace || unsavedCalendarCount() > 0;
     },
     get documentEditor() {
       return richDocument;
