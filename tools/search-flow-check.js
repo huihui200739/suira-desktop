@@ -64,8 +64,16 @@ async function run({page,port,sockets,until,wait}) {
     await bar.evaluate('document.body.style.background=' + JSON.stringify(dark?'linear-gradient(30deg, #19222c, #414b58)':'linear-gradient(90deg,#dbebf7,#fbebdc)'));
   };
   await viewport(1360,1,false);
+  await bar.evaluate('document.activeElement.blur()');
+  for (const [jump, index] of [['End', '99'], ['Home', '0']]) {
+    await key(bar, jump);
+    await until(() => bar.evaluate('document.querySelector(".bar-card.is-selected")?.dataset.index').then(value => value === index), jump);
+    assert.ok(await bar.evaluate('document.querySelectorAll(".bar-card").length <= 20'));
+    await until(() => bar.evaluate('(()=>{const rect=document.querySelector(".bar-card.is-selected").getBoundingClientRect();return rect.left>=0 && rect.right<=innerWidth})()'), 'selected card in view');
+  }
   await input(bar,'#bar-search','交付');
   await shot(bar,'gallery');
+  assert.ok(await bar.evaluate('document.querySelector("#surface-hint").hidden'),'Search help must not obscure matches');
   await key(bar,'ArrowDown');
   assert.equal(await bar.evaluate('document.querySelector(".is-selected")?.dataset.index'),'1');
   assert.equal(await bar.evaluate('document.activeElement.id'),'bar-search');
@@ -133,6 +141,13 @@ async function run({page,port,sockets,until,wait}) {
   assert.ok(await page.evaluate('document.querySelector("#preview").hidden'), 'Typing cancels deferred Enter');
   await key(page,'Escape');
   assert.equal(await page.evaluate('document.activeElement.id + document.activeElement.value'),'library-search');
+  await page.evaluate('document.querySelector("#library-clear").click()');
+  assert.equal(await page.evaluate('document.querySelector("#modal-confirm").textContent.trim()'),'清理历史记录');
+  for (const word of ['错误','清空']) {
+    await input(page,'#modal-input',word);
+    assert.equal(await page.evaluate('document.querySelector("#modal-confirm").disabled'),word!=='清空');
+  }
+  await page.evaluate('document.querySelector("#modal-cancel").click()');
   console.log('PASS task search, clipboard keyboard and split view, library navigation and delayed results');
 }
 module.exports={seed,run};

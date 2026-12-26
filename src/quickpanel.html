@@ -5,6 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>随序 动作面板</title>
+  <link rel="preload" href="../assets/fonts/MiSansVF.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="quickpanel.css">
   <link rel="stylesheet" href="license-modal.css">
@@ -16,6 +17,7 @@
   <link rel="stylesheet" href="first-run.css">
 </head>
 <body>
+  <script src="ui-motion.js" data-launch-surface></script>
   <dialog id="panel-guide" class="panel-guide" aria-labelledby="guide-title" aria-describedby="tour-caption" hidden></dialog>
   <script src="first-run.js"></script>
   <main class="panel" id="panel" data-mode="actions" data-presentation="window" data-peek="false" aria-label="随序动作面板">
@@ -380,7 +382,6 @@
       </div>
     </div>
   </div>
-  <script src="ui-motion.js"></script>
   <script src="vendor/suira-components.js"></script>
   <script src="tool-art.js"></script>
   <script src="keycap-motion.js"></script>

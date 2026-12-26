@@ -3272,7 +3272,7 @@ function installEvents() {
       } else {
         throw new Error(result?.error || '清空失败');
       }
-    }, { expect: '清空' });
+    }, { expect: '清空', confirmLabel: '清理历史记录' });
   });
   $('#library-search').addEventListener('input', (event) => {
     state.query = event.target.value.trim().toLowerCase();

@@ -1,4 +1,5 @@
 'use strict';
+const { supportsDesktopUpdates } = require('../lib/desktop-update');
 const assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),{UpdateController}=require('../lib/update-controller');
 const { flushRendererDrafts } = require('../lib/renderer-flush');
 (async()=>{
@@ -21,6 +22,12 @@ const { flushRendererDrafts } = require('../lib/renderer-flush');
  assert.equal(installs, 1);
  const pending=new UpdateController({version:'1',supported:()=>true,factory:()=>engine,beforeInstall:async()=>{throw Object.assign(Error('请先处理日历中未保存的日程，再重启更新。'),{code:'CALENDAR_DRAFT_PENDING'});}});pending.set({phase:'ready'});await pending.install();assert.equal(pending.snapshot().phase,'ready');assert.match(pending.snapshot().message,/日历/);assert.equal(installs,1);
  engine.checkForUpdates=async()=>{const e=Error('not published');e.code='ERR_UPDATER_NO_PUBLISHED_VERSIONS';throw e;};controller.set({phase:'idle'});await controller.check();assert.ok(controller.snapshot().message.includes('尚未发布'));assert.equal(controller.snapshot().phase,'error');
+ const win = {platform:'win32',arch:'x64',env:{}};
+ const packaged = {isPackaged:true};
+ assert.equal(supportsDesktopUpdates(packaged,win),true);
+ assert.equal(supportsDesktopUpdates({isPackaged:false},win),false);
+ assert.equal(supportsDesktopUpdates(packaged,{...win,defaultApp:true}),false,'branded source runner');
+ assert.equal(supportsDesktopUpdates(packaged,{...win,env:{PORTABLE_EXECUTABLE_DIR:'portable'}}),false);
  const dev=new UpdateController({version:'1',supported:()=>false,factory:()=>{throw Error('must not load');}});await dev.check();assert.equal(dev.snapshot().phase,'unsupported');
  console.log('PASS updater explicit download, progress/ready lifecycle, save-before-install, failure protection, unpublished feed and unsupported mode');
 })().catch(e=>{console.error(e);process.exitCode=1;});

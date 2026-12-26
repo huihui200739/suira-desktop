@@ -80,8 +80,10 @@ async function checkClipboard() {
     const key = (name) => evaluate(`(document.activeElement || document.body).dispatchEvent(
       new KeyboardEvent('keydown', { key: ${JSON.stringify(name)}, bubbles: true, cancelable: true })
     )`);
-    await until(async () => await selected() === 'item-0', 'the initial selection');
-    assert.equal(await count(), 72, 'first paint should create only the initial window');
+    // A mocked list can resolve while the launcher is still parsing and hidden.
+    await until(() => evaluate('document.querySelector(".bar-card.is-selected")?.checkVisibility()'), 'visible first card');
+    assert.equal(await selected(), 'item-0');
+    assert.equal(await count(), 20, 'first paint should create only the initial window');
     await evaluate(`
       window.initialCard = document.getElementById('bar-card-0');
       window.initialCard.focus();
@@ -95,7 +97,7 @@ async function checkClipboard() {
     await evaluate(`document.querySelector('#bar-card-0 .card-select').click()`);
     await key('End');
     assert.equal(await selected(), 'item-1999');
-    assert.ok(await count() <= 73, 'End must keep a bounded number of cards');
+    assert.ok(await count() <= 21, 'End must keep a bounded number of cards');
     await evaluate(`document.querySelector('#bar-card-1999 .card-select').click()`);
     assert.match(await evaluate(`document.getElementById('bar-share-images').textContent`), /2/);
     await key('Home');
@@ -114,7 +116,7 @@ async function checkClipboard() {
       await evaluate(`document.getElementById('bar-track').${axis} = 700 * ${step}`);
       await until(() => evaluate(`Boolean(document.getElementById('bar-card-700'))`), `window on ${axis}`);
       assert.equal(await selected(), 'item-0', 'scrolling should preserve selection');
-      assert.ok(await count() <= 73, 'scrolling should keep a bounded number of cards');
+      assert.ok(await count() <= 21, 'scrolling should keep a bounded number of cards');
       const cardPosition = await evaluate(`(() => {
         const card = document.getElementById('bar-card-700').getBoundingClientRect();
         const track = document.getElementById('bar-track').getBoundingClientRect();

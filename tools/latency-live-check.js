@@ -43,6 +43,7 @@ function launch(exe, entry, port, args = []) {
   fs.closeSync(log); children.push(child); return child;
 }
 let editor, probe;
+const library = process.argv.includes('--library');
 (async () => {
   const exe = [process.env.SUIRA_ELECTRON, 'C:\\suira-electron\\electron.exe', path.join(os.homedir(), 'suira-electron-dist', 'electron.exe'), path.join(ROOT, 'node_modules/electron/dist/electron.exe')].filter(Boolean).find(p => fs.existsSync(p));
   assert.ok(exe, '找不到 Electron');
@@ -58,7 +59,7 @@ let editor, probe;
     }));
     fs.writeFileSync(entry, `const {app,clipboard,globalShortcut}=require('electron');clipboard.read=async()=>[];clipboard.readText=async()=>'';globalShortcut.register=()=>false;app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(ROOT,'main.js'))});`);
     const started = performance.now();
-    launch(exe, entry, appPort);
+    launch(exe, entry, appPort, ['--user-data-dir='+profile]);
     const main = await page(appPort, '/index.html');
     // The launcher is created by quick:show and disposed after the idle timeout.
     let quick;
@@ -95,7 +96,22 @@ let editor, probe;
   }
   const dictation = process.argv.includes('--voice');
   const wrapper = path.join(TMP, 'app.js'), editorMain = path.join(TMP, 'editor.js'), html = path.join(TMP, 'editor.html');
-  const fixture = dictation ? `const {globalShortcut,net}=require('electron');
+  const appData = path.join(TMP, 'app-data');
+  const editorData = path.join(TMP, 'editor-data');
+  const text = 'SUIRA_LATENCY_TEST_历史内容';
+  if (library) {
+    const { SuiraStore } = require('../lib/store');
+    const store = new SuiraStore(path.join(appData, 'suira-data.json'));
+    await store.updateSettings({panelGuideSeen:true,globalShortcutsEnabled:false,recordClipboard:false,pasteAfterCopy:false});
+    store.addItem({kind:'text',text,title:text,source:{type:'user'}});
+    await store.save();
+  }
+  const fixture = library ? `
+    const {clipboard,globalShortcut}=require('electron');
+    globalShortcut.register=()=>false;
+    clipboard.read=async()=>[];clipboard.readText=async()=>'';
+    clipboard.writeText=async value=>require('fs').writeFileSync(${JSON.stringify(path.join(TMP,'copied.txt'))},value);
+  ` : dictation ? `const {globalShortcut,net}=require('electron');
     app.commandLine.appendSwitch('use-fake-device-for-media-stream');
     const shortcuts = new Map();
     globalShortcut.register = (key, callback) => { shortcuts.set(key, callback); return true; };
@@ -116,7 +132,7 @@ let editor, probe;
     app.setPath('userData',${JSON.stringify(path.join(TMP, 'editor-data'))});
     let win,original;
     app.whenReady().then(async()=>{
-      original=await Promise.all((await clipboard.read()).map(async item=>{
+      original=${library} ? [] : await Promise.all((await clipboard.read()).map(async item=>{
         const values={};for(const type of item.types) values[type]=await item.getType(type);
         return new ClipboardItem(values);
       }));
@@ -132,9 +148,9 @@ let editor, probe;
       win=new BrowserWindow({width:650,height:320,webPreferences:{nodeIntegration:true,contextIsolation:false}});
       await win.loadFile(${JSON.stringify(html)});win.show();win.focus();
     });`);
-  launch(exe, wrapper, appPort);
+  launch(exe, wrapper, appPort, ['--user-data-dir='+appData]);
   const appPage = await page(appPort, '/index.html');
-  launch(exe, editorMain, editorPort);
+  launch(exe, editorMain, editorPort, ['--user-data-dir='+editorData]);
   editor = await page(editorPort, '/editor.html');
   const host = await ensureNativeHost({ sourcePath: path.join(ROOT, 'assets/foreground-host.cs'), targetPath: path.join(TMP, 'foreground.exe'), references: ['System.Web.Extensions.dll'] });
   assert.ok(host, '原生助手编译失败');
@@ -146,6 +162,28 @@ let editor, probe;
     catch (error) { const current = await probe.query(); throw Error(`测试窗口未获得焦点：expected=${children[1].pid}, actual=${current?.pid}, hwnd=${current?.hwnd}`); }
     await editor.evaluate(`document.getElementById('input').focus()`);
   };
+  if (library) {
+    // Exercise the real HWND/focus and Ctrl+V paths, keeping all clipboard bytes inside the fixture.
+    await editor.evaluate(`window.received=0;document.querySelector('#input').addEventListener('keydown',e=>{
+      if(e.ctrlKey && e.code==='KeyV'){e.preventDefault();window.received++;}
+    });true`);
+    await focusEditor();
+    await appPage.evaluate('window.suira.clipboardBar.show()');
+    const shelf = await page(appPort, '/clipboardbar.html');
+    await until(() => shelf.evaluate('!!document.querySelector(".bar-card.is-selected")'));
+    await until(() => shelf.evaluate('document.hasFocus()'));
+    await shelf.evaluate('document.querySelector("#bar-library").click()');
+    await until(() => appPage.evaluate('document.querySelector(".library-card")?.checkVisibility()'));
+    await appPage.evaluate('document.querySelector(".library-card").click()');
+    await until(() => appPage.evaluate('document.querySelector("#preview-paste")?.checkVisibility()'));
+    await until(() => appPage.evaluate('document.hasFocus()'));
+    await appPage.evaluate('document.querySelector("#preview-paste").click()');
+    await until(() => editor.evaluate('window.received===1'),5000);
+    assert.equal(fs.readFileSync(path.join(TMP,'copied.txt'),'utf8'),text);
+    assert.equal((await probe.query()).pid,children[1].pid);
+    console.log('PASS library detail pasted back to the originating editor with auto paste disabled (isolated clipboard)');
+    return;
+  }
   if (dictation) {
     const settings = await appPage.evaluate("window.suira.settings.update({voiceProvider:'openai',voiceBaseUrl:'https://example.com/v1',voiceModel:'fixture-asr',voiceApiKey:'fixture-key'})");
     assert.ok(settings.ok, settings.error);
@@ -170,7 +208,6 @@ let editor, probe;
   const bar = await page(appPort, '/clipboardbar.html');
   const overlay = await page(appPort, '/overlay.html');
   const quick = await page(appPort, '/quickpanel.html');
-  const text = 'SUIRA_LATENCY_TEST_历史内容';
   await appPage.evaluate(`window.suira.content.addText({text:${JSON.stringify(text)},source:'user'})`);
   // Global copy preference is deliberately off: a history-card click is an explicit paste.
   await appPage.evaluate(`window.suira.settings.update({pasteAfterCopy:false})`);
@@ -258,14 +295,18 @@ let editor, probe;
 })().catch(async error => {
   console.error(error.stack);
   const appLog = path.join(TMP, 'app.js.log');
-  if (process.argv.includes('--voice') && fs.existsSync(appLog)) console.error(fs.readFileSync(appLog, 'utf8').trim());
+  if ((library || process.argv.includes('--voice')) && fs.existsSync(appLog)) console.error(fs.readFileSync(appLog, 'utf8').trim());
   const log = path.join(TMP, 'commit.json'); if (fs.existsSync(log)) console.error('提交结果：' + fs.readFileSync(log, 'utf8'));
   if (editor) { try { console.error('测试输入框：' + JSON.stringify(await editor.evaluate(`({text:document.getElementById('input').value,active:document.activeElement.id,images:window.imagePastes})`))); } catch {} }
   process.exitCode = 1;
 }).finally(async () => {
-  if (editor) { try { await editor.evaluate(`require('electron').ipcRenderer.invoke('restore')`); } catch {} }
+  if (editor && !library) { try { await editor.evaluate(`require('electron').ipcRenderer.invoke('restore')`); } catch {} }
   probe?.dispose();
   for (const socket of sockets) socket.close();
   for (const child of children) child.kill();
-  console.log('测试记录：' + TMP);
+  if (library && !process.exitCode) {
+    assert.equal(path.dirname(TMP),path.resolve(os.tmpdir()));
+    assert.match(path.basename(TMP),/^suira-latency-\w+$/);
+    fs.rmSync(TMP,{recursive:true,force:true,maxRetries:6,retryDelay:300});
+  } else console.log('测试记录：' + TMP);
 });

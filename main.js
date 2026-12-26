@@ -59,11 +59,12 @@ const SYSTEM_GLASS=supportsSystemGlass();
 const windowMaterial = createWindowMaterial();
 const {installFramelessMaximize}=require('./lib/frameless-maximize');
 let recoveryCenter, desktopSession, stopEnvironment;
+const { supportsDesktopUpdates, createDesktopUpdate } = require('./lib/desktop-update');
 let updateController;
 let nextUpdateCheck = 0;
 let updateCheckInterval = null;
 function scheduleUpdateCheck(delayMs = 2500) {
-  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR || Date.now() < nextUpdateCheck) return;
+  if (!supportsDesktopUpdates(app) || Date.now() < nextUpdateCheck) return;
   const currentPhase = updateController?.snapshot?.().phase;
   if (['checking', 'available', 'downloading', 'ready', 'preparing', 'installing'].includes(currentPhase)) return;
   nextUpdateCheck = Date.now() + 30 * 60000;
@@ -75,7 +76,7 @@ function scheduleUpdateCheck(delayMs = 2500) {
   }, delayMs).unref();
 }
 function startBackgroundUpdateChecks() {
-  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR || updateCheckInterval) return;
+  if (!supportsDesktopUpdates(app) || updateCheckInterval) return;
   scheduleUpdateCheck(12000);
   updateCheckInterval = setInterval(() => {
     if (!isQuitting) scheduleUpdateCheck(0);
@@ -84,7 +85,7 @@ function startBackgroundUpdateChecks() {
 }
 let updateInstallPrepared=false;
 function updates(){
-  return updateController??=require('./lib/desktop-update').createDesktopUpdate({
+  return updateController??=createDesktopUpdate({
     app,workspaces:workspaceWindows,recovery:recoveryCenter,broadcast,report:reportDiagnostic,
     windows:()=>[mainWindow,...workspaceWindows.values(),...noteDomain.activeWindows()],
     busy:()=>captureBusy||longCapture||isQuitting,
@@ -294,7 +295,6 @@ let capturePayload = null;
 const captureRegions=require('./lib/capture-region-memory').createRegionMemory();
 let clipboardWatcherReady = Promise.resolve();
 let isQuitting = false;
-let quickReady = false;
 let captureBusy = false;
 let captureReedit = null;
 let finishingCapture = null;
@@ -418,10 +418,12 @@ const RETURN_FOCUS_DELAY = 120;
 /* ---------- 翻译引擎（图片取词翻译） ---------- */
 
 // Keep old encrypted settings untouched on disk, never pass them into a job.
-function publicSettings() {
+function publicSettings({ includeAutoLaunch = true } = {}) {
   const settings = store ? store.getSettings() : {};
   const { translateApiKeyEnc, voiceApiKeyEnc, launchAtLoginTx, license, proTrials, ...rest } = settings;
   for (const name of ['translateBaseUrl', 'translateModel', 'translateRegion', 'voiceBaseUrl', 'voiceModel']) delete rest[name];
+  // Only settings consumers need a synchronous Windows login-item inspection.
+  if (!includeAutoLaunch) return { ...rest, translateProvider: 'local', voiceProvider: 'local' };
   const baseAutoLaunch = getAutoLaunch().status({ silent: settings.launchAtLoginSilent !== false });
   const syncError = autoLaunchCoordinator.getLastSyncError();
   const autoLaunchStatus = syncError && (settings.launchAtLogin === true || Boolean(launchAtLoginTx))
@@ -1490,8 +1492,6 @@ function createQuickWindow() {
   quickWindow.__loaded.catch(error=>console.warn('面板加载失败:',error.message));
   quickWindow.setMenuBarVisibility(false);
   quickWindow.webContents.once('did-finish-load', () => {
-    quickReady = true;
-    if (quickWindow && !quickWindow.isDestroyed()) quickWindow.webContents.send('content:changed');
     primeQuickFrame(quickWindow, quickWindow.__directApps);
   });
   quickWindow.on('blur', () => {
@@ -1502,7 +1502,7 @@ function createQuickWindow() {
   quickWindow.on('show', () => {
     cancelIdleTeardown(quickWindow);
   });
-  quickWindow.on('closed', () => { quickWindow?.__prepareShow?.cancel(); quickDragState = null; quickWindow = null; quickReady = false; });
+  quickWindow.on('closed', () => { quickWindow?.__prepareShow?.cancel(); quickDragState = null; quickWindow = null; });
 }
 
 /**
@@ -1640,6 +1640,7 @@ async function showQuickPanel({ focus = true, launchpad = false } = {}) {
           panelNative.forceForeground(win);
           win.focus();
         }
+        if (win.isFocused() && !win.webContents.isFocused()) win.webContents.focus();
       }
     } finally {
       win.__showingSync = false;
@@ -1649,7 +1650,13 @@ async function showQuickPanel({ focus = true, launchpad = false } = {}) {
       scheduleUpdateCheck();
     }
     win.webContents.send('quick:selection',panelSelection?{...panelSelection,returnTarget:undefined}:null);
-  }catch(error){if(!win.isDestroyed())console.warn('面板显示失败:',error.message);}
+  } catch (error) {
+    if (!win.isDestroyed() && revision === quickShowRevision) {
+      console.warn('面板显示失败:',error.message);
+      // A rejected load cannot succeed on the next toggle. Discard that hidden renderer.
+      if (!win.isVisible()) win.destroy();
+    }
+  }
   finally{if(!win.isDestroyed()&&revision===quickShowRevision)win.__showRequested=false;}
 }
 
@@ -1657,6 +1664,7 @@ function hideQuickPanel() {
   quickShowRevision++;
   altPeek.resetPeek();
   if (quickWindow && !quickWindow.isDestroyed()) {
+    if (!quickWindow.__showRequested && !quickWindow.isVisible()) return;
     quickWindow.__panelDragging = false;
     quickDragState = null;
     quickWindow.__directApps = false;
@@ -2158,7 +2166,15 @@ async function showClipboardBar({ fromPanel = false } = {}) {
   if (!current) {
     current = await Promise.race([queryForeground(), new Promise(resolve => setTimeout(() => resolve(null), 100))]);
   }
-  await loadedPromise;
+  try {
+    await loadedPromise;
+  } catch (error) {
+    if (revision === clipboardShowRevision) {
+      clipboardShowPending = false;
+      if (!win.isDestroyed()) win.destroy();
+    }
+    return { ok: false, error: '剪贴板加载失败，请重新打开' };
+  }
   if (revision !== clipboardShowRevision || win.isDestroyed()) return { ok: true, visible: false };
   const fallbackTarget = fromPanel && quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()
     ? quickInvocationTarget : null;
@@ -2724,6 +2740,7 @@ async function tryReturnToTarget(item, intent = 'return-and-paste', options = {}
   await foregroundProbe.start();
   if (!barIsCurrent()) return { copied: true, canPaste: false, message: '已复制，请按 Ctrl+V 粘贴' };
   panelNative.allowForeground(foregroundProbe.child?.pid);
+  if (options.isCurrent && !options.isCurrent()) return { copied: true, canPaste: false, message: '已复制，窗口已切换，请手动粘贴' };
   const nativePaste = await foregroundProbe.pasteTo(target);
   if (!nativePaste.unsupported) {
     if (nativePaste.ok) hideCaptureAfterPaste();
@@ -2917,6 +2934,7 @@ function createMainWindow() {
   prepareDesktopWindow(mainWindow);
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
   mainWindow.on('blur', () => {
+    if (mainWindow) mainWindow.__pasteTarget = null;
     if (shortcutCaptureActive) queuePanelConfiguration(() => endShortcutCapture()).catch(error => console.warn('恢复快捷键失败:', error.message));
   });
   // ready-to-show 是首选：等首帧画完再显示，避免白屏闪一下。
@@ -3126,7 +3144,7 @@ function showSettingsWindow(tab = 'general') {
   return win;
 }
 
-function showMain(page = 'shelf') {
+function showMain(page = 'shelf', handoff = undefined) {
   if(['calendar','markdown'].includes(page))return showWorkspaceWindow(page);
   if (typeof page === 'string' && (page === 'settings' || page.startsWith('settings:'))) {
     return showSettingsWindow(page.includes(':') ? page.split(':')[1] : 'general');
@@ -3135,13 +3153,15 @@ function showMain(page = 'shelf') {
   const createdFresh = !mainWindow || mainWindow.isDestroyed();
   if (createdFresh) createMainWindow();
   cancelIdleTeardown(mainWindow);
-  if (!alreadyFocused) {
-    // 「粘贴回原窗口」需要目标：先记住用户打开随序之前所在的应用。
-    // 若读到的目标就是随序自己（例如从面板跳过来），保留面板已经记录的目标。
-    const previous = returnTarget;
-    rememberReturnTarget('main-window').then((target) => {
-      if (target && Number(target.pid) === process.pid) returnTarget = previous;
-    }).catch(() => {});
+  // Snapshot before focus changes. Never use a previous invocation's target
+  // if the source was closed, or infer one from the item's originating app.
+  if (handoff !== undefined) {
+    mainWindow.__pasteTarget = handoff;
+  } else if (!alreadyFocused) {
+    const snapshot = panelNative.foreground({ withFocus: true });
+    const target = snapshot?.isDesktop ? null : clipboardTarget(snapshot, process.pid);
+    if (target && snapshot.focusHwnd) target.focusHwnd = snapshot.focusHwnd;
+    mainWindow.__pasteTarget = target;
   }
   if (createdFresh || !mainWindow.__revealed) {
     // 新建窗口等待首帧 ready-to-show 后按上次小窗/最大化状态一步到位展示，避免先闪小窗再切全屏
@@ -3468,9 +3488,9 @@ async function saveDataUrlImage(dataUrl) {
   }
 }
 
-async function saveCaptureFile(filePath, originalPath = filePath) {
-  // 隐藏的主窗口不能作为模态对话框的父窗口。
-  const parent = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null;
+async function saveCaptureFile(filePath, originalPath = filePath, owner = mainWindow) {
+  // A topmost capture surface must own its native modal, even when the workbench is visible.
+  const parent = owner && !owner.isDestroyed() && owner.isVisible() ? owner : null;
   const result = await dialog.showSaveDialog(parent, {
     title: '保存截图',
     defaultPath: path.join(app.getPath('pictures'), `随序截图-${Date.now()}.png`),
@@ -3543,7 +3563,10 @@ async function completeCapture(dataUrl, action, session, draft) {
   let savedFilePath = '';
   if (action === 'save') {
     try {
-      const result = await saveCaptureFile(writtenPath, session.filePath || writtenPath);
+      if (session !== capturePayload || !overlayWindow || overlayWindow.isDestroyed() || !overlayWindow.isVisible()) {
+        return { ok: false, canceled: true };
+      }
+      const result = await saveCaptureFile(writtenPath, session.filePath || writtenPath, overlayWindow);
       if (!result.ok) return result;
       savedFilePath = result.savedFilePath;
     } finally {
@@ -4791,7 +4814,23 @@ function registerIpc() {
   windowIpc.handle('quick:toggle', () => { toggleQuickPanel(); return { ok: true }; });
   windowIpc.handle('quick:open-main', (_event, page) => { hideQuickPanel(); showMain(page || 'shelf'); return { ok: true }; });
   windowIpc.handle('quick:capture', () => beginScreenCapture('quick'));
-  windowIpc.handle('quick:show-main', (_event, page) => { hideQuickPanel(); showMain(page); return { ok: true }; });
+  windowIpc.handle('quick:show-main', async (event, page) => {
+    let handoff;
+    const bar = clipboardBarWindow;
+    if (bar && !bar.isDestroyed() && event.sender === bar.webContents) {
+      const revision = clipboardShowRevision;
+      handoff = clipboardClickTarget ? await clipboardClickTarget : clipboardSessionTarget;
+      if (revision !== clipboardShowRevision || bar.isDestroyed() || !bar.isVisible()) {
+        return { ok: false, error: '剪贴板已关闭，请重新打开' };
+      }
+      handoff ??= null;
+    } else if (quickWindow && !quickWindow.isDestroyed() && event.sender === quickWindow.webContents) {
+      handoff = quickWindow.isVisible() ? quickInvocationTarget : null;
+    }
+    hideQuickPanel();
+    showMain(page, handoff);
+    return { ok: true };
+  });
 
   /* ---- 浮引岛（文件中转） ---- */
   windowIpc.handle('island:get-state', () => islandState());  windowIpc.handle('island:toggle', () => toggleIsland());
@@ -6157,7 +6196,7 @@ function registerIpc() {
     const list = Array.isArray(filePaths) ? filePaths.slice(0, 64) : [];
     return getAppIconLoader().getMany(list);
   });
-  const sourceIconResolver=require('./lib/app-icons').createSourceIconResolver({listApps:()=>appIndex.ensure(),readShortcutLink:filePath=>shell.readShortcutLink(filePath),loadIcons:paths=>getAppIconLoader().getMany(paths)});
+  const sourceIconResolver=require('./lib/app-icons').createSourceIconResolver({listApps:()=>appIndex.ensure(),loadIcons:paths=>getAppIconLoader().getMany(paths)});
   windowIpc.handle('clipboardbar:source-icons',(_event,names)=>sourceIconResolver.getMany(names));
 
   /* ---- 快捷键：全局键位 + 按住型侦测 ---- */
@@ -6363,6 +6402,15 @@ function registerIpc() {
         fileClipboardWindow: previewWin,
         beforeWrite: sessionValid,
         plainText
+      });
+    } else if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) {
+      // Explicit Paste is independent of the preference for automatic paste after copy.
+      const workbench = mainWindow;
+      const target = workbench.isFocused() ? workbench.__pasteTarget : null;
+      decision = await tryReturnToTarget(item, intent, {
+        targetOverride: target || null, fileClipboardWindow: workbench, plainText,
+        explicitPaste: payload?.intent === 'return-and-paste',
+        isCurrent: () => !workbench.isDestroyed() && workbench.isFocused() && workbench.__pasteTarget === target
       });
     } else {
       decision = await tryReturnToTarget(item, intent, {
@@ -6668,7 +6716,7 @@ function registerIpc() {
       settingsWindow.__settingsPainted?.();
     }
   });
-  windowIpc.handle('settings:get', () => publicSettings());
+  windowIpc.handle('settings:get', event => publicSettings({ includeAutoLaunch: windowIpc.roleOf(event.sender) !== 'panel' }));
   windowIpc.handle('settings:update', async (_event, patch) => {
     const incoming = patch && typeof patch === 'object' ? { ...patch } : {};
     delete incoming.recordingDirectory;

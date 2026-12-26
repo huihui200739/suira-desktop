@@ -147,7 +147,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
   assert.match(qjs, /const isModeSwitchKey = \(event\) =>/);
   assert.match(qjs, /if\(isModeSwitchKey\(event\)\)return;/, 'more menu lets Ctrl+1..3 / Ctrl+Tab bubble to mode switch');
   assert.match(qjs, /const hasBlockingOverlay = \(\) =>/);
-  assert.match(qjs, /if \(event\.isComposing \|\| state\.composing \|\| hasBlockingOverlay\(\)\) return;/, 'search input blocks Alt+1..9 while OCR/overlay open');
+  assert.match(qjs, /if \(event\.isComposing \|\| event\.keyCode === 229 \|\| state\.composing \|\| hasBlockingOverlay\(\)\) return;/, 'search input blocks Alt+1..9 while OCR/overlay open');
   assert.doesNotMatch(qjs, /presentation==='fullscreen'&&state\.mode==='apps'&&!state\.query&&!event\.ctrlKey&&!event\.altKey&&!event\.metaKey&&\/\^\[1-9\]\$\/\.test\(event\.key\)/, 'focused search box in fullscreen apps mode must not hijack bare digits');
 }
 

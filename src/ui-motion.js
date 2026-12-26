@@ -2,6 +2,13 @@
 
 // 共享交互：状态先变化，过渡可以被下一次输入打断，不锁鼠标或键盘。
 (() => {
+  // Start decoding the full variable font before parsing the launcher controls.
+  // Skip layout of the partial keyboard and fallback glyphs in the hidden window.
+  if (document.currentScript?.hasAttribute('data-launch-surface') && document.readyState === 'loading') {
+    document.body.hidden = true;
+    document.addEventListener('DOMContentLoaded', () => { document.body.hidden = false; }, {once:true});
+    document.fonts.load('14px "MiSans VF"').catch(() => {});
+  }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const feedback = new WeakMap();
   const selectionGroups = [];
@@ -578,6 +585,8 @@
     }
     function eligible(element) {
       if (!element?.isConnected || !element.dataset.hint || document.hidden) return false;
+      // Keep shortcut help discoverable on hover without covering live results.
+      if (element.matches('input[type="search"]') && (element === document.activeElement || element.value)) return false;
       if (element.closest('[hidden], [inert], [aria-hidden="true"]') || element.matches(':disabled, [aria-disabled="true"]')) return false;
       if (!element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || !element.getClientRects().length) return false;
       return element.getAttribute('aria-expanded') !== 'true' || element.dataset.hintWhenExpanded === 'true';
@@ -644,6 +653,7 @@
       mode = 'keyboard'; blockedHover = target; hide();
     }, true);
     document.addEventListener('focusin', event => {
+      if (target === event.target && !eligible(target)) hide();
       if (mode === 'keyboard') show(owner(event.target), 'keyboard');
     }, true);
     document.addEventListener('focusout', event => {

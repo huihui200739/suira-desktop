@@ -24,8 +24,10 @@
   const KIND_LABELS = { text: '文字', link: '链接', image: '图片', files: '文件' };
   const NOTICE_DURATION = 2000;
   const SUMMARY_LIMIT = 180;
-  const CARD_WINDOW_SIZE = 72;
-  const CARD_OVERSCAN = 12;
+  // At most eight 220px cards fit the 1600 DIP shelf. Keep one keyboard
+  // jump and a margin on both sides, including in the vertical split view.
+  const CARD_OVERSCAN = 6;
+  const CARD_WINDOW_SIZE = 8 + 2 * CARD_OVERSCAN;
   const EMPTY_COPY = '还没有剪贴板记录，复制一段文字或一张图再试';
 
   const GLYPHS = {
@@ -386,18 +388,21 @@
     </article>`;
   }
 
-  const sourceIcons=new Map();let iconsPending=null;
+  const sourceIcons=new Map();let iconsPending=null, iconsDirty=false;
   function loadSourceIcons(){
     const nodes=$$('.card-source-icon[data-source-app]'),names=[...new Set(nodes.map(node=>node.dataset.sourceApp))];
     const paint=()=>nodes.forEach(node=>{const icon=sourceIcons.get(node.dataset.sourceApp);if(!icon||!node.isConnected||node.querySelector('img'))return;const img=document.createElement('img');img.alt='';img.src=icon;img.draggable=false;node.replaceChildren(img);});
     paint();const missing=names.filter(name=>!sourceIcons.has(name));
     if(!missing.length||!state.barApi?.sourceIcons)return;
     // A later render may add another source while this request is in flight.
-    if(iconsPending){iconsPending.finally(loadSourceIcons);return;}
+    if(iconsPending){iconsDirty=true;return;}
     iconsPending=Promise.resolve(state.barApi.sourceIcons(missing)).then(result=>{
       for(const name of missing){const data=result?.[name];sourceIcons.set(name,typeof data==='string'&&/^data:image\/(?:png|jpeg|webp|x-icon|vnd.microsoft.icon);base64,/.test(data)?data:'');}
       paint();
-    }).catch(()=>{missing.forEach(name=>sourceIcons.set(name,''));}).finally(()=>{iconsPending=null;});
+    }).catch(()=>{missing.forEach(name=>sourceIcons.set(name,''));}).finally(()=>{
+      iconsPending=null;
+      if(iconsDirty){iconsDirty=false;loadSourceIcons();}
+    });
   }
 
   function hydrateCodeCards() {
@@ -1029,6 +1034,8 @@
   /* ---------- 数据加载 ---------- */
 
   let loadToken = 0;
+  let firstShow = true;
+  let changeFrame = 0;
 
   function applyFilters(keepId = '', { reset = true, animate = false, anchorId = '', afterRender = null } = {}) {
     const raw=state.query.trim().toLocaleLowerCase();
@@ -1111,7 +1118,8 @@
     state.error = '';
     state.refreshError = '';
     if (cached && options.resetSelection) applyFilters();
-    render();
+    else if (cached) $('#bar-track').setAttribute('aria-busy', 'true');
+    else render();
 
     if (!api) {
       state.loading = false;
@@ -2118,7 +2126,14 @@
     if (barApi && typeof barApi.onShown === 'function') {
       try {
         const off = barApi.onShown(({ pinned = false, revision, pro } = {}) => {
-          if (typeof pro==='boolean' && pro!==state.pro) {
+          // The initial request starts after subscribing to changes. Its result can
+          // serve the first reveal, even when the reply and shown event cross.
+          const opening = firstShow && loadToken === 1 && typeof revision === 'number' &&
+            !state.changeCounter && !state.dirty && !state.error && !state.refreshError &&
+            (state.pro === undefined || pro === undefined || pro === state.pro);
+          firstShow = false;
+          if (opening) state.lastRevision = revision;
+          if (!opening && typeof pro==='boolean' && pro!==state.pro) {
             state.pro=pro;
             state.dirty=true;
             state.loaded=false;
@@ -2145,10 +2160,9 @@
             && !state.error
             && !state.refreshError
             && state.lastRevision === revision;
-          if (canReuse) {
-            applyFilters('', { reset: true });
-          } else {
-            load({ resetSelection: true, targetRevision: revision });
+          if (!opening) {
+            if (canReuse) applyFilters('', { reset: true });
+            else load({ resetSelection: true, targetRevision: revision });
           }
           if (document.activeElement !== document.body) document.activeElement.blur();
         });
@@ -2165,12 +2179,12 @@
       try {
         const off = contentApi.onChanged(() => {
           state.changeCounter = (state.changeCounter || 0) + 1;
-          // 窗口不可见时只标脏，下次 onShown 再按需刷新
-          if (!state.visible) {
-            state.dirty = true;
-            return;
-          }
-          load({ keepItemId: currentSelectedId() });
+          state.dirty = true;
+          // Thumbnail batches and clipboard changes can arrive in the same frame.
+          if (state.visible && !changeFrame) changeFrame = requestAnimationFrame(() => {
+            changeFrame = 0;
+            if (state.visible && state.dirty) load({ keepItemId: currentSelectedId() });
+          });
         });
         if (typeof off === 'function') state.offChanged = off;
       } catch {
@@ -2334,6 +2348,8 @@
       const wasVisible = state.visible;
       state.visible = document.visibilityState === 'visible';
       if (!state.visible) {
+        cancelAnimationFrame(changeFrame);
+        changeFrame = 0;
         closeShare();
         closeTagPopover();
         state.batchMode=false;
@@ -2360,7 +2376,6 @@
     // 窗口可能先隐藏着预热（主进程 show:false 预创建），按真实可见性初始化
     state.visible = document.visibilityState === 'visible';
     bindStaticEvents();
-    render();
     subscribe();
     if (state.offline) {
       state.loading = false;

@@ -101,14 +101,29 @@ async function waitFor(check, timeoutMs = 6000, intervalMs = 250) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   PORT = server.address().port;
   await new Promise(resolve => server.close(resolve));
+  const { SuiraStore } = require('../lib/store');
+  const fixture = new SuiraStore(path.join(USER_DATA, 'suira-data.json'));
+  await fixture.updateSettings({ panelGuideSeen: true, globalShortcutsEnabled: false, recordClipboard: true });
+  await fixture.save();
+  const nativeDialog = process.argv.includes('--native-dialog');
+  const ownerFile = path.join(tempDir, 'modal-owner');
   const entry = path.join(tempDir, 'app.js');
   fs.writeFileSync(entry, `
     const { app, clipboard, dialog, globalShortcut } = require('electron');
     const fs = require('node:fs');
     const input = ${JSON.stringify(input)}, output = ${JSON.stringify(output)};
+    const nativeSave = dialog.showSaveDialog.bind(dialog);
+    let exerciseNative = ${nativeDialog};
     dialog.showSaveDialog = async (parent, options) => {
-      if (parent !== null) throw Error('A hidden workbench must not own the screenshot save dialog');
+      if (!parent?.isVisible() || !parent.isAlwaysOnTop() || !parent.webContents.getURL().endsWith('/overlay.html')) {
+        throw Error('The visible capture overlay must own its save dialog');
+      }
       if (options.filters[0].extensions[0] !== 'png') throw Error('Expected a PNG save dialog');
+      if (exerciseNative) {
+        exerciseNative = false;
+        fs.writeFileSync(${JSON.stringify(ownerFile)}, String(parent.getNativeWindowHandle().readBigUInt64LE()));
+        return nativeSave(parent,{...options,defaultPath:${JSON.stringify(savedCapture)}});
+      }
       return { canceled: false, filePath: ${JSON.stringify(savedCapture)} };
     };
     app.setPath('userData', ${JSON.stringify(USER_DATA)});
@@ -150,13 +165,13 @@ async function waitFor(check, timeoutMs = 6000, intervalMs = 250) {
   const executable = [process.env.SUIRA_TEST_ELECTRON, 'C:/suira-electron/electron.exe', path.join(root, 'node_modules/electron/dist/electron.exe')].filter(Boolean).find(fs.existsSync);
   assert.ok(executable, 'An Electron runtime must be installed');
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
-  child = spawn(executable, [entry, '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${PORT}`], { cwd: root, env, windowsHide: true, stdio: 'ignore' });
+  child = spawn(executable, [entry, '--user-data-dir='+USER_DATA, '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${PORT}`], { cwd: root, env, windowsHide: true, stdio: ['ignore','ignore','inherit'] });
   exited = once(child, 'exit').catch(error => { console.error(error.message); process.exitCode = 1; });
   const pageTargets = async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).filter(t => t.type === 'page');
   const overlayTargets = async () => (await pageTargets()).filter(t => t.url.endsWith('/overlay.html'));
   const mainTarget = await waitFor(async () => {
     try { return (await pageTargets()).find(t => t.url.endsWith('/index.html')); } catch { return null; }
-  });
+  }, 15000);
   assert.ok(mainTarget, '找不到隔离实例的主窗口');
   const main = await connect(mainTarget.webSocketDebuggerUrl);
   await main.send('Runtime.enable');
@@ -187,8 +202,33 @@ async function waitFor(check, timeoutMs = 6000, intervalMs = 250) {
   const writeText = text => writeFixture({ types: { 'text/plain': text } });
 
   console.log('\n== 截图：另存 ==');
+  if (nativeDialog) {
+    const user = require('koffi').load('user32.dll');
+    const popup = user.func('__stdcall','GetLastActivePopup','uintptr_t',['uintptr_t']);
+    const visible = user.func('__stdcall','IsWindowVisible','int',['uintptr_t']);
+    const related = user.func('__stdcall','GetWindow','uintptr_t',['uintptr_t','uint32']);
+    const pid = user.func('__stdcall','GetWindowThreadProcessId','uint32',['uintptr_t','uint32 *']);
+    const close = user.func('__stdcall','PostMessageW','int',['uintptr_t','uint32','uintptr_t','intptr_t']);
+    const result = finishCapture(pngDataUrl,'save');
+    const modal = await waitFor(() => {
+      if (!fs.existsSync(ownerFile)) return;
+      const owner = Number(fs.readFileSync(ownerFile,'utf8'));
+      const dialog = popup(owner), processId = Buffer.alloc(4);
+      if (!dialog || dialog===owner || !visible(dialog) || related(dialog,4)!==owner) return;
+      pid(dialog,processId);
+      if (processId.readUInt32LE() !== child.pid) return;
+      // GW_HWNDPREV walks towards the front of the desktop.
+      for (let above=related(owner,3);above;above=related(above,3)) if (above===dialog) return dialog;
+    },10000,60);
+    assert.ok(modal,'Native dialog must be visible above the overlay and owned by this fixture');
+    assert.ok(close(modal,0x0010,0,0));
+    check('Windows 原生另存框在截图层前，取消不写文件', (await result).canceled && !fs.existsSync(savedCapture));
+    const activeOverlay = await connect((await overlayTargets())[0].webSocketDebuggerUrl);
+    await evaluate(activeOverlay.send,'window.suira.capture.cancel()');
+    activeOverlay.ws.close();
+  }
   const saveResult = await finishCapture(pngDataUrl, 'save');
-  check('截图另存不使用隐藏窗口作为对话框的父窗口', saveResult?.ok && fs.existsSync(savedCapture), JSON.stringify(saveResult));
+  check('截图另存对话框由可见置顶覆盖层持有', saveResult?.ok && fs.existsSync(savedCapture), JSON.stringify(saveResult));
   if (saveResult?.ok && fs.existsSync(savedCapture)) {
     const saved = PNG.sync.read(fs.readFileSync(savedCapture));
     check('另存的 PNG 保留像素和尺寸', saved.width === png.width && saved.height === png.height && saved.data.equals(png.data));

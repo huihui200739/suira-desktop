@@ -180,6 +180,25 @@ const baseTarget = () => captureTarget({ hwnd: '0x1A2B', pid: 4242, processName:
   mk('Start/desktop.ini', '[.ShellClassInfo]');
   mk('Start/帮助文档.lnk');
 
+  await ta('剪贴板复用应用索引的进程别名，并发解析不再逐条读快捷方式', async () => {
+    let reads = 0;
+    const index = new AppIndex({roots:[path.join(tmp,'Start')], readShortcutLink(file) {
+      reads++;
+      return {target:path.win32.join('C:\\Apps',path.basename(file)==='微信.lnk'?'Weixin.exe':'other.exe')};
+    }});
+    const matches = new Map();
+    const resolver = require('../lib/app-icons').createSourceIconResolver({
+      listApps:()=>index.ensure(), loadIcons:async paths=>{
+        for(const file of paths) matches.set(file,path.basename(file));
+        return Object.fromEntries(matches);
+      }
+    });
+    const [icons,rows] = await Promise.all([resolver.getMany(['Weixin.exe','微信']),index.ensure()]);
+    assert.equal(icons['Weixin.exe'],'微信.lnk');
+    assert.equal(icons['微信'],icons['Weixin.exe']);
+    assert.equal(reads,rows.length);
+    assert.ok(!(await index.candidates()).some(row=>'processName' in row));
+  });
   await ta('扫描到快捷方式', async () => {
     const found = await collectShortcuts([path.join(tmp, 'Start')]);
     assert.ok(found.length >= 4, '实际 ' + found.length);

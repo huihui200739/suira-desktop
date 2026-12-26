@@ -70,7 +70,7 @@ async function run() {
         // must not cause this gesture to follow the desktop cursor.
         if (!${nativeMouse}) panelNative.startNativeDrag = () => null;
         const pins = createPinWindows({ windowIpc, BrowserWindow, screen, nativeImage, app, panelNative,
-          findImage: () => null, onClosed: () => {}, prepareFloatingSurface: () => {},
+          findImage: () => null, onClosed: () => {}, prepareFloatingSurface: () => {}, toastToUser: () => {},
           writeClipboardText: async () => {}, recognizePinImage: async () => ({ text: 'OCR-OK', boxes: [] }) });
         pins.registerIpc();
         windowIpc.handle('actions:list', () => []);
@@ -82,6 +82,15 @@ async function run() {
         // moves from releasing pointer capture between simulated drag steps.
         if (!${nativeMouse}) win.setIgnoreMouseEvents(true);
         win.webContents.once('did-finish-load', () => {
+          if (process.platform === 'win32') {
+            const user = require(${JSON.stringify(path.join(root,'node_modules/koffi'))}).load('user32.dll');
+            const style = user.func('__stdcall','GetWindowLongW','int32',['uintptr_t','int']);
+            const topmost = () => Boolean(style(win.getNativeWindowHandle().readBigUInt64LE(),-20) & 8);
+            const initial = topmost();
+            pins.toggleVisibility();
+            pins.toggleVisibility();
+            require('node:fs').writeFileSync(${JSON.stringify(path.join(temp,'topmost.json'))},JSON.stringify([initial,topmost()]));
+          }
           win.focus();
           require('node:fs').writeFileSync(${JSON.stringify(origin)}, JSON.stringify(panelNative.windowRect(win)));
         });
@@ -89,11 +98,16 @@ async function run() {
     `);
     const env = { ...process.env };
     delete env.ELECTRON_RUN_AS_NODE;
-    const args = [entry, `--remote-debugging-port=${port}`];
+    const args = [entry, '--user-data-dir='+path.join(temp,'profile'), `--remote-debugging-port=${port}`];
     if (forcedDpi) args.push(`--force-device-scale-factor=${forcedDpi}`);
     child = spawn(exe, args, { env, stdio: 'inherit' });
     pin = await waitFor(() => connect(port, target => target.url.endsWith('/pin.html')).catch(() => null), '测试钉图未打开');
     await waitFor(() => pin.evaluate('document.getElementById("pin-image")?.naturalWidth === 320'), '测试图片未加载');
+    if (process.platform === 'win32') {
+      const record = path.join(temp,'topmost.json');
+      await waitFor(() => fs.existsSync(record),'缺少原生置顶状态');
+      assert.deepEqual(JSON.parse(fs.readFileSync(record,'utf8')),[true,true],'WS_EX_TOPMOST must survive hide and restore');
+    }
     const dpi = await pin.evaluate('devicePixelRatio');
     if (forcedDpi) assert.equal(dpi, Number(forcedDpi));
     if (nativeMouse) {

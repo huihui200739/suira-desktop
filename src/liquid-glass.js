@@ -33,7 +33,12 @@
    input.addEventListener('input',()=>{const idx=Math.max(0,Math.min(modes.length-1,Number(input.value)||0));input.style.setProperty('--range-pct',Math.round((idx/(modes.length-1))*100)+'%');input.setAttribute('aria-valuetext',labels[idx]);if(input.nextElementSibling)input.nextElementSibling.textContent=labels[idx];syncPreview(modes[idx]);});
    input.addEventListener('change',async event=>{const nextMode=modes[Math.max(0,Math.min(modes.length-1,Number(event.target.value)||0))];try{const result=await api.settings.update({panelMaterial:nextMode});sync(result?.settings||{panelMaterial:nextMode});}catch{sync({panelMaterial:mode});}});
   }
-  api?.settings?.get?.().then(sync).catch(()=>sync());api?.settings?.onChanged?.(sync);sync();
+  // Solid utility windows have no material controls or settings:get permission.
+  if (isPanel || input) {
+   api?.settings?.get?.().then(sync).catch(()=>sync());
+   api?.settings?.onChanged?.(sync);
+  }
+  sync();
   try{const prefs=await api?.material?.preferences?.();root.dataset.glassBackend=prefs?.nativeGlass?'native':'alpha';reduced=Boolean(prefs?.reducedTransparency||prefs?.highContrast);sync({panelMaterial:mode});}catch{root.dataset.glassBackend='alpha';}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();

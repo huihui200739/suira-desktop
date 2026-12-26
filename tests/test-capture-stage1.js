@@ -294,6 +294,7 @@ function makeValidPngBuffer(w = 4, h = 4) {
         isVisible: () => visible,
         hide: () => { visible = false; },
         showInactive: () => { visible = true; },
+        setAlwaysOnTop: (on, level) => { if (on) assert.equal(level, 'floating'); },
         getBounds: () => ({ ...bounds }),
         setBounds: (b) => { bounds = { ...b }; },
         getOpacity: () => opacity,

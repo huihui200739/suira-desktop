@@ -171,6 +171,21 @@ function listHandler(items, thumbnailFor, nativeImage) {
   return handlers.get('content:list');
 }
 
+test('panel requests only the current context, leaving ordinary lists intact', () => {
+  const now = Date.now();
+  const image = {kind:'image',source:{type:'screenshot'},createdAt:now-1000};
+  const items = [
+    {source:{type:'clipboard'},createdAt:now,meta:{workspace:true}},
+    {source:{type:'user'},createdAt:now},
+    image,
+    {source:{type:'clipboard'},createdAt:now-2500}
+  ];
+  const list = listHandler(items, assert.fail);
+  assert.deepEqual(list({}, {recentContext:true}), [image]);
+  assert.deepEqual(list({}, {}), items);
+  assert.deepEqual(listHandler([{...image,createdAt:now-61000}],assert.fail)({}, {recentContext:true}), []);
+});
+
 test('content:list returns immediately and enriches original dimensions asynchronously', async t => {
   const root = await testDirectory(t);
   const filePath = path.join(root, 'image.png');

@@ -117,6 +117,7 @@ function listen(target, type, handler) {
 
 function fitFullscreenKeys(){
   const fit=()=>{if(state.mode!=='actions'||presentation!=='fullscreen')return;const grid=$('#key-grid'),body=$('#panel-body');if(!grid.offsetWidth||!grid.offsetHeight)return;$('#panel').style.setProperty('--keyboard-scale',Math.min((body.clientWidth-16)/grid.offsetWidth,(body.clientHeight-16)/grid.offsetHeight));};
+  if (presentation !== 'fullscreen' || state.mode !== 'actions') return;
   fit();requestAnimationFrame(fit);
 }
 const contextSizeObserver=new ResizeObserver(fitFullscreenKeys);
@@ -1313,8 +1314,10 @@ async function refreshCommands() {
   }
   state.commandLoading = false;
   renderCommands();
-  if (state.pendingLaunch && state.mode === 'apps' && state.commandResults[0]?.kind === 'app') {
-    state.pendingLaunch = false;
+  const launch = state.pendingLaunch;
+  state.pendingLaunch = false;
+  if (launch && !state.composing && document.hasFocus() && document.activeElement === $('#search') &&
+      state.mode === 'apps' && state.commandResults[0]?.kind === 'app') {
     await runCommand(0);
   }
 }
@@ -1626,16 +1629,15 @@ function renderRecentContext(){
   if(!document.hidden) contextTimer=setTimeout(renderRecentContext,Math.min(1000,Math.max(1,60000-(now-currentContext.createdAt))));
 }
 window.suira.quick.onSelection?.(item=>{selectionContext=item;derivedContext=null;renderRecentContext();});
-window.suira.settings?.onChanged?.(settings=>{contextEnabled=settings.panelRecent!==false;if(settings.selectionEnabled===false)selectionContext=null;renderRecentContext();});
-window.suira.settings?.get?.().then(settings=>{contextEnabled=settings.panelRecent!==false;renderRecentContext();}).catch(()=>{});
+let recentDirty = false;
 async function loadRecent() {
   const token=++contextRevision;
   try {
-    const items = await window.suira.content.list({ limit: 30 });
+    const items = await window.suira.content.list({ recentContext: true });
     if(token!==contextRevision)return;
     state.recentItem=window.SuiraPanelContext.recentItem(items);
   } catch {
-    if(token===contextRevision)state.recentItem = null;
+    if(token===contextRevision){state.recentItem = null; recentDirty = true;}
   }
   renderRecentContext();
 }
@@ -1875,7 +1877,7 @@ function syncPresentation(value){
   const full=presentation==='fullscreen',button=$('#presentation-toggle');
   $('#panel').dataset.presentation=presentation;button.setAttribute('aria-pressed',String(full));
   button.setAttribute('aria-label',full?'切换到窗口启动台':'切换到全屏启动台');
-  if(full&&previous!==presentation){const mode=state.mode;state.appPage=0;clearSearch();setMode(mode);loadImmersiveBackground();}
+  if(full&&previous!==presentation){state.appPage=0;resetSearch();setMode(state.mode);loadImmersiveBackground();}
   if(!full&&previous!==presentation){$('#launchpad-backdrop').style.backgroundImage='';renderApps();}
   if(previous!==presentation)window.SuiraUI?.syncSelections?.();
   if(full){setSearchExpanded(true);$('#search').placeholder=state.mode==='apps'?'直接按首字母搜索':'搜索工具、应用、内容';renderApps();loadAppIcons();fitFullscreenKeys();}
@@ -1902,8 +1904,8 @@ function focusSearch() {
 }
 
 function installEvents() {
-  let recentDirty = true;
-  const openGuide = (trigger, automatic = false) => window.SuiraTour?.open({
+  let guideSeen = false;
+  const openGuide = (trigger, automatic = false) => automatic && guideSeen ? undefined : window.SuiraTour?.open({
     trigger, automatic, canShow: () => !automatic || !directApps,
     async finish(result) {
       await loadState();
@@ -1917,8 +1919,15 @@ function installEvents() {
     layout.querySelector('span').textContent = compact ? '显示全部键位' : '隐藏空键';
     layout.title = compact ? '显示全部键位，点击空键可绑定新动作' : '只看已绑定键位';
   };
-  panelSettingsReady=window.suira.settings?.get?.().then(syncMaterial).catch(()=>{})||Promise.resolve();
-  window.suira.settings?.onChanged?.(syncMaterial);
+  const syncPanelSettings = settings => {
+    guideSeen = Boolean(settings.panelGuideSeen);
+    contextEnabled = settings.panelRecent !== false;
+    if (settings.selectionEnabled === false) selectionContext = null;
+    syncMaterial(settings);
+    renderRecentContext();
+  };
+  panelSettingsReady=window.suira.settings?.get?.().then(syncPanelSettings).catch(()=>{})||Promise.resolve();
+  window.suira.settings?.onChanged?.(syncPanelSettings);
   const toggleCompact = async () => {
     const result = await window.suira.settings.update({panelCompact:!state.compact});
     if (!result?.ok) throw Error(result?.error || '保存失败');
@@ -2172,7 +2181,7 @@ function installEvents() {
   });
   // The first shown IPC can precede renderer event installation. Initialize the
   // guide independently, while retaining the dismissal guard for late replies.
-  openGuide(null,true)?.catch(()=>{});
+  panelSettingsReady.then(()=>openGuide(null,true)).catch(()=>{});
   $('#update-close').onclick=closeUpdates;
   window.suira.updates?.onState(renderUpdate);
   window.suira.updates?.state?.().then(value => { if (value && updateState.phase === 'idle') renderUpdate(value); }).catch(()=>{});
@@ -2286,10 +2295,11 @@ function installEvents() {
     if (event.target.value) closeRecentContext(false);
     updateSearch(event.target.value);
   });
-  input.addEventListener('compositionstart', () => { state.composing = true; });
+  input.addEventListener('blur', () => { state.pendingLaunch = false; });
+  input.addEventListener('compositionstart', () => { state.pendingLaunch = false; state.composing = true; });
   input.addEventListener('compositionend', () => { state.composing = false; });
   input.addEventListener('keydown', (event) => {
-    if (event.isComposing || state.composing || hasBlockingOverlay()) return;
+    if (event.isComposing || event.keyCode === 229 || state.composing || hasBlockingOverlay()) return;
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       const digit = quickDigit(event);
       if (digit >= 1 && digit <= 9 && state.query) {
@@ -2337,6 +2347,7 @@ function installEvents() {
     // 不做任何事（也不会回落到动作执行），避免"按了没反应"或误执行
     if (moveResult(event)) return;
     if (event.key === 'Enter') {
+      if (event.repeat) { event.preventDefault(); return; }
       if (!state.commandResults.length) {
         // 结果是异步拉取的，按得太早时给一次明确反馈，而不是静默
         if (state.commandLoading && state.mode === 'apps') {
@@ -2404,7 +2415,7 @@ function installEvents() {
   }
 
   document.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || event.isComposing || state.composing) return;
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || state.composing) return;
     if ($('#license-backdrop')?.hidden === false) return;
     if (quicklinkDialog.open) return;
     if (document.querySelector('.cmd-overlay-backdrop')) return;
@@ -2742,7 +2753,11 @@ function installEvents() {
 
   $('#panel-body').addEventListener('click', (event) => {
     if (performance.now() < panelDragState.suppressClickUntil) return;
-    if (event.target === $('#panel-body') && state.mode === 'actions' && !state.query) focusSearch();
+    // A click on the glass returns to key bindings. Only explicit search affordances enter text mode.
+    if (state.mode === 'actions' && !state.query && !event.target.closest(PANEL_DRAG_BLOCKED)) {
+      input.blur();
+      setSearchExpanded(false);
+    }
   });
 
   $('#ocr-close').addEventListener('click', closeOcr);
@@ -3373,10 +3388,11 @@ function installEvents() {
     closeBindingEditor(false);
     clearTimeout(state.toastTimer);
     $('#toast').className = 'toast';
-    clearSearch();
+    // Reset the query without re-entering the old apps grid and starting another icon pass.
+    const nextMode = directApps ? 'apps' : presentation === 'fullscreen' && !wasDirect && state.mode === 'apps' ? 'apps' : 'actions';
+    resetSearch();
     state.appPage = 0;
-    setMode(directApps ? 'apps' : presentation === 'fullscreen' && !wasDirect ? state.mode : 'actions');
-    window.SuiraUI?.syncSelections?.();
+    setMode(nextMode);
     if(presentation==='fullscreen')loadImmersiveBackground();
     searchPointerNear = false; setSearchExpanded(state.mode === 'apps');
     closeOcr();

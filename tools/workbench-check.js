@@ -41,7 +41,7 @@ async function until(fn, label = 'state') {
   const executable = process.env.SUIRA_TEST_ELECTRON || ['C:/suira-electron/electron.exe', path.join(root, 'node_modules/electron/dist/electron.exe')].find(p => fs.existsSync(p));
   assert.ok(executable, 'An Electron runtime must be installed');
   const log = fs.openSync(path.join(tmp, 'app.log'), 'w');
-  child = spawn(executable, [entry, '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=' + port], { cwd: appRoot, env, windowsHide: true, stdio: ['ignore', log, log] }); fs.closeSync(log);
+  child = spawn(executable, [entry, '--user-data-dir='+profile, '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=' + port], { cwd: appRoot, env, windowsHide: true, stdio: ['ignore', log, log] }); fs.closeSync(log);
   const page = await until(() => connect(port, target => target.url.endsWith('/index.html')), 'workbench window'); sockets.push(page.ws);
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await page.send('Runtime.enable'); page.ws.addEventListener('message', event => { const data = JSON.parse(event.data); if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description || data.params.exceptionDetails.text); });

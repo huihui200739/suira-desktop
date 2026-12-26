@@ -90,6 +90,48 @@ async function testBatchPaste() {
   sandbox.readStoredPng = async () => { sandbox.clipboardShowRevision++; return bytes; };
   assert.equal((await single()).copyFailed, true);
   assert.equal(pastes, 4);
+  const handlers = new Map();
+  let focused = true, copied;
+  const workbench = { webContents:{}, isDestroyed:()=>false, isFocused:()=>focused };
+  Object.assign(sandbox, {
+    windowIpc:{handle:(name, fn)=>handlers.set(name,fn)},
+    mainWindow:workbench, quickWindow:null, clipboardPreviewWindow:null, overlayWindow:null,
+    textToolWindows:new Map(), hideQuickPanel(){},
+    showMain(page, target) {
+      assert.equal(page, 'library');
+      workbench.__pasteTarget = target;
+      sandbox.clipboardSessionTarget = null; // bar loses focus during handoff
+    },
+    writeClipboardText:async text=>{ copied=text; },
+    store:{getSettings:()=>({pasteAfterCopy:false}),getItem:()=>({kind:'text',text:'Alpha'})}
+  });
+  const register = name => {
+    const start = source.indexOf("  windowIpc.handle('" + name + "'");
+    require('node:vm').runInNewContext(source.slice(start, source.indexOf('\n  });', start)+6), sandbox);
+  };
+  register('quick:show-main');
+  register('return:commit');
+  const open = () => handlers.get('quick:show-main')({sender:win.webContents},'library');
+  const commit = intent => handlers.get('return:commit')({sender:workbench.webContents},{itemId:'alpha',intent});
+  current = A;
+  sandbox.clipboardSessionTarget = a;
+  assert.ok((await open()).ok);
+  assert.equal(workbench.__pasteTarget,a);
+  assert.equal((await commit('copy-only')).canPaste,false);
+  assert.equal(copied,'Alpha');
+  assert.equal((await commit('return-and-paste')).pasted,true);
+  current = B;
+  assert.equal((await commit('return-and-paste')).canPaste,false);
+  current = null;
+  assert.equal((await commit('return-and-paste')).canPaste,false);
+  sandbox.foregroundProbe.query = async () => { focused = false; return A; };
+  assert.equal((await commit('return-and-paste')).canPaste,false);
+  sandbox.clipboardClickTarget = Promise.resolve(a);
+  const stale = open();
+  sandbox.clipboardShowRevision++;
+  assert.equal((await stale).ok,false);
+  assert.equal(pastes,5);
+  console.log('PASS history to library preserves explicit paste only for the current focused session');
   console.log('PASS single image reuses PNG, checks target and rejects stale windows');
   console.log('PASS multi-image IPC handles double click, preserves order and keeps failed paste visible');
 }

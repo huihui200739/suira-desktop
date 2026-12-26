@@ -20,7 +20,8 @@ function fixture() {
     ctx.textBaseline = 'top';
     ctx.font = '18px sans-serif';
     const boxes = source.map((text,i)=>{
-      const y = 15 + 40*i;
+      // Five independent paragraphs, separated by more than one OCR line height.
+      const y = 10 + 44*i;
       ctx.fillText(text,40,y);
       return {x:40/700,y:y/210,w:ctx.measureText(text).width/700,h:21/210,text,
         colors:{bgCss:'white', inkCss:'black'}};
