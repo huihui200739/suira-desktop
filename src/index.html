@@ -672,14 +672,14 @@
                 <div class="setting-row" data-pack="voice"><span><b>语音输入</b><small>Whisper Base，中文或英文</small></span></div>
                 <div class="setting-row" data-pack="en"><span><b>英文译中文</b><small>OPUS-MT，含截图翻译</small></span></div>
                 <div class="setting-row" data-pack="zh"><span><b>中文译英文</b><small>OPUS-MT，含截图翻译</small></span></div>
-                <div class="setting-row" data-pack="ai"><span><b>写作与多语翻译</b><small>Qwen3 0.6B，总结、改写、解释、回复</small></span></div>
+                <div class="setting-row" data-pack="ai"><span><b>写作与高精度翻译</b><small>Qwen3 0.6B，高质量多语翻译、总结、改写、解释、回复</small></span></div>
               </div>
               <div class="setting-row"><span><b>本地导入</b><small>选择解压后的 offline-models 文件夹</small></span><button id="import-models" class="quiet-btn" type="button">选择文件夹</button></div>
               <p class="setting-hint" id="model-notice" role="status"></p>
               <details class="setting-disclosure">
                 <summary>如何选择模型？</summary>
                 <div class="setting-disclosure-body">
-                  <p>安装版可直接听写。中英互译优先使用对应的 OPUS-MT 包。其他语种或 AI 写作使用 Qwen3，生成结果请核对。</p>
+                  <p>安装版可直接听写。已安装 Qwen3 时优先使用 Qwen3 进行高精度语境与术语翻译；未安装时中英互译自动使用轻量 OPUS-MT 包。</p>
                   <p>语音指令需要同时安装语音包和对应的文字处理包。下载中断后可点下载继续。点击已安装模型的校验按钮可检查文件并在线修复损坏的部分。</p>
                   <p>模型由 OpenAI、Helsinki-NLP 和 Qwen 提供，使用 Xenova 与 ONNX Community 发布的量化版本。详情见 assets/licenses/offline-models.txt。</p>
                 </div>

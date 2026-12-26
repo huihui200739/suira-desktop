@@ -155,7 +155,7 @@
       if (prevGroup) {
         const prev = prevGroup.lastBox;
         const refH = Math.max(prevGroup.avgH, bh);
-        const hRatio = bh / Math.max(1e-5, prev.h);
+        const hRatio = bh / Math.max(1e-5, prevGroup.avgH);
         const vOverlap = Math.min(prev.y + prev.h, by + bh) - Math.max(prev.y, by);
         const vGap = by - (prev.y + prev.h);
         const hOverlap = Math.min(prevGroup.maxX, bx + bw) - Math.max(prevGroup.minX, bx);
@@ -163,7 +163,7 @@
         const sameColumn = hOverlap > minSpanW * 0.25 && Math.abs(bx - prevGroup.minX) <= Math.max(0.032, refH * 1.6);
         const sameRow = vOverlap > Math.min(prev.h, bh) * 0.4;
         const tightVertical = vGap >= -refH * 0.25 && vGap <= refH * 0.95;
-        const similarSize = hRatio >= 0.72 && hRatio <= 1.38;
+        const similarSize = hRatio >= 0.65 && hRatio <= 1.5;
         const startsNewList = LIST_START_RE.test(text);
         const prevLooksShortEnd = prev.w < prevGroup.maxW * 0.72 && /[.!?。！？:：]$/.test(prev.text);
         const prevLooksHeading = prevGroup.lineIndices.length === 1 && prev.w < bw * 0.48 && !/[,;，；]$/.test(prev.text);

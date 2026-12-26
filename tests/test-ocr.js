@@ -17,6 +17,8 @@ const {
   prepareRgbaInput: preparePaddleInput,
   restoreSpacesFromPixels,
   fixStandaloneEnglishPronounL,
+  recropLineFromOriginal,
+  groupRecognizedLinesSafe,
   buildNormalizedBoxes: buildPaddleBoxes,
   resolveBundledModelPaths: resolvePaddleModels
 } = require('../lib/paddle-ocr');
@@ -944,6 +946,28 @@ async function paddleWorkerTests() {
     }
     assert.strictEqual(fixStandaloneEnglishPronounL('until l confirm.'), 'until I confirm.');
     assert.strictEqual(fixStandaloneEnglishPronounL('ls -l /tmp'), 'ls -l /tmp');
+
+    const pad32 = preparePaddleInput({ width: 750, height: 850, data: Buffer.alloc(750 * 850 * 4, 255) });
+    assert.strictEqual(pad32.width % 32, 0);
+    assert.strictEqual(pad32.height % 32, 0);
+    assert.strictEqual(pad32.pad, 16);
+
+    // Column-safe horizontal grouping keeps distant sidebar/table columns separate while merging adjacent fragments
+    const grouped = groupRecognizedLinesSafe([
+      { mean: 0.98, text: '左侧栏', box: [[10, 100], [80, 100], [80, 120], [10, 120]] },
+      { mean: 0.99, text: '正文前段', box: [[260, 100], [420, 100], [420, 120], [260, 120]] },
+      { mean: 0.97, text: '正文后段', box: [[432, 100], [560, 100], [560, 120], [432, 120]] },
+      { mean: 0.96, text: '右侧栏', box: [[720, 100], [820, 100], [820, 120], [720, 120]] }
+    ]);
+    assert.deepStrictEqual(grouped.map((g) => g.text), ['左侧栏', '正文前段 正文后段', '右侧栏']);
+
+    // Full-res line recrop expands edge margin without invading a neighboring box on the same row
+    const pngSample = { width: 400, height: 100, data: Buffer.alloc(400 * 100 * 4, 255) };
+    const prepSample = { width: 400, height: 100, origW: 400, origH: 100, scale: 1, scaleX: 1, scaleY: 1, pad: 0 };
+    const leftBox = [[20, 30], [120, 30], [120, 50], [20, 50]];
+    const rightBox = [[126, 30], [240, 30], [240, 50], [126, 50]];
+    const cropped = recropLineFromOriginal(pngSample, leftBox, prepSample, 400, 100, [leftBox, rightBox]);
+    assert.ok(cropped && cropped.origX0 < 20 && cropped.origX1 <= 123, '右扩不得侵入邻框: ' + JSON.stringify(cropped));
   });
 
   t('WinOcrWorker 合并英文字母假断词并修正中文模型识别英文时的 0/O 与全角标点', () => {

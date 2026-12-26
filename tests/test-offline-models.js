@@ -156,7 +156,7 @@ test('missing models never cause cloud fallback, audio cleared even on cancellat
   assert.deepEqual([...pcm], [0, 0]);
 });
 
-test('local jobs route by language and purpose, leave overlay markers intact, and serialize', async () => {
+test('local jobs route by language and purpose, prefer Qwen3 with OPUS fallback, leave overlay markers intact, and serialize', async () => {
   const jobs = [];
   let running = 0, peak = 0;
   const tasks = createLocalTasks({
@@ -171,7 +171,32 @@ test('local jobs route by language and purpose, leave overlay markers intact, an
   });
   await Promise.all([tasks.translate('A longer sentence'), tasks.translate('文字', { target: 'en' }), tasks.translate('A longer sentence', { target: 'ja' })]);
   assert.equal(peak, 1);
-  assert.deepEqual(jobs.map(x => x.id), ['en', 'zh', 'ai']);
+  assert.deepEqual(jobs.map(x => x.id), ['ai', 'ai', 'ai']);
+
+  // Without Qwen3 installed, EN<->ZH routes to OPUS-MT
+  const opusJobs = [];
+  const opusOnly = createLocalTasks({
+    root: 'fixture', models: { ready: id => id === 'en' || id === 'zh', verify: async () => true },
+    runJob: async (_, payload) => { opusJobs.push(payload.id); return { ok: true, text: 'ok' }; }
+  });
+  await opusOnly.translate('A longer sentence');
+  await opusOnly.translate('文字', { target: 'en' });
+  assert.deepEqual(opusJobs, ['en', 'zh']);
+
+  // If Qwen3 fails on EN->ZH while OPUS-MT is installed, fall back automatically to OPUS-MT
+  const fallbackJobs = [];
+  const fallbackTasks = createLocalTasks({
+    root: 'fixture', models: { ready: () => true, verify: async () => true },
+    runJob: async (_, payload) => {
+      fallbackJobs.push(payload.id);
+      return payload.id === 'ai' ? { ok: false, error: 'quality' } : { ok: true, text: '回退成功' };
+    }
+  });
+  const fbRes = await fallbackTasks.translate('A longer sentence');
+  assert.equal(fbRes.ok, true);
+  assert.equal(fbRes.text, '回退成功');
+  assert.deepEqual(fallbackJobs, ['ai', 'en']);
+
   const command = await runVoiceAction({ transcript: '帮我总结这段文字。', contextText: 'test', runAi: tasks.ai });
   assert.ok(command.handled && command.ok);
   assert.equal(jobs.at(-1).mode, 'summarize');
@@ -307,6 +332,10 @@ test('short phrases and notices use only verified local files and preserve const
   assert.equal(
     polishOfflineTranslationOutput('如果你使用Waza, 请更新并访问 https://suira.me/', { source: 'If you use Waza, update.', target: 'zh' }),
     '如果你使用Waza，请更新并访问 https://suira.me/。'
+  );
+  assert.equal(
+    polishOfflineTranslationOutput('译文："每隔几个月，你应该删掉 20% 到 30% 的规则。"', { source: 'Every few months, delete 20% to 30% of rules.', target: 'zh', modelId: 'ai' }),
+    '每隔几个月，你应该删掉 20% 到 30% 的规则。'
   );
 });
 
