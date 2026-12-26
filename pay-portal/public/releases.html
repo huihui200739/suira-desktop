@@ -24,7 +24,7 @@
       <a class="order" href="/#recover">查询订单</a>
       <div class="quick-actions">
         <a class="button button--blue" href="/#checkout">购买</a>
-        <a class="button button--outline" href="/download/Suira-0.2.110-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
+        <a class="button button--outline" href="/download/Suira-0.2.111-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
       </div>
       <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="打开导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
     </div>
@@ -36,6 +36,7 @@
     <p>已安装随序？打开随手面板，点击右上角「…」，选择「检查更新」。</p>
     <div class="log-layout">
       <nav class="versions" aria-label="版本导航">
+        <a href="#v0.2.111">v0.2.111</a>
         <a href="#v0.2.110">v0.2.110</a>
         <a href="#v0.2.109">v0.2.109</a>
         <a href="#v0.2.108">v0.2.108</a>
@@ -70,10 +71,23 @@
         <a href="#v0.2.79">v0.2.79</a>
       </nav>
       <div class="entries">
+      <article id="v0.2.111">
+        <div class="release-head"><h2><a href="#v0.2.111">v0.2.111</a></h2>
+          <time datetime="2026-12-26">2026-12-26</time>
+          <a class="button button--blue" href="/download/Suira-0.2.111-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载最新版</a>
+        </div>
+        <ol>
+          <li>应用内更新会在下载前实测官网、独立下载域名和 GitHub 的速度，优先使用快的线路。遇到断流或持续低速时会尝试切换。</li>
+          <li>保留增量更新，下载窗口显示当前线路、已下载大小、实时速度和预计剩余时间。</li>
+          <li>已安装旧版的用户升级到本版后，下次更新即可使用自动测速。</li>
+          <li>日历支持在月视图直接显示农历，新增多账户额度重置提醒和截图识别，修复首次加载日历数据时的显示问题。</li>
+          <li>安装包 141.9 MB，尚未进行 Windows 代码签名。SHA-256 <code style="overflow-wrap:anywhere">9CC0F40EB9FB6A526241E6A2A9BD7CEC680A0393E7CBD6DB03D9E12849CB5890</code></li>
+        </ol>
+      </article>
       <article id="v0.2.110">
         <div class="release-head"><h2><a href="#v0.2.110">v0.2.110</a></h2>
           <time datetime="2026-12-25">2026-12-25</time>
-          <a class="button button--blue" href="/download/Suira-0.2.110-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载最新版</a>
+          <a class="button button--blue" href="/download/Suira-0.2.110-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载此版本</a>
         </div>
         <ol>
           <li>缩小 Windows 安装包，减少首次下载流量。保留完整字体、离线识字模型和增量更新。</li>

@@ -1740,6 +1740,8 @@
 
     return {
       async init() {
+        // The first desk render calls CalendarData.day before events may load.
+        await window.CalendarData.ready();
         let initialMode = 'desk';
         let initialLunar = false;
         if (typeof api.calendarGetWindowMode === 'function') {

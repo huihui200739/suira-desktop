@@ -10,6 +10,12 @@
 
 Windows 识字与语音使用 CPU。仅排除 ONNX Runtime 私有目录内的 DirectML 和配套编译库，保留 Electron 根目录的 `dxcompiler.dll`、离线识字模型、完整 MiSans 字体及授权文件。若以后启用 DirectML，需同步调整过滤规则、打包后清理和验证。发布检查使用隔离目录启动成品，并实际运行离线识字、拼音、简繁转换和二维码生成。
 
+## 应用内自动选线
+
+从 0.2.111 起，用户主动下载时，主进程对同一版本的安装包并行请求前 128 KiB。三个官网入口和 GitHub 按实测吞吐量排序，速度相同时优先用时短的线路。仅测速最多传输 512 KiB。下载中切换线路时继续当前范围的剩余字节。更新窗口的总量以更新器实际下载计划为准，不计测速和本地复制。
+
+版本、更新说明、文件大小、SHA-512 和增量映射仍取自 GitHub。升级 electron-updater 时需检查单段 Range 请求和完整下载两条路径。上线后保留上版安装包及其同名 .blockmap，运行 `node tools/updater-public-check.js --from=上版版本号 --differential`，确认增量合成和哈希，再清理旧包。
+
 ## 分发源
 
 源码维护在 `huihui200739/suira-desktop`。0.2.13 起，安装包、更新元数据和说明发布在公开的 [suira-updates](https://github.com/huihui200739/suira-updates)。客户端匿名检查和下载，不包含 GitHub 访问令牌。

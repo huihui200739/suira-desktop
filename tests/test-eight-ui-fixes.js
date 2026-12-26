@@ -90,7 +90,9 @@ function startFixtureServer(injectByPath) {
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
     if (ext === '.html' && injectByPath[rel]) {
-      const html = fs.readFileSync(filePath, 'utf8');
+      const source = fs.readFileSync(filePath, 'utf8');
+      const html = parsed.searchParams.has('testClassicCalendar')
+        ? source.replace('<script src="calendar-desk.js"></script>', '') : source;
       const injected = html.replace('<head>', `<head>\n<script src="/__mock.js?page=${encodeURIComponent(rel)}"></script>`);
       res.end(injected);
       return;
@@ -984,13 +986,42 @@ const { openPageSession } = require('../tools/cdp-browser');
       });
     });
 
+    await test('应用更新显示增量大小、下载速度、剩余时间和线路，完成后清除速度', async () => {
+      await loadPage('quickpanel.html', QUICK_PANEL_SIZE.width, QUICK_PANEL_SIZE.height);
+      await until(() => client.evaluate('typeof renderUpdate === "function"'), 6000, 'updater');
+      const transfer = await client.evaluate(`(() => {
+        const get = id => document.getElementById('update-'+id);
+        get('dialog').hidden = false;
+        const update = {phase:'downloading',current:'1.0.0',version:'1.0.1'};
+        renderUpdate({...update,testing:true});
+        const scanning = get('message').textContent;
+        renderUpdate({...update,mode:'delta',host:'download.suira.me',total:12000000,transferred:3000000,
+          percent:25,bytesPerSecond:1500000,remainingSeconds:6});
+        const text = get('transfer').innerText;
+        const fits = get('transfer').scrollWidth <= get('transfer').clientWidth + 1;
+        const progress = get('progress').value;
+        renderUpdate({...update,phase:'ready'});
+        return {scanning,text,fits,progress,hidden:get('transfer').hidden};
+      })()`);
+      assert.match(transfer.scanning,/测速/);
+      for(const item of ['增量更新','download.suira.me','3.0 / 12.0 MB','1.50 MB/s','约剩 6 秒']) {
+        assert.ok(transfer.text.includes(item), transfer.text);
+      }
+      assert.equal(transfer.progress,25);
+      assert.ok(transfer.fits && transfer.hidden);
+    });
+
     // Real DOM check for Defect 7: Calendar standalone tool window single-row quick form + HH:mm clock
     await test('实机 DOM 验收 7：日历右栏单行快速输入与详细按钮不折行、标题栏无跳秒', async () => {
       await loadPage('index.html?tool=calendar', 1180, 800);
       await until(() => client.evaluate('document.querySelectorAll("#calendar-grid .calendar-day").length > 0 && Boolean(document.getElementById("calendar-quick-form")) && Boolean(document.getElementById("calendar-clock")?.textContent)'), 6000, 'calendar tool window');
       await until(() => client.evaluate('document.documentElement.dataset.calMode === "desk" && Boolean(document.getElementById("cd-month-title")?.textContent)'), 6000, 'desk calendar data');
       await client.evaluate('document.getElementById("calendar-mode-lunar-btn").click(); true');
-      await until(() => client.evaluate('document.documentElement.dataset.calMode === "lunar" && document.getElementById("calendar-quick-title").offsetWidth > 0'), 6000, 'switch to full month calendar');
+      await until(() => client.evaluate('document.documentElement.dataset.calMode === "desk" && document.querySelector("#cd-grid.is-lunar .cd-lunar-sub")?.offsetWidth > 0'), 6000, 'inline lunar dates');
+      // The desk now shows lunar dates inline. Exercise the classic layout
+      // separately with the optional desk renderer absent.
+      await loadPage('index.html?tool=calendar&testClassicCalendar=1', 1180, 800);
+      await until(() => client.evaluate('document.querySelector("#calendar-grid .calendar-day") && document.getElementById("calendar-quick-title").offsetWidth > 0'), 6000, 'classic calendar');
 
       const cal = await client.evaluate(`(() => {
         const clockText = document.getElementById('calendar-clock')?.textContent?.trim() || '';

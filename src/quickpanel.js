@@ -1775,6 +1775,32 @@ function syncStatusRotation() {
 }
 document.addEventListener('visibilitychange', syncStatusRotation);
 reducedStatusMotion.addEventListener('change', syncStatusRotation);
+function renderTransfer(value) {
+  const active=value.phase==='downloading';
+  $('#update-transfer').hidden=!active;
+  if(!active)return;
+  const {total,transferred,bytesPerSecond:rate,remainingSeconds:seconds}=value;
+  const progress=$('#update-progress');
+  const verifying=total>0 && value.percent>=100;
+  const delta=value.mode==='delta';
+  $('#update-message').textContent = value.testing ? '正在测速，自动选择下载线路…'
+    : verifying ? '正在校验更新文件…'
+    : value.mode ? (delta ? '正在下载更新，只获取有变化的部分。' : '正在下载完整安装包。')
+    : value.host ? '正在准备更新文件…' : value.message;
+  $('#update-mode').textContent = value.testing ? '自动测速' : !value.mode ? '准备下载' : delta ? '增量更新' : '完整更新';
+  $('#update-host').textContent = value.host ? (value.switched ? '已切换至 ' : '') + value.host : '';
+  progress.hidden=false;
+  if(total>0)progress.value=value.percent||0;
+  else progress.removeAttribute('value');
+  const mb=n=>(n/1e6).toFixed(n<1e6?2:1);
+  $('#update-bytes').textContent = total ? mb(transferred)+' / '+mb(total)+' MB' : '';
+  $('#update-rate').textContent = !total || verifying ? '' : rate>0
+    ? (rate>=1e6 ? (rate/1e6).toFixed(2)+' MB/s' : Math.max(1,Math.round(rate/1000))+' KB/s')
+    : '等待数据…';
+  $('#update-eta').textContent = !total || verifying ? '' : !seconds ? '正在估算时间'
+    : '约剩 '+(seconds<60 ? seconds+' 秒' : seconds<3600
+      ? Math.floor(seconds/60)+' 分 '+seconds%60+' 秒' : Math.ceil(seconds/60)+' 分钟');
+}
 function renderUpdate(value){
   const notice = $('#quick-update');
   const wasHidden = notice.hidden;
@@ -1795,7 +1821,7 @@ function renderUpdate(value){
   const content = value.version && value.notes || '';
   if (notes.textContent !== content) notes.textContent = content;
   notes.hidden = !content;
-  $('#update-progress').hidden=value.phase!=='downloading';$('#update-progress').value=value.percent||0;
+  renderTransfer(value);
   $('#update-calendar').hidden=!value.calendarPending;
   const button=$('#update-action');
   const busy=['checking','downloading','preparing','installing','unsupported'].includes(value.phase);
