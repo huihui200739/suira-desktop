@@ -104,7 +104,7 @@ async function until(fn, label = 'state') {
       dark: matchMedia('(prefers-color-scheme: dark)').matches,
       background: getComputedStyle(document.querySelector('.app-shell > .glass-scene')).backgroundColor };
   })()`);
-  const t3Background = 'rgb(250, 248, 243)', darkBackground = 'rgb(32, 31, 28)';
+  const t3Background = 'rgb(252, 252, 252)', darkBackground = 'rgb(24, 25, 27)';
   const changeAppearance = async (settings, expected) => {
     await page.evaluate(`window.suira.settings.update(${JSON.stringify(settings)})`);
     await until(async () => {
@@ -357,7 +357,7 @@ async function until(fn, label = 'state') {
       }, 'theme switch across open windows');
     }
   };
-  const darkFill = 'rgb(244, 244, 245)', darkInk = 'rgb(245, 245, 245)', darkOnAccent = 'rgb(32, 31, 28)';
+  const darkFill = 'rgb(244, 244, 245)', darkInk = 'rgb(245, 245, 245)', darkOnAccent = 'rgb(24, 25, 27)';
   const darkButton = { 'background-color': darkFill, color: darkOnAccent };
   await toggleCalendarTheme(true, darkBackground);
   await click('[data-page="shelf"]');

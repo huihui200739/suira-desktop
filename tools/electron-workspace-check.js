@@ -58,7 +58,7 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   assert.equal(await main.evaluate(`window.CalendarData.day(new Date(2026,9,10)).work`),true);
   await shot('39-calendar-window.png');
   await go('markdown');
-  assert.equal(await main.evaluate(`document.getElementById('md-import').closest('.mia-library')!==null`),true);
+  assert.equal(await main.evaluate(`document.getElementById('md-import').closest('#md-file-menu')!==null && Boolean(document.getElementById('md-create-folder'))`),true);
   await shot('41-markdown-welcome.png');
   await main.evaluate(`document.getElementById('md-new').click();true`);await until(()=>main.evaluate(`!document.getElementById('md-body').hidden`));
   await main.evaluate(`window.__parseCount=0;window.__previewObserver=new MutationObserver(records=>window.__parseCount+=records.length);window.__previewObserver.observe(document.getElementById('md-preview'),{childList:true});for(let i=0;i<20;i++){document.getElementById('md-editor').value='# burst '+i;document.getElementById('md-editor').dispatchEvent(new Event('input'));}true`);
@@ -90,7 +90,7 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   await main.send('Emulation.setDeviceMetricsOverride',{width:480,height:700,deviceScaleFactor:1,mobile:false});
   await main.evaluate('document.getElementById("md-panes").click();true');
   assert.equal(await main.evaluate('document.querySelector(".mia-library").inert===false && document.querySelector(".mia-notes").inert===false && document.getElementById("md-panes").getAttribute("aria-pressed")==="true"'),true,'480px 展开文档列表后左栏与列表均应可交互且 aria-pressed=true');
-  assert.equal(await main.evaluate('(() => { const b=document.getElementById("md-import"); b.focus(); return document.activeElement===b; })()'),true,'480px 左栏导入按钮应可聚焦');
+  assert.equal(await main.evaluate('(() => { const b=document.getElementById("md-create-folder"); b.focus(); return document.activeElement===b; })()'),true,'480px 左栏新建文件夹按钮应可聚焦');
   await main.evaluate('document.getElementById("md-focus-toggle").click();true');
   assert.ok(await main.evaluate('getComputedStyle(document.querySelector(".mia-main")).display!=="none" && document.querySelector(".mia-main").getBoundingClientRect().width>200'),'480px 从列表进入专注模式时编辑区必须保持可见');
   await main.evaluate('document.getElementById("md-focus-toggle").click();true');

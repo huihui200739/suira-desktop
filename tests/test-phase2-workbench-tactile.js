@@ -320,7 +320,7 @@ function startServer() {
       })()`);
 
       assert.equal(mistLight.titlebarH, 40, `main titlebar height should be 40px, got ${mistLight.titlebarH}`);
-      assert.equal(mistLight.sceneBg, 'rgb(250, 248, 243)', 'Mist reading canvas must remain rgb(250, 248, 243)');
+      assert.equal(mistLight.sceneBg, 'rgb(252, 252, 252)', 'Mist reading canvas must remain rgb(252, 252, 252)');
       assert.equal(mistLight.sidebarBackdrop, 'none', 'Sidebar must remain matte');
       assert.equal(mistLight.cardRadius, '14px', `Card radius should be 14px, got ${mistLight.cardRadius}`);
       assert.notEqual(mistLight.cardShadow, 'none', 'Card must have subtle porcelain shadow');
@@ -458,7 +458,7 @@ function startServer() {
 
       const report = {};
       for (const scheme of ['light', 'dark']) {
-        for (const preset of ['mist', 'ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
+        for (const preset of ['mist', 'xuan', 'ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
           report[`${preset}-${scheme}`] = await checkScheme(scheme, preset);
         }
       }
@@ -492,7 +492,7 @@ function startServer() {
       for (const scheme of ['light', 'dark']) {
         await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
         const fallback = scheme === 'dark' ? { r: 19, g: 19, b: 21, a: 1 } : { r: 252, g: 252, b: 252, a: 1 };
-        for (const preset of ['mist', 'ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
+        for (const preset of ['mist', 'xuan', 'ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
           await client.evaluate(`(() => {
             document.documentElement.dataset.theme = ${JSON.stringify(preset)};
             document.documentElement.dataset.accentSource = 'preset';
@@ -579,7 +579,7 @@ function startServer() {
     });
 
     await test('多预设结构统一：6 套主题预设与明暗模式共享统一圆角、侧栏宽、顶栏高与胶囊结构', async () => {
-      const presets = ['mist', 'ink', 'paper', 'pine', 'midnight', 'wallpaper'];
+      const presets = ['mist', 'xuan', 'ink', 'paper', 'pine', 'midnight', 'wallpaper'];
       const snapshots = [];
       for (const scheme of ['light', 'dark']) {
         await client.send('Emulation.setEmulatedMedia', {

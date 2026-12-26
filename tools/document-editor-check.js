@@ -29,7 +29,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  external.updatedAt=1;
  const item=store.addItem({kind:'text',title:'出发前的三件小事',text:'检查电池\n整理路线\n预留时间',source:{type:'user'}}),task=store.createTask('周末拍摄');store.addItemToTask(task.id,item.id);await store.save();
  const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));
- const entry=path.join(tmp,'app.js');fs.writeFileSync(entry,`const path=require('node:path');const {app,clipboard,globalShortcut,dialog}=require('electron');app.setPath('userData',${JSON.stringify(profile)});app.getVersion=()=>${JSON.stringify(version)};clipboard.read=async()=>[];clipboard.readText=async()=>'';globalShortcut.register=()=>true;globalShortcut.unregister=()=>{};globalShortcut.unregisterAll=()=>{};dialog.showSaveDialog=async(_w,o)=>({canceled:false,filePath:path.join(${JSON.stringify(tmp)},path.basename(o.defaultPath))});require(${JSON.stringify(path.join(root,'main.js'))});`);
+ const entry=path.join(tmp,'app.js');fs.writeFileSync(entry,`const path=require('node:path');const {app,clipboard,globalShortcut,dialog}=require('electron');app.setPath('documents',${JSON.stringify(tmp)});app.setPath('userData',${JSON.stringify(profile)});app.getVersion=()=>${JSON.stringify(version)};clipboard.read=async()=>[];clipboard.readText=async()=>'';globalShortcut.register=()=>true;globalShortcut.unregister=()=>{};globalShortcut.unregisterAll=()=>{};dialog.showSaveDialog=async(_w,o)=>({canceled:false,filePath:path.join(${JSON.stringify(tmp)},path.basename(o.defaultPath))});require(${JSON.stringify(path.join(root,'main.js'))});`);
  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const log=fs.openSync(path.join(tmp,'app.log'),'w');child=spawn('C:\\suira-electron\\electron.exe',[entry,'--remote-debugging-port='+port],{cwd:root,env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
  const page=async suffix=>{const c=await until(()=>connect(port,t=>t.url.includes(suffix)));sockets.push(c.ws);await until(()=>c.evaluate('Boolean(window.WorkspaceUI)'));return c;};
  const main=await page('/index.html');
@@ -37,7 +37,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await main.send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
  await until(()=>main.evaluate('Boolean(document.querySelector(".glass-scene") && document.querySelector("#task-list .task-row"))'));
  assert.equal(await main.evaluate('Boolean(document.querySelector(".titlebar-center,#show-quick,#title-capture"))'),false,'Shortcut hints are removed');
- assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".glass-scene")).backgroundColor'),'rgb(250, 248, 243)','Workbench has the opaque Mist reading canvas');
+ assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".glass-scene")).backgroundColor'),'rgb(252, 252, 252)','Workbench has the opaque Mist reading canvas');
  assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".win-tabs")).backdropFilter'),'none','Workbench navigation is stable matte');
  await main.evaluate('window.suira.workspace.open("markdown")');
  const md=await page('tool=markdown');
@@ -95,9 +95,12 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await md.evaluate('document.getElementById("md-more").click();true');
  assert.ok(await md.evaluate('(()=>{const menu=document.getElementById("md-file-menu"),r=menu.getBoundingClientRect();return !menu.hidden&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&menu.querySelectorAll("kbd").length>=3})()'));
  await shot(md,'menu');
+ const buttonPosition=()=>md.evaluate('(()=>{const r=document.getElementById("md-panes").getBoundingClientRect();return [r.x,r.y]})()');
+ const openPosition=await buttonPosition();
  await md.evaluate('document.getElementById("md-more").click();document.getElementById("md-panes").click();true');
- await wait(180);
+ await until(()=>md.evaluate('document.querySelector(".mia-main").getBoundingClientRect().x<3'));
  assert.ok(await md.evaluate('(()=>{const ed=document.getElementById("md-editor"),r=ed.getBoundingClientRect(),p=getComputedStyle(ed);return r.width>innerWidth-10&&parseFloat(p.paddingLeft)>100&&p.paddingLeft===p.paddingRight})()'));
+ assert.deepEqual(await buttonPosition(),openPosition,'Folding the library keeps the toolbar anchored');
  await shot(md,'folded');
  await md.evaluate('document.querySelector("[data-md-view=preview]").click();true');
  await until(()=>md.evaluate('document.getElementById("md-preview").offsetWidth>0'));
@@ -129,7 +132,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  assert.equal(await md.evaluate(`window.suira.workspace.list('markdown').then(a=>a.find(d=>d.id===${JSON.stringify(doc.id)}).text)`),article,'Opening visual mode must not rewrite Markdown');
  assert.equal(await md.evaluate('document.getElementById("md-list").hidden'),true,'Opened document shows its structure, not recent files');
  assert.equal(await md.evaluate('document.querySelectorAll("#md-outline [data-heading]").length'),6,'ATX, deep and setext headings appear; fenced code is excluded');
- assert.equal(await md.evaluate('getComputedStyle(document.querySelector(".document-main")).backgroundColor'),'rgb(253, 253, 251)','Mist uses the warm paper reading surface');
+ assert.equal(await md.evaluate('getComputedStyle(document.querySelector(".document-main")).backgroundColor'),'rgb(255, 255, 255)','Mist uses a white reading surface');
  assert.equal(await md.evaluate('(()=>{const r=document.querySelector(".document-main").getBoundingClientRect(),h=document.querySelector(".titlebar").getBoundingClientRect();return Math.abs(r.right-(innerWidth-1))<=1&&Math.abs(r.bottom-(innerHeight-1))<=1&&Math.abs(r.top-h.bottom)<=1;})()'),true,'Reading surface aligns with the Windows title bar, bottom and right edge');
  assert.equal(await md.evaluate('document.getElementById("md-rich").clientHeight>400'),true,'Visual editing has a real scroll viewport');
  await md.evaluate('document.querySelector("#md-outline [data-fold]:not(:disabled)").click();true');assert.equal(await md.evaluate('document.querySelector(".md-toc-children").hidden'),true);await md.evaluate('document.querySelector("#md-outline [data-fold]:not(:disabled)").click();true');
@@ -163,6 +166,19 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await focusEnd();await md.send('Input.imeSetComposition',{text:'中文输入',selectionStart:4,selectionEnd:4});await md.send('Input.insertText',{text:'中文输入完成'});await until(()=>md.evaluate('document.getElementById("md-editor").value.includes("中文输入完成")'));await md.evaluate('window.WorkspaceUI.flush()');assert.equal(await md.evaluate('document.getElementById("md-title").value'),'未命名文档','Body composition leaves the document title unchanged');assert.equal((await main.evaluate('window.suira.workspace.list("markdown")')).find(d=>d.title==='未命名文档')?.text.includes('中文输入完成'),true,'Committed IME text is saved');
  await md.evaluate('document.getElementById("md-home").click();true');await until(()=>md.evaluate(`Boolean(document.querySelector('[data-document="${doc.id}"]'))`));await md.evaluate(`document.querySelector('[data-document="${doc.id}"]').click();true`);await until(()=>md.evaluate('Boolean(document.querySelector("#md-rich span[style]"))'));assert.equal(await md.evaluate('getComputedStyle(document.querySelector("#md-rich span[style]")).fontSize'),'18px','Reopening from saved Markdown restores formatted content');assert.equal(await md.evaluate('document.querySelectorAll("#md-rich table").length'),2,'Reopening retains inserted tables');
  await md.send('Emulation.setDeviceMetricsOverride',{width:900,height:700,deviceScaleFactor:1,mobile:false});assert.equal(await md.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector(".window-actions").getBoundingClientRect().right<=innerWidth'),true,'Compact window keeps its controls reachable');
- await md.evaluate('window.suira.settings.update({theme:"dark"})');await until(()=>md.evaluate('getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(34, 33, 32)"'),'Dark Mist keeps an opaque reading plane');
- const proof={version,isolatedEncryptedData:true,openingPreservesSource:true,defaultSourceEditor:true,warmContinuousDocument:true,collapsibleOutline:true,deepAndSetextHeadings:true,codeHeadingsExcluded:true,selectionToolbar:true,rightClickMenu:true,viewportClamping:true,colorSizeHighlightPersist:true,visualSourceRoundtrip:true,reopenedFormattingPreserved:true,slashTableInsertion:true,safeHtmlExport:true,unsafeStylesRemoved:true,advancedSourcePreserved:true,perDocumentUndo:true,chineseCompositionSaved:true,compactWindow:true,opaqueDarkReadingPlane:true,matteWorkbench:true,topShortcutHintsRemoved:true};if (!process.env.SUIRA_REVIEW_SHOTS && !process.argv.includes('--no-shots')) fs.writeFileSync(path.join(root,'docs',`document-editor-${version}.json`),JSON.stringify(proof,null,2)+'\n');console.log('PASS actual document editor and workbench',JSON.stringify(proof));
+ await md.evaluate('window.suira.settings.update({theme:"dark"})');await until(()=>md.evaluate('getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(33, 34, 37)"'),'Dark Mist keeps an opaque reading plane');
+ // An isolated Documents directory exercises both the settings bridge and real filesystem writes.
+ await main.evaluate('window.suira.settings.update({theme:"light",themePreset:"xuan"})');
+ await until(()=>md.evaluate('document.documentElement.dataset.theme==="xuan" && getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(253, 253, 251)"'));
+ await main.evaluate('window.suira.settings.update({themePreset:"mist"})');
+ await until(()=>md.evaluate('document.documentElement.dataset.theme==="mist" && getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(255, 255, 255)"'));
+ await md.evaluate('document.getElementById("md-create-folder").click();document.getElementById("md-folder-name").value="写作手记";document.getElementById("md-folder-submit").click();true');
+ await until(()=>md.evaluate('!document.getElementById("md-folder-dialog").open && !!document.querySelector(".md-folder-new")'),'New folder shows empty list');
+ assert.ok(await md.evaluate('document.querySelector(".mia-location[aria-current=true]").textContent.includes("写作手记")'));
+ await md.evaluate('document.querySelector(".md-folder-new").click();true');
+ const newPath=path.join(tmp,'随序','Markdown','写作手记','未命名文档.md');
+ await until(()=>fs.existsSync(newPath),'Creating a document writes to the selected local folder');
+ await until(()=>md.evaluate('!document.getElementById("md-body").hidden && document.querySelectorAll(".document-row").length===1'));
+ assert.equal(fs.readFileSync(newPath,'utf8'),'# 未命名文档\n\n');
+ const proof={version,isolatedEncryptedData:true,openingPreservesSource:true,defaultSourceEditor:true,mistAndXuan:true,localFolderCreation:true,collapsibleOutline:true,deepAndSetextHeadings:true,codeHeadingsExcluded:true,selectionToolbar:true,rightClickMenu:true,viewportClamping:true,colorSizeHighlightPersist:true,visualSourceRoundtrip:true,reopenedFormattingPreserved:true,slashTableInsertion:true,safeHtmlExport:true,unsafeStylesRemoved:true,advancedSourcePreserved:true,perDocumentUndo:true,chineseCompositionSaved:true,compactWindow:true,opaqueDarkReadingPlane:true,matteWorkbench:true,topShortcutHintsRemoved:true};if (!process.env.SUIRA_REVIEW_SHOTS && !process.argv.includes('--no-shots')) fs.writeFileSync(path.join(root,'docs',`document-editor-${version}.json`),JSON.stringify(proof,null,2)+'\n');console.log('PASS actual document editor and workbench',JSON.stringify(proof));
 })().catch(error=>{console.error(error);if(fs.existsSync(path.join(tmp,'app.log')))console.error(fs.readFileSync(path.join(tmp,'app.log'),'utf8').slice(-1800));process.exitCode=1;}).finally(async()=>{sockets.forEach(s=>s.close());if(child&&child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill();await done;}await wait(300);if(path.dirname(path.resolve(tmp))!==path.resolve(os.tmpdir()))throw Error('Unsafe cleanup');fs.rmSync(tmp,{recursive:true,force:true,maxRetries:4,retryDelay:200});});

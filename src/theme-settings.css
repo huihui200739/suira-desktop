@@ -124,3 +124,17 @@
   .voice-triggers { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .voice-triggers button:last-child { grid-column:1/-1; }
 }
+
+/* Four compact swatches and three wider ones, without an orphaned wallpaper tile. */
+@layer overrides {
+  @media (min-width:800px) {
+    html.workbench #page-settings #theme-presets {
+      grid-template-columns:repeat(12,minmax(0,1fr));
+    }
+    #theme-presets button { grid-column:span 3; }
+    #theme-presets button:nth-child(n+5) { grid-column:span 4; }
+  }
+  @media (max-width:799px) {
+    #theme-presets [data-preset="wallpaper"] { grid-column:1/-1; }
+  }
+}

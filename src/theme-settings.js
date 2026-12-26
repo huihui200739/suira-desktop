@@ -14,7 +14,7 @@
       }
     }
     source.value=settings.accentSource||'preset';
-    status.textContent=state?.accentAvailable===false?'暂时无法读取强调色，已使用预设颜色。':settings.themePreset==='wallpaper'&&!state?.wallpaperAvailable?'暂时无法读取壁纸，已使用宣纸。':'所有窗口即时生效，明暗模式保持当前选择。';
+    status.textContent=state?.accentAvailable===false?'暂时无法读取强调色，已使用预设颜色。':settings.themePreset==='wallpaper'&&!state?.wallpaperAvailable?'暂时无法读取壁纸，已使用雾白。':'所有窗口即时生效，明暗模式保持当前选择。';
   }
   async function update(patch){
     const token=++pending;status.textContent='正在应用…';

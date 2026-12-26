@@ -3243,7 +3243,7 @@ function installEvents() {
       run: () => window.suira.textTools.open({ mode: 'translate', text: latestTextItem?.text || '', target: code })
     }));
     const themeChildren = [
-      ['mist', '雾白 Mist'], ['ink', '墨夜 Ink'], ['paper', '暖纸 Paper'],
+      ['mist', '雾白 Mist'], ['xuan', '宣纸朱砂 Xuan'], ['ink', '墨夜 Ink'], ['paper', '暖纸 Paper'],
       ['pine', '松绿 Pine'], ['midnight', '午夜蓝 Midnight'], ['wallpaper', '跟随壁纸']
     ].map(([id, label]) => ({
       id: `theme:${id}`,

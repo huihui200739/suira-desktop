@@ -550,7 +550,8 @@
                 <div class="appearance-controls">
                   <div class="setting-row"><span><b>明暗模式</b><small>全窗口同步切换</small></span><select id="setting-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>
                   <div id="theme-presets" class="theme-presets" role="group" aria-label="主题预设">
-                    <button type="button" data-preset="mist" aria-pressed="true"><span class="theme-swatch" data-theme="mist" aria-hidden="true">Aa</span>宣纸</button>
+                    <button type="button" data-preset="mist" aria-pressed="true"><span class="theme-swatch" data-theme="mist" aria-hidden="true">Aa</span>雾白</button>
+                    <button type="button" data-preset="xuan" aria-pressed="false"><span class="theme-swatch" data-theme="xuan" aria-hidden="true">Aa</span>宣纸朱砂</button>
                     <button type="button" data-preset="ink" aria-pressed="false"><span class="theme-swatch" data-theme="ink" aria-hidden="true">Aa</span>墨夜</button>
                     <button type="button" data-preset="paper" aria-pressed="false"><span class="theme-swatch" data-theme="paper" aria-hidden="true">Aa</span>暖纸</button>
                     <button type="button" data-preset="pine" aria-pressed="false"><span class="theme-swatch" data-theme="pine" aria-hidden="true">Aa</span>松绿</button>
@@ -921,6 +922,23 @@
       </div>
     </div>
   </div>
+  <dialog id="md-folder-dialog" aria-labelledby="md-folder-title">
+    <form id="md-folder-form">
+      <h2 id="md-folder-title">新建文件夹</h2>
+      <label for="md-folder-name">文件夹名称</label>
+      <input id="md-folder-name" placeholder="例如，写作手记" required maxlength="80" autocomplete="off" autofocus>
+      <fieldset>
+        <legend>保存位置</legend>
+        <label><input type="radio" name="folder-parent" value="default" checked>文档 / 随序 / Markdown</label>
+        <label><input type="radio" name="folder-parent" value="choose" id="md-folder-choose">创建时选择其他位置…</label>
+      </fieldset>
+      <p id="md-folder-error" role="alert" hidden></p>
+      <div class="md-folder-actions">
+        <button id="md-folder-cancel" type="button">取消</button>
+        <button id="md-folder-submit" type="submit">创建</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="md-delete-dialog" aria-labelledby="md-delete-title" aria-describedby="md-delete-detail">
     <form method="dialog">
       <h2 id="md-delete-title">删除文档</h2>

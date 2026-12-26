@@ -105,9 +105,16 @@
     const target = documentLocation.startsWith('folder:') ? documentLocation.slice(7) : '';
     const isMounted = Boolean(target && mountedFolders.some((dir) => normFolder(dir).toLowerCase() === target));
     refreshBtn.hidden = !isMounted;
+    const folder = activeLocalFolder();
+    const title = folder ? '在「' + normFolder(folder).split('/').pop() + '」中新建 Markdown' : '新建文档';
+    $('md-new').title = title;
+    $('md-new').setAttribute('aria-label', title);
+    $('md-folder-heading').textContent = folder ? normFolder(folder).split('/').pop() : '';
+    $('md-empty').classList.toggle('has-folder', Boolean(folder));
   };
   const switchDocumentLocation = (id) => {
     documentLocation = id;
+    docSearch.value = '';
     outlineCollapsed = true;
     if (narrowDocumentLayout()) setNarrowNotesOnly(true);
     docList();
@@ -1268,6 +1275,14 @@
             `</svg></button></div>`;
         })
         .join('') || `<div class="workspace-empty">${query ? '没有匹配的文档' : '这里还没有文档'}</div>`;
+    if (!visible.length && !query && activeLocalFolder() && documentLayout) {
+      const create = document.createElement('button');
+      create.type = 'button';
+      create.className = 'md-folder-new';
+      create.textContent = '＋ 新建 Markdown';
+      create.onclick = () => $('md-new').click();
+      list.querySelector('.workspace-empty').append(create);
+    }
     list.scrollTop = previousScroll;
     for (const button of list.querySelectorAll('[data-document]')) {
       button.onclick = safe(() => selectDoc(button.dataset.document));
@@ -1429,6 +1444,16 @@
       if(event.key==='Enter')row.click();else row.focus();
     }
   };
+  async function showEmptyFolder(result) {
+    outlineCollapsed = true;
+    mountedFolders = result.folders;
+    documentLocation = 'folder:' + normFolder(result.folder).toLowerCase();
+    docSearch.value = '';
+    await selectDoc('', { recordOpen: false });
+    documentLayout.shell.classList.add('mia-browsing');
+    setNarrowNotesOnly(narrowDocumentLayout());
+    documentLayout.sections.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
   async function openLocalFolder(refresh = false) {
     await flush();
     const refreshDocId = refresh ? current : '';
@@ -1479,7 +1504,7 @@
       await selectDoc(first);
     } else {
       docList({ revealActive: true });
-      if (!current && !documentLayout?.shell.classList.contains('mia-browsing')) $('md-empty-notes')?.click();
+      if (!refresh && documentLayout) await showEmptyFolder(result);
     }
     const skipHint = result.skipped ? `，跳过 ${result.skipped} 个不兼容文件` : '';
     notify(result.opened ? `已加载 ${result.opened} 篇本地文档${skipHint}` : '已挂载空文件夹，点击新建即可直接落盘 .md');
@@ -2601,7 +2626,7 @@
     true
   );
   document.addEventListener('keydown', (event) => {
-    if (event.isComposing || pptActive) return;
+    if (event.isComposing || pptActive || $('md-folder-dialog')?.open) return;
     if (!document.querySelector('#page-markdown.is-active')) return;
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
       if (event.defaultPrevented || $('md-delete-dialog').open) return;
@@ -2842,26 +2867,51 @@
         const brandEl = libraryHead.querySelector('.mia-brand');
         if (brandEl) brandEl.textContent = '随序';
         const openFolderTop = document.createElement('button');
-        openFolderTop.id = 'md-open-folder';
+        openFolderTop.id = 'md-create-folder';
         openFolderTop.type = 'button';
         openFolderTop.className = 'mia-icon';
-        openFolderTop.title = '打开本地 Markdown 文件夹';
-        openFolderTop.setAttribute('aria-label', '打开本地 Markdown 文件夹');
+        openFolderTop.title = '新建文件夹';
+        openFolderTop.setAttribute('aria-label', '新建文件夹');
         openFolderTop.innerHTML =
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v11H3z M12 11v6 M9 14h6"/></svg>';
-        openFolderTop.onclick = safe(() => openLocalFolder(false));
+        openFolderTop.onclick = () => {
+          $('md-folder-form').reset();
+          $('md-folder-error').hidden = true;
+          $('md-folder-dialog').showModal();
+        };
         libraryHead.append(openFolderTop);
       }
-      const libraryFoot = document.createElement('div');
-      libraryFoot.className = 'mia-library-foot';
+      const folderDialog = $('md-folder-dialog');
+      const submitFolder = $('md-folder-submit');
+      folderDialog.oncancel = (event) => { if (submitFolder.disabled) event.preventDefault(); };
+      $('md-folder-cancel').onclick = () => folderDialog.close();
+      $('md-folder-form').onsubmit = async (event) => {
+        event.preventDefault();
+        if (submitFolder.disabled) return;
+        const name = $('md-folder-name').value.trim();
+        const error = $('md-folder-error');
+        error.hidden = true;
+        submitFolder.disabled = $('md-folder-cancel').disabled = true;
+        try {
+          if (!name) throw Error('请填写文件夹名称');
+          await flush();
+          const result = await api.createFolder({ name, chooseParent: $('md-folder-choose').checked });
+          if (result.canceled) return;
+          await checked(Promise.resolve(result));
+          await showEmptyFolder(result);
+          folderDialog.close();
+          $('md-new').focus({ preventScroll: true });
+        } catch (cause) {
+          error.textContent = cause.message;
+          error.hidden = false;
+          $('md-folder-name').focus();
+        } finally {
+          submitFolder.disabled = $('md-folder-cancel').disabled = false;
+        }
+      };
       const importFileBtn = $('md-import');
-      if (importFileBtn) {
-        importFileBtn.className = 'mia-folder-btn mia-import-file-btn';
-        importFileBtn.title = '打开单个 Markdown 文件';
-        importFileBtn.setAttribute('aria-label', '打开单个 Markdown 文件');
-        importFileBtn.innerHTML =
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 16v-5m-2.5 2.5L12 11l2.5 2.5"/></svg><span>打开文件</span>';
-      }
+      importFileBtn.className = 'quiet-btn';
+      importFileBtn.textContent = '打开 Markdown 文件';
       const refreshFolderBtn = document.createElement('button');
       refreshFolderBtn.id = 'md-refresh-folder';
       refreshFolderBtn.type = 'button';
@@ -2872,14 +2922,14 @@
       refreshFolderBtn.innerHTML =
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6L20 9 M20 4v5h-5"/></svg>';
       refreshFolderBtn.onclick = safe(() => openLocalFolder(true));
-      libraryFoot.append(...[importFileBtn, refreshFolderBtn].filter(Boolean));
-      documentLayout.library.append(libraryFoot);
+      documentLayout.listHead.insertBefore(refreshFolderBtn, $('md-new'));
       const action = (id, icon, label) =>
         iconButton(Object.assign(document.createElement('button'), { id }), icon, label);
       const home = action('md-home', 'library', '返回首页');
       home.onclick = safe(async () => {
         await flush();
         docs = await api.list('markdown');
+        documentLocation = 'all';
         await selectDoc('');
       });
       const panes = action('md-panes', 'sidebar', '显示或收起左栏');
@@ -2897,6 +2947,7 @@
       const back = action('md-notes-back', 'sidebar', '返回编辑区');
       back.onclick = () => {
         shell.classList.remove('mia-browsing');
+        if (!current) { documentLocation = 'all'; docList(); }
         setNarrowNotesOnly(false);
         (current ? $('md-title') : compactMore).focus();
       };
@@ -2920,6 +2971,7 @@
           <div class="md-start-intro">
             <span class="suira-seal" aria-hidden="true"></span>
             <h1>未打开 Markdown</h1>
+            <h1 id="md-folder-heading"></h1>
             <p>打开一篇文档，或从空白页开始写作</p>
             <div class="welcome-actions">
               <button type="button" id="welcome-open">
@@ -3029,7 +3081,8 @@
       menuIcon(pptMenu, 'M3 4h18v13H3zM12 17v4m-4 0h8M10 8l5 3-5 3z', 'F5');
       menuIcon($('md-delete'), 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7');
       heading('文件');
-      menu.append(home, openFolderMenu, $('md-save'), clear);
+      menuIcon(importFileBtn, 'M14 3H6v18h12V7zm0 0v5h5M9 14h6m-3-3v6');
+      menu.append(home, importFileBtn, openFolderMenu, $('md-save'), clear);
       heading('导出');
       menu.append($('md-export-format'), $('md-export'));
       heading('视图与排版');
@@ -3070,6 +3123,7 @@
       const emptyNotes = action('md-empty-notes', 'sidebar', '浏览文档库 · Ctrl+Shift+K');
       emptyNotes.onclick = () => {
         const browsing = shell.classList.toggle('mia-browsing');
+        if (!browsing) { documentLocation = 'all'; docList(); }
         setNarrowNotesOnly(browsing && narrowDocumentLayout());
         if (browsing) $('md-search').focus();
       };

@@ -359,37 +359,7 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
   margin:28px 0;
 }
 
-/* Local-First folder footer inside .mia-library */
-.mia-library-foot {
-  display:flex;
-  align-items:center;
-  gap:4px;
-  flex:none;
-  padding:8px;
-  border-top:1px solid var(--mia-line);
-}
-.mia-shell button.mia-folder-btn {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:5px;
-  flex:1;
-  min-width:0;
-  height:28px;
-  padding:0 6px;
-  border:0;
-  border-radius:6px;
-  background:transparent;
-  color:var(--mia-muted);
-  font:inherit;
-  font-size:11.5px;
-  cursor:pointer;
-}
-.mia-shell button.mia-folder-btn:hover { background:var(--mia-hover); color:var(--mia-ink); }
-.mia-shell button.mia-folder-btn span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.mia-shell button.mia-folder-btn svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-.mia-library-foot .mia-import-file-btn { flex:1; justify-content:flex-start; padding-inline:8px; border-left:0; border-radius:6px; }
-/* 妙言 1:1 经典三栏：文件夹栏 | 文档列表栏 | 正文编辑/预览区 */
+/* 文件夹、文档列表和编辑器 */
 .tool-window[data-tool="markdown"] .mia-shell:not(.mia-focus) {
   --library-width:clamp(124px,12.5vw,148px);
   --notes-width:clamp(192px,19vw,236px);
@@ -413,12 +383,6 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
   font-weight:650;
   letter-spacing:0.01em;
   color:var(--md-brand);
-}
-.mia-shell .mia-library-foot {
-  position:static; width:auto;
-  margin-top:auto;
-  padding:6px 8px;
-  background:transparent; border-right:0;
 }
 .mia-shell .mia-library .mia-sections {
   flex:1; min-height:0; display:flex; flex-direction:column; gap:2px;
@@ -456,10 +420,20 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
 .mia-shell .md-list-item { margin-bottom:0; }
 .mia-shell .md-list-item .mia-row { border-radius:8px; padding-left:10px; }
 @media (min-width:541px) {
-  .tool-window[data-tool="markdown"] .mia-shell.mia-hide-library:not(.mia-focus) {
-    grid-template-columns:minmax(0,1fr); grid-template-areas:'main'; grid-template-rows:minmax(0,1fr);
+  /* Keep the two tracks and their content widths stable, including while reversing the transition. */
+  .tool-window[data-tool="markdown"] .mia-shell:not(.mia-focus,.mia-start) {
+    .mia-library, .mia-notes {
+      display:flex;
+      justify-self:end;
+      overflow:hidden;
+    }
+    .mia-library { width:var(--library-width); }
+    .mia-notes { width:var(--notes-width); }
+    &.mia-hide-library { grid-template-columns:0px 0px minmax(0,1fr); }
+    @media (prefers-reduced-motion:no-preference) {
+      transition:grid-template-columns 175ms cubic-bezier(.22,.74,.25,1);
+    }
   }
-  .mia-shell.mia-hide-library :is(.mia-notes,.mia-library) { display:none; }
 }
 @media (max-width:760px) and (min-width:541px) {
   .tool-window[data-tool="markdown"] .mia-shell:not(.mia-focus) {
@@ -936,7 +910,7 @@ button.trace-content:hover{border-color:var(--line-strong)}
   width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round;
 }
 @media (min-width:900px) {
-  html.tool-window[data-tool="markdown"]:has(.mia-shell:not(.mia-focus,.mia-hide-library)) {
+  html.tool-window[data-tool="markdown"]:has(.mia-shell:not(.mia-focus)) {
     .mia-shell {
       --library-width:clamp(146px,13vw,216px);
       --notes-width:clamp(205px,22.5vw,346px);
@@ -957,10 +931,11 @@ button.trace-content:hover{border-color:var(--line-strong)}
 }
 
 @media (min-width:960px) {
-  .tool-window[data-tool="markdown"] .mia-shell:is(.mia-hide-library,.mia-focus) .mia-main:not(:has([data-view="split"])) {
-    --mia-copy-inset:max(48px,calc((100vw - 820px)/2));
+  .tool-window[data-tool="markdown"] .mia-shell .mia-main:not(:has([data-view="split"])) {
+    container-type:inline-size;
+    --mia-copy-inset:max(clamp(22px,2.55vw,40px),calc((100cqw - 820px)/2));
   }
-  .tool-window[data-tool="markdown"] .mia-shell:is(.mia-hide-library,.mia-focus) .mia-main :is(.markdown-split[data-view="preview"] .markdown-preview,.md-write-content) {
+  .tool-window[data-tool="markdown"] .mia-shell .mia-main :is(.markdown-split[data-view="preview"] .markdown-preview,.md-write-content) {
     max-width:none;
   }
 }
@@ -1038,3 +1013,42 @@ html.tool-window[data-tool="markdown"] {
   .md-recent-card small { font-size:12px; margin-top:5px; color:var(--paper-muted); }
   .md-recent-card i { font-style:normal; font-size:19px; margin-left:auto; color:var(--paper-muted); }
 }
+
+#md-folder-dialog {
+  width:min(380px,calc(100vw - 32px)); padding:24px;
+  border:1px solid var(--paper-line); border-radius:16px;
+  background:var(--paper-sheet); color:var(--paper-ink); box-shadow:var(--tier-paper-card-shadow);
+}
+#md-folder-dialog::backdrop { background:var(--writing-scrim); }
+#md-folder-dialog h2 { font-size:18px; margin:0; }
+#md-folder-dialog label { display:block; font-size:13px; color:var(--paper-muted); margin:18px 0 6px; }
+#md-folder-dialog fieldset { padding:0; border:0; margin:18px 0 0; }
+#md-folder-dialog legend { font-size:13px; color:var(--paper-muted); padding:0; }
+#md-folder-dialog fieldset label {
+  display:flex; align-items:center; gap:8px; min-height:26px;
+  margin:6px 0 0; color:var(--paper-ink); cursor:pointer;
+}
+#md-folder-dialog input[type="radio"] { margin:0; accent-color:var(--seal); }
+#md-folder-dialog #md-folder-name {
+  padding:8px 10px; width:100%; font:inherit; font-size:14px; border-radius:8px;
+  border:1px solid var(--paper-line); background:var(--paper-base); color:var(--paper-ink);
+}
+#md-folder-dialog :focus-visible { outline:2px solid var(--seal); outline-offset:1px; }
+#md-folder-error { font-size:13px; margin:12px 0 0; color:var(--danger); }
+.md-folder-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:24px; }
+.md-folder-actions button,.mia-shell .md-folder-new {
+  font:inherit; font-size:13px; padding:7px 16px; cursor:pointer;
+  background:var(--paper-tint); color:var(--paper-ink); border:0; border-radius:8px;
+}
+#md-folder-submit { color:var(--seal-on); background:var(--seal); }
+#md-folder-submit:hover { background:var(--seal-hover); }
+.mia-shell .md-folder-new { display:block; margin:14px auto; background:var(--seal-wash); color:var(--seal-ink); }
+.mia-shell .md-folder-new:hover { box-shadow:inset 0 0 0 1px var(--seal-edge); }
+#md-folder-heading { overflow-wrap:anywhere; }
+#md-empty:not(.has-folder) #md-folder-heading,
+#md-empty.has-folder :is(.md-start-history,.md-start-links,.md-start-intro h1:first-of-type,.md-start-intro p,#welcome-open) { display:none; }
+#md-empty.has-folder .md-landing { display:grid; place-items:center; padding:26px; background:var(--paper-sheet); }
+#md-empty.has-folder .md-landing::before { content:none; }
+#md-empty.has-folder #welcome-new { background:var(--seal); color:var(--seal-on); }
+html:not([data-theme="xuan"]) .md-landing { background:var(--paper-base); }
+html:not([data-theme="xuan"]) .md-landing::before { content:none; }

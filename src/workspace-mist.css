@@ -1,9 +1,9 @@
 @layer overrides {
-/* Shared Mist workspace styles for both color schemes.
+/* Shared Mist and Xuan workspace styles for both color schemes.
    Other presets, external accents, and forced colors use the base styles. */
 @media (forced-colors: none) {
   /* ---------- §1 · Token overrides, scoped to workspace windows ---------- */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) {
     /* Surfaces / ink / lines */
     --paper: var(--t3-canvas);
     --paper-raised: var(--t3-card);
@@ -94,7 +94,7 @@
     --control-shadow: 0 1px 2px var(--t3-shadow-near);
     --control-selected: var(--t3-wash); --control-field: var(--t3-card);
 
-    /* Tactile Mist primary action & switch tokens (warm cobalt glow instead of harsh black). */
+    /* Tactile Mist primary action & switch tokens (paired surface and text). */
     --wb-action-bg: var(--t3-action-bg);
     --wb-action-hover: var(--t3-action-hover);
     --wb-action-ink: var(--t3-action-ink);
@@ -139,32 +139,32 @@
   }
 
   /* ---------- §2 · Mist palette surfaces (geometry is shared in §5) ---------- */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .app-shell { background: var(--t3-canvas); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .app-shell { background: var(--t3-canvas); }
 
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar {
     background: var(--t3-canvas);
     border-bottom-color: var(--t3-line);
     backdrop-filter: none;
   }
-  html.tool-window[data-tool="markdown"][data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar {
+  html.tool-window[data-tool="markdown"]:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar {
     background: var(--md-side);
     border-bottom-color: var(--md-rule);
   }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar::before { display: none; }
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar::before { display: none; }
 
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar {
     background: var(--t3-rail);
     border-right-color: var(--t3-line);
     backdrop-filter: none;
   }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar .brand b,
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar-label { color: var(--t3-ink); }
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .titlebar .brand b,
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .sidebar-label { color: var(--t3-ink); }
 
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"]::after { background: var(--ink); }
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"]::after { background: var(--ink); }
 
   /* Keep the five pages on solid opaque reading surfaces in Mist. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) [data-glass]::after { display: none; }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .app-shell.glass-window > .glass-scene {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) [data-glass]::after { display: none; }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .app-shell.glass-window > .glass-scene {
     --glass-glass-scene-surface: var(--t3-canvas);
     --glass-liquid-ui-native-glass-scene-surface: var(--t3-canvas);
     --glass-native-app-shell-glass-scene-surface: var(--t3-canvas);
@@ -174,19 +174,19 @@
     --glass-solid-glass-window-glass-scene-surface: var(--t3-canvas);
     box-shadow: none;
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.calendar-card, .agenda-card, .document-sidebar, .document-main, .calendar-stats > div) {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.calendar-card, .agenda-card, .document-sidebar, .document-main, .calendar-stats > div) {
     backdrop-filter: none;
   }
 
   /* ---------- §3 · Mist semantic accents (skeleton & capsules unified in §5) ---------- */
   /* Shadowed cards use a ring inside box-shadow instead of a pale border on top. */
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.detail-card, .setting-card, .calendar-card,
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.detail-card, .setting-card, .calendar-card,
       .agenda-card, .document-sidebar, .document-main, .calendar-stats > div,
       .library-card, .modal-card) {
     border: 0;
     box-shadow: var(--tier-paper-card-ring-shadow);
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select.text-input, textarea.text-input, input[type="date"], input[type="time"]) {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, select.text-input, textarea.text-input, input[type="date"], input[type="time"]) {
     background: var(--t3-card);
     border-color: var(--t3-control-edge);
     color: var(--t3-ink);
@@ -194,72 +194,71 @@
   html:is(.workbench, .tool-window)[data-theme] :is(.modal-input, .text-input)[aria-invalid="true"] {
     border-color: var(--danger);
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, textarea):focus {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) :is(.text-input, textarea):focus {
     border-color: var(--line-strong);
     outline: none;
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) :is(button, [role="button"], a[href], select, summary, input[type="checkbox"], input[type="radio"], input[type="range"], [tabindex]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) :is(button, [role="button"], a[href], select, summary, input[type="checkbox"], input[type="radio"], input[type="range"], [tabindex]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .task-column {
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .task-column {
     background: var(--t3-card);
     border-right-color: var(--t3-line);
   }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .trail-step:last-child b {
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .trail-step:last-child b {
     background: var(--t3-action-bg);
     border-color: var(--t3-action-bg);
     color: var(--t3-action-ink);
   }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .derived-card {
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .derived-card {
     background: var(--t3-wash);
     border-color: var(--t3-line);
   }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .theme-swatch[data-theme="mist"]::after { background: var(--t3-action-bg); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row:hover { background: var(--t3-wash); }
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row.is-active,
-  html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row[aria-current="true"] {
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row:hover { background: var(--t3-wash); }
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row.is-active,
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .task-row[aria-current="true"] {
     background: var(--t3-wash);
     border-color: var(--t3-line);
   }
 
   /* ---------- §4 · Calendar only: traditional colours ---------- */
   /* Stat cards use the neutral surface; only a thin coloured top edge distinguishes them. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats > div { border-top: 3px solid var(--t3-line); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats > div:nth-child(1) { border-top-color: var(--t3-stone); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats > div:nth-child(2) { border-top-color: var(--t3-cinnabar); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats > div:nth-child(3) { border-top-color: var(--t3-pine-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats b { color: var(--t3-accent-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats > div { border-top: 3px solid var(--t3-line); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats > div:nth-child(1) { border-top-color: var(--t3-stone); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats > div:nth-child(2) { border-top-color: var(--t3-cinnabar); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats > div:nth-child(3) { border-top-color: var(--t3-pine-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-stats b { color: var(--t3-accent-ink); }
 
   /* Adjacent calendar panes and day cells meet at fine, straight rules. */
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-layout { gap: var(--space-4); }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-card { padding: 0; border-radius: 0; }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-card { border-left-color: var(--t3-line); padding: 0 8px 12px 16px; }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-month { padding-bottom: 12px; }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-week { border-bottom: 0; }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-grid {
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-layout { gap: var(--space-4); }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-card { padding: 0; border-radius: 0; }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-card { border-left-color: var(--t3-line); padding: 0 8px 12px 16px; }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-month { padding-bottom: 12px; }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-week { border-bottom: 0; }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-grid {
     gap: 1px;
     border: 1px solid var(--t3-line);
     background: var(--t3-line);
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day {
     border: 0;
     border-radius: 0;
     background: var(--t3-card);
     transition: background-color var(--dur-quick) var(--ease-out);
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day:focus-visible { outline-offset: -3px; }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.outside { opacity: 1; }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.outside :is(.day-number, .lunar-day) { color: var(--t3-muted); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.outside.weekend:not(.selected):not(:hover) { background: color-mix(in srgb, var(--t3-pine-wash) 44%, var(--t3-card)); }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day .day-number { font-variant-numeric: tabular-nums; }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day:focus-visible { outline-offset: -3px; }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.outside { opacity: 1; }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.outside :is(.day-number, .lunar-day) { color: var(--t3-muted); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.outside.weekend:not(.selected):not(:hover) { background: color-mix(in srgb, var(--t3-pine-wash) 44%, var(--t3-card)); }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day .day-number { font-variant-numeric: tabular-nums; }
 
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tool-top-actions button { transition: none; }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tool-top-actions button[aria-expanded="true"],
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .tool-top-actions .tool-icon[aria-pressed="true"] {
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .tool-top-actions button { transition: none; }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .tool-top-actions button[aria-expanded="true"],
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]).liquid-ui .tool-top-actions .tool-icon[aria-pressed="true"] {
     background: var(--t3-wash);
     border-color: var(--t3-strong-line);
     color: var(--t3-accent-ink);
   }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #calendar-new {
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #calendar-new {
     background: var(--t3-action-bg);
     border-color: var(--t3-action-bg);
     color: var(--t3-action-ink);
@@ -267,11 +266,11 @@
     text-align: center;
     transition: none;
   }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #calendar-new:hover { background: var(--t3-action-hover); filter: none; }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-tabs { width: 100%; margin-bottom: 12px; }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-tabs button { flex: 1; }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters { justify-content: stretch; gap: 4px; margin-bottom: 12px; }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters button {
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #calendar-new:hover { background: var(--t3-action-hover); filter: none; }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-tabs { width: 100%; margin-bottom: 12px; }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-tabs button { flex: 1; }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters { justify-content: stretch; gap: 4px; margin-bottom: 12px; }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters button {
     flex: 1;
     min-height: 32px;
     padding: 4px 0;
@@ -279,49 +278,49 @@
     border-radius: 0;
     transition: none;
   }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters button:hover { color: var(--t3-ink); border-bottom-color: var(--t3-strong-line); }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters button[aria-pressed="true"] {
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters button:hover { color: var(--t3-ink); border-bottom-color: var(--t3-strong-line); }
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar #countdown-filters button[aria-pressed="true"] {
     border-bottom-color: var(--t3-accent-ink);
     color: var(--t3-accent-ink);
     font-weight: 600;
   }
 
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day { background: var(--t3-card); border-color: var(--t3-line); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day:hover { background: var(--t3-wash); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.outside { background: var(--t3-rail); color: var(--t3-muted); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.selected {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day { background: var(--t3-card); border-color: var(--t3-line); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day:hover { background: var(--t3-wash); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.outside { background: var(--t3-rail); color: var(--t3-muted); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.selected {
     background: var(--t3-wash);
     box-shadow: inset 0 0 0 1px var(--t3-accent-ink);
   }
   /* 班 / 休: the badge carries the colour; the cell gets a pale tint. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day:has(.work-badge.work):not(.selected):not(:hover) { background: var(--t3-stone-wash); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day:has(.work-badge.rest):not(.selected):not(:hover) { background: var(--t3-pine-wash); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .work-badge.work { background: var(--t3-badge-work); color: var(--t3-badge-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .work-badge.rest { background: var(--t3-badge-rest); color: var(--t3-badge-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day:has(.work-badge.work):not(.selected):not(:hover) { background: var(--t3-stone-wash); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day:has(.work-badge.rest):not(.selected):not(:hover) { background: var(--t3-pine-wash); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .work-badge.work { background: var(--t3-badge-work); color: var(--t3-badge-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .work-badge.rest { background: var(--t3-badge-rest); color: var(--t3-badge-ink); }
   /* Weekend cells fall back to the pale pine tint. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.weekend:not(.outside):not(.selected):not(:hover):not(:has(.work-badge)) { background: var(--t3-pine-wash); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.weekend:not(.outside):not(.selected):not(:hover):not(:has(.work-badge)) { background: var(--t3-pine-wash); }
 
   /* 节气 = 藤黄, 节假日 = 朱砂 (badge text is the term / holiday name). */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .date-badge.term {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .date-badge.term {
     color: var(--t3-gold-ink);
     background: var(--t3-gold-wash);
     border-color: var(--t3-gold);
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .date-badge.holiday {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .date-badge.holiday {
     color: var(--t3-cinnabar-ink);
     background: var(--t3-cinnabar-wash);
     border-color: var(--t3-cinnabar);
   }
 
   /* Today uses a neutral date badge with a dedicated cell surface. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.today { background: var(--t3-today-surface); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.today > span.day-number,
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.today > .day-number {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.today { background: var(--t3-today-surface); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.today > span.day-number,
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.today > .day-number {
     background: var(--t3-accent);
     color: var(--t3-on-accent);
     border-radius: 50%;
   }
-  html.tool-window[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.today > span.day-number {
+  html.tool-window:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day.today > span.day-number {
     min-width: 36px;
     height: 36px;
     display: inline-grid;
@@ -329,35 +328,35 @@
   }
 
   /* Event pills in the grid: pale tint + deep text, by category. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day small.category-work { background: var(--t3-stone-wash); color: var(--t3-stone); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day small.category-personal { background: var(--t3-pine-wash); color: var(--t3-pine-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day small.category-study { background: var(--t3-gold-wash); color: var(--t3-gold-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day small { border-radius: 4px; }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day small.category-work { background: var(--t3-stone-wash); color: var(--t3-stone); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day small.category-personal { background: var(--t3-pine-wash); color: var(--t3-pine-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day small.category-study { background: var(--t3-gold-wash); color: var(--t3-gold-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-day small { border-radius: 4px; }
 
   /* Legend dots match the same three categories. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-legend span:nth-child(1) { color: var(--t3-stone); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-legend span:nth-child(2) { color: var(--t3-pine-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-legend span:nth-child(3) { color: var(--t3-gold-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-legend span:nth-child(1) { color: var(--t3-stone); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-legend span:nth-child(2) { color: var(--t3-pine-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-legend span:nth-child(3) { color: var(--t3-gold-ink); }
 
   /* Agenda (日程列表) rows: 3px category bar on the left. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row { border-left: 3px solid var(--t3-line); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-work { border-left-color: var(--t3-stone); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-work time { color: var(--t3-stone); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-personal { border-left-color: var(--t3-pine-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-personal time { color: var(--t3-pine-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-study { border-left-color: var(--t3-gold); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-study time { color: var(--t3-gold-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row { border-left: 3px solid var(--t3-line); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-work { border-left-color: var(--t3-stone); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-work time { color: var(--t3-stone); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-personal { border-left-color: var(--t3-pine-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-personal time { color: var(--t3-pine-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-study { border-left-color: var(--t3-gold); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .calendar-agenda-row.category-study time { color: var(--t3-gold-ink); }
 
   /* Todo items in the right-hand panel: same category bar. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-item { border-left: 3px solid transparent; }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-item.category-work { border-left-color: var(--t3-stone); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-item.category-personal { border-left-color: var(--t3-pine-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-item.category-study { border-left-color: var(--t3-gold); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-check { color: var(--t3-accent-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-content small { color: var(--t3-muted); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-item { border-left: 3px solid transparent; }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-item.category-work { border-left-color: var(--t3-stone); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-item.category-personal { border-left-color: var(--t3-pine-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-item.category-study { border-left-color: var(--t3-gold); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-check { color: var(--t3-accent-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .agenda-content small { color: var(--t3-muted); }
 
   /* Short markers leave a clear gutter between category colour and text. */
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row {
     --countdown-marker: var(--t3-strong-line);
     display: grid;
     grid-template-columns: 8px minmax(0, 1fr) auto auto;
@@ -365,24 +364,24 @@
     border-left: 0;
     padding: 12px 8px;
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row::before {
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row::before {
     content: '';
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: var(--countdown-marker);
   }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row:hover { background: var(--t3-wash); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row[data-kind="term"] { --countdown-marker: var(--t3-gold); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row[data-kind="holiday"] { --countdown-marker: var(--t3-cinnabar); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row[data-kind="custom"] { --countdown-marker: var(--t3-ochre); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row strong { color: var(--t3-accent-ink); }
-  html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row small { color: var(--t3-muted); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row:hover { background: var(--t3-wash); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row[data-kind="term"] { --countdown-marker: var(--t3-gold); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row[data-kind="holiday"] { --countdown-marker: var(--t3-cinnabar); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row[data-kind="custom"] { --countdown-marker: var(--t3-ochre); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row strong { color: var(--t3-accent-ink); }
+  html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-calendar .countdown-row small { color: var(--t3-muted); }
 }
 
 /* Markdown has dedicated writing tokens so its editor, preview, and menus switch together. */
 @media (prefers-color-scheme: dark) and (forced-colors: none) {
-  html.liquid-ui.tool-window[data-tool="markdown"][data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) {
+  html.liquid-ui.tool-window[data-tool="markdown"]:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) {
     color-scheme: dark;
     --writing-paper: var(--md-paper-warm);
     --writing-side: var(--md-side-warm);
@@ -939,28 +938,28 @@
 }
 
 /* ---------- §6 · Mist-only semantic color refinements ---------- */
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) body {
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) body {
   background: var(--t3-canvas);
 }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .app-shell {
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .app-shell {
   border-color: var(--t3-line);
 }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-content-heading { border-top-color: var(--t3-strong-line); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .kind-tag { color: var(--t3-ink); background: var(--t3-wash); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .kind-tag::before { background: var(--t3-ink); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-state { background: var(--t3-stone-wash); color: var(--t3-stone); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-state.is-done { background: var(--t3-pine-wash); color: var(--t3-pine); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-row-mark { border-color: var(--t3-stone); background: transparent; }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-row-mark.is-done { background: var(--t3-pine); border-color: var(--t3-pine); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .side-status,
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .side-status b,
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button .filter-count,
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"] .filter-count { color: var(--t3-muted); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .lib-menu {
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-content-heading { border-top-color: var(--t3-strong-line); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .kind-tag { color: var(--t3-ink); background: var(--t3-wash); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .kind-tag::before { background: var(--t3-ink); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-state { background: var(--t3-stone-wash); color: var(--t3-stone); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-state.is-done { background: var(--t3-pine-wash); color: var(--t3-pine); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-row-mark { border-color: var(--t3-stone); background: transparent; }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-shelf .task-row-mark.is-done { background: var(--t3-pine); border-color: var(--t3-pine); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .side-status,
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .side-status b,
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button .filter-count,
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .task-filters button[aria-pressed="true"] .filter-count { color: var(--t3-muted); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .lib-menu {
   background: var(--t3-card); border-color: var(--t3-line);
   box-shadow: var(--shadow-float);
 }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .lib-menu button.is-danger { color: var(--t3-cinnabar); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-library .lib-menu button.is-danger { color: var(--t3-cinnabar); }
 .pv-compact-row {
   display: flex; align-items: center; gap: 10px;
   margin: 0; padding: 0 16px 14px;
@@ -972,16 +971,16 @@ html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent
   border-radius: 8px; font-size: var(--text-1); font-weight: 550;
 }
 .pv-compact-note { font-size: var(--text-1); color: var(--ink-muted); }
-html.workbench[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) #page-settings .setting-row .theme-status { color: var(--t3-muted); }
-html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-preview { border-top-color: var(--t3-line); }
-html:is(.workbench, .tool-window)[data-theme="mist"]:where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-row { color: var(--t3-ink); }
+html.workbench:is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) #page-settings .setting-row .theme-status { color: var(--t3-muted); }
+html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-preview { border-top-color: var(--t3-line); }
+html:is(.workbench, .tool-window):is([data-theme="mist"],[data-theme="xuan"]):where(:not([data-accent-source]), [data-accent-source="preset"]) .tomorrow-row { color: var(--t3-ink); }
 /* 温润表面微光外环与纸面层次对比（带投影卡片用外环取代实边，强制色模式下恢复系统实边） */
 @media (forced-colors: none) {
-  html.workbench[data-theme="mist"] :is(.setting-card, .library-card, .preview-card, .modal-card) {
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]) :is(.setting-card, .library-card, .preview-card, .modal-card) {
     border: 0;
     box-shadow: 0 0 0 1px var(--t3-line, var(--tier-paper-border)), inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 85%, transparent), 0 1px 2px var(--t3-shadow-near, transparent);
   }
-  html.workbench[data-theme="mist"] .library-card:hover {
+  html.workbench:is([data-theme="mist"],[data-theme="xuan"]) .library-card:hover {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--t3-ink, var(--ink)) 18%, var(--t3-line, var(--line))), inset 0 1px 0 color-mix(in srgb, var(--floating-edge, var(--paper-raised)) 92%, transparent), 0 4px 14px var(--t3-shadow-far, transparent);
   }
 }

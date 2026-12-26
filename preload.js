@@ -420,6 +420,7 @@ contextBridge.exposeInMainWorld('suira', {
     import: () => ipcRenderer.invoke('workspace:import'),
     export: (id,format) => ipcRenderer.invoke('workspace:export',id,format),
     folders: () => ipcRenderer.invoke('workspace:folders'),
+    createFolder: options => ipcRenderer.invoke('workspace:create-folder',options),
     openFolder: options => ipcRenderer.invoke('workspace:open-folder',options),
     unmountFolder: folder => ipcRenderer.invoke('workspace:unmount-folder',folder),
     createInFolder: payload => ipcRenderer.invoke('workspace:create-in-folder',payload),

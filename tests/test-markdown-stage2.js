@@ -254,6 +254,7 @@ const TINY_PNG = Buffer.from(
       store,
       workspace,
       markdownFiles: files,
+    markdownRoot: path.join(root, 'library'),
       removalUndo: { remove: async () => ({ ok: true }) },
       broadcast: () => {},
       senderWindow: () => null,
@@ -278,6 +279,22 @@ const TINY_PNG = Buffer.from(
       exportPage: ''
     });
 
+    const create = handlers.get('workspace:create-folder');
+    for (const name of ['', '..', '../outside', 'NUL', 'bad:name', 'a.', 'A/B']) {
+      assert.equal((await create(fakeEvent, { name })).ok, false, name);
+    }
+    const folder = await create(fakeEvent, { name: '写作', parent: outsideDir });
+    assert.equal(folder.ok, true, folder.error);
+    assert.equal(folder.folder, path.join(root, 'library', '写作'));
+    assert.equal(folder.folders[0], folder.folder);
+    assert.equal((await create(fakeEvent, { name: '写作' })).ok, false);
+    const firstNote = await handlers.get('workspace:create-in-folder')(fakeEvent, { folder: folder.folder, title: '随笔' });
+    assert.equal(firstNote.ok, true);
+    assert.equal(await fs.readFile(path.join(folder.folder, '随笔.md'), 'utf8'), '# 随笔\n\n');
+    const custom = await create(fakeEvent, { name: '项目', chooseParent: true });
+    assert.equal(custom.folder, path.join(notesDir, '项目'));
+    await files.unmountFolder(folder.folder);
+    await files.unmountFolder(custom.folder);
     assert.equal((await handlers.get('workspace:open-folder')(fakeEvent, { refresh: true, folder: outsideDir })).ok, false, 'Rejects refresh of unmounted folder');
     const pasteLocal = await handlers.get('workspace:paste-image')(fakeEvent, {
       id: created1.item.id,

@@ -6507,6 +6507,7 @@ function registerIpc() {
   windowIpc.handle('text-tools:transform',(_event,text,operation)=>{try{return {ok:true,text:require('./lib/text-tools').transformText(text,operation)};}catch(error){return {ok:false,error:error.message};}});
   windowIpc.handle('text-tools:configure',()=>{showSettingsWindow('translation');return {ok:true};});
   registerWorkspaceFileIpc({
+    markdownRoot: path.join(app.getPath('documents'), '随序', 'Markdown'),
     handle: windowIpc.handle, store, workspace, markdownFiles, removalUndo,
     broadcast, senderWindow, dialog,
     clipboard, nativeImage, addImageToStore, addImageBufferToStore, activeDocuments,
