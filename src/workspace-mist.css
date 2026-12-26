@@ -517,6 +517,8 @@
     box-shadow: var(--wb-capsule-active-shadow);
   }
   html.workbench .main-scroll:has(#page-library.is-active) {
+    /* Composite the scrolling viewport, never promote each card. Released on navigation. */
+    will-change: scroll-position;
     background: var(--lib-canvas-bg);
     padding: 20px 32px 44px;
   }

@@ -2312,7 +2312,7 @@ function installEvents() {
     if (event.target.value) closeRecentContext(false);
     updateSearch(event.target.value);
   });
-  input.addEventListener('blur', () => { state.pendingLaunch = false; });
+  input.addEventListener('blur', () => { state.pendingLaunch = false; state.composing = false; });
   input.addEventListener('compositionstart', () => { state.pendingLaunch = false; state.composing = true; });
   input.addEventListener('compositionend', () => { state.composing = false; });
   input.addEventListener('keydown', (event) => {
@@ -3399,27 +3399,40 @@ function installEvents() {
     window.SuiraGlassSelect?.close();
     await initialPanelLoad;
     closeMoreMenu(false);
-    if (mode === 'window' || mode === 'fullscreen') syncPresentation({ mode });
-    else await window.suira.quick.presentation?.().then(syncPresentation).catch(()=>{});
+    const reuseActions = mode === 'window' && presentation === 'window' &&
+      document.documentElement.dataset.panelPrepared && state.mode === 'actions' &&
+      !state.query && !$('#search').value && !$('#key-grid').hidden && $('#command-section').hidden;
+    if (!reuseActions) {
+      if (mode === 'window' || mode === 'fullscreen') syncPresentation({ mode });
+      else await window.suira.quick.presentation?.().then(syncPresentation).catch(()=>{});
+    }
     cancelKeyDrag();
     closeBindingEditor(false);
     clearTimeout(state.toastTimer);
     $('#toast').className = 'toast';
     // Reset the query without re-entering the old apps grid and starting another icon pass.
     const nextMode = directApps ? 'apps' : presentation === 'fullscreen' && !wasDirect && state.mode === 'apps' ? 'apps' : 'actions';
-    resetSearch();
     state.appPage = 0;
-    setMode(nextMode);
+    // Hiding an IME session need not deliver compositionend. Never carry that latch into a new invocation.
+    state.composing = false;
+    const sameGrid = reuseActions && nextMode === 'actions';
+    if (sameGrid) {
+      cancelCommands();
+      $('#search').blur();
+    } else {
+      resetSearch();
+      setMode(nextMode);
+    }
     if(presentation==='fullscreen')loadImmersiveBackground();
     searchPointerNear = false; setSearchExpanded(state.mode === 'apps');
     closeOcr();
     closeTranslate();
     await document.fonts.ready;
     window.SuiraUI?.syncSelections?.();
-    // A hidden Chromium surface may not receive another animation frame until shown.
-    // Flush the final layout, then yield for paint without waiting on a throttled frame.
+    // The unchanged grid already has a painted frame. A hidden rAF can stall until
+    // the timeout, so only wait for paint on initial load or a changed view.
     $('#panel').getBoundingClientRect();
-    await new Promise(resolve => {
+    if (!sameGrid) await new Promise(resolve => {
       const fallback = setTimeout(resolve, 40);
       requestAnimationFrame(() => { clearTimeout(fallback); setTimeout(resolve, 0); });
     });

@@ -598,6 +598,23 @@ const { openPageSession } = require('../tools/cdp-browser');
       await client.evaluate('document.getElementById("guide-close").click(); true');
       await until(() => client.evaluate('document.getElementById("panel-guide").hidden'), 3000, 'guide closed');
 
+      // A canceled IME session must not swallow the first action key after re-opening.
+      assert.ok(await client.evaluate(`(async()=>{
+        const prepare=async token=>Promise.all(window.__handlers['quick:prepare'].map(fn=>fn({mode:'window',token})));
+        await prepare(1);
+        const field=document.getElementById('search');
+        field.focus();
+        field.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+        await prepare(2);
+        const event=new KeyboardEvent('keydown',{key:'F3',code:'F3',bubbles:true,cancelable:true});
+        document.body.dispatchEvent(event);
+        const focused=document.activeElement===field;
+        field.value='旧查询';
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        await prepare(3);
+        return focused && document.activeElement!==field && !field.value && !document.getElementById('key-grid').hidden;
+      })()`), 'Reopen must release IME, accept F3 and clear the previous query');
+
       // Defect 3: Unified 3-segment shared slider [动作 | 应用 | 工具箱]
       await client.evaluate('document.querySelector("[data-menu-action=keymap-poster]").click(); true');
       await until(() => client.evaluate('!document.getElementById("poster-dialog").hidden'),3000,'keymap poster');

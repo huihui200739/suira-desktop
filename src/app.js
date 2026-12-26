@@ -1316,7 +1316,7 @@ function createLibraryDateGroup(key, label, count) {
   return el;
 }
 
-function createLibraryCard(item, derivedCount, sig, excerpt) {
+function createLibraryCard(item, derivedCount, sig, excerpt, reusable) {
   const fileDesc = item.kind === 'files' && window.SuiraFileName
     ? window.SuiraFileName.describeFileItem(item, 28, item.title)
     : null;
@@ -1348,6 +1348,17 @@ function createLibraryCard(item, derivedCount, sig, excerpt) {
       titleClass = 'lib-card-meta';
     }
   }
+  const titleHtml = excerpt ? excerpt.html(displayTitle) : escapeHtml(displayTitle);
+  const bodyHtml = item.kind === 'image' && (item.filePath || item.thumbnail) ? '' :
+    excerpt && compactBody ? excerpt.html(compactBody, 220, 16) : escapeHtml(compactBody.slice(0, 220) || '无文字内容');
+  if (reusable) {
+    // A new query changes only highlighting and the excerpt. Keep the action menu and focus.
+    if (reusable._titleHtml !== titleHtml) reusable.querySelector('.shelf-card-head b').innerHTML = titleHtml;
+    if (reusable._bodyHtml !== bodyHtml) reusable.querySelector('.shelf-text').innerHTML = bodyHtml;
+    reusable._titleHtml = titleHtml;
+    reusable._bodyHtml = bodyHtml;
+    return reusable;
+  }
   const isShortSnippet = item.kind === 'text' && !compactBody.includes('\n')
     && /^(?=.{4,18}$)(?=.*[0-9])[A-Za-z0-9]+(?:[ -][A-Za-z0-9]+)*$/.test(normBody);
   const cardClasses = [
@@ -1366,13 +1377,13 @@ function createLibraryCard(item, derivedCount, sig, excerpt) {
       ${objectVisual}
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b class="${titleClass}" title="${escapeHtml(rawTitle || displayTitle || '')}">${excerpt ? excerpt.html(displayTitle) : escapeHtml(displayTitle)}</b>
+        <b class="${titleClass}" title="${escapeHtml(rawTitle || displayTitle || '')}">${titleHtml}</b>
         ${item.pinned ? '<span class="pin-mark" title="已收藏，不会被自动清理">收藏</span>' : ''}
         <time>${libraryClock(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && (item.filePath || item.thumbnail)
         ? `<div class="lib-media">${item.thumbnail ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="" loading="lazy" decoding="async">` : '<span class="shelf-thumb-placeholder" aria-hidden="true"></span>'}</div>`
-        : `<p class="shelf-text">${excerpt && compactBody ? excerpt.html(compactBody, 220, 16) : escapeHtml(compactBody.slice(0, 220) || '无文字内容')}</p>`}
+        : `<p class="shelf-text">${bodyHtml}</p>`}
       ${derivedCount ? `<div class="derived-note">${derivedCount} 个处理结果</div>` : ''}
       <footer class="shelf-card-actions">
         <button type="button" data-copy="${escapeHtml(item.id)}">复制</button>
@@ -1419,6 +1430,8 @@ function createLibraryCard(item, derivedCount, sig, excerpt) {
   menu.append(...controls);
   footer.append(toggle, menu);
   card._suiraSig = sig;
+  card._titleHtml = titleHtml;
+  card._bodyHtml = bodyHtml;
   return card;
 }
 
@@ -1442,8 +1455,8 @@ function renderLibrary() {
     summary.textContent += '（去重后 ' + unique + ' 张）';
   }
   summary.title = kinds ? '图片 ' + kinds.image + ' · 文字 ' + kinds.text + ' · 文件 ' + kinds.files + ' · 链接 ' + kinds.link + '（含重复记录）' : '';
-  window.SuiraCollection?.sync(items,collectionResult);
   if (!items.length) {
+    window.SuiraCollection?.sync(items,collectionResult);
     closeLibraryMenu();
     grid.innerHTML = `<div class="library-empty">${collectionView==='duplicates' ? '没有找到完全相同的图片' : collectionView==='favorites' ? '当前没有匹配的收藏' : filtered ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。'}</div>`;
     if (filtered) {
@@ -1515,7 +1528,9 @@ function renderLibrary() {
         continue;
       }
       if (prev && prev.querySelector('.lib-menu-toggle[aria-expanded="true"]')) closeLibraryMenu();
-      const card = createLibraryCard(item, derivedCount, sig, query && excerpt);
+      const reusable = prev?._suiraSig === sig ? prev : null;
+      if (reusable) existingCards.delete(item.id);
+      const card = createLibraryCard(item, derivedCount, sig, query && excerpt, reusable);
       card._searchQuery = query;
       desired.push(card);
     }
@@ -1550,11 +1565,12 @@ function renderLibrary() {
     if (current !== node) grid.insertBefore(node, current || null);
   });
   observeLibraryThumbnails(grid);
-  window.SuiraCollection?.paint();
+  window.SuiraCollection?.sync(items,collectionResult);
   if (focusedCard && !grid.contains(document.activeElement)) {
     const nextCards = [...grid.querySelectorAll(':scope > .library-card')];
     const next = nextCards.find((card) => card.dataset.id === focusedCard) || nextCards[Math.min(focusIndex, nextCards.length - 1)];
-    next?.querySelector('.lib-menu-toggle')?.focus({ preventScroll: true });
+    const target = active.matches('.library-card') ? next : next?.querySelector('.lib-menu-toggle');
+    target?.focus({ preventScroll: true });
   }
 }
 

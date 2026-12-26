@@ -1598,6 +1598,7 @@ function toggleLaunchpad() {
 }
 
 async function showQuickPanel({ focus = true, launchpad = false } = {}) {
+  appIndex.deferWarmup();
   if (!quickWindow || quickWindow.isDestroyed()) createQuickWindow();
   const win=quickWindow,revision=++quickShowRevision;win.__showRequested=true;
   win.__directApps = launchpad;
@@ -1649,6 +1650,7 @@ async function showQuickPanel({ focus = true, launchpad = false } = {}) {
       win.__showingSync = false;
     }
     if(!wasVisible){
+      appIndex.deferWarmup(220);
       win.webContents.send('quick:shown');
       scheduleUpdateCheck();
     }
@@ -2158,6 +2160,7 @@ function createClipboardBarWindow() {
 
 /** 每次唤出历史条，都记录这一次正在使用的窗口。 */
 async function showClipboardBar({ fromPanel = false } = {}) {
+  appIndex.deferWarmup();
   const revision = ++clipboardShowRevision;
   clipboardShowPending = true;
   const win = createClipboardBarWindow();
@@ -2195,6 +2198,7 @@ async function showClipboardBar({ fromPanel = false } = {}) {
   }
   win.show();
   win.focus();
+  appIndex.deferWarmup(220);
   win.webContents.send('clipboard-bar:shown', { pro:hasProAccess(), pinned: win.__shelfPinned, revision: contentRevision });
   return { ok: true, visible: true };
 }
@@ -6203,7 +6207,7 @@ function registerIpc() {
     const list = Array.isArray(filePaths) ? filePaths.slice(0, 64) : [];
     return getAppIconLoader().getMany(list);
   });
-  const sourceIconResolver=require('./lib/app-icons').createSourceIconResolver({listApps:()=>appIndex.ensure(),loadIcons:paths=>getAppIconLoader().getMany(paths)});
+  const sourceIconResolver=require('./lib/app-icons').createSourceIconResolver({listApps:()=>appIndex.ensure({background:true}),loadIcons:paths=>getAppIconLoader().getMany(paths)});
   windowIpc.handle('clipboardbar:source-icons',(_event,names)=>sourceIconResolver.getMany(names));
 
   /* ---- 快捷键：全局键位 + 按住型侦测 ---- */
@@ -7246,7 +7250,7 @@ async function initialize() {
   // 应用索引延后加载，浮层等用户打开时再创建。
   if (!process.argv.includes('--diag')) {
     const warmApps = setTimeout(() => {
-      if (!isQuitting) appIndex.ensure().catch(() => {});
+      if (!isQuitting) appIndex.ensure({background:true}).catch(() => {});
     }, 1500);
     if (warmApps.unref) warmApps.unref();
   }

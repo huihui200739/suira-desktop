@@ -277,11 +277,11 @@
     return `<button type="button" tabindex="-1" data-card-action="${action}"${extra} aria-label="${name}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`;
   }
 
-  function cardMarkup(item, index) {
+  function cardMarkup(item, index, displayedTime) {
     const excerpt = state.excerpt;
     const highlight = value => excerpt ? excerpt.html(value) : escapeHtml(value);
     const label = item.color ? '颜色' : (KIND_LABELS[item.kind] || '内容');
-    const time = relativeTime(item.createdAt).replace(/前$/, '');
+    const time = displayedTime.replace(/前$/, '');
     let visual;
     let visualClass = 'card-visual';
     if (item.kind === 'image') {
@@ -739,7 +739,8 @@
         nodes.push(card);
         continue;
       }
-      const markup = cardMarkup(item,index);
+      const displayedTime = relativeTime(item.createdAt);
+      const markup = cardMarkup(item,index,displayedTime);
       if (!card) {
         const template = document.createElement('template');
         template.innerHTML = markup;
@@ -793,6 +794,7 @@
           snippet.innerHTML = state.excerpt.html(text, SUMMARY_LIMIT, 6);
         } else if (snippet && card._query) snippet.textContent = textSummary(item);
       }
+      card._displayTime = displayedTime;
       card._contentMarkup = markup;
       card._query = state.query;
       card._recordSnapshot = snapshotItemRecord(item);
@@ -2142,6 +2144,7 @@
             state.allItems=[];
           }
           state.interactionRevision++;
+          const wasSelecting = state.batchMode || state.checkedImages.size > 0;
           syncShelfPin(pinned);
           closeShare();
           closeTagPopover();
@@ -2152,6 +2155,10 @@
           state.hasOnShown = true;
           state.visible = true;
           clearNotice();
+          // A plain re-open already has the correct first page. Preserve decoded images,
+          // virtual spacers and controls unless a relative time or a filter changed.
+          const atStart = !wasSelecting && !state.query && state.filter === 'all' && !state.windowStart &&
+            state.selected === 0 && !state.refreshing && !state.stackMode && !state.pasteStack?.size;
           state.query = ''; state.filter = 'all';
           if ($('#bar-search')) $('#bar-search').value = '';
           const canReuse = typeof revision === 'number'
@@ -2161,7 +2168,12 @@
             && !state.refreshError
             && state.lastRevision === revision;
           if (!opening) {
-            if (canReuse) applyFilters('', { reset: true });
+            if (canReuse && atStart && cardAt(0) && state.items.slice(0,CARD_WINDOW_SIZE).every((item,i) =>
+              cardAt(i)?._displayTime === relativeTime(item.createdAt))) {
+              resetScroll();
+              syncSelection(null);
+              syncTrackFades();
+            } else if (canReuse) applyFilters('', { reset: true });
             else load({ resetSelection: true, targetRevision: revision });
           }
           if (document.activeElement !== document.body) document.activeElement.blur();
@@ -2352,11 +2364,12 @@
         changeFrame = 0;
         closeShare();
         closeTagPopover();
+        const resetBatch = state.batchMode || state.checkedImages.size > 0;
         state.batchMode=false;
         state.checkedImages.clear();
         closePreview(false);
         document.getElementById('relay-result')?.close();
-        syncSelection();
+        syncSelection(resetBatch ? undefined : null);
       }
       if (state.visible && !wasVisible && !state.hasOnShown) {
         // 没有 onShown 接口时，靠可见性变化兜底刷新

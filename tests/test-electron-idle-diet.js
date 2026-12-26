@@ -21,7 +21,7 @@ function checkSource(source) {
   const initialize = body('initialize');
   assert.doesNotMatch(initialize, /\b(?:warmQuick|warmClipboard|createQuickWindow|createClipboardBarWindow)\b/,
     'Startup must not prewarm hidden launcher renderers');
-  assert.match(initialize, /setTimeout\(\(\) => \{\s*if \(!isQuitting\) appIndex\.ensure\(\)/,
+  assert.match(initialize, /setTimeout\(\(\) => \{\s*if \(!isQuitting\) appIndex\.ensure\(\{background:true\}\)/,
     'Keep application indexing deferred');
   assert.doesNotMatch(initialize, /session\.defaultSession|voice\.registerPreload\(/,
     'Boot must not create a session just to install the theme preload');

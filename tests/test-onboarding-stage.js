@@ -223,7 +223,15 @@ async function until(fn, timeoutMs = 6000, label = 'condition') {
             6000,
             'standalone onboarding open'
           );
-          await wait(520);
+          // Start measuring the hitbox after the entrance animation and font layout,
+          // without waiting for decorative infinite animations or masking hover motion.
+          await session.evaluate('document.fonts.ready.then(()=>true)');
+          await until(()=>session.evaluate(`(()=>{
+            for(let el=document.querySelector('.tour-hero-key');el;el=el.parentElement){
+              if(el.getAnimations().some(a=>a.playState==='running' && Number.isFinite(a.effect.getComputedTiming().endTime)))return false;
+            }
+            return true;
+          })()`),3000,'guide entrance settled');
 
           const snap = async (name) => {
             if (!shotDir) return;

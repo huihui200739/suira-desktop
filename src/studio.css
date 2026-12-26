@@ -64,6 +64,10 @@ html.workbench #page-library .selecting .library-card.chosen {box-shadow:0 0 0 1
 #page-library .page-actions {display:flex;gap:8px;align-items:center}
 #page-library #library-select[aria-pressed=true] {background:var(--studio-wash);color:var(--ink)}
 html.workbench #page-library .library-card:focus-within {outline:2px solid var(--studio-ring);outline-offset:2px}
+html.workbench #page-library .library-card:focus-visible {
+  --lib-text-card-shadow:var(--lib-card-shadow);
+  outline-color:var(--focus-ring);
+}
 @media (prefers-reduced-motion:reduce) {
   #page-library *,#page-settings *,#settings-finder * {transition:none;scroll-behavior:auto}
 }

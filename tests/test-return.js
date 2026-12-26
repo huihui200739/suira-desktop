@@ -199,6 +199,29 @@ const baseTarget = () => captureTarget({ hwnd: '0x1A2B', pid: 4242, processName:
     assert.equal(reads,rows.length);
     assert.ok(!(await index.candidates()).some(row=>'processName' in row));
   });
+  await ta('后台扫描可暂停，显式搜索立即接管同一次扫描', async () => {
+    let reads = 0;
+    const index = new AppIndex({roots:[path.join(tmp,'Start')],readShortcutLink() {
+      if (++reads === 1) index.deferWarmup(5000);
+      return {target:'app.exe'};
+    }});
+    index.deferWarmup(25);
+    const warm=index.ensure({background:true});
+    assert.ok(index.resume);
+    assert.equal(reads,0);
+    const deadline=Date.now()+1500;
+    while(!reads && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,5));
+    assert.equal(reads,1);
+    assert.ok(index.resume);
+    const pending=index.candidates();
+    assert.equal(index.background,false);
+    const [rows,apps]=await Promise.all([warm,pending]);
+    assert.ok(rows.length>1);
+    assert.equal(rows.length,reads);
+    assert.equal(apps.length,reads);
+    assert.equal(index.resume,null);
+  });
+
   await ta('扫描到快捷方式', async () => {
     const found = await collectShortcuts([path.join(tmp, 'Start')]);
     assert.ok(found.length >= 4, '实际 ' + found.length);

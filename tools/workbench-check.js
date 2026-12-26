@@ -50,7 +50,8 @@ async function until(fn, label = 'state') {
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await page.send('Runtime.enable'); page.ws.addEventListener('message', event => { const data = JSON.parse(event.data); if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description || data.params.exceptionDetails.text); });
   await until(() => page.evaluate('Boolean(document.querySelector(".task-row") && window.suira && document.documentElement.classList.contains("liquid-ui"))'));
-  await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 900, deviceScaleFactor: 1, mobile: false });
+  const scale = measureMotion ? Number(process.env.SUIRA_TEST_DPI || 1) : 1;
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 900, deviceScaleFactor: scale, mobile: false });
   const click = async selector => {
     await until(() => page.evaluate('!document.documentElement.matches(":active-view-transition")'), 'view transition idle');
     const box = await page.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,hit:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};})()`);
@@ -67,9 +68,15 @@ async function until(fn, label = 'state') {
     await until(() => page.evaluate('document.getElementById("page-library").classList.contains("is-active")'), 'library page visible');
     // content:page returns 60 cards, even when the collection spans hundreds of records.
     await until(() => page.evaluate('document.querySelectorAll("#library-grid .library-card").length === 60 && document.querySelector(".lib-count").textContent.includes("303")'), 'first of six library pages');
+    const baselineScroll=process.argv.includes('--baseline-scroll');
+    if (baselineScroll) await page.evaluate('document.querySelector(".main-scroll").style.willChange="auto"');
+    const hint = () => page.evaluate('getComputedStyle(document.querySelector(".main-scroll")).willChange');
+    assert.equal(await hint(), baselineScroll?'auto':'scroll-position');
     await page.send('Performance.enable');
     const metrics = async () => Object.fromEntries((await page.send('Performance.getMetrics')).metrics.map(metric => [metric.name, metric.value]));
-    for (const filter of [false, true]) {
+    for (const phase of ['entry','steady','filter']) {
+      const filter = phase==='filter';
+      if (phase==='steady') await wait(300);
       const before = await metrics();
       const sample = await page.evaluate(`new Promise(resolve => {
         const search = document.getElementById('library-search');
@@ -97,10 +104,16 @@ async function until(fn, label = 'state') {
       assert.ok(sample.maxScroll>200,'Scroll through rendered cards');
       const round = number => Number(number.toFixed(2));
       const baseline = sorted[59];
-      console.log('MOTION', JSON.stringify({filter, samples: sorted.length, medianMs: round(baseline), p95Ms: round(sorted[113]),
-        maxMs: round(sorted.at(-1)), longFrames: sorted.filter(time => time > baseline * 1.5).length,
+      console.log('MOTION', JSON.stringify({phase, scale, baselineScroll, samples: sorted.length, medianMs: round(baseline), p95Ms: round(sorted[113]),
+        meanMs: round(sorted.reduce((a,b)=>a+b,0)/sorted.length), maxMs: round(sorted.at(-1)),
+        over6ms: sorted.filter(time=>time>6).length, over17ms: sorted.filter(time=>time>17).length,
         layouts: after.LayoutCount - before.LayoutCount, layoutMs: round((after.LayoutDuration - before.LayoutDuration) * 1000)}));
     }
+    await page.evaluate('document.querySelector(".main-scroll").scrollTop=0');
+    await page.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:790,y:510,deltaX:0,deltaY:420});
+    await until(()=>page.evaluate('document.querySelector(".main-scroll").scrollTop>100'), 'wheel scroll');
+    await page.evaluate('document.querySelector("[data-page=shelf]").click()');
+    await until(async()=>await hint()==='auto','release library scroll hint');
     assert.deepEqual(errors, []);
     return;
   }

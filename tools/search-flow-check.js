@@ -47,6 +47,7 @@ async function run({page,port,sockets,until,wait}) {
   await paint(bar);
   const coldMs = Math.round(performance.now()-start);
   const readyMs=[];
+  assert.ok(await bar.evaluate('Boolean(window.firstSpacer=document.querySelector(".bar-card-spacer"))'));
   for(let i=0;i<5;i++){
     await bar.evaluate('void window.suira.clipboardBar.hide();true');
     await wait(150);
@@ -55,6 +56,7 @@ async function run({page,port,sockets,until,wait}) {
     assert.equal(await paint(bar),'visible');
     readyMs.push(Math.round(performance.now()-start));
   }
+  assert.ok(await bar.evaluate('window.firstSpacer===document.querySelector(".bar-card-spacer")'), 'An unchanged shelf should not rebuild its virtual card window');
   await bar.evaluate('window.suira.clipboardBar.setPinned(true)');
   const searchMs=await bar.evaluate('(async()=>{const field=document.querySelector("#bar-search"),ms=[];for(const q of ["设","设计","设计迭代","交","交付",""]) {const start=performance.now();field.value=q;field.dispatchEvent(new Event("input",{bubbles:true}));ms.push(Math.round(performance.now()-start));await new Promise(requestAnimationFrame)}return ms})()');
   console.log({coldMs,readyMs,searchMs,heapMiB:Math.round((await bar.send('Runtime.getHeapUsage')).usedSize/1048576)});
@@ -128,8 +130,10 @@ async function run({page,port,sockets,until,wait}) {
   assert.equal(await page.evaluate('document.activeElement.id + document.activeElement.value'),'task-search交付');
   await page.evaluate('document.querySelector("[data-page=library]").click()');
   await until(()=>page.evaluate('!!document.querySelector(".library-card")'));
+  await page.evaluate('window.firstResult=document.querySelector(".library-card"); true');
   await input(page,'#library-search','交付');
   await until(()=>page.evaluate('document.querySelectorAll(".library-card").length===7'));
+  assert.ok(await page.evaluate('document.querySelector(".library-card")===window.firstResult'), 'Keep matching card controls on query change');
   await shot(page,'library');
   assert.ok(await page.evaluate('document.querySelector(".library-card .shelf-text mark")?.textContent==="交付"'));
   await key(page,'ArrowDown');
@@ -138,6 +142,19 @@ async function run({page,port,sockets,until,wait}) {
   await key(page,'ArrowDown');
   assert.equal(await page.evaluate('document.activeElement===document.querySelectorAll(".library-card")[5]'),true);
   await shot(page,'focus');
+  if (process.env.SUIRA_SEARCH_SHOTS) {
+    await page.evaluate('window.suira.settings.update({theme:"dark"})');
+    await page.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1.25,mobile:false});
+    await shot(page,'focus-dark');
+    await page.evaluate('window.suira.settings.update({theme:"light"})');
+    await page.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});
+  }
+  const current = await page.evaluate('document.activeElement.dataset.id');
+  await page.evaluate('window.suira.content.togglePin(document.activeElement.dataset.id)');
+  await until(()=>page.evaluate('!!document.activeElement.querySelector(".pin-mark")'),'refresh keeps focus on the result');
+  assert.equal(await page.evaluate('document.activeElement.dataset.id'),current);
+  await page.evaluate('window.suira.content.togglePin(document.activeElement.dataset.id)');
+  await until(()=>page.evaluate('document.activeElement.matches(".library-card") && !document.activeElement.querySelector(".pin-mark")'),'unpin preserves keyboard navigation');
   await key(page,'Escape');
   assert.equal(await page.evaluate('document.activeElement.id'),'library-search');
   await input(page,'#library-search','印刷色样');

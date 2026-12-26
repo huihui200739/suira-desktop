@@ -103,8 +103,9 @@
   let rows=[],busy=false,stop=false;
   function paint() {
     const enabled=!bar.hidden;
+    const updateCards = enabled || grid.classList.contains('selecting');
     grid.classList.toggle('selecting',enabled);
-    for(const card of grid.querySelectorAll('.library-card')) {
+    if (updateCards) for(const card of grid.querySelectorAll('.library-card')) {
       const checked=selected.has(card.dataset.id);
       card.classList.toggle('chosen',checked);
       let check=card.querySelector('.collection-check');

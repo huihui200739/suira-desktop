@@ -6,7 +6,7 @@ const path = require('node:path');
 const {setTimeout: wait} = require('node:timers/promises');
 const root = path.resolve(__dirname, '..');
 const rounds = Math.max(1, Math.min(15, Math.floor(Number(process.env.SUIRA_LAUNCH_ROUNDS)) || 4));
-const repeats = 4;
+const repeats = Math.max(1,Math.min(40,Math.floor(Number(process.env.SUIRA_LAUNCH_REPEATS))||4));
 const interval = Math.max(20,Math.min(1000,Number(process.env.SUIRA_REOPEN_MS)||150));
 
 async function start() {
@@ -27,7 +27,7 @@ async function start() {
     for (const restart of process.argv.includes('--restart') ? [false,true] : [false]) {
       if(restart) fs.unlinkSync(env.SUIRA_PROFILE_FILE);
       const child = spawnSync(require('./runtime-client').electronForTests(), args,
-        {env, cwd:root, encoding:'utf8', timeout:120000, windowsHide:true});
+        {env, cwd:root, encoding:'utf8', timeout:120000 + 2*rounds*(repeats+1)*interval, windowsHide:true});
       if (child.error) throw child.error;
       assert.equal(child.status, 0, (child.stdout+child.stderr).slice(-1800));
       const rows = JSON.parse(fs.readFileSync(env.SUIRA_PROFILE_FILE));
@@ -51,6 +51,7 @@ async function start() {
         }
         console.log(name, cold?'cold':'warm', group.length, 'median/p95/max (ms)', {
           reveal:stats(group.map(s=>s.reveal)), ready:stats(group.map(s=>s.ready)),
+          links:group.reduce((n,s)=>n+s.links,0), longestLink:Math.max(...group.map(s=>s.longestLink||0)),
           lists:group.map(s=>s.lists), times:group.map(s=>s.ready)
         });
       }
@@ -64,7 +65,7 @@ async function start() {
 }
 
 function observe() {
-  const {app, clipboard, globalShortcut, ipcMain} = require('electron');
+  const {app, clipboard, globalShortcut, ipcMain, shell} = require('electron');
   const profile = app.commandLine.getSwitchValue('user-data-dir');
   assert.ok(profile && path.dirname(profile)===path.dirname(process.env.SUIRA_PROFILE_FILE));
   app.setPath('userData',profile);
@@ -73,11 +74,23 @@ function observe() {
   globalShortcut.register=()=>false;
   let sample, start, target;
   const rows=[];
+  // Measure system calls without recording any personal shortcut names or paths.
+  const readShortcut=shell.readShortcutLink;
+  shell.readShortcutLink=(...args)=>{
+    const before=performance.now();
+    try { return readShortcut.apply(shell,args); }
+    finally {
+      if(sample) {
+        sample.links++;
+        sample.longestLink=Math.max(sample.longestLink||0,Math.round(performance.now()-before));
+      }
+    }
+  };
   const elapsed = () => Math.round(performance.now()-start);
   const handle = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (channel,handler) => handle(channel,(event,...args)=>{
     if(sample && channel===sample.show) start=performance.now();
-    if(sample && event.sender===target?.webContents) {
+    if(sample && target && !target.isDestroyed() && event.sender===target.webContents) {
       if(channel==='content:list') {
         sample.lists++;
         if(sample.name==='quick') sample.recentContext=args[0]?.recentContext===true;
@@ -87,7 +100,7 @@ function observe() {
     }
     const then=performance.now();
     const result=handler(event,...args);
-    if(sample && event.sender===target?.webContents) {
+    if(sample && target && !target.isDestroyed() && event.sender===target.webContents) {
       const cost=Math.round(performance.now()-then);
       if(cost>=2) (sample.slowCalls??=[]).push(channel+' '+cost);
     }
@@ -125,11 +138,11 @@ function observe() {
       for(const name of order) {
         const panel=name==='quick';
         for(let n=0;n<=repeats;n++) {
-          sample={name,interval,show:panel?'quick:show':'clipboard-bar:show',lists:0,settings:0,updates:0};
+          sample={name,interval,links:0,show:panel?'quick:show':'clipboard-bar:show',lists:0,settings:0,updates:0};
           start=performance.now();
           await main.executeJavaScript('window.suira.'+name+'.show()');
           while(!sample.reveal && elapsed()<5000) await wait(2);
-          assert.ok(sample.reveal && target?.isVisible(),name+' show');
+          assert.ok(sample.reveal && target && !target.isDestroyed() && target.isVisible(),name+' show '+JSON.stringify(sample));
           let onHide;
           const interrupted=new Promise((_,reject)=>{
             onHide=()=>reject(Error(name+' lost visibility during measurement. Run with no other interactive windows opening.'));
