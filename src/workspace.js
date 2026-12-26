@@ -1162,7 +1162,8 @@
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'md-recent-card';
-      card.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zm0 0v6h6M8 16v-4l2.5 3 2.5-3v4m3-4v4m-1-1 1 1 1-1"/></svg><span><b></b><small></small></span><i aria-hidden="true">›</i>';
+      card.innerHTML = window.SuiraToolArt.render('markdown') +
+        '<span><b></b><small></small></span><i aria-hidden="true">›</i>';
       const file = doc.meta?.externalPath;
       const folder = file?.split(/[\\/]/).slice(0, -1).join(' / ');
       const stamp = new Date(doc.meta?.openedAt || doc.updatedAt).toLocaleDateString('zh-CN');
@@ -2828,11 +2829,7 @@
     mark.className = 'tool-kind';
     mark.title = tool === 'markdown' ? 'Markdown 文档' : '日历';
     mark.setAttribute('aria-label', mark.title);
-    if (tool === 'markdown') mark.classList.add('suira-seal');
-    else {
-      mark.dataset.toolObject = tool;
-      mark.innerHTML = window.SuiraToolArt?.render(tool) || '';
-    }
+    mark.dataset.toolObject = tool;
     document.querySelector('.brand').prepend(mark);
     const top = document.createElement('div');
     top.className = 'tool-top-actions';
@@ -3012,7 +3009,7 @@
       empty.innerHTML = `
         <section class="md-landing" aria-label="Markdown 首页">
           <div class="md-start-intro">
-            <span class="suira-seal" aria-hidden="true"></span>
+            <span class="tool-emblem welcome-document" data-tool-object="markdown" aria-hidden="true"></span>
             <h1>未打开 Markdown</h1>
             <h1 id="md-folder-heading"></h1>
             <p>打开一篇文档，或从空白页开始写作</p>

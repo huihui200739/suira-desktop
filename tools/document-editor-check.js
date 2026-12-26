@@ -51,10 +51,24 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  };
  await checkHome();
  await shot(md,'home');
- for(const selector of ['.tool-kind.suira-seal','.md-start-intro .suira-seal']){
-   const mark=await md.evaluate(`(()=>{const s=getComputedStyle(document.querySelector("${selector}"),"::before");return {width:parseFloat(s.width),mask:s.maskImage}})()`);
-   assert.ok(mark.width>=20 && mark.mask.includes('suira-wings.svg'),'Suira mark must be visible in '+selector);
- }
+ const checkMarkdownArt = async (selector, minSize) => {
+   const marks = await md.evaluate(`(() => {
+     const template = document.createElement('template');
+     template.innerHTML = window.SuiraToolArt.render('markdown');
+     const signature = node => node.outerHTML.replace(/(sa-[a-z]+-)\\d+/g, '$1');
+     const reference = signature(template.content.firstElementChild);
+     return [...document.querySelectorAll('${selector}')].map(host => {
+       const art = host.querySelector('.suira-art[data-art-id="markdown"]');
+       const svg = art?.querySelector('svg.art-svg');
+       return Boolean(svg && signature(art) === reference && svg.getBoundingClientRect().width >= ${minSize} &&
+         getComputedStyle(svg.querySelector('.art-base')).fill.startsWith('url(') && !host.classList.contains('suira-seal'));
+     });
+   })()`);
+   assert.ok(marks.length && marks.every(Boolean),'Use the floating panel Markdown icon in '+selector);
+ };
+ await checkMarkdownArt('.tool-kind', 22);
+ await checkMarkdownArt('.md-start-intro', 52);
+ await checkMarkdownArt('.md-recent-card', 30);
  assert.ok(await md.evaluate('document.getElementById("welcome-open").offsetWidth && document.getElementById("welcome-new").offsetWidth'));
  await md.evaluate(`Array.from(document.querySelectorAll(".md-recent-card")).find(el=>el.querySelector('b').textContent==="山间拍摄手记").click();true`);
  await until(()=>md.evaluate('Boolean(document.querySelector("#md-preview h1"))'));
@@ -71,6 +85,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
    })()`),'A single visible textarea paints the source in the theme text colour');
  };
  await checkSource();
+ await checkMarkdownArt('.tool-kind', 22);
  assert.equal(await md.evaluate('document.getElementById("md-editor").value'),article,'Source preserves every character');
  assert.equal(await md.evaluate('document.querySelector("#md-outline [aria-current=location]").dataset.heading'),'0','Opening a document starts at the first heading');
  const checkCaption = async () => {
@@ -227,6 +242,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await md.send('Emulation.setDeviceMetricsOverride',{width:900,height:700,deviceScaleFactor:1,mobile:false});assert.equal(await md.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector(".window-actions").getBoundingClientRect().right<=innerWidth'),true,'Compact window keeps its controls reachable');
  await md.evaluate('window.suira.settings.update({theme:"dark"})');await until(()=>md.evaluate('getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(33, 34, 37)"'),'Dark Mist keeps an opaque reading plane');
  await checkCaption();
+ await checkMarkdownArt('.tool-kind', 22);
  await shot(md,'dark');
  // An isolated Documents directory exercises both the settings bridge and real filesystem writes.
  await main.evaluate('window.suira.settings.update({theme:"light",accentSource:"preset"})');

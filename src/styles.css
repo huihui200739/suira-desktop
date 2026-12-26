@@ -1683,7 +1683,7 @@ body { background:transparent; }
 }
 
 /* 随序双翼印记。系统任务栏和文件关联仍使用原生应用图标。 */
-.suira-seal, .tool-window[data-tool="markdown"] .titlebar .brand .tool-kind.suira-seal {
+.suira-seal {
   display:grid; grid-template:100% / 100%; place-items:center; flex:none; width:22px; height:22px;
   background:var(--seal); border-radius:24%; box-shadow:var(--seal-shadow);
 }
