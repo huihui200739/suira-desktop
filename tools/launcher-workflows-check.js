@@ -10,6 +10,11 @@ const nativeBackdropExpected=supportsSystemGlass();
 async function until(fn){let last;for(let n=0;n<200;n++){try{const result=await fn();if(result)return result;}catch(e){last=e;}await wait(80);}throw last||Error('Launcher did not reach expected state');}
 (async()=>{
   assert.ok(electron,'Install Electron dependencies or set SUIRA_ELECTRON');
+  // An existing library bypasses standalone onboarding but still gets the in-panel guide.
+  const {SuiraStore}=require('../lib/store');
+  const store=new SuiraStore(path.join(tmp,'profile','suira-data.json'));
+  await store.updateSettings({panelGuideSeen:false,recordClipboard:false});
+  await store.save();
   const menu=path.join(tmp,'menu');fs.mkdirSync(menu);
   const names=['微信','微信开发者工具','记事本','终端'];
   const links=names.map(name=>path.join(menu,name+'.lnk'));

@@ -27,7 +27,7 @@ Windows 识字与语音使用 CPU。仅排除 ONNX Runtime 私有目录内的 Di
 产品介绍与展示图同步：`docs/product/INTRO.md` 是两仓库共享的介绍来源，版本从 package.json 生成。运行 `npm run screenshots` 后，使用 `node tools/sync-showcase.js <已检出的公开仓库目录>` 更新两份 README，并只复制允许的展示文件；`--verify` 核对一致性。公开 checkout 的变更须正常提交、推送并核对远端，源码仓库的介绍和截图也须一起提交。公开仓库保存自己的图片，不依赖私有仓库资源。
 
 1. 更新 `package.json` / `package-lock.json` 的版本及 `CHANGELOG.md`，完成对应验证。
-2. 运行 `npm run dist` 构建。该命令只生成产物，不发布。
+2. 运行 `npm run dist` 构建。该命令只生成产物，不发布。若工作区带有 Windows 低完整性标记，生成卸载程序时返回退出码 2，可在单独的构建进程中将 `TEMP` 和 `TMP` 指向工作区内的空目录 `.workbuddy/nsis<补丁版本号>temp`。安装验证应使用系统默认临时目录，避免触发安装器的低完整性保护。
 3. 运行 `node tools/release-package-check.js`，生成已核对的构建清单，再运行 `npm run release:updates -- --draft`。工具仅上传安装包、`.blockmap`、`latest.yml` 和生成的 `SHA256SUMS.txt`，并核对远端每个文件的大小和 SHA256。说明来自 `docs/distribution/版本.md`。
 4. 完成检查后运行 `npm run release:updates -- --publish`，将一致的草稿公开为正式 Release。安装版不读取草稿和预发布版本，也不降级安装。已上传的不同内容不会自动覆盖。
 
@@ -38,6 +38,7 @@ Windows 识字与语音使用 CPU。仅排除 ONNX Runtime 私有目录内的 Di
 ## 验证
 
 - `npm test`：包括更新状态流、显式下载、草稿保存失败时取消安装、未发布与不支持模式。
+- `node tests/test-phase2-workbench-tactile.js` 检查主工作台、独立设置窗和工具窗，覆盖七套预设的明暗模式、控件对比度与键盘焦点。
 - `node tools/updater-network-check.js`：使用真实 Electron 与 electron-updater，从本机隔离 HTTP 服务下载无执行能力的测试文件，验证正确校验值通过、错误校验值被拒绝。不会执行安装器。
 - `node tools/updater-public-check.js`：匿名检查公开更新源，模拟旧版下载完整安装包并验证 SHA512，随后确认当前版本返回已是最新版；使用隔离数据，不执行安装器。
 - `npm run verify:launcher`：真实 Electron 验证 38 键全屏比例、更新菜单与开发模式提示。

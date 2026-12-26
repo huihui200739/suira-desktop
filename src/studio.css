@@ -79,6 +79,19 @@ html.workbench #page-library .library-card:not([data-kind="image"]) .derived-not
   html.workbench #page-library .toolbar .filter-chips {margin-left:0;margin-right:auto}
 }
 
+/* Keep selected segments legible against both the track and its raised surface. */
+html.workbench #library-filters > .shared-selection {
+  border-color:var(--wb-capsule-active-edge);
+}
+@media (prefers-color-scheme: dark) {
+  html.workbench :is(.win-tabs, #library-filters) {
+    --wb-capsule-active-edge:color-mix(in srgb, var(--ink) 48%, var(--tier-paper-elevated));
+  }
+  html.settings-window #page-settings .glass-select-trigger {
+    border-color:color-mix(in srgb, var(--ink) 48%, var(--tier-paper-elevated));
+  }
+}
+
 html.settings-window #page-settings {
   --wb-action-bg: var(--seal);
   --wb-action-hover: var(--seal-hover);
@@ -86,7 +99,10 @@ html.settings-window #page-settings {
   --wb-action-glow: var(--t3-action-glow);
   --primitive-switch-track-on: var(--seal);
   --primitive-switch-thumb-on: var(--primitive-switch-thumb);
-  --primitive-range-fill: var(--seal);
+  --focus-ring-color: var(--seal-ink);
+  --focus-ring: var(--focus-ring-color);
+  --studio-indicator: color-mix(in srgb, var(--seal) 90%, var(--ink));
+  --primitive-range-fill: var(--studio-indicator);
   --studio-wash: color-mix(in srgb, var(--ink) 5%, transparent);
   --studio-ring: color-mix(in srgb, var(--seal) 42%, transparent);
 }
@@ -206,7 +222,7 @@ html.settings-window #page-settings .suira-switch-thumb {transition:transform va
     background:transparent;border-color:transparent;box-shadow:none;
   }
   html.settings-window #page-settings .sw-tabs button.is-active::before {
-    content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--seal);
+    content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--studio-indicator);
   }
   html.settings-window #page-settings .sw-tabs button.is-active svg {opacity:1;color:var(--seal-ink);transform:scale(1.04)}
   html.settings-window #page-settings .sw-heading {

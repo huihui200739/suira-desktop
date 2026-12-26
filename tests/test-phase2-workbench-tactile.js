@@ -252,375 +252,204 @@ function startServer() {
       await wait(240);
     };
 
-    await test('主工作台与设置页：温润卡片、瓷白浮起胶囊（告别纯黑块）、矿晶小标、奶油提示胶囊、开关/滑杆交互', async () => {
-      await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-      await load('index.html', 1200, 820);
-      await client.evaluate('document.querySelector(".nav-item[data-page=\\"settings\\"]").click(); true');
-      await wait(160);
-
-      const mistLight = await client.evaluate(`(() => {
-        const titlebar = document.querySelector('.titlebar');
-        const scene = document.querySelector('.glass-scene');
-        const sidebar = document.querySelector('.sidebar');
-        const activeNav = document.querySelector('.nav-item.is-active');
-        const sharedSel = document.querySelector('.nav > .shared-selection');
-        const navBadge = document.querySelector('.nav-item[data-page="shelf"] > [data-icon]');
-        const setTab = document.querySelector('.settings-nav button.is-active');
-        const card = document.querySelector('#page-settings .setting-card:not([hidden])');
-        const settingBadge = card.querySelector('.setting-badge');
-        const sw = document.querySelector('#setting-panel-recent').closest('.suira-switch');
-        const swTrack = sw.querySelector('.suira-switch-track');
-        const range = document.getElementById('setting-panel-material');
-        const themeBtns = Array.from(document.querySelectorAll('#theme-presets button')).map(b => ({
-          h: Math.round(b.getBoundingClientRect().height),
-          overflow: b.scrollWidth > b.clientWidth + 1
-        }));
-        // Switch to shortcuts tab to inspect warm cream notice pill
-        document.querySelector('[data-setting-tab="shortcuts"]').click();
-        const notice = document.getElementById('shortcut-policy-status');
-        const noticeCs = getComputedStyle(notice);
-        // Switch to library to inspect primary-btn and segmented filters
-        document.querySelector('.nav-item[data-page="library"]').click();
-        const primaryBtn = document.getElementById('library-capture');
-        const primaryCs = getComputedStyle(primaryBtn);
-        const activeChip = document.querySelector('#library-filters .chip.is-active');
-        const chipSel = document.querySelector('#library-filters > .shared-selection');
-        const chipCs = getComputedStyle(chipSel || activeChip);
-        // Back to settings general
-        document.querySelector('.nav-item[data-page="settings"]').click();
-        document.querySelector('[data-setting-tab="general"]').click();
-        const mutedEl = document.querySelector('#page-settings .setting-row small');
-        return {
-          titlebarH: Math.round(titlebar.getBoundingClientRect().height),
-          sceneBg: getComputedStyle(scene).backgroundColor,
-          sidebarBackdrop: getComputedStyle(sidebar).backdropFilter,
-          sidebarW: Math.round(sidebar.getBoundingClientRect().width),
-          navActiveBg: getComputedStyle(sharedSel || activeNav).backgroundColor,
-          navBadgeW: Math.round(navBadge.getBoundingClientRect().width),
-          navBadgeH: Math.round(navBadge.getBoundingClientRect().height),
-          setTabBg: getComputedStyle(setTab).backgroundColor,
-          cardRadius: getComputedStyle(card).borderRadius,
-          cardShadow: getComputedStyle(card).boxShadow,
-          settingBadgeW: Math.round(settingBadge.getBoundingClientRect().width),
-          swChecked: document.getElementById('setting-panel-recent').checked,
-          swTrackBg: getComputedStyle(swTrack).backgroundColor,
-          rangePct: range.style.getPropertyValue('--range-pct'),
-          themeBtns,
-          noticeBg: noticeCs.backgroundColor,
-          noticeInk: noticeCs.color,
-          noticeRadius: parseFloat(noticeCs.borderRadius),
-          primaryBg: primaryCs.backgroundColor,
-          primaryInk: primaryCs.color,
-          chipActiveBg: chipCs.backgroundColor,
-          inkColor: getComputedStyle(document.body).color,
-          mutedColor: getComputedStyle(mutedEl).color,
-          cardBg: getComputedStyle(card).backgroundColor,
-          numVariant: getComputedStyle(document.getElementById('setting-days')).fontVariantNumeric
-        };
-      })()`);
-
-      assert.equal(mistLight.titlebarH, 40, `main titlebar height should be 40px, got ${mistLight.titlebarH}`);
-      assert.equal(mistLight.sceneBg, 'rgb(252, 252, 252)', 'Mist reading canvas must remain rgb(252, 252, 252)');
-      assert.equal(mistLight.sidebarBackdrop, 'none', 'Sidebar must remain matte');
-      assert.equal(mistLight.cardRadius, '14px', `Card radius should be 14px, got ${mistLight.cardRadius}`);
-      assert.notEqual(mistLight.cardShadow, 'none', 'Card must have subtle porcelain shadow');
-      assert.notEqual(mistLight.navActiveBg, 'rgb(24, 24, 27)', 'Active nav capsule must not be harsh pure black');
-      assert.notEqual(mistLight.setTabBg, 'rgb(24, 24, 27)', 'Active settings tab must not be harsh pure black');
-      assert.notEqual(mistLight.chipActiveBg, 'rgb(24, 24, 27)', 'Active library chip must not be harsh pure black');
-      assert.notEqual(mistLight.primaryBg, 'rgb(24, 24, 27)', 'Mist uses blue primary actions');
-      assert.equal(mistLight.swChecked, true);
-      assert.notEqual(mistLight.swTrackBg, 'rgb(24, 24, 27)', 'Checked switch track in Mist must not be harsh pure black');
-      assert.equal(mistLight.navBadgeW, 26);
-      assert.equal(mistLight.navBadgeH, 26);
-      assert.equal(mistLight.settingBadgeW, 24);
-      assert.ok(mistLight.rangePct.endsWith('%'), `range --range-pct should be synced, got "${mistLight.rangePct}"`);
-      assert.ok(mistLight.noticeRadius >= 20, `notice pill must be rounded, got ${mistLight.noticeRadius}`);
-      assert.ok(mistLight.themeBtns.every((b) => b.h <= 46 && !b.overflow), `theme preset buttons overflowed: ${JSON.stringify(mistLight.themeBtns)}`);
-      assert.match(mistLight.numVariant, /tabular-nums/);
-
-      // WCAG contrast checks in Mist Light
-      assert.ok(contrast(mistLight.inkColor, mistLight.cardBg) >= 4.5, 'Body ink contrast >= 4.5:1');
-      assert.ok(contrast(mistLight.mutedColor, mistLight.cardBg) >= 4.5, `Muted text contrast < 4.5:1 (${mistLight.mutedColor} on ${mistLight.cardBg})`);
-      assert.ok(contrast(mistLight.primaryInk, mistLight.primaryBg) >= 4.5, 'Primary button contrast >= 4.5:1');
-      assert.ok(contrast(mistLight.noticeInk, mistLight.noticeBg) >= 4.5, 'Warm cream notice pill contrast >= 4.5:1');
-
-      // Real switch & range interaction
-      const interacted = await client.evaluate(`(() => {
-        const cb = document.getElementById('setting-panel-recent');
-        const before = cb.checked;
-        cb.closest('label').click();
-        const after = cb.checked;
-        const rng = document.getElementById('setting-panel-material');
-        rng.value = '3';
-        rng.dispatchEvent(new Event('input', { bubbles: true }));
-        return { before, after, pct: rng.style.getPropertyValue('--range-pct') };
-      })()`);
-      assert.equal(interacted.before, true);
-      assert.equal(interacted.after, false);
-      assert.equal(interacted.pct, '100%');
-    });
-
-    await test('WCAG AA 非文字控件与激活胶囊对比度 >= 3.0:1、正文对比度 >= 4.5:1（浅色/深色 Mist 与全预设）', async () => {
-      const checkScheme = async (scheme, preset) => {
-        await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
-        await client.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(preset)}; document.documentElement.dataset.accentSource = 'preset'; true`);
-        await wait(80);
-        const probe = await client.evaluate(`(() => {
-          document.querySelector('.nav-item[data-page="settings"]').click();
-          document.querySelector('[data-setting-tab="general"]').click();
-          // Ensure #setting-panel-compact is unchecked to test OFF-state switch contrast
-          const offCb = document.getElementById('setting-panel-compact');
-          if (offCb.checked) offCb.click();
-          const card = document.querySelector('#page-settings .setting-card:not([hidden])');
-          const offTrack = offCb.closest('.suira-switch').querySelector('.suira-switch-track');
-          const offThumb = offCb.closest('.suira-switch').querySelector('.suira-switch-thumb');
-          const sidebar = document.querySelector('.sidebar');
-          const activeNav = document.querySelector('.nav > .shared-selection') || document.querySelector('.nav-item.is-active');
-          const setNav = document.querySelector('.settings-nav');
-          const activeSetTab = document.querySelector('.settings-nav button.is-active');
-          const selectTrigger = card.querySelector('.glass-select-trigger') || document.getElementById('setting-theme');
-          const muted = card.querySelector('.setting-row small');
-          // Resolve range unfilled track & primary action color via temporary probe nodes
-          const resolveToken = (prop) => {
-            const el = document.createElement('span');
-            el.style.cssText = 'position:fixed;left:-9999px;color:var(' + prop + ')';
-            card.appendChild(el);
-            const c = getComputedStyle(el).color;
-            el.remove();
-            return c;
-          };
-          const rangeTrackColor = resolveToken('--primitive-range-track');
-          const rangeFillColor = resolveToken('--primitive-range-fill');
-          const actionBgColor = resolveToken('--wb-action-bg');
-          const actionInkColor = resolveToken('--wb-action-ink');
-          const cardCs = getComputedStyle(card);
-          const offTrackCs = getComputedStyle(offTrack);
-          const offThumbCs = getComputedStyle(offThumb);
-          const sidebarCs = getComputedStyle(sidebar);
-          const activeNavCs = getComputedStyle(activeNav);
-          const setNavCs = getComputedStyle(setNav);
-          const activeSetTabCs = getComputedStyle(activeSetTab);
-          const selectCs = getComputedStyle(selectTrigger);
-          // Switch to library to inspect segmented filter capsule
-          document.querySelector('.nav-item[data-page="library"]').click();
-          const filterTrack = document.getElementById('library-filters');
-          const activeChip = filterTrack.querySelector(':scope > .shared-selection') || filterTrack.querySelector('.chip.is-active');
-          const filterTrackCs = getComputedStyle(filterTrack);
-          const activeChipCs = getComputedStyle(activeChip);
-          // Switch back to settings
-          document.querySelector('.nav-item[data-page="settings"]').click();
-          return {
-            cardBg: cardCs.backgroundColor,
-            ink: getComputedStyle(document.body).color,
-            muted: getComputedStyle(muted).color,
-            offTrackBg: offTrackCs.backgroundColor,
-            offThumbBg: offThumbCs.backgroundColor,
-            rangeTrackColor,
-            rangeFillColor,
-            actionBgColor,
-            actionInkColor,
-            selectBorder: selectCs.borderTopColor,
-            sidebarBg: sidebarCs.backgroundColor,
-            activeNavBg: activeNavCs.backgroundColor,
-            activeNavBorder: activeNavCs.borderTopColor,
-            setNavBg: setNavCs.backgroundColor,
-            activeSetTabBg: activeSetTabCs.backgroundColor,
-            activeSetTabBorder: activeSetTabCs.borderTopColor,
-            filterTrackBg: filterTrackCs.backgroundColor,
-            activeChipBg: activeChipCs.backgroundColor,
-            activeChipBorder: activeChipCs.borderTopColor
-          };
-        })()`);
-
-        const fallback = scheme === 'dark' ? { r: 19, g: 19, b: 21, a: 1 } : { r: 252, g: 252, b: 252, a: 1 };
-        const ratios = {
-          inkText: contrast(probe.ink, probe.cardBg, fallback),
-          mutedText: contrast(probe.muted, probe.cardBg, fallback),
-          primaryBtnText: contrast(probe.actionInkColor, probe.actionBgColor, fallback),
-          switchOffTrack: contrast(probe.offTrackBg, probe.cardBg, fallback),
-          switchOffThumb: contrast(probe.offThumbBg, probe.offTrackBg, fallback),
-          rangeTrack: contrast(probe.rangeTrackColor, probe.cardBg, fallback),
-          rangeAccent: contrast(probe.rangeFillColor, probe.cardBg, fallback),
-          selectBorder: contrast(probe.selectBorder, probe.cardBg, fallback),
-          navCapsuleVsRail: contrast(probe.activeNavBorder, probe.sidebarBg, fallback),
-          navCapsuleVsFill: contrast(probe.activeNavBorder, probe.activeNavBg, fallback),
-          setTabCapsuleVsTrack: contrast(probe.activeSetTabBorder, probe.setNavBg, fallback),
-          filterCapsuleVsTrack: contrast(probe.activeChipBorder, probe.filterTrackBg, fallback)
-        };
-        assert.ok(ratios.inkText >= 4.5, `${preset}/${scheme} inkText ${ratios.inkText.toFixed(2)}:1 < 4.5`);
-        assert.ok(ratios.mutedText >= 4.5, `${preset}/${scheme} mutedText ${ratios.mutedText.toFixed(2)}:1 < 4.5`);
-        assert.ok(ratios.primaryBtnText >= 4.5, `${preset}/${scheme} primaryBtnText ${ratios.primaryBtnText.toFixed(2)}:1 < 4.5`);
-        for (const key of ['switchOffTrack', 'switchOffThumb', 'rangeTrack', 'rangeAccent', 'selectBorder', 'navCapsuleVsRail', 'navCapsuleVsFill', 'setTabCapsuleVsTrack', 'filterCapsuleVsTrack']) {
-          assert.ok(ratios[key] >= 3.0, `${preset}/${scheme} ${key} ${ratios[key].toFixed(2)}:1 < 3.0 (${JSON.stringify(probe)})`);
-        }
-        return ratios;
-      };
-
-      const report = {};
-      for (const scheme of ['light', 'dark']) {
-        for (const preset of ['mist', 'xuan', 'ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
-          report[`${preset}-${scheme}`] = await checkScheme(scheme, preset);
-        }
-      }
-      await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-      await client.evaluate('document.documentElement.dataset.theme = "mist"; true');
-      const fmt = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v.toFixed(2))]));
-      console.log('    [Contrast Mist Light]', JSON.stringify(fmt(report['mist-light'])));
-      console.log('    [Contrast Mist Dark ]', JSON.stringify(fmt(report['mist-dark'])));
-    });
-
-    await test('键盘 Tab :focus-visible 焦点环对比度 >= 3.0:1（7 套主题预设 × 明暗 14 种组合，真实 Chromium 键盘聚焦）', async () => {
-      const dispatchTab = async () => {
-        await client.send('Input.dispatchKeyEvent', {
-          type: 'keyDown',
-          key: 'Tab',
-          code: 'Tab',
-          windowsVirtualKeyCode: 9,
-          nativeVirtualKeyCode: 9
-        });
-        await client.send('Input.dispatchKeyEvent', {
-          type: 'keyUp',
-          key: 'Tab',
-          code: 'Tab',
-          windowsVirtualKeyCode: 9,
-          nativeVirtualKeyCode: 9
-        });
-        await wait(30);
-      };
-
-      const focusReport = {};
-      for (const scheme of ['light', 'dark']) {
-        await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
-        const fallback = scheme === 'dark' ? { r: 19, g: 19, b: 21, a: 1 } : { r: 252, g: 252, b: 252, a: 1 };
-        for (const preset of ['mist', 'xuan', 'ink', 'paper', 'pine', 'midnight', 'wallpaper']) {
-          await client.evaluate(`(() => {
-            document.documentElement.dataset.theme = ${JSON.stringify(preset)};
-            document.documentElement.dataset.accentSource = 'preset';
-            document.querySelector('.nav-item[data-page="settings"]').click();
-            document.querySelector('[data-setting-tab="general"]').click();
-            document.querySelector('.nav-item[data-page="settings"]').focus();
-            return true;
-          })()`);
-          await wait(50);
-
-          // Real keyboard Tab from sidebar Settings item to active settings tab (通用与外观)
-          await dispatchTab();
-          const tabProbe = await client.evaluate(`(() => {
-            const activeTab = document.querySelector('.settings-nav button.is-active');
-            const setNav = document.querySelector('.settings-nav');
-            const cs = getComputedStyle(activeTab);
-            return {
-              isFocused: document.activeElement === activeTab,
-              focusVisible: activeTab.matches(':focus-visible'),
-              outlineStyle: cs.outlineStyle,
-              outlineWidth: parseFloat(cs.outlineWidth),
-              outlineOffset: parseFloat(cs.outlineOffset),
-              outlineColor: cs.outlineColor,
-              activeBorderColor: cs.borderTopColor,
-              trackBg: getComputedStyle(setNav).backgroundColor
-            };
-          })()`);
-
-          assert.equal(tabProbe.isFocused, true, `${preset}/${scheme} Tab did not focus .settings-nav button.is-active`);
-          assert.equal(tabProbe.focusVisible, true, `${preset}/${scheme} .settings-nav button.is-active did not match :focus-visible`);
-          assert.equal(tabProbe.outlineStyle, 'solid', `${preset}/${scheme} tab outlineStyle expected solid`);
-          assert.ok(tabProbe.outlineWidth >= 2, `${preset}/${scheme} tab outlineWidth ${tabProbe.outlineWidth} < 2`);
-          assert.ok(tabProbe.outlineOffset >= 2, `${preset}/${scheme} tab outlineOffset ${tabProbe.outlineOffset} < 2`);
-          assert.notEqual(tabProbe.outlineColor, tabProbe.activeBorderColor, `${preset}/${scheme} focus ring should remain visually distinct from active capsule border`);
-
-          // Real keyboard Tab from #setting-panel-compact to #setting-panel-recent (面板最近内容)
-          await client.evaluate(`(() => {
-            const prev = document.getElementById('setting-panel-compact');
-            prev.scrollIntoView({ block: 'center' });
-            prev.focus();
-            return true;
-          })()`);
-          await wait(30);
-          await dispatchTab();
-          const switchProbe = await client.evaluate(`(() => {
-            const cb = document.getElementById('setting-panel-recent');
-            const track = cb.closest('.suira-switch').querySelector('.suira-switch-track');
-            const card = cb.closest('.setting-card');
-            const cs = getComputedStyle(track);
-            return {
-              isFocused: document.activeElement === cb,
-              focusVisible: cb.matches(':focus-visible'),
-              outlineStyle: cs.outlineStyle,
-              outlineWidth: parseFloat(cs.outlineWidth),
-              outlineOffset: parseFloat(cs.outlineOffset),
-              outlineColor: cs.outlineColor,
-              cardBg: getComputedStyle(card).backgroundColor
-            };
-          })()`);
-
-          assert.equal(switchProbe.isFocused, true, `${preset}/${scheme} Tab did not focus #setting-panel-recent`);
-          assert.equal(switchProbe.focusVisible, true, `${preset}/${scheme} #setting-panel-recent did not match :focus-visible`);
-          assert.equal(switchProbe.outlineStyle, 'solid', `${preset}/${scheme} switch outlineStyle expected solid`);
-          assert.ok(switchProbe.outlineWidth >= 2, `${preset}/${scheme} switch outlineWidth ${switchProbe.outlineWidth} < 2`);
-          assert.ok(switchProbe.outlineOffset >= 2, `${preset}/${scheme} switch outlineOffset ${switchProbe.outlineOffset} < 2`);
-
-          const tabVsTrack = contrast(tabProbe.outlineColor, tabProbe.trackBg, fallback);
-          const switchVsCard = contrast(switchProbe.outlineColor, switchProbe.cardBg, fallback);
-          assert.ok(tabVsTrack >= 3.0, `${preset}/${scheme} tab :focus-visible outline ${tabProbe.outlineColor} vs track ${tabProbe.trackBg} = ${tabVsTrack.toFixed(2)}:1 < 3.0`);
-          assert.ok(switchVsCard >= 3.0, `${preset}/${scheme} switch :focus-visible outline ${switchProbe.outlineColor} vs card ${switchProbe.cardBg} = ${switchVsCard.toFixed(2)}:1 < 3.0`);
-
-          focusReport[`${preset}/${scheme}`] = {
-            outline: switchProbe.outlineColor,
-            switchVsCard: Number(switchVsCard.toFixed(2)),
-            tabVsTrack: Number(tabVsTrack.toFixed(2))
-          };
-        }
-      }
-      await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-      await client.evaluate('document.documentElement.dataset.theme = "mist"; true');
-      for (const [k, v] of Object.entries(focusReport)) {
-        console.log(`    [Focus-Visible ${k.padEnd(15)}] switch/card=${v.switchVsCard}:1  tab/track=${v.tabVsTrack}:1  outline=${v.outline}`);
-      }
-    });
-
-    await test('多预设结构统一：7 套主题预设与明暗模式共享统一圆角、侧栏宽、顶栏高与胶囊结构', async () => {
-      const presets = ['mist', 'xuan', 'ink', 'paper', 'pine', 'midnight', 'wallpaper'];
-      const snapshots = [];
-      for (const scheme of ['light', 'dark']) {
-        await client.send('Emulation.setEmulatedMedia', {
-          features: [{ name: 'prefers-color-scheme', value: scheme }]
-        });
+    const probe = (fn, ...args) => client.evaluate('(' + fn.toString() + ')(...' + JSON.stringify(args) + ')');
+    const scheme = value => client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+    const presets = ['mist', 'xuan', 'ink', 'paper', 'pine', 'midnight', 'wallpaper'];
+    const settings = () => load('index.html?tool=settings', 890, 728);
+    const library = async () => {
+      await load('index.html');
+      await probe(() => document.querySelector('.win-tabs [data-page="library"]').click());
+      await wait(300);
+    };
+    const themes = async fn => {
+      for (const mode of ['light', 'dark']) {
+        await scheme(mode);
         for (const preset of presets) {
-          await client.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(preset)}; document.documentElement.dataset.accentSource = 'preset'; true`);
-          await wait(50);
-          const snap = await client.evaluate(`(() => {
-            const card = document.querySelector('#page-settings .setting-card');
-            const titlebar = document.querySelector('.titlebar');
-            const sidebar = document.querySelector('.sidebar');
-            const setTab = document.querySelector('.settings-nav button.is-active');
-            const notice = document.getElementById('shortcut-policy-status');
-            return {
-              preset: document.documentElement.dataset.theme,
-              titlebarH: Math.round(titlebar.getBoundingClientRect().height),
-              sidebarW: Math.round(sidebar.getBoundingClientRect().width),
-              cardRadius: getComputedStyle(card).borderRadius,
-              tabRadius: getComputedStyle(setTab).borderRadius,
-              cardBg: getComputedStyle(card).backgroundColor,
-              ink: getComputedStyle(document.body).color,
-              noticeBg: getComputedStyle(notice).backgroundColor,
-              noticeInk: getComputedStyle(notice).color
-            };
-          })()`);
-          snapshots.push({ scheme, ...snap });
-          assert.equal(snap.titlebarH, 40, `${preset}/${scheme} titlebar height mismatch`);
-          assert.equal(snap.sidebarW, 184, `${preset}/${scheme} sidebar width mismatch`);
-          assert.equal(snap.cardRadius, '14px', `${preset}/${scheme} card radius mismatch`);
-          assert.equal(snap.tabRadius, '9px', `${preset}/${scheme} settings tab radius mismatch`);
-          const canvasFallback = scheme === 'dark' ? { r: 19, g: 19, b: 21, a: 1 } : { r: 252, g: 252, b: 252, a: 1 };
-          const noticeCr = contrast(snap.noticeInk, snap.noticeBg, canvasFallback);
-          assert.ok(noticeCr >= 4.5, `${preset}/${scheme} notice contrast ${noticeCr.toFixed(2)}:1 < 4.5:1`);
+          await probe(name => {
+            document.documentElement.dataset.theme = name;
+            document.body.offsetWidth;
+            for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
+          }, preset);
+          await fn(preset + '/' + mode);
         }
       }
-      await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-      assert.equal(snapshots.length, presets.length * 2);
+      await scheme('light');
+    };
+
+    await test('主工作台、素材库和独立设置窗的选中态、卡片、开关与滑杆交互', async () => {
+      await scheme('light');
+      await library();
+      const main = await probe(() => {
+        const css = s => getComputedStyle(document.querySelector(s));
+        const badge = document.querySelector('.win-tabs .nav-item.is-active .cnt');
+        return {
+          canvas: css('.glass-scene').backgroundColor, filter: css('.win-tabs').backdropFilter,
+          badge: [badge.offsetWidth, badge.offsetHeight], primary: css('#library-capture').backgroundColor,
+          active: ['.win-tabs', '#library-filters'].map(s => css(s + ' > .shared-selection').backgroundColor)
+        };
+      });
+      assert.equal(main.canvas, 'rgb(252, 252, 252)');
+      assert.equal(main.filter, 'none');
+      assert.equal(main.badge[1], 16);
+      assert.ok(main.badge[0] >= main.badge[1]);
+      assert.equal(main.primary, 'rgb(37, 99, 235)');
+      assert.deepEqual(main.active, ['rgb(255, 255, 255)', 'rgb(255, 255, 255)']);
+
+      await settings();
+      const info = await probe(() => {
+        const cb = document.querySelector('#setting-panel-recent');
+        const card = cb.closest('.setting-card');
+        const rng = document.querySelector('#setting-panel-material');
+        const before = cb.checked;
+        const track = getComputedStyle(cb.nextElementSibling).backgroundColor;
+        const initial = rng.style.getPropertyValue('--range-pct');
+        cb.closest('label').click();
+        rng.value = rng.max;
+        rng.dispatchEvent(new Event('input', { bubbles: true }));
+        return {
+          before, after: cb.checked, track, initial, pct: rng.style.getPropertyValue('--range-pct'),
+          radius: getComputedStyle(card).borderRadius, shadow: getComputedStyle(card).boxShadow,
+          badge: card.querySelector('.setting-badge').offsetWidth,
+          active: getComputedStyle(document.querySelector('.settings-nav > .shared-selection')).backgroundColor,
+          nums: getComputedStyle(document.querySelector('#setting-days')).fontVariantNumeric
+        };
+      });
+      assert.equal(info.radius, '16px');
+      assert.notEqual(info.shadow, 'none');
+      assert.equal(info.badge, 26);
+      assert.equal(info.active, 'rgb(255, 255, 255)');
+      assert.equal(info.track, main.primary);
+      assert.deepEqual([info.before, info.after, info.initial, info.pct], [true, false, '33%', '100%']);
+      assert.match(info.nums, /tabular-nums/);
+      for (const width of [890, 680]) {
+        await client.send('Emulation.setDeviceMetricsOverride', { width, height: 728, deviceScaleFactor: 1, mobile: false });
+        await wait(150);
+        const buttons = await probe(() => Array.from(document.querySelectorAll('#theme-presets button'), el =>
+          [el.offsetHeight, el.scrollWidth - el.clientWidth, el.getBoundingClientRect().right]));
+        assert.equal(buttons.length, presets.length);
+        assert.ok(buttons.every(([h, overflow, right]) => h > 0 && h <= 46 && overflow <= 1 && right <= width), JSON.stringify(buttons));
+      }
+      await probe(() => document.querySelector('[data-setting-tab=shortcuts]').click());
+      await wait(240);
+      const notice = await probe(() => {
+        const c = getComputedStyle(document.querySelector('#shortcut-policy-status'));
+        return [parseFloat(c.borderRadius), c.color, c.backgroundColor];
+      });
+      assert.ok(notice[0] >= 20 && contrast(notice[1], notice[2]) >= 4.5);
     });
 
-    await test('全站顶栏 40px 统一：主工作台、日历、Markdown、OCR 窗、文字工具、录屏、步骤捕手、速记全部对齐 40px', async () => {
+    await test('七套预设明暗两色下正文对比度 ≥ 4.5，控件和选中标记 ≥ 3', async () => {
+      const failures = [];
+      const check = (name, { canvas, ...pairs }) => {
+        for (const [label, [fg, bg, min = 3]] of Object.entries(pairs)) {
+          const ratio = contrast(fg, bg, parseColor(canvas));
+          if (ratio < min) failures.push([name, label, ratio.toFixed(2), fg, bg].join(' '));
+        }
+      };
+      await library();
+      await themes(async name => check(name, await probe(() => {
+        const css = s => getComputedStyle(document.querySelector(s));
+        const primary = css('#library-capture');
+        const pairs = { canvas: css('.glass-scene').backgroundColor, primary: [primary.color, primary.backgroundColor, 4.5] };
+        for (const group of ['.win-tabs', '#library-filters']) {
+          const selected = css(group + ' > .shared-selection');
+          const active = css(group + ' .is-active');
+          pairs[group + ' rail'] = [selected.borderTopColor, css(group).backgroundColor];
+          pairs[group + ' fill'] = [selected.borderTopColor, selected.backgroundColor];
+          pairs[group + ' label'] = [active.color, selected.backgroundColor, 4.5];
+        }
+        return pairs;
+      })));
+      await settings();
+      await themes(async name => check(name, await probe(() => {
+        const css = (el, pseudo) => getComputedStyle(el, pseudo);
+        const off = document.querySelector('#setting-panel-compact');
+        const card = off.closest('.setting-card');
+        const bg = css(card).backgroundColor;
+        const track = css(off.nextElementSibling).backgroundColor;
+        const tab = document.querySelector('.settings-nav button.is-active');
+        const marker = css(tab, '::before');
+        if (marker.content === 'none' || !parseFloat(marker.width)) throw new Error('Missing settings selection marker');
+        const token = key => {
+          const el = document.createElement('span');
+          el.style.color = 'var(' + key + ')';
+          card.append(el);
+          const value = css(el).color;
+          el.remove();
+          return value;
+        };
+        return {
+          canvas: css(document.querySelector('.glass-scene')).backgroundColor,
+          body: [css(card).color, bg, 4.5], muted: [css(card.querySelector('.setting-row small')).color, bg, 4.5],
+          switchOffTrack: [track, bg], switchOffThumb: [css(off.nextElementSibling.firstElementChild).backgroundColor, track],
+          selectBorder: [css(card.querySelector('.glass-select-trigger')).borderTopColor, bg],
+          rangeTrack: [token('--primitive-range-track'), bg], rangeAccent: [token('--primitive-range-fill'), bg],
+          tabMarker: [marker.backgroundColor, css(document.querySelector('.settings-nav > .shared-selection')).backgroundColor]
+        };
+      })));
+      assert.equal(failures.length, 0, failures.join('\n'));
+    });
+
+    await test('真实 Tab 聚焦设置导航和开关，14 种配色均显示清晰焦点环', async () => {
+      await settings();
+      const tabTo = async selector => {
+        await probe(s => {
+          const nodes = Array.from(document.querySelectorAll('button, input, select, a[href], [tabindex]'))
+            .filter(el => !el.disabled && el.tabIndex >= 0 && el.checkVisibility() && !el.closest('[inert]'));
+          nodes[nodes.indexOf(document.querySelector(s)) - 1].focus();
+        }, selector);
+        for (const type of ['keyDown', 'keyUp']) {
+          await client.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+        }
+        return probe(s => {
+          const el = document.querySelector(s);
+          const ring = getComputedStyle(el.matches('input') ? el.nextElementSibling : el);
+          const bg = el.closest('.setting-card') || document.querySelector('.glass-scene');
+          return {
+            focused: el === document.activeElement && el.matches(':focus-visible'),
+            style: ring.outlineStyle, width: parseFloat(ring.outlineWidth), offset: parseFloat(ring.outlineOffset),
+            color: ring.outlineColor, edge: ring.borderTopColor, bg: getComputedStyle(bg).backgroundColor
+          };
+        }, selector);
+      };
+      await themes(async name => {
+        for (const s of ['.settings-nav button.is-active', '#setting-panel-recent']) {
+          const ring = await tabTo(s);
+          const msg = name + ' ' + s + ' ' + JSON.stringify(ring);
+          assert.ok(ring.focused && ring.style === 'solid' && ring.width >= 2 && ring.offset >= 2, msg);
+          assert.notEqual(ring.color, ring.edge, msg);
+          assert.ok(contrast(ring.color, ring.bg) >= 3, msg);
+        }
+      });
+    });
+
+    await test('七套预设切换明暗模式后，设置侧栏、卡片、胶囊和工作台导航尺寸保持一致', async () => {
+      const checkGeometry = async selectors => {
+        let first;
+        let count = 0;
+        await themes(async name => {
+          const geometry = await probe(list => list.map(s => {
+            const el = document.querySelector(s);
+            return [el.offsetWidth, el.offsetHeight, getComputedStyle(el).borderRadius];
+          }), selectors);
+          assert.ok(geometry.every(([w, h]) => w > 0 && h > 0), name);
+          first ||= geometry;
+          assert.deepEqual(geometry, first, name);
+          count++;
+        });
+        assert.equal(count, 14);
+        return first;
+      };
+      await settings();
+      const [nav] = await checkGeometry(['.settings-nav', '.settings-nav > .shared-selection',
+        '.setting-card:has(#setting-panel-recent)', '#setting-panel-recent + span']);
+      assert.equal(nav[0], 184);
+      await library();
+      const [bar] = await checkGeometry(['.titlebar', '.win-tabs', '.win-tabs > .shared-selection', '#library-filters > .shared-selection']);
+      assert.equal(bar[1], 52);
+    });
+
+    await test('工作台导航顶栏 52px，七个独立工具窗顶栏 40px，无横向溢出', async () => {
       const windows = [
         { url: 'index.html', sel: '.titlebar', titleSel: '.brand b', label: '主工作台' },
         { url: 'index.html?tool=calendar', sel: '.titlebar', titleSel: '.brand b', label: '日历独立窗' },
@@ -645,8 +474,10 @@ function startServer() {
           };
         })()`);
         assert.ok(!info.missing, `${w.label} missing titlebar ${w.sel}`);
-        assert.ok(Math.abs(info.height - 40) <= 1, `${w.label} titlebar height expected 40px, got ${info.height}px`);
-        assert.ok(info.titleFontSize >= 13 && info.titleFontSize <= 14.5, `${w.label} title font-size expected ~13.5px, got ${info.titleFontSize}px`);
+        const height = w.url === 'index.html' ? 52 : 40;
+        const size = w.url === 'index.html' ? 14 : w.url === 'recorder.html' ? 15 : 13.5;
+        assert.equal(info.height, height, w.label + ' titlebar height');
+        assert.equal(info.titleFontSize, size, w.label + ' title font');
         assert.ok(info.overflowX <= 1, `${w.label} has horizontal overflow ${info.overflowX}px`);
       }
     });
