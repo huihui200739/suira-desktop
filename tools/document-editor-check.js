@@ -73,9 +73,11 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
      const primary = style('#welcome-open');
      return !document.querySelector('.md-landing .suira-art') &&
        style('.md-landing').backgroundImage === 'none' &&
-       primary.backgroundImage.includes('linear-gradient') && primary.boxShadow !== 'none' &&
+       primary.backgroundImage === 'none' && primary.boxShadow !== 'none' &&
+       primary.backgroundColor === style('#md-folder-submit').backgroundColor &&
+       primary.color === style('#md-folder-submit').color &&
        primary.backgroundColor !== primary.color && style('#welcome-new').backgroundColor !== primary.backgroundColor;
-   })()`), 'Only the title bar carries the panel mark and the primary action has a distinct finish');
+   })()`), 'Only the title bar carries the panel mark and the primary action matches the product palette');
  };
  await checkLandingPalette();
  await until(()=>md.evaluate('Boolean(document.documentElement.dataset.mdBackdrop)'));
@@ -291,6 +293,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
    await until(()=>appearance.evaluate(`document.querySelector('#theme-presets [data-preset="${preset}"]').getAttribute("aria-pressed")==="true"`));
    await until(()=>md.evaluate(`document.documentElement.dataset.theme==="${preset}" && getComputedStyle(document.querySelector(".document-main")).backgroundColor==="${bg}"`));
    await checkLandingPalette();
+   assert.equal(await md.evaluate('getComputedStyle(document.querySelector("#welcome-open")).backgroundColor'),action);
    assert.equal(await appearance.evaluate(`getComputedStyle(document.querySelector('.theme-swatch[data-theme="${preset}"]'),"::after").backgroundColor`),action);
  };
  await selectPreset('xuan','rgb(253, 253, 251)','rgb(173, 66, 45)');

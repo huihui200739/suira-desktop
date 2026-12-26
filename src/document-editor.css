@@ -992,7 +992,7 @@ html.tool-window[data-tool="markdown"] {
   /* Only the standalone start screen exposes the DWM backdrop. */
   --home-muted:color-mix(in srgb,var(--paper-ink) 72%,var(--paper-muted));
   --home-edge:color-mix(in srgb,var(--paper-ink) 10%,transparent);
-  --home-action:color-mix(in srgb,var(--paper-ink) 66%,var(--seal));
+  --home-file-ink:color-mix(in srgb,var(--paper-ink) 66%,var(--seal));
   --home-pane:color-mix(in srgb,var(--paper-sheet) 82%,transparent);
   --home-light:color-mix(in srgb,var(--seal-on) 68%,transparent);
   --home-shadow:inset 0 1px 0 var(--home-light),0 1px 2px var(--glass-shade),0 5px 18px -6px var(--glass-shade);
@@ -1041,12 +1041,10 @@ html.tool-window[data-tool="markdown"] {
     line-height:1.4; min-width:182px; padding:12px 20px; border-radius:13px;
   }
   #welcome-open, #md-empty.has-folder #welcome-new {
-    color:var(--paper-base); background-color:var(--home-action);
-    background-image:linear-gradient(color-mix(in srgb,var(--paper-base) 9%,transparent),transparent);
-    box-shadow:inset 0 1px 0 color-mix(in srgb,var(--paper-base) 24%,transparent),
-      0 3px 10px -2px color-mix(in srgb,var(--home-action) 28%,transparent);
+    color:var(--seal-on); background:var(--seal); border-color:transparent;
+    box-shadow:inset 0 1px 0 color-mix(in srgb,var(--seal-on) 24%,transparent),var(--seal-shadow);
     transition-property:transform;
-    &:hover { background-color:color-mix(in srgb,var(--home-action) 88%,var(--paper-base)); }
+    &:hover { background-color:var(--seal-hover); }
   }
   .md-start-links { gap:4px; }
   .md-start-links button,#md-clear-cards { padding:6px 12px; color:var(--home-muted); font-size:13px; line-height:1.3; box-shadow:none; border-radius:8px; }
@@ -1065,7 +1063,7 @@ html.tool-window[data-tool="markdown"] {
   }
   .md-recent-card .md-recent-file {
     flex:none; width:40px; height:42px; padding:9px; border-radius:12px;
-    color:var(--home-action); background:color-mix(in srgb,var(--home-action) 8%,transparent);
+    color:var(--home-file-ink); background:color-mix(in srgb,var(--home-file-ink) 8%,transparent);
   }
   .md-recent-card span { min-width:0; }
   .md-recent-card b,.md-recent-card small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
