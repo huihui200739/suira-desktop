@@ -768,7 +768,7 @@
     gap: 2px;
     border-radius: 9px;
     border: 0;
-    background: color-mix(in srgb, var(--wb-tactile-card-bg) 96%, transparent);
+    background: var(--tier-paper-elevated);
     backdrop-filter: none;
     box-shadow: var(--lib-actions-shadow);
     justify-content: flex-end; align-items: center;

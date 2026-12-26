@@ -21,7 +21,10 @@
         <svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3h5v1.5"/><path d="M9.5 10h5M9.5 13.5h5M9.5 17h3"/></svg>
       </span>
       <h1 class="bar-title">剪贴板历史</h1>
-      <label class="bar-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg><input id="bar-search" type="search" placeholder="搜索剪贴板" title="输入 #去重、#代码、#颜色、#邮箱 或 #今天，可追加关键词" aria-label="搜索剪贴板历史" autocomplete="off" spellcheck="false"><kbd>Ctrl+F</kbd></label>
+      <label class="bar-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg>
+        <input id="bar-search" type="search" placeholder="搜索剪贴板" title="输入 #去重、#代码、#颜色、#邮箱 或 #今天，可追加关键词" aria-label="搜索剪贴板历史" aria-controls="bar-track" aria-describedby="bar-position" autocomplete="off" spellcheck="false">
+        <kbd>Ctrl+F</kbd><span id="bar-position" role="status" aria-atomic="true" hidden></span>
+      </label>
       <nav class="bar-filters" aria-label="内容类型">
         <button type="button" data-filter="all" aria-pressed="true">全部</button>
         <button type="button" data-filter="text" aria-pressed="false">文字</button>
@@ -48,10 +51,10 @@
         <button id="bar-share-images" type="button" aria-haspopup="dialog" aria-controls="bar-share" aria-expanded="false" hidden></button>
         <button id="bar-done-selecting" type="button" hidden>退出多选</button>
         <span class="bar-stack-group" id="bar-stack-group" hidden>
-          <button id="bar-stack-next" type="button" title="按顺序粘贴并弹出队首项">顺序吐出 (0)</button>
+          <button id="bar-stack-next" type="button" title="粘贴队列中的第一项（Ctrl+Enter）">粘贴下一条 (0)</button>
           <button id="bar-stack-clear" type="button" title="清空并退出粘贴队列" aria-label="清空粘贴队列">×</button>
         </span>
-        <button id="bar-stack-toggle" class="bar-icon-button" type="button" title="顺序粘贴栈（点击多条按序入队）" aria-label="顺序粘贴栈" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h8M17 14l3 3-3 3"/></svg></button>
+        <button id="bar-stack-toggle" class="bar-icon-button" type="button" title="顺序粘贴（点击或按 Enter 加入队列）" aria-label="顺序粘贴" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h8M17 14l3 3-3 3"/></svg></button>
         <button id="bar-view-toggle" class="bar-icon-button" type="button" title="切换到双栏预览" aria-label="切换画廊与双栏预览" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg></button>
         <button id="bar-shelf-pin" class="bar-icon-button" type="button" title="置顶剪贴板" aria-label="置顶剪贴板" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 7 3 4H6l3-4zM12 14v7"/></svg></button>
         <button id="bar-lan-share" class="bar-icon-button" type="button" title="局域网扫码互传（推图/文件到手机）" aria-label="局域网扫码互传"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 17.5h6.5m-2.5-2.5 2.5 2.5-2.5 2.5"/></svg></button>
@@ -73,6 +76,7 @@
         <b id="bar-empty-title">正在读取剪贴板历史…</b>
         <p id="bar-empty-hint">马上就好</p>
         <button class="bar-retry" id="bar-retry" type="button" hidden>重试</button>
+        <button class="bar-retry" id="bar-reset" type="button" hidden>清除搜索</button>
       </div>
 
       <section class="bar-preview" id="bar-preview" role="dialog" aria-modal="false" aria-labelledby="bar-preview-title" hidden>
@@ -115,6 +119,7 @@
   <script src="clipboard-color.js"></script>
   <script src="components/filename-format.js"></script>
   <script src="vendor/suira-components.js"></script>
+  <script src="components/search-excerpt.js"></script>
   <script src="clipboardbar.js"></script>
   <script src="action-strip.js"></script>
   <script src="relay-surfaces.js"></script>

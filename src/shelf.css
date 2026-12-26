@@ -231,6 +231,9 @@
 #page-shelf :is(.task-card,.task-layout) button:focus-visible, #page-shelf .jewel-add:focus-visible {
   outline:2px solid var(--focus-ring); outline-offset:2px;
 }
+#page-shelf .task-card .task-jewel:focus-visible, #page-shelf .jewel-add:focus-visible {
+  outline-offset:-2px;
+}
 #page-shelf .task-heading {
   width:100%; max-width:var(--overview-width); margin:0 auto 24px; display:flex; align-items:center;
   justify-content:space-between; gap:18px; color:var(--ink-muted); font-size:var(--text-2);
@@ -1213,7 +1216,7 @@
   line-height: 1.6;
 }
 
-#page-shelf mark {
+#page-shelf mark:not(.search-hit) {
   border-radius: 3px;
   background: var(--accent-soft);
   color: var(--ink);
@@ -1348,6 +1351,9 @@
 
 #page-shelf #task-more {
   z-index: 70;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
 }
 
 @media (hover: none) {

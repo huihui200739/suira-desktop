@@ -493,6 +493,7 @@ function renderTaskList() {
     else button.innerHTML = `${label} <span class="filter-count">${count}</span>`;
   });
   const q = state.taskQuery.trim().toLowerCase();
+  const excerpt = q && window.SuiraSearchExcerpt.create(q);
   const excerpts = new Map();
   const visible = state.tasks.filter((task) => {
     const isDone = task.progress === 'done';
@@ -509,8 +510,7 @@ function renderTaskList() {
         const text = String(value || '');
         const hit = text.toLowerCase().indexOf(q);
         if (hit < 0) continue;
-        const start = Math.max(0,hit - 12);
-        excerpts.set(task.id, (start ? '…' : '') + text.slice(start,hit+q.length+36));
+        excerpts.set(task.id, text);
         return true;
       }
     }
@@ -545,7 +545,7 @@ function renderTaskList() {
     const stateLabel = taskStateLabel(task);
     const preview = !task.items.length && !task.snapshot?.capturedAt ? '打开任务，添加文字、截图或文件' : summary.replace(/^最新：/, '');
     btn.innerHTML = `${buildJewelInner(task)}
-      <span class="jewel-label"><b>${escapeHtml(task.title)}</b><span>${escapeHtml(preview)}</span></span>
+      <span class="jewel-label"><b>${excerpt ? excerpt.html(task.title, 80, 6) : escapeHtml(task.title)}</b><span>${excerpt ? excerpt.html(preview, 96) : escapeHtml(preview)}</span></span>
       <span class="task-meta"><span class="task-status">${stateLabel}</span><span>${task.items.length} 项</span>
         <span>${escapeHtml(relativeTime(task.updatedAt))}</span></span>`;
     const card = document.createElement('div');
@@ -949,15 +949,23 @@ function refreshShelfPinyinMatches(query) {
 
 let pinyinTimer = null;
 let pinyinSearchVersion = 0;
+let pinyinPending = false;
 // 一次按键可能同时触发文本渲染与 90ms 后的拼音结果渲染；合并到同一帧只建一次 DOM。
 let libraryRenderQueued = false;
 let collectionPage=0, collectionView='recent', collectionResult=null;
 let collectionTimer;
+let librarySearchStatus = 'ready';
+let pendingLibraryKey = '';
 const collectionDates = {from:null,until:null};
 function updateCollection(reset=true) {
+  // Invalidate replies as soon as the filter changes, including the debounce interval.
+  libraryRefreshVersion++;
+  librarySearchStatus = 'pending';
   if (reset) collectionPage=0;
   clearTimeout(collectionTimer);
-  collectionTimer=setTimeout(()=>{if(state.page==='library') refreshLibrary();},65);
+  collectionTimer=setTimeout(()=>{if(state.page==='library') refreshLibrary().catch(error => {
+    showGlobalToast(error.message || '读取素材失败，请重试', 'error');
+  });},65);
 }
 const LIBRARY_PAGE_SIZE = 60;
 let libraryVisibleLimit = LIBRARY_PAGE_SIZE;
@@ -976,7 +984,8 @@ function refreshPinyinMatches(query) {
     state.pinyinMatches.clear();
     scheduleRenderLibrary();
   }
-  if (!query || !/^[a-z]+$/i.test(query)) return;
+  pinyinPending = /^[a-z]+$/i.test(query || '');
+  if (!pinyinPending) return;
   pinyinTimer = setTimeout(async () => {
     try {
       const results = await window.suira.search.query(query,{scope:'library'});
@@ -987,6 +996,11 @@ function refreshPinyinMatches(query) {
       if (changed) scheduleRenderLibrary();
     } catch {
       // 搜索失败时退化为纯文本匹配
+    } finally {
+      if (version === pinyinSearchVersion) {
+        pinyinPending = false;
+        if (librarySearchStatus === 'ready' && !state.items.length) pendingLibraryKey = '';
+      }
     }
   }, 90);
 }
@@ -1044,11 +1058,19 @@ function syncLibraryCount(result, items) {
 async function refreshLibrary() {
   const version = ++libraryRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
-  const result=window.suira.content.page ? await window.suira.content.page({
-    from:collectionDates.from,until:collectionDates.until,
-    page:collectionPage,filter:state.filter,view:collectionView,query:state.query,matches:[...state.pinyinMatches]
-  }) : null;
-  const items=result?.items || await window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailOffset: 0, thumbnailLimit: 12 });
+  let result, items;
+  try {
+    result=window.suira.content.page ? await window.suira.content.page({
+      from:collectionDates.from,until:collectionDates.until,
+      page:collectionPage,filter:state.filter,view:collectionView,query:state.query,matches:[...state.pinyinMatches]
+    }) : null;
+    items=result?.items || await window.suira.content.list({ limit: 300, excludeWorkspace: true, thumbnailOffset: 0, thumbnailLimit: 12 });
+  } catch (error) {
+    if (version !== libraryRefreshVersion || contentVersion !== contentRefreshVersion) return;
+    pendingLibraryKey = '';
+    if (librarySearchStatus === 'pending') librarySearchStatus = 'failed';
+    throw error;
+  }
   if (version !== libraryRefreshVersion || contentVersion !== contentRefreshVersion) return;
   state.items = items || [];
   collectionResult=result;
@@ -1056,6 +1078,13 @@ async function refreshLibrary() {
   libraryThumbnailRequests.clear();
   syncLibraryCount(result, items);
   renderLibrary();
+  librarySearchStatus = 'ready';
+  // An empty first page can still be followed by pinyin matches.
+  if (!state.items.length && pinyinPending) return;
+  if (pendingLibraryKey && document.activeElement === $('#library-search')) {
+    enterResults($('#library-grid .library-card'), pendingLibraryKey);
+  }
+  pendingLibraryKey = '';
 }
 
 function getVisibleItems() {
@@ -1287,7 +1316,7 @@ function createLibraryDateGroup(key, label, count) {
   return el;
 }
 
-function createLibraryCard(item, derivedCount, sig) {
+function createLibraryCard(item, derivedCount, sig, excerpt) {
   const fileDesc = item.kind === 'files' && window.SuiraFileName
     ? window.SuiraFileName.describeFileItem(item, 28, item.title)
     : null;
@@ -1333,17 +1362,17 @@ function createLibraryCard(item, derivedCount, sig) {
       : '';
   const tpl = document.createElement('template');
   tpl.innerHTML = `
-    <article class="${cardClasses}" data-kind="${escapeHtml(item.kind)}" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
+    <article class="${cardClasses}" tabindex="-1" data-kind="${escapeHtml(item.kind)}" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
       ${objectVisual}
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b class="${titleClass}" title="${escapeHtml(displayTitle || rawTitle || '')}">${escapeHtml(displayTitle)}</b>
+        <b class="${titleClass}" title="${escapeHtml(rawTitle || displayTitle || '')}">${excerpt ? excerpt.html(displayTitle) : escapeHtml(displayTitle)}</b>
         ${item.pinned ? '<span class="pin-mark" title="已收藏，不会被自动清理">收藏</span>' : ''}
         <time>${libraryClock(item.createdAt)}</time>
       </header>
       ${item.kind === 'image' && (item.filePath || item.thumbnail)
         ? `<div class="lib-media">${item.thumbnail ? `<img class="shelf-thumb" src="${escapeHtml(item.thumbnail)}" alt="" loading="lazy" decoding="async">` : '<span class="shelf-thumb-placeholder" aria-hidden="true"></span>'}</div>`
-        : `<p class="shelf-text">${escapeHtml(compactBody.slice(0, 220) || '无文字内容')}</p>`}
+        : `<p class="shelf-text">${excerpt && compactBody ? excerpt.html(compactBody, 220, 16) : escapeHtml(compactBody.slice(0, 220) || '无文字内容')}</p>`}
       ${derivedCount ? `<div class="derived-note">${derivedCount} 个处理结果</div>` : ''}
       <footer class="shelf-card-actions">
         <button type="button" data-copy="${escapeHtml(item.id)}">复制</button>
@@ -1457,6 +1486,7 @@ function renderLibrary() {
     buckets.get(day).push(item);
   }
   const visibleIds = new Set(items.slice(0, libraryVisibleLimit).map(item => item.id));
+  const excerpt = state.query && window.SuiraSearchExcerpt.create(state.query, true);
   const desired = [];
   for (const [day, groupItems] of buckets) {
     const group = { key: day, label: day };
@@ -1478,13 +1508,16 @@ function renderLibrary() {
       const dims = `${Math.round(Number(item.meta?.width || 0))}x${Math.round(Number(item.meta?.height || 0))}`;
       const sig = `${item.kind}\0${item.title}\0${item.pinned ? 1 : 0}\0${relTime}\0${dims}\0${item.thumbnail || ''}\0${item.text || ''}\0${item.filePath || ''}\0${derivedCount}\0${state.ocrBusy.has(item.id) ? 1 : 0}`;
       const prev = existingCards.get(item.id);
-      if (prev && prev._suiraSig === sig) {
+      const query = item.kind === 'image' ? '' : state.query;
+      if (prev && prev._suiraSig === sig && prev._searchQuery === query) {
         existingCards.delete(item.id);
         desired.push(prev);
         continue;
       }
       if (prev && prev.querySelector('.lib-menu-toggle[aria-expanded="true"]')) closeLibraryMenu();
-      desired.push(createLibraryCard(item, derivedCount, sig));
+      const card = createLibraryCard(item, derivedCount, sig, query && excerpt);
+      card._searchQuery = query;
+      desired.push(card);
     }
   }
   for (const staleGroup of existingGroups.values()) staleGroup.remove();
@@ -2902,6 +2935,74 @@ function cycleWorkbenchPage(event) {
   return true;
 }
 
+function enterResults(first, key) {
+  if (!first) return;
+  if (key === 'Enter') first.click();
+  else first.focus();
+}
+
+// The same route works for task folders in either layout and for dated material groups.
+function bindResultKeys(field, list, selector) {
+  const library = list.id === 'library-grid';
+  const plain = event => !event.defaultPrevented && !event.isComposing && event.keyCode !== 229 &&
+    !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+  if (library) {
+    field.addEventListener('blur', () => { pendingLibraryKey = ''; });
+    field.addEventListener('input', () => { pendingLibraryKey = ''; });
+  }
+  field.addEventListener('keydown', event => {
+    if (!plain(event)) return;
+    if (event.key === 'Escape' && field.value) {
+      event.preventDefault();
+      field.value = '';
+      field.dispatchEvent(new Event('input', {bubbles:true}));
+      return;
+    }
+    if (!['Enter','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (library && (librarySearchStatus !== 'ready' || (pinyinPending && !state.items.length))) {
+      if (librarySearchStatus === 'failed') updateCollection();
+      pendingLibraryKey = event.key;
+    } else enterResults(list.querySelector(selector), event.key);
+  });
+  list.addEventListener('keydown', event => {
+    if (!plain(event) || !event.target.matches(selector)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      field.focus();
+    } else if (library && ['Enter',' '].includes(event.key)) {
+      event.preventDefault();
+      if (!event.repeat && librarySearchStatus === 'ready') event.target.click();
+    } else if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+      event.preventDefault();
+      const cards = $$(selector, list);
+      const index = cards.indexOf(event.target);
+      const step = ['ArrowLeft','ArrowUp'].includes(event.key) ? -1 : 1;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        cards[index + step]?.focus();
+        return;
+      }
+      // Compare layout positions so the hover lift cannot turn a neighbour into a new row.
+      const bounds = card => (library ? card : card.parentElement).getBoundingClientRect();
+      const {top, left} = bounds(event.target);
+      let best = null, distance = Infinity, row;
+      for (let i = index + step; cards[i]; i += step) {
+        const rect = bounds(cards[i]);
+        if (Math.abs(rect.top - top) < 4) continue;
+        row ??= rect.top;
+        if (Math.abs(row - rect.top) > 4) break;
+        if (Math.abs(rect.left - left) < distance) {
+          distance = Math.abs(rect.left - left);
+          best = cards[i];
+        }
+      }
+      if (best) best.focus();
+      else if (step < 0) field.focus();
+    }
+  });
+}
+
 function installEvents() {
   $$('.nav-item').forEach((item) => item.addEventListener('click', (event) => {
     const page = item.dataset.page;
@@ -2923,9 +3024,8 @@ function installEvents() {
     setTaskLayout(button.dataset.taskLayout);
     try { localStorage.setItem('suira.taskLayout', button.dataset.taskLayout); } catch {}
   }));
-  $('#task-search')?.addEventListener('keydown', event => {
-    if (!event.isComposing && event.key === 'Enter') $('#task-list .task-row')?.click();
-  });
+  bindResultKeys($('#task-search'), $('#task-list'), '.task-row');
+  bindResultKeys($('#library-search'), $('#library-grid'), '.library-card');
   $('#task-search')?.addEventListener('input', (event) => { state.taskQuery = event.target.value; renderTaskList(); });
   $$('[data-task-filter]').forEach((button) => {
     button.onclick = () => {
@@ -2942,7 +3042,9 @@ function installEvents() {
       if (open) {
         const r = taskMore.getBoundingClientRect();
         taskMenu.style.left = `${Math.max(8, Math.min(r.right - 196, innerWidth - 204))}px`;
-        taskMenu.style.top = `${Math.min(r.bottom + 6, innerHeight - 240)}px`;
+        const top = Math.max(8, Math.min(r.bottom + 6, innerHeight - 340));
+        taskMenu.style.top = `${top}px`;
+        taskMenu.style.maxHeight = `${Math.max(0, innerHeight - top - 8)}px`;
       }
     });
     taskMenu.addEventListener('click', (event) => { if (event.target.closest('button')) taskMenu.hidePopover(); });
@@ -3304,7 +3406,7 @@ function installEvents() {
   }
 
   document.addEventListener('keydown', (event) => {
-    if ($('#license-backdrop')?.hidden === false) return;
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || $('#license-backdrop')?.hidden === false) return;
     if (cycleWorkbenchPage(event)) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
         && $('#modal').hidden && $('#preview').hidden && !document.querySelector('.cmd-overlay-backdrop')) {

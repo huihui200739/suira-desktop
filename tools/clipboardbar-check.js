@@ -207,7 +207,7 @@ const MOCK = `
       if (window.__commitThrow) return Promise.reject(new Error('主进程没有响应'));
       const result = clone(window.__commitResult);
       if (result.ok && result.copied && payload.intent === 'paste-current') {
-        result.keptOpen = Boolean(calls.shelfPinned);
+        result.keptOpen = Boolean(calls.shelfPinned || payload.keepOpen);
         if (!result.keptOpen) calls.hide += 1;
       }
       return Promise.resolve(result);
@@ -416,6 +416,10 @@ const PROBE = `
 `;
 
 function buildFixtures() {
+  fs.mkdirSync(path.join(TMP,'components'),{recursive:true});
+  for (const asset of ['components/search-excerpt.js','components/filename-format.js','ui-primitives.css']) {
+    fs.copyFileSync(path.join(ROOT,'src',asset),path.join(TMP,asset));
+  }
   fs.mkdirSync(path.join(TMP,'art'),{recursive:true});
   fs.mkdirSync(path.join(TMP,'vendor'),{recursive:true});
   for (const asset of ['ui-motion.css','ui-motion.js','tool-art.css','tool-art.js', 'action-strip.js','action-strip.css','relay-surfaces.js','clipboard-color.js','vendor/suira-components.js']) fs.copyFileSync(path.join(ROOT,'src',asset),path.join(TMP,asset));
@@ -805,6 +809,67 @@ async function runChecks(send) {
     return result;
   })()`);
   for (const [name, passed] of Object.entries(toolbar)) check(name, passed);
+  const keyboard = await evaluate(send, `(async()=>{
+    const $ = selector => document.querySelector(selector);
+    const search = $('#bar-search'), result = {};
+    const key = (key, options={}) => document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...options}));
+    const input = text => {
+      search.value=text;
+      search.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    const commits = window.__calls.commit, start = commits.length;
+    const original = window.__commitResult;
+    input('文字');
+    const first = $('.is-selected');
+    key('ArrowDown',{isComposing:true});
+    key('Enter',{isComposing:true});
+    result.imeSafe = first === $('.is-selected') && commits.length === start;
+    key('ArrowDown');
+    result.searchSelect = $('.is-selected').dataset.id === 'text-3' && document.activeElement === search;
+    result.counter = $('#bar-position').textContent === '2 / 2';
+    key('Enter',{shiftKey:true});
+    await new Promise(r=>setTimeout(r,50));
+    result.pasteHit = commits.at(-1)?.itemId === 'text-3' && commits.at(-1)?.plainText;
+    input('卡片');
+    result.hitChanged = $('.is-selected .search-hit')?.textContent === '卡片';
+    key('Escape');
+    result.clearSearch = !search.value && !$('.search-hit') && document.activeElement===search;
+    $('#bar-stack-toggle').click();
+    const beforeQueue = commits.length;
+    key('Enter');
+    key('ArrowRight');
+    key('Enter');
+    result.queueByKey = commits.length===beforeQueue && $('.is-selected .card-stack-order')?.textContent==='2';
+    window.__commitResult={ok:true,copied:true,pasted:false};
+    key('Enter',{ctrlKey:true});
+    await new Promise(r=>setTimeout(r,60));
+    result.copyOnlyKeepsQueue = commits.at(-1)?.itemId==='img-1' && commits.at(-1)?.keepOpen &&
+      document.querySelectorAll('.card-stack-order').length===2 && $('#bar-notice').textContent.includes('保留');
+    window.__commitResult={ok:true,copied:true,pasted:true};
+    key('Enter',{ctrlKey:true});
+    await new Promise(r=>setTimeout(r,60));
+    result.queueOrder = commits.at(-1)?.itemId==='img-1' && $('.card-stack-order')?.closest('.bar-card').dataset.id==='img-2';
+    $('#bar-stack-clear').click();
+    input('会议室');
+    $('#bar-stack-toggle').click();
+    key('Enter');
+    const hides = window.__calls.hide;
+    window.__commitResult={ok:true,copied:true,pasted:false};
+    key('Enter',{ctrlKey:true});
+    await new Promise(r=>setTimeout(r,60));
+    result.lastCopyKeepsRetry = commits.at(-1)?.itemId==='text-1' && commits.at(-1)?.keepOpen &&
+      window.__calls.hide===hides && !$('#bar-stack-next').hidden && !!$('.card-stack-order');
+    window.__commitResult={ok:true,copied:true,pasted:true};
+    key('Enter',{ctrlKey:true});
+    await new Promise(r=>setTimeout(r,60));
+    result.lastPasteCloses = window.__calls.hide===hides+1 && $('#bar-stack-next').hidden && !$('.card-stack-order');
+    window.__commitResult=original;
+    window.__fireShown();
+    await new Promise(r=>setTimeout(r,80));
+    return result;
+  })()`);
+  for (const [name, passed] of Object.entries(keyboard)) check(name, passed);
   const moreMenu = await evaluate(send, `(async()=>{
     const wait=()=>new Promise(r=>setTimeout(r,80)), key=(target,k,ctrlKey=false)=>target.dispatchEvent(new KeyboardEvent('keydown',{key:k,ctrlKey,bubbles:true,cancelable:true}));
     window.__fireShown();await wait();

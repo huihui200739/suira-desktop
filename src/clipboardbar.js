@@ -59,6 +59,7 @@
     items: [],
     allItems: [],
     query: '',
+    excerpt: null,
     filter: 'all',
     pinning: false,
     tagging: false,
@@ -246,7 +247,7 @@
     try {
       const parsed = new URL(url);
       const pathPart = (parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '') + (parsed.search || '') + (parsed.hash || '');
-      return pathPart;
+      try { return decodeURI(pathPart); } catch { return pathPart; }
     } catch {
       return '';
     }
@@ -275,6 +276,8 @@
   }
 
   function cardMarkup(item, index) {
+    const excerpt = state.excerpt;
+    const highlight = value => excerpt ? excerpt.html(value) : escapeHtml(value);
     const label = item.color ? '颜色' : (KIND_LABELS[item.kind] || '内容');
     const time = relativeTime(item.createdAt).replace(/前$/, '');
     let visual;
@@ -304,8 +307,8 @@
         : `${fileCount(item)} 个文件`;
       visualClass += ' is-stack';
       visual = `<span class="card-glyph" aria-hidden="true">${isLink ? GLYPHS.link : GLYPHS.file}</span>
-        <div class="card-stack"><b class="card-name" title="${escapeHtml(rawName)}">${escapeHtml(displayName)}</b>
-          ${details ? `<span class="${isLink ? 'card-caption' : 'card-count'}">${escapeHtml(details)}</span>` : ''}</div>`;
+        <div class="card-stack"><b class="card-name" title="${escapeHtml(rawName)}">${highlight(displayName)}</b>
+          ${details ? `<span class="${isLink ? 'card-caption' : 'card-count'}">${isLink && excerpt ? excerpt.html(details, 90, 7) : escapeHtml(details)}</span>` : ''}</div>`;
     } else if (item.color) {
       const c = item.color;
       visual = `<div class="card-color-wrap">
@@ -318,7 +321,7 @@
           <button type="button" class="card-color-fmt" tabindex="-1" data-color-fmt="HSL" data-color-copy="${escapeHtml(c.hsl)}" title="复制 ${escapeHtml(c.hsl)}">HSL</button>
         </div>
       </div>`;
-    } else if (item.smart?.type === 'code') {
+    } else if (item.smart?.type === 'code' && !excerpt?.test(item.text)) {
       visualClass += ' is-code';
       visual = `<div class="card-code-host" data-code-lang="${escapeHtml(item.smart.lang || 'JS')}"></div>`;
     } else {
@@ -345,7 +348,7 @@
     const ownSource = item.sourceType === 'screenshot' || /^(随序|suira)(?:截图|\.exe|$)/i.test(appName);
     const source = ownSource ? '<span class="card-source-icon" role="img" aria-label="随序" title="随序"><img alt="" src="../assets/suira-icon-runtime.png" draggable="false"></span>' : `<span class="card-source-icon"${item.appName ? ` data-source-app="${escapeHtml(item.appName)}"` : ''} role="img" aria-label="来源：${escapeHtml(appName)}" title="${escapeHtml(appName)}"><span>${escapeHtml(appName.slice(0, 1).toUpperCase())}</span></span>`;
     const details = item.color ? item.color.rgb : cardDetails(item);
-    const summary = item.kind === 'image' ? details.split(' · ')[0] : details;
+    const summary = excerpt && excerpt.test(appName) ? appName : item.kind === 'image' ? details.split(' · ')[0] : details;
     const metadata = [time, details].filter(Boolean).join(' · ');
     const tagsHtml = item.tags?.length
       ? `<div class="card-tags" aria-label="分组标签">${item.tags.slice(0, 3).map(t => `<span class="card-tag-chip">${styledTag(t)}</span>`).join('')}${item.tags.length > 3 ? `<span class="card-tag-chip">+${item.tags.length - 3}</span>` : ''}</div>`
@@ -499,6 +502,9 @@
       retry.hidden = true;
     }
     empty.dataset.mode = mode;
+    const reset = $('#bar-reset');
+    reset.hidden = mode !== 'filtered';
+    reset.textContent = state.query ? '清除搜索' : '查看全部记录';
   }
 
   function updateShareButton() {
@@ -578,6 +584,11 @@
 
   function syncSelection(previous, focusedCard = document.activeElement?.closest('.bar-card')) {
     const selected = cardAt(state.selected);
+    const position = $('#bar-position');
+    position.hidden = !state.query.trim() || state.loading || !!state.error;
+    const counter = position.hidden ? '' : selected ? `${state.selected + 1} / ${state.items.length}` : '0 条';
+    position.toggleAttribute('data-navigable', state.items.length > 1);
+    if (position.textContent !== counter) position.textContent = counter;
     if (previous === undefined) {
       $$('.bar-card').forEach(syncCard);
     } else {
@@ -734,6 +745,10 @@
         const next = template.content.firstElementChild;
         // 外层不变，索引变化也不替换缩略图。
         const unchanged = sameItemRecord(card._recordSnapshot, item);
+        // Searching changes the excerpt, not the record. Keep controls and decoded images alive.
+        if (unchanged && card._query !== state.query && (item.kind === 'link' || item.kind === 'files' || item.smart?.type === 'code')) {
+          card.querySelector('.card-visual').replaceWith(next.querySelector('.card-visual'));
+        }
         if (!unchanged) {
           const active = document.activeElement;
           const action = card.contains(active) ? active.dataset.cardAction : '';
@@ -765,7 +780,16 @@
         card.dataset.index = String(index);
         card.setAttribute('aria-label', next.getAttribute('aria-label'));
       }
+      // Replacing a short snippet avoids parsing the full action toolbar on every keystroke.
+      if (item.kind === 'text' && (card._query !== state.query || card._contentMarkup !== markup)) {
+        const snippet = card.querySelector('.card-snippet');
+        if (snippet && state.excerpt) {
+          const text = (item.text || item.title).replace(/\s+/g, ' ').trim();
+          snippet.innerHTML = state.excerpt.html(text, SUMMARY_LIMIT, 6);
+        } else if (snippet && card._query) snippet.textContent = textSummary(item);
+      }
       card._contentMarkup = markup;
+      card._query = state.query;
       card._recordSnapshot = snapshotItemRecord(item);
       card.setAttribute('aria-posinset', String(index + 1));
       card.setAttribute('aria-setsize', String(state.items.length));
@@ -1011,10 +1035,13 @@
     const flag=raw.match(/^#(去重|代码|颜色|邮箱|今天)(?:\s+|$)/);
     if (!state.pro && flag && ['代码','邮箱','颜色'].includes(flag[1])) {
       state.items=[];
+      state.selected=-1;
+      state.excerpt=null;
       render();
       return showNotice('智能分类需要 Pro',true);
     }
     const query=flag?raw.slice(flag[0].length):raw;
+    const excerpt = window.SuiraSearchExcerpt.create(query);
     const seen=new Set();
     const today=new Date().setHours(0,0,0,0);
     const activeTag = state.filter.startsWith('tag:') ? state.filter.slice(4) : '';
@@ -1043,6 +1070,7 @@
       return true;
     });
     const mutate = () => {
+      state.excerpt = excerpt;
       state.items = nextItems;
       const index = keepId ? state.items.findIndex(item => item.id === keepId) : -1;
       const selected = index >= 0 ? index : state.items.length ? 0 : -1;
@@ -1208,7 +1236,7 @@
       } else if (plainText && result.copied && !result.pasted) {
         showNotice(result.message || '已复制纯文本，切回目标后粘贴', false, true);
       }
-      return true;
+      return result;
     } catch (error) {
       showNotice(errorText(error, '复制失败'), true);
       return false;
@@ -1560,7 +1588,7 @@
       showNotice('剪贴板里还没有图片记录，先截图或复制图片再试', true);
       return;
     }
-    if (state.stackMode) clearPasteStack(false);
+    state.stackMode = false;
     state.batchMode = true;
     if (state.filter !== 'image') {
       state.filter = 'image';
@@ -1669,7 +1697,7 @@
   }
 
   function onKeyDown(event) {
-    if (designer?.matches(':popover-open')) return;
+    if (designer?.matches(':popover-open') || document.querySelector('dialog[open]')) return;
     if (event.defaultPrevented) return;
     if (event.isComposing || event.keyCode === 229) return;
     const key = event.key;
@@ -1708,15 +1736,23 @@
     if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'f') {
       event.preventDefault(); search?.focus(); search?.select(); return;
     }
-    if (event.target instanceof HTMLInputElement) {
-      // 光标键留给输入框，Enter 才提交；Esc 先退出搜索，再关闭面板。
+    if (event.target instanceof HTMLInputElement && event.target !== search) return;
+    const inSearch = event.target === search;
+    if (inSearch) {
       if (key === 'Escape' || key === 'Esc') {
         event.preventDefault();
-        if (search.value) { state.interactionRevision++; search.value = ''; state.query = ''; clearNotice(); applyFilters(); }
-        else search.blur();
+        if (search.value) clearSearch();
+        else if (state.batchMode) exitBatchMode(true);
+        else hideBar();
         return;
       }
-      if (key !== 'Enter') return;
+    }
+    // Keep caret movement, text selection and IME commands native in the search field.
+    if ((key === 'ArrowDown' || key === 'ArrowUp') && !event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      selectIndex(state.selected + (key === 'ArrowDown' ? 1 : -1), {behavior: event.repeat ? 'instant' : 'auto'});
+      if (!inSearch && event.target.closest?.('button')) cardAt(state.selected)?.focus({preventScroll:true});
+      return;
     }
     if (event.altKey && !event.ctrlKey && !event.metaKey) {
       const codeMatch = /^Digit([1-9])$/.exec(event.code || '');
@@ -1725,10 +1761,11 @@
       if (digit >= 1 && digit <= state.items.length && !state.batchMode) {
         event.preventDefault();
         selectIndex(digit - 1, { behavior: 'instant' });
-        if (!event.repeat) submitSelected({ plainText: event.shiftKey });
+        if (!event.repeat) activateItem(event);
         return;
       }
     }
+    if (inSearch && key !== 'Enter') return;
     if((event.ctrlKey||event.metaKey)&&key.toLowerCase()==='c'&&!window.getSelection()?.toString()){event.preventDefault();copySelected();return;}
     if(key===' '){event.preventDefault();previewSelected();return;}
     if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {
@@ -1750,7 +1787,7 @@
         if (state.batchMode && (event.ctrlKey || event.metaKey) && state.checkedImages.size > 0) {
           sendCheckedImages();
         } else if (state.batchMode) toggleBatchImage(item);
-        else submitSelected({ plainText: event.shiftKey });
+        else activateItem(event);
       }
       return;
     }
@@ -1792,6 +1829,7 @@
 
   function toggleBatchImage(item) {
     if (item?.kind !== 'image' || (!state.barApi?.copyImages && !state.barApi?.sendImages)) return false;
+    state.stackMode = false;
     state.batchMode=true;
     if (state.checkedImages.has(item.id)) state.checkedImages.delete(item.id);
     else state.checkedImages.add(item.id);
@@ -1799,16 +1837,38 @@
     return true;
   }
 
+  function activateItem(event) {
+    if (state.committing) return;
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && (state.stackMode || state.pasteStack?.size)) {
+      if (!state.pasteStack.size) return showNotice('先按 Enter 将选中项加入队列');
+      return popPasteStack();
+    }
+    if (!state.stackMode) return submitSelected({plainText:event.shiftKey});
+    const item = state.items[state.selected];
+    if (!item) return;
+    const stack = state.pasteStack;
+    if (stack.indexOf(item.id) < 0 && stack.size >= stack.max) {
+      return showNotice(`最多可加入 ${stack.max} 条，请先粘贴或移除一条`, true);
+    }
+    const added = stack.toggle({ id: item.id });
+    render();
+    showNotice(added ? `已加入队列 · 第 ${stack.size} 条` : '已移出队列');
+  }
+
   function updateStackUi() {
     const toggle = $('#bar-stack-toggle');
     const group = $('#bar-stack-group');
     const nextBtn = $('#bar-stack-next');
     const size = state.pasteStack?.size || 0;
-    if (toggle) toggle.setAttribute('aria-pressed', String(state.stackMode));
-    if (group) group.hidden = size === 0;
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', String(state.stackMode));
+      toggle.title = state.stackMode ? '暂停入队，保留已选内容' : '顺序粘贴（点击或按 Enter 加入队列）';
+    }
+    if (group) group.hidden = size === 0 || state.batchMode;
     if (nextBtn) {
       nextBtn.hidden = size === 0;
-      nextBtn.textContent = `顺序吐出 (${size})`;
+      nextBtn.textContent = `粘贴下一条 (${size})`;
+      nextBtn.disabled = state.committing;
     }
   }
 
@@ -1827,33 +1887,40 @@
     const bar = $('#bar');
     bar.dataset.view = state.viewMode;
     bar.classList.toggle('is-split-view', isSplit);
-    pane.hidden = !isSplit;
+    pane.hidden = !isSplit || !state.items.length;
     $('#bar-view-toggle')?.setAttribute('aria-pressed', String(isSplit));
     $('#bar-view-toggle').title = isSplit ? '切换到横向画廊' : '切换到双栏预览';
-    if (!isSplit) return;
-    const item = state.items[state.selected];
+    const item = isSplit ? state.items[state.selected] : null;
     const title = $('#bar-split-title');
     const meta = $('#bar-split-meta');
     const body = $('#bar-split-body');
     if (!item) {
+      if (!body._item) return;
+      body._item = null;
+      body._query = '';
       if (title) title.textContent = '选择左侧条目预览';
       if (meta) meta.textContent = '';
       if (body) body.textContent = '';
       return;
     }
-    if (title) title.textContent = selectionTitle(item) || KIND_LABELS[item.kind] || '内容';
+    const autoTitle = item.kind === 'text' && (!item.title || item.text.trimStart().startsWith(item.title));
+    if (title) title.textContent = autoTitle ? item.appName || '文字' : selectionTitle(item) || KIND_LABELS[item.kind] || '内容';
     if (meta) meta.textContent = [relativeTime(item.createdAt), cardDetails(item)].filter(Boolean).join(' · ');
-    if (!body) return;
+    // State-only updates (copy, queue, focus) must not reset reading position or selected text.
+    if (body._item === item && body._query === state.query && item.kind !== 'image') return;
+    body._item = item;
+    body._query = state.query;
     body.classList.toggle('is-image-preview', item.kind === 'image' && Boolean(item.thumbnail));
     if (item.kind === 'image' && item.thumbnail) {
       body.replaceChildren();
       const img = document.createElement('img');
       img.src = item.thumbnail;
       img.alt = '';
-      img.title = '点击直接粘贴到当前窗口';
+      img.title = state.stackMode ? '点击加入或移出队列' : state.batchMode ? '点击勾选或取消' : '点击粘贴到当前窗口';
       img.style.cursor = 'pointer';
-      img.addEventListener('click', () => {
-        if (!state.batchMode && !state.stackMode) submitSelected({ plainText: false });
+      img.addEventListener('click', event => {
+        if (state.batchMode) toggleBatchImage(item);
+        else activateItem(event);
       });
       body.append(img);
       return;
@@ -1887,11 +1954,15 @@
     const smartBlock = item.smart
       ? `<div class="bar-split-decode"><b>${escapeHtml(item.smart.badge)} · ${escapeHtml(item.smart.summary)}</b>\n${escapeHtml(item.smart.decoded || '')}</div>`
       : '';
-    body.innerHTML = `${escapeHtml(item.text || item.filePath || '')}${smartBlock}`;
+    const text = item.text || item.filePath || '';
+    body.innerHTML = (state.excerpt ? state.excerpt.html(text) : escapeHtml(text)) + smartBlock;
+    body.scrollTop = 0;
+    const hit = body.querySelector('.search-hit');
+    if (hit) hit.scrollIntoView({block:'center', behavior:'instant', container:'nearest'});
   }
 
   async function popPasteStack() {
-    if (!state.pasteStack) return;
+    if (!state.pasteStack || state.committing) return;
     // Prune deleted items first so stale queue entries can never jam the button
     const liveSet = new Set(state.allItems.map(entry => entry.id));
     for (const queued of state.pasteStack.items()) {
@@ -1923,14 +1994,20 @@
     }
     state.selected = idx;
     render();
-    const ok = await submitSelected({ plainText: false, keepOpen: state.pasteStack.size > 1 });
-    if (ok) {
+    // Even the last item may fall back to copy-only. Keep its retry action visible.
+    const revision = state.interactionRevision;
+    const result = await submitSelected({ plainText: false, keepOpen: true });
+    if (result?.pasted) {
       state.pasteStack.remove(next.id);
       if (state.pasteStack.size === 0) state.stackMode = false;
       render();
       updateStackUi();
-      if (state.pasteStack.size > 0) showNotice(`已吐出队首，剩余 ${state.pasteStack.size} 项`, false, true);
-      else showNotice('顺序粘贴队列已全部吐出', false, true);
+      if (state.pasteStack.size > 0) showNotice(`已粘贴，队列还剩 ${state.pasteStack.size} 条`, false, true);
+      else if (result.keptOpen && revision === state.interactionRevision && !state.shelfPinBusy &&
+               $('#bar-shelf-pin').getAttribute('aria-pressed') !== 'true') await hideBar();
+      else showNotice('队列已全部粘贴', false, true);
+    } else if (result?.copied) {
+      showNotice('仅复制到剪贴板，队列已保留。请在目标窗口重试粘贴');
     }
   }
 
@@ -1968,13 +2045,7 @@
       copyColorFormat(colorBtn.dataset.colorFmt || 'HEX', colorBtn.dataset.colorCopy || '');
       return;
     }
-    if (!button && state.stackMode && state.pasteStack) {
-      const added = state.pasteStack.toggle(state.items[index]);
-      render();
-      updateStackUi();
-      showNotice(added ? `已入队（共 ${state.pasteStack.size} 项）` : '已移出粘贴栈');
-      return;
-    }
+    if (!button && state.stackMode) return activateItem(event);
     if (!button && (event.ctrlKey || event.metaKey) && state.items[index]?.kind === 'image') {
       card.focus({ preventScroll: true });
       if (toggleBatchImage(state.items[index])) state.lastCheckedIndex = index;
@@ -1994,7 +2065,7 @@
     }
     if (!button && !state.batchMode) {
       card.focus({ preventScroll: true });
-      submitSelected({ plainText: event.shiftKey });
+      activateItem(event);
       return;
     }
     const action = button?.dataset.cardAction || 'select';
@@ -2055,6 +2126,7 @@
             state.items=[];
             state.allItems=[];
           }
+          state.interactionRevision++;
           syncShelfPin(pinned);
           closeShare();
           closeTagPopover();
@@ -2107,10 +2179,21 @@
     }
   }
 
+  function clearSearch() {
+    const search = $('#bar-search');
+    search.value = '';
+    search.dispatchEvent(new Event('input', {bubbles:true}));
+    search.focus();
+  }
+
   function bindStaticEvents() {
     const track = $('#bar-track');
     setupDesigner();
     document.addEventListener('keydown', onKeyDown);
+    $('#bar-reset').addEventListener('click', () => {
+      if (!state.query) state.filter = 'all';
+      clearSearch();
+    });
     $('#bar-search')?.addEventListener('input', event => {
       state.interactionRevision++;
       state.query = event.target.value; clearNotice(); applyFilters();
@@ -2150,11 +2233,16 @@
     });
     $('#bar-stack-toggle')?.addEventListener('click', () => {
       if (state.stackMode) {
-        clearPasteStack(true);
+        state.stackMode = false;
+        syncSelection();
+        showNotice(state.pasteStack?.size ? '已暂停入队，已选内容仍在队列中' : '已退出顺序粘贴');
       } else {
+        if (!state.pasteStack) return showNotice('顺序粘贴暂不可用', true);
+        if (state.batchMode) exitBatchMode();
         state.stackMode = true;
-        updateStackUi();
-        showNotice('顺序粘贴已开启：依次点击卡片入队，再点「顺序吐出」粘贴');
+        syncSelection();
+        showNotice('点击或按 Enter 加入队列，Ctrl+Enter 粘贴下一条');
+        cardAt(state.selected)?.focus({ preventScroll: true });
       }
     });
     $('#bar-stack-next')?.addEventListener('click', () => popPasteStack());

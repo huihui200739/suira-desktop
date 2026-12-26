@@ -1,4 +1,15 @@
 @layer components {
+mark.search-hit {
+  color: var(--seal-ink);
+  background: color-mix(in srgb, var(--seal) 14%, transparent);
+  border-radius: 3px;
+  font-weight: 600;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (forced-colors: active) {
+  mark.search-hit { color: HighlightText; background: Highlight; }
+}
 /* 随序 SUIRA · 标准 UI 原子原语层（UI Primitives）
  * 统一 6px 极细滚动条、胶囊拨片开关、分段控件、空状态与自定义 Range 滑杆。
  * 严禁硬编码颜色字面量，全部复用 theme.css 语义令牌。

@@ -21,12 +21,12 @@ async function freePort() {
   await new Promise(resolve => server.close(resolve));
   return port;
 }
-async function until(fn, timeout = 15000) {
+async function until(fn, timeout = 15000, interval = 20) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     const value = await fn();
     if (value) return value;
-    await wait(20);
+    await wait(interval);
   }
   throw Error('等待测试状态超时');
 }
@@ -51,34 +51,47 @@ let editor, probe;
   // Native paste remains covered by running this tool without --panel-only.
   if (process.argv.includes('--panel-only')) {
     const entry = path.join(TMP, 'panel.js');
-    fs.writeFileSync(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(path.join(TMP,'profile'))});require(${JSON.stringify(path.join(ROOT,'main.js'))});`);
+    const profile = path.join(TMP, 'profile');
+    fs.mkdirSync(profile);
+    fs.writeFileSync(path.join(profile, 'suira-data.json'), JSON.stringify({
+      settings: {panelGuideSeen:true, globalShortcutsEnabled:false, recordClipboard:false}
+    }));
+    fs.writeFileSync(entry, `const {app,clipboard,globalShortcut}=require('electron');clipboard.read=async()=>[];clipboard.readText=async()=>'';globalShortcut.register=()=>false;app.setPath('userData',${JSON.stringify(profile)});require(${JSON.stringify(path.join(ROOT,'main.js'))});`);
     const started = performance.now();
     launch(exe, entry, appPort);
     const main = await page(appPort, '/index.html');
-    const quick = await page(appPort, '/quickpanel.html');
-    await quick.evaluate('document.fonts.ready.then(()=>true)');
-    const panelLoadedMs = Math.round(performance.now()-started);
+    // The launcher is created by quick:show and disposed after the idle timeout.
+    let quick;
+    const show = async () => {
+      const start = performance.now();
+      await main.evaluate('window.suira.quick.show()');
+      quick ??= await page(appPort, '/quickpanel.html');
+      await until(() => quick.evaluate("document.visibilityState==='visible'"));
+      assert.ok(await firstPaint());
+      return Math.round(performance.now() - start);
+    };
     const firstPaint = () => quick.evaluate(`document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(document.visibilityState==='visible')))))`);
     const quickReadyMs=[];
+    let panelLoadedMs;
     for(let n=0;n<5;n++){
-      const start=performance.now();
-      await main.evaluate('window.suira.quick.show()');
-      assert.ok(await firstPaint());
-      quickReadyMs.push(Math.round(performance.now()-start));
+      quickReadyMs.push(await show());
+      if (n===0) panelLoadedMs = Math.round(performance.now()-started);
       await quick.evaluate('window.suira.quick.hide()');
       await wait(150);
     }
     const report={panelLoadedMs,quickReadyMs,firstPanelReadyMs:quickReadyMs[0],font:await quick.evaluate('getComputedStyle(document.body).fontFamily')};
     if(process.argv.includes('--idle')){
-      const before=(await (await fetch(`http://127.0.0.1:${appPort}/json/list`)).json()).find(t=>t.url.endsWith('/quickpanel.html')).id;
-      console.log('Waiting 65 seconds to verify idle panel reuse…');
-      await wait(65000);
-      const after=(await (await fetch(`http://127.0.0.1:${appPort}/json/list`)).json()).find(t=>t.url.endsWith('/quickpanel.html')).id;
-      assert.deepEqual(after,before);
-      const start=performance.now();await main.evaluate('window.suira.quick.show()');assert.ok(await firstPaint());report.panelAfterIdleMs=Math.round(performance.now()-start);
+      const hiddenAt = performance.now();
+      await until(async () => {
+        const targets = await (await fetch(`http://127.0.0.1:${appPort}/json/list`)).json();
+        return !targets.some(t => t.url.endsWith('/quickpanel.html'));
+      }, 30000, 200);
+      report.releasedAfterMs = Math.round(performance.now() - hiddenAt);
+      quick = null;
+      report.panelAfterIdleMs = await show();
     }
     fs.writeFileSync(path.join(TMP,'result.json'),JSON.stringify(report,null,2));
-    console.log(JSON.stringify(report));console.log('PASS real panel font readiness, first paint and idle window reuse');return;
+    console.log(JSON.stringify(report));console.log('PASS real panel font readiness, first paint and on-demand window lifecycle');return;
   }
   const dictation = process.argv.includes('--voice');
   const wrapper = path.join(TMP, 'app.js'), editorMain = path.join(TMP, 'editor.js'), html = path.join(TMP, 'editor.html');

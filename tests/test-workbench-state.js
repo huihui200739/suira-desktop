@@ -17,6 +17,14 @@ const context = vm.createContext({
   setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {}, requestAnimationFrame: fn => fn(),
   window: { suira: {}, addEventListener() {}, SuiraUI: { notify() {}, openDialog() {} } }
 });
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/components/search-excerpt.js'), 'utf8'), context);
+const { create } = context.window.SuiraSearchExcerpt;
+const markup = create('a+b').html('👩‍💻'.repeat(9) + '<A+B> & <script>', 30, 4);
+assert.ok(markup.includes('&lt;<mark class="search-hit">A+B</mark>&gt; &amp; &lt;script&gt;'));
+assert.ok(markup.startsWith('…👩‍💻'), 'excerpt preserves the whole leading emoji');
+assert.equal(create('“整体 短语” 交付', true).html('交付 整体 短语').match(/<mark /g).length, 2);
+assert.equal(create('[').html('['), '<mark class="search-hit">[</mark>');
+assert.equal(create('a').html('a'.repeat(1000)).match(/<mark /g).length, 24);
 vm.runInContext(source.slice(0, source.lastIndexOf('\ninit().catch')), context);
 const run = expression => vm.runInContext(expression, context);
 const deferred = () => { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return { promise, resolve, reject }; };

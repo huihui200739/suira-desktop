@@ -1,0 +1,138 @@
+'use strict';
+// node tools/workbench-check.js --search uses only the disposable store.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { connect } = require('./runtime-client');
+
+function seed(store, task) {
+  for (let n = 0; n < 95; n++) {
+    store.addItem({kind:'text', title:'会议记录 ' + n, text:'设计迭代 ' + n + '\n' + '讨论了新版桌面工具的原型和上线要求。'.repeat(15), source:{type:'user', appName:'随序'}});
+  }
+  for (const [i, text] of [
+    '下周五交付插画，周一复核印刷色样。',
+    '整理本周反馈，交付前复核键盘操作与焦点顺序。',
+    'https://example.com/交付/guide',
+    '第二轮交付清单已更新，文件夹里有完整源文件。',
+    '和编辑确认封面尺寸后，交付最终版 PDF。',
+    '今天下午三点，交付演示文稿与项目说明。',
+    '项目背景与讨论过程。'.repeat(27) + '周四上午十点交付原型，周五回访。'
+  ].entries()) {
+    const row = store.addItem({kind:i===2?'link':'text',text,title:i===2?'项目资料':text.slice(0,32),source:{type:'user',appName:'随序'}});
+    if (i === 6) store.addItemToTask(task.id, row.id);
+  }
+}
+
+async function run({page,port,sockets,until,wait}) {
+  if (process.env.SUIRA_SEARCH_SHOTS) fs.mkdirSync(process.env.SUIRA_SEARCH_SHOTS,{recursive:true});
+  const shot = async (target,name) => {
+    if (!process.env.SUIRA_SEARCH_SHOTS) return;
+    await wait(250);
+    const {data}=await target.send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(path.join(process.env.SUIRA_SEARCH_SHOTS,name+'.png'),Buffer.from(data,'base64'));
+  };
+  const input = (target, selector, text) => target.evaluate('(()=>{const field=document.querySelector('+JSON.stringify(selector)+');field.focus();field.value='+JSON.stringify(text)+';field.dispatchEvent(new Event("input",{bubbles:true}));return true;})()');
+  const key = async (target, key) => {
+    for (const type of ['rawKeyDown','keyUp']) await target.send('Input.dispatchKeyEvent',{type,key,code:key});
+  };
+  const show = () => page.evaluate('window.suira.clipboardBar.show()');
+  const paint = target => target.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(document.visibilityState))))');
+  const start = performance.now();
+  await show();
+  const bar = await until(()=>connect(port,t=>t.url.endsWith('/clipboardbar.html')), 'clipboard bar');
+  sockets.push(bar.ws);
+  await bar.send('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await until(()=>bar.evaluate('document.querySelectorAll(".bar-card").length>10'), 'clipboard data');
+  await bar.evaluate('document.fonts.ready.then(()=>true)');
+  await paint(bar);
+  const coldMs = Math.round(performance.now()-start);
+  const readyMs=[];
+  for(let i=0;i<5;i++){
+    await bar.evaluate('window.suira.clipboardBar.hide()');
+    await wait(150);
+    const start=performance.now();
+    await show();
+    assert.equal(await paint(bar),'visible');
+    readyMs.push(Math.round(performance.now()-start));
+  }
+  await bar.evaluate('window.suira.clipboardBar.setPinned(true)');
+  const searchMs=await bar.evaluate('(async()=>{const field=document.querySelector("#bar-search"),ms=[];for(const q of ["设","设计","设计迭代","交","交付",""]) {const start=performance.now();field.value=q;field.dispatchEvent(new Event("input",{bubbles:true}));ms.push(Math.round(performance.now()-start));await new Promise(requestAnimationFrame)}return ms})()');
+  console.log({coldMs,readyMs,searchMs,heapMiB:Math.round((await bar.send('Runtime.getHeapUsage')).usedSize/1048576)});
+  const viewport = async (width, scale, dark) => {
+    await bar.send('Emulation.setDeviceMetricsOverride',{width,height:282,deviceScaleFactor:scale,mobile:false});
+    await bar.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:dark?'dark':'light'}]});
+    await bar.evaluate('document.body.style.background=' + JSON.stringify(dark?'linear-gradient(30deg, #19222c, #414b58)':'linear-gradient(90deg,#dbebf7,#fbebdc)'));
+  };
+  await viewport(1360,1,false);
+  await input(bar,'#bar-search','交付');
+  await shot(bar,'gallery');
+  await key(bar,'ArrowDown');
+  assert.equal(await bar.evaluate('document.querySelector(".is-selected")?.dataset.index'),'1');
+  assert.equal(await bar.evaluate('document.activeElement.id'),'bar-search');
+  assert.equal(await bar.evaluate('document.querySelectorAll(".bar-card .search-hit").length'),7);
+  await key(bar,'ArrowLeft');
+  assert.equal(await bar.evaluate('document.querySelector(".is-selected")?.dataset.index'),'1');
+  await bar.evaluate('document.querySelector("#bar-view-toggle").click()');
+  await viewport(1040,1.25,true);
+  await shot(bar,'split');
+  await key(bar,'ArrowUp');
+  await paint(bar);
+  assert.ok(await bar.evaluate(`(()=>{
+    const body = document.querySelector('#bar-split-body');
+    const hit = body.querySelector('mark')?.getBoundingClientRect();
+    const bounds = body.getBoundingClientRect();
+    return hit && hit.top >= bounds.top && hit.bottom <= bounds.bottom;
+  })()`), 'Deep match visible without scrolling');
+  await shot(bar,'deep');
+  await input(bar,'#bar-search','无此项');
+  assert.ok(await bar.evaluate('!document.querySelector("#bar-position").hasAttribute("data-navigable")'));
+  await shot(bar,'empty');
+  assert.equal(await bar.evaluate('document.querySelector("#bar-split-preview").hidden'),true);
+  await bar.evaluate('document.querySelector("#bar-reset").click()');
+  assert.equal(await bar.evaluate('document.activeElement.id + document.activeElement.value'),'bar-search');
+  await viewport(760,1.5,false);
+  await input(bar,'#bar-search','交付');
+  await shot(bar,'compact');
+  assert.ok(await bar.evaluate(`(()=>{
+    const snippet = document.querySelector('.card-snippet');
+    const hit = snippet.querySelector('mark').getBoundingClientRect();
+    const bounds=snippet.getBoundingClientRect();
+    return hit.right<=bounds.right+1 && hit.bottom<=bounds.bottom+1;
+  })()`),'Narrow split row keeps the match visible');
+  await bar.evaluate('window.suira.clipboardBar.hide()');
+  await input(page,'#task-search','交付');
+  await key(page,'ArrowDown');
+  assert.ok(await page.evaluate('document.activeElement.matches(".task-row") && !!document.activeElement.querySelector(".search-hit")'));
+  await shot(page,'tasks');
+  await key(page,'Escape');
+  assert.equal(await page.evaluate('document.activeElement.id'),'task-search');
+  await page.evaluate('document.querySelector("[data-page=library]").click()');
+  await until(()=>page.evaluate('!!document.querySelector(".library-card")'));
+  await input(page,'#library-search','交付');
+  await until(()=>page.evaluate('document.querySelectorAll(".library-card").length===7'));
+  await shot(page,'library');
+  assert.ok(await page.evaluate('document.querySelector(".library-card .shelf-text mark")?.textContent==="交付"'));
+  await key(page,'ArrowDown');
+  await key(page,'ArrowRight');
+  assert.equal(await page.evaluate('document.activeElement===document.querySelectorAll(".library-card")[1]'),true);
+  await key(page,'ArrowDown');
+  assert.equal(await page.evaluate('document.activeElement===document.querySelectorAll(".library-card")[5]'),true);
+  await shot(page,'focus');
+  await key(page,'Escape');
+  assert.equal(await page.evaluate('document.activeElement.id'),'library-search');
+  await input(page,'#library-search','印刷色样');
+  await key(page,'Enter');
+  await until(()=>page.evaluate('!document.querySelector("#preview").hidden'),'quick Enter');
+  assert.ok(await page.evaluate('document.querySelector("#preview-body").textContent.includes("印刷色样")'), 'Only the new query may open a preview');
+  await key(page,'Escape');
+  await until(()=>page.evaluate('document.querySelector("#preview").hidden'),'dismiss preview');
+  await input(page,'#library-search','确认封面');
+  await key(page,'Enter');
+  await input(page,'#library-search','没有匹配内容');
+  await until(()=>page.evaluate('!!document.querySelector(".library-empty")'),'empty results');
+  assert.ok(await page.evaluate('document.querySelector("#preview").hidden'), 'Typing cancels deferred Enter');
+  await key(page,'Escape');
+  assert.equal(await page.evaluate('document.activeElement.id + document.activeElement.value'),'library-search');
+  console.log('PASS task search, clipboard keyboard and split view, library navigation and delayed results');
+}
+module.exports={seed,run};

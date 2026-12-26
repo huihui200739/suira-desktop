@@ -27,6 +27,8 @@ async function until(fn, label = 'state') {
   const removedTask=store.createTask('验收中会删除的任务');store.addItemToTask(removedTask.id,item.id);
   store.addItem({ kind: 'text', title: '整理结果', text: '保留一个干净的阅读界面。', parentIds: [item.id], source: { type: 'derived' } });
   const link=store.addItem({ kind: 'link', title: '链接示例', text: 'https://example.com', source: { type: 'user' } });
+  const searchCheck = process.argv.includes('--search') && require('./search-flow-check');
+  if (searchCheck) searchCheck.seed(store, task);
   if (measureMotion) for (let index = 0; index < 300; index++) {
     store.addItem({ kind: 'text', title: `Record ${index}: ${index % 2 ? 'blue' : 'green'}`, text: 'Sample content for scroll and filter. '.repeat(5), source: { type: 'user' } });
   }
@@ -51,6 +53,11 @@ async function until(fn, label = 'state') {
     assert.ok(box.hit, 'Reachable pointer target: ' + selector);
     for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
   };
+  if (searchCheck) {
+    await searchCheck.run({page, port, sockets, until, wait});
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (measureMotion) {
     await click('[data-page="library"]');
   await until(() => page.evaluate('document.getElementById("page-library").classList.contains("is-active")'), 'library page visible');
