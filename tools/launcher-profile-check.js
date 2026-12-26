@@ -7,6 +7,7 @@ const {setTimeout: wait} = require('node:timers/promises');
 const root = path.resolve(__dirname, '..');
 const rounds = Math.max(1, Math.min(15, Math.floor(Number(process.env.SUIRA_LAUNCH_ROUNDS)) || 4));
 const repeats = 4;
+const interval = Math.max(20,Math.min(1000,Number(process.env.SUIRA_REOPEN_MS)||150));
 
 async function start() {
   const {spawnSync} = require('node:child_process');
@@ -20,32 +21,41 @@ async function start() {
     await store.save();
     const env = {...process.env, SUIRA_PROFILE_FILE:path.join(tmp, 'samples.json')};
     delete env.ELECTRON_RUN_AS_NODE;
-    const child = spawnSync(require('./runtime-client').electronForTests(), [__filename, '--user-data-dir='+profile],
-      {env, cwd:root, encoding:'utf8', timeout:120000, windowsHide:true});
-    if (child.error) throw child.error;
-    assert.equal(child.status, 0, (child.stdout+child.stderr).slice(-1800));
-    const rows = JSON.parse(fs.readFileSync(env.SUIRA_PROFILE_FILE));
-    assert.equal(rows.length, 2 * rounds * (repeats+1));
-    if (process.env.SUIRA_LAUNCH_REPORT) fs.writeFileSync(process.env.SUIRA_LAUNCH_REPORT, JSON.stringify(rows,null,2)+'\n');
-    const stats = times => {
-      times.sort((a,b)=>a-b);
-      const rank = p => times[Math.ceil(times.length*p)-1];
-      return [rank(.5), rank(.95), rank(1)].join('/');
-    };
-    for (const name of ['quick','clipboardBar']) for (const cold of [true,false]) {
-      const group = rows.filter(row=>row.name===name && Boolean(row.load)===cold);
-      assert.equal(group.length,rounds*(cold?1:repeats));
-      for (const row of group) {
-        assert.equal(row.lists,cold?1:0,'Only fresh windows should fetch an unchanged list');
-        assert.ok(row.settings <= (cold?2:0),'Unexpected settings reads: '+JSON.stringify(row));
-        if(name==='clipboardBar') assert.ok(row.cards>0 && row.cards<=21);
-        if(name==='quick' && cold) assert.equal(row.recentContext,true);
+    const measurements = [];
+    const args = [__filename, '--user-data-dir='+profile];
+    if (process.argv.includes('--gpu-raster')) args.push('--enable-gpu-rasterization');
+    for (const restart of process.argv.includes('--restart') ? [false,true] : [false]) {
+      if(restart) fs.unlinkSync(env.SUIRA_PROFILE_FILE);
+      const child = spawnSync(require('./runtime-client').electronForTests(), args,
+        {env, cwd:root, encoding:'utf8', timeout:120000, windowsHide:true});
+      if (child.error) throw child.error;
+      assert.equal(child.status, 0, (child.stdout+child.stderr).slice(-1800));
+      const rows = JSON.parse(fs.readFileSync(env.SUIRA_PROFILE_FILE));
+      assert.equal(rows.length, 2 * rounds * (repeats+1));
+      measurements.push(...rows.map(row => ({...row, restart})));
+      console.log(restart?'restart':'fresh profile',rows[0].name,rows[0].ready+'ms',rows[0].gpu);
+      const stats = times => {
+        times.sort((a,b)=>a-b);
+        const rank = p => times[Math.ceil(times.length*p)-1];
+        return [rank(.5), rank(.95), rank(1)].join('/');
+      };
+      for (const name of ['quick','clipboardBar']) for (const cold of [true,false]) {
+        const group = rows.filter(row=>row.name===name && Boolean(row.load)===cold);
+        assert.equal(group.length,rounds*(cold?1:repeats));
+        for (const row of group) {
+          assert.equal(row.lists,cold?1:0,'Only fresh windows should fetch an unchanged list');
+          assert.ok(row.updates <= (cold?1:0),'Unexpected update snapshot: '+JSON.stringify(row));
+          assert.ok(row.settings <= (cold?1:0),'Unexpected settings reads: '+JSON.stringify(row));
+          if(name==='clipboardBar') assert.ok(row.cards>0 && row.cards<=21);
+          if(name==='quick' && cold) assert.equal(row.recentContext,true);
+        }
+        console.log(name, cold?'cold':'warm', group.length, 'median/p95/max (ms)', {
+          reveal:stats(group.map(s=>s.reveal)), ready:stats(group.map(s=>s.ready)),
+          lists:group.map(s=>s.lists), times:group.map(s=>s.ready)
+        });
       }
-      console.log(name, cold?'cold':'warm', group.length, 'median/p95/max (ms)', {
-        reveal:stats(group.map(s=>s.reveal)), ready:stats(group.map(s=>s.ready)),
-        lists:group.map(s=>s.lists), times:group.map(s=>s.ready)
-      });
     }
+    if (process.env.SUIRA_LAUNCH_REPORT) fs.writeFileSync(process.env.SUIRA_LAUNCH_REPORT, JSON.stringify(measurements,null,2)+'\n');
   } finally {
     assert.equal(path.dirname(tmp),path.resolve(require('node:os').tmpdir()));
     assert.match(path.basename(tmp),/^suira-latency-\w+$/);
@@ -73,6 +83,7 @@ function observe() {
         if(sample.name==='quick') sample.recentContext=args[0]?.recentContext===true;
       }
       if(channel==='settings:get') sample.settings++;
+      if(channel==='updates:state') sample.updates++;
     }
     const then=performance.now();
     const result=handler(event,...args);
@@ -114,7 +125,7 @@ function observe() {
       for(const name of order) {
         const panel=name==='quick';
         for(let n=0;n<=repeats;n++) {
-          sample={name,show:panel?'quick:show':'clipboard-bar:show',lists:0,settings:0};
+          sample={name,interval,show:panel?'quick:show':'clipboard-bar:show',lists:0,settings:0,updates:0};
           start=performance.now();
           await main.executeJavaScript('window.suira.'+name+'.show()');
           while(!sample.reveal && elapsed()<5000) await wait(2);
@@ -137,8 +148,9 @@ function observe() {
               document.activeElement.id !== 'search'
             `),'Blank space must leave action shortcuts available');
           }
-          await target.webContents.executeJavaScript('window.suira.'+name+'.hide()');
-          await wait(150);
+          // Do not wait for a promise reply on a renderer which is being hidden and throttled.
+          await target.webContents.executeJavaScript('void window.suira.'+name+'.hide();true');
+          await wait(interval);
           assert.ok(!target.isVisible());
         }
         // Force the same next-window path without inserting eight seconds between samples.
@@ -147,6 +159,8 @@ function observe() {
         await wait(250);
       }
     }
+    const status=app.getGPUFeatureStatus();
+    rows[0].gpu={compositor:status.gpu_compositing, raster:status.rasterization, canvas:status['2d_canvas']};
     fs.writeFileSync(process.env.SUIRA_PROFILE_FILE,JSON.stringify(rows));
     app.exit(0);
   }

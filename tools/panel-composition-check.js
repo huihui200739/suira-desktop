@@ -41,6 +41,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn){for(let
    }
    await wait(240);
    const facts=await panel.evaluate('(()=>{const root=getComputedStyle(document.documentElement);const point=selector=>{const e=document.querySelector(selector);if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width*.08,y:r.y+r.height*.5};};const cap=document.querySelector(".key[data-key=T] .key-face")?.getBoundingClientRect();const chosen=document.querySelector(".panel-modes .shared-selection")?.getBoundingClientRect();const active=document.querySelector(".panel-modes [aria-pressed=true], .panel-modes .is-active");return {rim:cap?{x:cap.x+cap.width/2,y:cap.y}:null,ink:active?getComputedStyle(active).color.match(/[0-9.]+/g).slice(0,3).map(Number):null,width:innerWidth,base:{x:12,y:innerHeight*.5},key:point(".key[data-key=T] .key-face"),selected:chosen?{x:chosen.x+chosen.width*.5,y:chosen.y+3}:null,floating:root.getPropertyValue("--floating-surface").trim(),accent:root.getPropertyValue("--accent-9").trim(),capTop:getComputedStyle(document.getElementById("panel")||document.documentElement).getPropertyValue("--cap-top").trim(),capBottom:getComputedStyle(document.getElementById("panel")||document.documentElement).getPropertyValue("--cap-bottom").trim()};})()');
+   if(surface==='panel')facts.caption=await panel.evaluate(`(()=>{
+     const label=document.querySelector('.key[data-key=T] .key-name');
+     const r=label.getBoundingClientRect();
+     return {ink:getComputedStyle(label).color.match(/[0-9.]+/g).slice(0,3).map(Number),
+       bg:{x:r.left-3,y:r.top+r.height/2},material:document.documentElement.dataset.glassMode};
+   })()`);
    const info=await main.evaluate('window.suira.app.info()'),file=path.join(output || path.join(root,'docs/product'),'composition-'+version+'-'+theme+'-'+wallpaper.name+'.png');
    const physical=point=>({x:Math.round(point.x*info.rect.width/facts.width),y:Math.round(point.y*info.rect.width/facts.width)});
    const base=physical(facts.base);
@@ -56,9 +62,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn){for(let
      const rim=Math.max(...[0,.5,1,1.5,2].map(dy=>luminance(sample({x:facts.rim.x,y:facts.rim.y+dy}))));
      assert.ok(rim-brightness.base>.025,'Key rim must separate from the desktop');
      assert.ok(brightness.selected>brightness.key,'Active tab must be raised above the key layer');
+     const bg=luminance(sample(facts.caption.bg)), caption=luminance(facts.caption.ink);
+     proof.captionContrast=Number(((Math.max(bg,caption)+.05)/(Math.min(bg,caption)+.05)).toFixed(2));
+     assert.ok(proof.captionContrast>=4.5,'Action name contrast on '+theme+'/'+wallpaper.name+' is '+proof.captionContrast);
      const ink=luminance(facts.ink);
      assert.ok((Math.max(ink,brightness.selected)+.05)/(Math.min(ink,brightness.selected)+.05)>=4.5,'Selected label needs 4.5:1 contrast on the actual surface');
    }
+ }
+ if(surface==='panel' && scenes.at(-1).tokens.caption.material==='liquid'){
+   // Exercise live changes on the same window and respect a forced solid system theme.
+   for(const panelMaterial of ['clear','soft','solid','liquid']){
+     assert.ok((await main.evaluate('window.suira.settings.update('+JSON.stringify({panelMaterial})+')')).ok);
+     await until(()=>panel.evaluate('document.documentElement.dataset.glassMode==='+JSON.stringify(panelMaterial)));
+   }
+   console.log('PASS panel material changes on the same window');
  }
  fs.writeFileSync(path.join(output || path.join(root,'docs'),'composition-'+version+'.json'),JSON.stringify({version,surface,note:'Synthetic backgrounds are displayed behind the test surface. Desktop wallpaper and user profiles are unchanged.',scenes},null,2)+'\n');
  console.log('PASS '+surface+' on three native desktop backgrounds in light and dark UI');

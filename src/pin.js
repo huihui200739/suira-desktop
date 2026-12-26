@@ -984,6 +984,7 @@
   window.addEventListener('blur', () => { altHeld = false; rulerDrag = null; hideRuler(); hideMenu(); if (!drag?.native) endDrag(false); restorePassthroughOnLeave(); });
   api.getData().then(result => {
     if (!result.ok) throw Error(result.error);
+    $('top-item').setAttribute('aria-checked', String(result.alwaysOnTop));
     textMode = result.data.kind === 'text';
     $('pin-image').hidden = textMode;
     $('pin-text').hidden = !textMode;

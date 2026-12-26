@@ -658,8 +658,11 @@ app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-domain-reliability');
 app.commandLine.appendSwitch('no-pings');
-// Keep GPU composition available for full-screen drag selection and live previews.
-// The Chromium --disable-gpu-compositing switch remains available for driver troubleshooting.
+// Cold GPU tile raster stalls both launchers on Windows. Keep hardware canvas and compositing.
+if (process.platform === 'win32' && !app.commandLine.hasSwitch('enable-gpu-rasterization') &&
+    !app.commandLine.hasSwitch('disable-gpu-rasterization')) {
+  app.commandLine.appendSwitch('disable-gpu-rasterization');
+}
 
 /*
  * 数据目录的回落。
@@ -1238,7 +1241,6 @@ function positionQuickPanel(win, mode = store?.getSettings().panelPresentation |
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const fullscreen = mode === 'fullscreen';
   const nextMode = fullscreen ? 'fullscreen' : 'window';
-  win.__changingPresentation = true;
   // Electron's thickFrame:false Windows path only changes bounds; its
   // isFullScreen() remains false. Track this borderless launchpad explicitly.
   win.__launchpadFullscreen = fullscreen;
@@ -1264,12 +1266,15 @@ function positionQuickPanel(win, mode = store?.getSettings().panelPresentation |
   clearTimeout(win.__presentationTimer);
   win.__presentationTimer = setTimeout(() => {
     if (win.isDestroyed()) return;
-    win.__changingPresentation = false;
     if (win.isVisible() && !win.isFocused() && !altPeek.isPeekOpen && !panelBindingPickerOpen && !win.__panelDragging && !win.webContents.isDevToolsOpened()) {
       hideQuickPanel();
     }
   }, 350);
   if (!skipClip) clipFloatingSurface(win);
+  // Reuse the bounds read above. On fractional DPI Windows may round a requested resize.
+  if (previous.width === next.width && previous.height === next.height) return false;
+  const actual=win.getBounds();
+  return previous.width !== actual.width || previous.height !== actual.height;
 }
 
 function clipFloatingSurface(win) {
@@ -1525,7 +1530,7 @@ async function rememberReturnTarget(selectionMethod = 'unknown',knownSnapshot) {
 /* ---------- 浮层生命周期：用完一段时间就还内存 ---------- */
 
 /*
- * 隐藏窗口闲置后回收；动作面板和剪贴板保留 20 秒，其他浮层默认保留 15 秒。
+ * 隐藏窗口闲置后回收；动作面板和剪贴板保留 8 秒，其他浮层默认保留 15 秒。
  * 截图隐藏时立即释放图像和画布，兼顾再次唤起速度与大图内存占用。
  */
 const HOT_WINDOW_IDLE_MS = 15 * 1000;
@@ -1616,10 +1621,8 @@ async function showQuickPanel({ focus = true, launchpad = false } = {}) {
     await win.__loaded;
     if (revision!==quickShowRevision || win.isDestroyed()) return;
     if (launchpad || !win.isVisible()) {
-      const before = win.getBounds();
-      positionQuickPanel(win, launchpad ? 'fullscreen' : undefined, { skipClip: true });
-      const after = win.getBounds();
-      if (launchpad || before.width !== after.width || before.height !== after.height) primeQuickFrame(win, launchpad);
+      const resized = positionQuickPanel(win, launchpad ? 'fullscreen' : undefined, { skipClip: true });
+      if (launchpad || resized) primeQuickFrame(win, launchpad);
     }
     await win.__frameReady;
     // Coalesce a hide/toggle queued in the same input turn without a timed fade.
@@ -3556,7 +3559,7 @@ async function reopenCapture(context) {
   }
 }
 
-async function completeCapture(dataUrl, action, session, draft) {
+async function completeCapture(dataUrl, action, session, draft, region) {
   const targetId = action === 'shelf' ? await chooseTask() : '';
   if (action === 'shelf' && (!targetId || session !== capturePayload)) return { ok:false, canceled:true };
   const { image, filePath: writtenPath, png } = await saveDataUrlImage(dataUrl);
@@ -3583,9 +3586,7 @@ async function completeCapture(dataUrl, action, session, draft) {
     await writeClipboardImage(image, { png, beforeWrite: () => session === capturePayload });
   }
   if (!session.reedit && ['copy','save','pin','shelf'].includes(action)) captureWorkflow?.enqueue(item.id);
-  if (action === 'pin') {
-    createPinWindow(pathToFileURL(filePath).href, image.getSize());
-  } else if (action === 'shelf') {
+  if (action === 'shelf') {
     const task = store.getTask(targetId);
     if (!task || task.archived || !store.addItemToTask(targetId, item.id)) return { ok:false, error:'目标任务已不存在' };
     await store.save();
@@ -3608,7 +3609,13 @@ async function completeCapture(dataUrl, action, session, draft) {
   }
   const current = session === capturePayload;
   if (current) hideOverlayWindow();
+  // Restoring the pre-capture window stack can demote a pin created under the overlay.
+  if (current && action === 'pin') {
+    const anchor = session.reedit ? null : {region, bounds:session.bounds};
+    createPinWindow(pathToFileURL(filePath).href, image.getSize(), item, {anchor});
+  }
   broadcast('content:changed', { itemId: item?.id || '' });
+  if (!current && action === 'pin') return { ok:false, canceled:true };
   if (current && (action === 'copy' || action === 'save')) {
     const reedit = draft?.dataUrl && draft.selection ? {
       dataUrl: draft.dataUrl, selection: draft.selection, annotations: draft.annotations,
@@ -5366,7 +5373,7 @@ function registerIpc() {
     if (blocked) return blocked;
     finishingCapture = session;
     try {
-      const result = await completeCapture(payload?.dataUrl, payload?.action || 'copy', session, payload?.draft);
+      const result = await completeCapture(payload?.dataUrl, payload?.action || 'copy', session, payload?.draft, payload?.region);
       if(result.ok) captureRegions.remember(session,payload?.region);
       if(result.ok&&documentCapture&&session===capturePayload){
         const item=session.intent==='document-text'?result.output:result.item;

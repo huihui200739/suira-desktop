@@ -1613,22 +1613,36 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#recent-
 function renderRecentContext(){
   clearTimeout(contextTimer);const previous=currentContext,now=Date.now(),item=derivedContext&&now-derivedContext.createdAt<60000?derivedContext:selectionContext&&now-selectionContext.createdAt<60000?selectionContext:state.recentItem;
   currentContext=contextEnabled&&item&&now-Number(item.createdAt)>=0&&now-Number(item.createdAt)<60000?item:null;
-  if(!currentContext)closeRecentContext();
-  $('#recent-context').hidden=!currentContext;$('#recent-context-trigger').hidden=!currentContext;
-  if(!currentContext){if(previous)contextStrip?.refresh();return;}
-  const selected=selectionContext===currentContext;
-  $('#recent-context-trigger span').textContent=selected?'选中文字':'最近';
-  $('#recent-context-label').textContent=selected?'选中文字':'最近'+(currentContext.kind==='image'?'图片':'复制');
-  const age=Math.floor((now-currentContext.createdAt)/1000);$('#recent-context-time').textContent=age<1?'刚刚':age+' 秒前';
-  const image=$('#recent-context-image');image.hidden=currentContext.kind!=='image'||!currentContext.thumbnail;
-  // 每秒重设同一个 data URL 会让浏览器反复解码整张缩略图；值没变就别写
-  if(!image.hidden){if(image.getAttribute('src')!==currentContext.thumbnail)image.src=currentContext.thumbnail;}
-  else image.removeAttribute('src');
-  $('#recent-context-text').textContent=currentContext.text||currentContext.title||'图片';if(previous!==currentContext)contextStrip?.refresh();
-  // 面板隐藏后别让常驻渲染进程每秒醒来重绘：降到 2 秒，显示时 onShown 会立即刷新
+  if(previous!==currentContext) {
+    const trigger=$('#recent-context-trigger');
+    $('#recent-context').hidden=trigger.hidden=!currentContext;
+    if(!currentContext) {
+      closeRecentContext();
+      $('#recent-context-image').removeAttribute('src');
+      $('#recent-context-text').textContent='';
+    } else {
+      const selected=selectionContext===currentContext;
+      trigger.querySelector('span').textContent=selected?'选中文字':'最近';
+      $('#recent-context-label').textContent=selected?'选中文字':'最近'+(currentContext.kind==='image'?'图片':'复制');
+      const image=$('#recent-context-image');
+      image.hidden=currentContext.kind!=='image'||!currentContext.thumbnail;
+      if(image.hidden)image.removeAttribute('src');
+      else if(image.getAttribute('src')!==currentContext.thumbnail)image.src=currentContext.thumbnail;
+      $('#recent-context-text').textContent=currentContext.text||currentContext.title||'图片';
+    }
+    contextStrip?.refresh();
+  }
+  if(!currentContext)return;
+  const age=Math.floor((now-currentContext.createdAt)/1000);
+  const time=$('#recent-context-time'), label=age<1?'刚刚':age+' 秒前';
+  if(time.textContent!==label)time.textContent=label;
+  // 隐藏时暂停计时，显示时重新核对内容是否过期。
   if(!document.hidden) contextTimer=setTimeout(renderRecentContext,Math.min(1000,Math.max(1,60000-(now-currentContext.createdAt))));
 }
-window.suira.quick.onSelection?.(item=>{selectionContext=item;derivedContext=null;renderRecentContext();});
+window.suira.quick.onSelection?.(item=>{
+  if (!item && !selectionContext && !derivedContext) return;
+  selectionContext=item;derivedContext=null;renderRecentContext();
+});
 let recentDirty = false;
 async function loadRecent() {
   const token=++contextRevision;
@@ -1913,7 +1927,9 @@ function installEvents() {
       toast(count ? '已保存，' + count + ' 个冲突键可在底栏调整' : '设置已保存');
     }
   });
-  const syncMaterial=settings=>{const value=settings.panelMaterial||'soft';$('#panel').style.setProperty('--panel-opacity',({soft:.94,clear:.87,solid:.98})[value]||.94);$$('[data-material]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.material===value)));const compact=settings.panelCompact===true;if(compact!==state.compact){state.compact=compact;renderKeys();}$('#panel-compact').setAttribute('aria-checked',String(compact));
+  const syncMaterial=settings=>{
+    window.SuiraGlass?.setPanelMaterial(settings.panelMaterial);
+    const value=settings.panelMaterial||'liquid';$('#panel').style.setProperty('--panel-opacity',({soft:.94,clear:.87,solid:.98})[value]||.94);$$('[data-material]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.material===value)));const compact=settings.panelCompact===true;if(compact!==state.compact){state.compact=compact;renderKeys();}$('#panel-compact').setAttribute('aria-checked',String(compact));
     const layout = $('#quick-layout');
     layout.setAttribute('aria-pressed', String(compact));
     layout.querySelector('span').textContent = compact ? '显示全部键位' : '隐藏空键';
@@ -2183,6 +2199,7 @@ function installEvents() {
   // guide independently, while retaining the dismissal guard for late replies.
   panelSettingsReady.then(()=>openGuide(null,true)).catch(()=>{});
   $('#update-close').onclick=closeUpdates;
+  // The main process broadcasts changes to hidden panels too. Read only once per window.
   window.suira.updates?.onState(renderUpdate);
   window.suira.updates?.state?.().then(value => { if (value && updateState.phase === 'idle') renderUpdate(value); }).catch(()=>{});
   $('#quick-update').onclick = () => openUpdates();
@@ -3420,7 +3437,6 @@ function installEvents() {
     } else {
       renderRecentContext();
     }
-    window.suira.updates?.state?.().then(value => { if (value) renderUpdate(value); }).catch(() => {});
     syncStatusRotation();
     if (!directApps) openGuide(null,true)?.catch(()=>{});
   });

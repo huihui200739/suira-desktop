@@ -15,6 +15,9 @@
   --key-unit: calc(var(--key-size) + var(--key-gap));
 }
 
+/* Action labels sit directly on the desktop tint. Keep their contrast on dark wallpapers. */
+:root[data-glass-mode="liquid"] { --glass-density: 61%; }
+
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
 body { color: var(--ink); font-size: 13px; }

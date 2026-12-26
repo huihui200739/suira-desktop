@@ -28,9 +28,12 @@ async function until(fn, label = 'state') {
   store.addItem({ kind: 'text', title: '整理结果', text: '保留一个干净的阅读界面。', parentIds: [item.id], source: { type: 'derived' } });
   const link=store.addItem({ kind: 'link', title: '链接示例', text: 'https://example.com', source: { type: 'user' } });
   const searchCheck = process.argv.includes('--search') && require('./search-flow-check');
-  if (searchCheck) searchCheck.seed(store, task);
+  if (searchCheck) {
+    searchCheck.seed(store, task);
+    for (let i=1; i<=8; i++) store.createTask('交付阶段 '+i);
+  }
   if (measureMotion) for (let index = 0; index < 300; index++) {
-    store.addItem({ kind: 'text', title: `Record ${index}: ${index % 2 ? 'blue' : 'green'}`, text: 'Sample content for scroll and filter. '.repeat(5), source: { type: 'user' } });
+    store.addItem({ kind: 'text', title: `Record ${index}: ${index % 2 ? 'blue' : 'green'}`, text: index + ' Sample content for scroll and filter. '.repeat(5), source: { type: 'user' } });
   }
   await store.save();
   const server = net.createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -41,7 +44,8 @@ async function until(fn, label = 'state') {
   const executable = process.env.SUIRA_TEST_ELECTRON || ['C:/suira-electron/electron.exe', path.join(root, 'node_modules/electron/dist/electron.exe')].find(p => fs.existsSync(p));
   assert.ok(executable, 'An Electron runtime must be installed');
   const log = fs.openSync(path.join(tmp, 'app.log'), 'w');
-  child = spawn(executable, [entry, '--user-data-dir='+profile, '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=' + port], { cwd: appRoot, env, windowsHide: true, stdio: ['ignore', log, log] }); fs.closeSync(log);
+  const raster = measureMotion && process.argv.includes('--gpu-raster') ? ['--enable-gpu-rasterization'] : [];
+  child = spawn(executable, [entry, ...raster, '--user-data-dir='+profile, '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=' + port], { cwd: appRoot, env, windowsHide: true, stdio: ['ignore', log, log] }); fs.closeSync(log);
   const page = await until(() => connect(port, target => target.url.endsWith('/index.html')), 'workbench window'); sockets.push(page.ws);
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await page.send('Runtime.enable'); page.ws.addEventListener('message', event => { const data = JSON.parse(event.data); if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description || data.params.exceptionDetails.text); });
@@ -60,8 +64,9 @@ async function until(fn, label = 'state') {
   }
   if (measureMotion) {
     await click('[data-page="library"]');
-  await until(() => page.evaluate('document.getElementById("page-library").classList.contains("is-active")'), 'library page visible');
-    await until(() => page.evaluate('document.querySelectorAll("#library-grid .library-card").length === 300'), '300 library records');
+    await until(() => page.evaluate('document.getElementById("page-library").classList.contains("is-active")'), 'library page visible');
+    // content:page returns 60 cards, even when the collection spans hundreds of records.
+    await until(() => page.evaluate('document.querySelectorAll("#library-grid .library-card").length === 60 && document.querySelector(".lib-count").textContent.includes("303")'), 'first of six library pages');
     await page.send('Performance.enable');
     const metrics = async () => Object.fromEntries((await page.send('Performance.getMetrics')).metrics.map(metric => [metric.name, metric.value]));
     for (const filter of [false, true]) {
@@ -70,23 +75,26 @@ async function until(fn, label = 'state') {
         const search = document.getElementById('library-search');
         const scroll = document.querySelector('.main-scroll');
         const samples = [], counts = new Set();
+        let maxScroll = 0;
         let previous;
         function frame(now) {
           if (previous !== undefined) samples.push(now - previous);
           previous = now;
           counts.add(document.querySelector('.lib-count').textContent);
-          if (samples.length >= 120) { resolve({samples, counts:[...counts]}); return; }
-          if (${filter} && samples.length % 10 === 0) {
-            search.value = samples.length % 20 === 0 ? 'blue' : '';
+          if (samples.length >= 120) { resolve({samples, maxScroll, counts:[...counts]}); return; }
+          if (${filter} && samples.length % 30 === 0) {
+            search.value = samples.length % 60 === 0 ? 'blue' : '';
             search.dispatchEvent(new Event('input', {bubbles:true}));
           }
-          scroll.scrollTop += 40;
+          scroll.scrollTop += samples.length % 60 < 30 ? 40 : -40;
+          maxScroll = Math.max(maxScroll,scroll.scrollTop);
           requestAnimationFrame(frame);
         }
         requestAnimationFrame(frame);
       })`);
       const after = await metrics(), sorted = sample.samples.sort((a, b) => a - b);
-      assert.equal(sample.counts.length, filter ? 2 : 1, 'Exercise the intended list states');
+      assert.ok(filter ? sample.counts.some(s => s.startsWith('150 ')) && sample.counts.length >= 2 : sample.counts.length === 1, 'Exercise the intended list states: '+JSON.stringify(sample.counts));
+      assert.ok(sample.maxScroll>200,'Scroll through rendered cards');
       const round = number => Number(number.toFixed(2));
       const baseline = sorted[59];
       console.log('MOTION', JSON.stringify({filter, samples: sorted.length, medianMs: round(baseline), p95Ms: round(sorted[113]),

@@ -1,7 +1,8 @@
  'use strict';
 // Real Windows backdrop with a shared glass finish. No wallpaper or screenshots.
 (() => {
- const root=document.documentElement,api=window.suira,modes=['clear','liquid','soft','solid'],labels=['轻透玻璃','实时玻璃','柔和磨砂','纯色'];let mode='liquid',reduced=false,isPanel=false;
+ const root=document.documentElement,api=window.suira,modes=['clear','liquid','soft','solid'],labels=['轻透玻璃','实时玻璃','柔和磨砂','纯色'];let mode='liquid',reduced=false;
+ const isPanel=/\/quickpanel\.html(?:$|[?#])/i.test(String(location.pathname||location.href||''));
  function syncPreview(nextMode){
   const preview=document.getElementById('appearance-live-preview');
   const matTag=document.getElementById('preview-material-tag');
@@ -17,7 +18,6 @@
   syncPreview(mode);
  }
  async function mount(){
-  isPanel=/\/quickpanel\.html(?:$|[?#])/i.test(String(location.pathname||location.href||''));
   const surface=isPanel?document.querySelector('.panel'):document.querySelector('.app-shell,.bar,.note');if(!surface)return;
   root.classList.add('liquid-ui');surface.classList.add('glass-window');
   const scene=document.createElement('div');scene.className='glass-scene';scene.setAttribute('aria-hidden','true');surface.prepend(scene);
@@ -34,12 +34,14 @@
    input.addEventListener('change',async event=>{const nextMode=modes[Math.max(0,Math.min(modes.length-1,Number(event.target.value)||0))];try{const result=await api.settings.update({panelMaterial:nextMode});sync(result?.settings||{panelMaterial:nextMode});}catch{sync({panelMaterial:mode});}});
   }
   // Solid utility windows have no material controls or settings:get permission.
-  if (isPanel || input) {
+  if (input) {
    api?.settings?.get?.().then(sync).catch(()=>sync());
    api?.settings?.onChanged?.(sync);
   }
-  sync();
+  sync({panelMaterial:mode});
   try{const prefs=await api?.material?.preferences?.();root.dataset.glassBackend=prefs?.nativeGlass?'native':'alpha';reduced=Boolean(prefs?.reducedTransparency||prefs?.highContrast);sync({panelMaterial:mode});}catch{root.dataset.glassBackend='alpha';}
  }
+ // quickpanel already owns its initial settings request and change subscription.
+ if(isPanel)window.SuiraGlass={setPanelMaterial:panelMaterial=>sync({panelMaterial})};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

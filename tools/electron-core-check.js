@@ -96,6 +96,81 @@ async function waitFor(check, timeoutMs = 6000, intervalMs = 250) {
   return null;
 }
 
+async function pinFlowCheck({main,startOverlay,input}) {
+  const user = require('koffi').load('user32.dll');
+  const rect = user.func('__stdcall','GetWindowRect','int',['uintptr_t','void *']);
+  const dc = user.func('__stdcall','GetDC','uintptr_t',['uintptr_t']);
+  const release = user.func('__stdcall','ReleaseDC','int',['uintptr_t','uintptr_t']);
+  const pixel = require('koffi').load('gdi32.dll').func('__stdcall','GetPixel','uint32',['uintptr_t','int','int']);
+  const info = () => evaluate(main.send,'window.suira.app.info()');
+  function sample(pin) {
+    const bounds = Buffer.alloc(16);
+    assert.ok(rect(Number(pin.hwnd),bounds));
+    const x = (bounds.readInt32LE(0)+bounds.readInt32LE(8))>>1;
+    const y = (bounds.readInt32LE(4)+bounds.readInt32LE(12))>>1;
+    const owned = dc(0);
+    try { return pixel(owned,x,y); } finally { release(0,owned); }
+  }
+  const colors = [0x8354e2,0x63b719];
+  async function verifyVisible(count) {
+    const visible = await waitFor(async()=>{
+      const pins=(await info()).pins;
+      if (pins.length!==count || !pins.every(p=>p.visible && p.top &&
+        Math.abs(p.bounds.width-280)<=3 && Math.abs(p.bounds.height-160)<=3)) return false;
+      const pixels=pins.map(sample);
+      return colors.slice(0,count).every(c=>pixels.some(p=>[0,8,16].every(shift=>
+        Math.abs(((c>>shift)&255)-((p>>shift)&255))<=4)));
+    },4000,80);
+    assert.ok(visible,'Expected topmost pins at selection scale with distinct desktop pixels: '+JSON.stringify((await info()).pins));
+  }
+  for (const [i,x] of [120,600].entries()) {
+    const overlay = await startOverlay();
+    try {
+      assert.ok(await waitFor(()=>evaluate(overlay.send,'document.querySelector("#loading-state").hidden && !!state.image')));
+      // Export only synthetic pixels, even though the full native capture and selection paths run.
+      await evaluate(overlay.send,`(()=>{
+        const canvas=document.createElement('canvas');
+        canvas.width=state.image.width;canvas.height=state.image.height;
+        const ctx=canvas.getContext('2d');ctx.fillStyle='${i?'#19b763':'#e25483'}';
+        ctx.fillRect(0,0,canvas.width,canvas.height);state.image=canvas;state.rawTiles=[];
+      })()`);
+      for (const [type,dx,dy] of [['mousePressed',0,0],['mouseMoved',90,50],['mouseMoved',280,160],['mouseReleased',280,160]]) {
+        if(type==='mouseReleased' && process.argv.includes('--measure-motion')) {
+          const times = await evaluate(overlay.send,`new Promise(resolve=>{
+            const root=document.querySelector('#capture-root'), times=[];
+            let last;
+            function frame(now) {
+              if(last!==undefined)times.push(now-last);
+              last=now;
+              if(times.length===120){ resolve(times); return; }
+              const k=Math.abs(times.length-60)/60;
+              root.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:1,pointerType:'mouse',
+                clientX:${x}+100+180*k,clientY:180+100*k,buttons:1}));
+              requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+          })`);
+          times.sort((a,b)=>a-b);
+          console.log('Selection drag median/p95/max ms', [59,113,119].map(n=>times[n].toFixed(1)));
+        }
+        await overlay.send('Input.dispatchMouseEvent',{type,x:x+dx,y:120+dy,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
+      }
+      assert.ok(await evaluate(overlay.send,'!document.getElementById("tool-dock").hidden'));
+      for(const key of ['p','q']) for(const type of ['rawKeyDown','keyUp']) {
+        await overlay.send('Input.dispatchKeyEvent',{type,key,code:'Key'+key.toUpperCase()});
+      }
+      await verifyVisible(i+1);
+    } finally {overlay.ws.close();}
+  }
+  const toggle=async()=>{ fs.writeFileSync(input+'.toggle','1');return (await info()).toggle; };
+  const hidden=await toggle();
+  assert.ok(hidden?.hidden && hidden.count===2 && (await info()).pins.every(p=>!p.visible));
+  const shown=await toggle();
+  assert.ok(!shown?.hidden && shown?.count===2);
+  await verifyVisible(2);
+  console.log('PASS capture → P → Q twice, hide and restore two pins with distinct desktop pixels');
+}
+
 (async () => {
   const server = net.createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -106,12 +181,36 @@ async function waitFor(check, timeoutMs = 6000, intervalMs = 250) {
   await fixture.updateSettings({ panelGuideSeen: true, globalShortcutsEnabled: false, recordClipboard: true });
   await fixture.save();
   const nativeDialog = process.argv.includes('--native-dialog');
+  const pinFlow = process.argv.includes('--pin-flow');
   const ownerFile = path.join(tempDir, 'modal-owner');
   const entry = path.join(tempDir, 'app.js');
   fs.writeFileSync(entry, `
     const { app, clipboard, dialog, globalShortcut } = require('electron');
     const fs = require('node:fs');
     const input = ${JSON.stringify(input)}, output = ${JSON.stringify(output)};
+    if (${pinFlow}) {
+      const { ipcMain, BrowserWindow } = require('electron');
+      const shortcuts = require(${JSON.stringify(path.join(root,'lib/shortcuts'))});
+      const original = shortcuts.ShortcutManager;
+      let toggle;
+      shortcuts.ShortcutManager = class extends original {
+        constructor(opts) { super(opts); toggle = this.handlers.pinnedToggle; }
+      };
+      // An isolated probe for the actual shortcut handler, without registering a global hotkey.
+      const register = ipcMain.handle.bind(ipcMain);
+      ipcMain.handle = (name,fn) => register(name, name !== 'app:info' ? fn : async (...args) => {
+        const info = await fn(...args);
+        if (fs.existsSync(input+'.toggle')) {
+          fs.unlinkSync(input+'.toggle');
+          info.toggle = toggle();
+        }
+        info.pins = BrowserWindow.getAllWindows().filter(w=>w.__pinData).map(w=>({
+          bounds:w.getBounds(), visible:w.isVisible(), top:w.isAlwaysOnTop(),
+          hwnd:String(w.getNativeWindowHandle().readBigUInt64LE())
+        }));
+        return info;
+      });
+    }
     const nativeSave = dialog.showSaveDialog.bind(dialog);
     let exerciseNative = ${nativeDialog};
     dialog.showSaveDialog = async (parent, options) => {
@@ -165,7 +264,7 @@ async function waitFor(check, timeoutMs = 6000, intervalMs = 250) {
   const executable = [process.env.SUIRA_TEST_ELECTRON, 'C:/suira-electron/electron.exe', path.join(root, 'node_modules/electron/dist/electron.exe')].filter(Boolean).find(fs.existsSync);
   assert.ok(executable, 'An Electron runtime must be installed');
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
-  child = spawn(executable, [entry, '--user-data-dir='+USER_DATA, '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${PORT}`], { cwd: root, env, windowsHide: true, stdio: ['ignore','ignore','inherit'] });
+  child = spawn(executable, [entry, ...(pinFlow && process.argv.includes('--gpu-raster') ? ['--enable-gpu-rasterization'] : []), '--user-data-dir='+USER_DATA, '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${PORT}`], { cwd: root, env, windowsHide: true, stdio: ['ignore','ignore','inherit'] });
   exited = once(child, 'exit').catch(error => { console.error(error.message); process.exitCode = 1; });
   const pageTargets = async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).filter(t => t.type === 'page');
   const overlayTargets = async () => (await pageTargets()).filter(t => t.url.endsWith('/overlay.html'));
@@ -191,6 +290,10 @@ async function waitFor(check, timeoutMs = 6000, intervalMs = 250) {
       return result;
     } finally { overlay.ws.close(); }
   };
+  if (pinFlow) {
+    await pinFlowCheck({ main, startOverlay, input });
+    return;
+  }
   const png = new PNG({ width: 36, height: 36 });
   png.data.fill(255);
   const dataUrl = () => 'data:image/png;base64,' + PNG.sync.write(png).toString('base64');

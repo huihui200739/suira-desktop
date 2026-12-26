@@ -48,7 +48,7 @@ async function run({page,port,sockets,until,wait}) {
   const coldMs = Math.round(performance.now()-start);
   const readyMs=[];
   for(let i=0;i<5;i++){
-    await bar.evaluate('window.suira.clipboardBar.hide()');
+    await bar.evaluate('void window.suira.clipboardBar.hide();true');
     await wait(150);
     const start=performance.now();
     await show();
@@ -107,13 +107,25 @@ async function run({page,port,sockets,until,wait}) {
     const bounds=snippet.getBoundingClientRect();
     return hit.right<=bounds.right+1 && hit.bottom<=bounds.bottom+1;
   })()`),'Narrow split row keeps the match visible');
-  await bar.evaluate('window.suira.clipboardBar.hide()');
+  await bar.evaluate('void window.suira.clipboardBar.hide();true');
   await input(page,'#task-search','交付');
   await key(page,'ArrowDown');
   assert.ok(await page.evaluate('document.activeElement.matches(".task-row") && !!document.activeElement.querySelector(".search-hit")'));
+  await key(page,'ArrowRight');
+  const taskIndex = () => page.evaluate('[...document.querySelectorAll("#task-list .task-row")].indexOf(document.activeElement)');
+  assert.equal(await taskIndex(),1);
+  const nextRow = await page.evaluate(`(()=>{
+    const cards=[...document.querySelectorAll('#task-list .task-row')].map(el=>el.parentElement.getBoundingClientRect());
+    return cards.findIndex(r=>r.top>cards[1].top+4 && Math.abs(r.left-cards[1].left)<2);
+  })()`);
+  assert.ok(nextRow>2,'The task fixture needs at least two rows and two columns');
+  await key(page,'ArrowDown');
+  assert.equal(await taskIndex(),nextRow,'Down should keep the second column');
   await shot(page,'tasks');
+  await key(page,'ArrowUp');
+  assert.equal(await taskIndex(),1);
   await key(page,'Escape');
-  assert.equal(await page.evaluate('document.activeElement.id'),'task-search');
+  assert.equal(await page.evaluate('document.activeElement.id + document.activeElement.value'),'task-search交付');
   await page.evaluate('document.querySelector("[data-page=library]").click()');
   await until(()=>page.evaluate('!!document.querySelector(".library-card")'));
   await input(page,'#library-search','交付');

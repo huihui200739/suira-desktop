@@ -286,7 +286,7 @@ function makeValidPngBuffer(w = 4, h = 4) {
 
   const fakeWindowIpc = {
     create: (_role, opts) => {
-      let bounds = { x: 100, y: 100, width: opts.width, height: opts.height };
+      let bounds = { x: opts.x ?? 100, y: opts.y ?? 100, width: opts.width, height: opts.height };
       let visible = true, opacity = 1;
       fakeWin = {
         webContents: { send: (ch, v) => sent.push([ch, v]) },
@@ -294,6 +294,7 @@ function makeValidPngBuffer(w = 4, h = 4) {
         isVisible: () => visible,
         hide: () => { visible = false; },
         showInactive: () => { visible = true; },
+        isAlwaysOnTop: () => opts.alwaysOnTop,
         setAlwaysOnTop: (on, level) => { if (on) assert.equal(level, 'floating'); },
         getBounds: () => ({ ...bounds }),
         setBounds: (b) => { bounds = { ...b }; },
@@ -384,6 +385,17 @@ function makeValidPngBuffer(w = 4, h = 4) {
   const staleRes = await inflight;
   assert.equal(staleRes.canceled, true);
   assert.equal(copiedText, 'keep-me', 'Canceled pin OCR must not overwrite clipboard');
+
+  const bounds = { x:0, y:0, width:1920, height:1080 };
+  const anchored = region => pins.create(validDataUrl, {width:420,height:240}, null, {anchor:{bounds,region}}).getBounds();
+  assert.deepEqual(anchored({x:100,y:200,w:280,h:160}), {x:112,y:212,width:280,height:160});
+  assert.deepEqual(anchored({x:1640,y:920,w:280,h:160}), {x:1640,y:920,width:280,height:160});
+  assert.deepEqual(anchored({x:100,y:200,w:280,h:160}), {x:136,y:236,width:280,height:160});
+  assert.deepEqual(anchored({x:1640,y:920,w:280,h:160}), {x:1616,y:896,width:280,height:160});
+  assert.equal(anchored({x:-1,y:2,w:280,h:160}).width, 420);
+  const restored = pins.create(validDataUrl, {}, null, {bounds,alwaysOnTop:false});
+  assert.deepEqual(restored.getBounds(), bounds);
+  assert.equal((await handlers.get('pin:data')({sender:restored.webContents})).alwaysOnTop, false);
 
   console.log('PASS Stage 1 capture snap, mixed-DPI, occlusion, beautify cap, and pin passthrough/OCR');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
