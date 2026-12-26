@@ -8,7 +8,10 @@ const root=path.resolve(__dirname,'..'),version=require('../package.json').versi
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-')),sockets=[];
 let child;const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn){let last;for(let i=0;i<160;i++){try{const v=await fn();if(v)return v;}catch(e){last=e;}await wait(80);}throw last||Error('Glass controls not ready');}
-const parse=s=>{const m=s.match(/rgba?\(([^)]+)\)/);assert.ok(m,'Expected computed RGB: '+s);const a=m[1].split(',').map(Number);return [...a.slice(0,3),a[3]??1];};
+const parse=s=>{
+ const srgb=s.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/);
+ if(srgb)return [...srgb.slice(1,4).map(n=>Number(n)*255),Number(srgb[4]??1)];
+ const m=s.match(/rgba?\(([^)]+)\)/);assert.ok(m,'Expected computed RGB: '+s);const a=m[1].split(',').map(Number);return [...a.slice(0,3),a[3]??1];};
 const blend=(front,back)=>[...front.slice(0,3).map((v,i)=>v*front[3]+back[i]*(1-front[3])),1];
 const luminance=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
 const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
@@ -49,8 +52,10 @@ const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)
   await prepare(md,theme);
   const primary=await style(md,'#welcome-open');
   assert.ok(contrast(parse(primary.color),parse(primary.background)) >= 4.5, theme+' readable welcome action '+primary.color+' on '+primary.background);
-  const floor=await style(md,'#md-empty'),back=blend(parse(floor.background),theme==='light'?[0,0,0,1]:[255,255,255,1]);
-  // Verify the welcome text on the paper background in both themes.
+  // Composite the minimum tint over the least favourable desktop for each theme.
+  const floor=await style(md,'#md-empty'),scene=await style(md,'.glass-scene');
+  const desktop=theme==='light'?[0,0,0,1]:[255,255,255,1];
+  const back=blend(parse(floor.background),blend(parse(scene.background),desktop));
   for(const selector of ['.md-start-intro h1','.md-start-intro p','#md-paste']){
    const s=await style(md,selector),ratio=contrast(parse(s.color),back);assert.ok(ratio>=4.5,theme+' '+selector+' contrast '+ratio.toFixed(2));proof.contrast.push({theme,selector,ratio:+ratio.toFixed(2)});
   }

@@ -6,6 +6,10 @@ const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir()
 const wait=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn){let last;for(let i=0;i<150;i++){try{const v=await fn();if(v)return v;}catch(e){last=e;}await wait(80);}throw last||Error('Native glass check timed out');}
 async function run(){
  fs.writeFileSync(control,'{}');const response=path.join(tmp,'response.json');
+ const {SuiraStore}=require('../lib/store');
+ const store=new SuiraStore(path.join(tmp,'profile','suira-data.json'));
+ await store.updateSettings({recordClipboard:false,globalShortcutsEnabled:false,panelGuideSeen:true});
+ await store.save();
  const entry=path.join(tmp,'app.js');fs.writeFileSync(entry,`const fs=require('fs'),{app,BrowserWindow,screen,ipcMain,clipboard,globalShortcut}=require('electron');
 app.setPath('userData',${JSON.stringify(path.join(tmp,'profile'))});clipboard.read=async()=>[];clipboard.readText=async()=>'';globalShortcut.register=()=>true;globalShortcut.unregister=()=>{};globalShortcut.unregisterAll=()=>{};
 app.getVersion=()=>${JSON.stringify(require('../package.json').version)};
@@ -43,8 +47,25 @@ class Pixels{
  const command=request;
  const capture=(file,rect)=>{execFileSync(pixels,[file,...rect.slice(0,4).map(String)],{windowsHide:true,timeout:5000});return PNG.sync.read(fs.readFileSync(file));};
  const results=[];
- for(const [name,suffix,open] of [['panel','/quickpanel.html','window.suira.quick.show()']].filter(([name])=>(!process.argv.includes('--panel-only')||name==='panel'))){
+ const markdownOnly=process.argv.includes('--markdown-only');
+ const out=process.env.SUIRA_REVIEW_SHOTS;
+ if(markdownOnly){
+  for(const title of ['山间路线','日落备忘','相机设置','本周构思','拍摄备份','山间拍摄手记']){
+   await main.evaluate('window.suira.workspace.save("markdown",'+JSON.stringify({title,text:'# '+title})+')');
+  }
+ }
+ const targets=markdownOnly?[['markdown','tool=markdown','window.suira.workspace.open("markdown")']]:
+   [['panel','/quickpanel.html','window.suira.quick.show()']];
+ for(const [name,suffix,open] of targets){
   if(open)await main.evaluate(open);const client=await page(suffix);await until(()=>client.evaluate('document.documentElement.dataset.glassBackend==="native"'));
+  if(markdownOnly){
+   await until(()=>client.evaluate('document.documentElement.dataset.mdBackdrop==="glass" && !!document.querySelector(".md-recent-card")'));
+   await client.evaluate('document.querySelector(".md-recent-card").click();true');
+   await until(()=>client.evaluate('!document.getElementById("md-body").hidden'));
+   assert.equal((await command({suffix})).target.native,false,'Editor disables glass');
+   await client.evaluate('document.getElementById("md-home").click();true');
+   await until(()=>client.evaluate('document.documentElement.dataset.mdBackdrop==="glass"'));
+  }
   if(name==='panel')await client.evaluate('document.getElementById("guide-close").click();true');
   if(name==='notes'){await until(()=>client.evaluate('document.getElementById("note").dataset.state==="ready"'));await client.evaluate('(()=>{document.querySelector("#note-body .tiptap").focus();document.execCommand("selectAll");document.execCommand("insertText",false,"随手记下，接着做\\n\\n今天的三个想法：\\n1. 把零散的参考收进任务匣\\n2. 写下讨论中最重要的一句话\\n3. 为下一步留一个明确的入口");return true})()');}
   const snapshots=[];let rect,info;
@@ -70,9 +91,27 @@ class Pixels{
   assert.ok(energy(bare)>35,'Sharp native background must be visible in control capture');assert.ok(energy(glass)<5,name+' must blur live background stripes');
   assert.equal(await client.evaluate('document.querySelector(".glass-scene").children.length'),0,'No wallpaper or screenshot background layer');
   results.push({name,transitionReadback:rect[7]===0?rect[6]:'set-only attribute',red,blue,cornerMean,cornerMax:max,cornerSamples:count,blurEnergy:energy(glass),bareEnergy:energy(bare)});console.log('PASS live blur, dynamic colors and four compositor corners:',name);
-  if(process.argv.includes('--screenshots')){await command({suffix,color:'scene'});await wait(200);capture(path.join(root,'docs/product',name+'.png'),rect);}
+  if(process.argv.includes('--screenshots')){
+   const directory=out||path.join(root,'docs/product');
+   if(markdownOnly){
+    // Separate opaque window with a sunlit, layered backdrop. Only DWM blurs it.
+    const scene=[
+     'linear-gradient(94deg,transparent 7%,#644537 8%,#ab6848 13%,#e39260 15%,transparent 16%)',
+     'linear-gradient(88deg,transparent 53%,#6b4d44 54%,#c98861 60%,#ffce91 61%,transparent 62%)',
+     'radial-gradient(ellipse at 88% 90%,#f2cd78 0%,transparent 18%)',
+     'radial-gradient(ellipse at 20% 85%,#92afa5 0%,transparent 33%)',
+     'radial-gradient(ellipse at 39% 18%,#fff4d5 0%,transparent 32%)',
+     'linear-gradient(102deg,#354d57 0%,#345040 21%,#96a981 38%,#343747 63%,#375f5a 82%,#eba46e)'
+    ].join(',');
+    for(const theme of ['light','dark']){
+     await client.evaluate('window.suira.settings.update({theme:"'+theme+'"})');
+     await command({suffix,color:scene});await wait(500);
+     capture(path.join(directory,'markdown-'+theme+'.png'),rect);
+    }
+   }else{await command({suffix,color:'scene'});await wait(200);capture(path.join(directory,name+'.png'),rect);}
+  }
   await command({suffix,hide:true});
  }
- fs.writeFileSync(path.join(root,'docs/native-glass-'+require('../package.json').version+'.json'),JSON.stringify({version:require('../package.json').version,source:'real DWM compositor over synthetic windows; no user screen content',results},null,2)+'\n');
+ if(!out&&!markdownOnly)fs.writeFileSync(path.join(root,'docs/native-glass-'+require('../package.json').version+'.json'),JSON.stringify({version:require('../package.json').version,source:'real DWM compositor over synthetic windows; no user screen content',results},null,2)+'\n');
 }
 run().catch(e=>{console.error(e);if(fs.existsSync(path.join(tmp,'app.log')))console.error(fs.readFileSync(path.join(tmp,'app.log'),'utf8').slice(-1200));process.exitCode=1;}).finally(async()=>{sockets.forEach(ws=>ws.close());if(child&&child.exitCode===null){const exited=new Promise(r=>child.once('exit',r));child.kill();await exited;}await wait(300);if(path.dirname(tmp)!==os.tmpdir())throw Error('Invalid temporary root');fs.rmSync(tmp,{recursive:true,force:true,maxRetries:4,retryDelay:200});});

@@ -1303,9 +1303,13 @@ function clipFloatingSurface(win) {
 }
 
 function updateWindowMaterial(win) {
+  // The panel's material preference does not apply to the document window.
+  const material = win.__tool === 'markdown'
+    ? (activeDocuments.has(win.webContents.id) ? 'solid' : 'soft')
+    : store?.getSettings().panelMaterial;
   const enabled = shouldEnableBlur({ reducedTransparency:nativeTheme.prefersReducedTransparency,
     highContrast:nativeTheme.shouldUseHighContrastColors, fullscreen:win.__launchpadFullscreen,
-    material:store?.getSettings().panelMaterial, radius:win.__surfaceRadius || 12,systemGlass:win.__systemGlass });
+    material, radius:win.__surfaceRadius || 12,systemGlass:win.__systemGlass });
   win.__nativeBlur = windowMaterial.apply(win, enabled);
 }
 nativeTheme.on('updated', () => {
@@ -2859,9 +2863,10 @@ function showWorkspaceWindow(type) {
   win=windowIpc.create(type,{...bounds,show:false,frame:false,thickFrame:SYSTEM_GLASS,
     title:type==='markdown'?'Markdown · 随序':'日历 · 随序',transparent:true,backgroundColor:'#00000000',hasShadow:SYSTEM_GLASS,roundedCorners:true,icon:appWindowIcon(),
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}});
-  prepareFloatingSurface(win, 12, false);
+  win.__tool=type;
+  prepareFloatingSurface(win, 12, type === 'markdown' && SYSTEM_GLASS);
   prepareDesktopWindow(win);
-  workspaceWindows.set(type,win);win.__tool=type;
+  workspaceWindows.set(type,win);
   if (type === 'calendar') win.__calendarMode = 'desk';
 
 
@@ -5341,7 +5346,18 @@ function registerIpc() {
 
   windowIpc.handle('dates:parse',(_event,text)=>require('./lib/date-parse').parseDate(String(text||'').slice(0,200000)));
   windowIpc.handle('relay:reply',(event,payload)=>{const pending=relayRequests.get(payload?.token);if(!pending||pending.sender!==event.sender.id)return {ok:false};relayRequests.delete(payload.token);clearTimeout(pending.timer);payload.ok?pending.resolve(payload):pending.reject(Error(payload.error||'接力失败'));return {ok:true};});
-  windowIpc.on('workspace:active-document',(event,id)=>{const win=BrowserWindow.fromWebContents(event.sender);if(id&&store.getItem(String(id))?.meta?.workspace==='markdown')activeDocuments.set(event.sender.id,{id:String(id),win,at:Date.now()});else activeDocuments.delete(event.sender.id);});
+  windowIpc.on('workspace:active-document', (event, id) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const wasEditing = activeDocuments.has(event.sender.id);
+    if (id && store.getItem(String(id))?.meta?.workspace === 'markdown') {
+      activeDocuments.set(event.sender.id, { id:String(id), win, at:Date.now() });
+    } else {
+      activeDocuments.delete(event.sender.id);
+    }
+    if (win?.__tool === 'markdown' && win.__systemGlass && wasEditing !== activeDocuments.has(event.sender.id)) {
+      updateWindowMaterial(win);
+    }
+  });
   windowIpc.handle('workspace:calendar-draft',event=>{const drafts=calendarDrafts.get(event.sender.id)||[];calendarDrafts.delete(event.sender.id);return drafts;});
   windowIpc.handle('actions:list', (_event, itemId) => {
     const item = typeof itemId==='object'&&itemId?{kind:itemId.kind,text:String(itemId.text||''),qrUrl:String(itemId.qrUrl||'')}:store.getItem(String(itemId || ''));

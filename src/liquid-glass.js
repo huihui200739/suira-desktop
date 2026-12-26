@@ -25,7 +25,7 @@
   if(!input){
    const card=document.getElementById('setting-theme')?.closest('.setting-card');
    if(card){
-    const row=document.createElement('label');row.className='setting-row';row.innerHTML='<span><b>悬浮板通透度</b><small>仅作用于悬浮板；工作台、剪贴板条、日历与 Markdown 保持清晰纯色</small></span><span class="glass-density"><input class="suira-range" data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮板通透度"><output>实时玻璃</output></span>';
+    const row=document.createElement('label');row.className='setting-row';row.innerHTML='<span><b>悬浮板通透度</b><small>仅调整悬浮板，Markdown 首页跟随系统透明效果</small></span><span class="glass-density"><input class="suira-range" data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮板通透度"><output>实时玻璃</output></span>';
     card.append(row);input=row.querySelector('input');
    }
   }

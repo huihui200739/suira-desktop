@@ -72,7 +72,8 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
     await main.evaluate(`window.suira.workspace.open(${JSON.stringify(tool)})`);
     const client=await page('tool='+tool);
     await companion(client);
-    await checkSolidSurface(client, tool);
+    if (tool === 'calendar') await checkSolidSurface(client, tool);
+    else await checkNativeGlass(client, 'Markdown home');
     const mark = '.tool-kind .suira-art.vivid[data-art-id=' + tool + ']';
     await until(()=>client.evaluate('Boolean(document.querySelector("'+mark+'"))'));
     if(tool==='calendar')assert.equal(await client.evaluate('document.querySelector(".tool-kind .calendar-page").getBoundingClientRect().height>0'),true,'Calendar icon content must not match the hidden page selector');
@@ -82,6 +83,7 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
         'Packaged Markdown keeps the floating panel icon in the title bar only');
       await client.evaluate('document.querySelector(".md-recent-card").click();true');
       await until(()=>client.evaluate(`document.getElementById('md-editor').value === ${JSON.stringify(documentText)}`));
+      await checkSolidSurface(client, tool);
       await client.evaluate(`document.querySelector('[data-md-view="write"]').click()`);
       await until(()=>client.evaluate('Boolean(window.WorkspaceUI?.documentEditor)'));
       assert.equal(await client.evaluate('document.getElementById("md-split").dataset.view'),'write','Packaged visual editor is active');

@@ -70,15 +70,19 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  const checkLandingPalette = async () => {
    assert.ok(await md.evaluate(`(() => {
      const style = selector => getComputedStyle(document.querySelector(selector));
-     const home = style('#md-empty'), primary = style('#welcome-open');
+     const primary = style('#welcome-open');
      return !document.querySelector('.md-landing .suira-art') &&
        style('.md-landing').backgroundImage === 'none' &&
-       getComputedStyle(document.querySelector('.md-landing'), '::before').content === 'none' &&
-       primary.backgroundColor === home.color && primary.color === home.backgroundColor &&
-       primary.boxShadow === 'none';
-   })()`), 'Home uses a single title bar mark and an inverted text and background palette');
+       primary.backgroundImage.includes('linear-gradient') && primary.boxShadow !== 'none' &&
+       primary.backgroundColor !== primary.color && style('#welcome-new').backgroundColor !== primary.backgroundColor;
+   })()`), 'Only the title bar carries the panel mark and the primary action has a distinct finish');
  };
  await checkLandingPalette();
+ await until(()=>md.evaluate('Boolean(document.documentElement.dataset.mdBackdrop)'));
+ const startMaterial = await md.evaluate('document.documentElement.dataset.mdBackdrop');
+ await md.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
+ await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(252, 252, 252)"'));
+ await shot(md,'home-solid');
  await md.evaluate('window.suira.settings.update({theme:"dark"})');
  await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(24, 25, 27)"'));
  await checkLandingPalette();
@@ -93,10 +97,13 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  })()`),'Recent documents reflow to one column in a narrow window');
  await shot(md,'home-compact');
  await md.send('Emulation.clearDeviceMetricsOverride');
+ await md.send('Emulation.setEmulatedMedia',{features:[]});
  assert.ok(await md.evaluate('document.getElementById("welcome-open").offsetWidth && document.getElementById("welcome-new").offsetWidth'));
  await md.evaluate(`Array.from(document.querySelectorAll(".md-recent-card")).find(el=>el.querySelector('b').textContent==="山间拍摄手记").click();true`);
  await until(()=>md.evaluate('Boolean(document.querySelector("#md-preview h1"))'));
  await md.send('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
+ assert.ok(await md.evaluate('!document.documentElement.dataset.mdBackdrop && getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(255, 255, 255)"'),'Editing has an opaque reading surface');
+ assert.ok(!(await md.evaluate('window.suira.material.preferences()')).nativeBlur,'Native blur stops while editing');
  const controller='window.WorkspaceUI.documentEditor';
  await md.send('Emulation.setFocusEmulationEnabled',{enabled:true});
  assert.equal(await md.evaluate('document.getElementById("md-split").dataset.view'),'edit');
@@ -118,8 +125,12 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
      const [x,y] = await md.evaluate(`(()=>{const r=document.getElementById("${id}").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
      await md.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
      await until(()=>md.evaluate(`document.getElementById("${id}").matches(":hover")`));
-     await wait(240);
-     const colors = await md.evaluate(`(()=>{const s=getComputedStyle(document.getElementById("${id}"));return [s.backgroundColor,s.color]})()`);
+     const colors = await md.evaluate(`(() => {
+       const button = document.getElementById("${id}");
+       button.getAnimations().filter(a => a instanceof CSSTransition).forEach(a => a.finish());
+       const style = getComputedStyle(button);
+       return [style.backgroundColor,style.color];
+     })()`);
      if(id==='maximize')reference=colors;
      else assert.deepEqual(colors,reference,'Close uses the same neutral hover as maximize');
    }
@@ -259,7 +270,9 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  const result=await md.evaluate(`window.suira.workspace.export(${JSON.stringify(doc.id)},'html')`);assert.ok(result.ok);const exported=fs.readFileSync(path.join(tmp,'山间拍摄手记.html'),'utf8');assert.ok(/font-size:\s*18px/.test(exported),'Exported presentation: '+JSON.stringify(exported.match(/<span[^>]*>/g)));assert.ok(!exported.includes('<script'));
  const safe=await md.evaluate('window.SuiraMarkdown.safeHTML(\'<span style="color:#b93836;font-size:18px;position:fixed;background:url(https://invalid.test/x)" onmouseover="window.__unsafe=true">安全内容</span><script>window.__unsafe=true</script><img src=x onerror="window.__unsafe=true">\')');assert.ok(safe.includes('font-size:18px'));assert.ok(!/position:|url\(|onmouseover|onerror|<script|<img/.test(safe),'Paste/export keeps only safe presentation styles');
  const advanced='---\ntitle: 扩展文章\n---\n\n# 保留原文\n\n<!-- 私有批注 -->\n\n正文内容。';const added=await main.evaluate(`window.suira.workspace.save('markdown',{title:'扩展文章',text:${JSON.stringify(advanced)}})`);assert.ok(added.ok);
- await md.evaluate('document.getElementById("md-home").click();true');await until(()=>md.evaluate('!document.getElementById("md-empty").hidden'));await checkHome();await md.evaluate('document.getElementById("md-empty-more").click();document.getElementById("md-empty-notes").click();true');await until(()=>md.evaluate(`Boolean(document.querySelector('[data-document="${added.item.id}"]'))`));await md.evaluate(`document.querySelector('[data-document="${added.item.id}"]').click();true`);await until(()=>md.evaluate('document.getElementById("md-title").value==="扩展文章"'));assert.equal(await md.evaluate('document.getElementById("md-split").dataset.view'),'edit','Unsupported extensions retain the complete source');await md.evaluate('window.WorkspaceUI.flush()');assert.equal((await main.evaluate('window.suira.workspace.list("markdown")')).find(x=>x.id===added.item.id).text,advanced);
+ await md.evaluate('document.getElementById("md-home").click();true');await until(()=>md.evaluate('!document.getElementById("md-empty").hidden'));await checkHome();
+ await until(()=>md.evaluate(`document.documentElement.dataset.mdBackdrop==="${startMaterial}"`));
+ await md.evaluate('document.getElementById("md-empty-more").click();document.getElementById("md-empty-notes").click();true');await until(()=>md.evaluate(`Boolean(document.querySelector('[data-document="${added.item.id}"]'))`));await md.evaluate(`document.querySelector('[data-document="${added.item.id}"]').click();true`);await until(()=>md.evaluate('document.getElementById("md-title").value==="扩展文章"'));assert.equal(await md.evaluate('document.getElementById("md-split").dataset.view'),'edit','Unsupported extensions retain the complete source');await md.evaluate('window.WorkspaceUI.flush()');assert.equal((await main.evaluate('window.suira.workspace.list("markdown")')).find(x=>x.id===added.item.id).text,advanced);
  await md.evaluate('document.getElementById("md-new").click();true');await until(()=>md.evaluate('document.getElementById("md-title").value==="未命名文档"'));const beforeUndo=await md.evaluate('document.getElementById("md-editor").value');await md.evaluate(`${controller}.apply('undo');true`);assert.equal(await md.evaluate('document.getElementById("md-editor").value'),beforeUndo,'Undo cannot restore another document or remove the initial imported document');
  await focusEnd();await md.send('Input.imeSetComposition',{text:'中文输入',selectionStart:4,selectionEnd:4});await md.send('Input.insertText',{text:'中文输入完成'});await until(()=>md.evaluate('document.getElementById("md-editor").value.includes("中文输入完成")'));await md.evaluate('window.WorkspaceUI.flush()');assert.equal(await md.evaluate('document.getElementById("md-title").value'),'未命名文档','Body composition leaves the document title unchanged');assert.equal((await main.evaluate('window.suira.workspace.list("markdown")')).find(d=>d.title==='未命名文档')?.text.includes('中文输入完成'),true,'Committed IME text is saved');
  await md.evaluate('document.getElementById("md-home").click();true');await until(()=>md.evaluate(`Boolean(document.querySelector('[data-document="${doc.id}"]'))`));await md.evaluate(`document.querySelector('[data-document="${doc.id}"]').click();true`);await until(()=>md.evaluate('Boolean(document.querySelector("#md-rich span[style]"))'));assert.equal(await md.evaluate('getComputedStyle(document.querySelector("#md-rich span[style]")).fontSize'),'18px','Reopening from saved Markdown restores formatted content');assert.equal(await md.evaluate('document.querySelectorAll("#md-rich table").length'),2,'Reopening retains inserted tables');

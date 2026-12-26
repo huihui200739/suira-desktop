@@ -1162,8 +1162,10 @@
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'md-recent-card';
-      card.innerHTML = '<span><b></b><small></small></span>' +
-        '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+      card.innerHTML =
+        '<svg class="md-recent-file" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 12h8M8 16h5"/></svg>' +
+        '<span><b></b><small></small></span>' +
+        '<svg class="md-recent-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
       const file = doc.meta?.externalPath;
       const folder = file?.split(/[\\/]/).slice(0, -1).join(' / ');
       const stamp = new Date(doc.meta?.openedAt || doc.updatedAt).toLocaleDateString('zh-CN');
@@ -1350,6 +1352,19 @@
       clearTimeout(timer);
     }
   }
+  // Stay opaque until Windows confirms both the blur and the rounded frame.
+  async function syncMarkdownBackdrop() {
+    const root = document.documentElement;
+    if (root.dataset?.tool !== 'markdown') return;
+    if (current) {
+      delete root.dataset.mdBackdrop;
+      return;
+    }
+    const prefs = await window.suira.material?.preferences().catch(() => null);
+    if (current) return;
+    root.dataset.mdBackdrop = prefs?.nativeBlur && prefs.frameReady ? 'glass' : 'solid';
+  }
+
   async function selectDoc(id, { recordOpen = true } = {}) {
     await flush();
     const item = docs.find((doc) => doc.id === id);
@@ -1378,6 +1393,7 @@
     current = item?.id || '';
     previewRevision++;
     api.activeDocument?.(current);
+    void syncMarkdownBackdrop();
     revision = savedRevision = 0;
     if (!current) {
       outlineCollapsed = true;
@@ -2859,6 +2875,7 @@
     pin.onclick = safe(async () => pin.setAttribute('aria-pressed', String(await window.suira.window.pin())));
     top.append(pin);
     if (tool === 'markdown') {
+      window.suira.theme?.onChanged(syncMarkdownBackdrop);
       const { mountEditorLayout, iconButton } = window.SuiraMarkdownLayout;
       const shell = document.querySelector('.markdown-layout');
       const actions = document.createElement('div');
@@ -3009,9 +3026,14 @@
       empty.innerHTML = `
         <section class="md-landing" aria-label="Markdown 首页">
           <div class="md-start-intro">
+            <svg class="md-writing-mark" aria-hidden="true" viewBox="0 0 56 56">
+              <path d="M22 49h-9a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5h20l10 10v5M32 6v8a3 3 0 0 0 3 3h8"/>
+              <path d="M16 19h8m-8 8h13m-13 8h7"/>
+              <path d="m29 43 16-16a4 4 0 0 1 6 6L35 49l-8 2zM42 30l6 6"/>
+            </svg>
             <h1>开始写作</h1>
             <h1 id="md-folder-heading"></h1>
-            <p>打开已有的文档，或新建空白页</p>
+            <p>打开 Markdown 文档，或从空白页开始</p>
             <div class="welcome-actions">
               <button type="button" id="welcome-open">
                 <svg viewBox="0 0 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l2-7h17l-2 8H4z"/></svg>
@@ -3031,7 +3053,9 @@
             <header>
               <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>
               <h2>最近打开</h2>
-              <button type="button" id="md-clear-cards" title="仅清空最近打开记录，保留文档">清空记录</button>
+              <button type="button" id="md-clear-cards" title="仅清空最近打开记录，保留文档" aria-label="清空最近打开记录">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7"/></svg>
+              </button>
             </header>
             <div id="md-recent-cards"></div>
           </div>

@@ -108,7 +108,6 @@ html { background:transparent!important; color-scheme:normal!important; }
 .liquid-ui.tool-window .document-sidebar { background:var(--glass-chrome); border-radius:0; border-width:0 1px 0 0; box-shadow:none; }
 .liquid-ui.tool-window .markdown-layout { gap:0; }
 .liquid-ui.tool-window #md-empty { padding:calc(var(--space-1) * 11) var(--space-5) var(--space-4); min-height:300px; }
-.liquid-ui.tool-window .welcome-actions button { border-radius:10px!important; min-height:40px; }
 .liquid-ui.tool-window #md-empty>b { color:var(--ink); font-weight:500; }
 .liquid-ui.tool-window #md-empty>p,.liquid-ui .workspace-empty { color:var(--ink-soft); }
 .liquid-ui.tool-window #md-empty #md-paste { min-height:28px; padding:var(--space-1) var(--space-2); border:0; box-shadow:none; background:transparent; color:var(--glass-accent-ink); font-size:13px; }
