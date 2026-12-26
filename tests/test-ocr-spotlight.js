@@ -60,6 +60,57 @@ async function test(name, fn) {
     assert.equal(blocks.length, 4, `18px-spaced 2x2 table must stay 4 distinct blocks, got ${blocks.length}: ${JSON.stringify(blocks)}`);
   });
 
+  await test('groupBoxesIntoParagraphs 合并自然段换行、保留列表项与双列表格分离，并统一译文块排版', () => {
+    const boxes = [
+      { x: 0.02, y: 0.02, w: 0.90, h: 0.024, text: 'Every few months, you should be deleting 20% to 30% of your agent' },
+      { x: 0.02, y: 0.054, w: 0.22, h: 0.024, text: 'rules and skills.' },
+      { x: 0.02, y: 0.12, w: 0.88, h: 0.024, text: 'Models keep getting smarter. Old guardrails and step-' },
+      { x: 0.02, y: 0.154, w: 0.84, h: 0.024, text: 'by-step workarounds stop helping.' },
+      { x: 0.02, y: 0.20, w: 0.86, h: 0.024, text: '1. Audit what loads on every turn first.' },
+      { x: 0.02, y: 0.24, w: 0.86, h: 0.024, text: '2. Cut defaults, never cut constraints.' }
+    ];
+    const groups = LiveText.groupBoxesIntoParagraphs(boxes);
+    assert.equal(groups.length, 4);
+    assert.equal(groups[0].text, 'Every few months, you should be deleting 20% to 30% of your agent rules and skills.');
+    assert.equal(groups[1].text, 'Models keep getting smarter. Old guardrails and step-by-step workarounds stop helping.');
+    assert.deepEqual(groups[0].lineIndices, [0, 1]);
+    assert.deepEqual(groups[1].lineIndices, [2, 3]);
+    assert.deepEqual(groups[2].lineIndices, [4]);
+    assert.deepEqual(groups[3].lineIndices, [5]);
+
+    LiveText.applyParagraphTranslations(boxes, groups, ['每隔几个月删除规则和技能。', '模型越来越聪明。', '1. 先审计加载项。', '2. 删默认不删约束。']);
+    assert.equal(boxes[0].translated, '每隔几个月删除规则和技能。');
+    assert.ok(boxes[0].translatedRect && boxes[0].translatedRect.lineH < boxes[0].translatedRect.h);
+    assert.equal(boxes[1].translatedMerged, true);
+    assert.equal(LiveText.collectBoxText(boxes, { translated: true }), '每隔几个月删除规则和技能。\n\n模型越来越聪明。\n\n1. 先审计加载项。\n\n2. 删默认不删约束。');
+
+    const layouts = LiveText.translatedLayouts(boxes, { x: 0, y: 0, w: 750, h: 850 });
+    assert.ok(layouts[0] && layouts[0].fontSize <= 22);
+    assert.equal(layouts[1], undefined);
+
+    // Table rows with two columns must stay separate
+    const tableBoxes = [
+      { x: 0.05, y: 0.1, w: 0.2, h: 0.08, text: 'Key' },
+      { x: 0.35, y: 0.1, w: 0.5, h: 0.08, text: 'Value' }
+    ];
+    assert.equal(LiveText.groupBoxesIntoParagraphs(tableBoxes).length, 2);
+
+    // sanitizeOcrWindowPayload preserves valid translatedRect & translatedMerged
+    const sanitized = sanitizeOcrWindowPayload({
+      dataUrl: makePngDataUrl(8, 6),
+      width: 600,
+      height: 400,
+      boxes: [
+        { x: 0.02, y: 0.02, w: 0.9, h: 0.03, text: 'Line 1', translated: '段落译文', translatedRect: { x: 0.02, y: 0.02, w: 0.9, h: 0.08, lineH: 0.03 } },
+        { x: 0.02, y: 0.06, w: 0.3, h: 0.03, text: 'Line 2', translated: '', translatedMerged: true }
+      ],
+      mode: 'translate'
+    });
+    assert.equal(sanitized.ok, true);
+    assert.equal(sanitized.data.boxes[0].translatedRect.h, 0.08);
+    assert.equal(sanitized.data.boxes[1].translatedMerged, true);
+  });
+
   console.log('\n== 2. 独立对照窗载荷净化、边界裁剪、失败保护与 IPC 隔离 ==');
 
   await test('sanitizeOcrWindowPayload 拒绝空/伪造 PNG（即使附带非空文本）、裁剪 x+w/y+h 不越界 1 并过滤注入色值', () => {

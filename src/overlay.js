@@ -1837,6 +1837,9 @@ function renderOverlayLive() {
 
 function liveTextString(translated = false) {
   const safeBoxes = filterRedactedLiveBoxes(overlayLive.boxes);
+  if (translated && window.SuiraLiveText?.collectBoxText) {
+    return window.SuiraLiveText.collectBoxText(safeBoxes, { translated: true });
+  }
   const raw = safeBoxes.map((b) => (translated && b.translated ? b.translated : b.text)).join('\n').trim();
   return window.SuiraTextSpacing ? window.SuiraTextSpacing.compactCapture(raw) : raw;
 }
@@ -1862,9 +1865,14 @@ async function openOcrPopoutWindow() {
     h: b.h,
     text: b.text,
     translated: b.translated || '',
+    ...(b.translatedRect ? { translatedRect: b.translatedRect } : {}),
+    ...(b.translatedMerged ? { translatedMerged: true } : {}),
     colors: b.colors || null
   }));
-  const text = liveTextString(false);
+  const isTranslate = overlayLive.purpose === 'translate';
+  const text = isTranslate && window.SuiraLiveText?.collectBoxText
+    ? window.SuiraLiveText.collectBoxText(safeBoxes, { translated: false, paragraphs: true })
+    : liveTextString(false);
   const hasTranslated = safeBoxes.some((b) => Boolean(b.translated));
   const translatedText = hasTranslated ? liveTextString(true) : '';
   const res = await window.suira.ocrWindow.open({
@@ -2093,20 +2101,21 @@ async function runOverlayInPlaceTranslate({ force = false, targetLang = '' } = {
     const activeBoxes = filterRedactedLiveBoxes(overlayLive.boxes);
     overlayLive.boxes = activeBoxes;
     if (!activeBoxes.length) { clearOverlayLive(); showAction('选区文字已被脱敏遮挡', 'error'); return; }
-    const needTranslate = force || activeBoxes.some(b => !b.translated);
+    const needTranslate = force || activeBoxes.some(b => !b.translated && !b.translatedMerged);
     let partialWarning = '';
     if (needTranslate) {
-      const packed = window.SuiraLiveText.packTranslationLines(activeBoxes);
-      const target = overlayLive.targetLang || SuiraTranslateLanguage.defaultTarget(activeBoxes.map(b => b.text).join('\n'));
+      const groups = window.SuiraLiveText.groupBoxesIntoParagraphs(activeBoxes);
+      const packed = window.SuiraLiveText.packTranslationLines(groups);
+      const target = overlayLive.targetLang || SuiraTranslateLanguage.defaultTarget(groups.map(g => g.text).join('\n'));
       const res = await window.suira.translate.run({ text: packed, source: 'auto', target });
       if (seq !== overlayLive.seq) return;
       if (!res?.ok) throw new Error(res?.error || '翻译失败');
-      const unpacked = window.SuiraLiveText.unpackTranslationLines(typeof res.rawText === 'string' ? res.rawText : res.text, activeBoxes);
-      activeBoxes.forEach((b, idx) => { b.translated = (unpacked[idx] || b.text).trim(); });
+      const unpacked = window.SuiraLiveText.unpackTranslationLines(typeof res.rawText === 'string' ? res.rawText : res.text, groups);
+      window.SuiraLiveText.applyParagraphTranslations(activeBoxes, groups, unpacked);
       if (unpacked && unpacked.aligned === false) {
-        partialWarning = unpacked.missingCount >= activeBoxes.length
-          ? '译文未能按行对齐，已保留原文'
-          : `部分译文未对齐（${unpacked.missingCount} 行已保留原文）`;
+        partialWarning = unpacked.missingCount >= groups.length
+          ? '译文未能按段对齐，已保留原文'
+          : `部分译文未对齐（${unpacked.missingCount} 段已保留原文）`;
       }
     }
     overlayLive.active = true;

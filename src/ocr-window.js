@@ -243,9 +243,14 @@
     state.targetLang = chosenTarget;
 
     let missing = 0;
-    const sourceEdited = state.boxes.length > 0 && state.sourceText.trim() !== state.boxes.map((b) => b.text).join('\n').trim();
+    const rawLineText = state.boxes.map((b) => b.text).join('\n').trim();
+    const paraSourceText = window.SuiraLiveText?.collectBoxText
+      ? window.SuiraLiveText.collectBoxText(state.boxes, { translated: false, paragraphs: true })
+      : rawLineText;
+    const trimmedSource = state.sourceText.trim();
+    const sourceEdited = state.boxes.length > 0 && trimmedSource !== rawLineText && trimmedSource !== paraSourceText;
     const useBoxes = state.boxes.length > 0 && !sourceEdited && Boolean(window.SuiraLiveText);
-    const needBoxes = useBoxes && (force || state.boxes.some((b) => !b.translated));
+    const needBoxes = useBoxes && (force || state.boxes.some((b) => !b.translated && !b.translatedMerged));
     const needPlain = !useBoxes && (force || !state.translatedText.trim());
 
     if (needBoxes || needPlain) {
@@ -259,7 +264,8 @@
           return false;
         }
         if (useBoxes) {
-          const packed = window.SuiraLiveText.packTranslationLines(state.boxes);
+          const groups = window.SuiraLiveText.groupBoxesIntoParagraphs(state.boxes);
+          const packed = window.SuiraLiveText.packTranslationLines(groups);
           const res = await window.suira.translate.run({ text: packed, source: 'auto', target: chosenTarget });
           if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
           if (!res?.ok) throw new Error(res?.error || '翻译失败');
@@ -269,11 +275,12 @@
           }
           const unpacked = window.SuiraLiveText.unpackTranslationLines(
             typeof res.rawText === 'string' ? res.rawText : res.text,
-            state.boxes
+            groups
           );
           missing = unpacked.missingCount || 0;
-          state.boxes.forEach((b, i) => { b.translated = (unpacked[i] || b.text).trim(); });
-          state.translatedText = state.boxes.map((b) => b.translated || b.text).join('\n');
+          window.SuiraLiveText.applyParagraphTranslations(state.boxes, groups, unpacked);
+          state.sourceText = paraSourceText;
+          state.translatedText = window.SuiraLiveText.collectBoxText(state.boxes, { translated: true });
         } else {
           const text = state.sourceText.trim();
           if (!text) { setStatus('没有可翻译的文字', 'error'); return false; }
@@ -286,7 +293,11 @@
           }
           // Source text diverged from OCR boxes: invalidate stale box translations so the image
           // overlay and "复制译图" cannot show outdated text from before user edits.
-          state.boxes.forEach((b) => { b.translated = ''; });
+          state.boxes.forEach((b) => {
+            b.translated = '';
+            delete b.translatedRect;
+            delete b.translatedMerged;
+          });
           state.translatedText = String(res.text || '').trim();
         }
       } catch (error) {
@@ -397,9 +408,13 @@
     state.editRev += 1;
     if (state.workspace === 'translate' && state.activeTab !== 'source') {
       state.translatedText = editorEl.value;
-      const lines = state.translatedText.split(/\r?\n/);
-      const aligned = lines.length === state.boxes.length && lines.every(line => line.trim());
-      state.boxes.forEach((box,i) => { box.translated = aligned ? lines[i] : ''; });
+      const targets = state.boxes.filter((box) => !box.translatedMerged);
+      const hasMerged = state.boxes.some((box) => box.translatedMerged || box.translatedRect);
+      const blocks = hasMerged
+        ? state.translatedText.split(/\r?\n[ \t]*\r?\n+/)
+        : state.translatedText.split(/\r?\n/);
+      const aligned = blocks.length === targets.length && blocks.every((line) => line.trim());
+      targets.forEach((box, i) => { box.translated = aligned ? blocks[i].trim() : ''; });
       if (!aligned) state.overlayVisible = false;
       syncWorkspaceChrome();
       renderLiveOverlay();

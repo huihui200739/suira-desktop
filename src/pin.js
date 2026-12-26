@@ -320,7 +320,9 @@
       return;
     }
     if (action === 'copy-all') {
-      const text = liveBoxes.map(b => (inPlaceTranslated && b.translated) ? b.translated : b.text).join('\n').trim();
+      const text = (inPlaceTranslated && window.SuiraLiveText?.collectBoxText)
+        ? window.SuiraLiveText.collectBoxText(liveBoxes, { translated: true })
+        : liveBoxes.map(b => (inPlaceTranslated && b.translated) ? b.translated : b.text).join('\n').trim();
       if (!text) return;
       try { await navigator.clipboard.writeText(text); notify(`已复制全部 ${text.length} 字`, false, true); }
       catch { notify('复制失败', true); }
@@ -410,22 +412,27 @@
     notify('正在识别并取色原地翻译…');
     try {
       await ensureLiveBoxes();
-      const needTranslate = liveBoxes.some(b => !b.translated);
+      const needTranslate = liveBoxes.some(b => !b.translated && !b.translatedMerged);
       let partialWarning = '';
       if (needTranslate) {
+        const groups = window.SuiraLiveText ? window.SuiraLiveText.groupBoxesIntoParagraphs(liveBoxes) : liveBoxes;
         const packed = window.SuiraLiveText
-          ? window.SuiraLiveText.packTranslationLines(liveBoxes)
+          ? window.SuiraLiveText.packTranslationLines(groups)
           : liveBoxes.map(b => b.text).join('\n');
         const tr = await api.translate?.(packed);
         if (!tr?.ok) throw new Error(tr?.error || '请先在设置中下载离线翻译包');
         const unpacked = window.SuiraLiveText
-          ? window.SuiraLiveText.unpackTranslationLines(typeof tr.rawText === 'string' ? tr.rawText : tr.text, liveBoxes)
+          ? window.SuiraLiveText.unpackTranslationLines(typeof tr.rawText === 'string' ? tr.rawText : tr.text, groups)
           : String(tr.rawText ?? tr.text ?? '').split(/\r?\n/);
-        liveBoxes.forEach((b, idx) => { b.translated = (unpacked[idx] || b.text).trim(); });
+        if (window.SuiraLiveText?.applyParagraphTranslations) {
+          window.SuiraLiveText.applyParagraphTranslations(liveBoxes, groups, unpacked);
+        } else {
+          liveBoxes.forEach((b, idx) => { b.translated = (unpacked[idx] || b.text).trim(); });
+        }
         if (unpacked && unpacked.aligned === false) {
-          partialWarning = unpacked.missingCount >= liveBoxes.length
-            ? '译文未能按行对齐，已保留原文'
-            : `部分译文未对齐（${unpacked.missingCount} 行已保留原文）`;
+          partialWarning = unpacked.missingCount >= groups.length
+            ? '译文未能按段对齐，已保留原文'
+            : `部分译文未对齐（${unpacked.missingCount} 段已保留原文）`;
         }
       }
       inPlaceTranslated = true;

@@ -118,6 +118,163 @@
     return sigil;
   }
 
+  const LIST_START_RE = /^(?:[•●▪◦·◆‧]|[-*+]\s+|(?:\d{1,3}|[一二三四五六七八九十]+)[.、)）]\s*|[（(]\d+[）)]|#{1,6}\s)/u;
+  const CJK_CHAR_RE = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
+
+  function joinWrappedLines(prevText, nextText) {
+    const a = String(prevText || '').trimEnd();
+    const b = String(nextText || '').trimStart();
+    if (!a) return b;
+    if (!b) return a;
+    // Keep hyphenated compounds unbroken across wraps ("step-\nby-step" -> "step-by-step").
+    if (/[A-Za-z]-$/.test(a) && /^[a-z]/.test(b)) return a + b;
+    const lastCh = a[a.length - 1];
+    const firstCh = b[0];
+    if (CJK_CHAR_RE.test(lastCh) && CJK_CHAR_RE.test(firstCh)) return a + b;
+    return `${a} ${b}`;
+  }
+
+  /**
+   * Groups consecutive OCR line boxes that belong to the same wrapped prose paragraph
+   * while keeping table columns, headings, UI labels, and distinct list items separate.
+   */
+  function groupBoxesIntoParagraphs(boxes) {
+    const list = Array.isArray(boxes) ? boxes : [];
+    const groups = [];
+    for (let idx = 0; idx < list.length; idx += 1) {
+      const box = list[idx];
+      const text = String(box?.text || '').trim();
+      const bx = clamp(Number(box?.x) || 0, 0, 1);
+      const by = clamp(Number(box?.y) || 0, 0, 1);
+      const bw = Math.max(0.001, clamp(Number(box?.w) || 0, 0, 1));
+      const bh = Math.max(0.001, clamp(Number(box?.h) || 0, 0, 1));
+      if (!text) continue;
+
+      const prevGroup = groups.length ? groups[groups.length - 1] : null;
+      let shouldMerge = false;
+      if (prevGroup) {
+        const prev = prevGroup.lastBox;
+        const refH = Math.max(prevGroup.avgH, bh);
+        const hRatio = bh / Math.max(1e-5, prev.h);
+        const vOverlap = Math.min(prev.y + prev.h, by + bh) - Math.max(prev.y, by);
+        const vGap = by - (prev.y + prev.h);
+        const hOverlap = Math.min(prevGroup.maxX, bx + bw) - Math.max(prevGroup.minX, bx);
+        const minSpanW = Math.min(prevGroup.maxX - prevGroup.minX, bw);
+        const sameColumn = hOverlap > minSpanW * 0.25 && Math.abs(bx - prevGroup.minX) <= Math.max(0.032, refH * 1.6);
+        const sameRow = vOverlap > Math.min(prev.h, bh) * 0.4;
+        const tightVertical = vGap >= -refH * 0.25 && vGap <= refH * 0.95;
+        const similarSize = hRatio >= 0.72 && hRatio <= 1.38;
+        const startsNewList = LIST_START_RE.test(text);
+        const prevLooksShortEnd = prev.w < prevGroup.maxW * 0.72 && /[.!?。！？:：]$/.test(prev.text);
+        const prevLooksHeading = prevGroup.lineIndices.length === 1 && prev.w < bw * 0.48 && !/[,;，；]$/.test(prev.text);
+        const prevEndsColonLabel = prev.w < prevGroup.maxW * 0.58 && /[:：]$/.test(prev.text);
+
+        if (!sameRow && similarSize && tightVertical && sameColumn && !startsNewList && !prevLooksShortEnd && !prevLooksHeading && !prevEndsColonLabel) {
+          shouldMerge = true;
+        }
+      }
+
+      if (shouldMerge) {
+        prevGroup.minX = Math.min(prevGroup.minX, bx);
+        prevGroup.minY = Math.min(prevGroup.minY, by);
+        prevGroup.maxX = Math.max(prevGroup.maxX, Math.min(1, bx + bw));
+        prevGroup.maxY = Math.max(prevGroup.maxY, Math.min(1, by + bh));
+        prevGroup.maxW = Math.max(prevGroup.maxW, bw);
+        prevGroup.text = joinWrappedLines(prevGroup.text, text);
+        prevGroup.lineIndices.push(idx);
+        const n = prevGroup.lineIndices.length;
+        prevGroup.avgH = (prevGroup.avgH * (n - 1) + bh) / n;
+        prevGroup.lastBox = { x: bx, y: by, w: bw, h: bh, text };
+      } else {
+        groups.push({
+          minX: bx,
+          minY: by,
+          maxX: Math.min(1, bx + bw),
+          maxY: Math.min(1, by + bh),
+          maxW: bw,
+          avgH: bh,
+          text,
+          colors: box.colors || null,
+          lineIndices: [idx],
+          lastBox: { x: bx, y: by, w: bw, h: bh, text }
+        });
+      }
+    }
+
+    return groups.map((g) => ({
+      x: g.minX,
+      y: g.minY,
+      w: Math.max(0.001, g.maxX - g.minX),
+      h: Math.max(0.001, g.maxY - g.minY),
+      lineH: g.avgH,
+      text: g.text,
+      colors: g.colors,
+      lineIndices: g.lineIndices
+    }));
+  }
+
+  /**
+   * Maps unpacked paragraph translations back onto the original OCR boxes array,
+   * storing unified paragraph bounds on the head line while preserving all original lines.
+   */
+  function applyParagraphTranslations(boxes, groups, unpacked) {
+    const list = Array.isArray(boxes) ? boxes : [];
+    for (const box of list) {
+      box.translated = '';
+      delete box.translatedRect;
+      delete box.translatedMerged;
+    }
+    const groupList = Array.isArray(groups) ? groups : [];
+    for (let g = 0; g < groupList.length; g += 1) {
+      const group = groupList[g];
+      const indices = Array.isArray(group?.lineIndices) ? group.lineIndices : [];
+      if (!indices.length) continue;
+      const head = list[indices[0]];
+      if (!head) continue;
+      head.translated = String(unpacked?.[g] || group.text || head.text || '').trim();
+      if (indices.length > 1) {
+        head.translatedRect = {
+          x: group.x,
+          y: group.y,
+          w: group.w,
+          h: group.h,
+          lineH: group.lineH
+        };
+        for (let k = 1; k < indices.length; k += 1) {
+          const tail = list[indices[k]];
+          if (tail) {
+            tail.translated = '';
+            tail.translatedMerged = true;
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Collects readable original or translated text from boxes, respecting paragraph merges.
+   */
+  function collectBoxText(boxes, { translated = false, paragraphs = false } = {}) {
+    const list = Array.isArray(boxes) ? boxes : [];
+    if (!list.length) return '';
+    if (translated) {
+      const hasMerged = list.some((b) => Boolean(b?.translatedMerged || b?.translatedRect));
+      const parts = [];
+      for (const b of list) {
+        if (b?.translatedMerged) continue;
+        const val = String(b?.translated || b?.text || '').trim();
+        if (val) parts.push(val);
+      }
+      return parts.join(hasMerged ? '\n\n' : '\n').trim();
+    }
+    if (paragraphs) {
+      const groups = groupBoxesIntoParagraphs(list);
+      const hasMerged = groups.some((g) => g.lineIndices.length > 1);
+      return groups.map((g) => g.text).join(hasMerged ? '\n\n' : '\n').trim();
+    }
+    return list.map((b) => String(b?.text || '').trim()).filter(Boolean).join('\n').trim();
+  }
+
   /** Packs OCR boxes with collision-free numeric markers for 1-to-1 aligned batch translation. */
   function packTranslationLines(boxes) {
     if (!Array.isArray(boxes) || !boxes.length) return '';
@@ -335,17 +492,25 @@
   // Compute a shared vertical boundary in each gap between neighbouring lines.
   // Look only at horizontally overlapping boxes so independent columns stay independent.
   function translatedLayouts(boxes, rect, options = {}) {
-    const rows = boxes.map((box, index) => ({
-      box, index, top: box.y, bottom: box.y + box.h, center: box.y + box.h / 2,
-      start: 0, end: 1
-    })).sort((a,b) => a.center - b.center);
+    const rows = [];
+    for (let index = 0; index < boxes.length; index += 1) {
+      const box = boxes[index];
+      if (!box || box.translatedMerged) continue;
+      if (!box.translated && boxes.some((b) => b?.translatedMerged || b?.translatedRect)) continue;
+      const geom = box.translatedRect || box;
+      rows.push({
+        box, geom, index, top: geom.y, bottom: geom.y + geom.h, center: geom.y + geom.h / 2,
+        start: 0, end: 1
+      });
+    }
+    rows.sort((a, b) => a.center - b.center);
     const layouts = [];
     for (let i = 0; i < rows.length; i++) {
       const a = rows[i];
       for (let j = i + 1; j < rows.length; j++) {
         const b = rows[j];
-        if (b.center - a.center > 2 * Math.max(a.box.h, 26 / rect.h) && b.top >= a.bottom) break;
-        if (a.box.x + a.box.w <= b.box.x || b.box.x + b.box.w <= a.box.x || a.center === b.center) continue;
+        if (b.center - a.center > 2 * Math.max(a.geom.h, 26 / rect.h) && b.top >= a.bottom) break;
+        if (a.geom.x + a.geom.w <= b.geom.x || b.geom.x + b.geom.w <= a.geom.x || a.center === b.center) continue;
         const edge = clamp((a.bottom + b.top) / 2, a.center, b.center);
         a.end = Math.min(a.end, edge);
         b.start = Math.max(b.start, edge);
@@ -359,17 +524,19 @@
 
   function computeTranslatedPatchLayout(box, destRect, { padding, measureFn,
     top = destRect.y, bottom = destRect.y + destRect.h } = {}) {
+    const geom = box?.translatedRect || box;
     const pad = Number.isFinite(padding) ? Math.max(0, padding) : computePatchPadding(destRect);
     const measure = typeof measureFn === 'function' ? measureFn : getSharedMeasureFn();
     const text = String(box?.translated || '').trim();
-    const bx = destRect.x + box.x * destRect.w;
-    const by = destRect.y + (box.y + box.h / 2) * destRect.h;
-    const bh = box.h * destRect.h;
-    const patchW = Math.min(destRect.w, Math.max(1, box.w * destRect.w + pad * 2));
+    const bx = destRect.x + geom.x * destRect.w;
+    const by = destRect.y + (geom.y + geom.h / 2) * destRect.h;
+    const bh = geom.h * destRect.h;
+    const lineH = (Number.isFinite(geom?.lineH) && geom.lineH > 0 ? geom.lineH : geom.h) * destRect.h;
+    const patchW = Math.min(destRect.w, Math.max(1, geom.w * destRect.w + pad * 2));
     const patchX = clamp(bx - pad, destRect.x, destRect.x + destRect.w - patchW);
     const textWidth = Math.max(1, patchW - 6);
-    const height = Math.min(Math.max(0, bottom - top), Math.max(26, bh * 1.7, bh + pad * 2));
-    const fitted = fitTextLines(text, textWidth, height - 2, measure, bh * .88);
+    const height = Math.min(Math.max(0, bottom - top), Math.max(26, bh + pad * 2, lineH * 1.7));
+    const fitted = fitTextLines(text, textWidth, height - 2, measure, lineH * .88);
     const maxLines = Math.max(1, Math.floor((height - 2) / fitted.lineHeight));
     const lines = fitted.lines.slice(0, maxLines);
     if (fitted.lines.length > maxLines) {
@@ -624,6 +791,7 @@
       const layouts = isTranslate ? translatedLayouts(list, fitRect) : [];
       for (let i = 0; i < list.length; i += 1) {
         const box = list[i];
+        if (isTranslate && box.translatedMerged) continue;
         const left = fitRect.x + box.x * fitRect.w;
         const top = fitRect.y + box.y * fitRect.h;
         const width = Math.max(18, box.w * fitRect.w);
@@ -765,6 +933,9 @@
 
   const api = {
     sampleBoxColors,
+    groupBoxesIntoParagraphs,
+    applyParagraphTranslations,
+    collectBoxText,
     packTranslationLines,
     unpackTranslationLines,
     fitTextLines,

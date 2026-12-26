@@ -15,6 +15,8 @@ const {
   PADDLE_OCR_ENGINE,
   canHandleLangs: canPaddleHandleLangs,
   prepareRgbaInput: preparePaddleInput,
+  restoreSpacesFromPixels,
+  fixStandaloneEnglishPronounL,
   buildNormalizedBoxes: buildPaddleBoxes,
   resolveBundledModelPaths: resolvePaddleModels
 } = require('../lib/paddle-ocr');
@@ -908,6 +910,87 @@ async function paddleWorkerTests() {
   const cancelledThread = cancelled.worker.thread;
   await cancelled.dispose();
   await rejected;
+  t('restoreSpacesFromPixels 依据真实像素留白与 CTC 时序恢复英文词间距并生成词框', () => {
+    const w = 180;
+    const h = 24;
+    const makeLineImg = (darkBg) => {
+      const data = Buffer.alloc(w * h * 4, darkBg ? 24 : 255);
+      for (let i = 3; i < data.length; i += 4) data[i] = 255;
+      const paint = (x0, x1) => {
+        for (let y = 5; y < 19; y++) {
+          for (let x = x0; x < x1; x++) {
+            const off = (y * w + x) * 4;
+            data[off] = data[off + 1] = data[off + 2] = darkBg ? 240 : 20;
+          }
+        }
+      };
+      // "Every" (x=6..46), 7px space, "few" (x=53..77), 7px space, ".claude" (x=84..140)
+      paint(6, 46);
+      paint(53, 77);
+      paint(84, 140);
+      return { width: w, height: h, data };
+    };
+    const chars = [
+      { ch: 'E', t: 2 }, { ch: 'v', t: 4 }, { ch: 'e', t: 6 }, { ch: 'r', t: 8 }, { ch: 'y', t: 10 },
+      { ch: 'f', t: 14 }, { ch: 'e', t: 16 }, { ch: 'w', t: 18 },
+      { ch: '.', t: 21 }, { ch: 'c', t: 23 }, { ch: 'l', t: 25 }, { ch: 'a', t: 27 }, { ch: 'u', t: 29 }, { ch: 'd', t: 31 }, { ch: 'e', t: 33 }
+    ];
+    for (const darkBg of [false, true]) {
+      const restored = restoreSpacesFromPixels(makeLineImg(darkBg), chars, 45);
+      assert.strictEqual(restored.text, 'Every few .claude');
+      assert.strictEqual(restored.wordSpans.length, 3);
+      assert.strictEqual(restored.text.slice(restored.wordSpans[0].start, restored.wordSpans[0].end), 'Every');
+      assert.strictEqual(restored.text.slice(restored.wordSpans[2].start, restored.wordSpans[2].end), '.claude');
+    }
+    assert.strictEqual(fixStandaloneEnglishPronounL('until l confirm.'), 'until I confirm.');
+    assert.strictEqual(fixStandaloneEnglishPronounL('ls -l /tmp'), 'ls -l /tmp');
+  });
+
+  t('WinOcrWorker 合并英文字母假断词并修正中文模型识别英文时的 0/O 与全角标点', () => {
+    const worker = new WinOcrWorker({ useNativeDll: false, forceAvailable: true });
+    const formatted = worker._formatResult({
+      width: 750,
+      height: 850,
+      language: 'zh-Hans-CN',
+      lines: ['Eve ry few months ， M0dels st0 p 20 ％'],
+      boxes: [{
+        x: 0.02, y: 0.02, w: 0.9, h: 0.025,
+        text: 'Eve ry few months ， M0dels st0 p 20 ％',
+        words: [
+          { text: 'Eve', x: 0.02, y: 0.02, w: 0.044, h: 0.02 },
+          { text: 'ry', x: 0.066, y: 0.02, w: 0.024, h: 0.02 },
+          { text: 'few', x: 0.098, y: 0.02, w: 0.048, h: 0.02 },
+          { text: 'months', x: 0.155, y: 0.02, w: 0.10, h: 0.02 },
+          { text: '，', x: 0.257, y: 0.028, w: 0.005, h: 0.008 },
+          { text: 'M0dels', x: 0.271, y: 0.02, w: 0.096, h: 0.02 },
+          { text: 'st0', x: 0.376, y: 0.02, w: 0.04, h: 0.02 },
+          { text: 'p', x: 0.419, y: 0.02, w: 0.014, h: 0.02 },
+          { text: '20', x: 0.443, y: 0.02, w: 0.034, h: 0.02 },
+          { text: '％', x: 0.479, y: 0.02, w: 0.023, h: 0.02 }
+        ]
+      }]
+    });
+    assert.strictEqual(formatted.text, 'Every few months, Models stop 20%');
+    // Hex hash / code token must not be altered
+    const codeFormatted = worker._formatResult({
+      width: 600,
+      height: 100,
+      language: 'zh-Hans-CN',
+      lines: ['commit 4e5c9f9 0x10 v2.0'],
+      boxes: [{
+        x: 0.02, y: 0.2, w: 0.5, h: 0.2,
+        text: 'commit 4e5c9f9 0x10 v2.0',
+        words: [
+          { text: 'commit', x: 0.02, y: 0.2, w: 0.08, h: 0.2 },
+          { text: '4e5c9f9', x: 0.115, y: 0.2, w: 0.09, h: 0.2 },
+          { text: '0x10', x: 0.22, y: 0.2, w: 0.05, h: 0.2 },
+          { text: 'v2.0', x: 0.285, y: 0.2, w: 0.05, h: 0.2 }
+        ]
+      }]
+    });
+    assert.strictEqual(codeFormatted.text, 'commit 4e5c9f9 0x10 v2.0');
+  });
+
   t('主动销毁取消进行中与排队的识别并退出线程', () => {
     assert.strictEqual(cancelledThread.threadId, -1);
     assert.strictEqual(cancelled.worker, null);

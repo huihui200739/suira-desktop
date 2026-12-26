@@ -286,6 +286,28 @@ test('short phrases and notices use only verified local files and preserve const
   assert.equal((await tasks.ai('summarize', text)).text, summary);
   assert.equal((await tasks.translate('Hello.')).text, '你好。');
   assert.equal(verified, 3);
+
+  const { splitTranslationSegments, prepareOfflineTranslationInput, polishOfflineTranslationOutput } = require('../lib/offline-text');
+  assert.deepEqual(
+    splitTranslationSegments('1. Audit root AGENTS.md first. Most bloat is loaded late. Propose fix.', { singleSentence: true }),
+    ['1. Audit root AGENTS.md first.', 'Most bloat is loaded late.', 'Propose fix.']
+  );
+  assert.deepEqual(
+    splitTranslationSegments('Use e.g. Waza to prune. Then confirm.', { singleSentence: true }),
+    ['Use e.g. Waza to prune.', 'Then confirm.']
+  );
+  assert.equal(
+    prepareOfflineTranslationInput('deleting 20% to 30% of rules', { modelId: 'en', target: 'zh' }),
+    'deleting 20 percent to 30 percent of rules'
+  );
+  assert.equal(
+    polishOfflineTranslationOutput('每隔几个月,你应该删除20%到30%的 代理规则和技能', { source: 'Every few months, delete 20% to 30% of rules.', target: 'zh' }),
+    '每隔几个月，你应该删除20%到30%的代理规则和技能。'
+  );
+  assert.equal(
+    polishOfflineTranslationOutput('如果你使用Waza, 请更新并访问 https://suira.me/', { source: 'If you use Waza, update.', target: 'zh' }),
+    '如果你使用Waza，请更新并访问 https://suira.me/。'
+  );
 });
 
 test('verified mirror resumes at the same offset if the primary model host is unreachable', async t => {

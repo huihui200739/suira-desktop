@@ -6387,7 +6387,7 @@ function registerIpc() {
     try {
       const buffer = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
       const langs = store?.getSettings()?.ocrLangs || 'chi_sim+eng';
-      const result = await ocr.recognizeBuffer(buffer, langs, { preferWordBoxes: true });
+      const result = await ocr.recognizeBuffer(buffer, langs);
       const { findSensitiveBoxes } = require('./lib/privacy-redact');
       const boxes = Array.isArray(result?.boxes) ? result.boxes : [];
       if (!boxes.length && String(result?.text || '').trim()) {
