@@ -2,15 +2,18 @@
 // Isolated profile, empty clipboard and injectable OS registration. The registered
 // callbacks, IPC, picker windows, renderer, and persistent store are production code.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
-const {connect}=require('./runtime-client');
+const {connect,electronForTests}=require('./runtime-client');
 const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-')),control=path.join(tmp,'key.json');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let child,main;const sockets=[];
 async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await fn();if(value)return value;}catch(e){error=e;}await wait(80);}throw error||Error('状态超时');}
 (async()=>{
+  // This suite starts in the workbench. First-run windows have separate coverage.
+  const store=new (require('../lib/store').SuiraStore)(path.join(tmp,'profile','suira-data.json'));
+  await store.updateSettings({panelGuideSeen:true,recordClipboard:false});
   const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));
   fs.writeFileSync(path.join(tmp,'input.md'),'# Imported\n\nThis is a local file.');fs.writeFileSync(control,'{}');const entry=path.join(tmp,'app.js');
   fs.writeFileSync(entry,`const fs=require('node:fs'),{app,clipboard,globalShortcut,dialog}=require('electron');dialog.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(path.join(tmp,'input.md'))}]});dialog.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(path.join(tmp,'output.md'))}});app.setPath('userData',${JSON.stringify(path.join(tmp,'profile'))});clipboard.read=async()=>[];clipboard.readText=async()=>'';const keys=new Map();globalShortcut.register=(key,fn)=>{if(keys.has(key))return false;keys.set(key,fn);return true;};globalShortcut.unregister=key=>keys.delete(key);globalShortcut.unregisterAll=()=>keys.clear();let seen=0;setInterval(()=>{const c=JSON.parse(fs.readFileSync(${JSON.stringify(control)},'utf8'));if(c.seq&&c.seq!==seen){seen=c.seq;keys.get(c.key)?.();}},40);require(${JSON.stringify(path.join(root,'main.js'))});`);
-  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const log=fs.openSync(path.join(tmp,'app.log'),'w');child=spawn('C:\\suira-electron\\electron.exe',[entry,'--remote-debugging-port='+port],{cwd:root,env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
+  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const log=fs.openSync(path.join(tmp,'app.log'),'w');child=spawn(electronForTests(),[entry,'--remote-debugging-port='+port],{cwd:root,env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
   main=await until(()=>connect(port,t=>t.url.endsWith('/index.html')));sockets.push(main.ws);
   await until(()=>main.evaluate('Boolean(window.WorkspaceUI && window.suira?.workspace && document.querySelector("#task-list .jewel-add"))'));
   await main.evaluate('window.suira.settings.update({globalShortcutsEnabled:true})');
@@ -103,6 +106,8 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   // 480px 列表选中文档返回编辑区 + 空态入口打开列表
   await main.evaluate('document.getElementById("md-home").click();true');
   await until(()=>main.evaluate('!document.getElementById("md-empty").hidden'));
+  await main.evaluate('document.getElementById("md-empty-more").click();true');
+  assert.ok(await main.evaluate('document.querySelector("#md-file-menu #md-empty-notes").checkVisibility()'));
   await main.evaluate('document.getElementById("md-empty-notes").click();true');
   assert.equal(await main.evaluate('document.querySelector(".mia-notes").inert===false && document.activeElement===document.getElementById("md-search") && document.getElementById("md-panes").getAttribute("aria-pressed")==="true"'),true,'480px 空态入口打开列表后搜索框应可聚焦且 aria-pressed=true');
   await main.evaluate('document.querySelector("#md-list button").click();true');
@@ -152,7 +157,10 @@ async function until(fn){let error;for(let n=0;n<140;n++){try{const value=await 
   await main.evaluate(`document.getElementById('md-editor').value=${JSON.stringify(markdown)};document.getElementById('md-editor').dispatchEvent(new Event('input'));window.WorkspaceUI.flush()`);
   await main.send('Page.enable');
   const reloaded=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Reload timed out')),10000);const onMessage=event=>{const data=JSON.parse(event.data);if(data.method==='Page.loadEventFired'){main.ws.removeEventListener('message',onMessage);clearTimeout(timer);resolve();}};main.ws.addEventListener('message',onMessage);});
-  await main.send('Page.reload');await reloaded;await until(()=>main.evaluate('Boolean(window.WorkspaceUI && document.querySelector("#page-markdown.is-active"))'));await go('markdown');await until(()=>main.evaluate(`document.getElementById('md-title').value==='工作台计划'`));
+  await main.send('Page.reload');await reloaded;await until(()=>main.evaluate('Boolean(window.WorkspaceUI && document.querySelector("#page-markdown.is-active"))'));
+  await until(()=>main.evaluate('Boolean(document.querySelector(".md-recent-card"))'));
+  await main.evaluate('document.querySelector(".md-recent-card").click();true');
+  await until(()=>main.evaluate(`document.getElementById('md-title').value==='工作台计划'`));
   assert.equal(await main.evaluate(`document.getElementById('md-editor').value`),markdown);
   await main.evaluate('window.WorkspaceUI.flush()');
   const mdItems=await main.evaluate(`window.suira.workspace.list('markdown')`);

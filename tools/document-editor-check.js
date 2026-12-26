@@ -1,7 +1,7 @@
 'use strict';
 // Exercise the actual offline document editor with disposable encrypted data.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
-const {connect}=require('./runtime-client'),{SuiraStore}=require('../lib/store'),{createWorkspace}=require('../lib/workspace');
+const {connect,electronForTests}=require('./runtime-client'),{SuiraStore}=require('../lib/store'),{createWorkspace}=require('../lib/workspace');
 const root=path.resolve(__dirname,'..'),version=require('../package.json').version,tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-')),sockets=[];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let child;
 async function until(fn){let last;for(let i=0;i<160;i++){try{const v=await fn();if(v)return v;}catch(e){last=e;}await wait(80);}throw last||Error('Document editor did not become ready');}
@@ -22,7 +22,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  const workspace=createWorkspace(store),doc=workspace.save('markdown',{title:'山间拍摄手记',text:article});
  const localMarkdown='# 本地图像\n\n![照片](assets/photo.png)\n\n- [x] 已完成\n  - [ ] 子项\n\n- [ ] 待处理';
  const localPath=path.join(tmp,'本地图像.md');
- fs.writeFileSync(localPath,localMarkdown);
+ fs.writeFileSync(localPath,localMarkdown.replaceAll('\n','\r\n'));
  fs.mkdirSync(path.join(tmp,'assets'));
  fs.writeFileSync(path.join(tmp,'assets/photo.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jxL0AAAAASUVORK5CYII=', 'base64'));
  const external=(await require('../lib/markdown-files').createMarkdownFiles(store,workspace).open(localPath)).item;
@@ -30,7 +30,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  const item=store.addItem({kind:'text',title:'出发前的三件小事',text:'检查电池\n整理路线\n预留时间',source:{type:'user'}}),task=store.createTask('周末拍摄');store.addItemToTask(task.id,item.id);await store.save();
  const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));
  const entry=path.join(tmp,'app.js');fs.writeFileSync(entry,`const path=require('node:path');const {app,clipboard,globalShortcut,dialog}=require('electron');app.setPath('documents',${JSON.stringify(tmp)});app.setPath('userData',${JSON.stringify(profile)});app.getVersion=()=>${JSON.stringify(version)};clipboard.read=async()=>[];clipboard.readText=async()=>'';globalShortcut.register=()=>true;globalShortcut.unregister=()=>{};globalShortcut.unregisterAll=()=>{};dialog.showSaveDialog=async(_w,o)=>({canceled:false,filePath:path.join(${JSON.stringify(tmp)},path.basename(o.defaultPath))});require(${JSON.stringify(path.join(root,'main.js'))});`);
- const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const log=fs.openSync(path.join(tmp,'app.log'),'w');child=spawn('C:\\suira-electron\\electron.exe',[entry,'--remote-debugging-port='+port],{cwd:root,env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
+ const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const log=fs.openSync(path.join(tmp,'app.log'),'w');child=spawn(electronForTests(),[entry,'--remote-debugging-port='+port],{cwd:root,env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
  const page=async suffix=>{const c=await until(()=>connect(port,t=>t.url.includes(suffix)));sockets.push(c.ws);await until(()=>c.evaluate('Boolean(window.WorkspaceUI)'));return c;};
  const main=await page('/index.html');
  const shot=async(c,name)=>{if(process.argv.includes('--no-shots'))return;const r=await c.send('Page.captureScreenshot',{format:'png'});const out=process.env.SUIRA_REVIEW_SHOTS;fs.writeFileSync(path.join(out||path.join(root,'docs/product'),out?`markdown-${name}.png`:`document-${version}-${name}.png`),Buffer.from(r.data,'base64'));};
@@ -43,6 +43,14 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  const md=await page('tool=markdown');
  await until(()=>md.evaluate('Boolean(window.WorkspaceUI && document.querySelector(".md-recent-card"))'));
  assert.equal(await md.evaluate('document.getElementById("md-body").hidden && document.querySelector(".mia-library").offsetWidth===0 && document.querySelector(".mia-notes").offsetWidth===0'),true,'Home occupies the whole window');
+ const checkHome = async () => {
+   assert.equal(await md.evaluate('!document.querySelector(".md-window-tools #md-empty-notes") && !document.getElementById("md-start").checkVisibility() && !document.getElementById("md-format-bar").checkVisibility()'),true,'Home has no sidebar or editor controls');
+   await md.evaluate('document.getElementById("md-empty-more").click();true');
+   assert.ok(await md.evaluate('document.getElementById("md-empty-notes").checkVisibility() && !document.getElementById("md-save").checkVisibility()'),'Library remains reachable in the home menu');
+   await md.evaluate('document.getElementById("md-empty-more").click();true');
+ };
+ await checkHome();
+ await shot(md,'home');
  for(const selector of ['.tool-kind.suira-seal','.md-start-intro .suira-seal']){
    const mark=await md.evaluate(`(()=>{const s=getComputedStyle(document.querySelector("${selector}"),"::before");return {width:parseFloat(s.width),mask:s.maskImage}})()`);
    assert.ok(mark.width>=20 && mark.mask.includes('suira-wings.svg'),'Suira mark must be visible in '+selector);
@@ -56,8 +64,28 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  assert.equal(await md.evaluate('document.getElementById("md-split").dataset.view'),'edit');
  assert.equal(await md.evaluate('document.getElementById("md-list").hidden'),false,'Documents stay reachable while editing');
  assert.equal(await md.evaluate('document.querySelector("#md-list .is-active b").textContent'),'山间拍摄手记');
- assert.equal(await md.evaluate('document.querySelector("#md-source-highlight .md-syntax-heading").textContent'),'山间拍摄手记');
- assert.equal(await md.evaluate('document.getElementById("md-source-highlight").textContent.slice(0,-1) === document.getElementById("md-editor").value'),true,'Source layer preserves every character');
+ const checkSource = async () => {
+   assert.ok(await md.evaluate(`(() => {
+     const ed = document.getElementById('md-editor');
+     return !document.querySelector('#md-source-highlight') && getComputedStyle(ed).color === getComputedStyle(document.getElementById('md-title')).color;
+   })()`),'A single visible textarea paints the source in the theme text colour');
+ };
+ await checkSource();
+ assert.equal(await md.evaluate('document.getElementById("md-editor").value'),article,'Source preserves every character');
+ assert.equal(await md.evaluate('document.querySelector("#md-outline [aria-current=location]").dataset.heading'),'0','Opening a document starts at the first heading');
+ const checkCaption = async () => {
+   let reference;
+   for(const id of ['maximize','close']){
+     const [x,y] = await md.evaluate(`(()=>{const r=document.getElementById("${id}").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+     await md.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+     await until(()=>md.evaluate(`document.getElementById("${id}").matches(":hover")`));
+     await wait(240);
+     const colors = await md.evaluate(`(()=>{const s=getComputedStyle(document.getElementById("${id}"));return [s.backgroundColor,s.color]})()`);
+     if(id==='maximize')reference=colors;
+     else assert.deepEqual(colors,reference,'Close uses the same neutral hover as maximize');
+   }
+   await md.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:10,y:10});
+ };
  const checkLayout = async (width, height, scale) => {
    await md.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:scale,mobile:false});
    await md.evaluate(`document.fonts.ready.then(() => Promise.all(document.getAnimations()
@@ -66,11 +94,20 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
      const rect = selector => document.querySelector(selector).getBoundingClientRect();
      const library = rect('.mia-library'), notes = rect('.mia-notes'), main = rect('.mia-main');
      const title = rect(document.getElementById('md-title').hidden ? '#md-rename' : '#md-title'), source = rect('#md-editor'), actions = rect('.mia-actions');
-     return {library:library.toJSON(), notes:notes.toJSON(), main:main.toJSON(), title:title.toJSON(), source:source.toJSON(), actions:actions.toJSON(), pad:parseFloat(getComputedStyle(document.getElementById('md-editor')).paddingLeft), scroll:document.documentElement.scrollWidth, window:innerWidth, collapsed:document.getElementById('md-format-bar').hidden};
+     return {library:library.toJSON(), notes:notes.toJSON(), main:main.toJSON(), title:title.toJSON(), source:source.toJSON(), actions:actions.toJSON(), pad:parseFloat(getComputedStyle(document.getElementById('md-editor')).paddingLeft), scroll:document.documentElement.scrollWidth, window:innerWidth, tools:[...document.querySelectorAll('.mia-actions button,#md-format-bar button')].filter(b=>b.checkVisibility()).map(b=>b.getBoundingClientRect().toJSON())};
    })()`);
-   const {library,notes,main:paper,title,source,actions,pad,scroll,window:viewport,collapsed} = geometry;
-   assert.ok(library.width > 0 && Math.abs(library.right-notes.left)<1 && Math.abs(library.top-notes.top)<1 && Math.abs(library.bottom-notes.bottom)<1 && notes.width>0 && library.width<=290 && Math.abs(notes.right-paper.left)<1 && Math.abs(title.left-source.left-pad)<1 && title.right <= actions.left && actions.right <= paper.right && scroll <= viewport && collapsed, `Three columns, writing alignment and quiet toolbar at ${width}px / ${scale}×: ${JSON.stringify(geometry)}`);
+   const {library,notes,main:paper,title,source,actions,pad,scroll,window:viewport,tools} = geometry;
+   assert.ok(tools.length===(paper.width<=655 ? 23 : 29) && tools.every(r=>r.left>=paper.left && r.right<=paper.right && r.bottom<=source.top+1 && r.width>=22), 'Visible writing tools stay inside the header at '+width+'px '+JSON.stringify(geometry));
+   assert.ok(library.width > 0 && Math.abs(library.right-notes.left)<1 && Math.abs(library.top-notes.top)<1 && Math.abs(library.bottom-notes.bottom)<1 && notes.width>0 && library.width<=290 && Math.abs(notes.right-paper.left)<1 && Math.abs(title.left-source.left-pad)<1 && (title.right <= actions.left || title.bottom <= actions.top) && actions.right <= paper.right && scroll <= viewport, `Three columns, writing alignment and quiet toolbar at ${width}px / ${scale}×: ${JSON.stringify(geometry)}`);
  };
+ await checkLayout(1300,820,1);
+ await checkCaption();
+ await md.evaluate('document.getElementById("md-outline-toggle").click();true');
+ await until(()=>md.evaluate('document.querySelector(".mia-notes").getBoundingClientRect().left < 4'));
+ assert.ok(await md.evaluate('document.querySelector(".mia-library").inert && !document.querySelector(".mia-library").checkVisibility() && !document.querySelector(".mia-notes").inert && document.getElementById("md-outline").checkVisibility()'),'Outline fully replaces the library');
+ await shot(md,'outline');
+ await md.evaluate('document.getElementById("md-sidebar-collapse").click();true');
+ await until(()=>md.evaluate('document.querySelector(".mia-library").getBoundingClientRect().left >= 0 && document.activeElement.id==="md-search"'));
  await checkLayout(1300,820,1);
  await md.evaluate(`Array.from(document.querySelectorAll('.mia-location')).find(button=>button.querySelector('span').textContent==='摄影').click();true`);
  assert.deepEqual(await md.evaluate(`Array.from(document.querySelectorAll('#md-list b'), title=>title.textContent).sort()`),['山间路线','日落备忘']);
@@ -109,19 +146,41 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await shot(md,'reading');
  await md.evaluate('document.querySelector("[data-md-view=edit]").click();true');
  await md.evaluate('document.getElementById("md-panes").click();true');
+ for(const width of [480,560,680]) {
+   await md.send('Emulation.setDeviceMetricsOverride',{width,height:640,deviceScaleFactor:1,mobile:false});
+   await until(()=>md.evaluate('document.querySelector(".mia-notes").inert && document.querySelector(".mia-main").offsetWidth>innerWidth-8'));
+   if(width===560) await shot(md,'narrow');
+   await md.evaluate('document.getElementById("md-outline-toggle").click();true');
+   assert.ok(await md.evaluate('document.getElementById("md-outline").offsetWidth>innerWidth-24 && !document.querySelector(".mia-library").checkVisibility() && !document.querySelector(".mia-main").checkVisibility()'), 'Only the outline occupies the narrow window');
+   await md.evaluate(`document.querySelector('#md-outline [data-heading="5"]').click();true`);
+   assert.ok(await md.evaluate('document.querySelector(".mia-notes").inert && document.getElementById("md-editor").scrollTop>0 && document.getElementById("md-outline-toggle").getAttribute("aria-expanded")==="false"'), 'Jump scrolls the restored narrow viewport');
+   await md.evaluate('document.getElementById("md-outline-toggle").click();document.getElementById("md-sidebar-collapse").click();true');
+   assert.ok(await md.evaluate('!document.querySelector(".mia-library").inert && document.activeElement.id==="md-search"'),'Returning to the list restores the folder column and search');
+   await md.evaluate('document.getElementById("md-notes-back").click();document.getElementById("md-editor").scrollTop=0;true');
+ }
+ await checkLayout(700,640,1);
  await checkLayout(800,640,1.25);
  await shot(md,'source-compact');
  await checkLayout(1440,960,1);
  await md.evaluate(`document.querySelector('[data-document="${external.id}"]').click();true`);
  await until(()=>md.evaluate('document.getElementById("md-title").value === "本地图像"'));
+ await until(()=>md.evaluate('document.getElementById("md-status").textContent==="本地文件 · 已同步"'));
  await md.evaluate('document.querySelector("[data-md-view=split]").click();true');
  await until(()=>md.evaluate('document.querySelector("#md-preview img")?.naturalWidth===1'));
+ assert.ok(await md.evaluate('Array.from(document.querySelectorAll("#md-preview input[type=checkbox]")).every(b=>getComputedStyle(b.closest("li")).listStyleType==="none")'),'Task checkboxes replace bullet markers');
  assert.equal(await md.evaluate('document.querySelector("#md-preview li > p > input[type=checkbox]")?.nextSibling.textContent.trim()'),'已完成', await md.evaluate('document.querySelector("#md-preview").innerHTML'));
  assert.equal(await md.evaluate('document.querySelector("#md-preview li li > input[type=checkbox]")?.nextSibling.textContent.trim()'),'子项');
  assert.equal((await md.evaluate(`window.suira.workspace.export(${JSON.stringify(external.id)},'html')`)).ok,true);
  const exportedTasks = fs.readFileSync(path.join(tmp,'本地图像.html'),'utf8');
  assert.match(exportedTasks, /<li><p><input type="checkbox" disabled="" checked=""> 已完成<\/p>/);
  assert.doesNotMatch(exportedTasks, /<img|assets\/photo\.png/);
+ const originalBytes=fs.readFileSync(localPath);
+ await md.evaluate('document.getElementById("md-editor").value+="本地草稿";document.getElementById("md-editor").dispatchEvent(new Event("input"));window.WorkspaceUI.flush()');
+ await md.evaluate(`document.querySelector('[data-document="${doc.id}"]').click();true`);
+ await until(()=>md.evaluate('document.getElementById("md-title").value==="山间拍摄手记"'));
+ await md.evaluate(`document.querySelector('[data-document="${external.id}"]').click();true`);
+ await until(()=>md.evaluate('document.getElementById("md-status").textContent.includes("写回原文件")'));
+ assert.deepEqual(fs.readFileSync(localPath),originalBytes,'Reopening a local draft never writes to the original');
  await md.evaluate(`document.querySelector('[data-document="${doc.id}"]').click();true`);
  await until(()=>md.evaluate('document.getElementById("md-title").value === "山间拍摄手记"'));
  assert.equal(await md.evaluate('document.querySelector("#md-preview img")===null'),true);
@@ -136,7 +195,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  assert.equal(await md.evaluate('(()=>{const r=document.querySelector(".document-main").getBoundingClientRect(),h=document.querySelector(".titlebar").getBoundingClientRect();return Math.abs(r.right-(innerWidth-1))<=1&&Math.abs(r.bottom-(innerHeight-1))<=1&&Math.abs(r.top-h.bottom)<=1;})()'),true,'Reading surface aligns with the Windows title bar, bottom and right edge');
  assert.equal(await md.evaluate('document.getElementById("md-rich").clientHeight>400'),true,'Visual editing has a real scroll viewport');
  await md.evaluate('document.querySelector("#md-outline [data-fold]:not(:disabled)").click();true');assert.equal(await md.evaluate('document.querySelector(".md-toc-children").hidden'),true);await md.evaluate('document.querySelector("#md-outline [data-fold]:not(:disabled)").click();true');
- await md.evaluate('document.getElementById("md-sidebar-collapse").click();true');assert.equal(await md.evaluate('document.getElementById("md-list").hidden'),false,'Closing outline restores documents');await md.evaluate('document.getElementById("md-sidebar-collapse").click();true');
+ await md.evaluate('document.getElementById("md-sidebar-collapse").click();true');assert.equal(await md.evaluate('document.getElementById("md-list").hidden'),false,'Closing outline restores documents');await md.evaluate('document.getElementById("md-outline-toggle").click();true');
 
  const selectText=async needle=>md.evaluate(`(()=>{const find=(node,pos=0)=>{if(node.type==='text'){const i=node.text.indexOf(${JSON.stringify(needle)});if(i>=0)return {from:pos+i,to:pos+i+${needle.length}};}let at=pos+(node.type==='doc'?0:1);for(const child of node.content||[]){const hit=find(child,at);if(hit)return hit;const size=n=>n.type==='text'?n.text.length:(n.content?2+n.content.reduce((s,c)=>s+size(c),0):1);at+=size(child);}};const range=find(${controller}.getJSON());if(!range)throw Error('Selection not found');${controller}.focus();${controller}.setSelection(range.from,range.to);return range;})()`);
  await selectText('在山里把一个周末放慢');
@@ -161,12 +220,14 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  const result=await md.evaluate(`window.suira.workspace.export(${JSON.stringify(doc.id)},'html')`);assert.ok(result.ok);const exported=fs.readFileSync(path.join(tmp,'山间拍摄手记.html'),'utf8');assert.ok(/font-size:\s*18px/.test(exported),'Exported presentation: '+JSON.stringify(exported.match(/<span[^>]*>/g)));assert.ok(!exported.includes('<script'));
  const safe=await md.evaluate('window.SuiraMarkdown.safeHTML(\'<span style="color:#b93836;font-size:18px;position:fixed;background:url(https://invalid.test/x)" onmouseover="window.__unsafe=true">安全内容</span><script>window.__unsafe=true</script><img src=x onerror="window.__unsafe=true">\')');assert.ok(safe.includes('font-size:18px'));assert.ok(!/position:|url\(|onmouseover|onerror|<script|<img/.test(safe),'Paste/export keeps only safe presentation styles');
  const advanced='---\ntitle: 扩展文章\n---\n\n# 保留原文\n\n<!-- 私有批注 -->\n\n正文内容。';const added=await main.evaluate(`window.suira.workspace.save('markdown',{title:'扩展文章',text:${JSON.stringify(advanced)}})`);assert.ok(added.ok);
- await md.evaluate('document.getElementById("md-home").click();true');await until(()=>md.evaluate('!document.getElementById("md-empty").hidden'));await md.evaluate('document.getElementById("md-empty-notes").click();true');await until(()=>md.evaluate(`Boolean(document.querySelector('[data-document="${added.item.id}"]'))`));await md.evaluate(`document.querySelector('[data-document="${added.item.id}"]').click();true`);await until(()=>md.evaluate('document.getElementById("md-title").value==="扩展文章"'));assert.equal(await md.evaluate('document.getElementById("md-split").dataset.view'),'edit','Unsupported extensions retain the complete source');await md.evaluate('window.WorkspaceUI.flush()');assert.equal((await main.evaluate('window.suira.workspace.list("markdown")')).find(x=>x.id===added.item.id).text,advanced);
+ await md.evaluate('document.getElementById("md-home").click();true');await until(()=>md.evaluate('!document.getElementById("md-empty").hidden'));await checkHome();await md.evaluate('document.getElementById("md-empty-more").click();document.getElementById("md-empty-notes").click();true');await until(()=>md.evaluate(`Boolean(document.querySelector('[data-document="${added.item.id}"]'))`));await md.evaluate(`document.querySelector('[data-document="${added.item.id}"]').click();true`);await until(()=>md.evaluate('document.getElementById("md-title").value==="扩展文章"'));assert.equal(await md.evaluate('document.getElementById("md-split").dataset.view'),'edit','Unsupported extensions retain the complete source');await md.evaluate('window.WorkspaceUI.flush()');assert.equal((await main.evaluate('window.suira.workspace.list("markdown")')).find(x=>x.id===added.item.id).text,advanced);
  await md.evaluate('document.getElementById("md-new").click();true');await until(()=>md.evaluate('document.getElementById("md-title").value==="未命名文档"'));const beforeUndo=await md.evaluate('document.getElementById("md-editor").value');await md.evaluate(`${controller}.apply('undo');true`);assert.equal(await md.evaluate('document.getElementById("md-editor").value'),beforeUndo,'Undo cannot restore another document or remove the initial imported document');
  await focusEnd();await md.send('Input.imeSetComposition',{text:'中文输入',selectionStart:4,selectionEnd:4});await md.send('Input.insertText',{text:'中文输入完成'});await until(()=>md.evaluate('document.getElementById("md-editor").value.includes("中文输入完成")'));await md.evaluate('window.WorkspaceUI.flush()');assert.equal(await md.evaluate('document.getElementById("md-title").value'),'未命名文档','Body composition leaves the document title unchanged');assert.equal((await main.evaluate('window.suira.workspace.list("markdown")')).find(d=>d.title==='未命名文档')?.text.includes('中文输入完成'),true,'Committed IME text is saved');
  await md.evaluate('document.getElementById("md-home").click();true');await until(()=>md.evaluate(`Boolean(document.querySelector('[data-document="${doc.id}"]'))`));await md.evaluate(`document.querySelector('[data-document="${doc.id}"]').click();true`);await until(()=>md.evaluate('Boolean(document.querySelector("#md-rich span[style]"))'));assert.equal(await md.evaluate('getComputedStyle(document.querySelector("#md-rich span[style]")).fontSize'),'18px','Reopening from saved Markdown restores formatted content');assert.equal(await md.evaluate('document.querySelectorAll("#md-rich table").length'),2,'Reopening retains inserted tables');
  await md.send('Emulation.setDeviceMetricsOverride',{width:900,height:700,deviceScaleFactor:1,mobile:false});assert.equal(await md.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector(".window-actions").getBoundingClientRect().right<=innerWidth'),true,'Compact window keeps its controls reachable');
  await md.evaluate('window.suira.settings.update({theme:"dark"})');await until(()=>md.evaluate('getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(33, 34, 37)"'),'Dark Mist keeps an opaque reading plane');
+ await checkCaption();
+ await shot(md,'dark');
  // An isolated Documents directory exercises both the settings bridge and real filesystem writes.
  await main.evaluate('window.suira.settings.update({theme:"light",accentSource:"preset"})');
  await main.evaluate('document.getElementById("open-settings-btn").click();true');

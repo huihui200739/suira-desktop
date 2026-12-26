@@ -1,8 +1,7 @@
 import {renderMenu,validURL,escape} from './document-menu.mjs';
-import {continueList, editLines, inFencedCode, sourceHighlight, mountEditorLayout, renderLocations, iconButton, localImageReference, maxLocalImageReferences} from '../vendor/miaoyan-windows/lib/index.mjs';
+import {continueList, editLines, inFencedCode, mountEditorLayout, renderLocations, iconButton, localImageReference, maxLocalImageReferences} from '../vendor/miaoyan-windows/lib/index.mjs';
 
 window.SuiraLocalImage = { localImageReference, maxLocalImageReferences };
-window.SuiraSourceHighlight = sourceHighlight;
 window.SuiraMarkdownLayout = { mountEditorLayout, renderLocations, iconButton };
 
 // The source, split and preview views share the visual editor's command model.
@@ -59,6 +58,10 @@ window.SuiraSourceDocument={create({element,preview,enabled,readOnly,activate,on
   else if(command==='clear')output=text.replace(/<\/?(?:span|u)\b[^>]*>/gi,'').replace(/(\*\*|~~|`)/g,'');
   else return;
   close();replace(output,from,to);saved=null;
+  if(wraps[command]&&!text){
+   const caret=from+wraps[command][0].length;
+   element.setSelectionRange(caret,caret);
+  }
  }
  function openMenu(kind='main',anchor,coords,query=''){
   if(!enabled())return;
@@ -66,7 +69,7 @@ window.SuiraSourceDocument={create({element,preview,enabled,readOnly,activate,on
   menu=document.createElement('div');menu.className='md-context-menu';menu.setAttribute('role',['link','image'].includes(kind)?'dialog':'menu');menu.setAttribute('aria-label','文档编辑菜单');
   menu.innerHTML=(kind==='insert'&&readOnly()?'<input class="md-command-query" type="search" aria-label="搜索插入内容" placeholder="搜索标题、表格、待办…"><div class="md-command-results">'+renderMenu(kind,query)+'</div>':renderMenu(kind,query));document.body.append(menu);
   const rect=anchor?.getBoundingClientRect()||element.getBoundingClientRect(),bounds=menu.getBoundingClientRect();
-  const x=coords?.x??previous?.left??rect.left,y=coords?.y??previous?.top??rect.bottom;
+  const x=coords?.x??(anchor?rect.left:previous?.left)??rect.left,y=coords?.y??(anchor?rect.bottom:previous?.top)??rect.bottom;
   menu.style.left=Math.max(8,Math.min(x,innerWidth-bounds.width-8))+'px';menu.style.top=Math.max(8,Math.min(y,innerHeight-bounds.height-8))+'px';
   menu.onmousedown=e=>{if(!e.target.closest('input'))e.preventDefault();};
   menu.onclick=e=>{const sub=e.target.closest('[data-submenu]'),button=e.target.closest('[data-command]');if(sub){openMenu(sub.dataset.submenu);return;}if(button)apply(button.dataset.command,button.dataset.value);if(e.target.closest('[data-dismiss]'))close(true);};
@@ -115,7 +118,7 @@ window.SuiraSourceDocument={create({element,preview,enabled,readOnly,activate,on
    }
   }
   if(readOnly()&&e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,[contenteditable],.md-context-menu')){e.preventDefault();openMenu('insert',null,{x:preview.getBoundingClientRect().left+32,y:preview.getBoundingClientRect().top+48});}
-  if(e.target===element&&(e.ctrlKey||e.metaKey)&&['b','i','k'].includes(e.key.toLowerCase())){e.preventDefault();saved=selection();apply({b:'bold',i:'italic',k:'link'}[e.key.toLowerCase()]);}
+  if(e.target===element&&!e.defaultPrevented&&!e.shiftKey&&!e.altKey&&(e.ctrlKey||e.metaKey)&&['b','i','k'].includes(e.key.toLowerCase())){e.preventDefault();saved=selection();apply({b:'bold',i:'italic',k:'link'}[e.key.toLowerCase()]);}
  };
  const outside=e=>{if(!menu?.contains(e.target)&&!e.target.closest('[data-document-menu],[data-rich-format]'))close();};
  element.addEventListener('input',input);element.addEventListener('compositionstart',()=>{composing=true;close();});element.addEventListener('compositionend',()=>{composing=false;updateSlash();});element.addEventListener('contextmenu',context);preview.addEventListener('contextmenu',context);

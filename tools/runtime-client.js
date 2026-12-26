@@ -23,4 +23,13 @@ async function connect(port, select = () => true) {
   });
   return {ws,send,evaluate};
 }
-module.exports={connect};
+function electronForTests() {
+  const candidates = [
+    process.env.SUIRA_TEST_ELECTRON, process.env.SUIRA_ELECTRON,
+    'C:/suira-electron/electron.exe', require('node:path').join(__dirname, '../node_modules/electron/dist/electron.exe')
+  ];
+  const exe = candidates.find(file => file && require('node:fs').existsSync(file));
+  if (!exe) throw Error('未找到 Electron 测试运行时，请检查依赖或 SUIRA_TEST_ELECTRON');
+  return exe;
+}
+module.exports={connect,electronForTests};

@@ -67,6 +67,7 @@
   if (!views.has(requestedView)) requestedView = 'edit';
   let renderedText = null,
     focusedWriting = false,
+    showWritingTools = true,
     saveInFlight,
     visualBundle;
   let viewRevision = 0,
@@ -76,8 +77,6 @@
   let imagePreviewDocument = null;
   const editor = $('md-editor'),
     previewPane = $('md-preview');
-  editor.wrap = 'off';
-  const sourceHighlight = window.SuiraSourceHighlight?.attach(editor, $('md-source-highlight'));
   let sourceHeadingPositions, ignoreEditorScroll, ignorePreviewScroll;
   let documentLayout,
     documentLocation = 'all',
@@ -87,7 +86,8 @@
     outlineItems = [],
     activeHeading = -1;
   const documentDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' });
-  const narrowDocumentLayout = () => matchMedia('(max-width: 540px)').matches;
+  const compactScreen = matchMedia('(max-width: 680px)');
+  const narrowDocumentLayout = () => compactScreen.matches;
   const normFolder = (value) => String(value || '').replaceAll('\\', '/').replace(/\/+$/, '');
   const documentFolder = (doc) =>
     (doc.meta?.externalPath || '').replaceAll('\\', '/').replace(/\/[^/]*$/, '');
@@ -127,12 +127,24 @@
     const narrow = narrowDocumentLayout();
     const notesOnly = documentLayout.shell.classList.contains('mia-notes-only');
     const hideWideLib = documentLayout.shell.classList.contains('mia-hide-library');
-    const hideLib = (!current && !documentLayout.shell.classList.contains('mia-browsing')) || focusedWriting || (narrow ? !notesOnly : hideWideLib);
-    documentLayout.library.inert = hideLib;
-    const notesPane = documentLayout.shell.querySelector('.mia-notes');
-    if (notesPane) notesPane.inert = hideLib;
+    const hidden = (!current && !documentLayout.shell.classList.contains('mia-browsing')) || focusedWriting || (narrow ? !notesOnly : hideWideLib);
+    const outline = Boolean(current && !outlineCollapsed && !hidden);
+    documentLayout.shell.classList.toggle('mia-outline', outline);
+    documentLayout.library.inert = hidden || outline;
+    documentLayout.library.hidden = outline;
+    documentLayout.shell.querySelector('.mia-notes').inert = hidden;
     const panes = $('md-panes');
-    if (panes) panes.setAttribute('aria-pressed', String(narrow ? notesOnly : hideWideLib));
+    if (panes) {
+      panes.setAttribute('aria-pressed', String(!hidden));
+      panes.title = (hidden ? '显示侧栏' : '收起侧栏') + ' · Ctrl+\\';
+      panes.setAttribute('aria-label', panes.title);
+    }
+    const toggle = $('md-outline-toggle');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', String(outline));
+      toggle.title = outline ? '返回文档列表' : '展开文档目录';
+      toggle.setAttribute('aria-label', toggle.title);
+    }
   }
   function setNarrowNotesOnly(enabled) {
     if (!documentLayout) return;
@@ -145,14 +157,12 @@
     document.documentElement.classList.toggle('md-writing-focus', focusedWriting);
     documentLayout?.shell.classList.toggle('mia-focus', focusedWriting);
     syncMarkdownSidebarInert();
-    if (focusedWriting && $('md-format-toggle')?.getAttribute('aria-expanded') === 'true')
-      $('md-format-toggle').click();
+    syncWritingTools();
     const button = $('md-focus-toggle');
     if (button) {
       button.setAttribute('aria-pressed', String(focusedWriting));
       button.title = (focusedWriting ? '退出专注' : '专注模式') + ' · Ctrl+Shift+F';
       button.setAttribute('aria-label', button.title);
-      if (button.lastChild?.nodeType === Node.TEXT_NODE) button.lastChild.textContent = button.title;
     }
     if (focusedWriting && ['edit', 'split'].includes($('md-split').dataset.view)) editor.focus();
   }
@@ -1369,6 +1379,7 @@
     api.activeDocument?.(current);
     revision = savedRevision = 0;
     if (!current) {
+      outlineCollapsed = true;
       documentLayout?.shell.classList.remove('mia-hide-library');
       setWritingFocus(false);
     }
@@ -1380,8 +1391,10 @@
     if (item) {
       $('md-title').value = item.title;
       editor.value = item.text;
+      editor.selectionStart = editor.selectionEnd = 0;
       editor._baseExternalHash = item.meta?.externalHash || '';
-      $('md-status').textContent = item.meta?.externalPath ? '本地文件 · 已同步' : '已保存';
+      $('md-status').textContent = item.meta?.externalPath ? '本地文件' : '已保存';
+      if (item.meta?.externalTextHash) showExternalStatus(item);
       editor.scrollTop = 0;
       previewPane.scrollTop = 0;
       setDocumentView(requestedView, true);
@@ -1418,7 +1431,6 @@
   function dirty(updatePreview = true) {
     syncDocumentTitle();
     revision++;
-    if (updatePreview) sourceHighlight?.schedule();
     $('md-status').textContent = '未保存';
     if (updatePreview) {
       clearTimeout(previewTimer);
@@ -1501,6 +1513,8 @@
         docList({ revealActive: true });
       }
     } else if (first) {
+      outlineCollapsed = true;
+      documentLayout?.shell.classList.remove('mia-hide-library');
       await selectDoc(first);
     } else {
       docList({ revealActive: true });
@@ -1710,6 +1724,16 @@
       });
     return visualBundle;
   }
+  function syncWritingTools() {
+    const toggle = $('md-format-toggle');
+    if (!toggle) return;
+    toggle.hidden = !current || focusedWriting || $('md-split').dataset.view === 'preview';
+    const visible = !toggle.hidden && showWritingTools;
+    $('md-format-bar').hidden = !visible;
+    toggle.setAttribute('aria-expanded', String(visible));
+    toggle.title = visible ? '收起格式工具' : '展开格式工具';
+    toggle.setAttribute('aria-label', toggle.title);
+  }
   function setDocumentView(view, automatic = false) {
     const change = ++viewRevision;
     sourceDocument?.close();
@@ -1742,18 +1766,13 @@
     )
       renderedText = null;
     $('md-split').dataset.view = view;
-    const format = $('md-format-toggle');
-    if (format) {
-      format.hidden = view === 'preview';
-      if (format.hidden && format.getAttribute('aria-expanded') === 'true') format.click();
-    }
+    syncWritingTools();
     document.querySelectorAll('[data-md-view]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.mdView === view);
       b.setAttribute('aria-pressed', String(b.dataset.mdView === view));
     });
     $('md-sync-scroll').closest('label').hidden = view !== 'split';
     if (!current) return;
-    sourceHighlight?.refresh();
     if (view === 'write') syncRichDocument();
     else if (richDocument) {
       richDocument.destroy();
@@ -1774,25 +1793,17 @@
     $('md-list').hidden = showOutline;
     if (documentLayout) {
       documentLayout.listHead.hidden = showOutline;
-      documentLayout.sections.hidden = showOutline;
       $('md-outline-head').hidden = !showOutline;
     }
     $('md-outline').hidden = !showOutline;
-    const outline = $('md-outline-toggle');
-    if (outline) {
-      outline.disabled = !isOpen;
-      outline.setAttribute('aria-expanded', String(showOutline));
-      outline.title = showOutline ? '收起目录' : '展开目录';
-      outline.setAttribute('aria-label', outline.title);
-    }
+    if ($('md-outline-toggle')) $('md-outline-toggle').disabled = !isOpen;
+    syncMarkdownSidebarInert();
   }
   function toggleOutline() {
-    outlineCollapsed = !outlineCollapsed;
-    if (documentLayout && narrowDocumentLayout()) setNarrowNotesOnly(true);
-    else if (documentLayout) {
-      documentLayout.shell.classList.remove('mia-hide-library');
-      syncMarkdownSidebarInert();
-    }
+    if (!current) return;
+    outlineCollapsed = documentLayout.shell.classList.contains('mia-outline');
+    documentLayout.shell.classList.remove('mia-hide-library');
+    if (narrowDocumentLayout()) setNarrowNotesOnly(true);
     syncDocumentNavigation();
   }
   function renderOutline(headings) {
@@ -1851,6 +1862,12 @@
   function jumpToHeading(index) {
     const heading = outlineItems[index];
     if (!heading) return;
+    // Restore the narrow editor before measuring wrapped lines or scrolling.
+    if (documentLayout && narrowDocumentLayout()) {
+      outlineCollapsed = true;
+      setNarrowNotesOnly(false);
+      syncDocumentNavigation();
+    }
     const view = $('md-split').dataset.view;
     if (view === 'write' && richDocument) richDocument.jump(index);
     else if (view === 'preview') heading.node.scrollIntoView({ block: 'start' });
@@ -1866,10 +1883,6 @@
     }
     activeHeading = index;
     markActiveHeading();
-    if (documentLayout && narrowDocumentLayout()) {
-      setNarrowNotesOnly(false);
-      if (view === 'edit' || view === 'split') editor.focus({ preventScroll: true });
-    }
   }
   function markActiveHeading() {
     for (const b of $('md-outline').querySelectorAll('[data-heading]')) {
@@ -1917,10 +1930,13 @@
   document.querySelector('.markdown-toolbar').after(findBar);
   const findToggle = document.createElement('button');
   findToggle.id = 'md-find-toggle';
-  findToggle.className = 'quiet-btn';
-  findToggle.textContent = '查找';
+  findToggle.type = 'button';
+  findToggle.className = 'mia-icon';
   findToggle.title = '查找正文 · Ctrl+F';
-  document.querySelector('.markdown-toolbar .view-switch').before(findToggle);
+  findToggle.setAttribute('aria-label', findToggle.title);
+  findToggle.setAttribute('aria-controls', findBar.id);
+  findToggle.setAttribute('aria-expanded', 'false');
+  findToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>';
   let findMatches = [],
     findIndex = 0,
     findTimer,
@@ -1929,9 +1945,14 @@
   function closeDocumentFind(focus = true) {
     clearTimeout(findTimer);
     findBar.hidden = true;
+    findToggle.setAttribute('aria-expanded', 'false');
     findMatches = [];
     findIndex = 0;
-    if (focus) $('md-editor').focus();
+    if (focus) {
+      if ($('md-split').dataset.view === 'write') richDocument?.focus();
+      else if ($('md-split').dataset.view === 'preview') findToggle.focus();
+      else editor.focus();
+    }
   }
   function revealFindMatch() {
     const match = findMatches[findIndex];
@@ -1999,11 +2020,12 @@
   function openDocumentFind() {
     if (!current) return;
     findBar.hidden = false;
+    findToggle.setAttribute('aria-expanded', 'true');
     refreshDocumentFind();
     $('md-find-query').focus();
     $('md-find-query').select();
   }
-  findToggle.onclick = openDocumentFind;
+  findToggle.onclick = () => findBar.hidden ? openDocumentFind() : closeDocumentFind();
   $('md-find-close').onclick = () => closeDocumentFind();
   $('md-find-prev').onclick = () => nextFindMatch(-1);
   $('md-find-next').onclick = () => nextFindMatch(1);
@@ -2184,7 +2206,21 @@
       nextFindMatch(event.shiftKey ? -1 : 1);
     }
   });
-  const savedLabel = (item) => (item?.meta?.externalPath ? '草稿已保存到随序；Ctrl+S 写回原文件' : '已保存');
+  const savedLabel = (item) => (item?.meta?.externalPath ? '草稿已保存 · Ctrl+S 写回原文件' : '已保存');
+  async function showExternalStatus(item) {
+    // A reopened local document can contain a draft that has never reached disk.
+    const expected = item.meta.externalTextHash;
+    const initialText = editor.value;
+    const status = $('md-status');
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(item.text));
+      if (current !== item.id || revision || status.textContent !== '本地文件' || editor.value !== initialText) return;
+      const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      status.textContent = actual === expected ? '本地文件 · 已同步' : savedLabel(item);
+    } catch {
+      // Keep the neutral label if the stored snapshot cannot be compared.
+    }
+  }
   async function saveCurrentFile() {
     const id = current;
     await flush();
@@ -2632,27 +2668,27 @@
       if (event.defaultPrevented || $('md-delete-dialog').open) return;
       event.preventDefault();
       if (focusedWriting) setWritingFocus(false);
-      if (docSearch.hidden) toggleOutline();
+      outlineCollapsed = true;
       if (!current) documentLayout?.shell.classList.add('mia-browsing');
+      documentLayout?.shell.classList.remove('mia-hide-library');
       if (narrowDocumentLayout()) setNarrowNotesOnly(true);
-      else if (documentLayout) {
-        documentLayout.shell.classList.remove('mia-hide-library');
-        syncMarkdownSidebarInert();
-      }
+      syncDocumentNavigation();
       docSearch.focus();
       docSearch.select();
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
       const views = { 1: 'edit', 2: 'split', 3: 'preview', 4: 'write' };
-      if (views[event.key]) {
+      if (current && views[event.key]) {
         event.preventDefault();
         setDocumentView(views[event.key]);
         return;
       }
       if (event.key === '\\') {
         event.preventDefault();
-        $(current ? 'md-panes' : 'md-empty-notes')?.click();
+        if (focusedWriting) setWritingFocus(false);
+        else if (current) $('md-panes')?.click();
+        else $(documentLayout?.shell.classList.contains('mia-browsing') ? 'md-start' : 'md-empty-notes')?.click();
         return;
       }
     }
@@ -2930,6 +2966,7 @@
         await flush();
         docs = await api.list('markdown');
         documentLocation = 'all';
+        docSearch.value = '';
         await selectDoc('');
       });
       const panes = action('md-panes', 'sidebar', '显示或收起左栏');
@@ -2937,21 +2974,28 @@
       panes.onclick = () => {
         if (narrowDocumentLayout()) {
           const next = !shell.classList.contains('mia-notes-only');
+          outlineCollapsed = true;
           setNarrowNotesOnly(next);
+          syncDocumentNavigation();
           if (next) $('md-search').focus();
         } else {
           shell.classList.toggle('mia-hide-library');
-          syncMarkdownSidebarInert();
+          outlineCollapsed = true;
+          syncDocumentNavigation();
         }
       };
       const back = action('md-notes-back', 'sidebar', '返回编辑区');
       back.onclick = () => {
         shell.classList.remove('mia-browsing');
+        outlineCollapsed = true;
+        syncDocumentNavigation();
         if (!current) { documentLocation = 'all'; docList(); }
         setNarrowNotesOnly(false);
         (current ? $('md-title') : compactMore).focus();
       };
-      matchMedia('(max-width: 540px)').addEventListener('change', syncMarkdownSidebarInert);
+      compactScreen.addEventListener('change', () => {
+        setNarrowNotesOnly(narrowDocumentLayout() && shell.classList.contains('mia-browsing'));
+      });
       syncMarkdownSidebarInert();
       documentLayout.listHead.prepend(back);
       documentLayout.sections.setAttribute('aria-label', '文档位置筛选');
@@ -2959,7 +3003,6 @@
       top.classList.add('md-window-tools');
       const shortTitle = document.querySelector('.brand b');
       shortTitle.textContent = '随序 · Markdown';
-      panes.title = '显示或收起侧栏 · Ctrl+\\';
       const view = document.querySelector('.markdown-toolbar .view-switch');
       for (const button of view.querySelectorAll('button')) {
         const mode = button.dataset.mdView;
@@ -3106,32 +3149,34 @@
       const toolbar = document.querySelector('.markdown-toolbar');
       toolbar.hidden = true;
       toolbar.id = 'md-format-bar';
-      format.setAttribute('aria-expanded', 'false');
+      toolbar.setAttribute('role', 'group');
+      toolbar.setAttribute('aria-label', 'Markdown 格式与插入');
       format.setAttribute('aria-controls', toolbar.id);
       format.onmousedown = (event) => event.preventDefault();
       format.onclick = () => {
-        toolbar.hidden = !toolbar.hidden;
-        format.setAttribute('aria-expanded', String(!toolbar.hidden));
+        showWritingTools = !showWritingTools;
+        syncWritingTools();
       };
-      // Keep the reading controls in the heading. Other modes stay available in the menu and via Ctrl+1…4.
-      const source = view.querySelector('[data-md-view="edit"]');
-      menu.prepend(source, focus, format);
-      actions.append(panes, outline, view, pptToggle, more);
+      actions.append(panes, outline, view, format, findToggle, focus, pptToggle, more);
       const compactMore = action('md-empty-more', 'more', '文档库操作');
       compactMore.setAttribute('aria-controls', menu.id);
       compactMore.setAttribute('aria-expanded', 'false');
       const emptyNotes = action('md-empty-notes', 'sidebar', '浏览文档库 · Ctrl+Shift+K');
       emptyNotes.onclick = () => {
-        const browsing = shell.classList.toggle('mia-browsing');
-        if (!browsing) { documentLocation = 'all'; docList(); }
-        setNarrowNotesOnly(browsing && narrowDocumentLayout());
-        if (browsing) $('md-search').focus();
+        if (current) return;
+        shell.classList.add('mia-browsing');
+        setNarrowNotesOnly(narrowDocumentLayout());
+        $('md-search').focus();
       };
       const startTheme = theme.cloneNode(true);
       startTheme.onclick = theme.onclick;
       const goHome = action('md-start', 'library', '返回首页');
       goHome.onclick = () => home.click();
-      top.replaceChildren(goHome, emptyNotes, startTheme, compactMore);
+      menu.prepend(emptyNotes);
+      const libraryShortcut = document.createElement('kbd');
+      libraryShortcut.textContent = 'Ctrl+Shift+K';
+      emptyNotes.append('浏览文档库', libraryShortcut);
+      top.replaceChildren(goHome, startTheme, compactMore);
       let menuAnchor = more;
       const closeMenu = (focus = false) => {
         menu.hidden = true;
@@ -3151,7 +3196,7 @@
           const rect = trigger.getBoundingClientRect();
           menu.style.right = Math.max(8, innerWidth - rect.right) + 'px';
           menu.style.top = Math.max(8, Math.min(rect.bottom + 8, innerHeight - menu.offsetHeight - 8)) + 'px';
-          (current ? menu.querySelector('button:not(:disabled)') : openFolderMenu)?.focus();
+          (current ? home : emptyNotes).focus();
         };
       menu.addEventListener('click', (event) => {
         if (event.target.closest('button') && !event.target.closest('.glass-select')) closeMenu();
@@ -3473,13 +3518,8 @@
   writeButton.onclick = () => setDocumentView('write');
   const sourceButton = document.querySelector('[data-md-view="edit"]');
   sourceButton.after(writeButton);
-  document.querySelector('[data-md-view="edit"]').setAttribute('aria-label', 'Markdown 源码');
-  document.querySelector('[data-md-view="edit"]').setAttribute('title', 'Markdown 源码');
-  for (const button of [sourceButton, writeButton, $('md-focus-toggle'), $('md-format-toggle')]) {
-    if (!button || !button.closest('#md-file-menu')) continue;
-    button.classList.add('md-menu-command');
-    button.append(document.createTextNode(button.getAttribute('aria-label')));
-  }
+  sourceButton.setAttribute('aria-label', 'Markdown 源码');
+  sourceButton.title = 'Markdown 源码';
   sourceDocument = window.SuiraSourceDocument.create({
     element: $('md-editor'),
     preview: $('md-preview'),
@@ -3507,44 +3547,56 @@
     }
   });
   const editingController = () => ($('md-split').dataset.view === 'write' ? richDocument : sourceDocument);
-  const documentMenus = document.createElement('div');
-  documentMenus.className = 'md-format-menus';
-  documentMenus.innerHTML = [
-    ['style', '正文与标题'],
-    ['color', '文字颜色'],
-    ['highlight', '高亮'],
-    ['size', '字号'],
-    ['insert', '插入']
-  ]
-    .map(
-      ([kind, label]) =>
-        `<button type="button" data-document-menu="${kind}">${label}${window.suiraIcons.svg('chevron_down')}</button>`
-    )
-    .join('');
-  document.querySelector('.markdown-toolbar').prepend(documentMenus);
-  documentMenus.querySelectorAll('button').forEach((button) => {
-    button.onmousedown = (e) => e.preventDefault();
-    button.onclick = () => editingController()?.openMenu(button.dataset.documentMenu, button);
-  });
-  const richFormats = document.createElement('div');
-  richFormats.className = 'md-rich-formats';
-  richFormats.innerHTML = [
+  const writingBar = document.querySelector('.markdown-toolbar');
+  const toolIcon = (path) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+  const writingGroup = (label, tools) => {
+    const group = document.createElement('div');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', label);
+    for (const [command, title, icon] of tools) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.title = title;
+      button.setAttribute('aria-label', title);
+      button.onmousedown = (event) => event.preventDefault();
+      if (icon) {
+        button.dataset.richFormat = command;
+        button.innerHTML = icon;
+        button.onclick = () => editingController()?.apply(command);
+      } else {
+        button.dataset.documentMenu = command;
+        const label = { style: '标题', color: '字色' }[command] || title;
+        button.innerHTML = label + window.suiraIcons.svg('chevron_down');
+        button.onclick = () => editingController()?.openMenu(command, button);
+      }
+      group.append(button);
+    }
+    writingBar.append(group);
+  };
+  writingGroup('编辑历史', [
+    ['undo', '撤销', toolIcon('M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2')],
+    ['redo', '重做', toolIcon('m15 5 6 6-6 6M21 11H10a6 6 0 0 0-6 6v2')]
+  ]);
+  writingGroup('段落与字号', [['style', '正文与标题'], ['size', '字号']]);
+  writingGroup('文字格式', [
     ['bold', '加粗', '<b>B</b>'],
     ['italic', '斜体', '<i>I</i>'],
     ['underline', '下划线', '<u>U</u>'],
     ['strike', '删除线', '<s>S</s>'],
-    ['inlineCode', '行内代码', '&lt;/&gt;']
-  ]
-    .map(
-      ([command, label, icon]) =>
-        `<button type="button" data-rich-format="${command}" aria-label="${label}" title="${label}">${icon}</button>`
-    )
-    .join('');
-  documentMenus.after(richFormats);
-  richFormats.querySelectorAll('button').forEach((button) => {
-    button.onmousedown = (e) => e.preventDefault();
-    button.onclick = () => editingController()?.apply(button.dataset.richFormat);
-  });
+    ['inlineCode', '行内代码', toolIcon('M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16')]
+  ]);
+  writingGroup('文字颜色与高亮', [['color', '文字颜色'], ['highlight', '高亮']]);
+  writingGroup('列表与引用', [
+    ['list', '无序列表', toolIcon('M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1')],
+    ['ordered', '有序列表', toolIcon('M9 7h12M9 17h12M3 5l2-1v6M3 15a1.6 1.6 0 1 1 3 1l-3 4h3')],
+    ['task', '待办清单', toolIcon('M4 4h16v16H4zM8 12l3 3 5-6')],
+    ['quote', '引用', toolIcon('M3 5h7v7l-4 6H3l3-6H3zM14 5h7v7l-4 6h-3l3-6h-3z')]
+  ]);
+  writingGroup('插入内容', [
+    ['link', '链接', toolIcon('M9 15l6-6M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3')],
+    ['table', '表格', toolIcon('M3 4h18v16H3zM3 10h18M3 15h18M9 10v10M15 10v10')],
+    ['insert', '插入']
+  ]);
   document.querySelector('.document-sidebar').append($('md-outline'));
   window.SuiraToolArt?.mount();
   window.WorkspaceUI = {

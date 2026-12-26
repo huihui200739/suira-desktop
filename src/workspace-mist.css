@@ -917,8 +917,7 @@
   }
   html:is(.workbench, .tool-window) .tomorrow-row:hover { text-decoration: underline; }
 
-  html:is(.workbench, .tool-window) #page-markdown #md-editor,
-  html:is(.workbench, .tool-window) #page-markdown #md-source-highlight {
+  html:is(.workbench, .tool-window) #page-markdown #md-editor {
     white-space: pre-wrap; overflow-wrap: break-word; overflow-x: hidden;
   }
   html:is(.workbench, .tool-window) #page-markdown .document-heading { align-items: center; }

@@ -62,6 +62,8 @@ const CHILD_PROCESS_TESTS = new Set([
   'tests/test-island-wake.js',
   'tools/ui-fixes-check.js',
   'tools/hardening-check.js',
+  'tools/document-editor-check.js',
+  'tools/document-modes-check.js',
   'tools/electron-pin-drag-check.js'
 ]);
 
@@ -70,6 +72,8 @@ const ELECTRON_TESTS = new Set([
   'tests/test-ui-visual-system.js',
   'tools/ui-fixes-check.js',
   'tools/hardening-check.js',
+  'tools/document-editor-check.js',
+  'tools/document-modes-check.js',
   'tools/electron-pin-drag-check.js'
 ]);
 
@@ -232,7 +236,16 @@ function buildDependencyMap(entries) {
 
   const map = new Map();
   for (const entry of entries) {
-    map.set(entry.id, collectTransitive(entry.file));
+    const dependencies = collectTransitive(entry.file);
+    // These tests load the renderer through Electron, outside the require graph.
+    if (['tools/document-editor-check.js', 'tools/document-modes-check.js'].includes(entry.file)) {
+      for (const file of [
+        'src/index.html', 'src/workspace.js', 'src/document-editor.css', 'src/workspace-mist.css',
+        'src/markdown-format.js', 'tools/document-source-editor.mjs', 'tools/document-editor-entry.mjs',
+        'tools/document-menu.mjs', 'src/vendor/document-source-editor.js', 'src/vendor/document-editor.js'
+      ]) dependencies.add(file);
+    }
+    map.set(entry.id, dependencies);
   }
   return map;
 }

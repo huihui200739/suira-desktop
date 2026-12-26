@@ -47,22 +47,29 @@
 .liquid-ui.tool-window[data-tool="markdown"] .mia-actions button.mia-icon[aria-pressed="true"] { background:var(--mia-selected); color:var(--mia-ink); }
 .liquid-ui.tool-window[data-tool="markdown"] .mia-actions button.mia-icon:hover { background:var(--mia-hover); color:var(--mia-ink); }
 .md-outline-head { display:flex; align-items:center; justify-content:space-between; height:54px; padding-inline:14px 8px; color:var(--mia-muted); font-size:13px; }
-.tool-window[data-tool="markdown"] .markdown-toolbar {
-  background:var(--mia-paper);
-  min-height:40px;
-  flex-shrink:0;
+html.tool-window[data-tool="markdown"] #md-format-bar {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
   flex-wrap:wrap;
-  gap:2px;
-  padding:4px var(--mia-copy-inset);
-  border-bottom:1px solid var(--mia-line);
+  flex:none;
+  gap:4px 10px;
+  padding:0 16px 8px;
+  min-height:0;
+  border:0;
+  background:var(--md-page);
+  > div { display:flex; align-items:center; gap:1px; }
+  > div + div { border-inline-start:1px solid var(--md-rule); padding-inline-start:9px; }
+  button {
+    display:inline-flex; align-items:center; justify-content:center; gap:4px;
+    height:28px; min-width:28px; padding:0 5px; margin:0; border:0; border-radius:6px;
+    color:var(--md-muted); background:transparent; box-shadow:none; font:500 13px/1 var(--font-ui);
+  }
+  button:hover { background:var(--md-hover); color:var(--md-text); }
+  [data-rich-format] { font-size:15px; }
+  [data-rich-format] svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+  .fluent-icon { width:13px; height:13px; }
 }
-.tool-window[data-tool="markdown"] .markdown-toolbar button { min-height:30px; color:var(--md-muted); font-size:12px; border-radius:5px; }
-.tool-window[data-tool="markdown"] .markdown-toolbar button:hover { background:var(--md-hover); color:var(--md-text); }
-.md-format-menus .fluent-icon { width:16px;height:16px; }
-.md-format-menus { display:contents; }
-.md-rich-formats { display:contents; }
-.markdown-toolbar [data-rich-format] { min-width:30px; padding:4px 6px; font-size:14px; }
-.md-format-menus button span { padding-left:6px; color:var(--document-md-format-menus-ink); }
 .tool-window[data-tool="markdown"] .document-foot { background:var(--md-page); border-color:var(--md-rule); color:var(--md-muted); padding-inline:var(--mia-copy-inset); }
 .tool-window[data-tool="markdown"] :is(.markdown-split textarea,.markdown-preview) { background:var(--md-page); color:var(--md-text); border-color:var(--md-rule); border-radius:0; }
 .tool-window[data-tool="markdown"] .markdown-preview { padding:12px var(--mia-copy-inset) 44px; }
@@ -160,21 +167,22 @@
   .tool-window[data-tool="markdown"] .document-foot>span:last-child { display:none; }
 }
 
-/* The source and its passive syntax layer share the textarea's wrapping geometry. */
+/* Let the native textarea paint the text, caret, selection and IME together. */
 .md-source-pane { position:relative; min-width:0; min-height:0; isolation:isolate; }
 .markdown-split:is([data-view="write"],[data-view="preview"]) > .md-source-pane { display:none; }
 .markdown-split[data-view="split"] { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
 html.tool-window[data-tool="markdown"] .md-source-pane {
   --md-source-padding:var(--mia-copy-inset, 34px);
-  --md-syntax-title:var(--md-syntax-heading);
-  --md-source-font:400 16px/1.78 var(--font-ui);
+  --md-source-font:400 16px/1.65 var(--font-ui);
   background:var(--md-page);
   border-inline-end:1px solid var(--md-rule);
 }
 html.tool-window[data-tool="markdown"] .markdown-split[data-view="edit"] .md-source-pane {
   border-inline-end:0;
 }
-html.tool-window[data-tool="markdown"] .md-source-pane :is(#md-editor,#md-source-highlight) {
+html.tool-window[data-tool="markdown"] .md-source-pane #md-editor {
+  color:var(--md-text);
+  caret-color:currentColor;
   box-sizing:border-box;
   position:absolute;
   inset:0;
@@ -192,27 +200,15 @@ html.tool-window[data-tool="markdown"] .md-source-pane :is(#md-editor,#md-source
   font-variant-ligatures:none;
   tab-size:4;
 }
-html.tool-window[data-tool="markdown"] .md-source-pane.md-source-ready #md-editor { color:transparent; caret-color:var(--md-text); background:transparent; }
-.md-source-pane #md-source-highlight { visibility:hidden; pointer-events:none; }
-html.tool-window[data-tool="markdown"] .md-source-pane #md-source-highlight { visibility:visible; color:var(--md-text); scrollbar-color:transparent transparent; }
-html.tool-window[data-tool="markdown"] .md-source-pane.md-source-composing #md-editor { color:var(--md-text); background:var(--md-page); }
 html.tool-window[data-tool="markdown"] #md-editor::placeholder { color:var(--md-muted); }
 html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-text); background:var(--md-selected); }
-.md-syntax-marker { color:var(--md-syntax-marker); }
-.md-syntax-quote { color:var(--md-syntax-quote); }
-.md-syntax-heading { color:var(--md-syntax-title); font-weight:600; }
-.md-syntax-link { color:var(--md-syntax-link); }
-.md-syntax-emphasis { color:var(--md-syntax-emphasis); font-weight:600; }
-.md-syntax-code { color:var(--md-syntax-code); }
-@media(forced-colors:active) {
-  html.tool-window[data-tool="markdown"] .md-source-pane.md-source-ready #md-editor { color:CanvasText; }
-  html.tool-window[data-tool="markdown"] .md-source-pane #md-source-highlight { visibility:hidden; }
-}
-
-@media(min-width:541px) { .mia-shell :is(#md-notes-back,#md-outline-back) { display:none; } }
+@media(min-width:681px) { .mia-shell :is(#md-notes-back,#md-outline-back) { display:none; } }
 
 /* Render local attachments inside the reading column, including split view. */
 .markdown-preview img { max-inline-size:100%; block-size:auto; border-radius:8px; margin:12px 0; }
+.markdown-preview li:has(> input[type="checkbox"], > p:first-child > input[type="checkbox"]:first-child) {
+  list-style:none;
+}
 .markdown-preview li input[type="checkbox"] { accent-color:var(--accent); margin-inline:0 var(--space-1); vertical-align:middle; }
 
 /* Book-page CJK/Latin editorial typography for Markdown reading & split preview. */
@@ -251,8 +247,9 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
 }
 .tool-window[data-tool="markdown"] .markdown-preview h3 { font-size:17.5px; font-weight:620; line-height:1.45; margin:24px 0 10px; }
 .tool-window[data-tool="markdown"] .markdown-preview a {
-  color:var(--md-brand);
-  text-decoration:none;
+  color:inherit;
+  text-decoration:underline;
+  text-underline-offset:3px;
 }
 .tool-window[data-tool="markdown"] .markdown-preview a:hover {
   text-decoration:underline;
@@ -335,7 +332,7 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
   border-radius:5px;
   border:1px solid var(--md-code-inline-edge);
   background:var(--md-code-inline-bg);
-  color:var(--md-code-inline-ink);
+  color:inherit;
 }
 .tool-window[data-tool="markdown"] .markdown-preview pre code { padding:0; border:0; background:transparent; color:inherit; font-size:inherit; }
 .tool-window[data-tool="markdown"] .markdown-preview table {
@@ -379,6 +376,7 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
   justify-content:space-between;
 }
 .mia-shell .mia-library-head .mia-brand {
+  position:static; clip-path:none; width:auto; height:auto;
   font-size:15px;
   font-weight:650;
   letter-spacing:0.01em;
@@ -419,7 +417,7 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
 .mia-shell .mia-notes #md-list { padding:2px 8px 10px; }
 .mia-shell .md-list-item { margin-bottom:0; }
 .mia-shell .md-list-item .mia-row { border-radius:8px; padding-left:10px; }
-@media (min-width:541px) {
+@media (min-width:681px) {
   /* Keep the two tracks and their content widths stable, including while reversing the transition. */
   .tool-window[data-tool="markdown"] .mia-shell:not(.mia-focus,.mia-start) {
     .mia-library, .mia-notes {
@@ -429,19 +427,20 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
     }
     .mia-library { width:var(--library-width); }
     .mia-notes { width:var(--notes-width); }
+    &.mia-outline { grid-template-columns:0px var(--notes-width) minmax(0,1fr); }
     &.mia-hide-library { grid-template-columns:0px 0px minmax(0,1fr); }
     @media (prefers-reduced-motion:no-preference) {
       transition:grid-template-columns 175ms cubic-bezier(.22,.74,.25,1);
     }
   }
 }
-@media (max-width:760px) and (min-width:541px) {
+@media (max-width:760px) and (min-width:681px) {
   .tool-window[data-tool="markdown"] .mia-shell:not(.mia-focus) {
     --library-width:116px;
     --notes-width:176px;
   }
 }
-@media (max-width:540px) {
+@media (max-width:680px) {
   .tool-window[data-tool="markdown"] .mia-shell:not(.mia-focus) {
     grid-template-columns:minmax(0,1fr); grid-template-areas:'main'; grid-template-rows:minmax(0,1fr);
   }
@@ -449,6 +448,8 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
   .tool-window[data-tool="markdown"] .mia-shell.mia-notes-only:not(.mia-focus) {
     grid-template-columns:116px minmax(0,1fr);
     grid-template-areas:'library notes'; grid-template-rows:minmax(0,1fr);
+    .mia-main { display:none; }
+    &.mia-outline { grid-template-columns:minmax(0,1fr); grid-template-areas:'notes'; }
   }
 }
 .mia-shell.mia-focus :is(.mia-notes,.mia-library) { display:none; }
@@ -655,9 +656,8 @@ html.tool-window[data-tool="markdown"] .md-source-pane #md-editor:focus-visible 
   border-color:var(--writing-line); background:var(--writing-paper); color:var(--writing-ink);
 }
 .liquid-ui.tool-window[data-tool="markdown"] #md-find-toggle:hover { background:var(--writing-hover); color:var(--writing-ink); }
-.tool-window[data-tool="markdown"] .md-syntax-heading { font-weight:600; }
-.tool-window[data-tool="markdown"] .md-write-content { caret-color:var(--writing-ink); }
-.tool-window[data-tool="markdown"] .md-write-content a { color:var(--writing-ink); }
+.tool-window[data-tool="markdown"] .md-write-content { caret-color:currentColor; color:var(--md-text); }
+.tool-window[data-tool="markdown"] .md-write-content :is(h1,h2,h3,h4,h5,h6,a) { color:inherit; }
 .tool-window[data-tool="markdown"] ::selection { color:var(--writing-ink); background:var(--writing-selected); }
 .md-list-item { position:relative; }
 .tool-window[data-tool="markdown"] .md-list-item .mia-row { padding-inline-end:40px; }
@@ -898,17 +898,6 @@ button.trace-content:hover{border-color:var(--line-strong)}
 .tool-window[data-tool="markdown"] #md-file-menu>#md-delete { color:var(--danger); }
 .tool-window[data-tool="markdown"] #md-file-menu .glass-select { margin:2px 5px; width:calc(100% - 10px); }
 
-/* Markdown workspace and document commands. */
-#md-file-menu .md-menu-command {
-  display:flex; gap:10px; flex:none; justify-content:flex-start; align-items:center;
-  width:100%; color:var(--md-text); background:none; border:0; padding:6px 10px;
-  line-height:20px; height:auto; font-size:13px; border-radius:6px;
-}
-#md-file-menu .md-menu-command[hidden] { display:none; }
-#md-file-menu .md-menu-command:is(:hover,[aria-pressed=true]) { background:var(--md-selected); }
-#md-file-menu .md-menu-command svg {
-  width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round;
-}
 @media (min-width:900px) {
   html.tool-window[data-tool="markdown"]:has(.mia-shell:not(.mia-focus)) {
     .mia-shell {
@@ -940,9 +929,51 @@ button.trace-content:hover{border-color:var(--line-strong)}
   }
 }
 
+html.tool-window[data-tool="markdown"] .mia-actions button.mia-icon:is([aria-pressed="true"],[aria-expanded="true"]) {
+  background:var(--md-hover); color:var(--md-text);
+}
+html.tool-window[data-tool="markdown"] .mia-actions .view-switch {
+  border-inline:1px solid var(--md-rule); padding-inline:6px; margin-inline:3px;
+}
+@container (max-width:790px) {
+  html.tool-window[data-tool="markdown"] #md-format-bar {
+    gap:4px; padding-inline:8px;
+    > div + div { padding-inline-start:3px; }
+    button { min-width:26px; padding-inline:3px; font-size:12px; }
+  }
+}
+/* The insert menu contains the same block, link and table commands. */
+@container (max-width:655px) {
+  html.tool-window[data-tool="markdown"] #md-format-bar {
+    > div:has([data-rich-format="list"]), [data-rich-format="link"], [data-rich-format="table"] { display:none; }
+  }
+}
+@container (max-width:480px) {
+  html.tool-window[data-tool="markdown"] #md-format-bar {
+    .fluent-icon { display:none; }
+    > div + div { padding-inline-start:2px; }
+  }
+}
+@container (max-width:450px) {
+  html.tool-window[data-tool="markdown"] .mia-main .mia-heading {
+    height:auto; flex-wrap:wrap; gap:4px; padding:6px 8px 6px var(--mia-copy-inset);
+  }
+  html.tool-window[data-tool="markdown"] .mia-heading #md-title { flex-basis:100%; }
+  html.tool-window[data-tool="markdown"] .mia-actions {
+    width:100%; flex-wrap:wrap; justify-content:flex-end; gap:1px;
+    button.mia-icon { width:26px; height:26px; }
+  }
+  html.tool-window[data-tool="markdown"] .document-foot { flex-wrap:wrap; gap:4px 8px; }
+  html.tool-window[data-tool="markdown"] .document-foot>span:last-child { display:none; }
+}
+
 /* Windows caption controls remain in the right-hand title bar in every mode. */
 html.tool-window[data-tool="markdown"] {
-  &:has(.mia-start) #md-file-menu > :not(#md-open-folder-menu, #md-clear-recent, .tool-icon) { display:none; }
+  .titlebar .window-btn:is(:hover,:active,:focus-visible) {
+    background:var(--md-hover); color:var(--md-text); box-shadow:none;
+  }
+  &:has(.mia-start) #md-file-menu > :not(#md-empty-notes, #md-open-folder-menu, #md-clear-recent, .tool-icon),
+  &:not(:has(.mia-start)) #md-file-menu > #md-empty-notes { display:none; }
   .mia-library .mia-brand { color:var(--md-text); }
   .md-window-tools { display:flex; align-items:center; margin-inline-start:auto; gap:4px; }
   .md-window-tools button {
@@ -951,7 +982,7 @@ html.tool-window[data-tool="markdown"] {
   }
   .md-window-tools button:hover { background:var(--paper-tint); color:var(--paper-ink); }
   .md-window-tools svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.65; }
-  &:has(.mia-start) #md-start, &:not(:has(.mia-start)) .md-window-tools button:not(#md-start) { display:none; }
+  &:has(.mia-start:not(.mia-browsing)) #md-start, &:not(:has(.mia-start)) .md-window-tools button:not(#md-start) { display:none; }
   &:has(.mia-start) .titlebar { border-color:transparent; background:var(--paper-base); }
   .mia-shell.mia-start:not(.mia-browsing) {
     grid-template-columns:minmax(0,1fr); grid-template-areas:"main";
