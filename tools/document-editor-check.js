@@ -78,6 +78,14 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
        primary.color === style('#md-folder-submit').color &&
        primary.backgroundColor !== primary.color && style('#welcome-new').backgroundColor !== primary.backgroundColor;
    })()`), 'Only the title bar carries the panel mark and the primary action matches the product palette');
+   assert.ok(await md.evaluate(`(() => {
+     const cards = [...document.querySelectorAll('#md-recent-cards .md-recent-card')];
+     const brand = getComputedStyle(document.getElementById('welcome-open')).backgroundColor;
+     return cards.length > 0 && cards.every(card => {
+       const path = card.querySelector('.md-recent-file path');
+       return path && getComputedStyle(path).stroke === brand;
+     });
+   })()`), 'Every recent document icon uses the primary action colour');
  };
  await checkLandingPalette();
  await until(()=>md.evaluate('Boolean(document.documentElement.dataset.mdBackdrop)'));
