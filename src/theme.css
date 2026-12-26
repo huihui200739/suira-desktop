@@ -3022,45 +3022,45 @@ html,body {
   }
 }
 
-/* 雾白使用中性白与微微偏绿的墨灰。强调色在配对的文字和底色之间切换。 */
+/* 雾白使用中性白与随序蓝。强调色在配对的文字和底色之间切换。 */
 :root {
-  --seal: #394b43;
-  --seal-hover: #2c3c35;
-  --seal-ink: #35473e;
+  --seal: #2563eb;
+  --seal-hover: #1d4ed8;
+  --seal-ink: #1d4ed8;
   --seal-on: #ffffff;
-  --seal-wash: #eaf0ed;
-  --seal-edge: #cbd8d1;
-  --seal-shadow: 0 3px 9px -4px rgb(26 42 34 / 24%);
+  --seal-wash: #eaf1ff;
+  --seal-edge: #c5d8fc;
+  --seal-shadow: 0 3px 10px -2px rgb(37 99 235 / 32%);
   --paper-base: #fcfcfc;
   --paper-sheet: #ffffff;
   --paper-tint: #f4f4f5;
   --paper-line: #e4e4e7;
   --paper-ink: #27272a;
   --paper-muted: #63636e;
-  --paper-bronze: #939c97;
+  --paper-bronze: #9498a1;
   --ochre-ink: #6f5836;
-  --landscape: #85938b;
-  --paper-glow: #f1f5f3;
+  --landscape: #8994aa;
+  --paper-glow: #f5f8ff;
 }
 @media (prefers-color-scheme:dark) {
   :root {
-    --seal: #c2d1c9;
-    --seal-hover: #d3e0d9;
-    --seal-ink: #cadbd2;
-    --seal-on: #18251f;
-    --seal-wash: #303935;
-    --seal-edge: #52645b;
-    --seal-shadow: 0 3px 9px -4px rgb(0 0 0 / 35%);
+    --seal: #356ee0;
+    --seal-hover: #3064cf;
+    --seal-ink: #9ebfff;
+    --seal-on: #ffffff;
+    --seal-wash: #1b2c4c;
+    --seal-edge: #29487f;
+    --seal-shadow: 0 3px 12px rgb(45 108 232 / 36%);
     --paper-base: #18191b;
     --paper-sheet: #212225;
     --paper-tint: #272a2d;
     --paper-line: #363a3f;
     --paper-ink: #edeef0;
     --paper-muted: #b0b4ba;
-    --paper-bronze: #acb3af;
+    --paper-bronze: #aeb3be;
     --ochre-ink: #d5bf9d;
-    --landscape: #a1b2a9;
-    --paper-glow: #27312c;
+    --landscape: #a1b2ca;
+    --paper-glow: #1b2433;
   }
 }
 :root[data-theme]:not([data-theme="mist"],[data-theme="xuan"]) {
@@ -3148,18 +3148,18 @@ html,body {
   --slate-10:#80838d;
   --slate-11:#60646c;
   --slate-12:#1c2024;
-  --accent-1:#f9fbfa;
-  --accent-2:#f3f6f5;
-  --accent-3:#eaf0ed;
-  --accent-4:#e0e8e4;
-  --accent-5:#cbd8d1;
-  --accent-6:#b5c6be;
-  --accent-7:#91a89c;
-  --accent-8:#617d70;
-  --accent-9:#394b43;
-  --accent-10:#2c3c35;
-  --accent-11:#35473e;
-  --accent-12:#23332c;
+  --accent-1:#fbfcff;
+  --accent-2:#f5f8ff;
+  --accent-3:#eaf1ff;
+  --accent-4:#dce8ff;
+  --accent-5:#c5d8fc;
+  --accent-6:#a6c4fa;
+  --accent-7:#80acf9;
+  --accent-8:#538af7;
+  --accent-9:#2563eb;
+  --accent-10:#1d4ed8;
+  --accent-11:#1d4ed8;
+  --accent-12:#172f67;
 }
 :root[data-theme="xuan"], .theme-swatch[data-theme="xuan"] {
   --slate-1:#fffefa;
@@ -3304,18 +3304,18 @@ html,body {
   --slate-10:#80838d;
   --slate-11:#60646c;
   --slate-12:#1c2024;
-  --accent-1:#f9fbfa;
-  --accent-2:#f3f6f5;
-  --accent-3:#eaf0ed;
-  --accent-4:#e0e8e4;
-  --accent-5:#cbd8d1;
-  --accent-6:#b5c6be;
-  --accent-7:#91a89c;
-  --accent-8:#617d70;
-  --accent-9:#394b43;
-  --accent-10:#2c3c35;
-  --accent-11:#35473e;
-  --accent-12:#23332c;
+  --accent-1:#fbfcff;
+  --accent-2:#f5f8ff;
+  --accent-3:#eaf1ff;
+  --accent-4:#dce8ff;
+  --accent-5:#c5d8fc;
+  --accent-6:#a6c4fa;
+  --accent-7:#80acf9;
+  --accent-8:#538af7;
+  --accent-9:#2563eb;
+  --accent-10:#1d4ed8;
+  --accent-11:#1d4ed8;
+  --accent-12:#172f67;
 }
 @media (prefers-color-scheme:dark) {
 :root[data-theme="mist"], .theme-swatch[data-theme="mist"] {
@@ -3331,18 +3331,18 @@ html,body {
   --slate-10:#777b84;
   --slate-11:#b0b4ba;
   --slate-12:#edeef0;
-  --accent-1:#141416;
-  --accent-2:#1b1b1e;
-  --accent-3:#27272a;
-  --accent-4:#323236;
-  --accent-5:#3f3f46;
-  --accent-6:#52525b;
-  --accent-7:#71717a;
-  --accent-8:#a1a1aa;
-  --accent-9:#c2d1c9;
-  --accent-10:#d3e0d9;
-  --accent-11:#cadbd2;
-  --accent-12:#ecf3ef;
+  --accent-1:#101723;
+  --accent-2:#14203a;
+  --accent-3:#1b2c4c;
+  --accent-4:#1d3967;
+  --accent-5:#29487f;
+  --accent-6:#345797;
+  --accent-7:#4066ad;
+  --accent-8:#527ed0;
+  --accent-9:#356ee0;
+  --accent-10:#3064cf;
+  --accent-11:#9ebfff;
+  --accent-12:#deebff;
 }
 :root[data-theme="xuan"], .theme-swatch[data-theme="xuan"] {
   --slate-1:#191816;
@@ -3487,18 +3487,18 @@ html,body {
   --slate-10:#777b84;
   --slate-11:#b0b4ba;
   --slate-12:#edeef0;
-  --accent-1:#141416;
-  --accent-2:#1b1b1e;
-  --accent-3:#27272a;
-  --accent-4:#323236;
-  --accent-5:#3f3f46;
-  --accent-6:#52525b;
-  --accent-7:#71717a;
-  --accent-8:#a1a1aa;
-  --accent-9:#c2d1c9;
-  --accent-10:#d3e0d9;
-  --accent-11:#cadbd2;
-  --accent-12:#ecf3ef;
+  --accent-1:#101723;
+  --accent-2:#14203a;
+  --accent-3:#1b2c4c;
+  --accent-4:#1d3967;
+  --accent-5:#29487f;
+  --accent-6:#345797;
+  --accent-7:#4066ad;
+  --accent-8:#527ed0;
+  --accent-9:#356ee0;
+  --accent-10:#3064cf;
+  --accent-11:#9ebfff;
+  --accent-12:#deebff;
 }
 }
 /* END GENERATED THEME SCALES */

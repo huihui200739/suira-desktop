@@ -19,6 +19,8 @@ assert.equal(p.dominantColor(Buffer.alloc(64*64*4)),'#18181b','Transparent sampl
 assert.equal(p.dominantColor(Buffer.from([0,0,255,255]),{order:'bgra'}),'#ff0000');
 assert.equal(p.presetPalette('paper').light.slate[1],'#f6f2ea');assert.equal(p.presetPalette('paper').light.slate[11],'#2a251f');
 assert.equal(p.presetPalette('ink').dark.slate[1],'#111113');assert.equal(p.presetPalette('midnight').dark.slate[1],'#0f1722');
+assert.equal(p.presetPalette('mist').light.accent[8], '#2563eb');
+assert.equal(p.presetPalette('xuan').light.accent[8], '#ad422d');
 for(const name of p.PRESET_NAMES)for(const mode of ['light','dark']){
   const palette=p.presetPalette(name)[mode];
   for(const ink of [palette.slate[10],palette.slate[11],palette.accent[10],palette.accent[11]])for(const bg of palette.slate.slice(0,3))assert.ok(p.contrast(ink,bg)>=4.5,`${name}/${mode}/${ink}/${bg}`);

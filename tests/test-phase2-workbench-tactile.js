@@ -327,7 +327,7 @@ function startServer() {
       assert.notEqual(mistLight.navActiveBg, 'rgb(24, 24, 27)', 'Active nav capsule must not be harsh pure black');
       assert.notEqual(mistLight.setTabBg, 'rgb(24, 24, 27)', 'Active settings tab must not be harsh pure black');
       assert.notEqual(mistLight.chipActiveBg, 'rgb(24, 24, 27)', 'Active library chip must not be harsh pure black');
-      assert.notEqual(mistLight.primaryBg, 'rgb(24, 24, 27)', 'Primary button in Mist must use warm tactile accent instead of harsh pure black');
+      assert.notEqual(mistLight.primaryBg, 'rgb(24, 24, 27)', 'Mist uses blue primary actions');
       assert.equal(mistLight.swChecked, true);
       assert.notEqual(mistLight.swTrackBg, 'rgb(24, 24, 27)', 'Checked switch track in Mist must not be harsh pure black');
       assert.equal(mistLight.navBadgeW, 26);
@@ -469,7 +469,7 @@ function startServer() {
       console.log('    [Contrast Mist Dark ]', JSON.stringify(fmt(report['mist-dark'])));
     });
 
-    await test('键盘 Tab :focus-visible 焦点环对比度 >= 3.0:1（6 套主题预设 × 明暗 12 种组合，真实 Chromium 键盘聚焦）', async () => {
+    await test('键盘 Tab :focus-visible 焦点环对比度 >= 3.0:1（7 套主题预设 × 明暗 14 种组合，真实 Chromium 键盘聚焦）', async () => {
       const dispatchTab = async () => {
         await client.send('Input.dispatchKeyEvent', {
           type: 'keyDown',
@@ -578,7 +578,7 @@ function startServer() {
       }
     });
 
-    await test('多预设结构统一：6 套主题预设与明暗模式共享统一圆角、侧栏宽、顶栏高与胶囊结构', async () => {
+    await test('多预设结构统一：7 套主题预设与明暗模式共享统一圆角、侧栏宽、顶栏高与胶囊结构', async () => {
       const presets = ['mist', 'xuan', 'ink', 'paper', 'pine', 'midnight', 'wallpaper'];
       const snapshots = [];
       for (const scheme of ['light', 'dark']) {
@@ -617,7 +617,7 @@ function startServer() {
         }
       }
       await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-      assert.equal(snapshots.length, 12);
+      assert.equal(snapshots.length, presets.length * 2);
     });
 
     await test('全站顶栏 40px 统一：主工作台、日历、Markdown、OCR 窗、文字工具、录屏、步骤捕手、速记全部对齐 40px', async () => {

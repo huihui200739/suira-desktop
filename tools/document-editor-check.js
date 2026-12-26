@@ -168,10 +168,20 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await md.send('Emulation.setDeviceMetricsOverride',{width:900,height:700,deviceScaleFactor:1,mobile:false});assert.equal(await md.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector(".window-actions").getBoundingClientRect().right<=innerWidth'),true,'Compact window keeps its controls reachable');
  await md.evaluate('window.suira.settings.update({theme:"dark"})');await until(()=>md.evaluate('getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(33, 34, 37)"'),'Dark Mist keeps an opaque reading plane');
  // An isolated Documents directory exercises both the settings bridge and real filesystem writes.
- await main.evaluate('window.suira.settings.update({theme:"light",themePreset:"xuan"})');
- await until(()=>md.evaluate('document.documentElement.dataset.theme==="xuan" && getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(253, 253, 251)"'));
- await main.evaluate('window.suira.settings.update({themePreset:"mist"})');
- await until(()=>md.evaluate('document.documentElement.dataset.theme==="mist" && getComputedStyle(document.querySelector(".document-main")).backgroundColor==="rgb(255, 255, 255)"'));
+ await main.evaluate('window.suira.settings.update({theme:"light",accentSource:"preset"})');
+ await main.evaluate('document.getElementById("open-settings-btn").click();true');
+ const appearance=await page('tool=settings');
+ await until(()=>appearance.evaluate('document.readyState==="complete" && !!document.getElementById("theme-status").textContent'));
+ const selectPreset=async (preset,bg,action)=>{
+   await appearance.evaluate(`document.querySelector('#theme-presets [data-preset="${preset}"]').click();true`);
+   await until(()=>appearance.evaluate(`document.querySelector('#theme-presets [data-preset="${preset}"]').getAttribute("aria-pressed")==="true"`));
+   await until(()=>md.evaluate(`document.documentElement.dataset.theme==="${preset}" && getComputedStyle(document.querySelector(".document-main")).backgroundColor==="${bg}"`));
+   assert.equal(await md.evaluate('getComputedStyle(document.querySelector("#welcome-open")).backgroundColor'),action);
+   assert.equal(await appearance.evaluate(`getComputedStyle(document.querySelector('.theme-swatch[data-theme="${preset}"]'),"::after").backgroundColor`),action);
+ };
+ await selectPreset('xuan','rgb(253, 253, 251)','rgb(173, 66, 45)');
+ await selectPreset('mist','rgb(255, 255, 255)','rgb(37, 99, 235)');
+ await appearance.evaluate('window.close();true');
  await md.evaluate('document.getElementById("md-create-folder").click();document.getElementById("md-folder-name").value="写作手记";document.getElementById("md-folder-submit").click();true');
  await until(()=>md.evaluate('!document.getElementById("md-folder-dialog").open && !!document.querySelector(".md-folder-new")'),'New folder shows empty list');
  assert.ok(await md.evaluate('document.querySelector(".mia-location[aria-current=true]").textContent.includes("写作手记")'));

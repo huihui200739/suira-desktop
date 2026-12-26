@@ -80,15 +80,15 @@ html.workbench #page-library .library-card:not([data-kind="image"]) .derived-not
 }
 
 html.settings-window #page-settings {
-  --wb-action-bg: var(--slate-12);
-  --wb-action-hover: var(--slate-11);
-  --wb-action-ink: var(--slate-1);
-  --wb-action-glow: color-mix(in srgb, var(--slate-12) 18%, transparent);
-  --primitive-switch-track-on: var(--jade-9);
+  --wb-action-bg: var(--seal);
+  --wb-action-hover: var(--seal-hover);
+  --wb-action-ink: var(--seal-on);
+  --wb-action-glow: var(--t3-action-glow);
+  --primitive-switch-track-on: var(--seal);
   --primitive-switch-thumb-on: var(--primitive-switch-thumb);
-  --primitive-range-fill: var(--jade-9);
+  --primitive-range-fill: var(--seal);
   --studio-wash: color-mix(in srgb, var(--ink) 5%, transparent);
-  --studio-ring: color-mix(in srgb, var(--jade-9) 42%, transparent);
+  --studio-ring: color-mix(in srgb, var(--seal) 42%, transparent);
 }
 html.settings-window #page-settings #scene-tools {
   position:relative;isolation:isolate;overflow:hidden;
@@ -206,9 +206,9 @@ html.settings-window #page-settings .suira-switch-thumb {transition:transform va
     background:transparent;border-color:transparent;box-shadow:none;
   }
   html.settings-window #page-settings .sw-tabs button.is-active::before {
-    content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--jade-9);
+    content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--seal);
   }
-  html.settings-window #page-settings .sw-tabs button.is-active svg {opacity:1;color:var(--jade-11);transform:scale(1.04)}
+  html.settings-window #page-settings .sw-tabs button.is-active svg {opacity:1;color:var(--seal-ink);transform:scale(1.04)}
   html.settings-window #page-settings .sw-heading {
     grid-column:2;grid-row:1;display:flex;align-items:stretch;padding:0 68px 0 28px;
     border-bottom:1px solid color-mix(in srgb,var(--ink) 6%,transparent);

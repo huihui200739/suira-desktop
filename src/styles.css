@@ -1687,8 +1687,6 @@ body { background:transparent; }
   display:grid; grid-template:100% / 100%; place-items:center; flex:none; width:22px; height:22px;
   background:var(--seal); border-radius:24%; box-shadow:var(--seal-shadow);
 }
-:root[data-theme="mist"] :is(.suira-seal,.titlebar .brand .tool-kind.suira-seal) { background:var(--paper-ink); }
-:root[data-theme="mist"] .suira-seal::before { background:var(--paper-sheet); }
 .suira-seal::before {
   content:""; width:100%; height:100%; background:var(--seal-on);
   mask:url("suira-wings.svg") center / contain no-repeat;
