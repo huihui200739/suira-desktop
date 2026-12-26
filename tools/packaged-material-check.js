@@ -78,10 +78,8 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
     if(tool==='calendar')assert.equal(await client.evaluate('document.querySelector(".tool-kind .calendar-page").getBoundingClientRect().height>0'),true,'Calendar icon content must not match the hidden page selector');
     else {
       await until(()=>client.evaluate('Boolean(document.querySelector(".md-recent-card"))'));
-      for (const selector of ['.md-start-intro', '.md-recent-card']) {
-        assert.ok(await client.evaluate(`document.querySelector('${selector} [data-art-id=markdown] svg.art-svg')?.getBoundingClientRect().width > 0`),
-          'Packaged Markdown uses the floating panel icon in ' + selector);
-      }
+      assert.ok(await client.evaluate('!document.querySelector(".md-landing .suira-art")'),
+        'Packaged Markdown keeps the floating panel icon in the title bar only');
       await client.evaluate('document.querySelector(".md-recent-card").click();true');
       await until(()=>client.evaluate(`document.getElementById('md-editor').value === ${JSON.stringify(documentText)}`));
       await client.evaluate(`document.querySelector('[data-md-view="write"]').click()`);

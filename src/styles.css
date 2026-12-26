@@ -1049,7 +1049,6 @@ body { background:transparent; }
 .tool-window #md-empty { min-height:300px; padding:36px 20px 10px; gap:16px; }
 .tool-window #md-empty>b { font-size:25px; }
 .tool-window #md-empty>p { max-width:none; font-size:15px; }
-.tool-window #md-empty .welcome-document { font-size:38px; background:transparent; color:var(--ink-faint); }
 .welcome-actions { display:flex; gap:14px; }
 .welcome-actions button { padding:14px 22px; font-size:15px; border-radius:14px!important; }
 .tool-window .calendar-stats,.tool-window .calendar-legend { display:none; }
@@ -1112,7 +1111,6 @@ body { background:transparent; }
 .tool-top-actions .tool-icon[aria-pressed="true"] { color:var(--accent);background:var(--accent-soft); }
 .tool-window .quiet-btn { background:color-mix(in srgb,var(--paper-raised) 24%,transparent);border-color:color-mix(in srgb,var(--line) 50%,transparent); }
 .tool-window #md-empty { min-height:305px;padding-top:38px;gap:14px; }
-.tool-window #md-empty .welcome-document { width:50px;height:62px;margin-bottom:8px; }.welcome-document svg { width:44px;height:54px;stroke-width:2.6; }
 .tool-window #md-empty>b { font-size:24px;letter-spacing:-.02em; }.tool-window #md-empty>p { margin:0 0 10px; }
 .tool-window #md-empty #md-paste { min-height:26px;border:0;background:transparent;font-size:12px;color:var(--ink-muted); }
 .tool-window .welcome-actions button { min-height:48px;padding:12px 22px;box-shadow:none;font-weight:600; }
@@ -1184,8 +1182,6 @@ body { background:transparent; }
 .tool-window #md-empty { min-height:280px; padding:32px 24px 8px; gap:12px; }
 .tool-window #md-empty>b { font-size:24px; font-weight:500; letter-spacing:0; }
 .tool-window #md-empty>p { font-size:14px; }
-.tool-window #md-empty .welcome-document { width:40px; height:48px; margin:0; }
-.welcome-document svg { width:32px; height:40px; stroke-width:1.5; }
 .tool-window .welcome-actions { gap:12px; flex-wrap:wrap; justify-content:center; }
 .tool-window .welcome-actions button { min-height:40px; padding:8px 16px; border-radius:8px!important; font-size:14px; font-weight:500; }
 .tool-window[data-tool="calendar"] .page { padding:24px; }

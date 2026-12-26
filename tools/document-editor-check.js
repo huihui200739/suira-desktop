@@ -67,8 +67,32 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
    assert.ok(marks.length && marks.every(Boolean),'Use the floating panel Markdown icon in '+selector);
  };
  await checkMarkdownArt('.tool-kind', 22);
- await checkMarkdownArt('.md-start-intro', 52);
- await checkMarkdownArt('.md-recent-card', 30);
+ const checkLandingPalette = async () => {
+   assert.ok(await md.evaluate(`(() => {
+     const style = selector => getComputedStyle(document.querySelector(selector));
+     const home = style('#md-empty'), primary = style('#welcome-open');
+     return !document.querySelector('.md-landing .suira-art') &&
+       style('.md-landing').backgroundImage === 'none' &&
+       getComputedStyle(document.querySelector('.md-landing'), '::before').content === 'none' &&
+       primary.backgroundColor === home.color && primary.color === home.backgroundColor &&
+       primary.boxShadow === 'none';
+   })()`), 'Home uses a single title bar mark and an inverted text and background palette');
+ };
+ await checkLandingPalette();
+ await md.evaluate('window.suira.settings.update({theme:"dark"})');
+ await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(24, 25, 27)"'));
+ await checkLandingPalette();
+ await shot(md,'home-dark');
+ await md.evaluate('window.suira.settings.update({theme:"light"})');
+ await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(252, 252, 252)"'));
+ await md.send('Emulation.setDeviceMetricsOverride',{width:480,height:760,deviceScaleFactor:1,mobile:false});
+ assert.ok(await md.evaluate(`(() => {
+   const home = document.getElementById('md-empty');
+   const [first, second] = home.querySelectorAll('.md-recent-card');
+   return home.scrollWidth <= home.clientWidth && second.offsetTop > first.offsetTop;
+ })()`),'Recent documents reflow to one column in a narrow window');
+ await shot(md,'home-compact');
+ await md.send('Emulation.clearDeviceMetricsOverride');
  assert.ok(await md.evaluate('document.getElementById("welcome-open").offsetWidth && document.getElementById("welcome-new").offsetWidth'));
  await md.evaluate(`Array.from(document.querySelectorAll(".md-recent-card")).find(el=>el.querySelector('b').textContent==="山间拍摄手记").click();true`);
  await until(()=>md.evaluate('Boolean(document.querySelector("#md-preview h1"))'));
@@ -253,7 +277,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
    await appearance.evaluate(`document.querySelector('#theme-presets [data-preset="${preset}"]').click();true`);
    await until(()=>appearance.evaluate(`document.querySelector('#theme-presets [data-preset="${preset}"]').getAttribute("aria-pressed")==="true"`));
    await until(()=>md.evaluate(`document.documentElement.dataset.theme==="${preset}" && getComputedStyle(document.querySelector(".document-main")).backgroundColor==="${bg}"`));
-   assert.equal(await md.evaluate('getComputedStyle(document.querySelector("#welcome-open")).backgroundColor'),action);
+   await checkLandingPalette();
    assert.equal(await appearance.evaluate(`getComputedStyle(document.querySelector('.theme-swatch[data-theme="${preset}"]'),"::after").backgroundColor`),action);
  };
  await selectPreset('xuan','rgb(253, 253, 251)','rgb(173, 66, 45)');

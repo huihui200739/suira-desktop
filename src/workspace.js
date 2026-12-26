@@ -1162,8 +1162,8 @@
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'md-recent-card';
-      card.innerHTML = window.SuiraToolArt.render('markdown') +
-        '<span><b></b><small></small></span><i aria-hidden="true">›</i>';
+      card.innerHTML = '<span><b></b><small></small></span>' +
+        '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
       const file = doc.meta?.externalPath;
       const folder = file?.split(/[\\/]/).slice(0, -1).join(' / ');
       const stamp = new Date(doc.meta?.openedAt || doc.updatedAt).toLocaleDateString('zh-CN');
@@ -3009,10 +3009,9 @@
       empty.innerHTML = `
         <section class="md-landing" aria-label="Markdown 首页">
           <div class="md-start-intro">
-            <span class="tool-emblem welcome-document" data-tool-object="markdown" aria-hidden="true"></span>
-            <h1>未打开 Markdown</h1>
+            <h1>开始写作</h1>
             <h1 id="md-folder-heading"></h1>
-            <p>打开一篇文档，或从空白页开始写作</p>
+            <p>打开已有的文档，或新建空白页</p>
             <div class="welcome-actions">
               <button type="button" id="welcome-open">
                 <svg viewBox="0 0 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l2-7h17l-2 8H4z"/></svg>
