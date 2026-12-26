@@ -95,21 +95,6 @@
     }
   ];
 
-  function eventEmoji(ev) {
-    const title = String(ev?.title || '');
-    if (/航班|机票|高铁|火车|出发|旅行|出差|飞/.test(title)) return { emoji: '✈️', tone: 'sky' };
-    if (/会|评审|讨论|同步|面试|电话|汇报/.test(title)) return { emoji: '🎙️', tone: 'blue' };
-    if (/上线|发布|发版|交付|截止|deadline/i.test(title)) return { emoji: '🚀', tone: 'violet' };
-    if (/生日|纪念|聚餐|晚饭|约会|电影/.test(title)) return { emoji: '🎂', tone: 'pink' };
-    if (/体检|医院|看牙|复查/.test(title)) return { emoji: '🏥', tone: 'emerald' };
-    if (/工资|发薪|还款|交租|房租|账单/.test(title)) return { emoji: '💰', tone: 'amber' };
-    if (/快递|取件|寄/.test(title)) return { emoji: '📦', tone: 'orange' };
-    const cat = ev?.meta?.category;
-    if (cat === 'personal') return { emoji: '🌿', tone: 'emerald' };
-    if (cat === 'study') return { emoji: '📚', tone: 'violet' };
-    return { emoji: '📌', tone: 'blue' };
-  }
-
   function dateKey(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
@@ -1380,8 +1365,8 @@
         const showSort = monthBills.length > 1;
         actionsHost.innerHTML = `
           ${showSort ? `<button type="button" class="cd-action-pill" id="cd-sort-btn">${state.sortBy === 'date' ? '按日期' : '按金额'}</button>` : ''}
-          <button type="button" class="cd-action-pill is-primary" id="cd-ocr-btn" ${state.capturingOcr ? 'disabled' : ''}>${state.capturingOcr ? '识别中…' : '识账单'}</button>
-          <button type="button" class="cd-action-pill" id="cd-add-bill-btn" ${state.composer?.kind === 'billing' ? 'hidden' : ''}>＋ 新增订阅</button>
+          <button type="button" class="cd-action-pill" id="cd-ocr-btn" ${state.capturingOcr ? 'disabled' : ''}>${state.capturingOcr ? '识别中…' : '识账单'}</button>
+          <button type="button" class="cd-action-pill is-primary" id="cd-add-bill-btn" ${state.composer?.kind === 'billing' ? 'hidden' : ''}>＋ 新增订阅</button>
         `;
         if (showSort) {
           $r('cd-sort-btn').onclick = () => {
@@ -1411,8 +1396,8 @@
       } else if (state.tab === 'quotas') {
         $r('cd-list-title').textContent = `账号额度 (${state.quotaAccounts.length})`;
         actionsHost.innerHTML = `
-          <button type="button" class="cd-action-pill is-primary" id="cd-quota-ocr-btn" ${state.capturingQuotaOcr ? 'disabled' : ''}>${state.capturingQuotaOcr ? '识别中…' : '识额度'}</button>
-          <button type="button" class="cd-action-pill" id="cd-add-quota-btn" ${state.composer?.kind === 'quota' ? 'hidden' : ''}>＋ 添加账号</button>
+          <button type="button" class="cd-action-pill" id="cd-quota-ocr-btn" ${state.capturingQuotaOcr ? 'disabled' : ''}>${state.capturingQuotaOcr ? '识别中…' : '识额度'}</button>
+          <button type="button" class="cd-action-pill is-primary" id="cd-add-quota-btn" ${state.composer?.kind === 'quota' ? 'hidden' : ''}>＋ 添加账号</button>
         `;
         $r('cd-add-quota-btn').onclick = startNew;
         $r('cd-quota-ocr-btn').onclick = async () => {
@@ -1859,7 +1844,7 @@
       }
 
       for (const ev of items) {
-        const visual = eventEmoji(ev);
+        const category = { work:'工作', personal:'生活', study:'学习' }[ev.meta.category] || '日程';
         const dayNum = Number(String(ev.meta?.date || '').slice(-2)) || 1;
         const isOpen = state.expandedId === ev.id;
         const row = document.createElement('div');
@@ -1867,13 +1852,13 @@
         row.innerHTML = `
           <div class="cd-row-main">
             <div class="cd-row-left">
-              <span class="cd-icon-tile" data-ev-tone="${visual.tone}">${visual.emoji}</span>
+              <span class="cd-agenda-date"><strong>${dayNum}</strong>${month1} 月</span>
               <div class="cd-row-info">
                 <div class="cd-row-name-line">
                   <span class="cd-row-name">${esc(ev.title)}</span>
                   ${ev.meta?.priority === 'high' ? '<span class="cd-tag">重要</span>' : ''}
                 </div>
-                  <div class="cd-row-sub">${acrossMonths ? esc(ev.meta.date) : `${month1}月${dayNum}日`} ${esc(ev.meta?.time || '全天')}${ev.meta?.location ? ' · ' + esc(ev.meta.location) : ''}</div>
+                  <div class="cd-row-sub">${acrossMonths ? esc(ev.meta.date) + ' · ' : ''}${esc(ev.meta?.time || '全天')} · ${category}${ev.meta?.location ? ' · ' + esc(ev.meta.location) : ''}</div>
               </div>
             </div>
             <div class="cd-row-right">

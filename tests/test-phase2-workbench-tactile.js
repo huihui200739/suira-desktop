@@ -320,7 +320,7 @@ function startServer() {
       })()`);
 
       assert.equal(mistLight.titlebarH, 40, `main titlebar height should be 40px, got ${mistLight.titlebarH}`);
-      assert.equal(mistLight.sceneBg, 'rgb(252, 252, 252)', 'Mist reading canvas must remain rgb(252, 252, 252)');
+      assert.equal(mistLight.sceneBg, 'rgb(250, 248, 243)', 'Mist reading canvas must remain rgb(250, 248, 243)');
       assert.equal(mistLight.sidebarBackdrop, 'none', 'Sidebar must remain matte');
       assert.equal(mistLight.cardRadius, '14px', `Card radius should be 14px, got ${mistLight.cardRadius}`);
       assert.notEqual(mistLight.cardShadow, 'none', 'Card must have subtle porcelain shadow');

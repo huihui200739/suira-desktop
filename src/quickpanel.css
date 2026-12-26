@@ -1383,8 +1383,8 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   border: 1px solid var(--line); background: var(--paper-raised); color: var(--ink-muted);
 }
 .conflict-scope-badge.is-panel {
-  border-color: color-mix(in srgb, var(--blue-9) 26%, var(--line));
-  background: var(--blue-3); color: var(--blue-11);
+  border-color: color-mix(in srgb, var(--seal) 26%, var(--line));
+  background: var(--seal-wash); color: var(--seal-ink);
 }
 .conflict-scope-badge.is-global {
   border-color: color-mix(in srgb, var(--amber-9) 34%, var(--line));
@@ -1481,7 +1481,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 }
 #panel[data-mode="apps"]::after {
   content:""; position:absolute; inset:0; pointer-events:none; z-index:-1;
-  background:radial-gradient(ellipse at 18% 0%,color-mix(in srgb,var(--blue-9) 26%,transparent),transparent 76%),
+  background:radial-gradient(ellipse at 18% 0%,color-mix(in srgb,var(--paper-bronze) 26%,transparent),transparent 76%),
     linear-gradient(148deg,color-mix(in srgb,var(--drawing-black) 67%,transparent),color-mix(in srgb,var(--drawing-black) 76%,transparent));
 }
 #panel[data-mode="apps"] :is(.panel-brand,.panel-head-actions,.panel-foot,.search-mode,.search-toggle,.context-scene-row) {display:none}
@@ -1612,9 +1612,9 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 }
 #panel.is-searching:not([data-mode="apps"]) .command-item:hover {background:var(--surface-hover)}
 #panel.is-searching:not([data-mode="apps"]) .command-item.is-selected {
-  background:color-mix(in srgb,var(--blue-9) 17%,var(--tool-surface));
+  background:color-mix(in srgb,var(--seal) 17%,var(--tool-surface));
 }
-#panel.is-searching:not([data-mode="apps"]) .command-icon {width:30px;height:30px;color:var(--blue-11)}
+#panel.is-searching:not([data-mode="apps"]) .command-icon {width:30px;height:30px;color:var(--seal-ink)}
 #panel.is-searching:not([data-mode="apps"]) .command-copy b {color:var(--ink);font-size:15px;font-weight:550}
 #panel.is-searching:not([data-mode="apps"]) .command-copy small {color:var(--ink-muted);font-size:12px}
 #panel.is-searching:not([data-mode="apps"]) .command-type {color:var(--ink-muted)}

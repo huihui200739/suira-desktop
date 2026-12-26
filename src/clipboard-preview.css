@@ -29,7 +29,7 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   font-size: 12px; font-weight: 600;
 }
 .preview-badge[data-kind="image"] { background: var(--jade-3); color: var(--jade-11); }
-.preview-badge[data-kind="link"] { background: var(--blue-3); color: var(--blue-11); }
+.preview-badge[data-kind="link"] { background: var(--seal-wash); color: var(--seal-ink); }
 .preview-badge[data-kind="files"] { background: var(--amber-3); color: var(--amber-11); }
 .preview-title {
   margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

@@ -391,7 +391,7 @@
     --writing-selected: var(--md-selected-warm);
     --writing-ink: var(--md-ink-warm);
     --writing-muted: var(--md-muted-warm);
-    --writing-focus: var(--md-brand-pine);
+    --writing-focus: var(--md-brand);
   }
 }
 

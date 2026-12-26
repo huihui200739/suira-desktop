@@ -120,7 +120,7 @@
     const narrow = narrowDocumentLayout();
     const notesOnly = documentLayout.shell.classList.contains('mia-notes-only');
     const hideWideLib = documentLayout.shell.classList.contains('mia-hide-library');
-    const hideLib = focusedWriting || (narrow ? !notesOnly : hideWideLib);
+    const hideLib = (!current && !documentLayout.shell.classList.contains('mia-browsing')) || focusedWriting || (narrow ? !notesOnly : hideWideLib);
     documentLayout.library.inert = hideLib;
     const notesPane = documentLayout.shell.querySelector('.mia-notes');
     if (notesPane) notesPane.inert = hideLib;
@@ -1127,7 +1127,42 @@
   function isRecentDoc(doc) {
     return !doc.meta?.recentHidden && (doc.meta?.openedAt || doc.updatedAt) >= Date.now() - 14 * 86400000;
   }
+
+  function renderMarkdownStart() {
+    const host = $('md-recent-cards');
+    if (!host || current) return;
+    const recents = docs.filter(isRecentDoc)
+      .sort((a, b) => (b.meta?.openedAt || b.updatedAt) - (a.meta?.openedAt || a.updatedAt))
+      .slice(0, 9);
+    host.replaceChildren();
+    $('md-clear-cards').hidden = !recents.length;
+    if (!recents.length) {
+      const hint = document.createElement('p');
+      hint.textContent = '打开过的文档会显示在这里';
+      host.append(hint);
+    }
+    for (const doc of recents) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'md-recent-card';
+      card.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zm0 0v6h6M8 16v-4l2.5 3 2.5-3v4m3-4v4m-1-1 1 1 1-1"/></svg><span><b></b><small></small></span><i aria-hidden="true">›</i>';
+      const file = doc.meta?.externalPath;
+      const folder = file?.split(/[\\/]/).slice(0, -1).join(' / ');
+      const stamp = new Date(doc.meta?.openedAt || doc.updatedAt).toLocaleDateString('zh-CN');
+      card.querySelector('b').textContent = doc.title || '未命名文档';
+      card.querySelector('small').textContent = folder || '随序文档库 · ' + stamp;
+      card.title = file || doc.title;
+      card.onclick = safe(async () => {
+        documentLocation = 'all';
+        docSearch.value = '';
+        await selectDoc(doc.id);
+      });
+      host.append(card);
+    }
+  }
+
   function docList({ revealActive = false } = {}) {
+    renderMarkdownStart();
     if (documentLayout) {
       const folders = new Map();
       for (const dir of mountedFolders) {
@@ -1322,9 +1357,11 @@
       documentLayout?.shell.classList.remove('mia-hide-library');
       setWritingFocus(false);
     }
-    if (item) setNarrowNotesOnly(false);
     $('md-body').hidden = !item;
     $('md-empty').hidden = Boolean(item);
+    documentLayout?.shell.classList.toggle('mia-start', !item);
+    documentLayout?.shell.classList.toggle('mia-browsing', false);
+    setNarrowNotesOnly(false);
     if (item) {
       $('md-title').value = item.title;
       editor.value = item.text;
@@ -1353,13 +1390,8 @@
     mountedFolders = (await api.folders?.().catch(() => [])) || [];
     docs = await api.list('markdown');
     const opened = await api.openedFile?.();
-    const fallbackRecent = [...docs]
-      .filter((doc) => !doc.meta?.recentHidden)
-      .sort((a, b) => (b.meta?.openedAt || b.updatedAt || 0) - (a.meta?.openedAt || a.updatedAt || 0))[0]?.id;
-    await selectDoc(
-      opened || (docs.some((doc) => doc.id === current) ? current : fallbackRecent),
-      { recordOpen: Boolean(opened) }
-    );
+    // Only an explicit open request or an already active editor bypasses the welcome page.
+    await selectDoc(opened || current, { recordOpen: Boolean(opened) });
   }
   function syncDocumentTitle() {
     const title = $('md-title');
@@ -1447,6 +1479,7 @@
       await selectDoc(first);
     } else {
       docList({ revealActive: true });
+      if (!current && !documentLayout?.shell.classList.contains('mia-browsing')) $('md-empty-notes')?.click();
     }
     const skipHint = result.skipped ? `，跳过 ${result.skipped} 个不兼容文件` : '';
     notify(result.opened ? `已加载 ${result.opened} 篇本地文档${skipHint}` : '已挂载空文件夹，点击新建即可直接落盘 .md');
@@ -2575,6 +2608,7 @@
       event.preventDefault();
       if (focusedWriting) setWritingFocus(false);
       if (docSearch.hidden) toggleOutline();
+      if (!current) documentLayout?.shell.classList.add('mia-browsing');
       if (narrowDocumentLayout()) setNarrowNotesOnly(true);
       else if (documentLayout) {
         documentLayout.shell.classList.remove('mia-hide-library');
@@ -2593,7 +2627,7 @@
       }
       if (event.key === '\\') {
         event.preventDefault();
-        $('md-panes')?.click();
+        $(current ? 'md-panes' : 'md-empty-notes')?.click();
         return;
       }
     }
@@ -2733,8 +2767,11 @@
     mark.className = 'tool-kind';
     mark.title = tool === 'markdown' ? 'Markdown 文档' : '日历';
     mark.setAttribute('aria-label', mark.title);
-    mark.dataset.toolObject = tool;
-    mark.innerHTML = window.SuiraToolArt?.render(tool) || '';
+    if (tool === 'markdown') mark.classList.add('suira-seal');
+    else {
+      mark.dataset.toolObject = tool;
+      mark.innerHTML = window.SuiraToolArt?.render(tool) || '';
+    }
     document.querySelector('.brand').prepend(mark);
     const top = document.createElement('div');
     top.className = 'tool-top-actions';
@@ -2839,7 +2876,7 @@
       documentLayout.library.append(libraryFoot);
       const action = (id, icon, label) =>
         iconButton(Object.assign(document.createElement('button'), { id }), icon, label);
-      const home = action('md-home', 'library', '返回文档库');
+      const home = action('md-home', 'library', '返回首页');
       home.onclick = safe(async () => {
         await flush();
         docs = await api.list('markdown');
@@ -2859,6 +2896,7 @@
       };
       const back = action('md-notes-back', 'sidebar', '返回编辑区');
       back.onclick = () => {
+        shell.classList.remove('mia-browsing');
         setNarrowNotesOnly(false);
         (current ? $('md-title') : compactMore).focus();
       };
@@ -2867,9 +2905,9 @@
       documentLayout.listHead.prepend(back);
       documentLayout.sections.setAttribute('aria-label', '文档位置筛选');
       $('md-search').placeholder = '搜索';
-      top.remove();
+      top.classList.add('md-window-tools');
       const shortTitle = document.querySelector('.brand b');
-      shortTitle.textContent = 'Markdown';
+      shortTitle.textContent = '随序 · Markdown';
       panes.title = '显示或收起侧栏 · Ctrl+\\';
       const view = document.querySelector('.markdown-toolbar .view-switch');
       for (const button of view.querySelectorAll('button')) {
@@ -2877,16 +2915,41 @@
         iconButton(button, mode === 'edit' ? 'source' : mode, button.textContent);
       }
       const empty = $('md-empty');
-      empty.innerHTML =
-        '<span class="welcome-document tool-emblem" data-tool-object="markdown" aria-hidden="true"></span><b>未打开 Markdown</b><p>打开本地文件夹或 Markdown 文件，或新建空白文档</p><div class="welcome-actions"><button class="primary-btn" id="welcome-open">打开文件</button><button class="quiet-btn" id="welcome-folder">打开文件夹</button><button class="quiet-btn" id="welcome-new">新建空白</button></div>';
+      empty.innerHTML = `
+        <section class="md-landing" aria-label="Markdown 首页">
+          <div class="md-start-intro">
+            <span class="suira-seal" aria-hidden="true"></span>
+            <h1>未打开 Markdown</h1>
+            <p>打开一篇文档，或从空白页开始写作</p>
+            <div class="welcome-actions">
+              <button type="button" id="welcome-open">
+                <svg viewBox="0 0 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l2-7h17l-2 8H4z"/></svg>
+                打开 Markdown
+              </button>
+              <button type="button" id="welcome-new">
+                <svg viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zm0 0v7h7m-8 2v6m-3-3h6"/></svg>
+                新建空白文档
+              </button>
+            </div>
+            <div class="md-start-links">
+              <button type="button" id="welcome-folder">打开文件夹</button>
+              <button type="button" id="md-paste">从剪贴板新建</button>
+            </div>
+          </div>
+          <div class="md-start-history">
+            <header>
+              <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>
+              <h2>最近打开</h2>
+              <button type="button" id="md-clear-cards" title="仅清空最近打开记录，保留文档">清空记录</button>
+            </header>
+            <div id="md-recent-cards"></div>
+          </div>
+        </section>`;
       $('welcome-open').onclick = () => $('md-import').click();
       $('welcome-folder').onclick = safe(() => openLocalFolder(false));
       $('welcome-new').onclick = () => $('md-new').click();
-      const paste = document.createElement('button');
-      paste.className = 'quiet-btn';
-      paste.id = 'md-paste';
-      paste.title = '从剪贴板新建';
-      paste.textContent = '从剪贴板新建';
+      $('md-clear-cards').onclick = () => $('md-clear-recent').click();
+      const paste = $('md-paste');
       paste.onclick = safe(async () => {
         await flush();
         const clip = await checked(api.clipboard());
@@ -2895,7 +2958,6 @@
         docs.unshift(r.item);
         await selectDoc(r.item.id);
       });
-      empty.querySelector('.welcome-actions').after(paste);
       const outline = action('md-outline-toggle', 'outline', '文档目录');
       outline.setAttribute('aria-controls', 'md-outline');
       outline.onclick = toggleOutline;
@@ -3005,12 +3067,17 @@
       const compactMore = action('md-empty-more', 'more', '文档库操作');
       compactMore.setAttribute('aria-controls', menu.id);
       compactMore.setAttribute('aria-expanded', 'false');
-      const emptyNotes = action('md-empty-notes', 'sidebar', '查看文档列表');
+      const emptyNotes = action('md-empty-notes', 'sidebar', '浏览文档库 · Ctrl+Shift+K');
       emptyNotes.onclick = () => {
-        setNarrowNotesOnly(true);
-        $('md-search').focus();
+        const browsing = shell.classList.toggle('mia-browsing');
+        setNarrowNotesOnly(browsing && narrowDocumentLayout());
+        if (browsing) $('md-search').focus();
       };
-      empty.querySelector('.welcome-actions').append(emptyNotes, compactMore);
+      const startTheme = theme.cloneNode(true);
+      startTheme.onclick = theme.onclick;
+      const goHome = action('md-start', 'library', '返回首页');
+      goHome.onclick = () => home.click();
+      top.replaceChildren(goHome, emptyNotes, startTheme, compactMore);
       let menuAnchor = more;
       const closeMenu = (focus = false) => {
         menu.hidden = true;
@@ -3030,7 +3097,7 @@
           const rect = trigger.getBoundingClientRect();
           menu.style.right = Math.max(8, innerWidth - rect.right) + 'px';
           menu.style.top = Math.max(8, Math.min(rect.bottom + 8, innerHeight - menu.offsetHeight - 8)) + 'px';
-          menu.querySelector('button:not(:disabled)')?.focus();
+          (current ? menu.querySelector('button:not(:disabled)') : openFolderMenu)?.focus();
         };
       menu.addEventListener('click', (event) => {
         if (event.target.closest('button') && !event.target.closest('.glass-select')) closeMenu();
@@ -3269,7 +3336,7 @@
       lunarToggleBtn.id = 'calendar-mode-lunar-btn';
       lunarToggleBtn.type = 'button';
       lunarToggleBtn.className = 'cal-mode-pill';
-      lunarToggleBtn.textContent = '🏮 农历';
+      lunarToggleBtn.textContent = '农历';
       lunarToggleBtn.title = '在活页日历中显示 / 隐藏农历、节气与法定节假日';
       lunarToggleBtn.setAttribute('aria-pressed', 'false');
 
@@ -3277,7 +3344,7 @@
       pinTearOffBtn.id = 'calendar-mode-pin-btn';
       pinTearOffBtn.type = 'button';
       pinTearOffBtn.className = 'cal-mode-pill';
-      pinTearOffBtn.textContent = '📌 钉住';
+      pinTearOffBtn.textContent = '钉住';
       pinTearOffBtn.title = '收折为桌面迷你撕页挂件 (292×184)';
 
       const expandFromPinBtn = document.createElement('button');
@@ -3289,7 +3356,7 @@
       expandFromPinBtn.hidden = true;
 
       const syncCalendarModeButtons = (mode, showLunar = false) => {
-        lunarToggleBtn.textContent = showLunar ? '🏮 农历中' : '🏮 农历';
+        lunarToggleBtn.textContent = '农历';
         lunarToggleBtn.setAttribute('aria-pressed', String(Boolean(showLunar)));
         lunarToggleBtn.hidden = mode === 'pin';
         pinTearOffBtn.hidden = mode !== 'desk';

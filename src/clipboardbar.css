@@ -87,7 +87,7 @@ kbd {
 }
 .card-smart-badge {
   flex: none; padding: 1px 6px; border-radius: 5px;
-  background: var(--blue-3); color: var(--blue-11); font-weight: 500; font-size: var(--text-1);
+  background: var(--seal-wash); color: var(--seal-ink); font-weight: 500; font-size: var(--text-1);
 }
 .card-smart-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--slate-11); }
 .card-smart-action {
@@ -304,24 +304,24 @@ kbd {
 .bar:not(.is-split-view) .card-image-slot { border-radius:10px; border:1px solid var(--slate-5); }
 .bar-card[data-kind="text"] { background:var(--bar-card-text-bg); }
 .bar-track:not(.has-checked-images) .bar-card.is-selected, .bar-card.is-checked { border-color:var(--bar-card-selected-edge); background:var(--bar-card-selected-bg); box-shadow:inset 0 0 0 1px var(--bar-card-selected-edge); }
-.bar:not(.is-split-view) .bar-card[data-kind="image"].is-checked .card-select, .bar-card.is-checked .card-select { background:var(--blue-9); color:var(--cta-blue-ink); }
+.bar:not(.is-split-view) .bar-card[data-kind="image"].is-checked .card-select, .bar-card.is-checked .card-select { background:var(--seal); color:var(--cta-blue-ink); }
 .bar-tools #bar-multi-image { background:var(--bar-popover-bg); border-color:var(--slate-6); color:var(--slate-12); }
-.bar-tools #bar-multi-image:is(:hover,[aria-pressed="true"]) { color:var(--blue-11); background:var(--blue-3); }
+.bar-tools #bar-multi-image:is(:hover,[aria-pressed="true"]) { color:var(--seal-ink); background:var(--seal-wash); }
 @media(max-width:620px) {
   .bar:is([data-view="split"],.is-split-view) .bar-body { grid-template-columns:42% minmax(0,1fr); }
   .bar-split-head span,.bar.is-split-view .card-foot,.bar-title { display:none; }
 }
 .bar-card[data-kind="image"] .card-type { color: var(--jade-11); background: var(--jade-3); }
-.bar-card[data-kind="link"] .card-type { color: var(--blue-11); background: var(--blue-3); }
+.bar-card[data-kind="link"] .card-type { color: var(--seal-ink); background: var(--seal-wash); }
 .bar-card[data-kind="files"] :is(.card-type, .card-smart-badge) { color: var(--amber-11); background: var(--amber-3); }
 .bar-card[data-color-card="true"] .card-type { color: var(--amber-11); background: var(--amber-3); }
 .bar-tag-filters {
   display: inline-flex; align-items: center; gap: 4px; flex: none;
   padding-inline-start: 6px; margin-inline-start: 2px; border-inline-start: 1px solid var(--slate-5);
 }
-#bar-design-tag { color:var(--blue-11); }
+#bar-design-tag { color:var(--seal-ink); }
 #bar-pinned-filters button { padding:2px; }
-.custom-tag { --tone:var(--blue-11); color:var(--tone); padding:2px 7px; border-radius:20px;
+.custom-tag { --tone:var(--seal-ink); color:var(--tone); padding:2px 7px; border-radius:20px;
   background:color-mix(in srgb,var(--tone) 10%,transparent); white-space:nowrap; }
 .custom-tag[data-tone=jade] { --tone:var(--jade-11); }
 .custom-tag[data-tone=amber] { --tone:var(--amber-11); }
@@ -336,7 +336,7 @@ kbd {
 #tag-designer label { display:inline-flex; align-items:center; gap:4px; margin-right:8px; }
 .tag-options { display:flex; align-items:center; gap:5px; margin-block:7px; }
 #tag-demo { min-width:0; overflow:hidden; padding-block:4px; text-overflow:ellipsis; }
-#tag-designer button[type=submit] { margin-left:auto; color:var(--blue-11); background:var(--blue-3); cursor:pointer; }
+#tag-designer button[type=submit] { margin-left:auto; color:var(--seal-ink); background:var(--seal-wash); cursor:pointer; }
 #tag-reset:disabled { visibility:hidden; }
 .bar-tag-popover { max-height:calc(100vh - 16px); overflow:auto; }
 
@@ -634,4 +634,4 @@ kbd {
 #bar-process form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #bar-process :is(strong,input,select){grid-column:1/-1}
 #bar-process :is(button,select,input){background:var(--slate-3);border:0;border-radius:8px;color:inherit;font:inherit;padding:9px}
-#bar-process button:last-child{color:var(--blue-11);background:var(--blue-3)}
+#bar-process button:last-child{color:var(--seal-ink);background:var(--seal-wash)}

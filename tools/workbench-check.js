@@ -104,7 +104,7 @@ async function until(fn, label = 'state') {
       dark: matchMedia('(prefers-color-scheme: dark)').matches,
       background: getComputedStyle(document.querySelector('.app-shell > .glass-scene')).backgroundColor };
   })()`);
-  const t3Background = 'rgb(252, 252, 252)', darkBackground = 'rgb(19, 19, 21)';
+  const t3Background = 'rgb(250, 248, 243)', darkBackground = 'rgb(32, 31, 28)';
   const changeAppearance = async (settings, expected) => {
     await page.evaluate(`window.suira.settings.update(${JSON.stringify(settings)})`);
     await until(async () => {
@@ -282,7 +282,7 @@ async function until(fn, label = 'state') {
   const tool = await until(() => connect(port, target => target.url.includes('tool=markdown'))); sockets.push(tool.ws);
   await until(() => tool.evaluate('Boolean(window.WorkspaceUI)'));
   assert.equal(await tool.evaluate('getComputedStyle(document.getElementById("sidebar-toggle")).display'), 'none', 'Standalone document controls are unchanged');
-  await tool.evaluate('document.getElementById("md-new").click();true');
+  await tool.evaluate('document.getElementById("welcome-new").click();true');
   await until(() => tool.evaluate('!document.getElementById("md-body").hidden'));
   await tool.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 900, deviceScaleFactor: 1, mobile: false });
   for (const pane of ['.mia-notes', '.mia-main']) assert.equal((await readStyle(tool, pane, ['border-radius']))['border-radius'], '0px');
@@ -357,7 +357,7 @@ async function until(fn, label = 'state') {
       }, 'theme switch across open windows');
     }
   };
-  const darkFill = 'rgb(244, 244, 245)', darkInk = 'rgb(245, 245, 245)', darkOnAccent = 'rgb(19, 19, 21)';
+  const darkFill = 'rgb(244, 244, 245)', darkInk = 'rgb(245, 245, 245)', darkOnAccent = 'rgb(32, 31, 28)';
   const darkButton = { 'background-color': darkFill, color: darkOnAccent };
   await toggleCalendarTheme(true, darkBackground);
   await click('[data-page="shelf"]');

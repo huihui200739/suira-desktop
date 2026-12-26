@@ -535,7 +535,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   vertical-align: middle;
 }
 #ocr-configure {
-  color: var(--blue-11);
+  color: var(--seal-ink);
   border: 0;
   background: transparent;
   cursor: pointer;

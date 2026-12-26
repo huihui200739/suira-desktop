@@ -44,9 +44,9 @@ html, body {
 }
 #ocr-win-shell [hidden] { display:none; }
 .ocr-win-shell {
-  --tool-color:var(--blue-11);
-  --tool-fill:var(--blue-3);
-  --tool-button:var(--blue-11);
+  --tool-color:var(--seal-ink);
+  --tool-fill:var(--seal-wash);
+  --tool-button:var(--seal-ink);
 }
 .ocr-win-shell[data-mode="translate"] {
   --tool-color:var(--jade-11);
@@ -194,10 +194,10 @@ html, body {
 #ocr-view-mode::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
 #ocr-view-mode[aria-pressed="true"],#ocr-view-mode:hover { background:var(--tool-fill); color:var(--tool-color); }
 .ocr-win-live-layer .live-text-box:not(.is-translated) {
-  background:color-mix(in srgb,var(--blue-9) 12%,transparent);
-  box-shadow:inset 0 -1px color-mix(in srgb,var(--blue-9) 50%,transparent);
+  background:color-mix(in srgb,var(--seal) 12%,transparent);
+  box-shadow:inset 0 -1px color-mix(in srgb,var(--seal) 50%,transparent);
 }
-.ocr-win-live-layer .live-text-box:not(.is-translated):hover { background:color-mix(in srgb,var(--blue-9) 24%,transparent); }
+.ocr-win-live-layer .live-text-box:not(.is-translated):hover { background:color-mix(in srgb,var(--seal) 24%,transparent); }
 .ocr-win-live-layer .live-text-box::selection { background: var(--live-box-selection); color: transparent; }
 .ocr-win-live-layer .live-text-box.is-translated {
   display: block;

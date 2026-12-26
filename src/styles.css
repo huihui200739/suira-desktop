@@ -1681,3 +1681,17 @@ body { background:transparent; }
   flex-wrap: wrap;
 }
 }
+
+/* 随序双翼印记。系统任务栏和文件关联仍使用原生应用图标。 */
+.suira-seal, .tool-window[data-tool="markdown"] .titlebar .brand .tool-kind.suira-seal {
+  display:grid; grid-template:100% / 100%; place-items:center; flex:none; width:22px; height:22px;
+  background:var(--seal); border-radius:24%; box-shadow:var(--seal-shadow);
+}
+.suira-seal::before {
+  content:""; width:100%; height:100%; background:var(--seal-on);
+  mask:url("suira-wings.svg") center / contain no-repeat;
+}
+.titlebar .brand > i.suira-seal { width:24px; height:24px; }
+.tool-window .titlebar .brand > i.suira-seal { display:none; }
+.sw-brand .suira-seal { width:30px; height:30px; }
+.about-mark .suira-seal { width:52px; height:52px; }

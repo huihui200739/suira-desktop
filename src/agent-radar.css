@@ -29,7 +29,7 @@
     gap: 18px;
     flex-wrap: wrap;
     padding:20px 22px;
-    background:radial-gradient(circle at 4% 0%,color-mix(in srgb,var(--blue-9) 12%,transparent),transparent 54%),var(--ar-card-bg);
+    background:radial-gradient(circle at 4% 0%,color-mix(in srgb,var(--seal) 12%,transparent),transparent 54%),var(--ar-card-bg);
     border-radius:20px; box-shadow:0 0 0 1px var(--ar-card-ring);
   }
 
@@ -1324,7 +1324,7 @@
   .ar-recent .ar-session-right { flex-direction:column; gap:5px; align-items:flex-end; }
   .ar-update-time { color:var(--ink-muted); font-size:var(--text-1); font-variant-numeric:tabular-nums; }
   .ar-source-name { color:var(--ink-muted); font-weight:550; font-size:var(--text-1); flex:none; }
-  .ar-hero-emblem svg { width:46px; height:46px; color:var(--blue-11); }
+  .ar-hero-emblem svg { width:46px; height:46px; color:var(--seal-ink); }
   .ar-hero-emblem[data-urgent="true"] svg { color:var(--amber-11); }
   .ar-stat-tile[data-metric="result"] .ar-stat-num { color:var(--violet-11); }
   @media(max-width:680px) {

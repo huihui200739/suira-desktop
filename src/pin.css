@@ -86,7 +86,7 @@ body.is-passthrough.is-passthrough-ghost #pin-diff-canvas {
   transition: background-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out);
 }
 .pin-menu-icon svg { width: 13.5px; height: 13.5px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
-.pin-menu-icon[data-tone="blue"] { background: var(--blue-3); color: var(--blue-11); }
+.pin-menu-icon[data-tone="blue"] { background: var(--seal-wash); color: var(--seal-ink); }
 .pin-menu-icon[data-tone="jade"] { background: var(--jade-3); color: var(--jade-11); }
 .pin-menu-icon[data-tone="violet"] { background: var(--violet-3); color: var(--violet-11); }
 .pin-menu-icon[data-tone="amber"] { background: var(--amber-3); color: var(--amber-11); }

@@ -394,6 +394,8 @@ class RegionCheck {
     await main.evaluate(`window.suira.workspace.save('markdown',${JSON.stringify({ title: '让想法，顺着写下去', text: '# 让想法，顺着写下去\n\n从一张截图、一段文字，到一份清晰的计划。\n\n## 今天，专注三件事\n\n- [x] 收集零散的灵感\n- [ ] 把重要内容整理成文档\n- [ ] 为下一步留一个明确的入口\n\n> 顺手接住，让工作继续。\n\n## 一个轻盈的工作流\n\n| 收集 | 整理 | 继续 |\n| --- | --- | --- |\n| 截图与剪贴板 | 日历与 Markdown | 任务与速记 |\n\n把注意力留给正在做的事。' })})`);
     await main.evaluate(`window.suira.workspace.open('markdown')`);
     const markdown = await page(t => t.url.includes('tool=markdown'));
+    await until(()=>markdown.evaluate('Boolean(document.querySelector(".md-recent-card"))'));
+    await markdown.evaluate('document.querySelector(".md-recent-card").click();true');
     await until(() => markdown.evaluate('Boolean(document.querySelector("#md-preview h1"))'));
     await check('tool=markdown'); await shot(markdown, 'markdown');
     await shot(markdown, 'markdown-dark', 'dark');

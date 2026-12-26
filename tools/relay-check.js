@@ -22,7 +22,7 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const v=await fn();
  let result=await run('今天的第一段','text.to-markdown');assert.ok(result.ok,JSON.stringify(result));let docs=await main.evaluate('window.suira.workspace.list("markdown")');assert.equal(docs.length,1);assert.ok(docs[0].title.startsWith('今天 · '));
  await run('今天的第二段','text.to-markdown');assert.equal((await main.evaluate('window.suira.workspace.list("markdown")')).length,1);
  console.log('CHECK '+"markdown");
- await main.evaluate('window.suira.workspace.open("markdown")');const md=await page('tool=markdown','Boolean(window.WorkspaceUI && !document.getElementById("md-body").hidden && document.getElementById("md-editor").value)');
+ await main.evaluate('window.suira.workspace.open("markdown")');const md=await page('tool=markdown','Boolean(document.querySelector(".md-recent-card"))');await md.evaluate('document.querySelector(".md-recent-card").click();true');await until(()=>md.evaluate('Boolean(window.WorkspaceUI && !document.getElementById("md-body").hidden && document.getElementById("md-editor").value)'));
  await md.evaluate('document.querySelector("[data-md-view=edit]").click();var relayArea37=document.getElementById("md-editor");relayArea37.value+="\\n刚输入尚未保存";relayArea37.dispatchEvent(new Event("input"));true');
  result=await run('接力追加','text.to-markdown');assert.ok(result.ok,JSON.stringify(result));await until(()=>md.evaluate('document.getElementById("md-editor").value.includes("刚输入尚未保存\\n\\n接力追加")'));
  console.log('CHECK '+"note");
