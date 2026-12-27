@@ -50,6 +50,17 @@ const deferred = () => { let resolve, reject; const promise = new Promise((r, j)
   context.window.suira.content.list = async () => [{ id: 'library-new' }];
   await run('refreshLibrary()'); shelfLate.resolve([]); await crossPage;
   assert.equal(run('state.items[0].id'), 'library-new', 'Shelf and library share content response ordering');
+  const delayedTask = deferred();
+  context.window.suira.tasks.list = () => delayedTask.promise;
+  node('#main-scroll').scrollTo = () => {};
+  node('#page-shelf').dataset = {};
+  run('navigate("task:delayed"); navigate("agents")');
+  delayedTask.resolve([{id:'delayed',title:'旧任务'}]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(run('state.page'), 'agents', 'Late task results must not override explicit navigation');
+  assert.equal(run('pendingTaskId'), '');
+  assert.equal(run('state.shelfViewMode'), 'overview');
+  run('state.page="shelf"');
   const searchOld = deferred(), searchNew = deferred(); calls = 0;
   context.window.suira.search = { query: () => (++calls === 1 ? searchOld.promise : searchNew.promise) };
   run('state.pinyinMatches.add("previous"); refreshPinyinMatches("a")');

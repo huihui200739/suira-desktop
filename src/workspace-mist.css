@@ -436,7 +436,6 @@
     box-shadow: none;
   }
   html.workbench.liquid-ui .task-detail { box-shadow: none; }
-  html.workbench.liquid-ui .task-list { padding-inline-end: var(--space-3); }
   html.workbench.liquid-ui .task-row { border: 1px solid transparent; border-radius: var(--radius-inner); }
   html.workbench.liquid-ui .task-row.is-active { box-shadow: none; }
   html.workbench.liquid-ui .derived-card { border-radius: var(--radius-inner); }

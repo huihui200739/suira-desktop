@@ -35,6 +35,33 @@ async function run({page,port,sockets,until,wait}) {
   const key = async (target, key) => {
     for (const type of ['rawKeyDown','keyUp']) await target.send('Input.dispatchKeyEvent',{type,key,code:key});
   };
+  // The workbench, settings and About share the same packaged Windows artwork.
+  const checkBrand = async () => {
+    const widths = await page.evaluate(`(async()=>{
+      const sizes=[];
+      for(const selector of ['.titlebar .brand > img','.sw-brand > img','.about-mark > img']) {
+        const img=document.querySelector(selector);
+        await img.decode();
+        if(img.currentSrc!==new URL('../assets/suira-icon-runtime.png',location.href).href ||
+           img.naturalWidth!==256 || img.draggable || img.alt!=='' || getComputedStyle(img).filter!=='none') return [];
+        sizes.push(img.width);
+      }
+      return sizes;
+    })()`);
+    assert.deepEqual(widths,[26,30,52]);
+  };
+  await checkBrand();
+  if (process.env.SUIRA_SEARCH_SHOTS) {
+    await page.evaluate('window.suira.settings.update({theme:"light"})');
+    await page.send('Emulation.setDeviceMetricsOverride',{width:1706,height:1020,deviceScaleFactor:1.5,mobile:false});
+    await shot(page,'overview-light');
+    await page.evaluate('window.suira.settings.update({theme:"dark",themePreset:"paper"})');
+    await page.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1.25,mobile:false});
+    await shot(page,'overview-dark');
+    await checkBrand();
+    await page.evaluate('window.suira.settings.update({theme:"light",themePreset:"mist"})');
+    await page.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});
+  }
   const show = () => page.evaluate('window.suira.clipboardBar.show()');
   const paint = target => target.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(document.visibilityState))))');
   const start = performance.now();
@@ -128,6 +155,25 @@ async function run({page,port,sockets,until,wait}) {
   assert.equal(await taskIndex(),1);
   await key(page,'Escape');
   assert.equal(await page.evaluate('document.activeElement.id + document.activeElement.value'),'task-search交付');
+  await key(page,'ArrowDown');
+  await key(page,'ArrowRight');
+  const original = await page.evaluate('(window.taskResult=document.activeElement).dataset.id');
+  await key(page,'F2');
+  assert.ok(await page.evaluate('document.activeElement.id==="modal-input" && document.activeElement.selectionEnd===document.activeElement.value.length && document.activeElement.selectionStart===0'));
+  await key(page,'Escape');
+  assert.ok(await page.evaluate('document.activeElement===window.taskResult'),'Cancel F2 should return to the folder');
+  await key(page,'F2');
+  await input(page,'#modal-input','交付 · 已核对');
+  await key(page,'Enter');
+  await until(()=>page.evaluate('document.getElementById("modal").hidden && window.taskResult.textContent.includes("已核对")'),'rename refresh');
+  assert.ok(await page.evaluate('document.activeElement===window.taskResult'),'Save F2 should retain focus across reorder');
+  await page.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',text:'\r',windowsVirtualKeyCode:13});
+  await page.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await until(()=>page.evaluate('document.activeElement.id==="shelf-back"'),'task detail owns keyboard');
+  await key(page,'Escape');
+  assert.equal(await page.evaluate('document.activeElement.dataset.id'), original, 'Escape returns to the same folder');
+  await key(page,'Escape');
+  assert.equal(await page.evaluate('document.activeElement.value'),'交付');
   await page.evaluate('document.querySelector("[data-page=library]").click()');
   await until(()=>page.evaluate('!!document.querySelector(".library-card")'));
   await page.evaluate('window.firstResult=document.querySelector(".library-card"); true');
@@ -177,6 +223,20 @@ async function run({page,port,sockets,until,wait}) {
     assert.equal(await page.evaluate('document.querySelector("#modal-confirm").disabled'),word!=='清空');
   }
   await page.evaluate('document.querySelector("#modal-cancel").click()');
+  // A plain task has no saved desktop to restore. Open the exact search hit, even
+  // if the workbench is on another page with an unrelated task filter.
+  await input(page,'#task-search','没有匹配内容');
+  await page.evaluate('window.suira.quick.show()');
+  const panel = await until(()=>connect(port,t=>t.url.endsWith('/quickpanel.html')), 'panel for task search');
+  sockets.push(panel.ws);
+  await until(()=>panel.evaluate('!!document.documentElement.dataset.panelPrepared && !document.hidden'), 'ready panel');
+  assert.equal(await panel.evaluate('window.suira.search.openResult("task:missing")'),false);
+  await input(panel,'#search','已核对');
+  await until(()=>panel.evaluate('!!document.querySelector(".command-item.is-selected[data-kind=task]")'),'selected task search hit');
+  await key(panel,'Enter');
+  await until(()=>page.evaluate('document.querySelector("#page-shelf").dataset.view==="detail" && document.querySelector("#task-title").textContent==="交付 · 已核对"'),'open matching task directly');
+  await key(page,'Escape');
+  assert.equal(await page.evaluate('document.activeElement.id + document.activeElement.value'),'task-search没有匹配内容');
   console.log('PASS task search, clipboard keyboard and split view, library navigation and delayed results');
 }
 module.exports={seed,run};

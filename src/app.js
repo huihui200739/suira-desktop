@@ -199,17 +199,23 @@ function syncShelfViewMode(mode) {
   const overviewEl = $('#shelf-overview');
   if (overviewEl) overviewEl.hidden = next === 'detail';
 }
+let pendingTaskId = '';
 function openTaskDetail(taskId) {
   if (!taskId) return;
+  pendingTaskId = '';
   state.selectedTaskId = taskId;
   state.sceneCollapsed = false;
   syncShelfViewMode('detail');
   renderTaskDetail();
   $('#detail-scroll')?.scrollTo?.({ top: 0 });
+  if ($('#modal').hidden) $('#shelf-back').focus({preventScroll:true});
 }
 function closeTaskDetail() {
   syncShelfViewMode('overview');
   renderTaskList();
+  const row = $('#task-list .task-row.is-active');
+  (row || $('#task-search')).focus({preventScroll:true});
+  row?.scrollIntoView({block:'nearest'});
 }
 function syncAgentsNavBadge({ waiting = 0, running = 0, activeTotal = 0 } = {}) {
   const badge = $('#nav-agents-count');
@@ -221,6 +227,11 @@ function syncAgentsNavBadge({ waiting = 0, running = 0, activeTotal = 0 } = {}) 
   badge.title = waiting > 0 ? `${waiting} 个 AI 窗口等你回话` : (running > 0 ? `${running} 个 AI 窗口正在运行` : '暂无活跃 AI 窗口');
 }
 function navigate(page) {
+  pendingTaskId = typeof page === 'string' && page.startsWith('task:') ? page.slice(5) : '';
+  if (pendingTaskId) {
+    closePreview();
+    page = 'shelf';
+  }
   if(page==='trail')page='library';
   if(typeof page==='string' && (page==='settings'||page.startsWith('settings:'))){
     const tab = page.includes(':') ? page.split(':')[1] : 'general';
@@ -256,8 +267,15 @@ function navigate(page) {
   });
   $('#main-scroll')?.scrollTo({ top: 0 });
   if (page === 'shelf') {
-    if (wasShelf && state.shelfViewMode === 'detail') closeTaskDetail();
-    refreshShelf();
+    if (pendingTaskId) syncShelfViewMode('overview');
+    else if (wasShelf && state.shelfViewMode === 'detail') closeTaskDetail();
+    const refresh = refreshShelf();
+    const revision = shelfRefreshVersion;
+    refresh.catch(error => {
+      if (revision !== shelfRefreshVersion) return;
+      pendingTaskId = '';
+      showGlobalToast(error.message, 'error');
+    });
   }
   if (page === 'library') refreshLibrary();
   if (page === 'agents') agentRadar?.activate?.();
@@ -268,7 +286,18 @@ function navigate(page) {
 
 let shelfRefreshVersion = 0;
 let contentRefreshVersion = 0;
+let shelfFrame = 0;
+// One store mutation can notify tasks, content and executions together.
+function scheduleShelfRefresh() {
+  if (state.page !== 'shelf' || shelfFrame) return;
+  shelfFrame = requestAnimationFrame(() => {
+    shelfFrame = 0;
+    if (state.page === 'shelf') refreshShelf().catch(error => showGlobalToast(error.message, 'error'));
+  });
+}
 async function refreshShelf() {
+  if (shelfFrame) cancelAnimationFrame(shelfFrame);
+  shelfFrame = 0;
   const version = ++shelfRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
   const [tasks, items, executions, library] = await Promise.all([
@@ -290,7 +319,12 @@ async function refreshShelf() {
     if (state.shelfViewMode === 'detail' && !state.selectedTaskId) syncShelfViewMode('overview');
   }
   renderTaskList();
-  if (state.shelfViewMode === 'detail') renderTaskDetail();
+  if (pendingTaskId && state.page === 'shelf') {
+    const id = pendingTaskId;
+    pendingTaskId = '';
+    if (state.tasks.some(task => task.id === id)) openTaskDetail(id);
+    else showGlobalToast('任务已移除，请重新搜索', 'error');
+  } else if (state.shelfViewMode === 'detail') renderTaskDetail();
 }
 
 function hostFromUrl(raw) {
@@ -335,14 +369,14 @@ function taskSummarySubtitle(task) {
   if (snapshot?.capturedAt && !isEmptySceneSummary) return `${rawSceneSummary} · ${timeStr}`;
 
   if (items.length) {
-    const ordered = [...items].sort((a, b) => (
-      Math.max(Number(b?.updatedAt) || 0, Number(b?.createdAt) || 0)
-      - Math.max(Number(a?.updatedAt) || 0, Number(a?.createdAt) || 0)
-    ));
-    for (const item of ordered) {
-      const headline = meaningfulItemHeadline(item);
-      if (headline) return `最新：${headline}`;
+    let latest = -Infinity, headline = '';
+    for (const item of items) {
+      const stamp = Math.max(Number(item?.updatedAt) || 0, Number(item?.createdAt) || 0);
+      if (stamp <= latest) continue;
+      const candidate = meaningfulItemHeadline(item);
+      if (candidate) { latest = stamp; headline = candidate; }
     }
+    if (headline) return `最新：${headline}`;
   }
 
   const imgs = items.filter((it) => it.kind === 'image').length;
@@ -465,6 +499,37 @@ function observeTaskCovers(list) {
   list.querySelectorAll('[data-cover-id]').forEach(card => folderObserver.observe(card));
 }
 
+function createTaskCard(id) {
+  const card = document.createElement('div');
+  card.className = 'task-card';
+  card.setAttribute('role','listitem');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'task-jewel task-row';
+  btn.dataset.id = id;
+  btn.innerHTML = `<span class="jewel-label"><b></b><span></span></span>
+    <span class="task-meta"><span class="task-status"></span><span></span><span></span></span>`;
+  const current = () => state.tasks.find(task => task.id === id);
+  const rename = document.createElement('button');
+  rename.type = 'button';
+  rename.className = 'task-card-rename';
+  rename.title = '重命名任务 (F2)';
+  rename.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L21 7l-4-4L5 15z"/></svg>';
+  rename.onclick = () => renameTask(current());
+  btn.onkeydown = event => {
+    if (event.key !== 'F2' || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    if (!event.repeat) renameTask(current());
+  };
+  const check = document.createElement('button');
+  check.type = 'button';
+  check.className = 'task-card-done';
+  check.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
+  check.onclick = () => toggleTaskDone(current(), check);
+  card.append(btn, rename, check);
+  return card;
+}
+
 function renderTaskList() {
   const list = $('#task-list');
   if (!list) return;
@@ -506,7 +571,8 @@ function renderTaskList() {
     if (!q) return true;
     if (String(task.title || '').toLowerCase().includes(q)) return true;
     for (const item of task.items || []) {
-      for (const value of [item.title, item.text]) {
+      const view = item.shelfView;
+      for (const value of [item.title, view?.bodyText, item.text, ...(view?.ocrChildren || []).map(child => child.text)]) {
         const text = String(value || '');
         const hit = text.toLowerCase().indexOf(q);
         if (hit < 0) continue;
@@ -517,7 +583,8 @@ function renderTaskList() {
     return false;
   });
 
-  const fragment = document.createDocumentFragment();
+  const previous = new Map($$('.task-row', list).map(row => [row.dataset.id, row.parentElement]));
+  const desired = [];
   if (!visible.length && state.tasks.length) {
     const emptyMsg = document.createElement('div');
     emptyMsg.className = 'jewel-empty-state';
@@ -532,57 +599,76 @@ function renderTaskList() {
       $('#task-search').focus();
     };
     emptyMsg.append(reset);
-    fragment.append(emptyMsg);
+    desired.push(emptyMsg);
   }
   const tones = taskFolderTones(state.tasks);
   for (const task of visible) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `task-jewel task-row${task.id === state.selectedTaskId ? ' is-active' : ''}`;
-    btn.dataset.id = task.id;
+    let card = previous.get(task.id);
+    if (!card) card = createTaskCard(task.id);
+    const [btn, rename, check] = card.children;
+    btn.classList.toggle('is-active', task.id === state.selectedTaskId);
     const summary = excerpts.get(task.id) || taskSummarySubtitle(task);
     const done = task.progress === 'done';
     const stateLabel = taskStateLabel(task);
     const preview = !task.items.length && !task.snapshot?.capturedAt ? '打开任务，添加文字、截图或文件' : summary.replace(/^最新：/, '');
-    btn.innerHTML = `${buildJewelInner(task)}
-      <span class="jewel-label"><b>${excerpt ? excerpt.html(task.title, 80, 6) : escapeHtml(task.title)}</b><span>${excerpt ? excerpt.html(preview, 96) : escapeHtml(preview)}</span></span>
-      <span class="task-meta"><span class="task-status">${stateLabel}</span><span>${task.items.length} 项</span>
-        <span>${escapeHtml(relativeTime(task.updatedAt))}</span></span>`;
-    const card = document.createElement('div');
-    card.className = 'task-card';
-    card.dataset.tone = tones.get(task.id);
+    const titleHtml = excerpt ? excerpt.html(task.title, 80, 6) : escapeHtml(task.title);
+    const previewHtml = excerpt ? excerpt.html(preview, 96) : escapeHtml(preview);
+    const time = relativeTime(task.updatedAt);
+    const art = buildJewelInner(task);
     const cover = task.items.find(item => item.kind === 'image' && item.filePath && !item.thumbnail && !item.meta?.workspace);
-    const photo = btn.querySelector('.file-sheet img');
-    if (cover && !photo) card.dataset.coverId = cover.id;
-    if (photo) photo.onerror = () => photo.remove();
-    card.setAttribute('role','listitem');
-    const rename = document.createElement('button');
-    rename.type = 'button';
-    rename.className = 'task-card-rename';
-    rename.title = '重命名任务 (F2)';
-    rename.setAttribute('aria-label','重命名「' + task.title + '」');
-    rename.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L21 7l-4-4L5 15z"/></svg>';
-    rename.onclick = () => renameTask(task);
-    btn.onkeydown = event => { if (event.key === 'F2') { event.preventDefault(); renameTask(task); } };
-    btn.querySelector('.jewel-label b').title = task.title;
-    const check = document.createElement('button');
-    check.type = 'button';
-    check.className = 'task-card-done';
-    check.title = done ? '恢复任务' : '标记完成';
-    check.setAttribute('aria-label', check.title + '「' + task.title + '」');
-    check.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
-    check.onclick = () => toggleTaskDone(task, check);
-    card.dataset.status = done ? 'done' : task.snapshot?.suspended ? 'suspended' : 'active';
-    card.append(btn, rename, check);
-    fragment.append(card);
+    const tone = tones.get(task.id);
+    const label = btn.querySelector('.jewel-label');
+    if (card._art !== art || card._cover !== cover?.id) {
+      btn.querySelector('.task-symbol')?.remove();
+      label.insertAdjacentHTML('beforebegin', art);
+      const photo = btn.querySelector('.file-sheet img');
+      if (photo) photo.onerror = () => photo.remove();
+      if (cover && !photo) card.dataset.coverId = cover.id;
+      else delete card.dataset.coverId;
+      card._art = art;
+      card._cover = cover?.id;
+    }
+    if (card.dataset.tone !== tone) card.dataset.tone = tone;
+    if (card._title !== task.title || card._titleHtml !== titleHtml) {
+      label.firstElementChild.innerHTML = titleHtml;
+      label.firstElementChild.title = task.title;
+      rename.setAttribute('aria-label','重命名「' + task.title + '」');
+      card._titleHtml = titleHtml;
+    }
+    if (card._preview !== previewHtml) {
+      label.lastElementChild.innerHTML = previewHtml;
+      card._preview = previewHtml;
+    }
+    if (card._state !== stateLabel || card._title !== task.title) {
+      check.title = done ? '恢复任务' : '标记完成';
+      check.setAttribute('aria-label', check.title + '「' + task.title + '」');
+      card.dataset.status = done ? 'done' : task.snapshot?.suspended ? 'suspended' : 'active';
+      card._state = stateLabel;
+      card._title = task.title;
+    }
+    const meta = btn.querySelector('.task-meta').children;
+    [stateLabel, task.items.length + ' 项', time].forEach((value, i) => {
+      if (meta[i].textContent !== value) meta[i].textContent = value;
+    });
+    desired.push(card);
   }
-  const addTile = document.createElement('button');
-  addTile.type = 'button';
-  addTile.className = 'task-jewel jewel-add';
-  addTile.setAttribute('aria-label', '新建任务');
-  addTile.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建任务</span>';
-  fragment.append(addTile);
-  list.replaceChildren(fragment);
+  let addTile = list.querySelector('.jewel-add');
+  if (!addTile) {
+    addTile = document.createElement('button');
+    addTile.type = 'button';
+    addTile.className = 'task-jewel jewel-add';
+    addTile.setAttribute('aria-label', '新建任务');
+    addTile.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建任务</span>';
+  }
+  desired.push(addTile);
+  const keep = new Set(desired);
+  for (const child of [...list.children]) if (!keep.has(child)) child.remove();
+  desired.forEach((node, i) => {
+    const current = list.children[i] || null;
+    if (node === current) return;
+    if (node.parentNode === list && list.moveBefore) list.moveBefore(node, current);
+    else list.insertBefore(node, current);
+  });
   observeTaskCovers(list);
   syncShelfViewMode(state.shelfViewMode);
 }
@@ -2845,10 +2931,10 @@ function openModal(title, placeholder, onConfirm, options = {}) {
   $('#modal-title').textContent = title;
   const input = $('#modal-input');
   input.value = options.initial || '';
-  if (options.initial) input.select();
   input.placeholder = placeholder || '';
   if (window.SuiraUI) window.SuiraUI.openDialog($('#modal'), { close: closeModal });
   else input.focus();
+  if (options.initial) input.select();
 
   // expect：必须逐字输入确认词才允许提交。之前只判断「非空」，
   // 输入任意一个字符都能删任务或清空剪贴板。
@@ -2902,7 +2988,14 @@ function openModal(title, placeholder, onConfirm, options = {}) {
     confirmBtn.disabled = true;
     try {
       await onConfirm(value);
-      if (version === modalVersion) closeModal();
+      if (version === modalVersion) {
+        closeModal();
+        if (state.page === 'shelf' && document.activeElement === document.body) {
+          $(state.shelfViewMode === 'detail' ? '#shelf-back' : '#task-search').focus({preventScroll:true});
+        } else if (document.activeElement?.closest?.('.task-card')) {
+          document.activeElement.scrollIntoView({block:'nearest'});
+        }
+      }
     } catch (error) {
       // Keep the entered title/confirmation so a recoverable failure can retry.
       showGlobalToast(error?.message || '操作失败，请重试', 'error');
@@ -3042,9 +3135,10 @@ function installEvents() {
   }));
   bindResultKeys($('#task-search'), $('#task-list'), '.task-row');
   bindResultKeys($('#library-search'), $('#library-grid'), '.library-card');
-  $('#task-search')?.addEventListener('input', (event) => { state.taskQuery = event.target.value; renderTaskList(); });
+  $('#task-search')?.addEventListener('input', (event) => { pendingTaskId = ''; state.taskQuery = event.target.value; renderTaskList(); });
   $$('[data-task-filter]').forEach((button) => {
     button.onclick = () => {
+      pendingTaskId = '';
       state.taskFilter = button.dataset.taskFilter;
       $$('[data-task-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
       renderTaskList();
@@ -3493,16 +3587,16 @@ function installEvents() {
   });
 
   window.suira.content.onChanged(() => {
-    if (state.page === 'shelf') refreshShelf();
+    scheduleShelfRefresh();
     if (state.page === 'library') refreshLibrary();
     if (!$('#preview').hidden && $('#preview-trail').open) refreshTrail();
   });
   window.suira.tasks.onChanged(() => {
-    if (state.page === 'shelf') refreshShelf();
+    scheduleShelfRefresh();
   });
   window.suira.executions.onChanged(() => {
     if (!$('#preview').hidden && $('#preview-trail').open) refreshTrail();
-    if (state.page === 'shelf') refreshShelf();
+    scheduleShelfRefresh();
   });
   window.suira.app.onToast((payload) => showGlobalToast(payload.message || '', payload.type || ''));
   window.suira.app.onNavigate((page) => {
@@ -3559,9 +3653,9 @@ async function init() {
   if (info?.version && $('#app-version')) {
     $('#app-version').textContent = `版本 ${info.version}`;
   }
-  state.executions = (await window.suira.executions.list(200)) || [];
   // Agent logs are indexed on first opening the dashboard, never for a startup badge.
-  navigate('shelf');
+  // A search result may arrive while a newly created workbench awaits app.info().
+  if (!shelfRefreshVersion && state.page === 'shelf') navigate('shelf');
   if (info?.showFirstRun) window.SuiraTour.open({automatic:true,finish:refreshShortcuts})
     .catch(error=>showGlobalToast(error.message,'error'));
 }

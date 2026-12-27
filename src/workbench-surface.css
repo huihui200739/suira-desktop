@@ -26,7 +26,6 @@
 .liquid-ui.workbench:not(.tool-window):not(.settings-window) .titlebar { height:52px; min-height:52px; max-height:52px; padding:0 14px 0 22px; }
 .liquid-ui.workbench .titlebar::before { display:none; }
 .liquid-ui.workbench .titlebar .brand { position:relative; width:auto; height:100%; padding:0; gap:10px; min-width:0; justify-content:flex-start; }
-.liquid-ui.workbench .titlebar .brand img { width:26px; height:26px; border-radius:7px; box-shadow:var(--tier-paper-control-shadow); }
 .liquid-ui.workbench .titlebar .brand>div { display:flex; gap:7px; align-items:baseline; }
 .liquid-ui.workbench .titlebar .brand b { color:var(--ink); font:650 14px/1 var(--wb-display); font-variant-numeric:tabular-nums; letter-spacing:.02em; }
 .liquid-ui.workbench .titlebar .brand span { color:var(--ink-muted); font:500 11px/1 var(--wb-num); font-variant-numeric:tabular-nums; letter-spacing:.09em; }

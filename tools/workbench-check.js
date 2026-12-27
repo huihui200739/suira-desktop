@@ -30,7 +30,10 @@ async function until(fn, label = 'state') {
   const searchCheck = process.argv.includes('--search') && require('./search-flow-check');
   if (searchCheck) {
     searchCheck.seed(store, task);
-    for (let i=1; i<=8; i++) store.createTask('交付阶段 '+i);
+    for (let i=1; i<=8; i++) {
+      const row = store.createTask('交付阶段 '+i);
+      if (i > 1) store.addItemToTask(row.id, store.data.items[i-1].id);
+    }
   }
   if (measureMotion) for (let index = 0; index < 300; index++) {
     store.addItem({ kind: 'text', title: `Record ${index}: ${index % 2 ? 'blue' : 'green'}`, text: index + ' Sample content for scroll and filter. '.repeat(5), source: { type: 'user' } });

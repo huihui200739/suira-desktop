@@ -41,6 +41,34 @@ test('clean install uses only verified bundled speech and can repair a damaged c
   assert.equal(fs.readFileSync(filename, 'utf8'), 'wrong');
 });
 
+test('a recent rewrite with identical timestamps must be rechecked, stable models reuse verification', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-voice-stamp-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const name = path.join(root, 'graph');
+  fs.writeFileSync(name, 'good');
+  const spec = {size:4, sha256:createHash('sha256').update('good').digest('hex')};
+  const packs = createModelPacks(root, {manifest:{voice:{model:'.',files:{graph:spec}}}});
+  const original = fs.lstatSync, read = fs.createReadStream;
+  const tick = original(name, {bigint:true});
+  const start = Date.now();
+  let reads = 0;
+  t.mock.method(Date, 'now', () => start);
+  t.mock.method(fs, 'lstatSync', (path, opts) => path === name ? tick : original(path, opts));
+  t.mock.method(fs, 'createReadStream', (path, opts) => {
+    if (path === name) reads++;
+    return read(path, opts);
+  });
+  assert.ok(await packs.verify('voice'));
+  fs.writeFileSync(name, 'oops');
+  assert.equal(await packs.verify('voice'), false);
+  fs.writeFileSync(name, 'good');
+  assert.ok(await packs.verify('voice'));
+  Date.now.mock.mockImplementation(() => start + 3000);
+  assert.ok(await packs.verify('voice'));
+  assert.ok(await packs.verify('voice'));
+  assert.equal(reads, 4, 'only the final stable check may reuse the result');
+});
+
 test('a packaged dictation graph and its upstream repair file have independent digests', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-voice-graph-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

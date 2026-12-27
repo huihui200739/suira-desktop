@@ -1403,7 +1403,8 @@ async function runCommand(index) {
       else toast(res?.error || '恢复现场失败', 'error');
       return;
     }
-    window.suira.quick.showMain('shelf');
+    if (entry.taskId && await window.suira.search.openResult('task:' + entry.taskId)) window.suira.quick.hide();
+    else toast('任务已移除，请重新搜索','error');
     return;
   }
   if (kind === 'content') {
@@ -3463,5 +3464,4 @@ keyMotion=window.SuiraKeycapMotion?.attach($('#key-grid'),{
 });
 installEvents();
 setMode('actions');
-window.suira.tasks?.onChanged?.(() => loadState());
 const initialPanelLoad=Promise.all([loadState(),loadRecent(),panelSettingsReady]);

@@ -4712,6 +4712,12 @@ function registerIpc() {
   windowIpc.handle('search:open-result', async (_event,id) => {
     if (typeof id !== 'string') return false;
     if (id.startsWith('note:')) { await noteDomain.open(id.slice(5)); return true; }
+    if (id.startsWith('task:')) {
+      const task = store.getTask(id.slice(5));
+      if (!task || task.archived) return false;
+      showMain('task:' + task.id);
+      return true;
+    }
     if (id.startsWith('content:')) {
       if (!store.getItem(id.slice(8))) return false;
       showMain('library:'+id.slice(8));

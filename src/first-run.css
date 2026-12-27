@@ -163,7 +163,7 @@ dialog.panel-guide.is-standalone::backdrop {
   text-shadow: 0 1px 6px var(--tour-brand-shadow);
   transition: color .25s, text-shadow .25s;
 }
-.tour-brand img { width: 24px; height: 24px; border-radius: 6px; }
+.tour-brand img { width: 24px; height: 24px; }
 .panel-guide:is([data-step="2"], [data-step="3"]) .tour-brand {
   color: var(--tour-brand-ink);
   text-shadow: none;
@@ -287,7 +287,6 @@ dialog.panel-guide.is-standalone::backdrop {
   position: relative;
   width: 74px;
   height: 74px;
-  border-radius: 19px;
   filter: drop-shadow(0 16px 20px var(--tour-logo-shadow));
   transform: rotate(-5deg);
 }

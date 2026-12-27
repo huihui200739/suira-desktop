@@ -2922,8 +2922,8 @@ html,body {
     --folder-sheet-edge: rgba(255, 255, 255, 0.48);
     --folder-sheet-line: rgba(26, 40, 64, 0.16);
     --folder-pocket-ink: rgba(255, 255, 255, 0.92);
-    --folder-card-bg: linear-gradient(180deg, #1c2230 0%, #151a24 100%);
-    --folder-card-hover-bg: linear-gradient(180deg, #222a3a 0%, #191f2d 100%);
+    --folder-card-bg: linear-gradient(180deg, var(--tier-paper-elevated), color-mix(in srgb, var(--tier-paper-elevated) 78%, var(--tier-paper-canvas)));
+    --folder-card-hover-bg: linear-gradient(180deg, color-mix(in srgb, var(--tier-paper-elevated) 96%, var(--ink)), var(--tier-paper-elevated));
     --folder-card-edge: rgba(214, 228, 250, 0.095);
     --folder-card-hover-edge: color-mix(in srgb, var(--folder) 44%, rgba(226, 236, 252, 0.24));
     --folder-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085), 0 1px 2px rgba(0, 0, 0, 0.36), 0 12px 28px -12px rgba(0, 0, 0, 0.56);
@@ -2933,7 +2933,7 @@ html,body {
     --folder-add-bg: rgba(214, 228, 252, 0.024);
     --folder-add-hover-bg: rgba(214, 228, 252, 0.055);
     --folder-add-edge: rgba(214, 228, 252, 0.16);
-    --shelf-ambient-bg: radial-gradient(ellipse 68% 42% at 50% -12%, rgba(78, 134, 245, 0.095), transparent 70%), radial-gradient(ellipse 38% 32% at 14% 4%, rgba(58, 185, 144, 0.045), transparent 66%);
+    --shelf-ambient-bg: radial-gradient(ellipse 68% 42% at 50% -12%, color-mix(in srgb, var(--seal) 7%, transparent), transparent 70%);
     --wb-titlebar-bg: var(--tier-paper-canvas);
     --wb-titlebar-edge: rgba(214, 228, 250, 0.09);
     --wb-titlebar-highlight: inset 0 -1px 0 rgba(0, 0, 0, 0.28);
@@ -3132,6 +3132,7 @@ html,body {
   --seal-on: var(--on-accent);
   --seal-wash: var(--accent-3);
   --seal-edge: var(--accent-5);
+  --seal-shadow: 0 3px 10px -2px color-mix(in srgb, var(--seal) 30%, transparent);
 }
 
 /* BEGIN GENERATED THEME SCALES */

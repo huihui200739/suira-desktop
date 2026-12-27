@@ -207,7 +207,7 @@ async function runUiTests() {
       }, get: async (id) => mainItems.find(x => x.id === id) || null, addText: noop, remove: noop, undoRemove: noop, togglePin: noop, setTags: noop, onChanged: on },
       executions: { list: async () => [{ id: 'e1', actionId: 'task.add', status: 'succeeded', startedAt: 1733000002500, inputIds: ['i1'] }], retry: noop, onChanged: on },
       tasks: {
-        list: async () => tasks,
+        list: async () => { window.taskReads=(window.taskReads||0)+1; return tasks; },
         create: async (title) => ({ ok: true, task: { id: 'new', title, progress: 'idle', items: [], itemIds: [] } }),
         status: noop, rename: noop, remove: noop, addItem: noop,
         removeItem: async (payload) => { window.__calls.batchRemove.push(payload); return { ok: true }; },
@@ -242,6 +242,25 @@ async function runUiTests() {
     try {
       await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
       await until(() => session.evaluate(`document.querySelectorAll('#task-list .task-jewel[data-id]').length === 2`), 8000, 'initial 2 task jewels');
+
+      await test('Task refresh retains keyboard focus and covers, OCR search finds the parent task', async () => {
+        const result = await session.evaluate(`(async()=>{
+          const row=document.querySelector('.task-row[data-id="task-main"]');
+          const image=row.querySelector('img');
+          row.focus();
+          const reads=window.taskReads;
+          updateTasks();updateTasks();updateTasks();
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          const focused=document.activeElement===row && row.querySelector('img')===image;
+          const field=document.getElementById('task-search');
+          field.value='星辰';field.dispatchEvent(new Event('input'));
+          const match=document.querySelector('.task-row mark')?.textContent;
+          const count=document.querySelectorAll('.task-row').length;
+          field.value='';field.dispatchEvent(new Event('input'));
+          return {reads:window.taskReads-reads,focused,match,count};
+        })()`);
+        assert.deepEqual(result,{reads:1,focused:true,match:'星辰',count:1});
+      });
 
       await test('Task colours survive filtering, and uncached covers load for visible cards', async () => {
         if (process.env.SUIRA_REVIEW_SHOTS) {

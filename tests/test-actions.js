@@ -2,7 +2,7 @@ const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { createActionRegistry } = require('../lib/actions');
+const { createActionRegistry, createShelfViewResolver } = require('../lib/actions');
 const { SuiraStore } = require('../lib/store');
 const { runRecipe } = require('../lib/recipes');
 
@@ -38,6 +38,26 @@ const registry = createActionRegistry({
 
 (async () => {
   console.log('\n== listForItem 类型匹配 ==');
+  t('同批任务只扫描一次父子关系，保留时间并列、去重、多父项和环路语义', () => {
+    const items = [
+      {id:'image',kind:'image'},
+      {id:'second',kind:'image'},
+      {id:'ocr',kind:'text',parentIds:['image','image','second'],text:'原文',createdAt:10},
+      {id:'first',kind:'text',parentIds:['ocr','secondClean'],text:'初稿',createdAt:11,meta:{derivedBy:'text.clean'}},
+      {id:'secondClean',kind:'text',parentIds:['first'],text:'终稿',createdAt:11,meta:{derivedBy:'text.merge-lines'}},
+      {id:'earlier',kind:'text',parentIds:['image'],text:'更早',createdAt:5}
+    ];
+    let scans = 0;
+    items[Symbol.iterator] = function () { scans++; return Array.prototype.values.call(this); };
+    const resolve = createShelfViewResolver(items);
+    assert.deepStrictEqual(resolve(items[0]).ocrChildren.map(row=>row.text),['更早','终稿']);
+    assert.deepStrictEqual(resolve(items[1]).ocrChildren.map(row=>row.text),['终稿']);
+    assert.equal(resolve(items[2]).text,'终稿');
+    assert.equal(scans,1);
+    items.pop();
+    assert.deepStrictEqual(createShelfViewResolver(items)(items[0]).ocrChildren.map(row=>row.text),['终稿']);
+    assert.equal(scans,2);
+  });
   t('文字条目动作集', () => {
     const list = registry.listForItem({ kind: 'text' });
     // 第三批：文字条目多了「翻译」，位置紧跟复制（最常用的排前面）
