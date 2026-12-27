@@ -275,8 +275,8 @@ async function runUiTests() {
         await wait(180);
         const palette = await colors();
         assert.equal(new Set(palette).size, 4);
-        const geom = await session.evaluate(`({w:document.querySelector('.task-card').getBoundingClientRect().width,tops:[...document.querySelectorAll('.task-card')].map(el=>el.offsetTop),layout:document.getElementById('task-list')?.dataset.layout||''})`);
-        assert.ok(geom.w >= 160 && new Set(geom.tops).size === 1, `unexpected folder row geometry: ${JSON.stringify(geom)}`);
+        assert.ok(await session.evaluate(`document.querySelector('.task-card').getBoundingClientRect().width > 300
+          && new Set([...document.querySelectorAll('.task-card')].map(el=>el.offsetTop)).size===1`));
         if (process.env.SUIRA_REVIEW_SHOTS) {
           fs.mkdirSync(process.env.SUIRA_REVIEW_SHOTS,{recursive:true});
           fs.writeFileSync(path.join(process.env.SUIRA_REVIEW_SHOTS,'task-cards.png'), Buffer.from((await session.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
