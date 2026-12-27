@@ -7,6 +7,7 @@
   <title>随序 动作面板</title>
   <link rel="preload" href="../assets/fonts/MiSansVF.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="theme.css">
+  <script defer src="ui-motion.js" data-launch-surface="panel"></script>
   <link rel="stylesheet" href="quickpanel.css">
   <link rel="stylesheet" href="license-modal.css">
   <link rel="stylesheet" href="tool-art.css">
@@ -29,8 +30,7 @@
   <script defer src="glass-select.js"></script>
   <script defer src="license-modal.js"></script>
 </head>
-<body>
-  <script src="ui-motion.js" data-launch-surface="panel"></script>
+<body hidden>
   <dialog id="panel-guide" class="panel-guide" aria-labelledby="guide-title" aria-describedby="tour-caption" hidden></dialog>
   <main class="panel" id="panel" data-mode="actions" data-presentation="window" data-peek="false" aria-label="随序动作面板">
     <div id="launchpad-backdrop" class="launchpad-backdrop" aria-hidden="true"></div>

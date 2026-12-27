@@ -87,12 +87,16 @@ function observe() {
     }
   };
   const elapsed = () => Math.round(performance.now()-start);
+  ipcMain.on('quick:prepared', event => {
+    if (sample && target && !target.isDestroyed() && target.webContents===event.sender) sample.prepared=elapsed();
+  });
   const handle = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (channel,handler) => handle(channel,(event,...args)=>{
     if(sample && channel===sample.show) start=performance.now();
     if(sample && target && !target.isDestroyed() && event.sender===target.webContents) {
       if(channel==='content:list') {
         sample.lists++;
+        sample.listAt=elapsed();
         if(sample.name==='quick') sample.recentContext=args[0]?.recentContext===true;
       }
       if(channel==='settings:get') sample.settings++;
@@ -114,6 +118,7 @@ function observe() {
     if(!sample) return;
     const first=sample;
     first.created=elapsed();
+    win.once('ready-to-show',()=>{first.firstPaint=elapsed();});
     wc.once('did-navigate',()=>{first.navigate=elapsed();});
     wc.once('dom-ready',()=>{first.dom=elapsed();});
     wc.once('did-finish-load',()=>{first.load=elapsed();});

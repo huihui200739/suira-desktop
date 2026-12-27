@@ -2,9 +2,11 @@
 
 // 共享交互：状态先变化，过渡可以被下一次输入打断，不锁鼠标或键盘。
 (() => {
-  // Start decoding the full variable font before parsing the launcher controls.
-  // Skip layout of the partial keyboard and fallback glyphs in the hidden window.
-  if (document.currentScript?.hasAttribute('data-launch-surface') && document.readyState === 'loading') {
+  // Start font decoding before the other launcher scripts populate the controls.
+  // The panel runs first in defer order (interactive), the clipboard bar while
+  // parsing (loading). Both install their handlers before DOMContentLoaded.
+  const launcher = document.currentScript?.hasAttribute('data-launch-surface');
+  if (launcher) {
     document.body.hidden = true;
     const font = document.fonts.load('14px "MiSans VF"').catch(() => {});
     // Deferred scripts can finish before MiSans. Avoid shaping the full keyboard
@@ -1116,6 +1118,6 @@
     attachHoverGroup,
     selectionGroup
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  if (launcher || document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();

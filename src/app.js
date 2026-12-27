@@ -1053,7 +1053,7 @@ function refreshShelfPinyinMatches(query) {
 let pinyinTimer = null;
 let pinyinSearchVersion = 0;
 let pinyinPending = false;
-// 一次按键可能同时触发文本渲染与 90ms 后的拼音结果渲染；合并到同一帧只建一次 DOM。
+// 文本和拼音查询可能先后返回，同一帧只建一次 DOM。
 let libraryRenderQueued = false;
 let collectionPage=0, collectionView='recent', collectionResult=null;
 let collectionTimer;
@@ -1113,7 +1113,7 @@ function refreshPinyinMatches(query) {
         }
       }
     }
-  }, 90);
+  }, 16);
 }
 
 const libraryThumbnailRequests = new Set();
@@ -1489,13 +1489,15 @@ function createLibraryCard(item, derivedCount, sig, excerpt, reusable) {
   const id = escapeHtml(item.id);
   const open = item.kind === 'files' || item.kind === 'link';
   const copyButton = `<button type="button" data-copy="${id}">复制</button>`;
-  const tpl = document.createElement('template');
-  tpl.innerHTML = `
-    <article class="${cardClasses}" tabindex="-1" data-kind="${escapeHtml(item.kind)}" data-id="${id}" data-preview="${id}">
-      ${objectVisual}
+  const card = document.createElement('article');
+  card.className = cardClasses;
+  card.tabIndex = -1;
+  card.dataset.kind = item.kind;
+  card.dataset.id = card.dataset.preview = item.id;
+  card.innerHTML = `${objectVisual}
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
-        <b class="${titleClass}" title="${escapeHtml(rawTitle || displayTitle || '')}">${titleHtml}</b>
+        <b class="${titleClass}" data-hint="${escapeHtml(rawTitle || displayTitle || '')}">${titleHtml}</b>
         ${item.pinned ? '<span class="pin-mark" title="已收藏，不会被自动清理">收藏</span>' : ''}
         <time>${libraryClock(item.createdAt)}</time>
       </header>
@@ -1517,9 +1519,7 @@ function createLibraryCard(item, derivedCount, sig, excerpt, reusable) {
           <button type="button" data-fix="${id}">${item.pinned ? '取消收藏' : '收藏'}</button>
           <button type="button" class="is-danger" data-delete="${id}">删除</button>
         </div>
-      </footer>
-    </article>`.trim();
-  const card = tpl.content.firstElementChild;
+      </footer>`;
   if (item.kind === 'image') {
     const thumbImg = card.querySelector('.shelf-thumb');
     if (thumbImg) {
@@ -1544,8 +1544,7 @@ function renderLibrary() {
   ensureLibraryGridDelegation(grid);
   const active = document.activeElement;
   const focusedCard = grid.contains(active) ? active.closest('.library-card')?.dataset.id : null;
-  const prevCards = [...grid.querySelectorAll(':scope > .library-card')];
-  const focusIndex = focusedCard ? prevCards.findIndex((card) => card.dataset.id === focusedCard) : -1;
+  const focusIndex = focusedCard ? [...grid.querySelectorAll(':scope > .library-card')].findIndex(card => card.dataset.id === focusedCard) : -1;
   const items = getVisibleItems();
   const count = collectionResult?.count ?? items.length;
   const kinds = collectionResult?.byKind;
@@ -1591,6 +1590,7 @@ function renderLibrary() {
   for (const item of state.items) {
     for (const parentId of item.parentIds || []) derivedCounts.set(parentId, (derivedCounts.get(parentId) || 0) + 1);
   }
+  const menuCard = grid.querySelector('.lib-menu-toggle[aria-expanded="true"]')?.closest('.library-card');
   const existingCards = new Map();
   const existingGroups = new Map();
   let loadMore = null;
@@ -1636,7 +1636,7 @@ function renderLibrary() {
         desired.push(prev);
         continue;
       }
-      if (prev && prev.querySelector('.lib-menu-toggle[aria-expanded="true"]')) closeLibraryMenu();
+      if (prev && prev === menuCard) closeLibraryMenu();
       const reusable = prev?._suiraSig === sig ? prev : null;
       if (reusable) existingCards.delete(item.id);
       const card = createLibraryCard(item, derivedCount, sig, query && excerpt, reusable);
@@ -1646,8 +1646,8 @@ function renderLibrary() {
   }
   for (const staleGroup of existingGroups.values()) staleGroup.remove();
   for (const stale of existingCards.values()) {
-    if (stale.querySelector('.lib-menu-toggle[aria-expanded="true"]')) closeLibraryMenu();
-    const placeholder=stale.querySelector('.shelf-thumb-placeholder');
+    if (stale === menuCard) closeLibraryMenu();
+    const placeholder = stale.dataset.kind === 'image' && stale.querySelector('.shelf-thumb-placeholder');
     if (placeholder) libraryThumbnailObserver?.unobserve(placeholder);
     stale.remove();
   }
@@ -1669,10 +1669,20 @@ function renderLibrary() {
     loadMore.textContent = `加载更多（${libraryVisibleLimit}/${items.length}）`;
     desired.push(loadMore);
   } else if (loadMore) loadMore.remove();
-  desired.forEach((node, index) => {
-    const current = grid.children[index];
-    if (current !== node) grid.insertBefore(node, current || null);
-  });
+  // Append runs of new cards in one mutation. Keep surviving controls in
+  // place, including the focused button, without re-indexing a live list.
+  let current = grid.firstElementChild;
+  for (let i = 0; i < desired.length;) {
+    const node = desired[i++];
+    if (current === node) current = node.nextElementSibling;
+    else if (node.parentNode) grid.insertBefore(node, current);
+    else {
+      const batch = document.createDocumentFragment();
+      batch.append(node);
+      while (i < desired.length && !desired[i].parentNode) batch.append(desired[i++]);
+      grid.insertBefore(batch, current);
+    }
+  }
   observeLibraryThumbnails(grid);
   window.SuiraCollection?.sync(items,collectionResult);
   if (focusedCard && !grid.contains(document.activeElement)) {
@@ -3419,7 +3429,10 @@ function installEvents() {
     state.query = event.target.value.trim().toLowerCase();
     libraryVisibleLimit = LIBRARY_PAGE_SIZE;
     scheduleRenderLibrary();
-    refreshPinyinMatches(state.query);
+    refreshPinyinMatches(event.isComposing ? '' : state.query);
+  });
+  $('#library-search').addEventListener('compositionend', event => {
+    if (event.target.value.trim().toLowerCase() === state.query) refreshPinyinMatches(state.query);
   });
   $$('#library-filters .chip').forEach((chip) => {
     chip.addEventListener('click', () => {

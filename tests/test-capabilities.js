@@ -48,6 +48,34 @@ const ta = async (n, f) => { try { await f(); console.log('  PASS  ' + n); pass+
     await assert.rejects(pending,/取消/);
     assert.equal(jobs.metrics().active,0);
   });
+  await ta('连续输入共用一次拼音计算，只有最后的词能更新筛选', async () => {
+    const jobs = require('../lib/job-process');
+    const previous = jobs.metrics().recent.length;
+    const items = Array.from({length:100}, (_,i) => ({id:String(i),title:'重庆银行 '+i, text:'行长会议 '+i}));
+    const request = {};
+    const result = await Promise.all(['c','cq','cqyh'].map(q => libraryPinyinMatches(q,items,undefined,request)));
+    assert.deepStrictEqual(result.slice(0,2),[[],[]]);
+    assert.equal(result[2].length,items.length);
+    assert.equal(jobs.metrics().recent.length,previous+1);
+    assert.equal(jobs.metrics().active,0);
+  });
+  await ta('混合编号、空格、多音字和中文零与整句转换一致', async () => {
+    const texts = ['〇 7 测试','重庆银行 123 行长','报告 v2 复核','第 3 行','音乐会 2026年','A1测试 B2','中国人民银行 1','银行\n重庆','数字1和〇及两'];
+    const forms = await require('../lib/job-process').runJob(require.resolve('../lib/library-search-worker'),{texts});
+    assert.deepStrictEqual(forms,texts.map(pinyinForms));
+  });
+  await ta('拼音分段后保持标题、摘要和混排跨字段排序', async () => {
+    const rows = [
+      ['银行 1','重庆'], ['北京','行长 2'], ['会议A','Bank 3'], ['PDF','会议 1'],
+      ['〇 1','银行'], ['设计，复核','项目 12'], ['项目 3','重庆银行'], ['第1份','会议记录']
+    ].map(([title, text], i) => ({id:String(i), title, text}));
+    for (const q of ['yhcq','bjhz','hyab','pdfhy','yh','xm','hyjl','chongqing']) {
+      const candidates = rows.filter(row => !row.title.toLowerCase().includes(q) && !row.text.toLowerCase().includes(q))
+        .map(({id,title,text}) => ({id,title,subtitle:text,kind:'content'}));
+      const expected = searchCandidates(q, candidates).map(({id,kind})=>({id,kind}));
+      assert.deepStrictEqual(await libraryPinyinMatches(q, rows), expected, q);
+    }
+  });
   t('中文转全拼', () => assert.deepStrictEqual(pinyinForms('任务匣').full, 'renwuxia'));
   t('中文转首字母', () => assert.deepStrictEqual(pinyinForms('任务匣').initials, 'rwx'));
   t('纯英文不做拼音转换', () => assert.strictEqual(pinyinForms('Settings').full, ''));

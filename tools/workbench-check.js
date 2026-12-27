@@ -3,9 +3,25 @@
 // mutate the installed application, user's clipboard, documents or shortcuts.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), net = require('node:net');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const { connect } = require('./runtime-client');
 const { SuiraStore } = require('../lib/store');
+// The current workbench uses titlebar tabs. Keep the former sidebar fixture
+// available via --legacy-sidebar for historical builds. Give each current
+// workflow its own store so selection, history and page counts cannot leak.
+const scenarios = ['--station', '--search', '--measure-motion'];
+if (!process.argv.includes('--legacy-sidebar') && !scenarios.some(flag => process.argv.includes(flag))) {
+  const env = {...process.env};
+  if (process.argv.includes('--shots')) {
+    env.SUIRA_STATION_SHOTS ||= path.join(__dirname, '../docs/product/station');
+    env.SUIRA_SEARCH_SHOTS ||= path.join(__dirname, '../docs/product/search');
+    fs.mkdirSync(env.SUIRA_STATION_SHOTS, {recursive:true});
+  }
+  for (const scenario of scenarios) {
+    execFileSync(process.execPath, [__filename, scenario], {stdio:'inherit', windowsHide:true, env});
+  }
+  return;
+}
 const root = path.resolve(__dirname, '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-workspace-'));
 const measureMotion = process.argv.includes('--measure-motion');
 const appRoot = measureMotion && process.env.SUIRA_MOTION_APP_ROOT ? path.resolve(process.env.SUIRA_MOTION_APP_ROOT) : root;
@@ -132,6 +148,8 @@ async function until(fn, label = 'state') {
       })`);
       const after = await metrics(), sorted = sample.samples.sort((a, b) => a - b);
       assert.ok(filter ? sample.counts.some(s => s.startsWith('150 ')) && sample.counts.length >= 2 : sample.counts.length === 1, 'Exercise the intended list states: '+JSON.stringify(sample.counts));
+      if (filter) assert.deepEqual(sample.commits.map(([count]) => Number(count.match(/\d+/)?.[0])), [150,303,150,303],
+        'Each of the four filter changes must reach the screen in order');
       assert.ok(sample.maxScroll>200,'Scroll through rendered cards');
       const round = number => Number(number.toFixed(2));
       const baseline = sorted[59];
@@ -142,8 +160,21 @@ async function until(fn, label = 'state') {
         styleMs: round((after.RecalcStyleDuration-before.RecalcStyleDuration)*1000),
         layouts: after.LayoutCount - before.LayoutCount, layoutMs: round((after.LayoutDuration - before.LayoutDuration) * 1000)}));
     }
-    await page.evaluate('document.querySelector(".main-scroll").scrollTop=0');
-    await page.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:790,y:510,deltaX:0,deltaY:420});
+    // Commit the programmatic reset before asking the compositor to scroll.
+    // Otherwise the final animation frame can overwrite the wheel movement.
+    await page.send('Page.bringToFront');
+    const point = await page.evaluate(`(async () => {
+      const scroll = document.querySelector('.main-scroll');
+      scroll.scrollTop = 0;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const {x,y,width,height} = scroll.getBoundingClientRect();
+      const center = {x:Math.round(x+width/2),y:Math.round(y+height/2)};
+      if (scroll.scrollTop !== 0 || !scroll.contains(document.elementFromPoint(center.x,center.y))) return null;
+      return center;
+    })()`);
+    assert.ok(point, 'Wheel target reachable at the top of the list');
+    await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
+    await page.send('Input.dispatchMouseEvent',{type:'mouseWheel',...point,deltaX:0,deltaY:420});
     await until(()=>page.evaluate('document.querySelector(".main-scroll").scrollTop>100'), 'wheel scroll');
     await page.evaluate('document.querySelector("[data-page=shelf]").click()');
     await until(async()=>await hint()==='auto','release library scroll hint');

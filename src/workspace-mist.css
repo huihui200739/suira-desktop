@@ -562,6 +562,11 @@
     box-shadow: var(--lib-card-shadow);
     transition: box-shadow 140ms var(--ease-out);
   }
+  /* Keep the first few rows ready without waiting for an intersection pass.
+     Leave distant rows under native offscreen skipping. */
+  html.workbench #page-library .library-card:nth-child(-n + 16) {
+    content-visibility: visible;
+  }
   html.workbench #page-library .library-card:hover {
     box-shadow: var(--lib-card-hover-shadow);
   }
@@ -660,7 +665,10 @@
     box-shadow: var(--lib-text-card-shadow);
   }
   html.workbench #page-library .library-card .shelf-text {
-    flex: 1 1 auto; min-height: 0; margin: 0;
+    /* Fixed-height snippets only show the first lines. Avoid balancing the
+       hidden tail or measuring it as the initial flex basis on every filter. */
+    flex: 1 1 0; min-height: 0; margin: 0;
+    text-wrap-style: auto;
     font-size: var(--text-2); line-height: 1.66; color: var(--ink-soft);
     display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
   }
@@ -672,6 +680,16 @@
   }
   html.workbench #page-library .library-card.is-auto-excerpt .shelf-card-head {
     order: 3; margin: 8px 0 0;
+  }
+  /* The time shares its corner with the floating actions. Wait for the
+     outgoing controls to clear it, including when focus returns to search. */
+  html.workbench #page-library .library-card.is-auto-excerpt time {
+    transition: opacity 0s 120ms;
+  }
+  html.workbench #page-library .library-grid.selecting .library-card.is-auto-excerpt time,
+  html.workbench #page-library .library-card.is-auto-excerpt:is(:hover, :focus-within) time {
+    opacity: 0;
+    transition-delay: 0s;
   }
   html.workbench #page-library .library-card.is-auto-excerpt .kind-tag {
     padding: 0; background: transparent;

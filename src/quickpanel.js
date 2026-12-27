@@ -219,19 +219,6 @@ function renderKeys() {
     </div>
   `).join('');
   if (!rows.size) grid.innerHTML='<p class="compact-empty">尚未绑定动作。点击「显示全部键位」，选择一个空键开始绑定。</p>';
-  $$('.key', grid).forEach((button) => {
-    button.addEventListener('click', () => {
-      if (performance.now() < dragState.suppressClickUntil || bindingState.busy) return;
-      pressKey(button.dataset.key);
-    });
-    button.addEventListener('pointerdown', (event) => beginKeyDrag(event, button));
-    button.addEventListener('dragstart', (event) => event.preventDefault());
-    // 右键任意键位：打开绑定编辑器（换功能、绑应用/文件夹/网页/清除）
-    button.addEventListener('contextmenu', (event) => {
-      event.preventDefault();
-      openBindingEditor(button.dataset.key);
-    });
-  });
   loadAppIcons();fitFullscreenKeys();
 }
 
@@ -301,7 +288,7 @@ function keyMarkup(key) {
     : custom ? `${key.key}：${key.label}${hasConflict ? '（全局键冲突）' : ''}`
     : key.state === 'unimplemented' ? `${key.key}：${key.label}（尚未实现）` : `${key.key}：未绑定`;
   return `<button class="${classes.join(' ')}" type="button" data-key="${escapeHtml(key.key)}" data-action="${escapeHtml(key.actionId)}" data-state="${escapeHtml(key.state)}" aria-label="${escapeHtml(aria + (special ? '，全局快捷键 ' + display : ''))}" data-hint="${escapeHtml(title)}">
-    <span class="key-contact" aria-hidden="true"></span><span class="key-card"><span class="key-face">${inner}<span class="key-reflection" aria-hidden="true"><span class="key-sheen"></span></span></span></span>
+    ${bound || custom ? '<span class="key-contact" aria-hidden="true"></span>' : ''}<span class="key-card"><span class="key-face">${inner}<span class="key-reflection" aria-hidden="true"></span></span></span>
     ${bound || custom || key.state === 'unimplemented' ? `<span class="key-name">${escapeHtml(key.label)}</span>` : ''}
   </button>`;
 }
@@ -1919,6 +1906,23 @@ function focusSearch() {
 }
 
 function installEvents() {
+  // Bind once. Rebuilding the grid after a remap must not retain old buttons.
+  const keyGrid = $('#key-grid');
+  const onKey = (type, handle) => keyGrid.addEventListener(type, event => {
+    const button = event.target.closest('.key');
+    if (button && keyGrid.contains(button)) handle(event, button);
+  });
+  onKey('click', (_, button) => {
+    if (performance.now() < dragState.suppressClickUntil || bindingState.busy) return;
+    pressKey(button.dataset.key);
+  });
+  onKey('pointerdown', beginKeyDrag);
+  onKey('dragstart', event => event.preventDefault());
+  onKey('contextmenu', (event, button) => {
+    event.preventDefault();
+    openBindingEditor(button.dataset.key);
+  });
+
   let guideSeen = false;
   const openGuide = (trigger, automatic = false) => automatic && guideSeen ? undefined : window.SuiraTour?.open({
     trigger, automatic, canShow: () => !automatic || !directApps,

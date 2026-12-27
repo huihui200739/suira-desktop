@@ -197,6 +197,8 @@ async function run({page,port,sockets,until,wait}) {
     card.removeEventListener('click',observe,true);
     return copies.length===1 && copies[0]===card.dataset.id && document.activeElement===card;
   })()`),true,'Ctrl+C copies exactly the focused card');
+  assert.equal(await page.evaluate('getComputedStyle(document.activeElement.querySelector("time")).opacity'), '0',
+    'The timestamp stays out of the focused card controls');
   await shot(page,'focus');
   if (process.env.SUIRA_SEARCH_SHOTS) {
     await page.evaluate('window.suira.settings.update({theme:"dark"})');
@@ -213,9 +215,53 @@ async function run({page,port,sockets,until,wait}) {
   await until(()=>page.evaluate('document.activeElement.matches(".library-card") && !document.activeElement.querySelector(".pin-mark")'),'unpin preserves keyboard navigation');
   await key(page,'Escape');
   assert.equal(await page.evaluate('document.activeElement.id'),'library-search');
+  // Keep the real pointer in the card while focus moves into the menu and
+  // back. During the fade, the clock must not show through the buttons.
+  const menuPoint = await page.evaluate(`(() => {
+    const card = document.querySelector('.library-card.is-auto-excerpt');
+    card.scrollIntoView({block:'nearest'});
+    const r = card.querySelector('.lib-menu-toggle').getBoundingClientRect();
+    window.menuCard = card;
+    return {x:r.x+r.width/2, y:r.y+r.height/2};
+  })()`);
+  await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',...menuPoint});
+  await until(()=>page.evaluate('getComputedStyle(menuCard.querySelector(".shelf-card-actions")).opacity==="1"'),'show actions');
+  assert.equal(await page.evaluate('getComputedStyle(menuCard.querySelector("time")).opacity'), '0');
+  for (const type of ['mousePressed','mouseReleased']) {
+    await page.send('Input.dispatchMouseEvent',{type,...menuPoint,button:'left',clickCount:1});
+  }
+  await until(()=>page.evaluate('menuCard.querySelector(".lib-menu").matches(":popover-open")'),'open focused result menu');
+  await key(page,'Escape');
+  assert.ok(await page.evaluate('document.activeElement===menuCard.querySelector(".lib-menu-toggle") && menuCard.querySelector(".lib-menu").hidden'));
+  await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+  await page.evaluate('document.getElementById("library-search").focus();true');
+  await until(()=>page.evaluate('getComputedStyle(menuCard.querySelector("time")).opacity==="1"'),'restore timestamp');
+  assert.ok(await page.evaluate(`(() => {
+    const select = document.getElementById('library-select');
+    select.click();
+    const reserved = menuCard.querySelector('.collection-check') && getComputedStyle(menuCard.querySelector('time')).opacity==='0';
+    select.click();
+    return reserved && !menuCard.querySelector('.collection-check');
+  })()`), 'Batch checkboxes own the corner until selection ends');
+  // IME pre-edit should not start a phonetic lookup. Record the actual focus
+  // event, so the polling interval below is not billed to the keyboard path.
+  await page.evaluate(`(() => {
+    const field = document.getElementById('library-search');
+    field.focus();
+    field.value = 'hy';
+    field.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+    field.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'hy'}));
+    window.phoneticStart = performance.now();
+    document.getElementById('library-grid').addEventListener('focusin', () => {
+      window.phoneticFocus = performance.now() - window.phoneticStart;
+    }, {once:true});
+  })()`);
   await input(page,'#library-search','hyjl');
   await key(page,'ArrowDown');
   await until(()=>page.evaluate('document.activeElement.matches(".library-card") && document.activeElement.textContent.includes("会议记录")'), 'Enter delayed phonetic results');
+  const focusMs = await page.evaluate('window.phoneticFocus');
+  assert.ok(Number.isFinite(focusMs));
+  console.log('Library phonetic input to focus (ms)', Math.round(focusMs));
   await key(page,'Escape');
   await input(page,'#library-search','印刷色样');
   await key(page,'Enter');

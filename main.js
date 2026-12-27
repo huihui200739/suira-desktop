@@ -5594,19 +5594,27 @@ function registerIpc() {
     const value = String(query || '').trim();
     if(options?.scope==='library') {
       const sender = _event.sender;
-      librarySearches.get(sender)?.abort();
-      const request = new AbortController();
-      librarySearches.set(sender, request);
-      const cancel = () => request.abort();
-      sender.once('destroyed', cancel);
+      let batch = librarySearches.get(sender);
+      if (!batch || batch.revision !== contentRevision) {
+        batch?.controller.abort();
+        const controller = new AbortController();
+        batch = {revision:contentRevision, controller, cancel:() => controller.abort(), pending:0};
+        librarySearches.set(sender, batch);
+        sender.once('destroyed', batch.cancel);
+      }
+      batch.pending++;
+      const {signal} = batch.controller;
       try {
-        return await libraryPinyinMatches(value, store.data.items, request.signal);
+        return await libraryPinyinMatches(value, store.data.items, signal, batch);
       } catch (error) {
-        if (request.signal.aborted) return [];
+        if (signal.aborted) return [];
         throw error;
       } finally {
-        sender.off('destroyed', cancel);
-        if (librarySearches.get(sender) === request) librarySearches.delete(sender);
+        batch.pending--;
+        if (batch.pending === 0) {
+          sender.off('destroyed', batch.cancel);
+          if (librarySearches.get(sender) === batch) librarySearches.delete(sender);
+        }
       }
     }
     if(options?.scope==='apps'){const apps=searchAppCandidates(value,await appIndex.candidates(),{limit:40,fuzzy:true}),command=require('./lib/search').commandCandidate(value,{exchangeEnabled:store.getSettings().currencyEnabled===true});return command?[command,...apps].slice(0,40):apps;}
