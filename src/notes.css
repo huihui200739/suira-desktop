@@ -128,8 +128,8 @@ html.notes-window {
 .note-body li[data-checked="true"] > div > p { color:var(--note-muted); text-decoration:line-through; }
 .note-body code {
   font-family:var(--font-mono); font-size:var(--code-inline-scale); line-height:1.4;
-  padding:0.08em 0.36em; margin-inline:0.14em; border-radius:4px; background:var(--note-tint);
-  border:1px solid var(--note-line); text-autospace:no-autospace;
+  padding:0.06em 0.28em; margin-inline:0.04em; border-radius:3.5px; border:0;
+  background:color-mix(in srgb, currentColor 5.5%, transparent); text-autospace:no-autospace;
   -webkit-box-decoration-break:clone; box-decoration-break:clone;
 }
 .note .note-body input[type="checkbox"] { accent-color:var(--note-tone); cursor:pointer; }

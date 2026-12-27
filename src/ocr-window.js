@@ -44,6 +44,9 @@
     activeTab: 'source', // 'source' | 'translated' | 'bilingual'
     targetLang: 'zh',
     sourceText: '',
+    rawSourceText: '',
+    unwrappedSourceText: '',
+    mergeMode: 'merge', // 'merge' | 'restore'
     translatedText: '',
     editable: true,
     pinned: false,
@@ -154,6 +157,16 @@
     editToggleBtn.title = state.editable ? '结束编辑，切为只读' : '编辑校对文本';
   }
 
+  function syncMergeButton() {
+    const btn = $('#ocr-merge-btn');
+    const label = $('#ocr-merge-label');
+    if (!btn) return;
+    const isRestore = state.mergeMode === 'restore' && Boolean(state.rawSourceText);
+    if (label) label.textContent = isRestore ? '还原换行' : '合并换行';
+    btn.title = isRestore ? '还原原图逐行换行' : '智能合并断行并规范中英文空格';
+    btn.setAttribute('aria-pressed', String(isRestore));
+  }
+
   function syncPinState() {
     if (!pinToggleBtn) return;
     pinToggleBtn.classList.toggle('is-active', state.pinned);
@@ -248,7 +261,11 @@
       ? window.SuiraLiveText.collectBoxText(state.boxes, { translated: false, paragraphs: true })
       : rawLineText;
     const trimmedSource = state.sourceText.trim();
-    const sourceEdited = state.boxes.length > 0 && trimmedSource !== rawLineText && trimmedSource !== paraSourceText;
+    const unwrappedSource = state.unwrappedSourceText.trim();
+    const sourceEdited = state.boxes.length > 0 &&
+      trimmedSource !== rawLineText &&
+      trimmedSource !== paraSourceText &&
+      (!unwrappedSource || trimmedSource !== unwrappedSource);
     const useBoxes = state.boxes.length > 0 && !sourceEdited && Boolean(window.SuiraLiveText);
     const needBoxes = useBoxes && (force || state.boxes.some((b) => !b.translated && !b.translatedMerged));
     const needPlain = !useBoxes && (force || !state.translatedText.trim());
@@ -373,7 +390,25 @@
     state.workspace = data.mode === 'translate' ? 'translate' : 'ocr';
     state.mode = state.workspace === 'translate' ? 'translate' : 'live';
     state.overlayVisible = true;
-    state.sourceText = String(data.text || state.boxes.map((b) => b.text).join('\n'));
+    const rawText = String(data.text || state.boxes.map((b) => b.text).join('\n'));
+    const rawBoxJoin = state.boxes.map((b) => b.text).join('\n').trim();
+    state.rawSourceText = rawText;
+    state.unwrappedSourceText = '';
+    state.mergeMode = 'merge';
+    state.sourceText = rawText;
+    if (
+      state.workspace === 'ocr' &&
+      state.boxes.length >= 2 &&
+      rawText.trim() === rawBoxJoin &&
+      window.SuiraLiveText?.unwrapOcrBoxes
+    ) {
+      const unwrapped = window.SuiraLiveText.unwrapOcrBoxes(state.boxes);
+      if (unwrapped?.mergedCount > 0 && unwrapped.text && unwrapped.text !== rawText) {
+        state.sourceText = unwrapped.text;
+        state.unwrappedSourceText = unwrapped.text;
+        state.mergeMode = 'restore';
+      }
+    }
     state.translatedText = String(data.translatedText || '');
     state.targetLang = ['zh', 'en', 'ja', 'ko'].includes(data.targetLang)
       ? data.targetLang
@@ -383,6 +418,7 @@
 
     syncEditorViews();
     syncEditState();
+    syncMergeButton();
     syncPinState();
 
     if (state.dataUrl) {
@@ -422,6 +458,10 @@
       renderLiveOverlay();
     } else {
       state.sourceText = editorEl.value;
+      if (state.mergeMode === 'restore' && state.sourceText === state.rawSourceText) {
+        state.mergeMode = 'merge';
+        syncMergeButton();
+      }
     }
     updateMeta();
   });
@@ -486,10 +526,23 @@
   }, { passive: false });
 
   $('#ocr-merge-btn')?.addEventListener('click', () => {
+    if (state.mergeMode === 'restore' && state.rawSourceText) {
+      state.mergeMode = 'merge';
+      editorEl.value = state.rawSourceText;
+      editorEl.dispatchEvent(new Event('input'));
+      syncMergeButton();
+      setStatus('已还原原图逐行换行', 'ok');
+      return;
+    }
     const text = currentPrimaryText();
     if (!text.trim()) return;
-    editorEl.value = window.SuiraTextSpacing.mergeLines(text, { ocr: true });
+    const merged = window.SuiraTextSpacing.mergeLines(text, { ocr: true });
+    editorEl.value = merged;
+    if (state.rawSourceText && merged !== state.rawSourceText) {
+      state.mergeMode = 'restore';
+    }
     editorEl.dispatchEvent(new Event('input'));
+    syncMergeButton();
     setStatus('已合并断行', 'ok');
   });
 

@@ -562,7 +562,7 @@
   --text-3: 15px;
   --text-4: 20px;
 
-  --prose-measure: 40ic;
+  --prose-measure: 45ic;
   --prose-size: 16px;
   --prose-lh: 1.75;
   --prose-lh-tight: 1.55;
@@ -982,7 +982,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --md-quote-bg: transparent;
   --md-code-bg: #f5f4ef;
   --md-code-head-bg: #eeede7;
-  --md-code-inline-bg: #f2f1ec;
+  --md-code-inline-bg: rgb(24 24 22 / 4.5%);
   --md-code-inline-edge: transparent;
   --md-code-inline-ink: #383631;
   --md-row-active-bg: #ecebe4;
@@ -1169,7 +1169,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
     --md-quote-bg: transparent;
     --md-code-bg: #2a2927;
     --md-code-head-bg: #31302d;
-    --md-code-inline-bg: #2e2d2a;
+    --md-code-inline-bg: rgb(255 252 245 / 7%);
     --md-code-inline-edge: transparent;
     --md-code-inline-ink: #e0b063;
     --md-row-active-bg: #2e2d2b;
@@ -1264,7 +1264,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --document-md-write-content-border: 1px solid var(--md-rule,#e7ebef);
 }
 .md-write-content code {
-  --document-md-write-content-surface-alt: var(--md-side,#f6f8fa);
+  --document-md-write-content-surface-alt: var(--md-code-inline-bg);
 }
 .md-write-content :is(th,td) {
   --document-md-write-content-border-alt: 1px solid var(--md-rule,#e7ebef);

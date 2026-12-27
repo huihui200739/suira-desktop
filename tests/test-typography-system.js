@@ -3,7 +3,8 @@
  * Regression verification for SUIRA Typography System (Cuvii typography rules):
  * - Metric-calibrated MiSans Fallback @font-face & shared typography tokens
  * - Active text-autospace: normal on prose surfaces, no-autospace on code & raw editors
- * - 40ic (~640px) editorial measure, asymmetric heading proximity, 0.85em optical inline code
+ * - 45ic (~720px) editorial & technical measure, asymmetric heading proximity, 0.85em borderless inline code
+ * - Conservative geometric paragraph unwrap for OCR reading view (unwrapOcrBoxes)
  * - Non-destructive number + unit non-breaking space binding in Markdown preview/export
  * - Unified Quick Notes vertical alignment axis across meta, title, and body
  */
@@ -82,7 +83,7 @@ document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWit
   const theme = read('src/theme.css');
   assert.ok(theme.includes('font-family: "MiSans Fallback"'), 'MiSans Fallback @font-face exists');
   assert.ok(theme.includes('size-adjust: 98.5%'), 'MiSans Fallback calibrates size-adjust');
-  assert.ok(theme.includes('--prose-measure: 40ic;'), 'Shared 40ic prose measure token exists');
+  assert.ok(theme.includes('--prose-measure: 45ic;'), 'Shared 45ic prose measure token exists');
   assert.ok(theme.includes('text-autospace: normal;'), 'Global text-autospace: normal enabled');
   assert.ok(theme.includes('text-spacing-trim: normal;'), 'Global text-spacing-trim enabled');
 
@@ -96,6 +97,21 @@ document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWit
 
   // OCR / Live Translation / Pin Text typography invariants
   const LiveText = require('../src/components/live-text-layer');
+  const ocrWrapRes = LiveText.unwrapOcrBoxes([
+    { x: 0.08, y: 0.45, w: 0.48, h: 0.04, text: 'Keep a copy of this folder on your device. Changes will sync' },
+    { x: 0.08, y: 0.50, w: 0.28, h: 0.04, text: 'automatically when you go online.' }
+  ]);
+  assert.equal(ocrWrapRes.mergedCount, 1, 'Mid-sentence wrapped English prose must unwrap into one paragraph');
+  assert.equal(
+    ocrWrapRes.text,
+    'Keep a copy of this folder on your device. Changes will sync automatically when you go online.'
+  );
+  const ocrCodeRes = LiveText.unwrapOcrBoxes([
+    { x: 0.08, y: 0.10, w: 0.40, h: 0.04, text: 'const a = 1;' },
+    { x: 0.08, y: 0.15, w: 0.40, h: 0.04, text: 'const b = 2;' }
+  ]);
+  assert.equal(ocrCodeRes.mergedCount, 0, 'Code statements ending with semicolons must stay separate lines');
+  assert.equal(ocrCodeRes.text, 'const a = 1;\nconst b = 2;');
   const kinsokuFit = LiveText.fitTextLines('测试中文排版禁则，避免标点出现在行首。', 120, 120, null, 16);
   assert.ok(kinsokuFit.lines.length >= 2, `Expected multi-line wrap, got ${JSON.stringify(kinsokuFit.lines)}`);
   assert.ok(kinsokuFit.lines.every((line) => !/^[，。！？；：、）》」』】]/.test(line)),
@@ -150,6 +166,7 @@ document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWit
           h2Bottom: parseFloat(getComputedStyle(h2).marginBottom),
           h2Wrap: getComputedStyle(h2).textWrap,
           codeSize: parseFloat(getComputedStyle(code).fontSize),
+          codeBorderWidth: parseFloat(getComputedStyle(code).borderTopWidth),
           pSize: parseFloat(getComputedStyle(p).fontSize),
           codeAutospace: getComputedStyle(code).textAutospace,
           edAutospace: getComputedStyle(ed).textAutospace,
@@ -158,7 +175,8 @@ document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWit
           linkText: link.textContent
         };
       })()`);
-      assert.equal(md.pWidth, 640, `Markdown preview prose width should be 640px (40ic), got ${md.pWidth}`);
+      assert.equal(md.pWidth, 720, `Markdown preview prose width should be 720px (45ic), got ${md.pWidth}`);
+      assert.equal(md.codeBorderWidth, 0, `Inline code must be borderless for quiet reading flow, got ${md.codeBorderWidth}px`);
       assert.equal(md.pAutospace, 'normal', 'Markdown preview must enable text-autospace: normal');
       assert.equal(md.pTextWrap, 'pretty', 'Markdown paragraphs must use text-wrap: pretty');
       assert.ok(md.h2Top >= md.h2Bottom * 3, `H2 proximity ratio should be >= 3:1, got ${md.h2Top}/${md.h2Bottom}`);
@@ -201,7 +219,7 @@ document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWit
     }
   }
 
-  console.log('PASS typography system: tokens, MiSans Fallback, text-autospace, 40ic measure, proximity, optical inline code, NBSP units, and Quick Notes alignment');
+  console.log('PASS typography system: tokens, MiSans Fallback, text-autospace, 45ic measure, proximity, borderless inline code, NBSP units, OCR unwrap, and Quick Notes alignment');
 })().catch((err) => {
   console.error(err);
   process.exitCode = 1;

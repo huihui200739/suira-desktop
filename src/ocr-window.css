@@ -279,7 +279,7 @@ html, body {
 
 /* Text and image tools share a baseline; labels never squeeze into a second line. */
 .ocr-win-right {
-  flex:0 0 clamp(332px,42%,560px); min-width:0; display:flex; flex-direction:column;
+  flex:0 0 clamp(348px,44%,580px); min-width:0; display:flex; flex-direction:column;
   border-left:1px solid var(--line); background:var(--tier-paper-elevated); container-type:inline-size;
 }
 .ocr-win-left[hidden] + .ocr-win-right { flex:1; border:0; }
@@ -314,10 +314,10 @@ html, body {
 .ocr-editor-wrap,.ocr-split-pane { flex:1; min-height:0; display:flex; flex-direction:column; }
 .ocr-split-pane:focus-within { background:color-mix(in srgb,var(--tool-fill) 16%,transparent); }
 .ocr-split-pane:not([hidden]) + .ocr-split-pane { border-top:1px solid var(--line); }
-.ocr-pane-label { color:var(--tool-color); font:600 12px var(--font-ui); letter-spacing:0.03em; padding:14px 24px 0; }
+.ocr-pane-label { color:var(--tool-color); font:600 12px var(--font-ui); letter-spacing:0.03em; padding:13px 20px 0; }
 .ocr-win-editor {
-  flex:1; min-height:0; width:100%; resize:none; border:0; outline:none; padding:20px 24px;
-  background:transparent; color:var(--ink); font:400 15.5px/1.78 var(--font-ui);
+  flex:1; min-height:0; width:100%; resize:none; border:0; outline:none; padding:18px 20px;
+  background:transparent; color:var(--ink); font:400 14.5px/1.74 var(--font-ui);
   letter-spacing:0; font-kerning:normal; text-autospace:normal; text-spacing-trim:normal;
   line-break:strict; overflow-wrap:break-word;
 }

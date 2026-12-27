@@ -214,6 +214,104 @@
   }
 
   /**
+   * Conservatively unwraps mid-sentence line breaks in OCR reading view using
+   * bounding-box geometry, while preserving code statements, lists, headings,
+   * colon labels, tables, and standalone sentences.
+   */
+  function unwrapOcrBoxes(boxes) {
+    const list = Array.isArray(boxes) ? boxes : [];
+    const lines = [];
+    for (const box of list) {
+      const text = String(box?.text || '').trim();
+      if (!text) continue;
+      lines.push({
+        x: clamp(Number(box?.x) || 0, 0, 1),
+        y: clamp(Number(box?.y) || 0, 0, 1),
+        w: Math.max(0.001, clamp(Number(box?.w) || 0, 0, 1)),
+        h: Math.max(0.001, clamp(Number(box?.h) || 0, 0, 1)),
+        text
+      });
+    }
+    if (lines.length < 2) {
+      return { text: lines.map((l) => l.text).join('\n'), mergedCount: 0 };
+    }
+
+    const blocks = [];
+    let mergedCount = 0;
+    for (const line of lines) {
+      const prevBlock = blocks.length ? blocks[blocks.length - 1] : null;
+      let shouldMerge = false;
+      let paraGap = false;
+      if (prevBlock) {
+        const prev = prevBlock.lastBox;
+        const refH = Math.max(prevBlock.avgH, line.h);
+        const hRatio = line.h / Math.max(1e-5, prevBlock.avgH);
+        const vOverlap = Math.min(prev.y + prev.h, line.y + line.h) - Math.max(prev.y, line.y);
+        const vGap = line.y - (prev.y + prev.h);
+        const hOverlap = Math.min(prevBlock.maxX, line.x + line.w) - Math.max(prevBlock.minX, line.x);
+        const minSpanW = Math.min(prevBlock.maxX - prevBlock.minX, line.w);
+        const sameColumn = hOverlap > minSpanW * 0.25 && Math.abs(line.x - prevBlock.minX) <= Math.max(0.028, refH * 1.1);
+        const indentedNext = line.x - prevBlock.minX > Math.max(0.015, refH * 0.65);
+        const sameRow = vOverlap > Math.min(prev.h, line.h) * 0.4;
+        const tightVertical = vGap >= -refH * 0.25 && vGap <= refH * 0.95;
+        const similarSize = hRatio >= 0.72 && hRatio <= 1.38;
+        const startsNewList = LIST_START_RE.test(line.text);
+        const prevEndsHard = /[.!?。！？:：;；{}\[\]\\=]$|=>$/.test(prev.text);
+        const nextContinuesSentence = /^[a-z]/.test(line.text) || /[A-Za-z]-$/.test(prev.text) || /[,，、]$/.test(prev.text);
+        const prevLooksFullLine = prev.w >= prevBlock.maxW * 0.58;
+        const prevLooksHeading = prevBlock.count === 1 && prev.w < line.w * 0.5 && !nextContinuesSentence;
+        paraGap = !sameRow && vGap > refH * 1.2;
+
+        if (
+          !sameRow &&
+          similarSize &&
+          tightVertical &&
+          sameColumn &&
+          !indentedNext &&
+          !startsNewList &&
+          !prevEndsHard &&
+          !prevLooksHeading &&
+          (nextContinuesSentence || prevLooksFullLine)
+        ) {
+          shouldMerge = true;
+        }
+      }
+
+      if (shouldMerge) {
+        prevBlock.minX = Math.min(prevBlock.minX, line.x);
+        prevBlock.maxX = Math.max(prevBlock.maxX, Math.min(1, line.x + line.w));
+        prevBlock.maxW = Math.max(prevBlock.maxW, line.w);
+        prevBlock.text = joinWrappedLines(prevBlock.text, line.text);
+        prevBlock.count += 1;
+        prevBlock.avgH = (prevBlock.avgH * (prevBlock.count - 1) + line.h) / prevBlock.count;
+        prevBlock.lastBox = line;
+        mergedCount += 1;
+      } else {
+        blocks.push({
+          minX: line.x,
+          maxX: Math.min(1, line.x + line.w),
+          maxW: line.w,
+          avgH: line.h,
+          count: 1,
+          text: line.text,
+          lastBox: line,
+          gapBefore: paraGap
+        });
+      }
+    }
+
+    let out = '';
+    for (let i = 0; i < blocks.length; i += 1) {
+      if (i > 0) {
+        const useBlank = blocks[i].gapBefore && (blocks[i - 1].count > 1 || blocks[i].count > 1);
+        out += useBlank ? '\n\n' : '\n';
+      }
+      out += blocks[i].text;
+    }
+    return { text: out, mergedCount };
+  }
+
+  /**
    * Maps unpacked paragraph translations back onto the original OCR boxes array,
    * storing unified paragraph bounds on the head line while preserving all original lines.
    */
@@ -1077,6 +1175,7 @@
   const api = {
     sampleBoxColors,
     groupBoxesIntoParagraphs,
+    unwrapOcrBoxes,
     applyParagraphTranslations,
     collectBoxText,
     packTranslationLines,
