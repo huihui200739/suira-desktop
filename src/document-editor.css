@@ -393,7 +393,7 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
   font-variant-numeric:tabular-nums;
 }
 .tool-window[data-tool="markdown"] .markdown-preview th {
-  background:var(--md-side);
+  background:var(--md-code-head-bg);
   font-weight:600;
   text-align:left;
 }
@@ -605,7 +605,7 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
   padding:18px 22px;
   border:1px solid var(--md-rule);
   border-radius:10px;
-  background:var(--md-side);
+  background:var(--md-code-bg);
   font-size:0.72em;
   line-height:1.6;
   text-autospace:no-autospace;
@@ -1060,8 +1060,8 @@ html.tool-window[data-tool="markdown"] {
   @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
     &[data-md-backdrop="glass"]:not([data-theme-forced-solid="true"]):has(.mia-start:not(.mia-browsing)) {
       --home-pane:color-mix(in srgb,var(--paper-sheet) 56%,transparent);
-      --home-veil:68%;
-      @media (prefers-color-scheme:dark) { --home-veil:76%; }
+      --home-veil:94%;
+      @media (prefers-color-scheme:dark) { --home-veil:92%; }
       :is(.app-shell,.titlebar,.app-body,.main-scroll,#page-markdown,.mia-shell,.mia-main,#md-empty) { background:transparent; }
       .app-shell>.glass-scene {
         background:color-mix(in srgb,var(--workspace-canvas) var(--home-veil),transparent);
@@ -1140,6 +1140,16 @@ html.tool-window[data-tool="markdown"] {
   }
 }
 
+.mia-library-head .mia-brand {margin-right:auto}
+#md-folder-actions {
+  position:fixed;inset:auto;margin:0;padding:6px;width:min(208px,95vw);
+  border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-float);
+  background:var(--paper-raised);color:var(--ink);font-size:13px;
+  b,small {display:block;padding:6px 9px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  button {display:block;width:100%;text-align:left;padding:8px 9px;border:0;
+    border-radius:9px;background:none;box-shadow:none;color:inherit;font:inherit;cursor:pointer}
+  button:is(:hover,:focus-visible) {background:var(--surface-inset)}
+}
 #md-folder-dialog {
   width:min(380px,calc(100vw - 32px)); padding:24px;
   border:1px solid var(--paper-line); border-radius:16px;
@@ -1178,7 +1188,7 @@ html.tool-window[data-tool="markdown"] {
 /* Writing home: a compact action bar above lightweight paper previews. */
 html.tool-window[data-tool="markdown"] {
   #md-empty:not(.has-folder) .md-landing {
-    width:min(100%,760px);padding:clamp(34px,12vh,170px) 28px 42px;
+    width:min(100%,660px);padding:clamp(32px,9vh,112px) 28px 42px;
   }
   #md-empty .md-writing-mark {
     width:40px;height:40px;padding:9px;border-radius:12px;color:var(--seal);
@@ -1207,28 +1217,18 @@ html.tool-window[data-tool="markdown"] {
   #md-empty .md-start-history {margin-top:clamp(30px,7vh,72px)}
   #md-empty .md-start-history header {margin:0 0 12px}
   #md-empty .md-start-history h2 {font-size:13px;font-weight:550}
-  #md-recent-cards {grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  #md-recent-cards {display:block;border-top:1px solid var(--home-edge)}
   #md-recent-cards .md-recent-card {
-    background:none;box-shadow:none;text-align:center;flex-direction:column;
-    padding:12px 6px;gap:13px;border-color:transparent;border-radius:16px;
+    width:100%;gap:12px;padding:11px 12px;text-align:left;background:transparent;
+    border:0;border-radius:11px;box-shadow:none;
+    &:hover,&:focus-visible {background:var(--home-pane)}
   }
-  #md-recent-cards .md-recent-card:hover {background:var(--home-pane);border-color:var(--home-edge)}
-  #md-recent-cards .md-recent-card span {width:100%;max-width:100%}
-  #md-recent-cards .md-recent-file {
-    width:60px;height:72px;border-radius:8px;stroke-width:1.3;padding:14px;
-    background:var(--seal-wash);
-    box-shadow:0 0 0 1px var(--home-edge),2px 3px var(--paper-sheet),3px 4px var(--home-edge),0 6px 14px color-mix(in srgb,var(--station-depth) 11%,transparent);
-    transform:rotate(-5deg);transition:transform .22s;
-  }
-  @media (min-width:641px) and (min-height:641px) {
-    #md-recent-cards .md-recent-card:only-child {grid-column:2}
-  }
-  #md-recent-cards .md-recent-card:nth-child(3n+2) .md-recent-file {transform:rotate(4deg);background:color-mix(in srgb,var(--paper-sheet) 82%,var(--station-honey))}
-  #md-recent-cards .md-recent-card:nth-child(3n) .md-recent-file {background:color-mix(in srgb,var(--paper-sheet) 82%,var(--station-mint))}
-  #md-recent-cards .md-recent-card:hover .md-recent-file {transform:translateY(-4px)}
-  #md-recent-cards .md-recent-arrow {display:none}
-  #md-recent-cards b {font-size:13px}
-  #md-recent-cards small {color:var(--paper-muted);font-size:11px}
+  #md-recent-cards .md-recent-file {width:32px;height:36px;padding:6px;border-radius:8px}
+  #md-recent-cards b {font-size:14px;font-weight:550}
+  #md-recent-cards small,#md-recent-cards time {color:var(--paper-muted);font-size:12px}
+  #md-recent-cards time {margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #md-recent-cards .md-recent-arrow {margin:0;width:14px}
+  #md-recent-cards p {padding-top:16px}
   #md-source-note {background:var(--seal-wash);color:var(--seal);border:0;cursor:pointer;
     padding:4px 10px;border-radius:16px;font:inherit;white-space:nowrap}
   .mia-shell:not(.mia-start) {
@@ -1241,10 +1241,8 @@ html.tool-window[data-tool="markdown"] {
   }
   @media(max-width:640px),(max-height:640px) {
     #md-empty:not(.has-folder) .md-landing {padding:22px 16px}
-    #md-recent-cards {grid-template-columns:minmax(0,1fr);gap:4px}
-    #md-recent-cards .md-recent-card {flex-direction:row;text-align:left;padding:8px}
-    #md-recent-cards .md-recent-file {width:34px;height:38px;padding:6px;flex:none}
-    #md-recent-cards .md-recent-card span {width:auto}
+    #md-recent-cards time {display:none}
+    #md-recent-cards .md-recent-arrow {margin-left:auto}
   }
   @media(prefers-reduced-motion:reduce) {#md-recent-cards .md-recent-file {transition:none}}
 }

@@ -8,6 +8,7 @@ async function until(fn){let last;for(let i=0;i<160;i++){try{const v=await fn();
 const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上相机，也给想法留点空间。\n\n## 出发之前\n\n- [x] 检查相机与备用电池\n- [ ] 确认日落时间\n\n### 路线安排\n\n沿溪流向北，午后抵达观景台。\n\n#### 一个小提醒\n\n> 比赶路更重要的，是看见沿途的光。\n\n## 装备清单\n\n| 物品 | 数量 |\n| --- | --- |\n| 相机 | 1 |\n| 电池 | 2 |\n\n```js\n// # 代码里的假标题\nconst light = "golden hour";\n```\n\n收尾\n----\n\n把今天看到的颜色，留给明天的作品。\n';
 (async()=>{
  const profile=path.join(tmp,'profile'),store=new SuiraStore(path.join(profile,'suira-data.json'));await store.updateSettings({recordClipboard:false,globalShortcutsEnabled:false,panelGuideSeen:true});
+ store.data.settings.markdownFolders=['C:/笔记/摄影','C:/笔记/写作'];
  const libraryDocs = [
    ['山间路线', '北线沿溪流，南线经过观景台。', 'C:/笔记/摄影/山间路线.md'],
    ['日落备忘', '查看日落前后的光线。', 'C:/笔记/摄影/日落备忘.md'],
@@ -166,6 +167,9 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await until(()=>md.evaluate('document.querySelector(".mia-notes").getBoundingClientRect().left < 4'));
  assert.ok(await md.evaluate('document.querySelector(".mia-library").inert && !document.querySelector(".mia-library").checkVisibility() && !document.querySelector(".mia-notes").inert && document.getElementById("md-outline").checkVisibility()'),'Outline fully replaces the library');
  await shot(md,'outline');
+ await md.evaluate('document.getElementById("md-outline-toggle").click();true');
+ assert.ok(await md.evaluate('document.querySelector(".mia-library").inert && document.querySelector(".mia-notes").inert && document.getElementById("md-outline").hidden && document.getElementById("md-panes").ariaPressed==="false"'),'Second outline click closes both panes');
+ await md.evaluate('document.getElementById("md-outline-toggle").click();true');
  await md.evaluate('document.getElementById("md-sidebar-collapse").click();true');
  await until(()=>md.evaluate('document.querySelector(".mia-library").getBoundingClientRect().left >= 0 && document.activeElement.id==="md-search"'));
  await checkLayout(1300,820,1);
@@ -203,6 +207,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await until(()=>md.evaluate('document.getElementById("md-preview").offsetWidth>0'));
  await md.evaluate('document.getElementById("md-preview").scrollTop=0;document.activeElement.blur();true');
  await wait(250);
+ assert.deepEqual(await md.evaluate('["#md-preview pre","#md-preview .md-code-head","#md-preview th"].map(s=>getComputedStyle(document.querySelector(s)).backgroundColor)'), ['rgb(246, 247, 249)','rgb(238, 240, 243)','rgb(238, 240, 243)'], 'Code blocks and table headers use a neutral palette');
  await shot(md,'reading');
  await md.evaluate('document.querySelector("[data-md-view=edit]").click();true');
  await md.evaluate('document.getElementById("md-panes").click();true');
@@ -315,5 +320,11 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await until(()=>fs.existsSync(newPath),'Creating a document writes to the selected local folder');
  await until(()=>md.evaluate('!document.getElementById("md-body").hidden && document.querySelectorAll(".document-row").length===1'));
  assert.equal(fs.readFileSync(newPath,'utf8'),'# 未命名文档\n\n');
+ await md.evaluate('document.querySelector(".mia-location[aria-current=true]").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true}));true');
+ assert.ok(await md.evaluate('document.getElementById("md-folder-remove").checkVisibility()'));
+ await md.evaluate('document.getElementById("md-folder-remove").click();true');
+ await until(()=>md.evaluate('!Array.from(document.querySelectorAll(".mia-location")).some(el=>el.textContent.includes("写作手记"))'));
+ assert.ok(fs.existsSync(newPath),'Unmount keeps the local document');
+ assert.ok(await md.evaluate('window.suira.workspace.folders().then(dirs=>dirs.every(d=>!d.includes("写作手记")))'));
  const proof={version,isolatedEncryptedData:true,openingPreservesSource:true,defaultSourceEditor:true,mistAndXuan:true,localFolderCreation:true,collapsibleOutline:true,deepAndSetextHeadings:true,codeHeadingsExcluded:true,selectionToolbar:true,rightClickMenu:true,viewportClamping:true,colorSizeHighlightPersist:true,visualSourceRoundtrip:true,reopenedFormattingPreserved:true,slashTableInsertion:true,safeHtmlExport:true,unsafeStylesRemoved:true,advancedSourcePreserved:true,perDocumentUndo:true,chineseCompositionSaved:true,compactWindow:true,opaqueDarkReadingPlane:true,matteWorkbench:true,topShortcutHintsRemoved:true};if (!process.env.SUIRA_REVIEW_SHOTS && !process.argv.includes('--no-shots')) fs.writeFileSync(path.join(root,'docs',`document-editor-${version}.json`),JSON.stringify(proof,null,2)+'\n');console.log('PASS actual document editor and workbench',JSON.stringify(proof));
 })().catch(error=>{console.error(error);if(fs.existsSync(path.join(tmp,'app.log')))console.error(fs.readFileSync(path.join(tmp,'app.log'),'utf8').slice(-1800));process.exitCode=1;}).finally(async()=>{sockets.forEach(s=>s.close());if(child&&child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill();await done;}await wait(300);if(path.dirname(path.resolve(tmp))!==path.resolve(os.tmpdir()))throw Error('Unsafe cleanup');fs.rmSync(tmp,{recursive:true,force:true,maxRetries:4,retryDelay:200});});

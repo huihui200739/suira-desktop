@@ -5,7 +5,7 @@
   const KIND_LABELS = { note: '速记', markdown: '文档', text: '文字', image: '截图', link: '链接', files: '文件' };
   const SOURCE_LABELS = {
     screenshot: '区域截图', clipboard: '剪贴板', ocr: 'WinRT 离线识字', user: '手动收入',
-    derived: '自动整理', shelf: '任务收录'
+    shelf: '任务收录'
   };
   const TYPE_ORDER = { text: 0, image: 1, link: 2, files: 3 };
   const VIRTUALIZE_OVER = 80;
@@ -49,11 +49,9 @@
   function mount(root, callbacks = {}) {
     const list = root.querySelector('#task-items');
     const scrollHost = root.querySelector('#detail-scroll') || list;
-    const history = root.querySelector('#shelf-executions');
-    const timeline = root.querySelector('#task-timeline-steps');
 
     const state = {
-      model: { task: null, rows: [], executions: [], timeline: [] },
+      model: { task: null, rows: [] },
       filter: 'all',
       query: '',
       sort: 'order',
@@ -199,21 +197,15 @@
       bar.querySelectorAll('[data-batch-action]').forEach((button) => { button.disabled = !count; });
     };
 
-    const sourceLabelFor = (item, view) => {
+    const sourceLabelFor = item => {
       if (kindOf(item) === 'note') return '速记 · 编辑后同步更新';
       if (kindOf(item) === 'markdown') return 'Markdown 文档';
-      const base = SOURCE_LABELS[item.source?.type] || item.source?.app || '本地收集';
-      if (item.kind === 'image') return `来源：${base} · 点击缩略图可纯图预览`;
-      if (hasDistinctClean(item, view)) {
-        return state.rawModeIds.has(item.id)
-          ? `来源：${base} · 当前查看原始文本`
-          : `来源：${base} · 已自动整理去空行与多余空格`;
-      }
+      const base = item.source?.type === 'derived' ? '' : SOURCE_LABELS[item.source?.type] || item.source?.app || '本地收集';
       if (item.kind === 'files' && item.filePath) return item.filePath;
-      return `来源：${base}`;
+      return base ? `来源：${base}` : '';
     };
 
-    const entryActionsHtml = (item, view) => {
+    const entryActionsHtml = item => {
       const ocrBusy = Boolean(state.model.ocrBusy?.has?.(item.id));
       const eid = esc(item.id);
       if (kindOf(item) === 'note' || kindOf(item) === 'markdown') {
@@ -232,7 +224,6 @@
       if (item.kind === 'link') {
         return `<button type="button" class="is-main" data-row-action="open">打开链接</button>
           <button type="button" data-row-action="copy" data-copy="${eid}" data-copy-shelf="1">复制</button>
-          <button type="button" data-row-action="paste">回贴</button>
           <button type="button" data-row-action="preview" data-preview-item="${eid}">预览</button>
           <button type="button" class="is-danger" data-row-action="remove" data-remove="${eid}">移出</button>`;
       }
@@ -243,17 +234,16 @@
           <button type="button" class="is-danger" data-row-action="remove" data-remove="${eid}">移出</button>`;
       }
       return `<button type="button" class="is-main" data-row-action="copy" data-copy="${eid}" data-copy-shelf="1">复制</button>
-        <button type="button" data-row-action="paste">回贴</button>
         <button type="button" data-row-action="preview" data-preview-item="${eid}">预览</button>
         <button type="button" class="is-danger" data-row-action="remove" data-remove="${eid}">移出</button>`;
     };
 
     const entryIcons = {
-      note: 'M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3 M13 20h7',
+      note: 'M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6 M9 15l1-4 8-8a1.5 1.5 0 0 1 2 2l-8 9z M16 5l2 2',
       markdown: 'M14 3H5v18h14V8z M14 3v5h5 M8 16v-5l2.5 3 2.5-3v5 M16 11v5',
       link: 'M10 14l4-4 M9 8l3-3a5 5 0 0 1 7 7l-3 3 M15 16l-3 3a5 5 0 0 1-7-7l3-3',
       files: 'M3 6h7l2 2h9v11H3z',
-      text: 'M5 5h14 M5 10h14 M5 15h11 M5 20h7'
+      text: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M8.5 12h7 M8.5 16h4.5'
     };
     const rowElement = (row) => {
       const item = row.item;
@@ -309,7 +299,7 @@
 
       const verSwitchHtml = showSwitch
         ? `<div class="ver-switch" role="group" aria-label="正文版本">
-            <button type="button" class="${viewingRaw ? '' : 'is-active'}" data-ver="clean" aria-pressed="${String(!viewingRaw)}">已自动整理</button>
+            <button type="button" class="${viewingRaw ? '' : 'is-active'}" data-ver="clean" aria-pressed="${String(!viewingRaw)}">正文</button>
             <button type="button" class="${viewingRaw ? 'is-active' : ''}" data-ver="raw" aria-pressed="${String(viewingRaw)}">原文</button>
           </div>`
         : '';
@@ -330,8 +320,8 @@
           </div>
           ${contentHtml}
           <div class="entry-foot">
-            <span class="entry-source" title="${esc(sourceLabelFor(item, view))}">${esc(sourceLabelFor(item, view))}</span>
-            <div class="entry-ops">${entryActionsHtml(item, view)}</div>
+            <span class="entry-source" title="${esc(sourceLabelFor(item))}">${esc(sourceLabelFor(item))}</span>
+            <div class="entry-ops">${entryActionsHtml(item)}</div>
           </div>
         </div>`;
 
@@ -410,38 +400,6 @@
       }
     };
 
-    const renderTimeline = () => {
-      if (timeline) {
-        const steps = state.model.timeline || [];
-        timeline.innerHTML = steps.map((label, index) => (
-          `${index ? '<span class="trail-arrow" aria-hidden="true">→</span>' : ''}<span class="trail-step"><b>${index + 1}</b><span>${esc(label)}</span></span>`
-        )).join('');
-      }
-      if (!history) return;
-      const related = new Set(currentRows().flatMap((row) => [
-        row.item.id,
-        row.view?.displayItemId,
-        ...(row.view?.ocrChildren || []).map((child) => child.id)
-      ]).filter(Boolean));
-      const items = (state.model.executions || []).filter((exec) => (
-        (exec.inputIds || []).some((id) => related.has(id)) || (exec.outputIds || []).some((id) => related.has(id))
-      )).slice(0, 16);
-      if (!items.length) {
-        history.innerHTML = '<p class="shelf-history-empty">还没有处理步骤记录。</p>';
-        return;
-      }
-      history.innerHTML = items.map((exec) => {
-        const failed = exec.status === 'failed';
-        return `<div class="shelf-execution${failed ? ' is-failed' : ''}">
-          <b>${esc(exec.actionLabel || exec.actionId || '处理步骤')}</b>
-          <time>${esc(formatDate(exec.startedAt))}</time>
-          <span class="shelf-execution-status">${failed ? '执行失败' : '已完成'}</span>
-          ${failed && exec.error ? `<p>${esc(exec.error)}</p>` : ''}
-          ${failed ? `<button type="button" data-retry-exec="${esc(exec.id)}">重试此步</button>` : ''}
-        </div>`;
-      }).join('');
-    };
-
     const setSelectionMode = (active) => {
       state.selectMode = Boolean(active);
       if (!state.selectMode) state.selectedIds.clear();
@@ -453,7 +411,6 @@
       renderFilters();
       renderBatchBar();
       renderList();
-      renderTimeline();
     };
 
     const queueVirtualRender = () => {
@@ -572,11 +529,6 @@
         renderBatchBar();
         renderList();
       }
-    });
-
-    history?.addEventListener('click', (event) => {
-      const retry = event.target.closest('[data-retry-exec]');
-      if (retry) fire('retry-execution', retry.dataset.retryExec);
     });
 
     root.addEventListener('keydown', (event) => {

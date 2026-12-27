@@ -467,6 +467,26 @@ const check = (name, cond, detail) => {
     const fu = JSON.parse(fullSelect);
     check('画布上 Ctrl+A 仍然选中全屏（预期保留）', Math.abs(fu.w - fu.rootW) <= 2 && Math.abs(fu.h - fu.rootH) <= 2, fullSelect);
 
+    const separated = await evaluate(send, `(() => {
+      document.querySelector('[data-tool="text"]').click();
+      openInlineTextEditor({x:metrics.width-220,y:metrics.height-48});
+      const box = id => document.querySelector(id).getBoundingClientRect();
+      const clear = () => ['#text-editor','#text-editor > div'].every(selector => {
+        const r=box(selector);
+        return r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth &&
+          ['#tool-options','#tool-dock'].every(bar=>r.bottom<=box(bar).top || r.top>=box(bar).bottom);
+      });
+      const rects = () => ['#text-editor','#text-editor > div','#tool-dock','#tool-options'].map(s=>{const r=box(s);return [r.left,r.top,r.right,r.bottom]});
+      const before=rects(),initial=clear();
+      textInput.value='底部输入文字。'.repeat(100);
+      textInput.dispatchEvent(new Event('input'));
+      const ok=JSON.stringify({initial,after:clear(),hidden:magnifier.hidden,before,rects:rects(),width:innerWidth,height:innerHeight});
+      document.getElementById('text-cancel').click();
+      return ok;
+    })()`);
+    const layout = JSON.parse(separated);
+    check('底部文字、确认按钮、样式栏和截图工具栏互不遮挡', layout.initial && layout.after && layout.hidden, separated);
+
     // 打开文字编辑器并聚焦输入框，按 Ctrl+A 应当只全选文字
     await evaluate(send, `(function(){
       var ed = document.getElementById('text-editor');

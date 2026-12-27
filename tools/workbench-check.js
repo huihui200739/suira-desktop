@@ -68,6 +68,9 @@ async function until(fn, label = 'state') {
   if (measureMotion) for (let index = 0; index < 300; index++) {
     store.addItem({ kind: 'text', title: `Record ${index}: ${index % 2 ? 'blue' : 'green'}`, text: index + ' Sample content for scroll and filter. '.repeat(5), source: { type: 'user' } });
   }
+  if (process.argv.includes('--station') && process.env.SUIRA_TEST_APP_SHORTCUT) {
+    await store.setPanelBindings({ '2': {type:'app',name:'微信',target:process.env.SUIRA_TEST_APP_SHORTCUT} });
+  }
   await store.save();
   const server = net.createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port; await new Promise(resolve => server.close(resolve));

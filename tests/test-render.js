@@ -88,7 +88,7 @@ window.addEventListener('load', function () {
       shelfRows: document.querySelectorAll('#task-items .shelf-row').length,
       ocrBadges: document.querySelectorAll('#task-items .entry-ocr-block').length,
       hasSceneDeck: !!document.getElementById('task-context-capsule'),
-      timelineSteps: document.querySelectorAll('.trail-step').length,
+      taskClutter: document.querySelectorAll('#page-shelf :is(#task-timeline, .trail-step, [data-row-action=paste])').length,
       libraryCards: document.querySelectorAll('.library-card').length,
       pinMarks: document.querySelectorAll('.pin-mark').length,
       fixButtons: document.querySelectorAll('[data-fix]').length,
@@ -639,7 +639,7 @@ try {
   t('任务详情：点进后渲染 3 条内容', () => assert.strictEqual(shelf.shelfRows, 3));
   t('任务详情：图片项内嵌 OCR 识别块', () => assert.strictEqual(shelf.ocrBadges, 1));
   t('任务详情：桌面现场微缩屏已挂载', () => assert.strictEqual(shelf.hasSceneDeck, true));
-  t('任务详情：处理轨迹步骤条有 5 步', () => assert.strictEqual(shelf.timelineSteps, 5));
+  t('任务详情：不展示处理轨迹或回贴入口', () => assert.strictEqual(shelf.taskClutter, 0));
   t('任务匣：任意时刻只显示一个页面', () => assert.strictEqual(shelf.visiblePageCount, 1));
   t('任务匣：无横向溢出', () => assert.strictEqual(shelf.bodyOverflowX, 0));
   t('任务匣：导航高亮唯一', () => assert.strictEqual(shelf.navActive, 1));

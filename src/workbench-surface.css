@@ -186,8 +186,6 @@ html.tool-window #open-settings-btn { display:none; }
 .detail-actions svg { width:16px; height:16px; fill:currentColor; stroke:currentColor; }
 .liquid-ui.workbench #task-detail[data-empty="true"] .detail-actions #shelf-import { display:none; }
 
-.liquid-ui.workbench .task-timeline { display:flex; align-items:center; flex-wrap:wrap; gap:calc(var(--space-1) * 2.5); min-height:0; margin:0; padding:0 0 var(--space-5); border:0; }
-.liquid-ui.workbench .task-timeline[hidden] { display:none; }
 .liquid-ui.workbench .trail-step { gap:var(--space-2); padding:0; border:0; border-radius:0; background:transparent; color:var(--ink-soft); font-size:12px; font-weight:400; }
 .liquid-ui.workbench .trail-step b { width:22px; height:22px; border:1px solid var(--line-strong); border-radius:50%; background:var(--wb-surface); color:var(--ink-soft); font:400 12px/1 var(--wb-num);font-variant-numeric:tabular-nums; }
 .liquid-ui.workbench .trail-step:last-child { color:var(--ink); font-weight:500; }

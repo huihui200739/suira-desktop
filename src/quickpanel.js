@@ -161,7 +161,8 @@ function setMode(mode) {
     state.appsDirty = false;
     loadApps();
   }
-  if (mode === 'apps') { renderApps(); loadAppIcons(); }
+  if (mode === 'apps') renderApps();
+  if (mode !== 'toolbox') loadAppIcons();
   if (mode === 'toolbox') renderTools();
   fitFullscreenKeys();
 }
@@ -992,13 +993,32 @@ function pumpIcons() {
     const queued=Array.from(iconJobs).filter(([,job])=>!job.running).sort((a,b)=>Number(visible.has(b[0]))-Number(visible.has(a[0]))).slice(0,6);
     if(!queued.length)return;
     queued.forEach(([,job])=>job.running=true);iconWorkers++;
-    window.suira.apps.icons(queued.map(([p])=>p)).then(icons=>{
+    window.suira.apps.icons(queued.map(([p])=>p)).then(async icons=>{
+      const missing = queued.filter(([p]) => !icons?.[p] && state.keys.some(k => k.appPath === p));
+      // A binding may point to an obsolete shortcut after an app update.
+      // Resolve only an exact, unique name in the local index. Never retarget a launch.
+      const recovered = new Map();
+      if (missing.length) {
+        const apps = await window.suira.apps.list?.().catch(() => []);
+        const indexed = Array.isArray(apps) ? apps : [];
+        const alternatives = new Map();
+        for (const [p] of missing) {
+          const label = state.keys.find(k => k.appPath === p)?.label;
+          const matches = indexed.filter(a => a.name === label && a.filePath && a.filePath !== p);
+          if (matches.length === 1) alternatives.set(p, matches[0].filePath);
+        }
+        if (alternatives.size) {
+          const extra = await window.suira.apps.icons([...alternatives.values()]).catch(() => ({}));
+          for (const [p, path] of alternatives) recovered.set(p, extra?.[path]);
+        }
+      }
       for(const [p] of queued) {
-        if(!icons?.[p])continue;
-        appIconCache.set(p,icons[p]);
+        const data=icons?.[p] || recovered.get(p);
+        if(!data)continue;
+        appIconCache.set(p,data);
         // 原地补图标，不重建整页或抢走键盘焦点。
         for(const slot of $$('[data-icon-path]'))if(slot.dataset.iconPath===p){
-          const image=new Image();image.src=icons[p];image.alt='';image.decoding='async';slot.replaceChildren(image);
+          const image=new Image();image.src=data;image.alt='';image.decoding='async';slot.replaceChildren(image);
         }
       }
     }).catch(()=>{}).finally(()=>{
@@ -1010,6 +1030,11 @@ async function loadAppIcons() {
   const apps=filteredApps(),start=state.appPage*appPageSize();
   // 当前页优先；前后一页在后台预取，用户翻页时可直接使用。
   const nearby=state.mode==='apps'&&!state.query?iconEntries(apps.slice(Math.max(0,start-appPageSize()),start+appPageSize()*2)):[];
+  // A reused action grid may still be hidden during preparation. Its bindings
+  // are authoritative even before layout, so they cannot fall out of the queue.
+  if (state.mode === 'actions' && !state.query) {
+    for (const key of state.keys) if (key.appPath) nearby.push({filePath:key.appPath});
+  }
   for(const slot of $$('[data-icon-path]'))if(slot.getClientRects().length)nearby.push({filePath:slot.dataset.iconPath});
   const wanted=new Set(nearby.map(a=>a.filePath));
   for(const [p,job] of iconJobs)if(!job.running&&!wanted.has(p))iconJobs.delete(p);
@@ -2470,6 +2495,16 @@ function installEvents() {
     const targetInInput = isTextInputControl(event.target);
     const activeInInput = isTextInputControl(document.activeElement);
     const inInput = targetInInput || activeInInput;
+    // Space must keep cycling even after Windows restores focus to the active tab.
+    if (!inInput && !state.query && event.key === ' ' && !event.ctrlKey && !event.altKey && !event.metaKey &&
+        event.target.closest?.('#mode-actions,#mode-apps,#toolbox')) {
+      event.preventDefault();
+      if (!event.repeat) {
+        event.target.blur();
+        toggleApps(event);
+      }
+      return;
+    }
     if(event.repeat)return;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -2540,7 +2575,7 @@ function installEvents() {
       return;
     }
     if (inInput) return; // 输入框自行处理，避免把字母、数字或符号解释成动作/应用启动
-    // 聚焦控件时保留浏览器的原生激活行为，空格不再误切换面板。
+    // Other buttons keep native keyboard activation.
     if (event.target.closest?.('button') && (event.key === ' ' || event.key === 'Enter')) return;
     // 搜索进行中：键盘只服务结果列表，不能把字母再解释成 38 键动作
     if (state.query) {
@@ -3447,7 +3482,9 @@ function installEvents() {
     window.suira.quick.prepared(token);
   });
   window.suira.quick.onShown(() => {
+    if (document.activeElement?.matches('#mode-actions,#mode-apps,#toolbox')) document.activeElement.blur();
     syncPanelKeys();
+    loadAppIcons();
     closeRecentContext();
     selectionContext = null;
     derivedContext = null;

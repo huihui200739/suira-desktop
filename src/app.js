@@ -684,21 +684,6 @@ function renderTaskList() {
   syncShelfViewMode(state.shelfViewMode);
 }
 
-function taskStepChips(task) {
-  const related = new Set(task.items.map((item) => item.id));
-  const steps = state.executions
-    .filter((execution) => execution.inputIds.some((id) => related.has(id)))
-    .sort((a, b) => a.startedAt - b.startedAt)
-    .slice(-6);
-  if (!steps.length) return task.items.length ? ['接住内容'] : [];
-  const labels = [];
-  for (const step of steps) {
-    const label = ACTION_LABELS[step.actionId] || step.actionId;
-    if (labels[labels.length - 1] !== label) labels.push(label);
-  }
-  return ['接住内容', ...labels];
-}
-
 function renderSceneDeck(task) {
   const capsule = $('#task-context-capsule');
   const dot = $('#scene-dot');
@@ -816,7 +801,7 @@ function renderTaskDetail() {
       ? '试试其他关键词，或切换任务状态'
       : '截图、文字和链接，可以在这里接成一件完整的事';
     $('#task-detail').dataset.empty = 'true';
-    shelfView?.render({ task: null, rows: [], executions: state.executions, timeline: [], ocrBusy: state.ocrBusy });
+    shelfView?.render({ task: null, rows: [], ocrBusy: state.ocrBusy });
     return;
   }
 
@@ -864,7 +849,7 @@ function renderTaskDetail() {
     view: taskItemView(item),
     imageSrc: item.kind === 'image' ? previewImageSource(item) : ''
   }));
-  shelfView?.render({ task, rows, executions: state.executions, timeline: taskStepChips(task), ocrBusy: state.ocrBusy });
+  shelfView?.render({ task, rows, ocrBusy: state.ocrBusy });
 }
 function taskItemView(item) {
   if (item.shelfView) return item.shelfView;
@@ -944,10 +929,6 @@ async function performShelfAction(type, itemId, meta = {}) {
     else openPreview(itemId);
     return true;
   }
-  if (type === 'paste') {
-    await pasteItemToTarget(itemId);
-    return true;
-  }
   if (type === 'edit') {
     try {
       const result = await window.suira.imageEditor.open({ itemId });
@@ -993,16 +974,6 @@ async function performShelfAction(type, itemId, meta = {}) {
     const result = await window.suira.tasks.removeItem({ taskId: task.id, itemIds: [itemId] });
     if (!result?.ok) showGlobalToast(result?.error || '移出任务失败', 'error');
     else await refreshShelf();
-    return Boolean(result?.ok);
-  }
-  if (type === 'retry' || type === 'retry-execution') {
-    const execId = meta.executionId || itemId;
-    const result = await window.suira.executions.retry(execId);
-    if (!result?.ok) showGlobalToast(result?.error || '重试失败', 'error');
-    else {
-      showGlobalToast('这一步已重新处理', 'success');
-      await refreshShelf();
-    }
     return Boolean(result?.ok);
   }
   if (!task) return false;
@@ -1852,7 +1823,10 @@ async function openPreview(itemId, options = {}) {
   $('#preview-copy').textContent = shelfView ? '复制' : (cleanupRow.hidden ? '复制' : '复制原文');
   cleanup.onclick=async()=>{try{const result=await window.suira.textTools.transform(String(item.text||''),'compact');if(!result?.ok)throw Error(result?.error||'整理失败');const saved=await window.suira.content.addText({text:result.text,title:'整理间距后的文字',source:'derived'});if(!saved?.ok)throw Error(saved?.error||'保存失败');const copied=await window.suira.actions.run(saved.item.id,'output.copy');if(!copied?.ok)throw Error(copied?.error||'复制失败');const content=$('.preview-text');if(content)content.textContent=result.text;showGlobalToast('已清理间距并复制，原文保持不变','copied');}catch(error){showGlobalToast(error.message,'error');}};
   $('#preview-trail').open=false;
-  renderTrail();
+  const fromTask = $('#page-shelf').classList.contains('is-active');
+  $('#preview-trail').hidden = fromTask;
+  $('#preview-paste').hidden = fromTask;
+  if (!fromTask) renderTrail();
   preview.hidden = false;
   if (window.SuiraUI) window.SuiraUI.openDialog(preview, { close: closePreview });
   const closeButton = $('#preview-close');
@@ -3271,7 +3245,7 @@ function installEvents() {
       const added = await window.suira.tasks.addItem({ taskId, itemId: result.item.id });
       if (!added?.ok) throw new Error(added?.error || '未能加入任务，内容已保留在内容库');
       window.SuiraUI?.deliverPulse?.(button, { direction: 'up' });
-      showGlobalToast('已自动整理并加入任务', 'success');
+      showGlobalToast('已加入任务', 'success');
       await refreshShelf();
     } catch (error) { showGlobalToast(error.message || '加入失败', 'error'); }
     finally { button.disabled = false; }

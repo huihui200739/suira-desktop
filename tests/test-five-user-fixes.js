@@ -438,7 +438,7 @@ async function run() {
     const shelfCss = read('src/shelf.css');
     assert.ok(shelfCss.includes('#page-shelf .entry-kind.text') && shelfCss.includes('var(--kind-blue-bg)'), '任务详情流文字类型标签须使用语义淡彩令牌');
     assert.ok(shelfCss.includes('#page-shelf .entry-kind.image') && shelfCss.includes('#page-shelf .entry-kind.link') && shelfCss.includes('#page-shelf .entry-kind.files'), '任务详情流四类内容标签须全部覆盖');
-    assert.ok(shelfCss.includes('#page-shelf .shelf-row:hover') && shelfCss.includes('#page-shelf .entry-thumb-btn:hover img'), '任务详情行悬停聚焦与缩略图微缩放须生效');
+    assert.ok(shelfCss.includes('#page-shelf .shelf-row:not(:hover, :focus-visible, :has(:focus-visible))') && shelfCss.includes('#page-shelf .entry-thumb-btn:hover img'), '任务详情操作随悬停和键盘焦点显示，缩略图保留微缩放');
   });
 
   // 11. Isolated local preview mode & dev hot reload

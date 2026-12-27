@@ -37,7 +37,31 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
       if (white) assert.equal(color, 'rgb(255, 255, 255)', selector);
     }
   }
+  const checkDock = async () => {
+    const pos = await page.evaluate(`(() => {
+      const r=document.querySelector('.win-tabs').getBoundingClientRect();
+      return [innerHeight-r.bottom, r.left+r.width/2-innerWidth/2, r.top-document.querySelector('.main-scroll').getBoundingClientRect().bottom];
+    })()`);
+    assert.ok(Math.abs(pos[0]-20)<2 && Math.abs(pos[1])<2 && pos[2]>=0, 'Bottom navigation has reserved space '+pos);
+  };
+  await checkDock();
   await shot(page,'home');
+  if (process.env.SUIRA_TEST_APP_SHORTCUT) {
+    await page.evaluate('window.suira.quick.show()');
+    const panel = await windowFor('quickpanel.html');
+    await until(()=>panel.evaluate('document.querySelector(".key-app-icon img")?.naturalWidth>0'), 'bound app icon');
+    await shot(panel,'bound-app');
+    await panel.evaluate('window.suira.quick.hide()');
+  }
+  for (const id of ['library','agents','shelf']) {
+    await click('.win-tab[data-page="'+id+'"]');
+    await until(()=>page.evaluate('document.querySelector("#page-'+id+'").classList.contains("is-active")'),id);
+    await checkDock();
+  }
+  await click('#station .glass-select-trigger');
+  assert.ok(await page.evaluate('document.querySelector("[data-menu=task].glass-select-menu .glass-select-option[data-paint]").checkVisibility()'));
+  await shot(page,'destination');
+  await click('#station .glass-select-trigger');
   await checkPaper(page, '.titlebar, #page-shelf', true);
   await click('#open-settings-btn');
   const settings = await windowFor('tool=settings');
@@ -93,6 +117,7 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await shot(page,'custom');
   await click('#station-all');
   assert.ok(await page.evaluate('!!document.querySelector(".task-card[data-paint=mint] .file-pocket img[src*=rocket]")'));
+  await checkDock();
   await shot(page,'manager');
   await click('.task-card[data-paint="mint"] .folder-edit');
   assert.ok(await page.evaluate('!!document.querySelector("#folder-preview[data-paint=mint] [data-finish=glass]")'));
@@ -103,11 +128,28 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
     const el = document.getElementById("station-input");
     el.value="第一屏只放最近在做的几件事。"; el.dispatchEvent(new Event('input'));
   })()`);
+  assert.ok(await page.evaluate('document.querySelector("#station .glass-select").dataset.paint === document.querySelector("#station-target").selectedOptions[0].dataset.paint'), 'Destination color follows the selected folder');
   await click('#station-send');
   await until(() => page.evaluate('!document.getElementById("station-input").value'),'collected');
   await click('#station [data-task="'+task.id+'"]');
   await until(() => page.evaluate('!!document.querySelector(".entry-kind.note")'),'note in task');
 
+  await checkDock();
+  assert.ok(await page.evaluate('!document.querySelector("#task-timeline, [data-row-action=paste]") && !document.getElementById("task-items").innerText.includes("已自动整理")'));
+  const row = '#task-items .shelf-row';
+  const actionsOpacity = () => page.evaluate('getComputedStyle(document.querySelector("#task-items .shelf-row .entry-ops")).opacity');
+  if (await page.evaluate('matchMedia("(hover:hover) and (pointer:fine)").matches')) {
+    const away = () => page.send('Input.dispatchMouseEvent', {type:'mouseMoved', x:15, y:80});
+    await away();
+    await until(async () => await actionsOpacity() === '0', 'idle actions hidden');
+    const point = await page.evaluate('(() => {const r=document.querySelector("#task-items .shelf-row").getBoundingClientRect();return {x:r.left+20,y:r.top+20};})()');
+    await page.send('Input.dispatchMouseEvent',{type:'mouseMoved', ...point});
+    await until(async () => await actionsOpacity() === '1', 'hover reveals actions');
+    await click(row);
+    await away();
+    await until(async () => await actionsOpacity() === '0', 'no persistent actions after click');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector("#task-items .shelf-row")).backgroundColor'), 'rgba(0, 0, 0, 0)');
+  }
   await click('#task-more-toggle');
   await click('#task-decorate');
   await click('#folder-cancel');

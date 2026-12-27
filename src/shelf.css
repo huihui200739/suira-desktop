@@ -919,9 +919,9 @@
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-#page-shelf .shelf-row:hover,
-#page-shelf .shelf-row:focus-within {
-  background: color-mix(in srgb, var(--tier-paper-sunk, var(--wb-sunk)) 54%, transparent);
+#page-shelf .shelf-row:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: -2px;
 }
 
 #page-shelf .reading-stream.is-virtualized .shelf-row {
@@ -930,11 +930,6 @@
 
 #page-shelf .shelf-row:last-child {
   border-bottom: 0;
-}
-
-#page-shelf .shelf-row.is-selected {
-  background: var(--tier-paper-sunk, var(--wb-sunk));
-  border-radius: 10px;
 }
 
 #page-shelf .shelf-row-check {
@@ -1154,13 +1149,15 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  opacity: 0.62;
   flex-shrink: 0;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 
-#page-shelf .shelf-row:is(:hover, :focus-within) .entry-ops {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  #page-shelf .shelf-row:not(:hover, :focus-visible, :has(:focus-visible)) :is(.entry-ops, .ver-switch, .entry-ocr-block header span) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 #page-shelf .entry-ops button {
@@ -1223,77 +1220,6 @@
   border-radius: 3px;
   background: var(--accent-soft);
   color: var(--ink);
-}
-
-#page-shelf .task-timeline {
-  display: block;
-  margin: 14px auto 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--tier-paper-border, var(--line));
-}
-
-#page-shelf .task-timeline summary {
-  padding: 6px 0;
-  color: var(--ink-muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-#page-shelf #task-timeline-steps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 0 10px;
-}
-
-#page-shelf #shelf-executions {
-  display: grid;
-  gap: 6px;
-  padding-bottom: 8px;
-}
-
-#page-shelf .shelf-history-empty {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-
-#page-shelf .shelf-execution {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--tier-paper-border, var(--line));
-  border-radius: 8px;
-  background: var(--tier-paper-canvas, var(--wb-canvas));
-  font-size: 12px;
-}
-
-#page-shelf .shelf-execution.is-failed {
-  border-color: var(--danger);
-}
-
-#page-shelf .shelf-execution time,
-#page-shelf .shelf-execution-status {
-  color: var(--ink-muted);
-}
-
-#page-shelf .shelf-execution p {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--danger);
-  overflow-wrap: anywhere;
-}
-
-#page-shelf .shelf-execution button {
-  grid-column: 1 / -1;
-  justify-self: start;
-  padding: 3px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--tier-paper-border, var(--line));
-  background: var(--tier-paper-elevated, var(--wb-surface));
-  font-size: var(--text-1);
 }
 
 #page-shelf .detail-foot {

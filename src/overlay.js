@@ -492,6 +492,7 @@ function cycleSnapDepth(delta) {
  * 拖动 / 移动过程中位置计算只用缓存值，不再读 offsetWidth 触发同步布局。 */
 const dockMetrics = { width: 0, height: 0 };
 const lastDock = { left: NaN, top: NaN };
+let dockAvoidingText = false;
 
 function measureDock() {
   if (dockMetrics.width > 0 && dockMetrics.height > 0) return dockMetrics;
@@ -510,7 +511,8 @@ function positionDock() {
     measureDock();
     const left = clamp((metrics.width-dockMetrics.width)/2, 12-metrics.left, innerWidth-metrics.left-dockMetrics.width-12);
     toolDock.style.left = `${left}px`;
-    toolDock.style.top = `${metrics.height+(document.body.classList.contains('editor-compact') ? 8 : 14)}px`;
+    lastDock.top = metrics.height + (document.body.classList.contains('editor-compact') ? 8 : 14);
+    toolDock.style.top = lastDock.top + 'px';
     state.dockSide = 'bottom';
     positionSubBars();
     return;
@@ -548,12 +550,40 @@ function positionSubBars() {
     return;
   }
   const dockLeft = editorMode ? parseFloat(toolDock.style.left) || 0 : (Number.isFinite(lastDock.left) ? lastDock.left : 12);
-  const dockTop = editorMode ? parseFloat(toolDock.style.top) || 0 : (Number.isFinite(lastDock.top) ? lastDock.top : 12);
+  let dockTop = Number.isFinite(lastDock.top) ? lastDock.top : 12;
   const dockH = dockMetrics.height || 42;
   const dockW = dockMetrics.width || 600;
   const viewBottom = editorMode ? (innerHeight - metrics.top - 6) : (metrics.height - 8);
   const viewMinLeft = editorMode ? (12 - metrics.left) : 12;
   const viewMaxRight = editorMode ? (innerWidth - metrics.left - 12) : (metrics.width - 12);
+  // Keep the text anchor intact. Move both tool rows together, then restore
+  // the normal dock position when editing ends. All coordinates are root-local.
+  if (!textEditor.hidden) {
+    const top = textEditor.offsetTop;
+    const bottom = top + textEditor.offsetHeight;
+    const minTop = editorMode ? 8 - metrics.top : 8;
+    const controls = textEditor.querySelector('div');
+    const actionsH = controls.offsetHeight + 8;
+    const above = bottom + actionsH > viewBottom && top - actionsH >= minTop;
+    controls.style.top = above ? 'auto' : '';
+    controls.style.bottom = above ? 'calc(100% + 6px)' : '';
+    const actionsLeft = clamp(textEditor.offsetWidth - controls.offsetWidth,
+      viewMinLeft - textEditor.offsetLeft, viewMaxRight - textEditor.offsetLeft - controls.offsetWidth);
+    controls.style.left = actionsLeft + 'px';
+    controls.style.right = 'auto';
+    const first = top - (above ? actionsH : 0);
+    const last = bottom + (above ? 0 : actionsH);
+    const extra = toolOptions.hidden ? 0 : toolOptions.offsetHeight + 6;
+    if (dockTop - extra < last + 10 && dockTop + dockH > first - 10) {
+      if (first - 10 - dockH - extra >= minTop) dockTop = first - 10 - dockH;
+      else if (last + 10 + extra + dockH <= viewBottom) dockTop = last + 10 + extra;
+      else dockTop = first - minTop > viewBottom - last ? minTop + extra : viewBottom - dockH;
+    }
+  }
+  if (dockTop !== lastDock.top || dockAvoidingText) {
+    toolDock.style.top = dockTop + 'px';
+    dockAvoidingText = dockTop !== lastDock.top;
+  }
   if (!toolOptions.hidden) {
     const optH = toolOptions.offsetHeight;
     const optGap = 6;
@@ -864,19 +894,25 @@ function syncTextEditorStyle() {
 
 function autoGrowTextInput() {
   textInput.style.height = 'auto';
-  const nextHeight = Math.max(22, Math.min(260, textInput.scrollHeight));
+  // Even on short displays leave room for the action row and both toolbars.
+  const viewportHeight = editorMode ? innerHeight : metrics.height;
+  const maxHeight = Math.max(48, Math.min(260, viewportHeight - 2 * (toolDock.offsetHeight + toolOptions.offsetHeight + 72)));
+  const nextHeight = Math.max(22, Math.min(maxHeight, textInput.scrollHeight));
+  textInput.style.overflowY = textInput.scrollHeight > nextHeight ? 'auto' : 'hidden';
   textInput.style.height = `${nextHeight}px`;
   if (!textEditor.hidden && state.selection) {
     const s = state.selection;
     const minTop = Math.max(4, Math.floor(s.y));
     const currentTop = parseFloat(textEditor.style.top) || minTop;
-    const neededBottom = currentTop + nextHeight + 6;
-    const selBottom = s.y + s.h;
+    const boxHeight = textEditor.offsetHeight;
+    const neededBottom = currentTop + boxHeight;
+    const selBottom = Math.min(s.y + s.h, metrics.height - 4);
     if (neededBottom > selBottom && currentTop > minTop) {
-      const shiftedTop = Math.max(minTop, Math.floor(selBottom - nextHeight - 6));
+      const shiftedTop = Math.max(minTop, Math.floor(selBottom - boxHeight));
       textEditor.style.top = `${shiftedTop}px`;
       if (state.textAnchor) state.textAnchor.y = shiftedTop + 2;
     }
+    positionSubBars();
   }
 }
 
@@ -904,6 +940,7 @@ function openInlineTextEditor({ x, y, text = '', editingId = null, maxWidth = 0,
   state.textAnchor = { x: editorLeft + 4, y: editorTop + 2 };
   state.color = color;
   state.textWidth = lineWidth;
+  setMagnifierVisible(false);
   textEditor.hidden = false;
   textEditor.style.width = `${boxWidth + 10}px`;
   textEditor.style.left = `${editorLeft}px`;
@@ -1022,7 +1059,7 @@ function measureMagnifier() {
 }
 
 function drawMagnifier(p) {
-  if (!state.image || !state.payload) return;
+  if (!textEditor.hidden || !state.image || !state.payload) return;
   setMagnifierVisible(true);
   // 21 源像素放大到 176px（约 8 倍）：既看得清目标像素，也能认出周围画面，和微信取色一致。
   const sampleSize = 21;

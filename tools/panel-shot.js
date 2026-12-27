@@ -219,12 +219,12 @@ async function capture(send, name) {
 
     console.log('12-panel-actions.png  ' + await capture(send, '12-panel-actions.png') + ' bytes');
 
-    // 真实键盘事件验证分段按钮：聚焦「动作」后按空格不能误切成「应用」。
+    // A restored focus ring on Actions must not swallow Space.
     await evaluate(send, `document.getElementById('mode-actions').focus(), true`);
     await send('Input.dispatchKeyEvent', {type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32,text:' '});
     await send('Input.dispatchKeyEvent', {type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
-    assert.equal(await evaluate(send, `document.getElementById('panel').dataset.mode`), 'actions');
-    await evaluate(send, `document.getElementById('mode-apps').focus(), true`);
+    assert.ok(await evaluate(send, `(async()=>{for(let i=0;i<60;i++){if(document.getElementById('panel').dataset.mode==='apps')return true;await new Promise(r=>setTimeout(r,16));}return false;})()`));
+    await evaluate(send, `document.getElementById('mode-actions').click();document.getElementById('mode-apps').focus();true`);
     await send('Input.dispatchKeyEvent', {type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
     await send('Input.dispatchKeyEvent', {type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
     assert.equal(await evaluate(send, `document.getElementById('panel').dataset.mode`), 'apps');

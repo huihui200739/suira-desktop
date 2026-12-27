@@ -95,9 +95,7 @@
     if (!documentLocation.startsWith('folder:')) return '';
     const target = documentLocation.slice(7);
     const mounted = mountedFolders.find((dir) => normFolder(dir).toLowerCase() === target);
-    if (mounted) return mounted;
-    const docMatch = docs.find((doc) => documentFolder(doc).toLowerCase() === target);
-    return docMatch ? docMatch.meta.externalPath.replace(/[\\/][^\\/]*$/, '') : '';
+    return mounted || '';
   };
   const syncFolderControls = () => {
     const refreshBtn = $('md-refresh-folder');
@@ -142,7 +140,7 @@
     const toggle = $('md-outline-toggle');
     if (toggle) {
       toggle.setAttribute('aria-expanded', String(outline));
-      toggle.title = outline ? '返回文档列表' : '展开文档目录';
+      toggle.title = outline ? '收起文档目录' : '展开文档目录';
       toggle.setAttribute('aria-label', toggle.title);
     }
   }
@@ -1170,7 +1168,10 @@
       const folder = file?.split(/[\\/]/).slice(0, -1).join(' / ');
       const stamp = new Date(doc.meta?.openedAt || doc.updatedAt).toLocaleDateString('zh-CN');
       card.querySelector('b').textContent = doc.title || '未命名文档';
-      card.querySelector('small').textContent = folder || '随序文档库 · ' + stamp;
+      card.querySelector('small').textContent = folder || '随序草稿';
+      const date = document.createElement('time');
+      date.textContent = stamp;
+      card.querySelector('.md-recent-arrow').before(date);
       card.title = file || doc.title;
       card.onclick = safe(async () => {
         documentLocation = 'all';
@@ -1189,10 +1190,7 @@
         const clean = normFolder(dir);
         if (clean && !folders.has(clean.toLowerCase())) folders.set(clean.toLowerCase(), clean);
       }
-      for (const doc of docs) {
-        const folder = documentFolder(doc);
-        if (folder && !folders.has(folder.toLowerCase())) folders.set(folder.toLowerCase(), folder);
-      }
+      // Only explicitly opened folders belong here. Recent files survive unmount.
       const countFor = (id) => {
         if (id === 'all') return docs.length;
         if (id === 'recent') return docs.filter(isRecentDoc).length;
@@ -1236,6 +1234,18 @@
             btn.querySelector('span').textContent = {all:'全部',recent:'最近',local:'草稿'}[item.id];
             return;
           }
+          btn.setAttribute('aria-haspopup', 'dialog');
+          btn.title += ' · 右键管理文件夹';
+          btn.oncontextmenu = event => {
+            event.preventDefault();
+            showFolderActions(btn, item, event.clientX, event.clientY);
+          };
+          btn.onkeydown = event => {
+            if (event.key !== 'Delete') return;
+            event.preventDefault();
+            const rect = btn.getBoundingClientRect();
+            showFolderActions(btn, item, rect.left, rect.bottom);
+          };
           const badge = document.createElement('small');
           badge.className = 'mia-location-count';
           badge.textContent = String(item.count);
@@ -1474,9 +1484,38 @@
       if(event.key==='Enter')row.click();else row.focus();
     }
   };
+  function showFolderActions(button, item, x, y) {
+    const panel = $('md-folder-actions');
+    panel.querySelector('b').textContent = item.label;
+    panel.querySelector('b').title = item.title;
+    const create = $('md-folder-write');
+    create.onclick = () => {
+      panel.hidePopover();
+      switchDocumentLocation(item.id);
+      $('md-new').click();
+    };
+    $('md-folder-remove').onclick = safe(async () => {
+      panel.hidePopover();
+      const folder = mountedFolders.find(dir => normFolder(dir).toLowerCase() === item.id.slice(7));
+      if (!folder) return;
+      const result = await checked(api.unmountFolder(folder));
+      mountedFolders = result.folders;
+      if (documentLocation === item.id) documentLocation = 'all';
+      docList({ revealActive: true });
+      syncDocumentNavigation();
+      documentLayout.sections.querySelector('[aria-current="true"]')?.focus();
+      notify('已从侧栏移除，电脑上的文件保持不变');
+    });
+    const rect = button.getBoundingClientRect();
+    panel.showPopover();
+    panel.style.left = Math.max(8, Math.min(x || rect.left, innerWidth - panel.offsetWidth - 8)) + 'px';
+    panel.style.top = Math.max(8, Math.min(y || rect.bottom, innerHeight - panel.offsetHeight - 8)) + 'px';
+    create.focus({ preventScroll: true });
+  }
   async function showEmptyFolder(result) {
     outlineCollapsed = true;
     mountedFolders = result.folders;
+    documentLayout.shell.classList.remove('mia-hide-library');
     documentLocation = 'folder:' + normFolder(result.folder).toLowerCase();
     docSearch.value = '';
     await selectDoc('', { recordOpen: false });
@@ -1496,6 +1535,10 @@
     mountedFolders = Array.isArray(result.folders) ? result.folders : mountedFolders;
     docs = await api.list('markdown');
     const folderKey = 'folder:' + normFolder(result.folder).toLowerCase();
+    if (!refresh) {
+      outlineCollapsed = true;
+      documentLayout?.shell.classList.remove('mia-hide-library');
+    }
     documentLocation = folderKey;
     $('md-search').value = '';
     const targetPrefix = folderKey.slice(7);
@@ -1531,8 +1574,6 @@
         docList({ revealActive: true });
       }
     } else if (first) {
-      outlineCollapsed = true;
-      documentLayout?.shell.classList.remove('mia-hide-library');
       await selectDoc(first);
     } else {
       docList({ revealActive: true });
@@ -1819,9 +1860,10 @@
   }
   function toggleOutline() {
     if (!current) return;
-    outlineCollapsed = documentLayout.shell.classList.contains('mia-outline');
-    documentLayout.shell.classList.remove('mia-hide-library');
-    if (narrowDocumentLayout()) setNarrowNotesOnly(true);
+    const shell = documentLayout.shell;
+    outlineCollapsed = shell.classList.contains('mia-outline');
+    shell.classList.toggle('mia-hide-library', outlineCollapsed);
+    setNarrowNotesOnly(narrowDocumentLayout() && !outlineCollapsed);
     syncDocumentNavigation();
   }
   function renderOutline(headings) {
@@ -2680,7 +2722,7 @@
     true
   );
   document.addEventListener('keydown', (event) => {
-    if (event.isComposing || pptActive || $('md-folder-dialog')?.open) return;
+    if (event.isComposing || pptActive || $('md-folder-dialog')?.open || $('md-folder-actions')?.matches(':popover-open')) return;
     if (!document.querySelector('#page-markdown.is-active')) return;
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
       if (event.defaultPrevented || $('md-delete-dialog').open) return;
@@ -2915,6 +2957,10 @@
       };
       const libraryHead = documentLayout.library.querySelector('.mia-library-head');
       if (libraryHead) {
+        const openLocal = iconButton(document.createElement('button'), 'folder', '打开本地文件夹');
+        openLocal.id = 'md-add-local-folder';
+        openLocal.onclick = safe(() => openLocalFolder(false));
+        libraryHead.append(openLocal);
         const brandEl = libraryHead.querySelector('.mia-brand');
         if (brandEl) brandEl.textContent = '随序';
         const openFolderTop = document.createElement('button');
@@ -3047,6 +3093,7 @@
             </div>
             <div class="md-start-links">
               <button type="button" id="welcome-folder">打开文件夹</button>
+              <button type="button" id="welcome-create-folder">新建文件夹</button>
               <button type="button" id="md-paste">从剪贴板新建</button>
             </div>
           </div>
@@ -3063,6 +3110,7 @@
         </section>`;
       $('welcome-open').onclick = () => $('md-import').click();
       $('welcome-folder').onclick = safe(() => openLocalFolder(false));
+      $('welcome-create-folder').onclick = () => $('md-create-folder').click();
       $('welcome-new').onclick = () => $('md-new').click();
       $('md-clear-cards').onclick = () => $('md-clear-recent').click();
       const paste = $('md-paste');
@@ -3278,7 +3326,8 @@
       collapse.textContent = '返回列表';
       collapse.setAttribute('aria-controls', 'md-outline');
       collapse.onclick = () => {
-        toggleOutline();
+        outlineCollapsed = true;
+        syncDocumentNavigation();
         $('md-search').focus();
       };
       const outlineBack = action('md-outline-back', 'sidebar', '返回编辑区');

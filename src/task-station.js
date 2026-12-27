@@ -45,8 +45,9 @@ window.SuiraStation = (() => {
       if (task) editor(task, defaults.get(id));
     }
     $('task-decorate').onclick = () => decorate(selectedTask()?.id);
+    const artStyle = task => task && (window.SuiraFolderCatalog.normalize(task.folderStyle) || defaults.get(task.id));
     function folder(task) {
-      const style = window.SuiraFolderCatalog.normalize(task.folderStyle) || defaults.get(task.id);
+      const style = artStyle(task);
       const group = document.createElement('div');
       group.className = 'tray-wrap';
       const btn = document.createElement('button');
@@ -75,6 +76,11 @@ window.SuiraStation = (() => {
       const focused = document.activeElement?.dataset.task;
       defaults = new Map([...tasks].sort((a,b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
         .map((task, i) => [task.id, art.defaultStyle(i)]));
+      const byId = new Map(open.map(t => [t.id, t]));
+      for (const option of target.options) {
+        const task = byId.get(option.value);
+        option.dataset.paint = (artStyle(task) || art.defaultStyle(0)).tone;
+      }
       trays.replaceChildren(...recent.map(folder));
       if (focused) focusCurrent(focused);
       if (!recent.length) {

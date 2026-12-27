@@ -63,6 +63,7 @@
     if (select.nextElementSibling !== host) select.after(host);
     const selected = select.options[select.selectedIndex];
     const label=selected?.label || '请选择', unavailable=select.matches(':disabled');
+    if (select.dataset.menu === 'task') host.dataset.paint = selected?.dataset.paint || '';
     if(caption.textContent!==label) caption.textContent=label;
     if(trigger.dataset.hint!==label) trigger.dataset.hint=label;
     if(trigger.disabled!==unavailable) trigger.disabled=unavailable;
@@ -87,6 +88,7 @@
       row.id = menu.id + '-' + index; row.dataset.index = String(index); row.className = 'glass-select-option';
       row.setAttribute('role', 'option'); row.setAttribute('aria-selected', String(index === select.selectedIndex));
       row.setAttribute('aria-disabled', String(Boolean(disabled(option)))); row.textContent = option.label;
+      if (option.dataset.paint) row.dataset.paint = option.dataset.paint;
       menu.append(row);
     });
     position(instance);
@@ -157,6 +159,7 @@
     const host = document.createElement('span'), trigger = document.createElement('button'), caption = document.createElement('span'), menu = document.createElement('div');
     host.className = 'glass-select'; trigger.type = 'button'; trigger.className = 'glass-select-trigger'; caption.className = 'glass-select-value';
     menu.className = 'glass-select-menu'; menu.id = 'glass-select-' + ++serial; menu.hidden = true;
+    if (select.dataset.menu) menu.dataset.menu = select.dataset.menu;
     menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', nameOf(select));
     trigger.setAttribute('role', 'combobox'); trigger.setAttribute('aria-haspopup', 'listbox'); trigger.setAttribute('aria-controls', menu.id); trigger.setAttribute('aria-expanded', 'false');
     const arrow = document.createElement('span'); arrow.className = 'glass-select-arrow'; arrow.setAttribute('aria-hidden', 'true');
