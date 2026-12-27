@@ -86,7 +86,6 @@ app.whenReady().then(async () => {
       { name: '1024', size: 1024, renderSize: 2048 },
       { name: '512', size: 512, renderSize: 2048 },
       { name: '256', size: 256, renderSize: 1024 },
-      { name: '180', size: 180, renderSize: 1440 },
       { name: '64', size: 64, renderSize: 512 },
       { name: '48', size: 48, renderSize: 384 },
       { name: '32', size: 32, renderSize: 256 },
@@ -98,14 +97,6 @@ app.whenReady().then(async () => {
     fs.writeFileSync(path.join(assetsDir, 'logo.png'), bufs['1024']);
     fs.writeFileSync(path.join(assetsDir, 'icon.png'), bufs['512']);
     fs.writeFileSync(path.join(assetsDir, 'suira-icon-runtime.png'), bufs['256']);
-
-    // Reuse the same artwork for the portal when building from the full tree.
-    const portal = path.join(__dirname, 'pay-portal', 'public');
-    if (fs.existsSync(portal)) {
-      fs.writeFileSync(path.join(portal, 'icon.png'), bufs['256']);
-      fs.writeFileSync(path.join(portal, 'apple-touch-icon.png'), bufs['180']);
-      fs.writeFileSync(path.join(portal, 'favicon-32.png'), bufs['32']);
-    }
 
     const ico = await pngToIco([bufs['256'], bufs['64'], bufs['48'], bufs['32'], bufs['24'], bufs['16']]);
     fs.writeFileSync(path.join(assetsDir, 'icon.ico'), ico);

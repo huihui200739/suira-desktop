@@ -350,7 +350,7 @@ dialog.panel-guide.is-standalone::backdrop {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--tour-mock-chip);
-  color: var(--tour-accent);
+  color: var(--tour-blue);
   font-size: 11px;
   font-weight: 600;
 }
@@ -533,7 +533,7 @@ dialog.panel-guide.is-standalone::backdrop {
 .tour-mini-cap-face b {
   font-size: 11px;
   font-weight: 700;
-  color: var(--tour-accent);
+  color: var(--tour-blue);
   line-height: 1.1;
 }
 .tour-mini-cap-face small {
@@ -574,14 +574,14 @@ dialog.panel-guide.is-standalone::backdrop {
 }
 .guide-preset-card svg { width: 22px; height: 22px; color: var(--tour-sub); }
 .panel-guide .guide-preset-card[aria-pressed="true"] {
-  border-color: var(--tour-accent);
-  color: var(--tour-accent);
+  border-color: var(--tour-blue);
+  color: var(--tour-blue);
   background: var(--tour-active);
   box-shadow: 0 6px 16px var(--tour-picked-shadow);
   transform: translateY(-2px);
 }
 .panel-guide .guide-preset-card[aria-pressed="true"] svg { color: inherit; }
-.panel-guide .guide-preset-card:hover { transform: translateY(-2px); border-color: var(--tour-accent); }
+.panel-guide .guide-preset-card:hover { transform: translateY(-2px); border-color: var(--tour-blue); }
 #tour-detail { font-size: 13px; min-height: 20px; line-height: 1.6; text-wrap: pretty; }
 
 /* Step 3: Clean Status Pill + Compact Glass Options + Model Progress */
@@ -639,7 +639,7 @@ dialog.panel-guide.is-standalone::backdrop {
   height: 34px;
   border-radius: 10px;
   flex: none;
-  color: var(--tour-accent);
+  color: var(--tour-blue);
   background: var(--tour-active);
 }
 .tour-symbol svg { width: 18px; height: 18px; }
@@ -691,7 +691,7 @@ dialog.panel-guide.is-standalone::backdrop {
   height: 100%;
   width: 0;
   border-radius: inherit;
-  background: var(--tour-accent);
+  background: var(--tour-blue);
   transition: width .28s ease;
 }
 #tour-models button {
@@ -735,7 +735,7 @@ dialog.panel-guide.is-standalone::backdrop {
 .panel-guide[data-step="0"] #tour-back { visibility: hidden; }
 .tour-foot #guide-apply {
   justify-self: end;
-  color: var(--seal-on);
+  color: var(--tour-white);
   padding: 10px 20px;
   background: var(--tour-button);
   box-shadow: inset 0 1px 0 var(--tour-highlight), 0 6px 16px var(--tour-button-shadow);
@@ -752,7 +752,7 @@ dialog.panel-guide.is-standalone::backdrop {
   background: var(--tour-line);
   transition: width .26s ease, background-color .22s;
 }
-#tour-progress .current { width: 22px; background: var(--tour-accent); }
+#tour-progress .current { width: 22px; background: var(--tour-blue); }
 
 /* Responsive short/narrow viewports (guarantee zero vertical scrollbars) */
 .panel-guide[data-step="3"] #guide-title { font-size: 22px; }

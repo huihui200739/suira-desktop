@@ -151,7 +151,7 @@
               </div>
               <div class="tour-mock-card">
                 <span class="tour-mock-tag">设计师色卡</span>
-                <strong>随序柿橙 · 视觉主色</strong>
+                <strong>随序蓝 · 视觉主色</strong>
                 <div class="tour-mock-swatches">
                   <i class="tour-swatch is-a"></i>
                   <i class="tour-swatch is-b"></i>
@@ -160,7 +160,7 @@
               </div>
             </div>
             <i id="tour-box"><b></b><b></b><b></b><b></b><span class="tour-scan"></span><em id="tour-dims"></em></i>
-            <span id="tour-result">${check}<span>已框选</span><em class="tour-result-pill" id="tour-result-ocr">提字：评审新版设计稿</em><em class="tour-result-pill" id="tour-result-color">色卡 · 随序柿橙</em></span>
+            <span id="tour-result">${check}<span>已框选</span><em class="tour-result-pill" id="tour-result-ocr">提字：评审新版设计稿</em><em class="tour-result-pill" id="tour-result-color">色卡 · 随序蓝</em></span>
           </button>
         </div>
         <div class="tour-main">
@@ -278,8 +278,8 @@
       const colorLabel = $('tour-result-color');
       if (ocrLabel && colorLabel) {
         const rightSide = xPercent > 52;
-        ocrLabel.textContent = rightSide ? '提字：随序柿橙 · 视觉主色' : '提字：评审新版设计稿';
-        colorLabel.textContent = rightSide ? '取色：冰川青 · 暖琥珀' : '取色：随序柿橙';
+        ocrLabel.textContent = rightSide ? '提字：随序蓝 · 视觉主色' : '提字：评审新版设计稿';
+        colorLabel.textContent = rightSide ? '取色：冰川青 · 暖琥珀' : '取色：随序蓝';
       }
       $('guide-title').textContent = '框选成功';
       $('tour-caption').textContent = '正式截图时，框选后按 Enter 直接复制，还能一键提字、取色或钉图。再拖一次可重选。';

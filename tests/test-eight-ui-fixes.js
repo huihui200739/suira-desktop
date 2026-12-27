@@ -527,7 +527,7 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.ok(await client.evaluate(`(() => {
         const style = getComputedStyle(document.querySelector('dialog.panel-guide'));
         const current = document.querySelector('#tour-progress .current');
-        return ['tone', 'sub', 'line', 'soft', 'accent', 'active'].every(name =>
+        return ['tone', 'sub', 'line', 'soft', 'blue', 'active'].every(name =>
           style.getPropertyValue('--tour-' + name).trim()) &&
           current && getComputedStyle(current).backgroundColor !== 'rgba(0, 0, 0, 0)';
       })()`), 'The guide theme and current step indicator must be visible');
