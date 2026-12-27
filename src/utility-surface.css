@@ -175,6 +175,10 @@ select:focus-visible {
   letter-spacing:0; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4;
   text-autospace:no-autospace;
 }
+#tool-content[aria-labelledby="tab-translate"] .text-tool-split textarea {
+  font-size:15px; line-height:1.75; font-kerning:normal;
+  text-autospace:normal; text-spacing-trim:normal; line-break:strict;
+}
 .text-tool-split textarea::placeholder { color:var(--ink-muted); font-size:14px; }
 .text-tool-foot {
   display:flex; flex:none; align-items:center; padding:14px var(--tool-gutter) 16px; gap:9px;

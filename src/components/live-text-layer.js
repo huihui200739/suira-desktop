@@ -367,6 +367,34 @@
     return out;
   }
 
+  const CJK_NO_LINE_START = /^[，。！？；：、）》」』】〉〕〗.,!?;:)\]]$/;
+  const CJK_NO_LINE_END = /^[（《「『【〈〔〖(\[]$/;
+  const CJK_LATIN_BOUNDARY = /([\u2e80-\u9fff\uf900-\ufaff])([A-Za-z0-9])|([A-Za-z0-9%])([\u2e80-\u9fff\uf900-\ufaff])/gu;
+
+  function countCjkLatinBoundaries(str) {
+    let count = 0;
+    const s = String(str || '');
+    CJK_LATIN_BOUNDARY.lastIndex = 0;
+    while (CJK_LATIN_BOUNDARY.exec(s)) count += 1;
+    return count;
+  }
+
+  function splitCjkLatinRuns(str) {
+    const s = String(str || '');
+    if (!s) return [];
+    const runs = [];
+    let last = 0;
+    CJK_LATIN_BOUNDARY.lastIndex = 0;
+    let m;
+    while ((m = CJK_LATIN_BOUNDARY.exec(s))) {
+      const cut = m.index + 1;
+      if (cut > last) runs.push(s.slice(last, cut));
+      last = cut;
+    }
+    if (last < s.length) runs.push(s.slice(last));
+    return runs;
+  }
+
   function estimateCharWidth(ch, fontSize) {
     return /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch) ? fontSize * 0.98 : fontSize * 0.56;
   }
@@ -374,19 +402,41 @@
   function wrapLineForWidth(text, maxWidth, fontSize, measureFn) {
     const clean = String(text || '').trim();
     if (!clean) return [''];
-    const measure = typeof measureFn === 'function'
+    const baseMeasure = typeof measureFn === 'function'
       ? (str) => measureFn(str, fontSize)
       : (str) => Array.from(str).reduce((acc, ch) => acc + estimateCharWidth(ch, fontSize), 0);
+    // Reserve CSS text-autospace (1/8 em per CJK-Latin/number boundary) so lines never clip.
+    const measure = (str) => baseMeasure(str) + countCjkLatinBoundaries(str) * fontSize * 0.125;
     if (measure(clean) <= maxWidth) return [clean];
     const lines = [];
     let current = '';
-    // Prefer word breaks in Latin text, but allow long URLs and CJK to wrap.
-    for (const word of clean.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|./gu) || []) {
+    // Keep Latin words and number+unit pairs atomic; respect CJK kinsoku punctuation rules.
+    const tokenRe = /\d+(?:\.\d+)?[ ](?:[KMGTPE]?B|[kMG]?Hz|fps|px|rem|em|ic|ch|ms|dpi|ppi|dB)\b|[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|./gu;
+    const tokens = clean.match(tokenRe) || [];
+    for (const word of tokens) {
       if (measure(current + word) <= maxWidth) {
         current += word;
         continue;
       }
-      if (current.trim()) lines.push(current.trimEnd());
+      // Kinsoku: avoid stranding closing/pause punctuation at line start by pulling previous char or keeping tight.
+      if (CJK_NO_LINE_START.test(word) && current.length >= 2) {
+        const chars = Array.from(current);
+        const tail = chars.pop();
+        const head = chars.join('').trimEnd();
+        if (head) lines.push(head);
+        current = tail + word;
+        continue;
+      }
+      if (current.trim()) {
+        const chars = Array.from(current.trimEnd());
+        if (chars.length >= 2 && CJK_NO_LINE_END.test(chars[chars.length - 1])) {
+          const opener = chars.pop();
+          lines.push(chars.join('').trimEnd());
+          current = opener + word.trimStart();
+          continue;
+        }
+        lines.push(current.trimEnd());
+      }
       current = '';
       for (const ch of word.trimStart()) {
         if (current && measure(current + ch) > maxWidth) {
@@ -406,14 +456,21 @@
     const h = Math.max(1, Number(maxHeight) || 1);
     const maxFont = clamp(Math.floor(Math.min(h * 0.74, fontLimit)), 10, 32);
     const minFont = 9;
-    let best = { fontSize: minFont, lines: [String(text || '').trim()], lineHeight: Math.round(minFont * 1.24) };
+    let best = { fontSize: minFont, lines: [String(text || '').trim()], lineHeight: Math.round(minFont * 1.28) };
 
     for (let fontSize = maxFont; fontSize >= minFont; fontSize -= 1) {
-      const lineHeight = Math.max(fontSize + 2, Math.round(fontSize * 1.22));
       const lines = wrapLineForWidth(text, w, fontSize, measureFn);
+      const ratio = lines.length > 1 ? 1.34 : 1.24;
+      const lineHeight = Math.max(fontSize + 3, Math.round(fontSize * ratio));
       best = { fontSize, lines, lineHeight };
       if (lines.length * lineHeight <= h) {
         return best;
+      }
+      if (lines.length > 1) {
+        const compactLh = Math.max(fontSize + 2, Math.round(fontSize * 1.24));
+        if (lines.length * compactLh <= h) {
+          return { fontSize, lines, lineHeight: compactLh };
+        }
       }
     }
     return best;
@@ -461,7 +518,7 @@
     ctx.closePath();
   }
 
-  const PATCH_FONT_FAMILY = '"MiSans VF", "Segoe UI", "Microsoft YaHei UI", sans-serif';
+  const PATCH_FONT_FAMILY = '"MiSans VF", "MiSans Fallback", "Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif';
   let sharedMeasureCtx = null;
 
   function getSharedMeasureFn(ctx) {
@@ -579,8 +636,19 @@
       ctx.font = `500 ${layout.fontSize}px ${PATCH_FONT_FAMILY}`;
       const blockH = layout.lines.length * layout.lineHeight;
       const startY = layout.patchY + (layout.patchH - blockH) / 2 + layout.lineHeight / 2;
+      const autospaceGap = layout.fontSize * 0.125;
       for (let i = 0; i < layout.lines.length; i += 1) {
-        ctx.fillText(layout.lines[i], layout.patchX + 3, startY + i * layout.lineHeight);
+        const y = startY + i * layout.lineHeight;
+        const runs = splitCjkLatinRuns(layout.lines[i]);
+        if (runs.length <= 1) {
+          ctx.fillText(layout.lines[i], layout.patchX + 3, y);
+        } else {
+          let x = layout.patchX + 3;
+          for (let r = 0; r < runs.length; r += 1) {
+            ctx.fillText(runs[r], x, y);
+            x += ctx.measureText(runs[r]).width + autospaceGap;
+          }
+        }
       }
       ctx.restore();
     }
@@ -804,6 +872,10 @@
           const layout = layouts[i];
           span.style.fontFamily = PATCH_FONT_FAMILY;
           span.style.fontWeight = '500';
+          span.style.fontKerning = 'normal';
+          span.style.textAutospace = 'normal';
+          span.style.textSpacingTrim = 'normal';
+          span.style.lineBreak = 'strict';
           span.style.boxSizing = 'border-box';
           span.style.padding = '0 3px';
           span.style.border = 'none';

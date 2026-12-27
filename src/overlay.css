@@ -1069,6 +1069,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .overlay-live-layer .live-text-box::selection { background: var(--live-box-selection); color: transparent; }
 .overlay-live-layer .live-text-box.is-translated {
   display: block; padding: 2px 4px; white-space: pre-wrap; word-break: break-word; overflow: hidden;
+  font-family: var(--font-ui); font-kerning: normal; text-autospace: normal; text-spacing-trim: normal; line-break: strict;
   color: var(--live-ink, var(--ink));
   background: var(--live-bg, color-mix(in srgb, var(--paper-raised) 95%, transparent));
   border-color: var(--live-border, color-mix(in srgb, var(--line-strong) 65%, transparent));

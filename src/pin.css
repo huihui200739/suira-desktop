@@ -5,6 +5,12 @@ html, body { width:100%;height:100%;margin:0;overflow:hidden;background:transpar
 button { font:inherit;font-variant-numeric:tabular-nums;color:inherit;cursor:pointer;border:0;background:transparent; }
 .pin-surface { position:relative;width:100%;height:100%;border:1px solid var(--floating-edge);border-radius:var(--radius-panel);overflow:hidden;background:var(--floating-surface);transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out); }
 #pin-image { display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;transition:opacity var(--dur-fast) var(--ease-out); }
+.pin-text {
+  margin:0;width:100%;height:100%;overflow:auto;padding:14px 16px;
+  white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;
+  font:400 var(--text-pin-size, 15px)/1.72 var(--font-ui);
+  font-kerning:normal;text-autospace:normal;text-spacing-trim:normal;line-break:strict;text-wrap:pretty;
+}
 .pin-bar { position:absolute;left:50%;bottom:8px;z-index:8;transform:translate(-50%,4px);display:flex;align-items:center;gap:2px;max-width:calc(100% - 12px);padding:4px;border-radius:12px;border:1px solid var(--overlay-capsule-edge, var(--floating-edge));background:var(--overlay-capsule-bg, var(--surface));box-shadow:var(--overlay-capsule-shadow, var(--control-shadow));backdrop-filter:blur(16px) saturate(1.16);opacity:0;transition:opacity var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out); }
 .pin-surface:hover .pin-bar,.pin-bar:focus-within { opacity:1;transform:translate(-50%,0); }
 body.is-dragging .pin-surface { cursor:grabbing; }
@@ -126,6 +132,7 @@ body.is-collapsed #pin-image,body.is-collapsed #pin-text,body.is-collapsed .pin-
 .live-text-box::selection { background: color-mix(in srgb, var(--accent) 48%, transparent); color: var(--on-accent); }
 .live-text-box.is-translated {
   display: block; padding: 2px 4px; white-space: pre-wrap; word-break: break-word; overflow: hidden;
+  font-family: var(--font-ui); font-kerning: normal; text-autospace: normal; text-spacing-trim: normal; line-break: strict;
   color: var(--live-ink, var(--ink));
   background: var(--live-bg, color-mix(in srgb, var(--paper-raised) 95%, transparent));
   border-color: var(--live-border, color-mix(in srgb, var(--line-strong) 65%, transparent));

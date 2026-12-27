@@ -90,7 +90,24 @@ document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWit
   assert.equal(docCss.includes('ideograph-alpha ideograph-numeric'), false, 'Broken Chromium-rejected text-autospace keywords must be gone');
 
   const utilityCss = read('src/utility-surface.css');
-  assert.ok(utilityCss.includes('text-autospace:no-autospace'), 'Text tools raw editors preserve literal whitespace');
+  assert.ok(utilityCss.includes('text-autospace:no-autospace'), 'Text tools raw convert editors preserve literal whitespace');
+  assert.ok(utilityCss.includes('#tool-content[aria-labelledby="tab-translate"] .text-tool-split textarea') &&
+    utilityCss.includes('text-autospace:normal'), 'Text tools translate mode enables text-autospace: normal');
+
+  // OCR / Live Translation / Pin Text typography invariants
+  const LiveText = require('../src/components/live-text-layer');
+  const kinsokuFit = LiveText.fitTextLines('测试中文排版禁则，避免标点出现在行首。', 120, 120, null, 16);
+  assert.ok(kinsokuFit.lines.length >= 2, `Expected multi-line wrap, got ${JSON.stringify(kinsokuFit.lines)}`);
+  assert.ok(kinsokuFit.lines.every((line) => !/^[，。！？；：、）》」』】]/.test(line)),
+    `Translated wrap must respect CJK kinsoku (no forbidden line-start punctuation): ${JSON.stringify(kinsokuFit.lines)}`);
+  const unitFit = LiveText.fitTextLines('当前设备支持高速存储128 GB与刷新率60 fps输出', 150, 120, null, 14);
+  assert.ok(unitFit.lines.some((line) => line.includes('128 GB')),
+    `Translated wrap must keep 128 GB atomic on one line: ${JSON.stringify(unitFit.lines)}`);
+  assert.ok(read('src/pin.css').includes('.pin-text') && read('src/pin.css').includes('text-autospace:normal'),
+    'Pinned text notes override <pre> with text-autospace: normal');
+  for (const rel of ['src/overlay.css', 'src/pin.css', 'src/ocr-window.css']) {
+    assert.ok(read(rel).includes('text-autospace: normal'), `${rel} translated overlays enable text-autospace: normal`);
+  }
 
   // Wave 2 full-product coverage invariants
   const firstRun = read('src/first-run.css');
