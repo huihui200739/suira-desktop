@@ -1,0 +1,96 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { connect } = require('./runtime-client');
+
+module.exports = async function check({ page, port, sockets, until, wait, click, task }) {
+  async function shot(target, name) {
+    if (!process.env.SUIRA_STATION_SHOTS) return;
+    await wait(450);
+    const {data} = await target.send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(path.join(process.env.SUIRA_STATION_SHOTS,name+'.png'),Buffer.from(data,'base64'));
+  }
+  async function windowFor(url) {
+    const child = await until(() => connect(port, t => t.url.includes(url)), url);
+    sockets.push(child.ws);
+    return child;
+  }
+  await page.evaluate('window.suira.settings.update({theme:"light",themePreset:"mist"})');
+  await until(() => page.evaluate('document.querySelectorAll("#station .tray").length === 3'), 'recent tasks');
+  await shot(page,'home');
+  const bounds = await page.evaluate('document.querySelector(".station-line").getBoundingClientRect().toJSON()');
+  assert.ok(bounds.width <= 526 && bounds.height <= 56, JSON.stringify(bounds));
+  await click('#station-all');
+  await click('#station-return');
+  await page.evaluate(`(() => {
+    document.getElementById("station-target").value = "${task.id}";
+    const el = document.getElementById("station-input");
+    el.value="第一屏只放最近在做的几件事。"; el.dispatchEvent(new Event('input'));
+  })()`);
+  await click('#station-send');
+  await until(() => page.evaluate('!document.getElementById("station-input").value'),'collected');
+  await click('#station [data-task="'+task.id+'"]');
+  await until(() => page.evaluate('!!document.querySelector(".entry-kind.note")'),'note in task');
+
+  await click('[data-shelf-filter="note"]');
+  await page.evaluate(`Array.from(document.querySelectorAll('.shelf-row')).find(r=>r.innerText.includes("第一屏")).querySelector('[data-row-action=write]').click();true`);
+  const note = await windowFor('notes.html');
+  await until(() => note.evaluate('document.querySelector(".tiptap")?.innerText.includes("第一屏")'),'note opened');
+  await note.send('Emulation.setDeviceMetricsOverride',{width:820,height:580,deviceScaleFactor:1,mobile:false});
+  assert.equal(await note.evaluate('window.NoteUI.toMarkdown({title:"灵感",text:"灵感"})'), '# 灵感');
+  await note.evaluate(`(() => {
+    const title = document.querySelector('#note-page-title');
+    title.value = '任务首页的留白';
+    title.dispatchEvent(new Event('input'));
+    document.querySelector('#note-promote-md').click();
+  })()`);
+  await until(() => page.evaluate('Array.from(document.querySelectorAll(".shelf-row")).some(r => r.innerText.includes("任务首页的留白"))'), 'live note change');
+  const md = await windowFor('tool=markdown');
+  await until(() => md.evaluate('document.getElementById("md-editor")?.value.includes("第一屏")'),'promoted');
+  await md.send('Emulation.setDeviceMetricsOverride',{width:1280,height:810,deviceScaleFactor:1,mobile:false});
+  await until(() => note.evaluate('!!document.querySelector("#note-related")?.checkVisibility()'), 'linked document');
+  assert.ok(await md.evaluate('document.querySelector("#md-source-note").checkVisibility()'));
+  const documentId = await page.evaluate("window.suira.workspace.list('markdown').then(items => items.find(item => item.meta.sourceNoteIds?.length)?.id)");
+  assert.ok(documentId);
+  const related = await md.evaluate('window.suira.workspace.related(' + JSON.stringify(documentId) + ',false)');
+  assert.equal(related.count,1);
+  await shot(note,'note');
+  await shot(md,'markdown');
+  await md.evaluate('document.getElementById("md-home").click();true');
+  await until(() => md.evaluate('document.getElementById("welcome-open").checkVisibility()'),'md landing');
+  await shot(md,'writing');
+  await click('[data-shelf-filter="all"]');
+  await shot(page,'task');
+  await until(() => page.evaluate('!!document.querySelector(".entry-kind.markdown")'),'doc in task');
+  await click('#shelf-select-toggle');
+  await page.evaluate('document.querySelectorAll(".shelf-row-check").forEach(c=>c.click());true');
+  await click('[data-batch-action="batch-compose"]');
+  await until(() => md.evaluate('document.getElementById("md-editor").value.includes("产品体验打磨")'),'composed');
+  await click('#shelf-back');
+  await click('#station-all');
+  await click('#station-return');
+  await click('[data-page="library"]');
+  await click('#library-writing');
+  await until(() => page.evaluate('document.querySelectorAll("#station-matches button").length >= 5'),'library writing picker');
+  await click('#station-dismiss');
+  await click('[data-page="shelf"]');
+  await page.evaluate('window.suira.settings.update({theme:"dark"})');
+  await page.send('Emulation.setDeviceMetricsOverride',{width:800,height:600,deviceScaleFactor:1,mobile:false});
+  await shot(page,'compact');
+  assert.equal(await page.evaluate('document.getElementById("station").scrollWidth > innerWidth'),false);
+  const imageResult = await page.evaluate(`(async () => {
+    const file = await new Promise(resolve => document.createElement('canvas').toBlob(resolve));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([file],'demo.png',{type:'image/png'}));
+    const input = document.getElementById('station-file');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+    return true;
+  })()`);
+  assert.ok(imageResult);
+  await until(() => page.evaluate('!document.getElementById("station-preview").hidden'),'image preview');
+  await click('#station-send');
+  await until(() => page.evaluate('window.suira.tasks.list().then(tasks => tasks.some(t => t.items.some(i => i.title === "任务图片" && i.kind === "image")))'),'image submission');
+  console.log('PASS station: real task collection, note, Markdown promotion, linked draft and compact layout');
+};

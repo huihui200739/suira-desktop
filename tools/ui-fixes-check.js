@@ -38,7 +38,7 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
    document.activeElement.blur();
    const results=[{isComposing:true},{ctrlKey:true},{shiftKey:true},{altKey:true},{metaKey:true}].map(dispatch);
    dispatch({repeat:true});
-   for(const selector of ['#task-search','#open-settings-btn']) {
+   for(const selector of ['#station-input','#open-settings-btn']) {
      document.querySelector(selector).focus();
      results.push(dispatch({}));
    }
@@ -78,6 +78,13 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
  const text='  First line\n\nSecond line  ',a=await main.evaluate('window.suira.content.addText('+JSON.stringify({text,title:'按钮验收 A',source:'clipboard'})+')'),b=await main.evaluate('window.suira.content.addText({text:"Second task item",title:"按钮验收 B",source:"clipboard"})'),task=await main.evaluate('window.suira.tasks.create("任务按钮验收")');
  for(const item of [a.item,b.item])assert.equal((await main.evaluate('window.suira.tasks.addItem('+JSON.stringify({taskId:task.task.id,itemId:item.id})+')')).ok,true);
  await click(main,'[data-page="shelf"]');
+ await click(main,'#station-all');
+ assert.ok(await main.evaluate(`(() => {
+   const field=document.querySelector('#task-search');
+   field.focus();
+   return document.activeElement===field && field.dispatchEvent(new KeyboardEvent('keydown',
+     {key:' ',code:'Space',cancelable:true,bubbles:true}));
+ })()`),'Space in task search preserves text input');
  await until(()=>main.evaluate('Boolean(document.querySelector('+JSON.stringify('.task-jewel[data-id="'+task.task.id+'"]')+'))'));
  await click(main,'.task-jewel[data-id="'+task.task.id+'"]');
  await until(()=>main.evaluate('document.querySelectorAll("#task-items [data-copy]").length===2'));

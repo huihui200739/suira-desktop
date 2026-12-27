@@ -27,6 +27,20 @@ async function until(fn, label = 'state') {
   const removedTask=store.createTask('验收中会删除的任务');store.addItemToTask(removedTask.id,item.id);
   store.addItem({ kind: 'text', title: '整理结果', text: '保留一个干净的阅读界面。', parentIds: [item.id], source: { type: 'derived' } });
   const link=store.addItem({ kind: 'link', title: '链接示例', text: 'https://example.com', source: { type: 'user' } });
+  if (process.argv.includes('--station')) {
+    store.updateTask(removedTask.id, { title: '旅行短片' });
+    const research = store.createTask('竞品研究');
+    const entries = [[task, 'panel-light.webp', '首页要保留足够的留白。'],
+      [removedTask, 'lake.webp', '日落后，留两秒给湖面。'],
+      [research, 'markdown.webp', '对比两版的编辑体验。']];
+    for (const [target, file, caption] of entries) {
+      const bytes = fs.readFileSync(path.join(root, 'pay-portal/public/shots', file));
+      const photo = store.addItem({kind:'image', title:'布局参考', thumbnail:'data:image/webp;base64,'+bytes.toString('base64')});
+      store.addItemToTask(target.id, photo.id);
+      const memo = store.createNote({text:caption});
+      store.addItemToTask(target.id, 'note:' + memo.id);
+    }
+  }
   const searchCheck = process.argv.includes('--search') && require('./search-flow-check');
   if (searchCheck) {
     searchCheck.seed(store, task);
@@ -61,7 +75,13 @@ async function until(fn, label = 'state') {
     assert.ok(box.hit, 'Reachable pointer target: ' + selector);
     for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
   };
+  if (process.argv.includes('--station')) {
+    await require('./station-check')({ page, port, sockets, until, wait, click, task });
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (searchCheck) {
+    await click('#station-all');
     await searchCheck.run({page, port, sockets, until, wait});
     assert.deepEqual(errors, []);
     return;

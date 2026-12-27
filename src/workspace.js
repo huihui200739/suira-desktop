@@ -1393,6 +1393,7 @@
     current = item?.id || '';
     previewRevision++;
     api.activeDocument?.(current);
+    if ($('md-source-note')) $('md-source-note').hidden = !item?.meta?.sourceNoteIds?.length;
     void syncMarkdownBackdrop();
     revision = savedRevision = 0;
     if (!current) {
@@ -3077,6 +3078,12 @@
       outline.setAttribute('aria-controls', 'md-outline');
       outline.onclick = toggleOutline;
       $('md-words').after($('md-status'));
+      const sourceNote = document.createElement('button');
+      sourceNote.id = 'md-source-note';
+      sourceNote.textContent = '查看原速记';
+      sourceNote.hidden = true;
+      sourceNote.onclick = safe(async () => checked(await api.related(current, true)));
+      $('md-status').after(sourceNote);
       const more = action('md-more', 'more', '更多文档操作');
       more.setAttribute('aria-expanded', 'false');
       more.setAttribute('aria-controls', 'md-file-menu');

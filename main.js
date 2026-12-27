@@ -4709,6 +4709,19 @@ function registerIpc() {
   });
   windowIpc.handle('window:state',event=>{const win=senderWindow(event);return {focused:Boolean(win?.isFocused()),maximized:Boolean(win?.isMaximized())};});
   windowIpc.handle('window:hide', event => senderWindow(event)?.hide());
+  function openMarkdownById(id) {
+    const item = store.getItem(id);
+    if (item?.meta?.workspace !== 'markdown') return false;
+    const current = [...activeDocuments.values()].find(entry => entry.id === id && !entry.win.isDestroyed());
+    if (current) { current.win.show(); current.win.focus(); return true; }
+    const win = showWorkspaceWindow('markdown');
+    win.__openedDoc = item.id;
+    if (!win.webContents.isLoadingMainFrame()) {
+      win.__openedDoc = '';
+      win.webContents.send('workspace:file-opened', { id: item.id, recovered: false });
+    }
+    return true;
+  }
   windowIpc.handle('search:open-result', async (_event,id) => {
     if (typeof id !== 'string') return false;
     if (id.startsWith('note:')) { await noteDomain.open(id.slice(5)); return true; }
@@ -4725,12 +4738,41 @@ function registerIpc() {
     }
     const item = store.getItem(id.slice(9));
     if (!id.startsWith('document:') || !['calendar','markdown'].includes(item?.meta?.workspace)) return false;
+    if (item.meta.workspace === 'markdown') return openMarkdownById(item.id);
     const win = showWorkspaceWindow(item.meta.workspace);
     if (win.webContents.isLoadingMainFrame()) win.__openedDoc = item.id;
     else win.webContents.send('workspace:file-opened',{id:item.id});
     return true;
   });
-  windowIpc.handle('workspace:open', (_event,type) => {if(!['calendar','markdown'].includes(type))return {ok:false};showWorkspaceWindow(type);return {ok:true};});
+  windowIpc.handle('workspace:related', (event, id, open) => {
+    if (typeof id !== 'string' || !id) return { ok: false };
+    const markdown = windowIpc.roleOf(event.sender) === 'markdown';
+    if (markdown && activeDocuments.get(event.sender.id)?.id !== id) return { ok: false };
+    const source = markdown ? store.getItem(id) : store.getNote(id);
+    if (!source) return { ok: false };
+    const links = markdown
+      ? (source.meta?.sourceNoteIds || []).map(noteId => store.getNote(noteId)).filter(Boolean)
+      : store.data.items.filter(item => item.meta?.workspace === 'markdown' && item.meta.sourceNoteIds?.includes(id));
+    if (!open) return { ok: true, count: links.length };
+    if (!links.length) return { ok: false, error: '关联内容已被移除' };
+    const visit = target => markdown ? noteDomain.open(target.id) : openMarkdownById(target.id);
+    if (links.length === 1) visit(links[0]);
+    else Menu.buildFromTemplate(links.map(item => ({
+      label: item.title.replaceAll('&', '&&'), click: () => visit(item)
+    }))).popup({ window: senderWindow(event) });
+    return { ok: true };
+  });
+  windowIpc.handle('workspace:open', (_event, type, id) => {
+    if (!['calendar', 'markdown'].includes(type)) return { ok: false };
+    if (id !== undefined) {
+      if (type !== 'markdown' || typeof id !== 'string' || store.getItem(id)?.meta?.workspace !== type) {
+        return { ok: false, error: '文档已不存在' };
+      }
+      return { ok: openMarkdownById(id) };
+    }
+    showWorkspaceWindow(type);
+    return { ok: true };
+  });
   windowIpc.handle('workspace:close-ready', event => {const win=senderWindow(event);if([...workspaceWindows.values()].includes(win)){win.__allowClose=true;win.close();}return {ok:true};});
   windowIpc.handle('workspace:cancel-close', event => {const win=senderWindow(event);if([...workspaceWindows.values()].includes(win))cancelWorkspaceClose(win);});
 
@@ -6648,19 +6690,7 @@ function registerIpc() {
       current.win.hide();
       return true;
     },
-    openMarkdownDoc: async (doc) => {
-      const item = store.getItem(doc.id);
-      if (item?.meta?.workspace !== 'markdown') return false;
-      const current = [...activeDocuments.values()].find(entry => entry.id === doc.id && !entry.win.isDestroyed());
-      if (current) { current.win.show(); current.win.focus(); return true; }
-      const win = showWorkspaceWindow('markdown');
-      win.__openedDoc = item.id;
-      if (!win.webContents.isLoadingMainFrame()) {
-        win.__openedDoc = '';
-        win.webContents.send('workspace:file-opened', { id: item.id, recovered: false });
-      }
-      return true;
-    },
+    openMarkdownDoc: doc => openMarkdownById(doc.id),
     openExternalUrl: (url) => shell.openExternal(url),
     openFolderPath: (dir) => shell.openPath(dir),
     getDisplays: () => screen.getAllDisplays(),
@@ -6668,7 +6698,7 @@ function registerIpc() {
   });
   taskSnapshotServiceRef = taskSnapshotService;
   registerTaskIpc({
-    handle: windowIpc.handle,
+    handle: windowIpc.handle, workspace, addImageToStore, addImageBufferToStore, nativeImage, broadcast,
     store,
     taskSnapshot: taskSnapshotService,
     isMainSender: (sender) => windowIpc.roleOf(sender) === 'main',

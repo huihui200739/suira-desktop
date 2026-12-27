@@ -38,6 +38,7 @@ const state = {
 };
 
 let shelfView = null;
+let station = null;
 let agentRadar = null;
 let shelfPinyinTimer = null;
 let shelfPinyinVersion = 0;
@@ -197,13 +198,15 @@ function syncShelfViewMode(mode) {
   const detailEl = $('#task-detail');
   if (detailEl) detailEl.hidden = next !== 'detail';
   const overviewEl = $('#shelf-overview');
-  if (overviewEl) overviewEl.hidden = next === 'detail';
+  if (overviewEl) overviewEl.hidden = next === 'detail' || Boolean(station?.home);
+  station?.sync(next);
 }
 let pendingTaskId = '';
 function openTaskDetail(taskId) {
   if (!taskId) return;
   pendingTaskId = '';
   state.selectedTaskId = taskId;
+  station?.remember(taskId);
   state.sceneCollapsed = false;
   syncShelfViewMode('detail');
   renderTaskDetail();
@@ -213,6 +216,7 @@ function openTaskDetail(taskId) {
 function closeTaskDetail() {
   syncShelfViewMode('overview');
   renderTaskList();
+  if (station?.home) return station.focusCurrent();
   const row = $('#task-list .task-row.is-active');
   (row || $('#task-search')).focus({preventScroll:true});
   row?.scrollIntoView({block:'nearest'});
@@ -269,6 +273,7 @@ function navigate(page) {
   if (page === 'shelf') {
     if (pendingTaskId) syncShelfViewMode('overview');
     else if (wasShelf && state.shelfViewMode === 'detail') closeTaskDetail();
+    else if (wasShelf) station?.showHome();
     const refresh = refreshShelf();
     const revision = shelfRefreshVersion;
     refresh.catch(error => {
@@ -670,6 +675,7 @@ function renderTaskList() {
     else list.insertBefore(node, current);
   });
   observeTaskCovers(list);
+  station?.render(state.tasks);
   syncShelfViewMode(state.shelfViewMode);
 }
 
@@ -770,6 +776,7 @@ function renderSceneDeck(task) {
     });
   });
 
+  capsule.hidden = !objects.length;
   if (badge) badge.textContent = suspended ? '现场已挂起' : '现场在线';
   if (summary) {
     const detail = objects.length ? `${objects.length} 个桌面对象 · 悬停标签可在缩略屏定位` : (snapshot.summary || '已保存桌面现场');
@@ -889,6 +896,11 @@ function taskItemView(item) {
 async function performShelfAction(type, itemId, meta = {}) {
   const task = selectedTask();
   const taskItem = task?.items.find((entry) => entry.id === itemId);
+  if (type === 'batch-compose' || type === 'write' || (taskItem?.meta?.noteId && ['preview', 'copy'].includes(type))) {
+    const result = await station.act(type, task, taskItem, meta);
+    if (result && type === 'batch-compose') shelfView?.exitSelection();
+    return result;
+  }
   if (type === 'copy') {
     const actionId = taskItem?.kind === 'text' || taskItem?.kind === 'link' || meta.copyShelf === '1'
       ? 'output.copy-shelf'
@@ -3531,10 +3543,12 @@ function installEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || $('#license-backdrop')?.hidden === false) return;
+    if ($('#station-picker')?.open) return;
     if (cycleWorkbenchPage(event)) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
         && $('#modal').hidden && $('#preview').hidden && !document.querySelector('.cmd-overlay-backdrop')) {
       const field = state.page === 'agents' && $('#ar-detail-backdrop').hidden ? $('#ar-search-input') : state.page === 'library' ? $('#library-search') : state.page === 'shelf' && state.shelfViewMode === 'overview' ? $('#task-search') : null;
+      if (field?.id === 'task-search' && station?.home) station.showAll();
       if (field?.checkVisibility()) {
         event.preventDefault();
         field.focus();
@@ -3633,6 +3647,13 @@ function installEvents() {
 /* ---------- init ---------- */
 
 async function init() {
+  if (!standaloneTool) {
+    station = window.SuiraStation?.mount({
+      openTaskDetail, selectedTask, refreshShelf, syncShelfViewMode, showGlobalToast,
+      label: taskStateLabel, escapeHtml
+    });
+    window.suira.notes?.onChanged?.(scheduleShelfRefresh);
+  }
   if (!standaloneTool) shelfView = window.SuiraShelfView?.mount($('#page-shelf'), {
     onAction: (type, itemId, meta) => performShelfAction(type, itemId, meta).catch((error) => {
       showGlobalToast(error.message || '任务操作失败', 'error');

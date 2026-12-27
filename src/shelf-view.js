@@ -1,7 +1,8 @@
 (() => {
   'use strict';
 
-  const KIND_LABELS = { text: '文字', image: '截图', link: '链接', files: '文件' };
+  const kindOf = item => item.meta?.noteId ? 'note' : item.meta?.workspace === 'markdown' ? 'markdown' : item.kind;
+  const KIND_LABELS = { note: '速记', markdown: '文档', text: '文字', image: '截图', link: '链接', files: '文件' };
   const SOURCE_LABELS = {
     screenshot: '区域截图', clipboard: '剪贴板', ocr: 'WinRT 离线识字', user: '手动收入',
     derived: '自动整理', shelf: '任务收录'
@@ -128,7 +129,7 @@
     const filteredRows = () => {
       const query = state.query.trim().toLocaleLowerCase();
       const rows = currentRows().filter((row) => {
-        const kindMatch = state.filter === 'all' || row.item.kind === state.filter;
+        const kindMatch = state.filter === 'all' || kindOf(row.item) === state.filter;
         const textMatch = !query || rowSearchText(row).includes(query) || rowMatchesPinyin(row);
         return kindMatch && textMatch;
       });
@@ -165,14 +166,16 @@
 
     const renderFilters = () => {
       const rows = currentRows();
-      const counts = { all: rows.length, text: 0, image: 0, link: 0, files: 0 };
+      const counts = { all: rows.length, note: 0, markdown: 0, text: 0, image: 0, link: 0, files: 0 };
       for (const row of rows) {
-        if (Object.hasOwn(counts, row.item.kind)) counts[row.item.kind] += 1;
+        const kind = kindOf(row.item);
+        if (Object.hasOwn(counts, kind)) counts[kind] += 1;
       }
       root.querySelectorAll('[data-shelf-filter]').forEach((button) => {
         const key = button.dataset.shelfFilter;
         const label = key === 'all' ? '全部' : (key === 'image' ? '图片' : (KIND_LABELS[key] || key));
         const active = state.filter === key;
+        if (key === 'note' || key === 'markdown') button.hidden = !active && !counts[key];
         button.setAttribute('aria-pressed', String(active));
         button.classList.toggle('is-active', active);
         const num = button.querySelector('.num');
@@ -197,6 +200,8 @@
     };
 
     const sourceLabelFor = (item, view) => {
+      if (kindOf(item) === 'note') return '速记 · 编辑后同步更新';
+      if (kindOf(item) === 'markdown') return 'Markdown 文档';
       const base = SOURCE_LABELS[item.source?.type] || item.source?.app || '本地收集';
       if (item.kind === 'image') return `来源：${base} · 点击缩略图可纯图预览`;
       if (hasDistinctClean(item, view)) {
@@ -211,6 +216,11 @@
     const entryActionsHtml = (item, view) => {
       const ocrBusy = Boolean(state.model.ocrBusy?.has?.(item.id));
       const eid = esc(item.id);
+      if (kindOf(item) === 'note' || kindOf(item) === 'markdown') {
+        return `<button type="button" class="is-main" data-row-action="write">${kindOf(item) === 'note' ? '编辑速记' : '继续写'}</button>
+          <button type="button" data-row-action="copy">复制</button>
+          <button type="button" class="is-danger" data-row-action="remove">移出</button>`;
+      }
       if (item.kind === 'image') {
         return `<button type="button" class="is-main" data-row-action="copy" data-copy="${eid}">复制图片</button>
           <button type="button" data-row-action="pin">贴到桌面</button>
@@ -238,6 +248,13 @@
         <button type="button" class="is-danger" data-row-action="remove" data-remove="${eid}">移出</button>`;
     };
 
+    const entryIcons = {
+      note: 'M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3 M13 20h7',
+      markdown: 'M14 3H5v18h14V8z M14 3v5h5 M8 16v-5l2.5 3 2.5-3v5 M16 11v5',
+      link: 'M10 14l4-4 M9 8l3-3a5 5 0 0 1 7 7l-3 3 M15 16l-3 3a5 5 0 0 1-7-7l3-3',
+      files: 'M3 6h7l2 2h9v11H3z',
+      text: 'M5 5h14 M5 10h14 M5 15h11 M5 20h7'
+    };
     const rowElement = (row) => {
       const item = row.item;
       const view = row.view || {};
@@ -254,19 +271,23 @@
       el.setAttribute('role', 'listitem');
       el.tabIndex = (state.focusId || state.selectedId) === item.id ? 0 : -1;
 
-      const bodyText = viewingRaw ? rawBodyText(item) : cleanBodyText(item, view);
+      let bodyText = viewingRaw ? rawBodyText(item) : cleanBodyText(item, view);
+      const kind = kindOf(item);
+      if (kind === 'markdown' && bodyText.split('\n')[0].trim() === '# ' + name.title) {
+        bodyText = bodyText.slice(bodyText.indexOf(name.title) + name.title.length).trimStart();
+      }
+      if ((kind === 'note' || kind === 'markdown') && bodyText.split('\n')[0] === name.title) {
+        bodyText = bodyText.slice(name.title.length).trimStart();
+      }
       const dimBadge = item.meta?.width && item.meta?.height
         ? `${item.meta.width}×${item.meta.height}`
         : (item.kind === 'image' ? 'PNG' : '');
 
-      let contentHtml = '';
+      let contentHtml = '', visual = '';
       if (item.kind === 'image') {
         const thumbSrc = row.imageSrc || item.thumbnail || '';
         const ocrChildren = view.ocrChildren || [];
-        const ocrLead = ocrChildren.length
-          ? `<p class="entry-text">${highlight(ocrChildren[0].text || '', query, false)}</p>`
-          : '<p class="entry-text">已保存在本地任务中，可直接复制、贴到桌面、纯图预览或离线提取文字。</p>';
-        const thumbHtml = thumbSrc
+        visual = thumbSrc
           ? `<button type="button" class="entry-thumb-btn" data-row-action="preview" aria-label="纯图预览 ${esc(name.title)}"><img src="${esc(thumbSrc)}" alt="${esc(name.title)}" loading="lazy">${dimBadge ? `<span class="entry-thumb-badge">${esc(dimBadge)}</span>` : ''}</button>`
           : `<button type="button" class="entry-thumb-btn" data-row-action="preview" aria-label="预览图片"><span class="entry-thumb-badge">图片</span></button>`;
         const extraOcr = ocrChildren.length > 0
@@ -278,9 +299,12 @@
               </div>`;
             }).join('')}</div>`
           : '';
-        contentHtml = `<div class="entry-shot-row">${thumbHtml}<div class="entry-body">${ocrChildren.length ? '' : ocrLead}${extraOcr}</div></div>`;
+        contentHtml = extraOcr;
       } else {
-        contentHtml = `<p class="entry-text">${highlight(bodyText, query, false)}</p>`;
+        visual = `<span class="entry-icon ${esc(kind)}" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="${entryIcons[kind] || entryIcons.text}"/></svg>
+        </span>`;
+        if (bodyText) contentHtml = `<p class="entry-text">${highlight(bodyText, query, false)}</p>`;
       }
 
       const verSwitchHtml = showSwitch
@@ -294,11 +318,11 @@
         ? `<input class="shelf-row-check" type="checkbox" aria-label="选择 ${esc(name.title)}"${checked ? ' checked' : ''}>`
         : '';
 
-      el.innerHTML = `${checkHtml}
+      el.innerHTML = `${checkHtml}${visual}
         <div class="entry-body">
           <div class="entry-head">
             <div class="entry-meta">
-              <span class="entry-kind ${esc(item.kind)}">${esc(KIND_LABELS[item.kind] || '内容')}</span>
+              <span class="entry-kind ${esc(kindOf(item))}">${esc(KIND_LABELS[kindOf(item)] || '内容')}</span>
               <b title="${esc(name.full)}">${highlight(name.title, query, false)}</b>
               <time>${esc(formatDate(item.createdAt))}</time>
             </div>

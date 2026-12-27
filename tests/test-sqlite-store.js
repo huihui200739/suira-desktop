@@ -79,6 +79,56 @@ async function populate(store) {
   return { item, link, task, note };
 }
 
+test('任务按 ID 引用速记与文档，重启、编辑、移出和多选整理保持一致', async t => {
+  let store;
+  t.after(() => store?.dispose());
+  const dir = await fixture(t);
+  store = new SqliteSuiraStore(dir, OPTIONS);
+  const workspace = require('../lib/workspace').createWorkspace(store);
+  const handlers = new Map();
+  require('../lib/task-ipc').registerTaskIpc({
+    handle: (name, fn) => handlers.set(name, fn), store, workspace,
+    onChange() {}, broadcast() {}, copyText() {}
+  });
+  const run = (name, payload) => handlers.get('tasks:' + name)(null, payload);
+  assert.equal((await run('collect', {taskId:'foreign',text:'无效任务'})).ok, false);
+  assert.equal((await run('collect', {taskId:'',text:'',image:'data:text/html;base64,Zg=='})).ok, false);
+  assert.equal(store.data.tasks.length, 0);
+  const loose = Array.from({length:200}, (_,i) => store.createNote({text:'保留 ' + i}));
+  const { taskId } = await run('collect', {taskId:'',text:'我的想法'});
+  assert.equal(store.listNotes().length,201);
+  assert.ok(loose.every(n => store.getNote(n.id)));
+  const note = store.getNote(store.getTask(taskId).itemIds[0].slice(5));
+  const ref = 'note:' + note.id;
+  assert.deepEqual(store.getTask(taskId).itemIds,[ref]);
+  assert.equal(store.data.items.length,0);
+  store.updateNoteText(note.id,'改过的想法');
+  assert.equal((await run('list'))[0].items[0].text,'改过的想法');
+  await run('collect', {taskId:'',text:'https://example.com'});
+  assert.equal(store.data.tasks.length,1);
+  const linkId = store.getTask(taskId).itemIds[1];
+  assert.equal(store.getItem(linkId).kind,'link');
+  assert.equal((await run('compose', {taskId,itemIds:['foreign']})).ok,false);
+  const draft = await run('compose',{taskId,itemIds:[linkId,ref]});
+  const item = store.getItem(draft.id);
+  assert.ok(item.text.indexOf('改过的想法') < item.text.indexOf('https://example.com'));
+  assert.deepEqual(item.meta.sourceNoteIds,[note.id]);
+  workspace.save('markdown',{id:item.id,title:'独立文稿',text:'定稿'});
+  await store.save();
+  await store.dispose();
+  store = new SqliteSuiraStore(dir, OPTIONS);
+  assert.equal(store.listNotes().length,201);
+  assert.deepEqual(store.getItem(item.id).meta.sourceNoteIds,[note.id]);
+  assert.equal(store.listTasks()[0].items[0].text,'改过的想法');
+  assert.equal(store.listTasks()[0].items.at(-1).text,'定稿');
+  store.removeItemFromTask(taskId,ref);
+  assert.equal(store.getNote(note.id).text,'改过的想法');
+  store.addItemToTask(taskId,ref);
+  store.deleteNote(note.id);
+  assert.equal(store.listTasks()[0].items.length,2);
+  assert.equal(store.getItem(item.id).text,'定稿');
+});
+
 test('兼容 SuiraStore 的读写、直接修改、排序、配置和撤销', async t => {
   const directory = await fixture(t);
   assert.equal(isSqliteAvailable(), true);

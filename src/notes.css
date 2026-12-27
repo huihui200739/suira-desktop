@@ -298,3 +298,43 @@ html.notes-window {
   .note-search-wrap input:focus-visible { outline:none; box-shadow:none }
   .note-pages button:focus-visible { outline-offset:-2px }
 }
+
+/* Stationery shared with the task home. Preserve the editor's scroll host,
+   attachment handling, selection and reduced-width toolbar. */
+#note {
+  --note-side:color-mix(in srgb,var(--note-paper) 94%,var(--station-fog));
+  --note-line:color-mix(in srgb,var(--note-ink) 10%,transparent);
+  --note-inset:clamp(16px,4vw,44px);
+  .note-page {background:radial-gradient(ellipse 84% 72% at 48% 45%,var(--note-paper) 38%,var(--note-side))}
+  .note-head {border-color:transparent;background:transparent;backdrop-filter:none}
+  .note-meta-page {background:none;padding:0 2px;color:var(--note-muted)}
+  .note-writing {--note-measure:590px;padding-block-start:clamp(16px,5vh,56px);gap:12px}
+  .note-page-meta {font-size:11px;gap:7px}
+  .note-body {font-size:15px;line-height:1.83}
+  .note-page-title:not([data-has-title="false"]) {font-size:21px;line-height:1.4}
+  .note-meta-dot {box-shadow:0 0 0 4px var(--note-tone-soft)}
+  .note-format {
+    border-radius:20px;background:color-mix(in srgb,var(--note-paper) 95%,var(--note-ink));
+    border:1px solid var(--note-line);box-shadow:0 4px 20px color-mix(in srgb,var(--station-depth) 4%,transparent);
+  }
+  .note-format button {border-radius:16px;font-size:12px}
+  .note-format button[aria-pressed="true"],.note-promote-btn {
+    background:var(--note-paper);box-shadow:0 1px 4px color-mix(in srgb,var(--station-depth) 8%,transparent);
+  }
+  .note-promote-btn {border-color:transparent;color:var(--note-tone)}
+  .note-index {background:var(--note-side);border-color:transparent}
+  .note-search-wrap,.note-filters button,.note-new-page {border-radius:20px}
+  .note-pages {padding:4px}
+  .note-pages button {border-radius:14px;padding:12px 10px}
+  .note-pages button[aria-current=true] {border-color:transparent;box-shadow:0 4px 14px color-mix(in srgb,var(--station-depth) 4%,transparent)}
+  .note-pages button[aria-current=true]::before {display:none}
+  .note-pages b {font-size:13px;font-weight:580}
+  #note-related {color:var(--note-tone);border-radius:14px;background:var(--note-tone-soft);
+    padding:4px 9px;margin-left:auto;font-size:11px;white-space:nowrap}
+}
+@media(max-height:490px) {
+  #note .note-writing {padding-block-start:8px;gap:6px}
+  #note .note-page-meta {flex-wrap:wrap}
+}
+@media(max-width:500px) {#note .note-page-meta {flex-wrap:wrap}}
+@media(forced-colors:active) {#note .note-pages button[aria-current=true] {outline:1px solid Highlight}}

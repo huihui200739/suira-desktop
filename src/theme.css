@@ -3663,3 +3663,12 @@ dialog.panel-guide,
     --tour-progress-track: rgba(109, 179, 255, .18);
   }
 }
+
+/* Gentle washes for task and writing surfaces. */
+:root {
+  --station-fog:#8997c9;
+  --station-sky:#8eafff;
+  --station-honey:#ffcf80;
+  --station-mint:#85ddbf;
+  --station-depth:#182b50;
+}

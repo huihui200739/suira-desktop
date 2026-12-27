@@ -379,6 +379,7 @@ contextBridge.exposeInMainWorld('suira', {
     onInput: callback => subscribe('text-tools:input',callback)
   },
   workspace: {
+    related: (id,open) => ipcRenderer.invoke('workspace:related',id,open),
     capture:payload=>ipcRenderer.invoke('workspace:capture',payload),
     activeDocument:id=>ipcRenderer.send('workspace:active-document',id),
     calendarDraft:()=>ipcRenderer.invoke('workspace:calendar-draft'),
@@ -390,7 +391,7 @@ contextBridge.exposeInMainWorld('suira', {
     saveFile: id => ipcRenderer.invoke('workspace:save-file',id),
     onFileOpened: callback => subscribe('workspace:file-opened',callback),
     clipboard: () => ipcRenderer.invoke('workspace:clipboard'),
-    open: type => ipcRenderer.invoke('workspace:open',type),
+    open: (type,id) => ipcRenderer.invoke('workspace:open',type,id),
     onClosing: callback => subscribe('workspace:closing',callback),
     closeReady: () => ipcRenderer.invoke('workspace:close-ready'),
     cancelClose: () => ipcRenderer.invoke('workspace:cancel-close'),
@@ -431,6 +432,8 @@ contextBridge.exposeInMainWorld('suira', {
     select: choice => ipcRenderer.invoke('task-picker:select', choice)
   },
   tasks: {
+    collect: payload => ipcRenderer.invoke('tasks:collect', payload),
+    compose: payload => ipcRenderer.invoke('tasks:compose', payload),
     status: payload => ipcRenderer.invoke('tasks:status',payload),
     list: (options) => ipcRenderer.invoke('tasks:list', options),
     create: (title) => ipcRenderer.invoke('tasks:create', title),

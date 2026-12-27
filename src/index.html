@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="license-modal.css">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="first-run.css">
+  <link rel="stylesheet" href="station.css">
 </head>
 <body>
   <dialog id="panel-guide" class="panel-guide" aria-labelledby="guide-title" aria-describedby="tour-caption" hidden></dialog>
@@ -50,7 +51,32 @@
 
       <main class="main-scroll" id="main-scroll" tabindex="-1">
         <section class="page is-active" id="page-shelf" data-view="overview" aria-label="任务">
-          <div class="shelf-overview" id="shelf-overview">
+          <section class="station" id="station" aria-label="任务首页">
+            <div class="station-tools">
+              <button id="station-all" title="查找任务或内容"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>全部任务 <kbd>Ctrl F</kbd></button>
+              <button id="station-new" title="新建任务"><svg viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7q2 0 2 2v3m-9 7H5q-2 0-2-2m15-3v8m-4-4h8"/></svg>新建任务</button>
+            </div>
+            <div class="station-center">
+              <form id="station-compose">
+                <div class="station-line">
+                  <svg viewBox="0 0 24 24"><path d="M3 21l5-1L21 7l-4-4L4 16Zm11-15 4 4M4 16l4 4"/></svg>
+                  <button type="button" id="station-preview" title="移除图片" hidden><img alt="待收图片"> ×</button>
+                  <textarea id="station-input" aria-label="速记或收集" rows="1" placeholder="记下一句话，或粘贴图片、链接…" maxlength="20000"></textarea>
+                  <input type="file" id="station-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                  <button id="station-attach" type="button" aria-label="添加图片" title="添加图片"><svg viewBox="0 0 24 24"><path d="M21 11 12 20a6 6 0 0 1-8-9l9-9a4.5 4.5 0 0 1 6 7l-9 9a2.5 2.5 0 0 1-3-4L16 5"/></svg></button>
+                  <button id="station-send" type="submit" title="收下 (Enter)" aria-label="收下" disabled><svg viewBox="0 0 24 24"><path d="M20 5v8a2 2 0 0 1-2 2H4m5-5-5 5 5 5"/></svg></button>
+                </div>
+                <div class="station-under">
+                  <label><i></i>收进 <select aria-label="收进任务" id="station-target"></select></label>
+                  <span>Alt + ↓ 选任务　　 Shift + 回车换行</span>
+                </div>
+              </form>
+              <div id="station-trays"></div>
+              <button type="button" id="station-resume" hidden><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l3 2"/></svg><span></span> ›</button>
+            </div>
+          </section>
+          <div class="shelf-overview" id="shelf-overview" hidden>
+            <button class="station-return" id="station-return" type="button">‹　任务首页</button>
             <div class="task-heading">
               <div><h1>我的任务</h1><span id="task-summary"></span></div>
               <div class="task-progress"><span id="task-completion"></span><progress id="task-progress" aria-label="任务完成进度" max="1" value="0"></progress></div>
@@ -101,6 +127,7 @@
                     </div>
                   </div>
                   <div class="d-actions shelf-task-actions">
+                    <button class="d-quiet quiet-btn" id="station-link" type="button">＋ 速记 / 文档</button>
                     <button class="d-quiet quiet-btn" id="shelf-import" type="button">＋ 收入剪贴板</button>
                     <button class="d-hero-btn primary-btn" id="task-ctx-hero" type="button" data-scene-mode="capture">保存现场 <kbd>S</kbd></button>
                     <button class="win-icon-btn icon-btn" id="task-more-toggle" type="button" aria-label="更多任务操作" aria-expanded="false" popovertarget="task-more">
@@ -146,6 +173,8 @@
                 <div class="stream-bar shelf-toolbar" role="toolbar" aria-label="任务内容筛选与搜索">
                   <div class="shelf-type-filters text-filters" aria-label="按内容类型筛选">
                     <button type="button" data-shelf-filter="all" aria-pressed="true">全部 <span class="num">0</span></button>
+                    <button type="button" data-shelf-filter="note" aria-pressed="false" hidden>速记</button>
+                    <button type="button" data-shelf-filter="markdown" aria-pressed="false" hidden>文档</button>
                     <button type="button" data-shelf-filter="text" aria-pressed="false">文字 <span class="num">0</span></button>
                     <button type="button" data-shelf-filter="image" aria-pressed="false">图片 <span class="num">0</span></button>
                     <button type="button" data-shelf-filter="link" aria-pressed="false">链接 <span class="num">0</span></button>
@@ -178,6 +207,7 @@
               <footer class="detail-foot">
                 <span id="task-content-count">共 0 项，本地加密保存</span>
                 <div class="detail-foot-btns">
+                  <button type="button" class="d-quiet" id="station-add">收进此任务</button>
                   <button type="button" class="d-quiet" id="task-foot-copy">复制全部文字</button>
                   <button type="button" class="d-quiet" id="task-foot-export">导出 Markdown</button>
                 </div>
@@ -188,6 +218,7 @@
           <div class="shelf-batch-bar" id="shelf-batch-bar" hidden>
             <span id="shelf-selected-count">已选 0 项</span>
             <button class="quiet-btn" type="button" data-batch-action="batch-copy">复制所选文字</button>
+            <button class="quiet-btn" type="button" data-batch-action="batch-compose">整理成文档</button>
             <button class="quiet-btn" type="button" data-batch-action="batch-export">导出所选 Markdown</button>
             <button class="quiet-btn" type="button" data-batch-action="batch-remove">移出任务</button>
             <button class="quiet-btn" id="shelf-select-exit" type="button">退出多选</button>
@@ -199,7 +230,7 @@
             <div>
               <h1>素材库<span class="lib-count"></span></h1>
             </div>
-            <div class="page-actions"><button class="quiet-btn" type="button" id="library-select" aria-pressed="false">多选</button><button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button></div>
+            <div class="page-actions"><button class="quiet-btn" type="button" id="library-writing">速记与文档</button><button class="quiet-btn" type="button" id="library-select" aria-pressed="false">多选</button><button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button></div>
           </div>
           <div class="toolbar">
             <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 4.1 4.1"/></svg><input id="library-search" type="search" aria-label="搜索素材库" aria-controls="library-grid" placeholder="搜索文字、图片内容、标签或来源" title="空格分隔多个关键词，用引号精确查找短语。图片内容需先提取文字。" autocomplete="off"></div>
@@ -985,10 +1016,15 @@
       </div>
     </div>
   </div>
+  <dialog id="station-picker" aria-labelledby="station-picker-heading">
+    <header><b id="station-picker-heading">速记与文档</b><button id="station-dismiss" aria-label="关闭">×</button></header>
+    <input type="search" id="station-find" placeholder="查找速记或文档" aria-label="查找速记或文档">
+    <div id="station-matches"></div>
+  </dialog>
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="components/search-excerpt.js"></script>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
-  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="app.js"></script>
+  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="task-station.js"></script><script src="app.js"></script>
   <script src="library-tools.js"></script><script src="studio.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>

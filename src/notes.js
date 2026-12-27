@@ -117,9 +117,20 @@ function applyPinnedUi(pinned) {
   $('#note-meta-pin').hidden = !state.pinned;
 }
 
+async function updateRelated() {
+  const id = state.id;
+  const button = $('#note-related');
+  if (!id || !window.suira.workspace?.related || !button) return;
+  const result = await window.suira.workspace.related(id, false).catch(() => null);
+  if (id !== state.id) return;
+  button.hidden = !result?.count;
+  button.textContent = '关联文档' + (result?.count > 1 ? ' · ' + result.count : '');
+}
+
 function renderNote(note, { windowPinned } = {}) {
   if (!note) return;
   state.id = note.id;
+  updateRelated();
   const resolvedPinned = typeof windowPinned === 'boolean' ? windowPinned : Boolean(note.pinned);
   document.title = `随序 ${note.title || '速记'}`;
   $('#note-title').textContent = note.text || note.customTitle ? (note.title || '速记') : '随序速记';
@@ -253,11 +264,19 @@ async function boot() {
     finally { button.disabled = false; }
   });
   body.addEventListener('note-file-error', event => showError(event.detail));
+  window.addEventListener('focus', updateRelated);
+  $('#note-related')?.addEventListener('click', async () => {
+    try {
+      if (!await flushBeforeSwitch()) return;
+      const result = await window.suira.workspace.related(state.id, true);
+      if (!result?.ok) { showNotice(result?.error || '关联文档不可用'); updateRelated(); }
+    } catch (error) { showNotice(error.message); }
+  });
   const promoteBtn = $('#note-promote-md');
   promoteBtn?.addEventListener('click', async () => {
     promoteBtn.disabled = true;
     try {
-      await flushBeforeSwitch();
+      if (!await flushBeforeSwitch()) return;
       const rawTitle = title.value.trim();
       const plainText = editor.text();
       const firstLine = plainText.split(/\r?\n/).find(line => line.trim())?.trim() || '';
@@ -266,10 +285,11 @@ async function boot() {
       if (!window.suira?.workspace?.save || !window.suira?.workspace?.open) {
         throw new Error('Markdown 工作台暂不可用');
       }
-      const saved = await window.suira.workspace.save('markdown', { title: docTitle, text: docBody });
+      const saved = await window.suira.workspace.save('markdown', { title: docTitle, text: docBody, sourceNoteId: state.id });
       if (saved?.ok === false) throw new Error(saved.error || '升格为文档失败');
-      const opened = await window.suira.workspace.open('markdown');
+      const opened = saved?.item?.id ? await window.suira.workspace.open('markdown', saved.item.id) : await window.suira.workspace.open('markdown');
       if (opened?.ok === false) throw new Error(opened.error || '打开 Markdown 文档失败');
+      updateRelated();
       showNotice('已升格为 Markdown 文档');
     } catch (error) {
       showNotice(error?.message || '升格为文档失败', true);
@@ -696,7 +716,9 @@ function formatNoteAsMarkdown({ title = '', html = '', text = '' } = {}) {
   let body = blocks.length ? blocks.join('\n\n') : String(text || '').trim();
   if (cleanTitle) {
     const firstLine = body.split(/\r?\n/)[0]?.trim() || '';
-    if (firstLine !== `# ${cleanTitle}`) {
+    if (firstLine === cleanTitle) {
+      body = '# ' + body;
+    } else if (firstLine !== `# ${cleanTitle}`) {
       body = body ? `# ${cleanTitle}\n\n${body}` : `# ${cleanTitle}\n`;
     }
   }

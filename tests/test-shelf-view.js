@@ -242,6 +242,7 @@ async function runUiTests() {
     try {
       await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
       await until(() => session.evaluate(`document.querySelectorAll('#task-list .task-jewel[data-id]').length === 2`), 8000, 'initial 2 task jewels');
+      await session.evaluate("document.getElementById('station-all').click();true");
 
       await test('Task refresh retains keyboard focus and covers, OCR search finds the parent task', async () => {
         const result = await session.evaluate(`(async()=>{
@@ -314,7 +315,7 @@ async function runUiTests() {
 
         const res = await session.evaluate(`(() => {
           const shelf = document.getElementById('page-shelf');
-          const chips = [...shelf.querySelectorAll('[data-shelf-filter]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim());
+          const chips = [...shelf.querySelectorAll('[data-shelf-filter]:not([hidden])')].map(b => b.textContent.replace(/\\s+/g, ' ').trim());
           const primaryBtns = [...shelf.querySelectorAll('.primary-btn')].filter(b => !b.hidden && !b.closest('[hidden]')).length;
           const rawBtn = document.querySelector('#task-items .shelf-row[data-item-id="i1"] [data-ver="raw"]');
           const cleanText = document.querySelector('#task-items .shelf-row[data-item-id="i1"] .entry-text')?.textContent || '';
