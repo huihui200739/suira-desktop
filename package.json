@@ -125,6 +125,7 @@
     "electron": "^45.0.0",
     "electron-builder": "^26.15.3",
     "esbuild": "0.28.2",
+    "linkifyjs": "4.4.0",
     "mediabunny": "1.66.8",
     "png-to-ico": "^3.0.2"
   },

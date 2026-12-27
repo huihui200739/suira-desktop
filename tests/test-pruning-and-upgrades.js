@@ -107,6 +107,12 @@ function httpRequest(url) {
     boundary.handle('workspace:open', (_e, type) => { openedType = type; return { ok: true }; });
 
     const event = { sender: notesWin.webContents, senderFrame: notesWin.webContents.mainFrame };
+    boundary.handle('workspace:open-link', () => ({ ok: true }));
+    const openLink = url => handlers.get('workspace:open-link')(event, url);
+    assert.equal((await openLink('https://example.org/notes')).ok, true);
+    for (const url of ['suira-image://item', 'file:///C:/test', 'javascript:alert(1)', 'https://user:pass@example.org']) {
+      assert.equal((await openLink(url)).code, 'IPC_FORBIDDEN');
+    }
     const okSave = await handlers.get('workspace:save')(event, 'markdown', { title: '会议纪要', text: '# 会议纪要' });
     assert.equal(okSave.ok, true);
     assert.equal(savedPayload.type, 'markdown');

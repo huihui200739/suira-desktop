@@ -12,6 +12,25 @@ assert.equal(panel.foreground({withFocus:true}).focusHwnd,'456');
 windowClass='Progman';assert.equal(panel.isDesktopForeground(),true);
 windowClass='Notepad';assert.equal(panel.isDesktopForeground(),false);
 const handle=Buffer.alloc(8);handle.writeBigUInt64LE(321n);assert.equal(panel.disableTransitions({getNativeWindowHandle:()=>handle}),true);assert.deepEqual(attribute,[321n,3,[1],4]);
+let extendedStyle = 0;
+const levelChanges = [];
+native.GetWindowLongW = (hwnd, index) => {
+  assert.equal(hwnd, 321n);
+  assert.equal(index, -20);
+  return extendedStyle;
+};
+native.SetWindowPos = (hwnd, level, ...rest) => {
+  assert.equal(hwnd, 321n);
+  assert.deepEqual(rest, [0, 0, 0, 0, 0x0213]);
+  levelChanges.push(level);
+  extendedStyle = level === BigInt.asUintN(64, -1n) ? 8 : 0;
+  return 1;
+};
+const windows = createPanelNative({platform:'win32',load:()=>ffi});
+const pin = {getNativeWindowHandle:()=>handle};
+for (const enabled of [true, true, false, false]) assert.equal(windows.syncTopmost(pin, enabled), true);
+assert.deepEqual(levelChanges, [BigInt.asUintN(64, -1n), BigInt.asUintN(64, -2n)]);
+assert.equal(createPanelNative({platform:'linux'}).syncTopmost(pin, true), false);
 native.GetProcessTimes=()=>0;const failed=createPanelNative({platform:'win32',load:()=>ffi});assert.equal(failed.foreground(),null);assert.equal(closed,3,'Process handles close on failed snapshots');
 assert.equal(createPanelNative({platform:'linux'}).foreground(),null);assert.equal(createPanelNative({platform:'win32',load:()=>{throw Error('missing');}}).foreground(),null);
 console.log('PASS fast foreground identity, native output buffers, handle lifetime and DWM transition control');

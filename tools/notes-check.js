@@ -106,6 +106,7 @@ const MOCK = `
   window.__pushOpened = function(id){ openedCallbacks.forEach(function(cb){ try { cb({ id: id }); } catch(e){} }); };
   window.suira = window.suira || {};
   window.suira.workspace = {
+    openLink: function(url){ calls.url = url; return Promise.resolve({ok:true}); },
     save: function(type, payload){ calls.workspaceSave.push({ type: type, payload: payload }); return Promise.resolve({ ok: true, item: { id: 'md-promoted', title: payload && payload.title, text: payload && payload.text } }); },
     open: function(type){ calls.workspaceOpen.push(type); return Promise.resolve({ ok: true }); }
   };
@@ -227,6 +228,42 @@ const PROBE = `
   output.updateCallsAfterDebounce = (window.__calls.update || []).length;
   output.lastUpdateText = ((window.__calls.update || []).slice(-1)[0] || {}).text;
   output.afterSaveMetaTime = document.getElementById('note-meta-time').textContent;
+
+  if (scenario === 'paste') {
+    const addr = 'https://x.com/isaacdsign/status/2130374365435060500?x=1&y=2#read';
+    const html = '<a href="' + addr.replace('&','&amp;') + '"><strong>Color for Designers / X</strong></a>';
+    const paste = async (text, markup, uri) => {
+      const area = body.querySelector('.tiptap');
+      area.focus();
+      document.execCommand('selectAll');
+      await sleep(40);
+      const data = new DataTransfer();
+      if (text) data.setData('text/plain', text);
+      if (markup) data.setData('text/html', markup);
+      if (uri) data.setData('text/uri-list', uri);
+      area.dispatchEvent(new ClipboardEvent('paste', {clipboardData:data,bubbles:true,cancelable:true}));
+      return window.NoteUI.text();
+    };
+    output.uri = await paste('网页标题', '', addr) === addr;
+    output.htmlOnly = await paste('Color for Designers / X', html) === addr;
+    output.mixed = await paste('前言 文章', '<p><b>前言</b> <a href="https://example.org">文章</a></p>') === '前言 文章' && !!body.querySelector('strong');
+    output.unsafe = await paste('标题', '<a href="javascript:alert(1)">标题</a>') === '标题' && !body.querySelector('.note-url');
+    output.original = await paste(addr,html);
+    await window.NoteUI.flush();
+    output.saved = window.__calls.update.at(-1)?.text === addr;
+    window.__pushOpened('n1');
+    await sleep(90);
+    window.__pushOpened('n2');
+    await sleep(90);
+    const link = body.querySelector('.note-url');
+    link?.click();
+    output.plainClick = !window.__calls.url;
+    link?.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true}));
+    output.openedUrl = window.__calls.url === addr;
+    output.url = addr;
+    window.__notesResult = output;
+    return;
+  }
 
   if (scenario === 'toolbar') {
     var command = function(name){ document.querySelector('[data-format="'+name+'"]').click(); };
@@ -603,6 +640,24 @@ async function runScenario(send, scenario, width, height) {
       JSON.stringify({ esc: main.escClosedIndexOnly, focus: main.escRestoredToggleFocus, after: main.hideCallsAfterEsc }));
     check('没有未捕获的页面错误', (main.errors || []).length === 0, JSON.stringify(main.errors));
 
+    const pasted = await runScenario(browser.send, 'paste', 480, 520);
+    check('浏览器链接保留网址、查询参数和片段，保存后可用 Ctrl 点击打开', pasted.original === pasted.url && pasted.saved && pasted.plainClick && pasted.openedUrl, JSON.stringify(pasted));
+    check('支持 URI 列表和单个网页链接，保留多段富文本并拒绝危险协议', pasted.uri && pasted.htmlOnly && pasted.mixed && pasted.unsafe, JSON.stringify(pasted));
+    for (const mode of ['light','dark']) {
+      await browser.send('Emulation.setEmulatedMedia', {features:[{name:'prefers-color-scheme', value:mode}]});
+      const contrast = await evaluate(browser.send, `(() => {
+        const luminance = color => {
+          const [r,g,b] = color.match(/\\d+/g).slice(0,3).map(n => n / 255)
+            .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126*r + 0.7152*g + 0.0722*b;
+        };
+        const style = getComputedStyle(document.querySelector('.note-url'));
+        const paper = luminance(getComputedStyle(document.querySelector('.note-page')).backgroundColor);
+        const ink = luminance(style.color);
+        return { ratio:(Math.max(paper,ink)+0.05)/(Math.min(paper,ink)+0.05), line:style.textDecorationLine };
+      })()`);
+      check(mode+' 速记链接有下划线、对比度至少 4.5:1',contrast.line === 'underline' && contrast.ratio >= 4.5, JSON.stringify(contrast));
+    }
     const toolbar = await runScenario(browser.send, 'toolbar', 760, 550);
     check('四个文字格式都写入所选正文', ['strong','em','u','s'].every(tag => toolbar.markup?.includes('<'+tag+'>')), JSON.stringify(toolbar));
     check('大标题、小标题、正文与项目符号可切换', toolbar.large && toolbar.small && toolbar.paragraph && toolbar.bullets);

@@ -287,15 +287,15 @@ function makeValidPngBuffer(w = 4, h = 4) {
   const fakeWindowIpc = {
     create: (_role, opts) => {
       let bounds = { x: opts.x ?? 100, y: opts.y ?? 100, width: opts.width, height: opts.height };
-      let visible = true, opacity = 1;
+      let visible = true, opacity = 1, topmost = opts.alwaysOnTop;
       fakeWin = {
         webContents: { send: (ch, v) => sent.push([ch, v]) },
         isDestroyed: () => false,
         isVisible: () => visible,
-        hide: () => { visible = false; },
+        hide: () => { visible = false; topmost = false; },
         showInactive: () => { visible = true; },
-        isAlwaysOnTop: () => opts.alwaysOnTop,
-        setAlwaysOnTop: (on, level) => { if (on) assert.equal(level, 'floating'); },
+        isAlwaysOnTop: () => topmost,
+        setAlwaysOnTop: (on, level) => { topmost = on; if (on) assert.equal(level, 'floating'); },
         getBounds: () => ({ ...bounds }),
         setBounds: (b) => { bounds = { ...b }; },
         getOpacity: () => opacity,
@@ -345,6 +345,15 @@ function makeValidPngBuffer(w = 4, h = 4) {
   pins.registerIpc();
   pins.create(validDataUrl, { width: 320, height: 240 });
   const ev = { sender: fakeWin.webContents };
+
+  for (const expected of [true, false, true]) {
+    pins.toggleVisibility();
+    assert.equal(pins.getSnapshots()[0].alwaysOnTop, expected);
+    assert.equal((await handlers.get('pin:data')(ev)).alwaysOnTop, expected);
+    pins.toggleVisibility();
+    assert.equal(fakeWin.isAlwaysOnTop(), expected);
+    assert.equal((await handlers.get('pin:top')(ev)).alwaysOnTop, !expected);
+  }
 
   const r1 = await handlers.get('pin:passthrough')(ev, { enabled: true });
   assert.deepEqual(r1, { ok: true, passthrough: true });

@@ -311,6 +311,14 @@ html.notes-window {
   .note-writing {--note-measure:620px;padding-block-start:clamp(16px,5vh,56px);gap:12px}
   .note-page-meta {font-size:var(--text-1);line-height:var(--lh-label);gap:7px}
   .note-body {font-size:15.5px;font-weight:var(--reading-weight);line-height:var(--lh-reading)}
+  .tiptap .note-url {
+    color:var(--accent-11);
+    text-decoration:underline;
+    text-decoration-color:color-mix(in srgb,currentColor 55%,transparent);
+    text-underline-offset:.18em;
+    text-autospace:no-autospace;
+  }
+  .tiptap .note-url:hover {text-decoration-color:currentColor}
   .tiptap > p {margin-block-end:.72em}
   .tiptap > :is(h1,h2) + p {margin-top:0}
   .tiptap > :is(h1,h2) + h2 {margin-block-start:.5em}

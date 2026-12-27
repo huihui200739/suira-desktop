@@ -232,6 +232,13 @@ async function boot() {
     scheduleSave();
   };
   editor = window.SuiraNoteEditor({element:body, onSelection:renderFormats,
+    onOpenLink: async address => {
+      try {
+        const result = await window.suira.workspace.openLink(address);
+        if (!result?.ok) throw Error(result?.error || '无法打开网页');
+        showError('', 'action');
+      } catch (error) { showError(error.message, 'action'); }
+    },
     onChange:() => {
       bodyDirty = true;
       update();

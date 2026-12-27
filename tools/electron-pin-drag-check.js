@@ -89,7 +89,15 @@ async function run() {
             const initial = topmost();
             pins.toggleVisibility();
             pins.toggleVisibility();
-            require('node:fs').writeFileSync(${JSON.stringify(path.join(temp,'topmost.json'))},JSON.stringify([initial,topmost()]));
+            const restored = topmost();
+            // Reproduce a lost OS flag independently of Windows focus timing.
+            pins.toggleVisibility();
+            const pos = user.func('__stdcall','SetWindowPos','int',['uintptr_t','uintptr_t','int','int','int','int','uint32']);
+            pos(win.getNativeWindowHandle().readBigUInt64LE(), BigInt.asUintN(64,-2n), 0,0,0,0,0x0213);
+            const dropped = !topmost();
+            const requested = pins.getSnapshots()[0].alwaysOnTop;
+            pins.toggleVisibility();
+            require('node:fs').writeFileSync(${JSON.stringify(path.join(temp,'topmost.json'))},JSON.stringify({initial,restored,dropped,requested,recovered:topmost()}));
           }
           win.focus();
           require('node:fs').writeFileSync(${JSON.stringify(origin)}, JSON.stringify(panelNative.windowRect(win)));
@@ -106,7 +114,7 @@ async function run() {
     if (process.platform === 'win32') {
       const record = path.join(temp,'topmost.json');
       await waitFor(() => fs.existsSync(record),'缺少原生置顶状态');
-      assert.deepEqual(JSON.parse(fs.readFileSync(record,'utf8')),[true,true],'WS_EX_TOPMOST must survive hide and restore');
+      assert.deepEqual(JSON.parse(fs.readFileSync(record,'utf8')),{initial:true,restored:true,dropped:true,requested:true,recovered:true},'WS_EX_TOPMOST must survive hide and restore');
     }
     const dpi = await pin.evaluate('devicePixelRatio');
     if (forcedDpi) assert.equal(dpi, Number(forcedDpi));
