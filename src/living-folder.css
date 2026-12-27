@@ -1,0 +1,614 @@
+/* 随序 SUIRA · 共享 Living Folder（活文件夹）与 Quiet Capsule（零阻力捕获胶囊）样式 */
+
+[data-tone="violet"] {
+  --lf-back-top: var(--lf-violet-back-top);
+  --lf-back-bot: var(--lf-violet-back-bot);
+  --lf-front-top: var(--lf-violet-front-top);
+  --lf-front-mid: var(--lf-violet-front-mid);
+  --lf-front-bot: var(--lf-violet-front-bot);
+  --lf-shadow: var(--lf-violet-shadow);
+  --lf-ink: var(--lf-violet-ink);
+  --lf-dot: var(--lf-violet-dot);
+}
+[data-tone="blue"] {
+  --lf-back-top: var(--lf-blue-back-top);
+  --lf-back-bot: var(--lf-blue-back-bot);
+  --lf-front-top: var(--lf-blue-front-top);
+  --lf-front-mid: var(--lf-blue-front-mid);
+  --lf-front-bot: var(--lf-blue-front-bot);
+  --lf-shadow: var(--lf-blue-shadow);
+  --lf-ink: var(--lf-blue-ink);
+  --lf-dot: var(--lf-blue-dot);
+}
+[data-tone="amber"] {
+  --lf-back-top: var(--lf-amber-back-top);
+  --lf-back-bot: var(--lf-amber-back-bot);
+  --lf-front-top: var(--lf-amber-front-top);
+  --lf-front-mid: var(--lf-amber-front-mid);
+  --lf-front-bot: var(--lf-amber-front-bot);
+  --lf-shadow: var(--lf-amber-shadow);
+  --lf-ink: var(--lf-amber-ink);
+  --lf-dot: var(--lf-amber-dot);
+}
+[data-tone="jade"] {
+  --lf-back-top: var(--lf-jade-back-top);
+  --lf-back-bot: var(--lf-jade-back-bot);
+  --lf-front-top: var(--lf-jade-front-top);
+  --lf-front-mid: var(--lf-jade-front-mid);
+  --lf-front-bot: var(--lf-jade-front-bot);
+  --lf-shadow: var(--lf-jade-shadow);
+  --lf-ink: var(--lf-jade-ink);
+  --lf-dot: var(--lf-jade-dot);
+}
+[data-tone="rose"] {
+  --lf-back-top: var(--lf-rose-back-top);
+  --lf-back-bot: var(--lf-rose-back-bot);
+  --lf-front-top: var(--lf-rose-front-top);
+  --lf-front-mid: var(--lf-rose-front-mid);
+  --lf-front-bot: var(--lf-rose-front-bot);
+  --lf-shadow: var(--lf-rose-shadow);
+  --lf-ink: var(--lf-rose-ink);
+  --lf-dot: var(--lf-rose-dot);
+}
+[data-tone="cyan"] {
+  --lf-back-top: var(--lf-cyan-back-top);
+  --lf-back-bot: var(--lf-cyan-back-bot);
+  --lf-front-top: var(--lf-cyan-front-top);
+  --lf-front-mid: var(--lf-cyan-front-mid);
+  --lf-front-bot: var(--lf-cyan-front-bot);
+  --lf-shadow: var(--lf-cyan-shadow);
+  --lf-ink: var(--lf-cyan-ink);
+  --lf-dot: var(--lf-cyan-dot);
+}
+
+/* ==================== 1. Living Folder 主体 ==================== */
+
+.lf-stage {
+  --lf-w: 152px;
+  --lf-h: 112px;
+  position: relative;
+  display: block;
+  width: var(--lf-w);
+  height: var(--lf-h);
+  margin: 10px auto 12px;
+  flex: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.lf-back {
+  position: absolute;
+  inset: 14px 4px 0;
+  border-radius: 10px 15px 17px 17px;
+  background: linear-gradient(170deg, var(--lf-back-top, var(--lf-blue-back-top)) 0%, var(--lf-back-bot, var(--lf-blue-back-bot)) 100%);
+  box-shadow: 0 12px 24px -10px var(--lf-shadow, var(--lf-blue-shadow));
+}
+
+.lf-back::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 0;
+  width: 44%;
+  height: 17px;
+  border-radius: 10px 12px 0 0;
+  background: var(--lf-back-top, var(--lf-blue-back-top));
+  transform: skewX(18deg);
+  transform-origin: left bottom;
+}
+
+.lf-sheets {
+  position: absolute;
+  inset: 0 11px 18px;
+  z-index: 1;
+}
+
+.lf-sheet {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--lf-paper-bg);
+  border: 1px solid var(--lf-paper-edge);
+  box-shadow: 0 4px 12px -4px var(--lf-paper-shadow);
+  transition: transform 260ms var(--ease-out);
+}
+
+.lf-sheet.is-left {
+  left: 4px;
+  top: 6px;
+  width: 68px;
+  height: 62px;
+  padding: 5px 6px;
+  background: var(--lf-paper-alt);
+  transform: rotate(-7deg);
+}
+
+.lf-sheet.is-left.is-photo {
+  left: 2px;
+  top: 0;
+  width: 78px;
+  height: 68px;
+  padding: 2.5px;
+  background: var(--lf-paper-bg);
+}
+
+.lf-sheet.is-left.is-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 5px;
+}
+
+.lf-sheet.is-right {
+  right: 2px;
+  top: 10px;
+  width: 78px;
+  height: 64px;
+  padding: 6px 7px;
+  transform: rotate(6deg);
+}
+
+.lf-sheet.is-empty {
+  left: 50%;
+  top: 14px;
+  width: 92px;
+  height: 54px;
+  padding: 8px 10px;
+  opacity: 0.72;
+  transform: translateX(-50%) rotate(-1.5deg);
+}
+
+.lf-sheet-snippet {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: 7.5px;
+  font-weight: 460;
+  line-height: 1.48;
+  color: var(--lf-paper-ink);
+  text-align: left;
+  word-break: break-word;
+}
+
+.lf-sheet-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.lf-sheet-lines i {
+  display: block;
+  height: 3.5px;
+  border-radius: 99px;
+  background: var(--lf-paper-muted);
+}
+
+.lf-sheet-lines i:nth-child(1) { width: 82%; }
+.lf-sheet-lines i:nth-child(2) { width: 64%; }
+.lf-sheet-lines i:nth-child(3) { width: 46%; }
+
+.lf-pocket {
+  position: absolute;
+  z-index: 2;
+  inset: 34px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px 12px 18px 18px;
+  background: linear-gradient(
+    172deg,
+    var(--lf-front-top, var(--lf-blue-front-top)) 0%,
+    var(--lf-front-mid, var(--lf-blue-front-mid)) 56%,
+    var(--lf-front-bot, var(--lf-blue-front-bot)) 100%
+  );
+  backdrop-filter: blur(8px) saturate(1.16);
+  box-shadow:
+    inset 0 1.25px 0 var(--lf-rim),
+    inset 0 -1px 0 var(--lf-bottom-rim),
+    0 16px 30px -12px var(--lf-shadow, var(--lf-blue-shadow)),
+    0 3px 8px -3px var(--lf-shadow-tight);
+  transform-origin: center bottom;
+  transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
+}
+
+.lf-badge {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-top: 4px;
+  border-radius: 12px;
+  background: var(--lf-badge-bg);
+  border: 1px solid var(--lf-badge-edge);
+  color: var(--lf-ink, var(--lf-blue-ink));
+  box-shadow: 0 5px 14px -4px var(--lf-badge-shadow);
+  transition: transform 260ms var(--ease-out);
+}
+
+.lf-badge svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 悬停轻盈翻页物理反馈 */
+:is(.lf-trigger, .task-jewel, .md-folder-tile):is(:hover, :focus-visible) .lf-sheet.is-left {
+  transform: translateY(-7px) rotate(-11deg);
+}
+:is(.lf-trigger, .task-jewel, .md-folder-tile):is(:hover, :focus-visible) .lf-sheet.is-right {
+  transform: translateY(-9px) rotate(10deg);
+}
+:is(.lf-trigger, .task-jewel, .md-folder-tile):is(:hover, :focus-visible) .lf-sheet.is-empty {
+  transform: translateX(-50%) translateY(-5px) rotate(0deg);
+}
+:is(.lf-trigger, .task-jewel, .md-folder-tile):is(:hover, :focus-visible) .lf-pocket {
+  transform: perspective(260px) rotateX(-11deg);
+}
+:is(.lf-trigger, .task-jewel, .md-folder-tile):is(:hover, :focus-visible) .lf-badge {
+  transform: translateY(-1px) scale(1.04);
+}
+
+/* 紧凑/列表模式缩略版 Living Folder */
+.lf-stage.is-compact {
+  --lf-w: 138px;
+  --lf-h: 102px;
+  margin: 8px auto 10px;
+}
+.lf-stage.is-compact .lf-pocket { inset: 30px 0 0; border-radius: 10px 10px 16px 16px; }
+.lf-stage.is-compact .lf-badge { width: 34px; height: 34px; border-radius: 10px; }
+.lf-stage.is-compact .lf-badge svg { width: 17px; height: 17px; }
+
+.lf-stage.is-mini {
+  --lf-w: 38px;
+  --lf-h: 28px;
+  margin: 0;
+}
+.lf-stage.is-mini .lf-back { inset: 4px 1px 0; border-radius: 4px 6px 6px 6px; box-shadow: none; }
+.lf-stage.is-mini .lf-back::before { top: -3px; height: 6px; border-radius: 4px 4px 0 0; }
+.lf-stage.is-mini .lf-sheets { display: none; }
+.lf-stage.is-mini .lf-pocket { inset: 9px 0 0; border-radius: 4px 4px 6px 6px; box-shadow: inset 0 1px 0 var(--lf-rim); }
+.lf-stage.is-mini .lf-badge { width: 16px; height: 16px; margin-top: 0; border-radius: 4px; box-shadow: none; border: 0; }
+.lf-stage.is-mini .lf-badge svg { width: 11px; height: 11px; stroke-width: 2; }
+
+/* 虚线空文件夹剪影（用于「+ 新建任务 / + 打开目录」） */
+.lf-ghost-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 152px;
+  height: 98px;
+  margin: 24px auto 12px;
+  border-radius: 16px;
+  border: 1.5px dashed var(--lf-ghost-edge);
+  background: var(--lf-ghost-bg);
+  color: var(--ink-muted);
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.lf-ghost-stage svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ==================== 2. 零阻力快速捕获胶囊 ==================== */
+
+.lf-capture-wrap {
+  width: min(100%, 560px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lf-capture-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 7px 9px 7px 17px;
+  border-radius: 26px;
+  background: var(--lf-capsule-bg);
+  border: 1px solid var(--lf-capsule-edge);
+  box-shadow: var(--lf-capsule-shadow);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.lf-capture-box:focus-within {
+  border-color: color-mix(in srgb, var(--focus-ring) 46%, var(--lf-capsule-edge));
+  box-shadow: var(--lf-capsule-focus-shadow);
+}
+
+.lf-capture-lead {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--ink-muted);
+}
+.lf-capture-lead svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lf-capture-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 112px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--ink);
+  font: 400 14.5px/1.55 var(--font-ui);
+  letter-spacing: 0;
+  text-autospace: normal;
+  padding: 5px 0;
+}
+
+.lf-capture-input::placeholder {
+  color: var(--ink-muted);
+}
+
+.lf-capture-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.lf-capture-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.lf-capture-icon:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.lf-capture-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lf-capture-submit {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--wb-capsule-track);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.lf-capture-submit.is-ready,
+.lf-capture-submit:hover {
+  background: var(--seal);
+  color: var(--seal-on);
+}
+.lf-capture-submit:active {
+  transform: scale(0.95);
+}
+.lf-capture-submit svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lf-capture-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.lf-target-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 3px 8px 3px 6px;
+  margin-left: -6px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.lf-target-btn:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.lf-target-btn strong {
+  font-weight: 580;
+  color: var(--ink);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lf-target-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--lf-dot, var(--seal));
+  flex: none;
+}
+.lf-target-btn svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+
+.lf-capture-hints {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  opacity: 0.84;
+  white-space: nowrap;
+}
+
+.lf-target-menu {
+  margin: 0;
+  padding: 6px;
+  min-width: 210px;
+  max-width: 280px;
+  max-height: 280px;
+  overflow: auto;
+  border-radius: 13px;
+  border: 1px solid var(--lf-capsule-edge);
+  background: var(--lf-capsule-bg);
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: var(--lf-dock-shadow);
+  color: var(--ink);
+}
+.lf-target-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: 450 13px/1.35 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.lf-target-menu button:hover,
+.lf-target-menu button[aria-current="true"] {
+  background: var(--accent-soft);
+}
+.lf-target-menu button span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lf-target-menu button small {
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.lf-target-menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 5px 4px;
+}
+
+/* ==================== 3. 单行续写条 & 底部悬浮胶囊 ==================== */
+
+.lf-resume {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: min(100%, 620px);
+  margin: 18px auto 0;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: 400 12.5px/1.5 var(--font-ui);
+  text-autospace: normal;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.lf-resume:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.lf-resume[hidden] {
+  display: none;
+}
+.lf-resume svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.72;
+}
+.lf-resume-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lf-dock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: var(--lf-dock-bg);
+  border: 1px solid var(--lf-dock-edge);
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: var(--lf-dock-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-sheet, .lf-pocket, .lf-badge, .lf-ghost-stage, .lf-capture-box, .lf-resume {
+    transition: none !important;
+  }
+}

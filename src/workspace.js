@@ -1145,12 +1145,106 @@
     return !doc.meta?.recentHidden && (doc.meta?.openedAt || doc.updatedAt) >= Date.now() - 14 * 86400000;
   }
 
+  function docExcerptLine(doc) {
+    const raw = String(doc?.text || '')
+      .replace(/^---[\s\S]*?---\s*/, '')
+      .split(/\r?\n/)
+      .map(line => line.replace(/^#{1,6}\s+/, '').replace(/^[-*+>\d.]+\s+/, '').trim())
+      .find(line => line && line !== String(doc?.title || '').trim());
+    return raw || String(doc?.title || '').trim();
+  }
+
   function renderMarkdownStart() {
     const host = $('md-recent-cards');
     if (!host || current) return;
     const recents = docs.filter(isRecentDoc)
       .sort((a, b) => (b.meta?.openedAt || b.updatedAt) - (a.meta?.openedAt || a.updatedAt))
       .slice(0, 9);
+
+    // Living Folder showcase: group mounted folders, recent doc folders, and local drafts
+    const folderHost = $('md-folder-showcase');
+    if (folderHost && window.SuiraLivingFolder?.render) {
+      const buckets = new Map();
+      const ensureBucket = (key, label, locationId, title) => {
+        if (!buckets.has(key)) buckets.set(key, { key, label, locationId, title, docs: [] });
+        return buckets.get(key);
+      };
+      for (const dir of mountedFolders) {
+        const clean = normFolder(dir);
+        if (!clean) continue;
+        ensureBucket('folder:' + clean.toLowerCase(), clean.split('/').at(-1) || clean, 'folder:' + clean.toLowerCase(), clean);
+      }
+      for (const doc of docs) {
+        const dir = documentFolder(doc);
+        if (dir) {
+          ensureBucket('folder:' + dir.toLowerCase(), dir.split('/').at(-1) || dir, 'folder:' + dir.toLowerCase(), dir).docs.push(doc);
+        } else {
+          ensureBucket('local', '随序草稿', 'local', '随序内置文档库').docs.push(doc);
+        }
+      }
+      const list = [...buckets.values()]
+        .sort((a, b) => {
+          const aTime = Math.max(0, ...a.docs.map(d => Number(d.meta?.openedAt || d.updatedAt || 0)));
+          const bTime = Math.max(0, ...b.docs.map(d => Number(d.meta?.openedAt || d.updatedAt || 0)));
+          return bTime - aTime || b.docs.length - a.docs.length;
+        })
+        .slice(0, 4);
+      const tones = ['violet', 'blue', 'amber', 'jade'];
+      folderHost.replaceChildren();
+      folderHost.hidden = !list.length;
+      list.forEach((bucket, idx) => {
+        const sortedDocs = [...bucket.docs].sort((a, b) => Number(b.meta?.openedAt || b.updatedAt || 0) - Number(a.meta?.openedAt || a.updatedAt || 0));
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'md-folder-tile lf-trigger';
+        btn.dataset.tone = tones[idx % tones.length];
+        btn.title = bucket.title;
+        const folderArt = window.SuiraLivingFolder.render({
+          kind: bucket.key === 'local' ? 'notes' : 'markdown',
+          primarySnippet: sortedDocs[0] ? `${sortedDocs[0].title || '未命名文档'} ${docExcerptLine(sortedDocs[0])}` : '',
+          secondarySnippet: sortedDocs[1] ? `${sortedDocs[1].title || '未命名文档'} ${docExcerptLine(sortedDocs[1])}` : '',
+          empty: !sortedDocs.length,
+          size: 'compact'
+        });
+        btn.innerHTML = `${folderArt}<b></b><span></span>`;
+        btn.querySelector('b').textContent = bucket.label;
+        btn.querySelector('span').textContent = `${bucket.docs.length} 篇文档`;
+        btn.onclick = safe(async () => {
+          if (sortedDocs[0]) {
+            documentLocation = bucket.locationId;
+            docSearch.value = '';
+            await selectDoc(sortedDocs[0].id);
+          } else {
+            switchDocumentLocation(bucket.locationId);
+          }
+        });
+        folderHost.append(btn);
+      });
+    }
+
+    // Single-line "上次写到" resume strip
+    const resumeBtn = $('md-resume-strip');
+    const resumeText = $('md-resume-text');
+    if (resumeBtn && resumeText) {
+      const latestDoc = recents[0] || docs[0];
+      if (latestDoc) {
+        const line = docExcerptLine(latestDoc);
+        const title = latestDoc.title || '未命名文档';
+        resumeText.textContent = line && line !== title
+          ? `上次写到 · 「${title}」${line}`
+          : `上次写到 · 「${title}」`;
+        resumeBtn.hidden = false;
+        resumeBtn.onclick = safe(async () => {
+          documentLocation = 'all';
+          docSearch.value = '';
+          await selectDoc(latestDoc.id);
+        });
+      } else {
+        resumeBtn.hidden = true;
+        resumeBtn.onclick = null;
+      }
+    }
+
     host.replaceChildren();
     $('md-clear-cards').hidden = !recents.length;
     if (!recents.length) {
@@ -3026,29 +3120,36 @@
       empty.innerHTML = `
         <section class="md-landing" aria-label="Markdown 首页">
           <div class="md-start-intro">
-            <svg class="md-writing-mark" aria-hidden="true" viewBox="0 0 56 56">
-              <path d="M22 49h-9a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5h20l10 10v5M32 6v8a3 3 0 0 0 3 3h8"/>
-              <path d="M16 19h8m-8 8h13m-13 8h7"/>
-              <path d="m29 43 16-16a4 4 0 0 1 6 6L35 49l-8 2zM42 30l6 6"/>
-            </svg>
             <h1>开始写作</h1>
             <h1 id="md-folder-heading"></h1>
-            <p>打开 Markdown 文档，或从空白页开始</p>
-            <div class="welcome-actions">
-              <button type="button" id="welcome-open">
-                <svg viewBox="0 0 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l2-7h17l-2 8H4z"/></svg>
-                打开 Markdown
-              </button>
-              <button type="button" id="welcome-new">
-                <svg viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zm0 0v7h7m-8 2v6m-3-3h6"/></svg>
-                新建空白文档
-              </button>
-            </div>
-            <div class="md-start-links">
-              <button type="button" id="welcome-folder">打开文件夹</button>
-              <button type="button" id="md-paste">从剪贴板新建</button>
+            <p>写下第一段想法回车成文，或打开本地目录与 Markdown 文档</p>
+            <div class="lf-capture-wrap" id="md-quick-capture">
+              <div class="lf-capture-box">
+                <span class="lf-capture-lead" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </span>
+                <textarea id="md-quick-input" class="lf-capture-input" rows="1" placeholder="写下标题或第一段想法，回车新建文档…" aria-label="快速新建 Markdown 文档" maxlength="20000"></textarea>
+                <div class="lf-capture-actions">
+                  <button type="button" id="md-quick-submit" class="lf-capture-submit" title="回车立即起稿" aria-label="立即起稿">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="lf-capture-meta">
+                <div class="md-start-links">
+                  <button type="button" id="welcome-folder">打开文件夹</button>
+                  <button type="button" id="md-paste">从剪贴板新建</button>
+                </div>
+                <span class="lf-capture-hints"><span>回车立即起稿</span><span>Shift + 回车换行</span></span>
+              </div>
             </div>
           </div>
+          <div class="md-folder-showcase" id="md-folder-showcase" hidden aria-label="文档目录"></div>
+          <button type="button" id="md-resume-strip" class="lf-resume" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2"/></svg>
+            <span class="lf-resume-text" id="md-resume-text"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
           <div class="md-start-history">
             <header>
               <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>
@@ -3059,11 +3160,53 @@
             </header>
             <div id="md-recent-cards"></div>
           </div>
+          <div class="md-start-dock lf-dock">
+            <div class="welcome-actions">
+              <button type="button" id="welcome-open">
+                <svg viewBox="0 0 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l2-7h17l-2 8H4z"/></svg>
+                打开 Markdown
+              </button>
+              <button type="button" id="welcome-new">
+                <svg viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zm0 0v7h7m-8 2v6m-3-3h6"/></svg>
+                新建空白文档
+              </button>
+            </div>
+          </div>
         </section>`;
       $('welcome-open').onclick = () => $('md-import').click();
       $('welcome-folder').onclick = safe(() => openLocalFolder(false));
       $('welcome-new').onclick = () => $('md-new').click();
       $('md-clear-cards').onclick = () => $('md-clear-recent').click();
+      const quickInput = $('md-quick-input');
+      const quickSubmit = $('md-quick-submit');
+      const syncQuickHeight = () => {
+        if (!quickInput) return;
+        quickInput.style.height = 'auto';
+        quickInput.style.height = `${Math.min(112, Math.max(28, quickInput.scrollHeight))}px`;
+        quickSubmit?.classList.toggle('is-ready', Boolean(quickInput.value.trim()));
+      };
+      const submitQuickDoc = safe(async () => {
+        const raw = String(quickInput?.value || '').trim();
+        if (!raw) { $('md-new').click(); return; }
+        await flush();
+        const firstLine = raw.split(/\r?\n/).find(l => l.trim()) || '新文档';
+        const title = firstLine.replace(/^#{1,6}\s+/, '').slice(0, 48).trim() || '新文档';
+        const text = raw.includes('\n') ? raw : `# ${title}\n\n`;
+        const r = await checked(api.save('markdown', { title, text }));
+        quickInput.value = '';
+        syncQuickHeight();
+        docs.unshift(r.item);
+        await selectDoc(r.item.id);
+      });
+      quickInput?.addEventListener('input', syncQuickHeight);
+      quickInput?.addEventListener('keydown', (event) => {
+        if (event.isComposing) return;
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          submitQuickDoc();
+        }
+      });
+      quickSubmit?.addEventListener('click', submitQuickDoc);
       const paste = $('md-paste');
       paste.onclick = safe(async () => {
         await flush();

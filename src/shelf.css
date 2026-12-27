@@ -24,54 +24,76 @@
   display: flex;
 }
 
-/* ==================== ① 任务总览：任务摘要与快捷操作 ==================== */
+/* ==================== ① 任务总览：极简留白 + 居中快速捕获 + 活文件夹 ==================== */
 
 #page-shelf .shelf-overview {
-  /* Keep four columns at desktop widths without leaving excessive side margins. */
-  --overview-width:clamp(1120px,87.5vw,1320px);
+  --overview-width: clamp(780px, 82vw, 1060px);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   flex-direction: column;
-  padding: 28px 28px 44px;
-  background: var(--shelf-ambient-bg, none), var(--tier-paper-canvas, var(--wb-canvas));
+  align-items: center;
+  padding: clamp(28px, 6.5vh, 66px) 28px 20px;
+  gap: 20px;
+  background: var(--lf-canvas-glow), var(--tier-paper-canvas, var(--wb-canvas));
+}
+
+#page-shelf .shelf-stage {
+  width: 100%;
+  max-width: var(--overview-width);
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(22px, 3.8vh, 38px);
 }
 
 #page-shelf .shelf-overview-bar {
-  width: 100%;
-  max-width: var(--overview-width);
-  margin: 0 auto 18px;
-  display: flex;
+  position: sticky;
+  bottom: 14px;
+  z-index: 6;
+  width: fit-content;
+  max-width: 100%;
+  margin: auto auto 0;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  justify-content: center;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+#page-shelf .shelf-dock-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  flex: none;
 }
 
 #page-shelf .shelf-overview-tools {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   flex-wrap: nowrap;
+  max-width: 100%;
 }
 
 #page-shelf #shelf-new {
-  height: 34px;
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: 10px;
-  font-size: 13px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
   font-weight: 560;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
   flex: none;
 }
 
 #page-shelf #shelf-new svg {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   stroke: currentColor;
   fill: none;
   stroke-width: 2.2;
@@ -81,7 +103,7 @@
 #page-shelf .text-filters {
   display: inline-flex;
   align-items: center;
-  gap: 22px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -93,61 +115,61 @@
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
-  font-size: var(--text-2);
+  font-size: 12.5px;
   font-weight: 500;
-  padding: 6px 0;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
   cursor: pointer;
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  transition: color var(--dur-fast) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 #page-shelf .text-filters button:hover {
   color: var(--ink);
+  background: var(--accent-soft);
 }
 
 #page-shelf .text-filters button[aria-pressed="true"],
 #page-shelf .text-filters button.is-active {
   color: var(--ink);
-  font-weight: 640;
+  font-weight: 600;
+  background: var(--wb-capsule-active-bg);
+  box-shadow: var(--wb-capsule-active-shadow);
 }
 
 #page-shelf .text-filters button[aria-pressed="true"]::after,
 #page-shelf .text-filters button.is-active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -2px;
-  height: 1.5px;
-  border-radius: 2px;
-  background: var(--ink);
+  display: none;
 }
-
 #page-shelf .text-filters :is(.filter-count, .num) {
-  font-size: 0.7rem;
-  opacity: 0.62;
+  font-size: 0.72rem;
+  opacity: 0.64;
   font-variant-numeric: tabular-nums;
 }
 
 #page-shelf .compact-search {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 10px 0 12px;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px 0 10px;
   margin: 0;
-  border-radius: 10px;
-  background: var(--wb-search-bg, var(--tier-paper-elevated, var(--wb-surface)));
-  border: 1px solid var(--wb-search-edge, var(--tier-paper-border, var(--line)));
+  border-radius: 999px;
+  background: var(--wb-capsule-track);
+  border: 1px solid transparent;
   color: var(--ink-muted);
-  width: 252px;
-  box-shadow: var(--wb-search-shadow, var(--tier-paper-control-shadow));
+  width: clamp(148px, 16vw, 206px);
+  min-width: 0;
+  transition: width var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 #page-shelf .compact-search:focus-within {
-  border-color: var(--focus-ring-color, var(--focus-ring));
+  width: clamp(188px, 22vw, 250px);
+  background: var(--wb-capsule-active-bg);
+  border-color: color-mix(in srgb, var(--focus-ring) 46%, var(--line));
 }
 
 #page-shelf .compact-search svg {
@@ -176,7 +198,7 @@
 }
 
 #page-shelf .compact-search kbd {
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   font-weight: 500;
   color: var(--ink-muted);
   padding: 1px 5px;
@@ -186,167 +208,361 @@
   flex-shrink: 0;
 }
 
-#page-shelf .shelf-overview-tools { max-width:100%; }
-#page-shelf .compact-search { width:clamp(170px,22vw,248px); min-width:0; }
 #page-shelf .task-layout {
-  display:flex; background:var(--wb-capsule-track); border-radius:10px;
-  border:1px solid var(--line); padding:2px; flex:none;
+  display: flex;
+  background: var(--wb-capsule-track);
+  border-radius: 999px;
+  padding: 2px;
+  flex: none;
 }
-#page-shelf :is(.task-layout button,.task-card-rename,.task-card-done) {
-  width:30px; height:28px; display:grid; place-items:center; border-radius:7px;
-  background:transparent; color:var(--ink-muted); border:0; padding:0; cursor:pointer;
+
+#page-shelf :is(.task-layout button, .task-card-rename, .task-card-done) {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
 }
+
 #page-shelf .task-layout button[aria-pressed="true"] {
-  background:var(--wb-capsule-active-bg); color:var(--ink);
-  box-shadow:var(--wb-capsule-active-shadow);
+  background: var(--wb-capsule-active-bg);
+  color: var(--ink);
+  box-shadow: var(--wb-capsule-active-shadow);
 }
-#page-shelf :is(.task-layout,.task-card,.jewel-add) svg {
-  width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round;
+
+#page-shelf :is(.task-layout, .task-card, .jewel-add) svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-#page-shelf .jewel-grid {
-  /* Keep the first row's hover lift, keyboard ring and outer shadows inside the scrollport. */
-  display:grid; width:calc(100% + 24px); max-width:calc(var(--overview-width) + 24px);
-  align-self:center; margin:-8px -12px 0; padding:8px 12px 20px; gap:16px;
-  scroll-padding-block:8px 20px;
-  grid-template-columns:repeat(auto-fill,minmax(min(100%,254px),1fr)); align-content:start;
+
+/* ==================== 活文件夹无框陈列网格 ==================== */
+
+#page-shelf .jewel-grid.task-list {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  overflow: visible;
+  gap: 24px 28px;
+  padding: 6px 4px 12px;
 }
-#page-shelf .task-card, #page-shelf .jewel-add {
-  background:var(--folder-card-bg,var(--tier-paper-elevated,var(--wb-surface)));
-  position:relative; min-width:0; border-radius:16px; border:1px solid var(--folder-card-edge,var(--tier-paper-border,var(--line)));
-  box-shadow:var(--folder-card-shadow,0 2px 5px -3px var(--jewel-cap-shadow));
-  transition:border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out);
+
+#page-shelf .jewel-grid:not([data-layout="list"]) .task-card,
+#page-shelf .jewel-grid:not([data-layout="list"]) .jewel-add {
+  position: relative;
+  width: 178px;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 20px;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
-#page-shelf .task-card:hover,#page-shelf .jewel-add:hover {
-  border-color:var(--folder-card-hover-edge,color-mix(in srgb,var(--focus-ring) 50%,var(--line)));
-  box-shadow:var(--folder-card-hover-shadow,0 5px 20px -7px var(--jewel-cap-contact));
+
+#page-shelf .jewel-grid:not([data-layout="list"]) .task-card:hover,
+#page-shelf .jewel-grid:not([data-layout="list"]) .jewel-add:hover {
+  transform: translateY(-2px);
 }
-#page-shelf .jewel-grid:not([data-layout="list"]) .task-card:hover {
-  transform:translateY(-2px);
-}
+
 #page-shelf .task-jewel.task-row {
-  display:grid; grid-template-columns:1fr; width:100%; min-width:0; margin:0; align-items:start;
-  text-align:left; padding:18px; gap:13px; color:var(--ink); background:none; border:none;
-  font:inherit; border-radius:inherit; cursor:pointer; box-shadow:none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  padding: 6px 6px 10px;
+  gap: 2px;
+  color: var(--ink);
+  background: none;
+  border: none;
+  font: inherit;
+  border-radius: inherit;
+  cursor: pointer;
+  box-shadow: none;
 }
-#page-shelf .task-card :is(.task-card-rename,.task-card-done) { position:absolute; top:19px; right:14px; }
-#page-shelf .task-card .task-card-rename { right:46px; }
-#page-shelf :is(.task-card-rename,.task-card-done,.task-layout button):hover { color:var(--ink); background:var(--accent-soft); }
-#page-shelf :is(.task-card,.task-layout) button:focus-visible, #page-shelf .jewel-add:focus-visible {
-  outline:2px solid var(--focus-ring); outline-offset:2px;
+
+#page-shelf .task-jewel.task-row:is(:hover, .is-active, [aria-current="true"]) {
+  background: transparent;
+  border-color: transparent;
 }
-#page-shelf .task-card .task-jewel:focus-visible, #page-shelf .jewel-add:focus-visible {
-  outline-offset:-2px;
+
+#page-shelf .task-card :is(.task-card-rename, .task-card-done) {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 4;
+  background: var(--lf-action-bg);
+  border: 1px solid var(--lf-action-edge);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-#page-shelf .task-heading {
-  width:100%; max-width:var(--overview-width); margin:0 auto 24px; display:flex; align-items:center;
-  justify-content:space-between; gap:18px; color:var(--ink-muted); font-size:var(--text-2);
+
+#page-shelf .task-card .task-card-rename {
+  right: 38px;
 }
-#page-shelf .task-heading h1 { display:inline; font-size:var(--text-4); color:var(--ink); margin:0 14px 0 0; font-weight:680; }
-#page-shelf .task-progress:not([hidden]) { display:flex; align-items:center; gap:12px; font-size:var(--text-1); font-variant-numeric:tabular-nums; }
-#page-shelf .task-progress progress { width:92px; height:6px; border:none; appearance:none; }
-#page-shelf .task-progress progress::-webkit-progress-bar { background:var(--line); border-radius:6px; }
-#page-shelf .task-progress progress::-webkit-progress-value { background:var(--jade-9); border-radius:6px; }
-#page-shelf .task-card { --folder:var(--folder-blue,var(--blue-9)); }
-#page-shelf [data-tone="jade"] { --folder:var(--folder-jade,var(--jade-9)); }
-#page-shelf [data-tone="violet"] { --folder:var(--folder-violet,var(--ar-badge-violet-ink)); }
-#page-shelf [data-tone="amber"] { --folder:var(--folder-amber,color-mix(in srgb,var(--amber-9) 74%,var(--amber-11))); }
-#page-shelf [data-tone="cyan"] { --folder:var(--folder-cyan,var(--cyan-9)); }
-#page-shelf [data-tone="rose"] { --folder:var(--folder-rose,color-mix(in srgb,var(--red-9) 86%,var(--amber-9))); }
-#page-shelf .task-symbol {
-  --shade:color-mix(in srgb,var(--folder) 74%,var(--folder-shade-mix,var(--slate-12)));
-  --glint:color-mix(in srgb,var(--folder) 74%,var(--folder-glint-mix,var(--on-accent)));
-  width:64px; height:44px; margin:13px 0 3px; position:relative; display:block;
-  background:linear-gradient(160deg,var(--folder),var(--shade)); border-radius:6px 8px 8px 8px;
-  box-shadow:0 8px 16px -6px color-mix(in srgb,var(--folder) 48%,transparent),0 2px 4px var(--jewel-cap-shadow);
+
+#page-shelf .task-card:is(:hover, :focus-within) :is(.task-card-rename, .task-card-done) {
+  opacity: 1;
 }
-#page-shelf .task-symbol::before {
-  content:""; position:absolute; top:-6px; width:46%; left:0; height:12px;
-  border-radius:6px 5px 0 2px; background:var(--folder); transform:skewX(24deg); transform-origin:left bottom;
+
+#page-shelf :is(.task-card-rename, .task-card-done, .task-layout button):hover {
+  color: var(--ink);
+  background: var(--wb-capsule-active-bg);
 }
-#page-shelf .file-sheet,#page-shelf .task-symbol::after {
-  position:absolute; display:block; background:var(--folder-sheet-bg,var(--tier-paper-elevated)); border-radius:4px;
-  border:1px solid var(--folder-sheet-edge,var(--line));
-  box-shadow:0 2px 5px var(--jewel-cap-shadow); transition:transform .23s var(--ease-out);
+
+#page-shelf :is(.task-card, .task-layout) button:focus-visible,
+#page-shelf .jewel-add:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
-#page-shelf .task-symbol::after {
-  content:""; left:6%; top:3%; width:68%; height:80%; transform:rotate(-9deg);
-  background:var(--folder-sheet-back-bg,var(--tier-paper-elevated));
+
+#page-shelf .task-card[data-status="done"] .lf-stage {
+  filter: saturate(0.45);
+  opacity: 0.78;
 }
-#page-shelf .file-sheet {
-  z-index:1; right:8%; top:-13%; width:65%; height:95%; color:var(--folder);
-  transform:rotate(9deg); overflow:hidden; padding:3px;
+
+#page-shelf .jewel-label {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 2px;
 }
-#page-shelf .file-sheet img { display:block; width:100%; height:100%; object-fit:cover; object-position:center; border-radius:2px; }
-#page-shelf .file-sheet:empty { background:repeating-linear-gradient(transparent 0 5px,var(--folder-sheet-line,var(--line)) 5px 6px),var(--folder-sheet-bg,var(--tier-paper-elevated)); }
-#page-shelf [data-layout="grid"] .file-sheet:has(img) { width:82%; top:-26%; height:77%; }
-#page-shelf .file-pocket {
-  position:absolute; z-index:2; inset:24% -1px 0; padding-left:8px; display:flex; align-items:center;
-  border-radius:5px 5px 8px 8px; color:var(--folder-pocket-ink,var(--on-accent));
-  background:linear-gradient(164deg,var(--glint) 0%,var(--folder) 48%,var(--shade) 100%);
-  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--folder-glint-mix,var(--on-accent)) 56%,transparent),0 -2px 5px var(--jewel-cap-shadow);
-  transform-origin:bottom; transition:transform .23s var(--ease-out);
-}
-#page-shelf .file-pocket svg { width:17px; height:17px; }
-#page-shelf .jewel-grid:not([data-layout="list"]) .task-card {
-  background:radial-gradient(circle 136px at 56px 46px,color-mix(in srgb,var(--folder) var(--folder-card-glow-pct,12%),transparent),transparent 72%),var(--folder-card-bg,var(--tier-paper-elevated));
-}
-#page-shelf .jewel-grid:not([data-layout="list"]) .task-card:hover {
-  background:radial-gradient(circle 154px at 56px 46px,color-mix(in srgb,var(--folder) var(--folder-card-glow-hover-pct,16%),transparent),transparent 74%),var(--folder-card-hover-bg,var(--tier-paper-elevated));
-}
-#page-shelf .task-jewel:is(:hover,:focus-visible) .file-sheet { transform:translateY(-7px) rotate(15deg); }
-#page-shelf [data-layout="grid"] .task-jewel:is(:hover,:focus-visible) .file-sheet:has(img) {
-  transform:translateY(-7px) rotate(4deg) scale(1.08);
-}
-#page-shelf .task-jewel:is(:hover,:focus-visible) .task-symbol::after { transform:translateY(-4px) rotate(-13deg); }
-#page-shelf .task-jewel:is(:hover,:focus-visible) .file-pocket { transform:perspective(90px) rotateX(-16deg); }
-#page-shelf [data-layout="list"] .task-symbol { width:34px; height:25px; margin:5px 0 0; border-radius:5px; }
-#page-shelf [data-layout="list"] .file-pocket { justify-content:center; padding:0; border-radius:3px 3px 5px 5px; }
-#page-shelf [data-layout="list"] .file-pocket svg { width:13px; height:13px; }
-#page-shelf [data-layout="list"] .task-symbol::before { top:-3px; height:6px; }
-@media (min-width:1440px) {
-  #page-shelf [data-layout="grid"] .task-symbol { width:74px; height:50px; }
-  #page-shelf [data-layout="grid"] .task-jewel.task-row { padding:21px; gap:16px; }
-  #page-shelf [data-layout="grid"] .jewel-label span { line-height:22px; height:44px; }
-}
-#page-shelf .task-card[data-status="done"] .task-symbol { filter:saturate(.48); }
-@media(max-width:640px) {
-  #page-shelf .task-heading { margin-bottom:12px; }
-  #page-shelf .task-progress progress { display:none; }
-  #page-shelf #task-summary { display:block; }
-}
-#page-shelf .jewel-label { display:grid; min-width:0; gap:6px; }
+
 #page-shelf .jewel-label b {
-  font-size:var(--text-3); font-weight:640; line-height:1.45;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-#page-shelf .jewel-label span {
-  font-size:13px; color:var(--ink-muted); line-height:20px; height:40px;
-  display:-webkit-box; -webkit-line-clamp: 2; -webkit-box-orient:vertical;
-  overflow:hidden; overflow-wrap:anywhere; white-space:normal; text-wrap:pretty;
+
+/* 网格态下真实摘录已探出文件夹纸片，隐藏卡片下方冗余两行摘要，保持干净双行 */
+#page-shelf .jewel-grid:not([data-layout="list"]) .jewel-label span {
+  display: none;
 }
+
 #page-shelf .task-meta {
-  display:flex; gap:10px; white-space:nowrap; font-size:var(--text-1); color:var(--ink-muted);
-  padding-top:12px; border-top:1px solid var(--line); align-items:center; line-height:18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
 }
-#page-shelf [data-layout="list"] .task-meta > :last-child { width:72px; text-align:right; }
-#page-shelf .task-status { margin-right:auto; display:flex; align-items:center; gap:6px; }
+
+#page-shelf .jewel-grid:not([data-layout="list"]) .task-meta > :nth-child(2)::before {
+  content: "·";
+  margin-right: 6px;
+  opacity: 0.55;
+}
+
+#page-shelf .jewel-grid:not([data-layout="list"]) .task-meta > :last-child {
+  display: none;
+}
+
+#page-shelf .task-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 #page-shelf .task-status::before {
-  content:""; width:6px; height:6px; background:var(--focus-ring-color,var(--focus-ring)); border-radius:50%;
+  content: "";
+  width: 5.5px;
+  height: 5.5px;
+  background: var(--lf-dot, var(--focus-ring));
+  border-radius: 50%;
 }
-#page-shelf [data-status="done"] .task-status::before { background:var(--jewel-signal-pine); }
-#page-shelf [data-status="done"] .task-card-done { color:var(--jewel-signal-pine); background:color-mix(in srgb,currentColor 10%,transparent); }
-#page-shelf [data-status="suspended"] .task-status::before { background:var(--jewel-signal-amber); }
+
+#page-shelf [data-status="done"] .task-status::before {
+  background: var(--jewel-signal-pine);
+}
+
+#page-shelf [data-status="done"] .task-card-done {
+  color: var(--jewel-signal-pine);
+}
+
+#page-shelf [data-status="suspended"] .task-status::before {
+  background: var(--jewel-signal-amber);
+}
+
 #page-shelf .jewel-add {
-  display:flex; align-items:center; justify-content:center; gap:8px; color:var(--ink-muted);
-  background:var(--folder-add-bg,transparent); border:1px dashed var(--folder-add-edge,var(--line-strong)); min-height:96px;
-  font-size:var(--text-2); font-weight:550; cursor:pointer; box-shadow:none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 6px 6px 10px;
+  gap: 2px;
+  color: var(--ink-muted);
+  cursor: pointer;
 }
-#page-shelf .jewel-add:hover { color:var(--ink); background:var(--folder-add-hover-bg,var(--tier-paper-elevated,var(--wb-surface))); }
-#page-shelf .jewel-empty-state { grid-column:1/-1; text-align:center; padding:32px 0; color:var(--ink-muted); }
-#page-shelf .jewel-empty-state button { display:block; margin:10px auto; color:var(--ink); text-decoration:underline; }
-#page-shelf .jewel-grid[data-layout="list"] { grid-template-columns:1fr; gap:6px; }
+
+#page-shelf .jewel-add:hover .lf-ghost-stage {
+  border-color: color-mix(in srgb, var(--focus-ring) 55%, var(--lf-ghost-edge));
+  background: var(--lf-capsule-bg);
+  color: var(--ink);
+}
+
+#page-shelf .jewel-add b {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+#page-shelf .jewel-add .jewel-add-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+#page-shelf .jewel-empty-state {
+  width: 100%;
+  text-align: center;
+  padding: 28px 0;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+}
+
+#page-shelf .jewel-empty-state button {
+  display: block;
+  margin: 10px auto;
+  color: var(--ink);
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+/* ==================== 列表视图（适合任务较多时高效浏览） ==================== */
+
+#page-shelf .jewel-grid[data-layout="list"] {
+  display: grid;
+  grid-template-columns: 1fr;
+  width: min(100%, 760px);
+  gap: 8px;
+}
+
+#page-shelf .jewel-grid[data-layout="list"] .task-card,
+#page-shelf .jewel-grid[data-layout="list"] .jewel-add {
+  position: relative;
+  background: var(--lf-capsule-bg);
+  border: 1px solid var(--lf-capsule-edge);
+  border-radius: 14px;
+  box-shadow: var(--folder-card-shadow);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+#page-shelf .jewel-grid[data-layout="list"] .task-card:hover,
+#page-shelf .jewel-grid[data-layout="list"] .jewel-add:hover {
+  border-color: color-mix(in srgb, var(--focus-ring) 44%, var(--lf-capsule-edge));
+}
+
 #page-shelf [data-layout="list"] .task-jewel.task-row {
-  grid-template-columns:36px minmax(0,1fr) 220px; align-items:center; padding:12px 100px 12px 16px;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 210px;
+  align-items: center;
+  text-align: left;
+  padding: 11px 84px 11px 14px;
+  gap: 12px;
+}
+
+#page-shelf [data-layout="list"] .lf-stage {
+  --lf-w: 38px;
+  --lf-h: 28px;
+  margin: 0;
+}
+#page-shelf [data-layout="list"] .lf-back { inset: 4px 1px 0; border-radius: 4px 6px 6px 6px; box-shadow: none; }
+#page-shelf [data-layout="list"] .lf-back::before { top: -3px; height: 6px; border-radius: 4px 4px 0 0; }
+#page-shelf [data-layout="list"] .lf-sheets { display: none; }
+#page-shelf [data-layout="list"] .lf-pocket { inset: 9px 0 0; border-radius: 4px 4px 6px 6px; box-shadow: inset 0 1px 0 var(--lf-rim); }
+#page-shelf [data-layout="list"] .lf-badge { width: 16px; height: 16px; margin-top: 0; border-radius: 4px; box-shadow: none; border: 0; }
+#page-shelf [data-layout="list"] .lf-badge svg { width: 11px; height: 11px; stroke-width: 2; }
+
+#page-shelf [data-layout="list"] .jewel-label {
+  gap: 2px;
+}
+
+#page-shelf [data-layout="list"] .jewel-label span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#page-shelf [data-layout="list"] .task-meta {
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 0;
+}
+
+#page-shelf [data-layout="list"] .task-meta > :last-child {
+  display: inline;
+  width: 64px;
+  text-align: right;
+}
+
+#page-shelf [data-layout="list"] .task-card :is(.task-card-rename, .task-card-done) {
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.72;
+}
+
+#page-shelf [data-layout="list"] .jewel-add {
+  flex-direction: row;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 16px;
+  gap: 8px;
+  border-style: dashed;
+}
+
+#page-shelf [data-layout="list"] .jewel-add .lf-ghost-stage {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+#page-shelf [data-layout="list"] .jewel-add .lf-ghost-stage svg {
+  width: 16px;
+  height: 16px;
+}
+#page-shelf [data-layout="list"] .jewel-add .jewel-add-sub {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  #page-shelf .shelf-overview { padding: 18px 14px 16px; }
+  #page-shelf .shelf-dock-sep,
+  #page-shelf .lf-capture-hints { display: none; }
+  #page-shelf .jewel-grid:not([data-layout="list"]) { gap: 18px 16px; }
+  #page-shelf .jewel-grid:not([data-layout="list"]) .task-card,
+  #page-shelf .jewel-grid:not([data-layout="list"]) .jewel-add { width: 156px; }
+  #page-shelf [data-layout="list"] .task-jewel.task-row { grid-template-columns: 38px minmax(0, 1fr); gap: 4px 10px; }
 }
 #page-shelf [data-layout="list"] .task-meta { border:0; padding:0; }
 #page-shelf [data-layout="list"] .task-card { border-radius:12px; box-shadow:none; }

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="liquid-glass.css">
   <link rel="stylesheet" href="stage-tools.css"><link rel="stylesheet" href="action-strip.css"><link rel="stylesheet" href="theme-settings.css"><link rel="stylesheet" href="panel-context.css">
   <link rel="stylesheet" href="workbench-surface.css">
+  <link rel="stylesheet" href="living-folder.css">
   <link rel="stylesheet" href="shelf.css">
   <link rel="stylesheet" href="document-editor.css">
   <link rel="stylesheet" href="ui-motion.css"><link rel="stylesheet" href="glass-select.css"><link rel="stylesheet" href="ui-primitives.css"><link rel="stylesheet" href="action-toast.css">
@@ -51,32 +52,70 @@
       <main class="main-scroll" id="main-scroll" tabindex="-1">
         <section class="page is-active" id="page-shelf" data-view="overview" aria-label="任务">
           <div class="shelf-overview" id="shelf-overview">
-            <div class="task-heading">
+            <div class="task-heading visually-hidden">
               <div><h1>我的任务</h1><span id="task-summary"></span></div>
               <div class="task-progress"><span id="task-completion"></span><progress id="task-progress" aria-label="任务完成进度" max="1" value="0"></progress></div>
             </div>
-            <div class="shelf-overview-bar">
+
+            <div class="shelf-stage">
+              <div class="lf-capture-wrap" id="task-quick-capture">
+                <div class="lf-capture-box">
+                  <span class="lf-capture-lead" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </span>
+                  <textarea id="task-capture-input" class="lf-capture-input" rows="1" placeholder="记下刚才的想法，或粘贴文字与链接…" aria-label="快速记入任务" maxlength="20000"></textarea>
+                  <div class="lf-capture-actions">
+                    <button type="button" id="task-capture-paste" class="lf-capture-icon" title="从剪贴板快速存入当前任务" aria-label="从剪贴板存入">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                    </button>
+                    <button type="button" id="task-capture-submit" class="lf-capture-submit" title="回车存入任务" aria-label="存入任务">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="lf-capture-meta">
+                  <button type="button" id="task-capture-target" class="lf-target-btn" data-tone="blue" popovertarget="task-capture-menu" title="切换存入的目标任务 (Alt+↓)">
+                    <span class="lf-target-dot" aria-hidden="true"></span>
+                    <span>存入</span>
+                    <strong id="task-capture-target-name">新建任务</strong>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div id="task-capture-menu" class="lf-target-menu" popover role="menu" aria-label="选择存入的目标任务"></div>
+                  <span class="lf-capture-hints"><span>Alt + ↓ 选任务</span><span>Shift + 回车换行</span></span>
+                </div>
+              </div>
+
+              <span id="task-count" class="visually-hidden">0 个</span>
+              <div class="jewel-grid task-list" id="task-list" role="list" aria-label="任务列表" data-layout="grid"></div>
+
+              <button type="button" id="task-resume-strip" class="lf-resume" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2"/></svg>
+                <span class="lf-resume-text" id="task-resume-text"></span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+
+            <div class="shelf-overview-bar lf-dock">
               <div class="task-filters text-filters" aria-label="任务状态">
                 <button type="button" data-task-filter="all" aria-pressed="true">全部 <span class="filter-count">0</span></button>
                 <button type="button" data-task-filter="active" aria-pressed="false">进行中 <span class="filter-count">0</span></button>
                 <button type="button" data-task-filter="suspended" aria-pressed="false">已挂起 <span class="filter-count">0</span></button>
                 <button type="button" data-task-filter="done" aria-pressed="false">已完成 <span class="filter-count">0</span></button>
               </div>
+              <span class="shelf-dock-sep" aria-hidden="true"></span>
               <div class="shelf-overview-tools">
-                <div class="task-layout" role="group" aria-label="任务视图">
-                  <button type="button" data-task-layout="grid" aria-pressed="true" aria-label="卡片视图" title="卡片视图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg></button>
-                  <button type="button" data-task-layout="list" aria-pressed="false" aria-label="列表视图" title="列表视图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
-                </div>
                 <label class="compact-search task-search">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
                   <input id="task-search" type="search" aria-controls="task-list" placeholder="查找任务或内容" aria-label="查找任务或内容">
                   <kbd>Ctrl F</kbd>
                 </label>
+                <div class="task-layout" role="group" aria-label="任务视图">
+                  <button type="button" data-task-layout="grid" aria-pressed="true" aria-label="卡片视图" title="活文件夹视图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg></button>
+                  <button type="button" data-task-layout="list" aria-pressed="false" aria-label="列表视图" title="列表视图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
+                </div>
                 <button class="win-btn-primary primary-btn" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建</span></button>
               </div>
             </div>
-            <span id="task-count" class="visually-hidden">0 个</span>
-            <div class="jewel-grid task-list" id="task-list" role="list" aria-label="任务列表"></div>
           </div>
 
           <div class="task-detail" id="task-detail" hidden>
@@ -988,7 +1027,7 @@
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="components/search-excerpt.js"></script>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
-  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="app.js"></script>
+  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="components/living-folder.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="app.js"></script>
   <script src="library-tools.js"></script><script src="studio.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>

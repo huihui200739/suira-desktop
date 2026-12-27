@@ -24,6 +24,7 @@ const state = {
   sceneCollapsed: false,
   tasks: [],
   selectedTaskId: '',
+  captureTargetTaskId: '',
   taskQuery: '',
   taskFilter: 'all',
   items: [],
@@ -392,26 +393,35 @@ function taskSummarySubtitle(task) {
   return `${parts.slice(0, 2).join(' · ')} · ${timeStr}`;
 }
 
+function taskSnippetText(item) {
+  if (!item) return '';
+  const view = item.shelfView;
+  const raw = String(view?.bodyText || item.text || item.title || item.filePath || '').trim();
+  return raw.replace(/\s+/g, ' ');
+}
+
 function buildJewelInner(task) {
-  const latest = task.items.reduce((best, item) => {
-    const stamp = record => Math.max(record?.updatedAt || 0, record?.createdAt || 0);
-    return stamp(item) >= stamp(best) ? item : best;
-  }, null);
+  const sorted = [...(task.items || [])].sort((a, b) =>
+    Math.max(b?.updatedAt || 0, b?.createdAt || 0) - Math.max(a?.updatedAt || 0, a?.createdAt || 0)
+  );
+  const latest = sorted[0] || null;
   const kind = task.snapshot?.capturedAt ? 'scene' : latest?.kind;
-  const icons = {
-    scene: 'M3 4h18v13H3zM12 17v3m-4 0h8M7 8h5v5H7z',
-    image: 'M4 4h16v16H4zM4 16l5-5 4 4 2-2 5 5M15 8h1',
-    link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
-    text: 'M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h4',
-    files: 'M3 5h7l3 3h8v11H3z'
-  };
-  const type = Object.hasOwn(icons, kind) ? kind : 'files';
-  const symbol = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[type]}"/></svg>`;
-  const photo = task.items.find(item => item.kind === 'image' && /^data:image\/(png|jpeg|webp);base64,/i.test(item.thumbnail));
-  const sheet = photo ? `<img loading="lazy" decoding="async" alt="" src="${escapeHtml(photo.thumbnail)}">` : '';
-  return `<span class="task-symbol" data-kind="${type}" aria-hidden="true">
-    <span class="file-sheet">${sheet}</span><span class="file-pocket">${symbol}</span>
-  </span>`;
+  const photo = sorted.find(item => item.kind === 'image' && /^data:image\/(png|jpeg|webp);base64,/i.test(item.thumbnail));
+  const textItems = sorted.filter(item => taskSnippetText(item));
+  const primarySnippet = taskSnippetText(textItems[0]);
+  const secondarySnippet = taskSnippetText(textItems[1]);
+  const empty = !sorted.length && !task.snapshot?.capturedAt;
+
+  if (window.SuiraLivingFolder?.render) {
+    return window.SuiraLivingFolder.render({
+      kind: kind || 'files',
+      photoUrl: photo?.thumbnail || '',
+      primarySnippet,
+      secondarySnippet,
+      empty
+    });
+  }
+  return '<span class="task-symbol" aria-hidden="true"></span>';
 }
 
 function taskStateLabel(task) {
@@ -475,12 +485,82 @@ function renameTask(task) {
 // Assign from the whole collection, oldest first. Filtering, renaming and recent
 // activity must not change a card's colour. Exhaust each palette before reuse.
 function taskFolderTones(tasks) {
-  const palette = ['blue', 'amber', 'jade', 'rose', 'violet', 'cyan'];
+  const palette = ['violet', 'amber', 'blue', 'jade', 'rose', 'cyan'];
   const tones = new Map();
   const ordered = [...tasks].sort((a,b) => (a.createdAt || 0) - (b.createdAt || 0)
     || String(a.id).localeCompare(String(b.id)));
   ordered.forEach((task, i) => tones.set(task.id, palette[i % palette.length]));
   return tones;
+}
+
+function resolveCaptureTargetTask() {
+  const activeTasks = state.tasks.filter(t => t.progress !== 'done');
+  const pool = activeTasks.length ? activeTasks : state.tasks;
+  if (!pool.length) return null;
+  const chosen = pool.find(t => t.id === state.captureTargetTaskId)
+    || pool.find(t => t.id === state.selectedTaskId)
+    || [...pool].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))[0];
+  state.captureTargetTaskId = chosen?.id || '';
+  return chosen || null;
+}
+
+function renderTaskQuickCaptureAndResume(tones) {
+  const targetBtn = $('#task-capture-target');
+  const targetName = $('#task-capture-target-name');
+  const menu = $('#task-capture-menu');
+  const target = resolveCaptureTargetTask();
+  if (targetBtn && targetName) {
+    targetBtn.dataset.tone = target ? (tones.get(target.id) || 'violet') : 'blue';
+    targetName.textContent = target ? target.title : '临时收集（自动新建）';
+  }
+  if (menu) {
+    menu.replaceChildren();
+    const ordered = [...state.tasks].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+    for (const task of ordered) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('role', 'menuitem');
+      if (target && task.id === target.id) btn.setAttribute('aria-current', 'true');
+      btn.dataset.tone = tones.get(task.id) || 'blue';
+      btn.innerHTML = `<span class="lf-target-dot" aria-hidden="true"></span><span>${escapeHtml(task.title)}</span><small>${task.items.length} 项</small>`;
+      btn.onclick = () => {
+        state.captureTargetTaskId = task.id;
+        renderTaskQuickCaptureAndResume(taskFolderTones(state.tasks));
+        try { menu.hidePopover?.(); } catch {}
+        $('#task-capture-input')?.focus();
+      };
+      menu.append(btn);
+    }
+    if (ordered.length) menu.append(document.createElement('hr'));
+    const createBtn = document.createElement('button');
+    createBtn.type = 'button';
+    createBtn.setAttribute('role', 'menuitem');
+    createBtn.innerHTML = '<span>＋ 新建任务并存入</span>';
+    createBtn.onclick = () => {
+      try { menu.hidePopover?.(); } catch {}
+      $('#shelf-new')?.click();
+    };
+    menu.append(createBtn);
+  }
+
+  const resumeBtn = $('#task-resume-strip');
+  const resumeText = $('#task-resume-text');
+  if (resumeBtn && resumeText) {
+    const latestWithContent = [...state.tasks]
+      .filter(t => t.progress !== 'done' && (t.items.length > 0 || t.snapshot?.capturedAt))
+      .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))[0];
+    if (latestWithContent) {
+      const preview = taskSummarySubtitle(latestWithContent).replace(/^最新：/, '').trim();
+      resumeText.textContent = preview
+        ? `上次处理 · 「${latestWithContent.title}」${preview}`
+        : `上次处理 · 「${latestWithContent.title}」`;
+      resumeBtn.dataset.taskId = latestWithContent.id;
+      resumeBtn.hidden = false;
+    } else {
+      resumeBtn.hidden = true;
+      delete resumeBtn.dataset.taskId;
+    }
+  }
 }
 
 let folderObserver;
@@ -621,7 +701,7 @@ function renderTaskList() {
     if (card._art !== art || card._cover !== cover?.id) {
       btn.querySelector('.task-symbol')?.remove();
       label.insertAdjacentHTML('beforebegin', art);
-      const photo = btn.querySelector('.file-sheet img');
+      const photo = btn.querySelector('.lf-sheet img, .file-sheet img');
       if (photo) photo.onerror = () => photo.remove();
       if (cover && !photo) card.dataset.coverId = cover.id;
       else delete card.dataset.coverId;
@@ -658,7 +738,7 @@ function renderTaskList() {
     addTile.type = 'button';
     addTile.className = 'task-jewel jewel-add';
     addTile.setAttribute('aria-label', '新建任务');
-    addTile.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建任务</span>';
+    addTile.innerHTML = '<span class="lf-ghost-stage" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><b>新建任务</b><span class="jewel-add-sub">文字、截图或现场</span>';
   }
   desired.push(addTile);
   const keep = new Set(desired);
@@ -669,6 +749,7 @@ function renderTaskList() {
     if (node.parentNode === list && list.moveBefore) list.moveBefore(node, current);
     else list.insertBefore(node, current);
   });
+  renderTaskQuickCaptureAndResume(tones);
   observeTaskCovers(list);
   syncShelfViewMode(state.shelfViewMode);
 }
@@ -3219,6 +3300,7 @@ function installEvents() {
     const result = await window.suira.tasks.create(title);
     if (result?.ok) {
       state.selectedTaskId = result.task.id;
+      state.captureTargetTaskId = result.task.id;
       state.taskFilter='all';state.taskQuery='';$('#task-search').value='';$$('[data-task-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.taskFilter==='all')));
       if (state.page !== 'shelf') navigate('shelf');
       showGlobalToast('任务已创建', 'success');
@@ -3226,6 +3308,82 @@ function installEvents() {
       openTaskDetail(result.task.id);
     } else throw new Error(result?.error || '创建任务失败');
   }));
+
+  const captureInput = $('#task-capture-input');
+  const captureSubmit = $('#task-capture-submit');
+  const capturePaste = $('#task-capture-paste');
+  const syncCaptureInputHeight = () => {
+    if (!captureInput) return;
+    captureInput.style.height = 'auto';
+    captureInput.style.height = `${Math.min(112, Math.max(28, captureInput.scrollHeight))}px`;
+    captureSubmit?.classList.toggle('is-ready', Boolean(captureInput.value.trim()));
+  };
+  let captureBusy = false;
+  const submitQuickCapture = async (overrideText = '', source = 'user') => {
+    if (captureBusy) return;
+    const text = String(overrideText || captureInput?.value || '').trim();
+    if (!text) return;
+    captureBusy = true;
+    try {
+      let target = resolveCaptureTargetTask();
+      if (!target) {
+        const created = await window.suira.tasks.create('临时收集');
+        if (!created?.ok || !created.task) throw new Error(created?.error || '创建默认任务失败');
+        target = created.task;
+        state.captureTargetTaskId = target.id;
+      }
+      const saved = await window.suira.content.addText({ text, source });
+      if (!saved?.ok || !saved.item) throw new Error(saved?.error || '保存失败');
+      const added = await window.suira.tasks.addItem({ taskId: target.id, itemId: saved.item.id });
+      if (!added?.ok) throw new Error(added?.error || '未能存入任务');
+      if (!overrideText && captureInput) {
+        captureInput.value = '';
+        syncCaptureInputHeight();
+      }
+      await refreshShelf();
+      const folderCard = $(`#task-list .task-jewel[data-id="${CSS.escape(target.id)}"]`);
+      if (folderCard) window.SuiraUI?.deliverPulse?.(folderCard, { direction: 'up' });
+      showGlobalToast(`已存入「${target.title}」`, 'success');
+    } catch (error) {
+      showGlobalToast(error?.message || '存入失败', 'error');
+    } finally {
+      captureBusy = false;
+    }
+  };
+  captureInput?.addEventListener('input', syncCaptureInputHeight);
+  captureInput?.addEventListener('keydown', (event) => {
+    if (event.isComposing) return;
+    if (event.altKey && event.key === 'ArrowDown') {
+      event.preventDefault();
+      const pool = state.tasks.filter(t => t.progress !== 'done');
+      const listPool = pool.length ? pool : state.tasks;
+      if (listPool.length > 1) {
+        const idx = listPool.findIndex(t => t.id === state.captureTargetTaskId);
+        state.captureTargetTaskId = listPool[(idx + 1) % listPool.length].id;
+        renderTaskQuickCaptureAndResume(taskFolderTones(state.tasks));
+      }
+      return;
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      void submitQuickCapture();
+    }
+  });
+  captureSubmit?.addEventListener('click', () => { void submitQuickCapture(); });
+  capturePaste?.addEventListener('click', async () => {
+    if (captureBusy) return;
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) throw new Error('剪贴板里暂时没有文字');
+      await submitQuickCapture(text, 'clipboard');
+    } catch (error) {
+      showGlobalToast(error?.message || '无法读取剪贴板', 'error');
+    }
+  });
+  $('#task-resume-strip')?.addEventListener('click', (event) => {
+    const id = event.currentTarget?.dataset?.taskId;
+    if (id) openTaskDetail(id);
+  });
   $('#shelf-import').addEventListener('click', async () => {
     const button = $('#shelf-import');
     if (button.disabled) return;

@@ -236,10 +236,45 @@ async function boot() {
     if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); editor.focusEnd(); }
   });
   // Mouse clicks keep the selected text. Tab and Enter can also reach each tool.
-  $('.note-format').addEventListener('mousedown', event => {
-    if (event.target.closest('button')) event.preventDefault();
-  });
+  const keepSelection = event => { if (event.target.closest('button')) event.preventDefault(); };
+  $('.note-format')?.addEventListener('mousedown', keepSelection);
+  $('#note-format-tray')?.addEventListener('mousedown', keepSelection);
+  const formatToggle = $('#note-format-toggle');
+  const formatTray = $('#note-format-tray');
+  const setFormatTrayOpen = (open) => {
+    if (!formatTray || !formatToggle) return;
+    formatTray.hidden = !open;
+    formatToggle.setAttribute('aria-expanded', String(open));
+  };
+  formatToggle?.addEventListener('click', () => setFormatTrayOpen(Boolean(formatTray?.hidden)));
   for (const button of formats) button.addEventListener('click', () => editor.command(button.dataset.format));
+  $('#note-to-task')?.addEventListener('click', async () => {
+    const button = $('#note-to-task');
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    try {
+      await flushBeforeSwitch();
+      const plainText = editor.text().trim();
+      if (!plainText) {
+        showNotice('先写点内容再存入任务');
+        return;
+      }
+      if (!window.suira?.actions?.run) throw new Error('任务通道暂不可用');
+      const rawTitle = title.value.trim();
+      const firstLine = plainText.split(/\r?\n/).find(line => line.trim())?.trim() || '速记内容';
+      const res = await window.suira.actions.run(
+        { kind: 'text', text: plainText, title: (rawTitle || firstLine).slice(0, 80) },
+        'output.shelf'
+      );
+      if (res?.canceled) return;
+      if (res?.ok === false) throw new Error(res.error || '存入任务失败');
+      showNotice(res?.message || '已存入任务');
+    } catch (error) {
+      showNotice(error?.message || '存入任务失败', true);
+    } finally {
+      button.disabled = false;
+    }
+  });
   $('#note-attach').addEventListener('click', async () => {
     const button = $('#note-attach');
     button.disabled = true;
@@ -418,6 +453,11 @@ async function boot() {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     if (event.isComposing) return;
     event.preventDefault();
+    if (formatTray && !formatTray.hidden) {
+      setFormatTrayOpen(false);
+      formatToggle?.focus({ preventScroll: true });
+      return;
+    }
     if ($('#note-index').hidden) return closeWindow();
     if (search.value || state.todo) {
       search.value = '';
