@@ -342,7 +342,6 @@
   --rec-trim-fill: color-mix(in srgb, var(--accent-9) 24%, transparent);
 
   /* AI 看板（Agent Radar）语义令牌（浅色） */
-  --ar-surface-tint: linear-gradient(155deg, #f3f7fc 0%, #f7f9fc 46%, #f4f8fb 100%);
   --ar-card-bg: color-mix(in srgb, #ffffff 94%, var(--slate-1));
   --ar-card-elevated: #ffffff;
   --ar-card-subtle: color-mix(in srgb, #ffffff 74%, var(--slate-2));
@@ -370,7 +369,7 @@
   --ar-waiting-on-solid: #ffffff;
   --ar-waiting-ink: #c92d29;
   --ar-waiting-soft: #fff1f0;
-  --ar-waiting-row-bg: linear-gradient(90deg, color-mix(in srgb, #ff6b63 11%, #ffffff) 0%, color-mix(in srgb, #ff6b63 4%, #ffffff) 62%, #ffffff 100%);
+  --ar-waiting-row-bg: color-mix(in srgb, #e5484d 8%, var(--ar-card-bg));
   --ar-waiting-ring: color-mix(in srgb, #df3c36 22%, transparent);
   --ar-running-ink: #128057;
   --ar-running-dot: #20b47a;
@@ -384,7 +383,7 @@
   --ar-result-ink: #5b47c7;
   --ar-result-dot: #7c67e8;
   --ar-result-pill-bg: #f1edfe;
-  --ar-done-pill-bg: linear-gradient(90deg, #e7f6ee 0%, #edf9f2 100%);
+  --ar-done-pill-bg: #edf9f2;
   --ar-done-pill-ring: color-mix(in srgb, #189664 16%, transparent);
   --ar-done-ink: #147a52;
   --ar-muted-pill-bg: color-mix(in srgb, var(--slate-12) 5%, transparent);
@@ -829,7 +828,6 @@
     --rec-trim-fill: color-mix(in srgb, var(--accent-9) 28%, transparent);
 
     /* AI 看板（Agent Radar）语义令牌（深色：低眩光克制对比度） */
-    --ar-surface-tint: linear-gradient(155deg, color-mix(in srgb, var(--slate-2) 96%, #1b2845) 0%, var(--slate-2) 52%, color-mix(in srgb, var(--slate-2) 96%, #132c28) 100%);
     --ar-card-bg: color-mix(in srgb, var(--slate-3) 84%, var(--slate-2));
     --ar-card-elevated: color-mix(in srgb, var(--slate-4) 76%, var(--slate-3));
     --ar-card-subtle: color-mix(in srgb, var(--slate-3) 56%, var(--slate-2));
@@ -857,7 +855,7 @@
     --ar-waiting-on-solid: #fff8f8;
     --ar-waiting-ink: #ff8f8a;
     --ar-waiting-soft: color-mix(in srgb, #e5484d 18%, var(--slate-3));
-    --ar-waiting-row-bg: linear-gradient(90deg, color-mix(in srgb, #e5484d 15%, var(--ar-card-bg)) 0%, color-mix(in srgb, #e5484d 6%, var(--ar-card-bg)) 60%, var(--ar-card-bg) 100%);
+    --ar-waiting-row-bg: color-mix(in srgb, #e5484d 8%, var(--ar-card-bg));
     --ar-waiting-ring: color-mix(in srgb, #ff7b75 28%, transparent);
     --ar-running-ink: #6ce0b1;
     --ar-running-dot: #36c98e;
@@ -2850,8 +2848,6 @@ html,body {
   --folder-card-hover-edge: color-mix(in srgb, var(--focus-ring) 50%, var(--line));
   --folder-card-shadow: 0 2px 5px -3px var(--jewel-cap-shadow);
   --folder-card-hover-shadow: 0 5px 20px -7px var(--jewel-cap-contact);
-  --folder-card-glow-pct: 12%;
-  --folder-card-glow-hover-pct: 16%;
   --folder-add-bg: transparent;
   --folder-add-hover-bg: var(--tier-paper-elevated, var(--wb-surface));
   --folder-add-edge: var(--line-strong);
@@ -2907,7 +2903,6 @@ html,body {
   --bar-pill-active-shadow: var(--control-shadow);
   --bar-popover-bg: var(--paper-sheet);
   --bar-inner-bg: var(--slate-2);
-  --lib-canvas-bg: color-mix(in srgb, var(--ink) 2.8%, var(--tier-paper-canvas, var(--wb-canvas)));
   --lib-site-badge-bg: var(--ink);
   --lib-site-badge-ink: var(--paper);
   --lib-site-badge-edge: transparent;
@@ -2999,8 +2994,6 @@ html,body {
     --folder-card-hover-edge: color-mix(in srgb, var(--folder) 44%, rgba(226, 236, 252, 0.24));
     --folder-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085), 0 1px 2px rgba(0, 0, 0, 0.36), 0 12px 28px -12px rgba(0, 0, 0, 0.56);
     --folder-card-hover-shadow: inset 0 1px 0 color-mix(in srgb, var(--folder) 36%, rgba(255, 255, 255, 0.18)), 0 6px 20px -4px rgba(0, 0, 0, 0.48), 0 18px 38px -12px rgba(0, 0, 0, 0.68);
-    --folder-card-glow-pct: 6%;
-    --folder-card-glow-hover-pct: 11%;
     --folder-add-bg: rgba(214, 228, 252, 0.024);
     --folder-add-hover-bg: rgba(214, 228, 252, 0.055);
     --folder-add-edge: rgba(214, 228, 252, 0.16);
@@ -3056,8 +3049,8 @@ html,body {
     --shadow-ambient-md: 0 10px 28px rgba(0, 0, 0, 0.52);
     --shadow-ambient-lg: 0 14px 36px -10px rgba(0, 0, 0, 0.60);
     --shadow-inset-soft: inset 0 0 0 1px rgba(214, 228, 250, 0.08), inset 0 2px 8px rgba(0, 0, 0, 0.34);
-    --cta-brand-bg: linear-gradient(180deg, #4b86f7 0%, #356ee0 100%);
-    --cta-brand-hover: linear-gradient(180deg, #5a92ff 0%, #417aed 100%);
+    --cta-brand-bg: #356ee0;
+    --cta-brand-hover: #417aed;
     --cta-brand-ink: #f8fbff;
     --cta-brand-edge: rgba(186, 212, 255, 0.28);
     --cta-brand-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 3px 12px rgba(45, 108, 232, 0.36);
@@ -3065,8 +3058,8 @@ html,body {
     --cta-blue-hover: var(--seal-hover);
     --cta-blue-ink: var(--seal-on);
     --cta-blue-shadow: var(--seal-shadow);
-    --cta-jade-bg: linear-gradient(180deg, #2fb389 0%, #22926e 100%);
-    --cta-jade-hover: linear-gradient(180deg, #3ac498 0%, #2aa37c 100%);
+    --cta-jade-bg: #22926e;
+    --cta-jade-hover: #2aa37c;
     --cta-jade-ink: #f6fffb;
     --bar-bg-wash: var(--paper-base);
     --bar-card-bg: var(--paper-sheet);
@@ -3080,11 +3073,10 @@ html,body {
     --bar-pill-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.38);
     --bar-popover-bg: var(--paper-sheet);
     --bar-inner-bg: rgba(9, 12, 18, 0.52);
-    --lib-canvas-bg: var(--tier-paper-canvas, #0f1218);
-    --lib-site-badge-bg: linear-gradient(145deg, #2b3852 0%, #1d263a 100%);
+    --lib-site-badge-bg: #253148;
     --lib-site-badge-ink: #e8f0ff;
     --lib-site-badge-edge: rgba(186, 210, 252, 0.22);
-    --lib-copied-bg: linear-gradient(145deg, rgba(28, 86, 68, 0.94) 0%, rgba(18, 60, 48, 0.96) 100%);
+    --lib-copied-bg: rgba(24, 73, 58, .96);
     --lib-copied-ink: #e8fff6;
     --lib-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085), 0 0 0 1px rgba(214, 228, 250, 0.095), 0 2px 6px rgba(0, 0, 0, 0.36), 0 10px 24px -10px rgba(0, 0, 0, 0.54);
     --lib-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(214, 228, 250, 0.17), 0 6px 16px -4px rgba(0, 0, 0, 0.44), 0 14px 30px -12px rgba(0, 0, 0, 0.62);
@@ -3580,7 +3572,6 @@ html,body {
 dialog.panel-guide,
 .onboarding-stage {
   --tour-paper: rgba(249, 252, 255, .94);
-  --tour-stage-card: linear-gradient(162deg, rgba(252, 254, 255, .94) 0%, rgba(238, 246, 255, .90) 100%);
   --tour-tone: #10233d;
   --tour-sub: #4d6480;
   --tour-line: rgba(26, 62, 108, .12);
@@ -3593,36 +3584,21 @@ dialog.panel-guide,
   --tour-soft-shadow: rgba(12, 39, 82, .11);
   --tour-backdrop: rgba(12, 29, 56, .34);
   --tour-focus: #3b92ff;
-  --tour-brand: #edf5ff;
-  --tour-brand-ink: #123156;
-  --tour-skip-ink: rgba(240, 247, 255, .94);
-  --tour-skip-fill: rgba(13, 33, 62, .36);
-  --tour-skip-hover: rgba(13, 33, 62, .56);
   --tour-skip-light-ink: #24456a;
   --tour-skip-light-fill: rgba(22, 62, 114, .08);
   --tour-skip-light-hover: rgba(22, 62, 114, .15);
   --tour-white: #ffffff;
   --tour-sky: #0e2444;
-  --tour-hero-bg:
-    radial-gradient(110% 130% at 16% 12%, rgba(62, 148, 255, .36) 0%, transparent 56%),
-    radial-gradient(92% 115% at 86% 18%, rgba(56, 211, 232, .26) 0%, transparent 52%),
-    linear-gradient(155deg, #0b1c36 0%, #112d54 52%, #184274 100%);
-  --tour-hero-grid: rgba(186, 222, 255, .09);
-  --tour-hero-fade: linear-gradient(180deg, rgba(249, 252, 255, 0) 0%, rgba(249, 252, 255, .86) 76%, rgba(249, 252, 255, .98) 100%);
-  --tour-sheen: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, .28) 49%, transparent 76%);
   --tour-frame-line: rgba(132, 200, 255, .82);
   --tour-frame-glow: rgba(74, 166, 255, .45);
-  --tour-logo-aura: radial-gradient(circle, rgba(72, 168, 255, .46) 0%, rgba(45, 204, 230, .18) 48%, transparent 72%);
-  --tour-logo-shadow: rgba(5, 19, 44, .54);
+  --tour-logo-shadow: rgba(5, 19, 44, .15);
   --tour-key-ink: #143662;
   --tour-key-sub: #4e6f96;
   --tour-key-top: #ffffff;
-  --tour-key-bottom: #e3f0fd;
   --tour-key-side: #a9c6e5;
   --tour-key-edge: rgba(255, 255, 255, .92);
   --tour-key-shadow: rgba(7, 25, 56, .34);
   --tour-key-active-top: #2b7df0;
-  --tour-key-active-bottom: #1456ba;
   --tour-key-active-side: #0c3b86;
   --tour-key-active-ink: #ffffff;
   --tour-key-fill: #e6f4ffb8;
@@ -3651,14 +3627,13 @@ dialog.panel-guide,
   --tour-warn: #c77710;
   --tour-warn-soft: rgba(199, 119, 16, .13);
   --tour-error: #d24944;
-  --tour-button: linear-gradient(180deg, #2579ef 0%, #155fd2 100%);
+  --tour-button: var(--seal);
   --tour-highlight: rgba(255, 255, 255, .28);
   --tour-button-shadow: rgba(21, 95, 210, .32);
-  --tour-pressed: linear-gradient(180deg, #1b6de2 0%, #0e50b8 100%);
+  --tour-pressed: var(--seal-hover);
   --tour-dim-rim: rgba(255, 255, 255, .18);
   --tour-shade-start: rgba(14, 34, 68, .28);
   --tour-shade-end: rgba(10, 25, 50, .12);
-  --tour-brand-shadow: rgba(6, 18, 40, .55);
   --tour-skip-dark: rgba(14, 34, 64, .56);
   --tour-progress-track: rgba(23, 98, 206, .14);
 }
@@ -3666,7 +3641,6 @@ dialog.panel-guide,
   dialog.panel-guide,
   .onboarding-stage {
     --tour-paper: rgba(16, 28, 46, .95);
-    --tour-stage-card: linear-gradient(162deg, rgba(18, 31, 52, .94) 0%, rgba(12, 22, 38, .92) 100%);
     --tour-tone: #f2f7ff;
     --tour-sub: #a9c0dc;
     --tour-line: rgba(165, 204, 255, .14);
@@ -3678,15 +3652,12 @@ dialog.panel-guide,
     --tour-shadow: rgba(2, 8, 20, .62);
     --tour-soft-shadow: rgba(2, 10, 24, .34);
     --tour-backdrop: rgba(4, 10, 22, .52);
-    --tour-brand-ink: #eaf3ff;
     --tour-skip-light-ink: #d2e4fa;
     --tour-skip-light-fill: rgba(173, 212, 255, .12);
     --tour-skip-light-hover: rgba(173, 212, 255, .22);
-    --tour-hero-fade: linear-gradient(180deg, rgba(16, 28, 46, 0) 0%, rgba(16, 28, 46, .84) 76%, rgba(16, 28, 46, .98) 100%);
     --tour-key-ink: #eaf4ff;
     --tour-key-sub: #9eb9d9;
     --tour-key-top: #253d60;
-    --tour-key-bottom: #192b46;
     --tour-key-side: #0e1a2d;
     --tour-key-edge: rgba(176, 214, 255, .26);
     --tour-key-shadow: rgba(2, 8, 20, .58);
@@ -3704,15 +3675,15 @@ dialog.panel-guide,
   }
 }
 
-/* Gentle washes for task and writing surfaces. */
+/* A solid sheet for workspace windows, following the selected paper preset. */
 :root {
-  --mist-blue:#81a9d9;
-  --mist-iris:#aa90d7;
-  --mist-ice:#afe1f1;
-  --mist-petal:#f4cadd;
-  --station-fog:#8997c9;
+  --workspace-canvas:var(--paper-sheet);
+  --workspace-track:color-mix(in srgb,var(--workspace-canvas) 93%,var(--ink));
   --station-sky:#8eafff;
   --station-honey:#ffcf80;
   --station-mint:#85ddbf;
   --station-depth:#182b50;
+}
+@media (prefers-color-scheme:dark) {
+  :root { --workspace-canvas:var(--paper-base); }
 }

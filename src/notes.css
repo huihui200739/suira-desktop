@@ -302,15 +302,10 @@ html.notes-window {
 /* Stationery shared with the task home. Preserve the editor's scroll host,
    attachment handling, selection and reduced-width toolbar. */
 #note {
-  --note-side:color-mix(in srgb,var(--note-paper) 94%,var(--station-fog));
+  --note-side:color-mix(in srgb,var(--note-paper) 97%,var(--note-ink));
   --note-line:color-mix(in srgb,var(--note-ink) 10%,transparent);
   --note-inset:clamp(16px,4vw,44px);
   .note-page {background:var(--note-paper)}
-  @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
-    .note-page {background:radial-gradient(ellipse 94% clamp(86px,22vh,160px) at 12% 0%,
-      color-mix(in srgb,var(--note-tone) 14%,transparent),transparent),
-      linear-gradient(color-mix(in srgb,var(--mist-petal) 8%,transparent),transparent 112px),var(--note-paper)}
-  }
   .note-head {border-color:transparent;background:transparent;backdrop-filter:none}
   .note-meta-page {background:none;padding:0 2px;color:var(--note-muted)}
   .note-writing {--note-measure:620px;padding-block-start:clamp(16px,5vh,56px);gap:12px}

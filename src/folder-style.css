@@ -71,8 +71,7 @@
 }
 #folder-preview {
   display:flex;align-items:center;justify-content:center;flex-direction:column;min-width:0;
-  background:radial-gradient(ellipse 135% 52% at 4% 0%,color-mix(in srgb,var(--deep) 52%,transparent),transparent),
-    linear-gradient(var(--c),color-mix(in srgb,var(--light) 23%,var(--paper-raised)) 44%,var(--surface-inset) 95%);
+  background:var(--workspace-canvas);
   .stack {zoom:.91}
   .badge[data-finish] {height:66px}
   b {max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600;margin-top:12px}

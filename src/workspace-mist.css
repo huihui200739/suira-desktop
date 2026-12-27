@@ -519,7 +519,7 @@
     /* Composite the scrolling viewport, never promote each card. Released on navigation. */
     will-change: scroll-position;
     overflow-anchor: none;
-    background: var(--lib-canvas-bg);
+    background: var(--workspace-canvas);
     padding: 20px 32px 44px;
   }
   html.workbench #page-library .page-head {
@@ -584,8 +584,7 @@
     display: block;
     width: 100%;
     height: 100%;
-    background: linear-gradient(110deg, var(--paper-soft) 8%, var(--paper-raised) 18%, var(--paper-soft) 33%);
-    background-size: 200% 100%;
+    background: var(--paper-soft);
   }
   html.workbench #page-library .library-card .shelf-card-head {
     display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; margin-bottom: 10px;
@@ -658,7 +657,6 @@
   html.workbench #page-library .library-empty button { display:block; margin:14px auto; }
   /* 2) Editorial Paper Note Object */
   html.workbench #page-library .library-card[data-kind="text"]:not(.is-short-snippet) {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--kind-blue-bg) 32%, var(--wb-tactile-card-bg)) 0%, var(--wb-tactile-card-bg) 34%);
     box-shadow: var(--lib-text-card-shadow);
   }
   html.workbench #page-library .library-card .shelf-text {
@@ -680,11 +678,6 @@
   }
 
   /* 3) Precision Short Token / Code Object */
-  html.workbench #page-library .library-card.is-short-snippet {
-    background-color: var(--wb-tactile-card-bg);
-    background-image: radial-gradient(color-mix(in srgb, var(--ink) 11%, transparent) 1px, transparent 1px);
-    background-size: 13px 13px;
-  }
   html.workbench #page-library .library-card.is-short-snippet .shelf-text {
     flex: 1 1 auto;
     display: flex; align-items: center; justify-content: center; text-align: center;
@@ -697,9 +690,6 @@
   /* 4) Rich Bookmark Object */
   html.workbench #page-library .library-card .lib-obj-visual {
     display: flex; align-items: center; justify-content: space-between; flex: none; margin-bottom: 12px;
-  }
-  html.workbench #page-library .library-card[data-kind="link"] {
-    background: linear-gradient(160deg, var(--wb-tactile-card-bg) 32%, color-mix(in srgb, var(--kind-jade-bg) 42%, var(--wb-tactile-card-bg)) 100%);
   }
   html.workbench #page-library .library-card .lib-site-badge {
     width: 34px; height: 34px; border-radius: 10px;
@@ -731,9 +721,6 @@
   }
 
   /* 5) Tactile File Object */
-  html.workbench #page-library .library-card[data-kind="files"] {
-    background: linear-gradient(160deg, var(--wb-tactile-card-bg) 32%, color-mix(in srgb, var(--kind-amber-bg) 42%, var(--wb-tactile-card-bg)) 100%);
-  }
   html.workbench #page-library .library-card .lib-file-visual { margin-bottom: 10px; }
   html.workbench #page-library .library-card .lib-file-doc {
     width: 38px; height: 44px; border-radius: 8px;

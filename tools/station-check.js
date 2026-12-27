@@ -26,7 +26,49 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   }
   await page.evaluate('window.suira.settings.update({theme:"light",themePreset:"mist"})');
   await until(() => page.evaluate('document.querySelectorAll("#station .tray").length === 3'), 'recent tasks');
+  async function checkPaper(target, selector, white = false) {
+    const styles = await target.evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(selector)}), el => {
+      const style = getComputedStyle(el);
+      return [style.backgroundImage, style.backgroundColor];
+    })`);
+    assert.ok(styles.length > 0, selector);
+    for (const [image, color] of styles) {
+      assert.equal(image, 'none', selector);
+      if (white) assert.equal(color, 'rgb(255, 255, 255)', selector);
+    }
+  }
   await shot(page,'home');
+  await checkPaper(page, '.titlebar, #page-shelf', true);
+  await click('#open-settings-btn');
+  const settings = await windowFor('tool=settings');
+  await until(() => settings.evaluate('document.documentElement.classList.contains("settings-painted") && !document.hidden'), 'settings ready');
+  await checkPaper(settings, '#page-settings', true);
+  await checkPaper(settings, '.sw-top, #scene-tools, #startup-settings');
+  assert.ok(await settings.evaluate(`(() => {
+    const button = document.querySelector('#tour-replay');
+    return button.offsetHeight > 0 && button.querySelector('svg').getBoundingClientRect().width <= 18 && button.offsetHeight <= 40;
+  })()`), 'Compact onboarding action');
+  await shot(settings,'settings');
+  for (const category of ['ai','shortcuts','data','general']) {
+    await settings.evaluate(`document.querySelector('[data-setting-tab="${category}"]').click();true`);
+    await until(() => settings.evaluate(`document.querySelector('[data-setting-tab="${category}"]').ariaPressed === 'true'`), category);
+    if (category !== 'general') await shot(settings,'settings-' + category);
+  }
+  await settings.send('Emulation.setDeviceMetricsOverride',{width:550,height:700,deviceScaleFactor:1,mobile:false});
+  await shot(settings,'settings-small');
+  assert.ok(await settings.evaluate(`(() => {
+    const layout = document.querySelector('.settings-layout');
+    const tabs = document.querySelector('.sw-tabs');
+    return layout.scrollWidth <= layout.clientWidth &&
+      tabs.getBoundingClientRect().right <= document.querySelector('.sw-close').getBoundingClientRect().left;
+  })()`), 'Narrow settings content and tabs fit');
+  await settings.send('Emulation.clearDeviceMetricsOverride');
+  await settings.evaluate('window.suira.settings.update({theme:"dark"})');
+  await until(() => settings.evaluate('getComputedStyle(document.getElementById("page-settings")).backgroundColor === "rgb(24, 25, 27)"'), 'settings dark paper');
+  await shot(settings,'settings-dark');
+  await settings.evaluate('window.suira.settings.update({theme:"light"})');
+  await until(() => settings.evaluate('getComputedStyle(document.getElementById("page-settings")).backgroundColor === "rgb(255, 255, 255)"'), 'settings light paper');
+  await settings.evaluate('document.getElementById("settings-close-btn").click();true');
   await checkBrandPosition();
   const bounds = await page.evaluate('document.querySelector(".station-line").getBoundingClientRect().toJSON()');
   assert.ok(bounds.width <= 526 && bounds.height <= 56, JSON.stringify(bounds));
@@ -39,6 +81,7 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await page.send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown'});
   assert.ok(await page.evaluate('document.querySelector("#folder-stickers [data-sticker=rocket]").getAttribute("aria-pressed")==="true"'));
   await click('#folder-finishes [data-finish="glass"]');
+  await checkPaper(page, '#folder-preview');
   await shot(page, 'decorate');
   await click('#folder-save');
   await until(() => page.evaluate('!!document.querySelector("#station [data-paint=mint] [data-finish=glass] img[src*=rocket]")'), 'styled folder');
@@ -90,13 +133,14 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   assert.ok(documentId);
   const related = await md.evaluate('window.suira.workspace.related(' + JSON.stringify(documentId) + ',false)');
   assert.equal(related.count,1);
+  await checkPaper(note, '#note .note-page', true);
   await shot(note,'note');
   await shot(md,'markdown');
   await md.evaluate('document.getElementById("md-home").click();true');
   await until(() => md.evaluate('document.getElementById("welcome-open").checkVisibility()'),'md landing');
   await shot(md,'writing');
-  assert.ok(await md.evaluate(`matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)').matches ||
-    getComputedStyle(document.getElementById('md-empty')).backgroundImage.includes('gradient')`), 'Markdown start wash');
+  await checkPaper(md, '#md-empty');
+  await checkPaper(page, '#task-detail');
   await click('[data-shelf-filter="all"]');
   await shot(page,'task');
   await until(() => page.evaluate('!!document.querySelector(".entry-kind.markdown")'),'doc in task');
@@ -108,9 +152,16 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await click('#station-all');
   await click('#station-return');
   await click('[data-page="library"]');
+  await until(() => page.evaluate('document.querySelector("#page-library").classList.contains("is-active")'), 'library active');
+  await checkPaper(page, '#page-library', true);
+  await shot(page,'library');
   await click('#library-writing');
   await until(() => page.evaluate('document.querySelectorAll("#station-matches button").length >= 5'),'library writing picker');
   await click('#station-dismiss');
+  await click('[data-page="agents"]');
+  await until(() => page.evaluate('document.querySelector("#page-agents").classList.contains("is-active")'), 'agents active');
+  await checkPaper(page, '#page-agents', true);
+  await shot(page,'agents');
   await click('[data-page="shelf"]');
   await page.evaluate('window.suira.settings.update({theme:"dark"})');
   await page.send('Emulation.setDeviceMetricsOverride',{width:800,height:600,deviceScaleFactor:1,mobile:false});
@@ -142,5 +193,5 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await until(() => page.evaluate('!document.getElementById("station-preview").hidden'),'image preview');
   await click('#station-send');
   await until(() => page.evaluate('window.suira.tasks.list().then(tasks => tasks.some(t => t.items.some(i => i.title === "任务图片" && i.kind === "image")))'),'image submission');
-  console.log('PASS station: real task collection, note, Markdown promotion, linked draft and compact layout');
+  console.log('PASS station: solid workspace, responsive settings, real task collection, note, Markdown promotion, linked draft and compact layout');
 };

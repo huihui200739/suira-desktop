@@ -41,7 +41,7 @@ html { background:transparent!important; color-scheme:normal!important; }
 .liquid-ui .has-shared-selection>button:is(.is-active,[aria-pressed="true"]) { background:transparent; border-color:transparent; box-shadow:none; }
 .liquid-ui .nav-item { position:relative; padding:calc(var(--space-1) * 2.5) var(--space-3); min-height:40px; border-radius:10px; box-shadow:none; transform:none; border:1px solid transparent; }
 .liquid-ui .nav-item:hover { background:var(--glass-field); border-color:var(--glass-edge); }
-.liquid-ui .nav-item.is-active { background:linear-gradient(135deg,var(--glass-selected),var(--glass-field)); border-color:var(--glass-liquid-ui-nav-item-is-active-edge); box-shadow:inset 0 1px 0 var(--glass-light); color:var(--glass-accent-ink); }
+.liquid-ui .nav-item.is-active { background:var(--glass-selected); border-color:var(--glass-liquid-ui-nav-item-is-active-edge); box-shadow:inset 0 1px 0 var(--glass-light); color:var(--glass-accent-ink); }
 .liquid-ui .nav-item.is-active::after { content:""; position:absolute; left:var(--space-1); top:var(--space-3); bottom:var(--space-3); width:2px; border-radius:2px; background:var(--accent-9); }
 .liquid-ui .nav-item b,.liquid-ui .nav-item.is-active b { font-weight:500; color:inherit; }
 .liquid-ui .main-scroll { background:transparent; padding:var(--space-5); }
@@ -50,7 +50,7 @@ html { background:transparent!important; color-scheme:normal!important; }
 .liquid-ui .page-eyebrow { display:none; }
 .liquid-ui .page h1 { font-size:28px; line-height:1.25; font-weight:650; letter-spacing:0; }
 .liquid-ui .page-description { margin-top:var(--space-2); color:var(--ink-soft); font-size:13px; }
-.liquid-ui :is(.task-column,.task-detail,.setting-card,.document-sidebar,.document-main,.calendar-card,.agenda-card) { background:linear-gradient(145deg,var(--glass-card),transparent 85%); border:1px solid var(--glass-edge); border-radius:16px; box-shadow:inset 0 1px 0 var(--glass-light),inset 0 -1px 0 var(--glass-shade); }
+.liquid-ui :is(.task-column,.task-detail,.setting-card,.document-sidebar,.document-main,.calendar-card,.agenda-card) { background:var(--glass-card); border:1px solid var(--glass-edge); border-radius:16px; box-shadow:inset 0 1px 0 var(--glass-light),inset 0 -1px 0 var(--glass-shade); }
 .liquid-ui .shelf-layout { grid-template-columns:240px minmax(0,1fr); gap:calc(var(--space-1) * 5); align-items:start; }
 .liquid-ui .task-detail { min-height:360px; }
 .liquid-ui .task-detail:has(#task-empty:not([hidden])) { background:none; border-color:transparent; box-shadow:none; min-height:300px; }

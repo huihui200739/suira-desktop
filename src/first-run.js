@@ -138,7 +138,6 @@
           </div>
         </header>
         <div class="tour-art" id="tour-art">
-          <div class="tour-sheen" aria-hidden="true"></div>
           <div class="tour-keys" id="tour-keys">
             <div class="tour-stage-deck" id="tour-deck">${renderHeroKeyMarkup()}</div>
             <span class="tour-hero-hint" id="tour-hero-hint">悬停或轻点上方键帽，感受随序触感</span>

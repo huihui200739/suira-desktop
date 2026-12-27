@@ -1032,7 +1032,7 @@ label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: no
 body { background:transparent; }
 .app-shell { background:color-mix(in srgb,var(--paper) 68%,transparent); border:1px solid var(--floating-edge,var(--line)); border-radius:22px; }
 .main-scroll,.sidebar,.titlebar { background:transparent; }
-:is(.setting-card,.task-column,.task-detail,.calendar-card,.agenda-card,.document-main,.document-sidebar) { background:linear-gradient(145deg,color-mix(in srgb,var(--paper-raised) 65%,transparent),color-mix(in srgb,var(--paper) 30%,transparent)); border:1px solid var(--floating-edge,var(--line)); box-shadow:var(--workspace-tools-agenda-card-document-main-document-sidebar-shadow); }
+:is(.setting-card,.task-column,.task-detail,.calendar-card,.agenda-card,.document-main,.document-sidebar) { background:var(--workspace-canvas); border:1px solid var(--floating-edge,var(--line)); box-shadow:var(--workspace-tools-agenda-card-document-main-document-sidebar-shadow); }
 .tool-window .app-shell { border-radius:22px; grid-template-rows:64px minmax(0,1fr); background:color-mix(in srgb,var(--paper) 48%,transparent); }
 .tool-window .titlebar { background:transparent; border:0; padding:0 14px 0 24px; gap:12px; }
 .tool-window .brand>div>span,.tool-window .brand>img { display:none; }
@@ -1314,10 +1314,7 @@ body { background:transparent; }
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  background:
-    radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--accent-7) 26%, transparent), transparent 55%),
-    radial-gradient(circle at 86% 82%, color-mix(in srgb, var(--jade-9) 20%, transparent), transparent 52%),
-    linear-gradient(155deg, var(--paper-soft), var(--paper-sink));
+  background:var(--workspace-canvas);
 }
 .preview-mini-panel {
   display: flex;

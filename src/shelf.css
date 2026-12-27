@@ -288,10 +288,10 @@
 }
 #page-shelf .file-pocket svg { width:17px; height:17px; }
 #page-shelf .jewel-grid:not([data-layout="list"]) .task-card {
-  background:radial-gradient(circle 136px at 56px 46px,color-mix(in srgb,var(--folder) var(--folder-card-glow-pct,12%),transparent),transparent 72%),var(--folder-card-bg,var(--tier-paper-elevated));
+  background:var(--folder-card-bg,var(--tier-paper-elevated));
 }
 #page-shelf .jewel-grid:not([data-layout="list"]) .task-card:hover {
-  background:radial-gradient(circle 154px at 56px 46px,color-mix(in srgb,var(--folder) var(--folder-card-glow-hover-pct,16%),transparent),transparent 74%),var(--folder-card-hover-bg,var(--tier-paper-elevated));
+  background:var(--folder-card-hover-bg,var(--tier-paper-elevated));
 }
 #page-shelf .task-jewel:is(:hover,:focus-visible) .file-sheet { transform:translateY(-7px) rotate(15deg); }
 #page-shelf [data-layout="grid"] .task-jewel:is(:hover,:focus-visible) .file-sheet:has(img) {

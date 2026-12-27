@@ -26,10 +26,6 @@ window.SuiraStation = (() => {
     }
     function sync(mode) {
       station.hidden = !home || mode !== 'overview';
-      if (mode === 'detail') {
-        const task = selectedTask();
-        $('task-detail').dataset.paint = window.SuiraFolderCatalog.normalize(task?.folderStyle)?.tone || defaults.get(task?.id)?.tone || '';
-      }
       $('shelf-back').title = home ? '返回任务首页 (Esc)' : '返回全部任务 (Esc)';
       $('shelf-back').setAttribute('aria-label', home ? '返回任务首页' : '返回全部任务');
     }

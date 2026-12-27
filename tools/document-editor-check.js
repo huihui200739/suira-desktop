@@ -91,14 +91,14 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await until(()=>md.evaluate('Boolean(document.documentElement.dataset.mdBackdrop)'));
  const startMaterial = await md.evaluate('document.documentElement.dataset.mdBackdrop');
  await md.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
- await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(252, 252, 252)"'));
+ await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(255, 255, 255)"'));
  await shot(md,'home-solid');
  await md.evaluate('window.suira.settings.update({theme:"dark"})');
  await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(24, 25, 27)"'));
  await checkLandingPalette();
  await shot(md,'home-dark');
  await md.evaluate('window.suira.settings.update({theme:"light"})');
- await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(252, 252, 252)"'));
+ await until(()=>md.evaluate('getComputedStyle(document.querySelector("#md-empty")).backgroundColor==="rgb(255, 255, 255)"'));
  await md.send('Emulation.setDeviceMetricsOverride',{width:480,height:760,deviceScaleFactor:1,mobile:false});
  assert.ok(await md.evaluate(`(() => {
    const home = document.getElementById('md-empty');
