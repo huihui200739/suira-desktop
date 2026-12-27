@@ -27,9 +27,11 @@ button:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible
   border: 0;
 }
 kbd {
-  font-family: var(--font-ui);
+  font-family: var(--font-mono);
   font-size: var(--text-1);
-  font-weight:600;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
 }
 svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -514,9 +516,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 }
 .setting-row:last-child { border-bottom: 0; }
 label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: none; }
-.setting-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.setting-row b { font-size: var(--text-2); font-weight:500; }
-.setting-row small { color: var(--ink-muted); font-size: var(--text-1); }
+.setting-row > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.setting-row b { font-size: var(--text-2); font-weight:550; }
+.setting-row small { color: var(--ink-muted); font-size: var(--text-1); line-height: 1.6; text-wrap: pretty; }
 .setting-row input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
@@ -890,7 +892,7 @@ label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: no
 .setting-title span { font-size:12px; color:var(--ink-muted); line-height:1.7; }
 .setting-row { padding:19px 0; gap:24px; align-items:center; }
 .setting-row > span { flex:1; min-width:0; }
-.setting-row small { display:block; margin-top:5px; line-height:1.65; max-width:380px; }
+.setting-row small { display:block; margin-top:4px; line-height:1.65; max-width:380px; text-wrap:pretty; }
 .setting-row .text-input { width:min(55%,350px); }
 .setting-actions { flex-wrap:wrap; gap:10px; }
 .setting-hint { flex-basis:100%; line-height:1.7; overflow-wrap:anywhere; }

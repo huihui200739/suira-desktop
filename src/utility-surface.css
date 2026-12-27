@@ -171,8 +171,9 @@ select:focus-visible {
 .text-tool-split header button:hover,.text-source-menu summary:hover { color:var(--seal-ink); background:var(--seal-wash); }
 .text-tool-split textarea {
   flex:1; width:100%; min-height:0; resize:none; border:0; outline:none; background:transparent;
-  padding:16px 18px; color:var(--ink); font:400 14.5px/1.8 var(--font-ui);
-  letter-spacing:normal; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4;
+  padding:16px 18px; color:var(--ink); font:400 14.5px/1.75 var(--font-ui);
+  letter-spacing:0; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4;
+  text-autospace:no-autospace;
 }
 .text-tool-split textarea::placeholder { color:var(--ink-muted); font-size:14px; }
 .text-tool-foot {

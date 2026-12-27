@@ -81,9 +81,10 @@ html.notes-window {
 .note :is(button,summary):focus-visible { outline:2px solid var(--note-accent); outline-offset:-2px; }
 .note input:focus-visible { outline:none; }
 
-/* Editor canvas with Air Bloom stationery page identity */
-.note-writing { grid-area:writing; min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px; padding:18px var(--note-inset) 12px;
+/* Editor canvas with Air Bloom stationery page identity & unified 620px (40ic @ 15.5px) measure */
+.note-writing { --note-measure: 620px; grid-area:writing; min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px; padding:18px var(--note-inset) 12px;
   background:transparent; }
+.note-writing > :is(.note-page-meta,.note-page-title) { width:min(100%, var(--note-measure)); margin-inline:auto; }
 .note-page-meta { display:flex; align-items:center; gap:8px; flex:none; font-size:12px; color:var(--note-muted); }
 .note-meta-dot { width:7px; height:7px; border-radius:50%; background:var(--note-tone); flex:none; box-shadow:0 0 0 3px var(--note-tone-soft); }
 .note[data-pinned="true"] .note-meta-dot { background:var(--action-amber); }
@@ -93,25 +94,44 @@ html.notes-window {
 .note-meta-pin[hidden] { display:none; }
 .note-page-title,.note .note-body { display:block; width:100%; min-width:0; padding:0; margin:0; border:0; background:transparent; color:var(--note-ink); caret-color:var(--note-tone); }
 .note-page-title {
-  flex:none; border-radius:4px;
-  font-size:clamp(20px,3.8vw,24px); font-weight:650; line-height:1.3; letter-spacing:-0.01em;
+  flex:none; border-radius:4px; padding-block:2px;
+  font-size:clamp(20px,3.8vw,24px); font-weight:600; line-height:1.32; letter-spacing:var(--tracking-display);
+  text-autospace:normal; font-kerning:normal;
   transition:font-size var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .note-page-title[data-has-title="false"]:not(:focus) {
   font-size:12px; font-weight:500; line-height:1.4; height:22px; letter-spacing:0; opacity:.62;
 }
 .note-page-title[data-has-title="false"]:hover:not(:focus) { opacity:.9; }
-.note .note-body { flex:1; min-height:0; overflow:auto; font:15.5px/1.68 var(--font-ui); scrollbar-width:thin; }
-.note-body .tiptap { min-height:100%; outline:none; overflow-wrap:anywhere; white-space:pre-wrap; }
-.note-body p { margin:0; min-height:1lh; }
-.note-body :is(h1,h2) { margin:8px 0 4px; line-height:1.4; }
-.note-body h1 { font-size:24px; }
-.note-body h2 { font-size:19px; }
-.note-body ul { margin:4px 0; padding-inline-start:24px; }
+.note .note-body {
+  flex:1; min-height:0; overflow:auto;
+  font:400 15.5px/1.72 var(--font-ui); letter-spacing:0;
+  font-kerning:normal; text-autospace:normal; text-spacing-trim:normal; line-break:strict;
+  scrollbar-width:thin;
+}
+.note-body .tiptap {
+  width:min(100%, var(--note-measure)); min-height:100%; margin-inline:auto;
+  outline:none; overflow-wrap:anywhere; white-space:pre-wrap;
+}
+.note-body .tiptap > :first-child { margin-top:0; }
+.note-body p { margin:0 0 8px; min-height:1lh; text-wrap:pretty; hanging-punctuation:first allow-end; }
+.note-body :is(strong,b) { font-weight:600; }
+.note-body :is(h1,h2) { font-weight:600; text-wrap:balance; }
+.note-body h1 { font-size:22px; line-height:1.32; letter-spacing:-0.02em; margin:24px 0 6px; }
+.note-body h2 { font-size:18px; font-weight:580; line-height:1.38; letter-spacing:-0.012em; margin:20px 0 4px; }
+.note-body ul { margin:8px 0 12px; padding-inline-start:1.5em; }
+.note-body li { margin:4px 0; text-wrap:pretty; }
+.note-body li p { margin:0; }
 .note-body ul[data-type="taskList"] { padding-inline-start:0; list-style:none; }
 .note-body ul[data-type="taskList"] li { display:flex; align-items:baseline; gap:8px; }
-.note-body ul[data-type="taskList"] li > div { min-width:0; }
+.note-body ul[data-type="taskList"] li > div { flex:1; min-width:0; }
 .note-body li[data-checked="true"] > div > p { color:var(--note-muted); text-decoration:line-through; }
+.note-body code {
+  font-family:var(--font-mono); font-size:var(--code-inline-scale); line-height:1.4;
+  padding:0.08em 0.36em; margin-inline:0.14em; border-radius:4px; background:var(--note-tint);
+  border:1px solid var(--note-line); text-autospace:no-autospace;
+  -webkit-box-decoration-break:clone; box-decoration-break:clone;
+}
 .note .note-body input[type="checkbox"] { accent-color:var(--note-tone); cursor:pointer; }
 .note .note-body input[type="checkbox"]:checked { background-color:var(--note-tone); border-color:var(--note-tone); }
 .note-body p.is-editor-empty:first-child::before { content:attr(data-placeholder); float:inline-start; height:0; color:var(--note-muted); pointer-events:none; }
@@ -183,7 +203,7 @@ html.notes-window {
 .note-index input { min-width:0; width:100%; height:100%; padding:0; border:0; outline:none; background:transparent; color:var(--note-ink); font-size:12.5px; }
 
 .note-index input::placeholder { color:var(--note-muted); }
-.note-search-wrap kbd,.note-new-page kbd { margin-left:auto; font:inherit; font-size:11px; color:var(--note-muted); white-space:nowrap }
+.note-search-wrap kbd,.note-new-page kbd { margin-left:auto; font:500 11px/1.2 var(--font-mono); letter-spacing:0.02em; color:var(--note-muted); white-space:nowrap }
 .note-search-wrap:focus-within kbd,.note-search-wrap:has(input:not(:placeholder-shown)) kbd { display:none }
 .note-filters { display:flex; gap:3px; flex:none; padding:0 1px }
 .note-filters button { padding:5px 10px; color:var(--note-muted); font-size:12px; border-radius:7px; cursor:pointer }

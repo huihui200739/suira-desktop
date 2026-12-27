@@ -1,7 +1,9 @@
 * { box-sizing:border-box }
 :root {
   --ink:#101e30; --muted:#546276; --blue:#155feb; --paper:#faf5ed; --edge:#dde3ec;
-  font:16px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font:16px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-kerning:normal; text-autospace:normal; text-spacing-trim:normal; line-break:strict;
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
   color:var(--ink); scroll-behavior:smooth; scroll-padding-top:104px;
 }
 body,h1,h2,h3,p,h4 { margin:0 }
@@ -77,8 +79,8 @@ body#top { background:#fafbf9 }
 .hero { display:grid; grid-template-columns:46% 54%; align-items:center; padding:clamp(125px,10vw,160px) 0 clamp(55px,6vw,106px) }
 h1 { display:flex; gap:.21em; align-items:baseline; font-weight:760; line-height:1.14; font-size:clamp(64px,7.2vw,103px); letter-spacing:-.07em; margin-left:-.04em }
 h1 em { font:italic 500 1.03em/1 Georgia,serif; color:#235aff; letter-spacing:-.066em }
-.intro strong { display:block; margin-top:29px; font-size:clamp(24px,2.28vw,35px); line-height:1.28; letter-spacing:-.035em }
-.intro p { margin:15px 0 33px; font-size:clamp(15px,1.25vw,19px); line-height:1.85; color:#47566b }
+.intro strong { display:block; margin-top:29px; font-size:clamp(24px,2.28vw,35px); line-height:1.28; letter-spacing:-.035em; text-wrap:balance }
+.intro p { margin:15px 0 33px; font-size:clamp(15px,1.25vw,19px); line-height:1.78; color:#47566b; text-wrap:pretty }
 .intro .actions { justify-content:start; gap:14px }
 .intro .button { height:54px; padding:0 26px; font-size:17px; border-radius:15px }
 .windows { fill:currentColor; stroke:none }
@@ -143,7 +145,7 @@ h1 em { font:italic 500 1.03em/1 Georgia,serif; color:#235aff; letter-spacing:-.
 #collect { padding:0 13px }
 #capture-hint { margin-top:13px; text-align:center; font-size:14px }
 .block { padding-block:clamp(72px,8vw,132px) }
-h2 { font-size:clamp(32px,3.3vw,54px); letter-spacing:-.04em; line-height:1.3; margin-bottom:1.25em }
+h2 { font-size:clamp(32px,3.3vw,54px); letter-spacing:-.04em; line-height:1.26; margin-bottom:1.25em; text-wrap:balance }
 .tour { display:grid; gap:5%; grid-template-columns:29% 66%; align-items:center }
 .stage-tab { padding:20px 16px; width:100%; text-align:left; border-left:3px solid var(--edge); display:grid; grid-template-columns:32px 1fr; align-items:center; font-size:19px }
 .stage-tab span { grid-column:2; font-size:15px; color:var(--muted); margin-top:6px }
@@ -171,7 +173,7 @@ dialog img { max-width:95vw; max-height:82vh; display:block }
 #allowances tbody th { font-weight:400 }
 #allowances tr>:last-child { color:var(--blue); font-weight:600 }
 #allowances p { margin-top:12px }
-.price { font-size:44px; font-weight:650; letter-spacing:-.04em; margin:10px 0 }
+.price { font-size:44px; font-weight:650; letter-spacing:-.04em; font-variant-numeric:tabular-nums; margin:10px 0 }
 .price small,#license-step,.desk-foot,.notice,.qr-copy,.recover-msg,.cert-panel,.status-chip { font-size:14px; color:var(--muted); font-weight:400; letter-spacing:0 }
 .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#1bab79; margin-right:6px }
 .dot--amber { background:#ed9d34 }

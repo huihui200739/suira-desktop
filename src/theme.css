@@ -223,6 +223,16 @@
   font-display: swap;
 }
 
+/* Metric-calibrated fallback matching MiSans VF (ascent 17/16, descent 5/16) to minimize FOUT layout shift. */
+@font-face {
+  font-family: "MiSans Fallback";
+  src: local("Microsoft YaHei UI"), local("Segoe UI");
+  size-adjust: 98.5%;
+  ascent-override: 106.25%;
+  descent-override: 31.25%;
+  line-gap-override: 0%;
+}
+
 @layer tokens {
 :root {
   color-scheme: light;
@@ -546,14 +556,24 @@
   --space-1:4px; --space-2:8px; --space-3:12px;
   --space-4:16px; --space-5:24px; --space-6:32px;
 
-  /* 字号：全站四档 */
+  /* 字号：全站四档 + 共享阅读与排版令牌 */
   --text-1: 12px;
   --text-2: 13px;
   --text-3: 15px;
   --text-4: 20px;
 
+  --prose-measure: 40ic;
+  --prose-size: 16px;
+  --prose-lh: 1.75;
+  --prose-lh-tight: 1.55;
+  --prose-p-gap: 16px;
+  --code-inline-scale: 0.85em;
+  --tracking-display: -0.025em;
+  --tracking-heading: -0.015em;
+  --tracking-label: 0.04em;
+
   --font-system: "Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif;
-  --font-ui: "MiSans VF", "Segoe UI Variable Text", "Inter", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-ui: "MiSans VF", "MiSans Fallback", "Segoe UI Variable Text", "Inter", "Microsoft YaHei UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "MiSans VF", monospace;
 
   /* Shared restrained surfaces: desktop color stays outside readable content. */
@@ -648,8 +668,19 @@
 
   font-family: var(--font-ui);
   font-weight: 400;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "calt" 1;
   font-variant-numeric: tabular-nums;
+  text-autospace: normal;
+  text-spacing-trim: normal;
+  line-break: strict;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:where(code, pre, samp, kbd) {
+  text-autospace: no-autospace;
+  font-variant-ligatures: none;
 }
 
 /* ---------- 3. 深色覆盖（语义名不变，只换取值） ---------- */

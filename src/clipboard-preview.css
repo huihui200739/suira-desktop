@@ -96,9 +96,11 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   background: var(--paper-raised);
 }
 .preview-text {
-  margin: 0 auto; max-width: 760px;
+  margin: 0 auto; max-width: min(var(--prose-measure), 640px);
   white-space: pre-wrap; overflow-wrap: anywhere;
-  font: var(--preview-font-size, 15px)/1.75 var(--font-ui);
+  font: 400 var(--preview-font-size, 15.5px)/1.75 var(--font-ui);
+  letter-spacing: 0; font-kerning: normal;
+  text-autospace: normal; text-spacing-trim: normal; line-break: strict; text-wrap: pretty;
   color: var(--ink); user-select: text;
 }
 
@@ -116,7 +118,7 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
 .preview-file-badge {
   flex: none; padding: 2px 7px; border-radius: 6px;
   background: var(--amber-3); color: var(--amber-11);
-  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
 }
 .preview-empty { margin: auto; color: var(--ink-muted); font-size: 13px; }
 

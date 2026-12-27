@@ -1,0 +1,171 @@
+'use strict';
+/**
+ * Regression verification for SUIRA Typography System (Cuvii typography rules):
+ * - Metric-calibrated MiSans Fallback @font-face & shared typography tokens
+ * - Active text-autospace: normal on prose surfaces, no-autospace on code & raw editors
+ * - 40ic (~640px) editorial measure, asymmetric heading proximity, 0.85em optical inline code
+ * - Non-destructive number + unit non-breaking space binding in Markdown preview/export
+ * - Unified Quick Notes vertical alignment axis across meta, title, and body
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { openPageSession, findChrome } = require('../tools/cdp-browser');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.ttf': 'font/ttf'
+};
+
+function startServer() {
+  const server = http.createServer((req, res) => {
+    const rel = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).replace(/^\/+/, '');
+    if (rel === '__typo_md.html') {
+      res.writeHead(200, { 'Content-Type': MIME['.html'] });
+      res.end(`<!doctype html>
+<html class="liquid-ui tool-window" data-tool="markdown" data-theme="mist" lang="zh-CN">
+<head><meta charset="utf-8">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/workbench-surface.css">
+<link rel="stylesheet" href="/workspace-mist.css">
+<link rel="stylesheet" href="/document-editor.css">
+<script src="/vendor/marked.js"></script>
+<script src="/vendor/purify.js"></script>
+<script src="/markdown-format.js"></script>
+</head><body>
+<div class="mia-shell mia-hide-library"><div class="mia-main"><div class="markdown-split" data-view="preview">
+  <div class="md-source-pane"><textarea id="md-editor">raw 128 GB</textarea></div>
+  <article class="markdown-preview" id="md-preview"></article>
+</div></div></div>
+<script>
+const sample = '# 标题Test\\n\\n正文支持128 GB与60 fps，行内\`128 GB\`保持原样，链接[128 GB](https://example.com)保持原样。\\n\\n## 第二节\\n\\n段落正文。';
+document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWithOutline(sample).html;
+</script></body></html>`);
+      return;
+    }
+    if (rel === '__typo_notes.html') {
+      res.writeHead(200, { 'Content-Type': MIME['.html'] });
+      res.end(`<!doctype html>
+<html class="notes-window" data-theme="mist" lang="zh-CN">
+<head><meta charset="utf-8">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/notes.css">
+</head><body>
+<main class="note" data-state="ready" data-tone="0"><div class="note-page">
+  <header class="note-head"><h1 class="note-title">速记</h1></header>
+  <section class="note-writing">
+    <div class="note-page-meta"><span class="note-meta-page">第 1 页</span></div>
+    <input class="note-page-title" data-has-title="true" value="测试标题Checklist">
+    <div class="note-body"><div class="tiptap"><p>第一段128 GB说明。</p><h2>子标题</h2><p>包含<code>code</code>的正文。</p></div></div>
+  </section>
+</div></main></body></html>`);
+      return;
+    }
+    const candidates = [path.join(ROOT, 'src', rel), path.join(ROOT, rel)];
+    const filePath = candidates.find((p) => p.startsWith(ROOT) && fs.existsSync(p) && fs.statSync(p).isFile());
+    if (!filePath) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream' });
+    res.end(fs.readFileSync(filePath));
+  });
+  return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ server, port: server.address().port })));
+}
+
+(async () => {
+  // 1. Static CSS token & rule checks
+  const theme = read('src/theme.css');
+  assert.ok(theme.includes('font-family: "MiSans Fallback"'), 'MiSans Fallback @font-face exists');
+  assert.ok(theme.includes('size-adjust: 98.5%'), 'MiSans Fallback calibrates size-adjust');
+  assert.ok(theme.includes('--prose-measure: 40ic;'), 'Shared 40ic prose measure token exists');
+  assert.ok(theme.includes('text-autospace: normal;'), 'Global text-autospace: normal enabled');
+  assert.ok(theme.includes('text-spacing-trim: normal;'), 'Global text-spacing-trim enabled');
+
+  const docCss = read('src/document-editor.css');
+  assert.equal(docCss.includes('ideograph-alpha ideograph-numeric'), false, 'Broken Chromium-rejected text-autospace keywords must be gone');
+
+  const utilityCss = read('src/utility-surface.css');
+  assert.ok(utilityCss.includes('text-autospace:no-autospace'), 'Text tools raw editors preserve literal whitespace');
+
+  // 2. Live Chromium computed style & geometry verification
+  if (findChrome()) {
+    const { server, port } = await startServer();
+    const session = await openPageSession({ width: 1120, height: 820 });
+    try {
+      await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/__typo_md.html` });
+      await session.evaluate('document.fonts.ready');
+      const md = await session.evaluate(`(() => {
+        const p = document.querySelector('#md-preview p');
+        const h2 = document.querySelector('#md-preview h2');
+        const code = document.querySelector('#md-preview code');
+        const link = document.querySelector('#md-preview a');
+        const ed = document.getElementById('md-editor');
+        return {
+          pWidth: Math.round(p.getBoundingClientRect().width),
+          pAutospace: getComputedStyle(p).textAutospace,
+          pTextWrap: getComputedStyle(p).textWrap,
+          h2Top: parseFloat(getComputedStyle(h2).marginTop),
+          h2Bottom: parseFloat(getComputedStyle(h2).marginBottom),
+          h2Wrap: getComputedStyle(h2).textWrap,
+          codeSize: parseFloat(getComputedStyle(code).fontSize),
+          pSize: parseFloat(getComputedStyle(p).fontSize),
+          codeAutospace: getComputedStyle(code).textAutospace,
+          edAutospace: getComputedStyle(ed).textAutospace,
+          pText: p.textContent,
+          codeText: code.textContent,
+          linkText: link.textContent
+        };
+      })()`);
+      assert.equal(md.pWidth, 640, `Markdown preview prose width should be 640px (40ic), got ${md.pWidth}`);
+      assert.equal(md.pAutospace, 'normal', 'Markdown preview must enable text-autospace: normal');
+      assert.equal(md.pTextWrap, 'pretty', 'Markdown paragraphs must use text-wrap: pretty');
+      assert.ok(md.h2Top >= md.h2Bottom * 3, `H2 proximity ratio should be >= 3:1, got ${md.h2Top}/${md.h2Bottom}`);
+      assert.equal(md.h2Wrap, 'balance', 'Markdown headings must use text-wrap: balance');
+      assert.ok(Math.abs(md.codeSize / md.pSize - 0.85) < 0.02, `Inline code scale should be ~0.85em, got ${md.codeSize}/${md.pSize}`);
+      assert.equal(md.codeAutospace, 'no-autospace', 'Inline code must disable text-autospace');
+      assert.equal(md.edAutospace, 'no-autospace', 'Raw Markdown source editor must disable text-autospace');
+      assert.ok(md.pText.includes('128\u00A0GB') && md.pText.includes('60\u00A0fps'), 'Prose number+unit bound with NBSP');
+      assert.equal(md.codeText, '128 GB', 'Inline code must not be modified by NBSP unit binding');
+      assert.equal(md.linkText, '128 GB', 'Links must not be modified by NBSP unit binding');
+
+      await session.send('Page.navigate', { url: `http://127.0.0.1:${port}/__typo_notes.html` });
+      await session.evaluate('document.fonts.ready');
+      const notes = await session.evaluate(`(() => {
+        const meta = document.querySelector('.note-page-meta');
+        const title = document.querySelector('.note-page-title');
+        const tiptap = document.querySelector('.note-body .tiptap');
+        const h2 = document.querySelector('.note-body h2');
+        const code = document.querySelector('.note-body code');
+        return {
+          metaLeft: Math.round(meta.getBoundingClientRect().left),
+          titleLeft: Math.round(title.getBoundingClientRect().left),
+          bodyLeft: Math.round(tiptap.getBoundingClientRect().left),
+          bodyWidth: Math.round(tiptap.getBoundingClientRect().width),
+          h2Top: parseFloat(getComputedStyle(h2).marginTop),
+          h2Bottom: parseFloat(getComputedStyle(h2).marginBottom),
+          bodyAutospace: getComputedStyle(tiptap).textAutospace,
+          codeAutospace: getComputedStyle(code).textAutospace
+        };
+      })()`);
+      assert.equal(notes.bodyWidth, 620, `Quick Notes wide measure should be 620px, got ${notes.bodyWidth}`);
+      assert.ok(Math.abs(notes.metaLeft - notes.bodyLeft) <= 1 && Math.abs(notes.titleLeft - notes.bodyLeft) <= 1,
+        `Quick Notes meta/title/body must align on one left axis: ${JSON.stringify(notes)}`);
+      assert.ok(notes.h2Top >= notes.h2Bottom * 4, `Quick Notes H2 proximity ratio should be >= 4:1, got ${notes.h2Top}/${notes.h2Bottom}`);
+      assert.equal(notes.bodyAutospace, 'normal');
+      assert.equal(notes.codeAutospace, 'no-autospace');
+    } finally {
+      await session.close();
+      server.close();
+    }
+  }
+
+  console.log('PASS typography system: tokens, MiSans Fallback, text-autospace, 40ic measure, proximity, optical inline code, NBSP units, and Quick Notes alignment');
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
