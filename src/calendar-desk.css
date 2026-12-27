@@ -1090,12 +1090,15 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 
 .cd-empty-head b {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 650;
+  text-wrap: balance;
   color: var(--ink);
 }
 
 .cd-empty-head span {
   font-size: 11px;
+  line-height: 1.5;
+  text-wrap: pretty;
   color: var(--cd-faint);
 }
 
@@ -1781,7 +1784,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-reset-fields label, .cd-form-grid label {
   display:grid; gap:4px; min-width:0; font-size:12px; color:var(--cd-muted);
 }
-#calendar-desk-root #cd-ev-notes { height:auto; resize:vertical; min-height:74px; line-height:1.6; }
+#calendar-desk-root #cd-ev-notes { height:auto; resize:vertical; min-height:74px; line-height:1.68; }
 .cd-pin-view [role=button] { cursor:pointer; -webkit-app-region:no-drag; border-radius:8px; }
 .cd-pin-view [role=button]:hover { background:var(--cd-accent-soft); }
 .cd-manage .calendar-subs-form .text-input { width:100%; }
@@ -1790,7 +1793,7 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cd-form-amount { grid-template-columns:minmax(110px,1fr) 1.5fr; }
 #cd-quota-form .cd-form-grid:has(.cd-form-provider) { grid-template-columns:1fr; }
 .cd-form-provider { grid-template-columns:1fr 1fr; }
-.cd-row-drawer .cd-drawer-note { white-space:pre-wrap; overflow-wrap:anywhere; }
+.cd-row-drawer .cd-drawer-note { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65; text-wrap:pretty; }
 .cd-row-drawer:has([data-ev-act]) { align-items:start; flex-direction:column; }
 .cd-list .cd-row.is-done .cd-row-name { text-decoration:line-through; color:var(--cd-muted); }
 

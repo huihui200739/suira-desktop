@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(900px 420px at 12% -8%,#e7f0ff 0%,transparent 70%),#f5f7fb;color:#182b44;font:15px/1.6 "Segoe UI Variable Text","Microsoft YaHei UI",system-ui,sans-serif;min-height:100dvh}
+body{margin:0;background:radial-gradient(900px 420px at 12% -8%,#e7f0ff 0%,transparent 70%),#f5f7fb;color:#182b44;font:15px/1.68 "Segoe UI Variable Text","Microsoft YaHei UI",system-ui,sans-serif;font-kerning:normal;text-autospace:normal;text-spacing-trim:normal;line-break:strict;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;min-height:100dvh}
 header,main{width:min(1160px,92%);margin:auto}
 header,.header-brand,header a,.title,.tools,nav,.line,#pages,.overview-controls,.range-switch,.card-head,.kpi-top,.legend,.rank-top,.event-row,.event-main,.device-meta{display:flex;align-items:center;gap:12px}
 header{min-height:74px;border-bottom:1px solid #dee5ef;color:#566982;justify-content:space-between;flex-wrap:wrap;padding:10px 0}
@@ -17,8 +17,8 @@ button.primary{background:#155ecc;color:white;font-weight:600;border:none;paddin
 button.primary:hover:not(:disabled){background:#104faa;color:white}
 [hidden]{display:none!important}
 a{color:#155ecc;text-decoration:none}
-h1{font-size:28px;margin:0;letter-spacing:-.025em;line-height:1.25}
-h2{font-size:16px;margin:0;letter-spacing:-.01em;color:#182b44}
+h1{font-size:28px;margin:0;letter-spacing:-.025em;line-height:1.25;text-wrap:balance}
+h2{font-size:16px;margin:0;letter-spacing:-.012em;line-height:1.35;text-wrap:balance;color:#182b44}
 .title,.line,#pages,.card-head,.kpi-top,.rank-top,.event-row,.device-meta{justify-content:space-between}
 .title{margin:30px 0 20px;flex-wrap:wrap}
 
@@ -65,9 +65,9 @@ label{display:block;margin-bottom:8px;font-size:14px;font-weight:600}
 #download-groups button[aria-pressed=true] strong{color:inherit}
 .download-detail{margin-top:18px;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
 .download-detail h3{font-size:14px;margin:0 0 10px;color:#263b56}
-.count-guide{font-size:13px;color:#536780;line-height:1.75}
-.count-guide p{margin:6px 0 0}
-.count-guide code{white-space:nowrap}
+.count-guide{font-size:13px;color:#536780;line-height:1.72;text-wrap:pretty}
+.count-guide p{margin:6px 0 0;text-wrap:pretty}
+.count-guide code{font-family:"Cascadia Mono",Consolas,monospace;font-size:0.85em;padding:0.08em 0.34em;margin-inline:0.12em;border-radius:4px;background:#edf2f8;text-autospace:no-autospace;white-space:nowrap}
 .ev-test{background:#fff3da;color:#935900}
 .ev-other{background:#edf2f8;color:#51617a}
 .card-head{margin-bottom:16px;flex-wrap:wrap;gap:8px}
@@ -146,7 +146,8 @@ label{display:block;margin-bottom:8px;font-size:14px;font-weight:600}
 time,small,#empty,dt,#info,#items p{font-size:13px;color:#5d718c}
 #pages{padding:12px 4px 2px;border-top:1px solid #e6ebf3}
 #pages button{padding:6px 12px}
-#message{white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;line-height:1.85;margin:20px 0;max-height:320px;overflow:auto}
+#message{white-space:pre-wrap;overflow-wrap:anywhere;max-width:40ic;font-size:16px;line-height:1.75;text-wrap:pretty;margin:20px 0;max-height:320px;overflow:auto}
+#message code{font-family:"Cascadia Mono",Consolas,monospace;font-size:0.85em;padding:0.08em 0.34em;margin-inline:0.12em;border-radius:4px;background:#edf2f8;text-autospace:no-autospace}
 dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:14px;padding:18px;background:#f6f8fb;border-radius:12px;margin-bottom:22px}
 dd{margin:0;overflow-wrap:anywhere}
 #saved{margin:10px 0 0;color:#08775f}
@@ -155,7 +156,7 @@ dd{margin:0;overflow-wrap:anywhere}
 #mail-warning{font-size:14px;background:#edf4ff;color:#224f8a;border-radius:12px;padding:12px 16px}
 
 #login h1{font-size:25px;margin-top:15px}
-#login p{margin:6px 0 24px;color:#62718a;font-size:14px}
+#login p{margin:6px 0 24px;color:#62718a;font-size:14px;line-height:1.65;text-wrap:pretty}
 #login input{height:48px;font-size:16px}
 #login input:read-only{background:#f6f8fb;color:#50617a}
 #login .primary{margin-top:22px;width:100%;min-height:48px;font-size:16px}
@@ -174,7 +175,7 @@ dd{margin:0;overflow-wrap:anywhere}
 #result{color:#375a86;margin-bottom:0}
 #thread details{background:#f5f8fc;border-radius:12px;padding:10px 14px;margin-top:9px}
 #thread summary{color:#385372;cursor:pointer}
-#thread p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+#thread p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.72;text-wrap:pretty}
 #back{display:none}
 
 @media(max-width:980px){

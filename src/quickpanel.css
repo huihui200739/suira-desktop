@@ -24,7 +24,7 @@ body { color: var(--ink); font-size: 13px; }
 button, input, textarea { font:inherit;font-variant-numeric:tabular-nums; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; }
 [hidden]:not(.is-concealing) { display: none !important; }
-kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
+kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 
 /* ---------- 外框 ---------- */
 
@@ -315,8 +315,8 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 /* ---------- 覆盖层与提示 ---------- */
 
 .empty-state { position: absolute; inset: var(--space-1) 0 calc(var(--space-1) * 10); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-radius: var(--radius-card); background: var(--surface-soft); }
-.empty-state b { font-size: var(--text-3); }
-.empty-state p { max-width: 320px; margin: calc(var(--space-1) * 1.75) 0 0; color: var(--ink-muted); font-size: 12px; line-height: 1.6; }
+.empty-state b { font-size: var(--text-3); letter-spacing: var(--tracking-heading); text-wrap: balance; }
+.empty-state p { max-width: 320px; margin: calc(var(--space-1) * 1.75) 0 0; color: var(--ink-muted); font-size: 12px; line-height: 1.65; text-wrap: pretty; }
 #apps-retry { width: auto; min-height: 32px; padding: 0 var(--space-4); margin-top: calc(var(--space-1) * 3.5); font-size: 12px; }
 
 .ocr-panel { position: absolute; inset: calc(var(--space-1) * 17.5) calc(var(--space-1) * 4.5) calc(var(--space-1) * 16); z-index: 5; display: flex; flex-direction: column; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-card); background: var(--surface-raised); box-shadow: var(--shadow-float); }
@@ -481,7 +481,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .binding-kind-icon { display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink-soft); }
 .binding-choice-hint { margin-left: auto; color: var(--ink-muted); font-size: var(--text-1); font-weight:400; }
 .binding-chevron { margin-left: auto; color: var(--ink-muted); font-size: var(--text-3); }
-.binding-section-title { font-size: var(--text-1); font-weight:400; color: var(--ink-muted); line-height: 1.6; margin: var(--space-1) calc(var(--space-1) * 0.5); }
+.binding-section-title { font-size: var(--text-1); font-weight:400; color: var(--ink-muted); line-height: 1.62; text-wrap: pretty; margin: var(--space-1) calc(var(--space-1) * 0.5); }
 .binding-action-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--space-1) * 0.5); margin: calc(var(--space-1) * 1.25) 0; }
 .binding-action-grid button { min-width: 0; min-height: 31px; display: flex; align-items: center; gap: var(--space-2); padding: calc(var(--space-1) * 1.25) var(--space-2); border-radius: 8px; border: 1px solid transparent; background: transparent; font-size: var(--text-1); }
 .binding-action-grid button:hover { border-color: var(--accent); background-color: var(--accent-glow); }
@@ -811,7 +811,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
 .update-transfer-row { display: flex; gap: 4px 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 #update-host, #update-eta { color: var(--ink-muted, var(--ink)); }
 #update-rate { font-weight: 600; }
-#update-notes { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.75; padding:12px 15px; background:var(--paper-soft); border-radius:12px; margin-bottom:14px; max-height:32vh; overflow:auto; user-select:text; }
+#update-notes { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.72; text-wrap:pretty; padding:12px 15px; background:var(--paper-soft); border-radius:12px; margin-bottom:14px; max-height:32vh; overflow:auto; user-select:text; }
 .update-card header{display:flex;align-items:center;justify-content:space-between;font-size:15px}.update-card header button{width:28px;height:28px;border-radius:8px;font-size:20px}
 .update-card p{line-height:1.6}.update-card progress{width:100%;margin:calc(var(--space-1) * 1.5) 0 calc(var(--space-1) * 3.5)}
 #quicklink-dialog::backdrop{background:var(--panel-update-dialog-surface)}
@@ -1343,7 +1343,7 @@ kbd { font-family: var(--font-ui); font-size: var(--text-1); font-weight:600; }
   font-size: var(--text-1); padding: 2px 7px; border-radius: 6px;
   border: 1px solid var(--line); background: var(--paper-raised); color: var(--ink-soft);
 }
-.preset-note { font-size: 12px; color: var(--ink-muted); }
+.preset-note { font-size: 12px; line-height: 1.55; text-wrap: pretty; color: var(--ink-muted); }
 
 /* 全局快捷键冲突诊断弹窗 */
 .conflict-dialog {

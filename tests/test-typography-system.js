@@ -92,6 +92,22 @@ document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWit
   const utilityCss = read('src/utility-surface.css');
   assert.ok(utilityCss.includes('text-autospace:no-autospace'), 'Text tools raw editors preserve literal whitespace');
 
+  // Wave 2 full-product coverage invariants
+  const firstRun = read('src/first-run.css');
+  assert.ok(firstRun.includes('letter-spacing: -0.025em') && firstRun.includes('text-wrap: balance'), 'Onboarding hero uses negative display tracking and balanced wrap');
+  const licenseCss = read('src/license-modal.css');
+  assert.equal(licenseCss.includes('Consolas'), false, 'License modal uses shared --font-mono token instead of hardcoded Consolas');
+  const lanCss = read('src/lan-share.css');
+  assert.equal(lanCss.includes('Consolas'), false, 'LAN share uses shared --font-mono token');
+  const stepshotCss = read('src/stepshot.css');
+  assert.ok(stepshotCss.includes('text-autospace:normal') && stepshotCss.includes('text-wrap:balance'), 'StepShot print/UI typography upgraded');
+  const lanMobile = read('lib/lan-transfer.js');
+  assert.ok(lanMobile.includes('text-autospace:normal') && lanMobile.includes('text-wrap:balance'), 'LAN mobile HTML page uses modern CJK-Latin typography');
+  for (const rel of ['pay-portal/public/site.css', 'pay-portal/public/inbox.css', 'pay-portal/public/cashier.html']) {
+    const portalSrc = read(rel);
+    assert.ok(portalSrc.includes('text-autospace:normal'), `${rel} enables text-autospace: normal`);
+  }
+
   // 2. Live Chromium computed style & geometry verification
   if (findChrome()) {
     const { server, port } = await startServer();

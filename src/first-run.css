@@ -536,14 +536,15 @@ dialog.panel-guide.is-standalone::backdrop {
 .panel-guide #guide-title {
   color: var(--tour-tone);
   font-size: 25px;
-  line-height: 1.3;
-  font-weight: 700;
-  letter-spacing: -.5px;
+  line-height: 1.26;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
   margin: 0;
 }
-.panel-guide[data-step="0"] #guide-title { font-size: 31px; letter-spacing: .4px; }
-.panel-guide p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--tour-sub); }
-.panel-guide #tour-caption { margin-top: 6px; font-size: 14px; }
+.panel-guide[data-step="0"] #guide-title { font-size: 31px; line-height: 1.22; letter-spacing: -0.025em; }
+.panel-guide p { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--tour-sub); text-wrap: pretty; }
+.panel-guide #tour-caption { margin: 8px auto 0; max-width: 40ic; font-size: 14px; line-height: 1.65; text-wrap: pretty; }
 
 /* Step 2: Live Mini Keycap Preview Stage + Scene Cards */
 .tour-keystage {
@@ -635,7 +636,7 @@ dialog.panel-guide.is-standalone::backdrop {
 }
 .panel-guide .guide-preset-card[aria-pressed="true"] svg { color: inherit; }
 .panel-guide .guide-preset-card:hover { transform: translateY(-2px); border-color: var(--tour-blue); }
-#tour-detail { font-size: 13px; min-height: 20px; }
+#tour-detail { font-size: 13px; min-height: 20px; line-height: 1.6; text-wrap: pretty; }
 
 /* Step 3: Clean Status Pill + Compact Glass Options + Model Progress */
 #tour-options {
@@ -761,8 +762,8 @@ dialog.panel-guide.is-standalone::backdrop {
 }
 #tour-models button:hover:enabled { transform: translateY(-1px); }
 #tour-models button:disabled { color: var(--tour-sub); cursor: default; }
-.panel-guide #tour-note { font-size: 12px; min-height: 18px; }
-.panel-guide #tour-error { color: var(--tour-error); font-size: 12.5px; margin-top: 4px; }
+.panel-guide #tour-note { font-size: 12px; min-height: 18px; line-height: 1.55; text-wrap: pretty; }
+.panel-guide #tour-error { color: var(--tour-error); font-size: 12.5px; margin-top: 4px; text-wrap: pretty; }
 
 /* Footer */
 .tour-foot {

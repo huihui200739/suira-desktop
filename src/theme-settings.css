@@ -15,7 +15,7 @@
 .setting-disclosure[open] > summary::before { transform:rotate(90deg); }
 .setting-disclosure > summary:hover { background:var(--surface-hover);color:var(--ink); }
 .setting-disclosure-body { padding:0 var(--space-3) var(--space-3);display:grid;gap:var(--space-2); }
-.setting-disclosure-body p { margin:0;font-size:var(--text-1);line-height:1.65;color:var(--ink-muted); }
+.setting-disclosure-body p { margin:0;font-size:var(--text-1);line-height:1.65;text-wrap:pretty;color:var(--ink-muted); }
 .glass-density { display:grid;gap:var(--space-1);width:min(240px,45%); }
 .glass-density input { width:100%;accent-color:var(--wb-action-bg); }
 .glass-density output { text-align:right;color:var(--ink-soft);font-size:var(--text-1);font-variant-numeric:tabular-nums; }
@@ -69,12 +69,12 @@
 .liquid-ui.workbench .shortcut-status { margin:0;min-height:0;font-size:var(--text-1);line-height:1.35;font-variant-numeric:tabular-nums; }
 .liquid-ui.workbench .shortcut-status:empty { display:none; }
 .liquid-ui.workbench .shortcut-edit-controls { display:flex;align-items:center;gap:6px;flex:none; }
-.liquid-ui.workbench .shortcut-edit-controls .shortcut-input { width:146px;height:32px;padding:0 10px;border-radius:8px;font-size:var(--text-1); }
+.liquid-ui.workbench .shortcut-edit-controls .shortcut-input { width:146px;height:32px;padding:0 10px;border-radius:8px;font-family:var(--font-mono);font-size:var(--text-1);letter-spacing:0.02em; }
 .liquid-ui.workbench .shortcut-clear-btn { min-height:32px;height:32px;padding:0 10px;border-radius:8px;font-size:var(--text-1);color:var(--ink-muted); }
 .liquid-ui.workbench .shortcut-clear-btn:hover { color:var(--ink); }
 .liquid-ui.workbench .shortcut-clear-btn[hidden] { display:none; }
 .liquid-ui.workbench .shortcut-panel-disclosure { margin-top:14px; }
-.liquid-ui.workbench .shortcut-md-hint { margin:10px 0 0;font-size:var(--text-1);color:var(--ink-muted);line-height:1.6; }
+.liquid-ui.workbench .shortcut-md-hint { margin:10px 0 0;font-size:var(--text-1);color:var(--ink-muted);line-height:1.65;text-wrap:pretty; }
 .liquid-ui.workbench .shortcut-md-hint b { color:var(--ink-soft);font-weight:560; }
 .liquid-ui.workbench .selection-exclusions-disclosure { margin-bottom:0; }
 .liquid-ui.workbench .selection-exclusions-add { display:flex;align-items:center;gap:8px; }
@@ -95,7 +95,7 @@
 .voice-launch { display:grid;gap:12px;padding-top:12px; }
 .voice-launch-title,.voice-position { display:flex;align-items:center;justify-content:space-between;gap:10px; }
 .voice-launch b { font-size:var(--text-2);font-weight:560;color:var(--ink); }
-.voice-launch small,.voice-launch-title span { color:var(--ink-muted);font-size:var(--text-1);line-height:1.45; }
+.voice-launch small,.voice-launch-title span { color:var(--ink-muted);font-size:var(--text-1);line-height:1.55;text-wrap:pretty; }
 .voice-launch-title span { text-align:right; }
 .voice-triggers { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px; }
 .voice-triggers button {

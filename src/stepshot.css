@@ -223,13 +223,16 @@ html, body {
 .ss-empty b {
   color: var(--ink);
   font-size: var(--text-3);
+  letter-spacing: var(--tracking-heading);
+  text-wrap: balance;
 }
 
 .ss-empty p {
   margin: 0;
-  max-width: 440px;
+  max-width: 40ic;
   font-size: var(--text-2);
-  line-height: 1.55;
+  line-height: 1.68;
+  text-wrap: pretty;
 }
 
 .ss-list {
@@ -340,6 +343,8 @@ html, body {
   color: var(--ink);
   font: inherit;
   font-size: var(--text-2);
+  line-height: 1.68;
+  text-autospace: normal;
   resize: vertical;
 }
 
@@ -369,10 +374,10 @@ html, body {
 @media print{
   html,body{display:block!important;overflow:visible!important;height:auto!important;background:Canvas!important;color:CanvasText!important;color-scheme:light!important}
   body>*:not(#ss-paper){display:none!important}
-  #ss-paper{display:block;print-color-adjust:exact}
-  #ss-paper h1{font-size:24pt;margin:0 0 8mm;break-after:avoid}
+  #ss-paper{display:block;print-color-adjust:exact;font-family:var(--font-ui);font-kerning:normal;text-autospace:normal;text-spacing-trim:normal;line-break:strict}
+  #ss-paper h1{font-size:24pt;line-height:1.24;letter-spacing:-0.025em;text-wrap:balance;margin:0 0 8mm;break-after:avoid}
   #ss-paper section{break-inside:avoid;margin-bottom:9mm}
-  #ss-paper h2{white-space:pre-wrap;overflow-wrap:anywhere;font:600 13pt/1.6 sans-serif;margin:0 0 4mm}
+  #ss-paper h2{white-space:pre-wrap;overflow-wrap:anywhere;font:600 13pt/1.55 var(--font-ui);letter-spacing:-0.01em;text-wrap:balance;margin:0 0 4mm}
   #ss-paper img{display:block;width:100%;max-height:160mm;object-fit:contain;object-position:left}
   #ss-paper.guide h2{border-left:4px solid var(--blue-9);padding-left:4mm}
   #ss-paper.compact section{display:grid;grid-template-columns:34% 62%;gap:4%;border-top:1px solid var(--slate-6);padding-top:6mm}

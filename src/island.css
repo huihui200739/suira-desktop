@@ -135,8 +135,8 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 .drop-mark { display:grid; place-items:center; width:32px; height:32px; flex:0 0 auto; color:var(--edge-muted); }
 .drop-mark svg { width:27px; height:27px; fill:none; stroke:currentColor; stroke-width:1.45; stroke-linecap:round; stroke-linejoin:round; }
 .drop-copy { min-width:0; display:flex; flex-direction:column; gap:4px; }
-.empty b { font-size:var(--text-1); font-weight:500; color:var(--edge-ink); }
-.empty p { margin:0; font-size:var(--text-1); line-height:1.4; color:var(--edge-muted); }
+.empty b { font-size:var(--text-1); font-weight:550; color:var(--edge-ink); text-wrap:balance; }
+.empty p { margin:0; font-size:var(--text-1); line-height:1.55; text-wrap:pretty; color:var(--edge-muted); }
 .empty[data-mode="offline"] b, .empty[data-mode="error"] b { color:var(--edge-danger); }
 .retry-btn { padding:4px 8px; border-radius:5px; color:var(--edge-accent); background:var(--edge-item); font-size:var(--text-1); }
 .sheet-foot { position:relative; display:flex; align-items:center; flex:0 0 auto; gap:6px; height:24px; }
