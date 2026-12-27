@@ -6,7 +6,11 @@ const start='/* BEGIN GENERATED THEME SCALES */',end='/* END GENERATED THEME SCA
 function render(){
   const blocks=[];
   for(const mode of ['light','dark']){
-    const rules=PRESET_NAMES.map(name=>{
+    // Workspace windows remap --accent-* to neutral ink. Keep the primary
+    // action on the preset's own scale without duplicating colour literals.
+    const mist=presetPalette('mist')[mode].accent;
+    const base=`:root {\n${[3,5,9,10,11].map(i=>`  --mist-${i}:${mist[i-1]};`).join('\n')}\n}`;
+    const rules=base+'\n'+PRESET_NAMES.map(name=>{
       const p=presetPalette(name)[mode];
       return `:root[data-theme="${name}"], .theme-swatch[data-theme="${name}"] {\n`+['slate','accent'].map(scale=>p[scale].map((color,i)=>`  --${scale}-${i+1}:${color};`).join('\n')).join('\n')+'\n}';
     }).join('\n');

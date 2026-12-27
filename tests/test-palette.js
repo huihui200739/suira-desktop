@@ -19,7 +19,12 @@ assert.equal(p.dominantColor(Buffer.alloc(64*64*4)),'#18181b','Transparent sampl
 assert.equal(p.dominantColor(Buffer.from([0,0,255,255]),{order:'bgra'}),'#ff0000');
 assert.equal(p.presetPalette('paper').light.slate[1],'#f6f2ea');assert.equal(p.presetPalette('paper').light.slate[11],'#2a251f');
 assert.equal(p.presetPalette('ink').dark.slate[1],'#111113');assert.equal(p.presetPalette('midnight').dark.slate[1],'#0f1722');
-assert.equal(p.presetPalette('mist').light.accent[8], '#2563eb');
+const mist = p.presetPalette('mist');
+assert.equal(mist.light.accent[8], '#c2480e');
+for (const {accent} of [mist.light, mist.dark]) {
+  for (const fill of [accent[8], accent[9]]) assert.ok(p.contrast(fill, '#ffffff') >= 4.5, fill);
+  assert.ok(p.contrast(accent[10], accent[2]) >= 4.5, 'Readable accent on tinted paper');
+}
 assert.equal(p.presetPalette('xuan').light.accent[8], '#ad422d');
 for(const name of p.PRESET_NAMES)for(const mode of ['light','dark']){
   const palette=p.presetPalette(name)[mode];

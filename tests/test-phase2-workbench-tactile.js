@@ -292,7 +292,7 @@ function startServer() {
       assert.equal(main.filter, 'none');
       assert.equal(main.badge[1], 16);
       assert.ok(main.badge[0] >= main.badge[1]);
-      assert.equal(main.primary, 'rgb(37, 99, 235)');
+      assert.equal(main.primary, 'rgb(194, 72, 14)');
       assert.deepEqual(main.active, ['rgb(255, 255, 255)', 'rgb(255, 255, 255)']);
 
       await settings();

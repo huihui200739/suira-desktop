@@ -305,7 +305,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
    assert.equal(await appearance.evaluate(`getComputedStyle(document.querySelector('.theme-swatch[data-theme="${preset}"]'),"::after").backgroundColor`),action);
  };
  await selectPreset('xuan','rgb(253, 253, 251)','rgb(173, 66, 45)');
- await selectPreset('mist','rgb(255, 255, 255)','rgb(37, 99, 235)');
+ await selectPreset('mist','rgb(255, 255, 255)','rgb(194, 72, 14)');
  await appearance.evaluate('window.close();true');
  await md.evaluate('document.getElementById("md-create-folder").click();document.getElementById("md-folder-name").value="写作手记";document.getElementById("md-folder-submit").click();true');
  await until(()=>md.evaluate('!document.getElementById("md-folder-dialog").open && !!document.querySelector(".md-folder-new")'),'New folder shows empty list');
