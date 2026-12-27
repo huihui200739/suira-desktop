@@ -75,7 +75,7 @@ async function until(fn, label = 'state') {
   const server = net.createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port; await new Promise(resolve => server.close(resolve));
   const entry = path.join(tmp, 'app.js');
-  fs.writeFileSync(entry, `const {app,clipboard,globalShortcut}=require('electron');app.getVersion=()=>${JSON.stringify(require('../package.json').version)};app.setPath('userData',${JSON.stringify(profile)});clipboard.read=async()=>[];clipboard.readText=async()=>'';globalShortcut.register=()=>false;require(${JSON.stringify(path.join(appRoot, 'main.js'))});`);
+  fs.writeFileSync(entry, `const {app,clipboard,globalShortcut}=require('electron');app.getVersion=()=>${JSON.stringify(require('../package.json').version)};app.setPath('userData',${JSON.stringify(profile)});clipboard.read=async()=>[];clipboard.readText=async()=>'';clipboard.write=async()=>{};globalShortcut.register=()=>false;require(${JSON.stringify(path.join(appRoot, 'main.js'))});`);
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
   const executable = process.env.SUIRA_TEST_ELECTRON || ['C:/suira-electron/electron.exe', path.join(root, 'node_modules/electron/dist/electron.exe')].find(p => fs.existsSync(p));
   assert.ok(executable, 'An Electron runtime must be installed');

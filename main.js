@@ -1605,6 +1605,7 @@ async function showQuickPanel({ focus = true, launchpad = false } = {}) {
   try {
     cancelIdleTeardown(win);
     // Capture the exact pre-focus process identity without waiting on helper IO.
+    win.__workbenchId = mainWindow?.isFocused() ? mainWindow.id : null;
     let snapshot=panelNative.foreground({ withFocus: true });
     const desktopForeground = Boolean(snapshot ? snapshot.isDesktop : panelNative.isDesktopForeground());
     if(!snapshot && !desktopForeground)snapshot=await Promise.race([queryForeground(),new Promise(resolve=>setTimeout(()=>resolve(null),100))]);
@@ -2142,6 +2143,10 @@ function createClipboardBarWindow() {
     win.hookWindowMessage(0x0006, (wParam, lParam) => {
       if (!win.__shelfPinned || !win.isVisible() || wParam.readUInt16LE() !== 2) return;
       const previous = lParam.length === 8 ? lParam.readBigUInt64LE() : BigInt(lParam.readUInt32LE());
+      // A pinned bar may be clicked from a different window on every paste.
+      const handle = mainWindow?.getNativeWindowHandle();
+      const workbenchHwnd = handle && (handle.length === 8 ? handle.readBigUInt64LE() : BigInt(handle.readUInt32LE()));
+      win.__workbenchId = previous && previous === workbenchHwnd ? mainWindow.id : null;
       clipboardClickTarget = previous
         ? foregroundProbe.query(String(previous)).then(snapshot => clipboardTarget(snapshot, process.pid), () => null)
         : Promise.resolve(null);
@@ -2166,6 +2171,9 @@ async function showClipboardBar({ fromPanel = false } = {}) {
   const win = createClipboardBarWindow();
   if (!win || win.isDestroyed()) return { ok: false, error: '剪贴板历史条创建失败' };
   cancelIdleTeardown(win);
+  // Keep internal destinations separate from native paste targets.
+  const workbenchId = mainWindow?.isFocused() ? mainWindow.id
+    : fromPanel && quickWindow?.isFocused() ? quickWindow.__workbenchId : null;
   // 优先走进程内同步 Win32 句柄快照（<1ms），避免每次等待外部助手管道往返。
   let current = panelNative.foreground({ withFocus: true });
   const loadedPromise = win.__loaded;
@@ -2185,6 +2193,7 @@ async function showClipboardBar({ fromPanel = false } = {}) {
   const fallbackTarget = fromPanel && quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()
     ? quickInvocationTarget : null;
   clipboardSessionTarget = clipboardTarget(current, process.pid, fallbackTarget);
+  win.__workbenchId = clipboardSessionTarget ? null : workbenchId;
   if (clipboardSessionTarget && current?.focusHwnd && !clipboardSessionTarget.focusHwnd) {
     clipboardSessionTarget.focusHwnd = current.focusHwnd;
   }
@@ -2210,6 +2219,7 @@ function hideClipboardBar() {
   clipboardClickTarget = null;
   closeClipboardPreview(false);
   if (clipboardBarWindow && !clipboardBarWindow.isDestroyed()) {
+    clipboardBarWindow.__workbenchId = null;
     clipboardBarWindow.__shelfPinned = false;
     clipboardBarWindow.__previewOpen = false;
     clipboardBarWindow.hide();
@@ -6442,14 +6452,30 @@ function registerIpc() {
       try {
         const sessionTarget = clipboardSessionTarget;
         const clickTarget = clipboardClickTarget;
-        const current = intent === 'copy-only' ? null : await queryForeground();
+        const workbench = intent !== 'copy-only' && item.kind === 'image' && !plainText &&
+          bar.__workbenchId && bar.__workbenchId === mainWindow?.id && bar.isFocused() ? mainWindow : null;
+        const current = intent === 'copy-only' || workbench ? null : await queryForeground();
         const fallback = current?.pid === process.pid && clickTarget ? await clickTarget : sessionTarget;
         if (bar.isDestroyed() || !bar.isVisible() || revision !== clipboardShowRevision) return { ok: false, error: '剪贴板已关闭' };
         const target = currentPasteTarget(current, process.pid, fallback, true);
-        decision = await tryReturnToTarget(item, intent, { clipboardBar: bar, target, revision, plainText });
+        decision = await tryReturnToTarget(item, workbench ? 'copy-only' : intent, { clipboardBar: bar, target, revision, plainText });
+        if (workbench && decision.copied) {
+          const thumbnail = /^data:image\/(png|jpeg|webp|gif);base64,/i.test(item.thumbnail)
+            ? item.thumbnail : await thumbnailFor(item.filePath);
+          if (thumbnail && !bar.isDestroyed() && bar.isFocused() && revision === clipboardShowRevision &&
+              workbench === mainWindow && workbench.isVisible() && bar.__workbenchId === workbench.id) {
+            const reply = await requestRelay(workbench, { kind: 'station.image', itemId: item.id, thumbnail }).catch(() => null);
+            decision.pasted = reply?.pasted === true;
+            decision.canPaste = decision.pasted;
+          }
+          decision.message = decision.pasted ? '已添加到任务输入框' : '已复制，请在当前输入框按 Ctrl+V 粘贴';
+        }
         if (!decision.copyFailed && intent !== 'copy-only' && !bar.isDestroyed() && revision === clipboardShowRevision) {
           decision.keptOpen = Boolean(bar.__shelfPinned || payload?.keepOpen || (item.kind === 'image' && !decision.pasted));
-          if (!decision.keptOpen) hideClipboardBar();
+          if (!decision.keptOpen) {
+            hideClipboardBar();
+            if (workbench && workbench === mainWindow && workbench.isVisible()) workbench.focus();
+          }
         }
       } finally {
         bar.__pastingHistory = false;

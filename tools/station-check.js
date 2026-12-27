@@ -95,6 +95,7 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await settings.evaluate('document.getElementById("settings-close-btn").click();true');
   await checkBrandPosition();
   const bounds = await page.evaluate('document.querySelector(".station-line").getBoundingClientRect().toJSON()');
+  assert.equal(await page.evaluate('document.querySelector(".station-line > svg") === null'), true);
   assert.ok(bounds.width <= 526 && bounds.height <= 56, JSON.stringify(bounds));
   const edit = '#station .tray[data-task="' + task.id + '"] + .folder-edit';
   await click(edit);
@@ -235,5 +236,38 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await until(() => page.evaluate('!document.getElementById("station-preview").hidden'),'image preview');
   await click('#station-send');
   await until(() => page.evaluate('window.suira.tasks.list().then(tasks => tasks.some(t => t.items.some(i => i.title === "任务图片" && i.kind === "image")))'),'image submission');
+  const { imageId, destination } = await page.evaluate(`(async () => {
+    const tasks = await window.suira.tasks.list();
+    const photo = tasks.flatMap(t => t.items).find(i => i.title === '任务图片' && i.kind === 'image');
+    return { imageId: photo.id, destination: tasks.find(t => !t.itemIds.includes(photo.id)).id };
+  })()`);
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  await page.send('Page.bringToFront');
+  await click('#station-input');
+  await page.evaluate(`document.getElementById('station-target').value = ${JSON.stringify(destination)}`);
+  await page.send('Input.insertText', { text: '保留这句说明' });
+  await page.evaluate('window.suira.clipboardBar.show()');
+  const bar = await windowFor('clipboardbar.html');
+  const card = '.bar-card[data-id="' + imageId + '"]';
+  await until(() => bar.evaluate(`document.querySelector('${card}')?.checkVisibility()`), 'history image');
+  const copied = await bar.evaluate(`window.suira.returnTo.commit({itemId:"${imageId}", intent:"copy-only"})`);
+  assert.ok(copied.copied && !copied.pasted);
+  assert.ok(await page.evaluate('document.getElementById("station-preview").hidden'));
+  const point = await bar.evaluate(`(() => {
+    const box = document.querySelector('${card}').getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await bar.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  }
+  await until(() => page.evaluate('document.querySelector("#station-preview:not([hidden]) img")?.naturalWidth > 0 && document.hasFocus()'), 'history image attached');
+  assert.ok(await page.evaluate('document.activeElement.id === "station-input" && document.activeElement.value === "保留这句说明"'));
+  const linked = () => page.evaluate(`window.suira.tasks.list().then(tasks => tasks.find(t => t.id === "${destination}").itemIds.includes("${imageId}"))`);
+  assert.equal(await linked(), false, 'preview does not save before submission');
+  await click('#station-send');
+  await until(linked, 'history image linked by original ID');
+  const invalid = await page.evaluate(`window.suira.tasks.collect({taskId:"${destination}", imageId:"missing", text:"保留草稿"})`);
+  assert.equal(invalid.ok, false, 'reject a history image removed before submission');
+  console.log('PASS station: clipboard history click returns focus, keeps caption and links original image on submit');
   console.log('PASS station: solid workspace, responsive settings, real task collection, note, Markdown promotion, linked draft and compact layout');
 };

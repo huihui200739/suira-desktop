@@ -12,7 +12,7 @@ window.SuiraStation = (() => {
   function mount({ openTaskDetail, selectedTask, refreshShelf, syncShelfViewMode, showGlobalToast, label, escapeHtml: esc }) {
     const station = $('station'), input = $('station-input'), target = $('station-target');
     const trays = $('station-trays'), resume = $('station-resume'), picker = $('station-picker');
-    let home = true, tasks = [], last = '', image = '', saving = false;
+    let home = true, tasks = [], last = '', attachment = null, saving = false;
     const report = e => showGlobalToast(e.message || '操作失败', 'error');
     function showHome() {
       home = true;
@@ -104,13 +104,22 @@ window.SuiraStation = (() => {
       (Array.from(trays.querySelectorAll('.tray')).find(b => b.dataset.task === id) || input).focus({ preventScroll: true });
     }
     function paint() {
-      $('station-send').disabled = saving || reading || !(image || input.value.trim());
-      $('station-preview').hidden = !image;
-      input.placeholder = image ? '给图片留一句话…' : '记下一句话，或粘贴图片、链接…';
+      $('station-send').disabled = saving || reading || !(attachment || input.value.trim());
+      $('station-preview').hidden = !attachment;
+      input.placeholder = attachment ? '给图片留一句话…' : '记下一句话，或粘贴图片、链接…';
       input.style.height = 'auto';
       input.style.height = Math.min(120, input.scrollHeight) + 'px';
     }
     let request = 0, reading = false;
+    function setImage(next, preview) {
+      request++;
+      reading = false;
+      attachment = next;
+      const img = $('station-preview').querySelector('img');
+      if (preview) img.src = preview;
+      else img.removeAttribute('src');
+      paint();
+    }
     function attach(file) {
       if (!file || saving) return;
       if (file.size > 3 * 1024 * 1024 || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
@@ -121,10 +130,7 @@ window.SuiraStation = (() => {
       paint();
       reader.onload = () => {
         if (request !== token) return;
-        reading = false;
-        image = reader.result;
-        $('station-preview').querySelector('img').src = image;
-        paint();
+        setImage({ image: reader.result }, reader.result);
         input.focus();
       };
       reader.onerror = () => {
@@ -136,18 +142,26 @@ window.SuiraStation = (() => {
       reader.readAsDataURL(file);
     }
     function clearImage() {
-      request++;
-      reading = false;
-      image = '';
-      $('station-preview').querySelector('img').removeAttribute('src');
-      paint();
+      setImage(null);
     }
+    input.parentElement.onclick = e => {
+      if (e.target === e.currentTarget) input.focus();
+    };
     $('station-attach').onclick = () => $('station-file').click();
     $('station-preview').onclick = clearImage;
     $('station-file').onchange = e => { attach(e.target.files[0]); e.target.value = ''; };
+    function canAttach() {
+      return !saving && !station.hidden && station.getClientRects().length > 0 &&
+        !document.querySelector('dialog[open]') && $('modal').hidden && $('preview').hidden;
+    }
+    api.relay?.onRequest(({ kind, token, itemId, thumbnail }) => {
+      if (kind !== 'station.image') return;
+      const pasted = document.activeElement === input && canAttach();
+      if (pasted) setImage({ imageId: itemId }, thumbnail);
+      return api.relay.reply({ token, ok: true, pasted });
+    });
     document.addEventListener('paste', e => {
-      if (station.hidden || !station.getClientRects().length || document.querySelector('dialog[open]') ||
-          !$('modal').hidden || !$('preview').hidden || (e.target !== input && e.target.closest('input,textarea,[contenteditable]'))) return;
+      if (!canAttach() || (e.target !== input && e.target.closest('input,textarea,[contenteditable]'))) return;
       const file = Array.from(e.clipboardData.files).find(f => f.type.startsWith('image/'));
       if (file) { e.preventDefault(); attach(file); }
     });
@@ -164,12 +178,12 @@ window.SuiraStation = (() => {
     };
     $('station-compose').onsubmit = async e => {
       e.preventDefault();
-      if (saving || reading || !(image || input.value.trim())) return;
+      if (saving || reading || !(attachment || input.value.trim())) return;
       saving = true;
       const controls = Array.from(e.target.elements);
       controls.forEach(c => c.disabled = true);
       try {
-        const result = checked(await api.tasks.collect({ taskId:target.value, text:input.value, image }));
+        const result = checked(await api.tasks.collect({ taskId:target.value, text:input.value, ...attachment }));
         last = result.taskId;
         input.value = '';
         clearImage();
