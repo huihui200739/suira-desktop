@@ -33,7 +33,7 @@ html.workbench:has(#page-shelf.is-active #station:not([hidden])) .titlebar {
   svg {display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
   .station-tools {position:absolute;right:28px;top:11px;display:flex;gap:20px;color:var(--ink-muted)}
   .station-tools button {font-size:12px;height:28px}
-  kbd {font:inherit;font-size:10px;border:1px solid var(--line);padding:1px 5px;border-radius:5px}
+  kbd {font:500 11px/1.4 var(--font-mono);border:1px solid var(--line);padding:1px 5px;border-radius:5px}
   .station-center {margin:auto;width:min(100%,580px)}
   .station-line {
     display:flex;align-items:center;gap:13px;background:var(--paper-raised);padding:9px 12px 9px 18px;
@@ -43,23 +43,24 @@ html.workbench:has(#page-shelf.is-active #station:not([hidden])) .titlebar {
   .station-line:focus-within {border-color:color-mix(in srgb,var(--accent-9) 55%,var(--line));box-shadow:var(--station-shadow),0 0 0 3px color-mix(in srgb,var(--accent-9) 8%,transparent)}
   #station-compose {width:min(100%,520px);margin:auto}
   #station-input {min-width:0;flex:1;resize:none;background:none;border:0;box-shadow:none;outline:0;
-    font-weight:450;font-family:inherit;font-size:14px;line-height:22px;padding:0;margin:0;min-height:22px;max-height:120px}
-  #station-input::placeholder {color:var(--ink-faint)}
+    font-weight:var(--reading-weight);font-family:inherit;font-size:var(--text-3);line-height:22px;padding:0;margin:0;min-height:22px;max-height:120px}
+  #station-input::placeholder {color:var(--ink-faint);font-weight:400}
   #station-attach {color:var(--ink-muted);width:24px;height:28px}
   #station-preview img {display:block;width:48px;height:34px;object-fit:cover;border-radius:6px}
   #station-send {background:var(--accent-9);color:var(--on-accent);width:32px;height:32px;border-radius:50%;flex:none}
   #station-send:disabled {cursor:default;opacity:1;background:var(--surface-inset);color:var(--ink-faint)}
-  .station-under,.station-under label {display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-muted)}
+  .station-under,.station-under label {display:flex;align-items:center;gap:5px;font-size:var(--text-1);font-weight:400;color:var(--ink-muted)}
   .station-under {margin:7px 12px 0;justify-content:space-between}
   .station-under i {width:6px;height:6px;background:var(--action-amber);border-radius:100%}
   .station-under .glass-select {max-width:170px;min-width:0;width:auto}
   .station-under .glass-select-trigger {padding:0 3px;background:none;box-shadow:none;border:0;
-    font-size:11px;font-weight:570;min-height:22px;height:22px;color:var(--ink)}
+    font-size:var(--text-1);font-weight:var(--label-weight);min-height:22px;height:22px;color:var(--ink)}
   .station-under .glass-select-arrow svg {width:11px;height:11px}
   #station-trays {display:flex;justify-content:center;gap:clamp(18px,3vw,44px);margin:clamp(40px,7vh,84px) 0 clamp(34px,7vh,85px)}
   .tray {width:158px;flex-direction:column;min-width:0;border-radius:12px}
-  .tray b {font-size:14px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:630}
-  .tray small {font-size:11px;color:var(--ink-muted)}
+  .tray b {font-size:var(--text-3);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-weight:var(--heading-weight);letter-spacing:var(--tracking-heading);line-height:var(--lh-label)}
+  .tray small {font-size:var(--text-1);line-height:var(--lh-label);color:var(--ink-muted);font-weight:400}
   .station-empty .badge {color:var(--on-accent);font-size:50px;font-weight:600;transform:translateX(-50%)}
   #station-resume {color:var(--ink-muted);font-size:12px;max-width:90%;gap:9px}
   #station-resume span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -71,14 +72,23 @@ html.workbench:has(#page-shelf.is-active #station:not([hidden])) .titlebar {
 #page-shelf .detail-scroll {padding-top:clamp(20px,4vh,52px)}
 #page-shelf .detail-scroll > * {max-width:840px}
 #page-shelf .d-header {margin-bottom:23px}
-#page-shelf .d-header .d-title-block h1 {font-size:23px}
+#page-shelf .d-header .d-title-block h1 {font-size:22px;font-weight:var(--title-weight);letter-spacing:var(--tracking-heading)}
+#page-shelf :is(.task-heading h1,.jewel-label b) {font-weight:var(--heading-weight);letter-spacing:var(--tracking-heading)}
+#page-shelf .jewel-label span {font-weight:400}
+#page-shelf .entry-text,#page-shelf .entry-ocr-block p {
+  max-inline-size:var(--prose-measure);font-size:var(--text-3);line-height:var(--lh-reading);
+  font-weight:var(--reading-weight);text-wrap-style:pretty;
+}
+#page-shelf .entry-meta time,#page-shelf .entry-foot {font-size:var(--text-1);font-weight:400}
+#page-shelf .entry-head {margin-bottom:5px}
+#page-shelf .entry-foot {margin-top:11px}
 #page-shelf .d-quiet,#page-shelf .d-hero-btn,#page-shelf .d-back {border-radius:11px;box-shadow:0 2px 5px color-mix(in srgb,var(--station-depth) 3%,transparent)}
 #page-shelf .scene-deck {background:color-mix(in srgb,var(--paper-raised) 92%,var(--station-sky));border-radius:16px;border:0;box-shadow:none}
 #page-shelf .scene-deck[data-state="empty"] {display:none}
 #page-shelf .stream-bar {flex-wrap:wrap;row-gap:10px}
 #page-shelf .shelf-type-filters {flex-wrap:wrap;gap:14px}
 #page-shelf .shelf-row {padding:18px 12px;gap:15px;border-radius:13px}
-#page-shelf .shelf-row .entry-meta b {font-size:14px;font-weight:620}
+#page-shelf .shelf-row .entry-meta b {font-size:var(--text-3);font-weight:var(--heading-weight);line-height:1.48}
 #page-shelf .entry-icon {
   --tile:var(--station-mint);
   display:grid;place-items:center;flex:none;width:42px;height:46px;border-radius:12px;
@@ -122,3 +132,41 @@ html.workbench:has(#page-shelf.is-active #station:not([hidden])) .titlebar {
 }
 @media (prefers-reduced-motion:reduce) {#station * {transition:none!important}}
 @media (forced-colors:active) {#station :is(.station-line,.lip) {border:1px solid CanvasText}}
+
+/* Reuse the same sky across the draggable and client areas. The blue falls
+   away before the input. The detail view takes its hue from the folder. */
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html.workbench:has(#page-shelf.is-active #station:not([hidden])) {
+    --sky-depth:clamp(150px,29vh,340px);
+    --sky:radial-gradient(ellipse 76% var(--sky-depth) at 4% 0%,
+        color-mix(in srgb,var(--mist-blue) 42%,transparent),transparent),
+      radial-gradient(ellipse 68% var(--sky-depth) at 95% 0%,
+        color-mix(in srgb,var(--mist-ice) 37%,transparent),transparent),
+      linear-gradient(color-mix(in srgb,var(--mist-iris) 24%,transparent),transparent var(--sky-depth));
+    @media (prefers-color-scheme:dark) {
+      --sky:radial-gradient(ellipse 76% var(--sky-depth) at 4% 0%,
+        color-mix(in srgb,var(--mist-blue) 21%,transparent),transparent),
+        radial-gradient(ellipse 68% var(--sky-depth) at 95% 0%,
+        color-mix(in srgb,var(--mist-iris) 20%,transparent),transparent);
+    }
+    .main-scroll {scrollbar-gutter:auto}
+    .titlebar,#page-shelf.is-active {background:var(--sky),var(--paper-raised)}
+    .titlebar {border-bottom-color:transparent;box-shadow:none;background-origin:border-box}
+    #page-shelf.is-active {background-position:0 -52px;background-repeat:no-repeat}
+    .station-tools {color:var(--ink-soft)}
+  }
+  #page-shelf #task-detail[data-paint] {
+    background:radial-gradient(ellipse 80% 172px at 16% 0%,color-mix(in srgb,var(--c) 26%,transparent),transparent),
+      linear-gradient(color-mix(in srgb,var(--light) 9%,transparent),transparent 130px);
+  }
+  html.workbench #page-library.is-active {
+    background-image:radial-gradient(ellipse 76% 174px at 8% 0%,color-mix(in srgb,var(--station-mint) 23%,transparent),transparent);
+  }
+  html.workbench #page-agents.is-active {
+    background-image:radial-gradient(ellipse 76% 186px at 12% 0%,color-mix(in srgb,var(--mist-iris) 20%,transparent),transparent);
+  }
+}
+@media(max-width:510px) {
+  #station .station-under > span {display:none}
+  #station .tray b {font-size:var(--text-2)}
+}

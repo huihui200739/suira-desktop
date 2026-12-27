@@ -363,10 +363,18 @@ html.tool-window[data-tool="calendar"],
 }
 
 /* Task cover art: acrylic pockets and paper inserts. */
-#station {
-  .tone-0 {--c:#a999f8;--light:#d9d0ff;--deep:#7861d6}
-  .tone-1 {--c:#79bdf6;--light:#bfe6ff;--deep:#3889d5}
-  .tone-2 {--c:#ffc170;--light:#ffe4b4;--deep:#d98036}
+/* Preset artwork colours are independent of the window theme. */
+[data-paint="lilac"] {--c:#a999f8;--light:#d9d0ff;--deep:#7861d6}
+[data-paint="lake"]  {--c:#79bdf6;--light:#bfe6ff;--deep:#3889d5}
+[data-paint="honey"] {--c:#ffc170;--light:#ffe4b4;--deep:#d98036}
+[data-paint="mint"]  {--c:#62cdb1;--light:#bcf7d7;--deep:#248e84}
+[data-paint="rose"]  {--c:#f48eb9;--light:#ffdde0;--deep:#d95088}
+[data-paint="dusk"]  {--c:#ff8e78;--light:#ffdc98;--deep:#db5561}
+[data-paint="sea"]   {--c:#52b2cd;--light:#c0fbfa;--deep:#177ca5}
+[data-paint="sage"]  {--c:#93bb74;--light:#e4f0b7;--deep:#43774a}
+[data-paint="ink"]   {--c:#556695;--light:#9eacd0;--deep:#263154}
+[data-paint="pearl"] {--c:#bac7d7;--light:#fafaff;--deep:#838fa9}
+:is(#station,#folder-preview) {
   .stack {zoom:.77}
   .slip img {width:100%;height:100%;object-fit:cover;display:block}
   .stack{display:block;position:relative;width:200px;height:151px;margin-bottom:11px;isolation:isolate;transition:transform .25s}
@@ -388,4 +396,14 @@ html.tool-window[data-tool="calendar"],
   .lip:after{position:absolute;content:"";inset:6px;border-radius:10px 10px 14px 14px;border:1px solid #ffffff38}
   .badge{top:74px;left:50%;transform:translateX(-50%) rotate(-9deg);width:66px;height:60px;display:grid;place-items:center;filter:drop-shadow(0 2px 1px #13294a36) drop-shadow(0 5px 5px #0b245725)}
   .badge img{width:100%;height:100%;stroke:none}
+}
+:is(#station,#folder-preview,.file-pocket) .badge[data-finish="stamp"] {
+  background:#fffdf4;padding:6%;transform:translateX(-50%) rotate(10deg);
+  border:2px dotted var(--c); border-radius:3px;
+  outline:2px dashed #796b5940;outline-offset:-5px;
+}
+:is(#station,#folder-preview,.file-pocket) .badge[data-finish="glass"] {
+  border-radius:50%;padding:5%;background:linear-gradient(155deg,#fffffff7,#ffffff3b 64%,#fff9);
+  border:1px solid #fffd;box-shadow:0 2px 4px #18265c38,inset 0 -3px 6px #fff8;
+  transform:translateX(-50%);
 }

@@ -317,7 +317,7 @@ html, body {
 .ocr-pane-label { color:var(--tool-color); font:600 12px var(--font-ui); letter-spacing:0.03em; padding:13px 20px 0; }
 .ocr-win-editor {
   flex:1; min-height:0; width:100%; resize:none; border:0; outline:none; padding:18px 20px;
-  background:transparent; color:var(--ink); font:400 14.5px/1.74 var(--font-ui);
+  background:transparent; color:var(--ink); font:var(--reading-weight) var(--text-3)/var(--lh-reading) var(--font-ui);
   letter-spacing:0; font-kerning:normal; text-autospace:normal; text-spacing-trim:normal;
   line-break:strict; overflow-wrap:break-word;
 }

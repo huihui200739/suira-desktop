@@ -96,9 +96,9 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   background: var(--paper-raised);
 }
 .preview-text {
-  margin: 0 auto; max-width: min(var(--prose-measure), 640px);
+  margin: 0 auto; max-width: min(var(--prose-measure), var(--reading-width));
   white-space: pre-wrap; overflow-wrap: anywhere;
-  font: 400 var(--preview-font-size, 15.5px)/1.75 var(--font-ui);
+  font: var(--reading-weight) var(--preview-font-size, 15.5px)/var(--lh-reading) var(--font-ui);
   letter-spacing: 0; font-kerning: normal;
   text-autospace: normal; text-spacing-trim: normal; line-break: strict; text-wrap: pretty;
   color: var(--ink); user-select: text;

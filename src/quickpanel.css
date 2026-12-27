@@ -841,7 +841,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 .panel .key[data-action="notes"] .key-glyph { color:var(--action-amber); background:color-mix(in srgb,var(--action-amber) 9%,transparent); }
 .panel .key.is-custom .key-glyph { color:var(--ink-soft); background:transparent; }
 .panel .key-badge { top:auto; right:calc(var(--space-1) * 1.25); bottom:var(--space-1); min-width:16px; height:16px; padding:0 calc(var(--space-1) * 0.75); border-radius:4px; background:transparent; color:var(--ink-soft); box-shadow:none; font-size:12px; font-weight:500; font-style:normal; }
-.panel .key-name { line-height:16px; font-weight:400; letter-spacing:0; color:var(--ink); }
+.panel .key-name { line-height:16px; font-weight:var(--reading-weight); letter-spacing:0; color:var(--ink); }
 .panel .key-letter { font-size:20px; font-weight:500; }
 .panel .panel-brand b { font-weight:600; letter-spacing:0; }
 .panel .panel-brand small { letter-spacing:0; color:var(--ink-soft); }

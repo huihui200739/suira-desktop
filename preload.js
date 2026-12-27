@@ -434,6 +434,7 @@ contextBridge.exposeInMainWorld('suira', {
   tasks: {
     collect: payload => ipcRenderer.invoke('tasks:collect', payload),
     compose: payload => ipcRenderer.invoke('tasks:compose', payload),
+    decorate: payload => ipcRenderer.invoke('tasks:decorate', payload),
     status: payload => ipcRenderer.invoke('tasks:status',payload),
     list: (options) => ipcRenderer.invoke('tasks:list', options),
     create: (title) => ipcRenderer.invoke('tasks:create', title),

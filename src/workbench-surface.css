@@ -358,3 +358,26 @@ html.settings-window #page-settings .setting-badge svg { width:12px; height:12px
   .setting-row > .setting-field-group { grid-template-columns:minmax(0,1fr); }
 }
 }
+
+/* Group a setting's explanation with its label. Keep clipped search
+   excerpts single-pass, even in a very large library. */
+html.workbench #page-settings {
+  .setting-row > span small,.setting-hint,.setting-title > span {
+    font-size:var(--text-1);font-weight:400;line-height:var(--lh-description);
+    text-wrap-style:pretty;max-inline-size:var(--prose-measure);
+  }
+  .setting-row > span small {display:block;margin-top:4px}
+  .setting-title b {font-weight:var(--heading-weight);line-height:var(--lh-label)}
+}
+html.workbench #page-library {
+  .page-head h1 {font-weight:var(--title-weight);letter-spacing:var(--tracking-heading)}
+  .library-card .shelf-card-head b {line-height:1.45;font-weight:var(--heading-weight)}
+  .library-card .shelf-card-head time {font-variant-numeric:tabular-nums;font-weight:400}
+  .library-card:not(.is-short-snippet) .shelf-text {font-weight:var(--reading-weight)}
+  .library-card.is-short-snippet .shelf-text {text-autospace:no-autospace;font-variant-ligatures:none}
+}
+html.workbench #page-agents {
+  .ar-hero-title {letter-spacing:var(--tracking-heading);font-weight:var(--title-weight)}
+  .ar-hero-sub {line-height:var(--lh-description);font-weight:var(--reading-weight)}
+  .ar-stat-num {font-weight:var(--title-weight);font-variant-numeric:tabular-nums}
+}

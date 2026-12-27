@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linejoin="round" stroke-linecap="round">
+<defs><linearGradient id="tint" x2=".2" y2="1"><stop stop-color="#ffb4cd"/><stop offset="1" stop-color="#e34981"/></linearGradient></defs>
+<path fill="url(#tint)" stroke="white" stroke-width="6" paint-order="stroke" d="M12 44Q15 37 24 31Q32 23 40 31L52 44Q58 58 42 55L32 51L22 55Q6 58 12 44 M6 24a6 8 0 1 0 12 0a6 8 0 1 0-12 0 M19 15a6 9 0 1 0 12 0a6 9 0 1 0-12 0 M34 15a6 9 0 1 0 12 0a6 9 0 1 0-12 0 M47 25a6 8 0 1 0 12 0a6 8 0 1 0-12 0"/>
+<path fill="none" stroke="#ffd5e7" stroke-width="3" d="M18 44L27 35M23 12v4M38 12v4"/>
+</svg>

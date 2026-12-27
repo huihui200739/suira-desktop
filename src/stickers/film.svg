@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linejoin="round" stroke-linecap="round">
+<defs><linearGradient id="tint" x2=".2" y2="1"><stop stop-color="#546389"/><stop offset="1" stop-color="#20253f"/></linearGradient></defs>
+<path fill="url(#tint)" stroke="white" stroke-width="6" paint-order="stroke" d="M8 12L53 5L55 16L10 23H56V51Q56 56 51 56H14Q8 56 8 51Z"/>
+<path fill="#fff" d="M14 12L22 11L29 19L21 20ZM33 9L41 8L48 16L40 17ZM10 24H18L25 32H17ZM29 24H37L44 32H36ZM48 24H55V32Z"/>
+<path fill="#ffce52" d="M28 36L41 43L28 51Z"/>
+</svg>

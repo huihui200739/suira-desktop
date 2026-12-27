@@ -305,12 +305,21 @@ html.notes-window {
   --note-side:color-mix(in srgb,var(--note-paper) 94%,var(--station-fog));
   --note-line:color-mix(in srgb,var(--note-ink) 10%,transparent);
   --note-inset:clamp(16px,4vw,44px);
-  .note-page {background:radial-gradient(ellipse 84% 72% at 48% 45%,var(--note-paper) 38%,var(--note-side))}
+  .note-page {background:var(--note-paper)}
+  @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+    .note-page {background:radial-gradient(ellipse 94% clamp(86px,22vh,160px) at 12% 0%,
+      color-mix(in srgb,var(--note-tone) 14%,transparent),transparent),
+      linear-gradient(color-mix(in srgb,var(--mist-petal) 8%,transparent),transparent 112px),var(--note-paper)}
+  }
   .note-head {border-color:transparent;background:transparent;backdrop-filter:none}
   .note-meta-page {background:none;padding:0 2px;color:var(--note-muted)}
-  .note-writing {--note-measure:590px;padding-block-start:clamp(16px,5vh,56px);gap:12px}
-  .note-page-meta {font-size:11px;gap:7px}
-  .note-body {font-size:15px;line-height:1.83}
+  .note-writing {--note-measure:620px;padding-block-start:clamp(16px,5vh,56px);gap:12px}
+  .note-page-meta {font-size:var(--text-1);line-height:var(--lh-label);gap:7px}
+  .note-body {font-size:15.5px;font-weight:var(--reading-weight);line-height:var(--lh-reading)}
+  .tiptap > p {margin-block-end:.72em}
+  .tiptap > :is(h1,h2) + p {margin-top:0}
+  .tiptap > :is(h1,h2) + h2 {margin-block-start:.5em}
+  .tiptap > p:has(> br:only-child) {margin-block-end:0}
   .note-page-title:not([data-has-title="false"]) {font-size:21px;line-height:1.4}
   .note-meta-dot {box-shadow:0 0 0 4px var(--note-tone-soft)}
   .note-format {
@@ -328,7 +337,8 @@ html.notes-window {
   .note-pages button {border-radius:14px;padding:12px 10px}
   .note-pages button[aria-current=true] {border-color:transparent;box-shadow:0 4px 14px color-mix(in srgb,var(--station-depth) 4%,transparent)}
   .note-pages button[aria-current=true]::before {display:none}
-  .note-pages b {font-size:13px;font-weight:580}
+  .note-pages b {font-size:var(--text-2);line-height:1.46;font-weight:var(--heading-weight)}
+  .note-pages small {line-height:var(--lh-label);font-variant-numeric:tabular-nums}
   #note-related {color:var(--note-tone);border-radius:14px;background:var(--note-tone-soft);
     padding:4px 9px;margin-left:auto;font-size:11px;white-space:nowrap}
 }

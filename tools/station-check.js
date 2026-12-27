@@ -30,7 +30,30 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await checkBrandPosition();
   const bounds = await page.evaluate('document.querySelector(".station-line").getBoundingClientRect().toJSON()');
   assert.ok(bounds.width <= 526 && bounds.height <= 56, JSON.stringify(bounds));
+  const edit = '#station .tray[data-task="' + task.id + '"] + .folder-edit';
+  await click(edit);
+  await until(() => page.evaluate('document.querySelectorAll("#folder-stickers img").length === 30 && Array.from(document.querySelectorAll("#folder-stickers img")).every(img => img.naturalWidth > 0)'), 'sticker sheet');
+  await click('#folder-tones [data-tone="mint"]');
+  await click('#folder-stickers [data-sticker="photo"]');
+  await page.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown',code:'ArrowDown'});
+  await page.send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown'});
+  assert.ok(await page.evaluate('document.querySelector("#folder-stickers [data-sticker=rocket]").getAttribute("aria-pressed")==="true"'));
+  await click('#folder-finishes [data-finish="glass"]');
+  await shot(page, 'decorate');
+  await click('#folder-save');
+  await until(() => page.evaluate('!!document.querySelector("#station [data-paint=mint] [data-finish=glass] img[src*=rocket]")'), 'styled folder');
+  await page.evaluate('document.querySelector(' + JSON.stringify(edit) + ').previousElementSibling.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true}))');
+  await click('#folder-bare');
+  assert.equal(await page.evaluate('!!document.querySelector("#folder-preview .badge")'),false);
+  await click('#folder-cancel');
+  assert.ok(await page.evaluate('!!document.querySelector("#station [data-paint=mint] [data-finish=glass]")'));
+  await shot(page,'custom');
   await click('#station-all');
+  assert.ok(await page.evaluate('!!document.querySelector(".task-card[data-paint=mint] .file-pocket img[src*=rocket]")'));
+  await shot(page,'manager');
+  await click('.task-card[data-paint="mint"] .folder-edit');
+  assert.ok(await page.evaluate('!!document.querySelector("#folder-preview[data-paint=mint] [data-finish=glass]")'));
+  await click('#folder-cancel');
   await click('#station-return');
   await page.evaluate(`(() => {
     document.getElementById("station-target").value = "${task.id}";
@@ -42,6 +65,9 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await click('#station [data-task="'+task.id+'"]');
   await until(() => page.evaluate('!!document.querySelector(".entry-kind.note")'),'note in task');
 
+  await click('#task-more-toggle');
+  await click('#task-decorate');
+  await click('#folder-cancel');
   await click('[data-shelf-filter="note"]');
   await page.evaluate(`Array.from(document.querySelectorAll('.shelf-row')).find(r=>r.innerText.includes("第一屏")).querySelector('[data-row-action=write]').click();true`);
   const note = await windowFor('notes.html');
@@ -69,6 +95,8 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await md.evaluate('document.getElementById("md-home").click();true');
   await until(() => md.evaluate('document.getElementById("welcome-open").checkVisibility()'),'md landing');
   await shot(md,'writing');
+  assert.ok(await md.evaluate(`matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)').matches ||
+    getComputedStyle(document.getElementById('md-empty')).backgroundImage.includes('gradient')`), 'Markdown start wash');
   await click('[data-shelf-filter="all"]');
   await shot(page,'task');
   await until(() => page.evaluate('!!document.querySelector(".entry-kind.markdown")'),'doc in task');
@@ -89,6 +117,18 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await shot(page,'compact');
   await checkBrandPosition();
   assert.equal(await page.evaluate('document.getElementById("station").scrollWidth > innerWidth'),false);
+  await click(edit);
+  await click('#folder-tones [data-tone="lilac"]');
+  await click('#folder-finishes [data-finish="stamp"]');
+  await click('#folder-stickers [data-sticker="planet"]');
+  await shot(page,'compact-style');
+  assert.ok(await page.evaluate(`(() => {
+    const box = document.getElementById('folder-style');
+    return box.scrollWidth <= box.clientWidth && box.scrollHeight <= box.clientHeight;
+  })()`),'compact controls fit');
+  await click('#folder-reset');
+  await click('#folder-save');
+  await until(() => page.evaluate('!document.querySelector("#station [data-paint=mint]") && !document.getElementById("folder-style").open'), 'reset applied');
   const imageResult = await page.evaluate(`(async () => {
     const file = await new Promise(resolve => document.createElement('canvas').toBlob(resolve));
     const transfer = new DataTransfer();

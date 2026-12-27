@@ -2,7 +2,7 @@
 
 // The home and the full manager use the same task list and detail controller.
 window.SuiraStation = (() => {
-  const stickers = ['photo', 'camera', 'leaf'];
+  const art = window.SuiraFolderStyle;
   const $ = id => document.getElementById(id);
   const api = window.suira;
   const checked = result => {
@@ -26,25 +26,46 @@ window.SuiraStation = (() => {
     }
     function sync(mode) {
       station.hidden = !home || mode !== 'overview';
+      if (mode === 'detail') {
+        const task = selectedTask();
+        $('task-detail').dataset.paint = window.SuiraFolderCatalog.normalize(task?.folderStyle)?.tone || defaults.get(task?.id)?.tone || '';
+      }
       $('shelf-back').title = home ? '返回任务首页 (Esc)' : '返回全部任务 (Esc)';
       $('shelf-back').setAttribute('aria-label', home ? '返回任务首页' : '返回全部任务');
     }
-    function folder(task, index) {
+    function stack(task, style) {
       const items = task.items.slice(-3).reverse();
       const cards = items.map((item, i) => {
         const photo = item.kind === 'image' && /^data:image\/(png|jpeg|webp);base64,/i.test(item.thumbnail);
         const title = esc(String(item.title || item.text || '未命名').slice(0, 34));
         return `<span class="slip c${i} ${photo ? '' : 'paper'}">${photo ? '<img alt="" src="' + esc(item.thumbnail) + '">' : title}</span>`;
       }).reverse().join('');
+      return `<span class="stack" aria-hidden="true"><span class="back"></span>${cards}<span class="lip"></span>${art.badge(style)}</span>`;
+    }
+    const editor = art.mount(stack, refreshShelf, report);
+    let defaults = new Map();
+    function decorate(id) {
+      const task = tasks.find(t => t.id === id);
+      if (task) editor(task, defaults.get(id));
+    }
+    $('task-decorate').onclick = () => decorate(selectedTask()?.id);
+    function folder(task) {
+      const style = window.SuiraFolderCatalog.normalize(task.folderStyle) || defaults.get(task.id);
+      const group = document.createElement('div');
+      group.className = 'tray-wrap';
       const btn = document.createElement('button');
-      btn.className = 'tray tone-' + index;
+      btn.className = 'tray';
+      btn.dataset.paint = style.tone;
       btn.dataset.task = task.id;
-      btn.innerHTML = `<span class="stack" aria-hidden="true"><span class="back"></span>${cards}<span class="lip"></span>
-        <span class="badge"><img alt="" src="station-${stickers[index]}.svg"></span></span>
+      btn.innerHTML = `${stack(task, style)}
         <b>${esc(task.title)}</b><small>${esc(label(task))} · ${task.items.length} 项</small>`;
       btn.title = task.title;
       btn.onclick = () => openTaskDetail(task.id);
-      return btn;
+      group.oncontextmenu = event => { event.preventDefault(); decorate(task.id); };
+      const edit = art.button(() => decorate(task.id));
+      edit.setAttribute('aria-label', '装饰「' + task.title + '」');
+      group.append(btn, edit);
+      return group;
     }
     function render(list) {
       tasks = list;
@@ -56,13 +77,14 @@ window.SuiraStation = (() => {
       if (selected && open.some(t => t.id === selected)) target.value = selected;
       const recent = open.filter(t => t.id === last).concat(open.filter(t => t.id !== last)).slice(0, 3);
       const focused = document.activeElement?.dataset.task;
-      const tones = new Map([...tasks].sort((a,b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-        .map((task, i) => [task.id, i % stickers.length]));
-      trays.replaceChildren(...recent.map(task => folder(task, tones.get(task.id))));
+      defaults = new Map([...tasks].sort((a,b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+        .map((task, i) => [task.id, art.defaultStyle(i)]));
+      trays.replaceChildren(...recent.map(folder));
       if (focused) focusCurrent(focused);
       if (!recent.length) {
         const add = document.createElement('button');
-        add.className = 'tray tone-1 station-empty';
+        add.className = 'tray station-empty';
+        add.dataset.paint = 'lake';
         add.innerHTML = '<span class="stack" aria-hidden="true"><span class="back"></span>' +
           '<span class="slip paper c1"></span><span class="lip"></span><span class="badge">＋</span></span>' +
           '<b>' + (tasks.length ? '开始新任务' : '创建第一个任务') + '</b>';
@@ -77,7 +99,7 @@ window.SuiraStation = (() => {
       resume.onclick = () => doc ? act('write', task, doc).catch(report) : openTaskDetail(task.id);
     }
     function focusCurrent(id = last) {
-      (Array.from(trays.children).find(b => b.dataset.task === id) || input).focus({ preventScroll: true });
+      (Array.from(trays.querySelectorAll('.tray')).find(b => b.dataset.task === id) || input).focus({ preventScroll: true });
     }
     function paint() {
       $('station-send').disabled = saving || reading || !(image || input.value.trim());
@@ -224,7 +246,7 @@ window.SuiraStation = (() => {
     picker.onclose = () => { pickerVersion++; find.oninput = null; matches.replaceChildren(); };
     $('station-link').onclick = () => writingPicker(selectedTask()).catch(e => { picker.close(); report(e); });
     $('library-writing').onclick = () => writingPicker(null).catch(e => { picker.close(); report(e); });
-    return { sync, render, focusCurrent, showAll, showHome, act, remember(id) { last = id; }, get home() { return home; } };
+    return { sync, render, decorate, focusCurrent, showAll, showHome, act, remember(id) { last = id; }, get home() { return home; } };
   }
   return { mount };
 })();

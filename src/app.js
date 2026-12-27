@@ -411,7 +411,8 @@ function buildJewelInner(task) {
     files: 'M3 5h7l3 3h8v11H3z'
   };
   const type = Object.hasOwn(icons, kind) ? kind : 'files';
-  const symbol = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[type]}"/></svg>`;
+  const symbol = window.SuiraFolderStyle?.pocket(task.folderStyle)
+    ?? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[type]}"/></svg>`;
   const photo = task.items.find(item => item.kind === 'image' && /^data:image\/(png|jpeg|webp);base64,/i.test(item.thumbnail));
   const sheet = photo ? `<img loading="lazy" decoding="async" alt="" src="${escapeHtml(photo.thumbnail)}">` : '';
   return `<span class="task-symbol" data-kind="${type}" aria-hidden="true">
@@ -532,6 +533,7 @@ function createTaskCard(id) {
   check.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
   check.onclick = () => toggleTaskDone(current(), check);
   card.append(btn, rename, check);
+  if (station) card.append(window.SuiraFolderStyle.button(() => station.decorate(id)));
   return card;
 }
 
@@ -634,6 +636,9 @@ function renderTaskList() {
       card._cover = cover?.id;
     }
     if (card.dataset.tone !== tone) card.dataset.tone = tone;
+    const style = window.SuiraFolderCatalog?.normalize(task.folderStyle);
+    if (style) card.dataset.paint = style.tone;
+    else delete card.dataset.paint;
     if (card._title !== task.title || card._titleHtml !== titleHtml) {
       label.firstElementChild.innerHTML = titleHtml;
       label.firstElementChild.title = task.title;
@@ -3543,7 +3548,7 @@ function installEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || $('#license-backdrop')?.hidden === false) return;
-    if ($('#station-picker')?.open) return;
+    if ($('#station-picker')?.open || $('#folder-style')?.open) return;
     if (cycleWorkbenchPage(event)) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
         && $('#modal').hidden && $('#preview').hidden && !document.querySelector('.cmd-overlay-backdrop')) {

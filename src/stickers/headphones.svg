@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linejoin="round" stroke-linecap="round">
+<defs><linearGradient id="tint" x2=".2" y2="1"><stop stop-color="#596384"/><stop offset="1" stop-color="#232139"/></linearGradient></defs>
+<path fill="url(#tint)" stroke="white" stroke-width="6" paint-order="stroke" d="M7 31C7-2 57-2 57 31V48Q57 56 47 56H43Q39 56 39 52V36Q39 31 47 31C47 10 17 10 17 31Q25 31 25 36V52Q25 56 21 56H17Q7 56 7 48Z"/>
+<path fill="none" stroke="#c3dcff" stroke-width="3" d="M11 29C11 3 53 3 53 29"/>
+<rect x="11" y="33" width="8" height="19" rx="4" fill="#8e9aec"/>
+<rect x="45" y="33" width="8" height="19" rx="4" fill="#8e9aec"/>
+<path fill="none" stroke="#fff" stroke-width="2" d="M14 36v8M48 36v8"/>
+</svg>

@@ -144,7 +144,7 @@ kbd {
 }
 .bar:is([data-view="split"], .is-split-view) .card-image-title,
 .bar:is([data-view="split"], .is-split-view) .card-name {
-  display: block; font-size: var(--text-2); font-weight: 600; line-height: 18px;
+  display: block; font-size: var(--text-2); font-weight: var(--heading-weight); line-height: 18px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .bar:is([data-view="split"], .is-split-view) .card-image-sub,

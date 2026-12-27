@@ -8,7 +8,7 @@ button { font:inherit;font-variant-numeric:tabular-nums;color:inherit;cursor:poi
 .pin-text {
   margin:0;width:100%;height:100%;overflow:auto;padding:14px 16px;
   white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;
-  font:400 var(--text-pin-size, 15px)/1.72 var(--font-ui);
+  font:var(--reading-weight) var(--text-pin-size, 15px)/var(--lh-reading) var(--font-ui);
   font-kerning:normal;text-autospace:normal;text-spacing-trim:normal;line-break:strict;text-wrap:pretty;
 }
 .pin-bar { position:absolute;left:50%;bottom:8px;z-index:8;transform:translate(-50%,4px);display:flex;align-items:center;gap:2px;max-width:calc(100% - 12px);padding:4px;border-radius:12px;border:1px solid var(--overlay-capsule-edge, var(--floating-edge));background:var(--overlay-capsule-bg, var(--surface));box-shadow:var(--overlay-capsule-shadow, var(--control-shadow));backdrop-filter:blur(16px) saturate(1.16);opacity:0;transition:opacity var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out); }

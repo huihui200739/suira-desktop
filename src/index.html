@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="first-run.css">
   <link rel="stylesheet" href="station.css">
+  <link rel="stylesheet" href="folder-style.css">
 </head>
 <body>
   <dialog id="panel-guide" class="panel-guide" aria-labelledby="guide-title" aria-describedby="tour-caption" hidden></dialog>
@@ -136,6 +137,7 @@
                   </div>
                 </header>
                 <div id="task-more" class="workbench-menu" popover role="menu" aria-label="任务操作">
+                  <button id="task-decorate" type="button" role="menuitem">装饰文件夹</button>
                   <button id="task-rename" type="button" role="menuitem">重命名</button>
                   <button id="task-ctx-capture" type="button" role="menuitem">保存 / 更新现场</button>
                   <button id="task-ctx-suspend" type="button" role="menuitem">挂起清屏</button>
@@ -1016,6 +1018,25 @@
       </div>
     </div>
   </div>
+  <dialog id="folder-style" aria-labelledby="folder-style-title">
+    <div class="style-body">
+      <section id="folder-preview" aria-label="文件夹预览">
+        <div id="folder-sample"></div>
+        <b id="folder-name"></b>
+        <span id="folder-caption" aria-live="polite"></span>
+        <button id="folder-shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3"/></svg>换一组</button>
+      </section>
+      <section class="style-controls">
+        <h2 id="folder-style-title">装饰文件夹</h2>
+        <fieldset><legend>颜色</legend><div id="folder-tones"></div></fieldset>
+        <fieldset><legend>样式</legend><div id="folder-finishes"></div></fieldset>
+        <fieldset><legend>图案</legend><button id="folder-bare" aria-pressed="false">无贴纸</button><div id="folder-stickers"></div></fieldset>
+      </section>
+    </div>
+    <footer><button id="folder-reset">恢复默认</button><span id="folder-error" role="alert"></span>
+      <button id="folder-cancel">取消</button><button id="folder-save">保存</button>
+    </footer>
+  </dialog>
   <dialog id="station-picker" aria-labelledby="station-picker-heading">
     <header><b id="station-picker-heading">速记与文档</b><button id="station-dismiss" aria-label="关闭">×</button></header>
     <input type="search" id="station-find" placeholder="查找速记或文档" aria-label="查找速记或文档">
@@ -1024,7 +1045,7 @@
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="components/search-excerpt.js"></script>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
-  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="task-station.js"></script><script src="app.js"></script>
+  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="folder-catalog.js"></script><script src="folder-style.js"></script><script src="task-station.js"></script><script src="app.js"></script>
   <script src="library-tools.js"></script><script src="studio.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>

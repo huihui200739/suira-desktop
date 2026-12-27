@@ -564,12 +564,20 @@
 
   --prose-measure: 45ic;
   --prose-size: 16px;
-  --prose-lh: 1.75;
+  --prose-lh: 1.78;
+  --reading-weight: 410;
+  --label-weight: 510;
+  --heading-weight: 590;
+  --title-weight: 620;
+  --lh-label: 1.4;
+  --lh-description: 1.6;
+  --lh-reading: 1.72;
+  --reading-width: 40ic;
   --prose-lh-tight: 1.55;
-  --prose-p-gap: 16px;
+  --prose-p-gap: .88em;
   --code-inline-scale: 0.85em;
-  --tracking-display: -0.025em;
-  --tracking-heading: -0.015em;
+  --tracking-display: -0.018em;
+  --tracking-heading: -0.008em;
   --tracking-label: 0.04em;
 
   --font-system: "Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif;
@@ -678,6 +686,38 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Shared by every visible renderer. Keep line wrapping separate from
+   white-space so single-line controls and preformatted content stay intact. */
+:where(h1,h2,h3,h4,h5,h6,[role="heading"]) {
+  text-wrap-style:balance;
+  font-weight:var(--heading-weight);
+  letter-spacing:var(--tracking-heading);
+  line-height:1.36;
+}
+:where(h1) {font-weight:var(--title-weight);letter-spacing:var(--tracking-display);line-height:1.3}
+:where(p,dd,figcaption,blockquote,dialog small,[role="alert"],[role="status"]) {
+  text-wrap-style:pretty;
+  line-height:var(--lh-description);
+  overflow-wrap:anywhere;
+}
+:where(p,blockquote,figcaption) {font-variant-numeric:proportional-nums}
+:where(button,select,input,textarea,option) {
+  font-family:var(--font-ui);
+  font-kerning:normal;
+}
+:where(button,select,legend) {font-weight:var(--label-weight);line-height:var(--lh-label)}
+:where(time,kbd,output,th,td,input[type="number"],[role="timer"],[role="spinbutton"]) {
+  font-variant-numeric:lining-nums tabular-nums;
+  text-wrap-style:auto;
+}
+:where(kbd,time) {white-space:nowrap}
+:where(code,pre,samp,kbd,input[type="url"],input[type="email"],input[type="password"],.cm-content) {
+  text-spacing-trim:space-all;
+  text-autospace:no-autospace;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:normal;
+  text-wrap-style:auto;
+}
 :where(code, pre, samp, kbd) {
   text-autospace: no-autospace;
   font-variant-ligatures: none;
@@ -3666,6 +3706,10 @@ dialog.panel-guide,
 
 /* Gentle washes for task and writing surfaces. */
 :root {
+  --mist-blue:#81a9d9;
+  --mist-iris:#aa90d7;
+  --mist-ice:#afe1f1;
+  --mist-petal:#f4cadd;
   --station-fog:#8997c9;
   --station-sky:#8eafff;
   --station-honey:#ffcf80;

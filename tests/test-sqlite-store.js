@@ -79,6 +79,52 @@ async function populate(store) {
   return { item, link, task, note };
 }
 
+test('旧任务升级后可独立装饰，改名、重启与重置不改变正文或活动顺序', async t => {
+  let store;
+  t.after(() => store?.dispose());
+  const dir = await fixture(t);
+  store = new SqliteSuiraStore(dir, OPTIONS);
+  const first = store.createTask('早期任务');
+  const note = store.createNote({text:'不要改动正文'}, {taskId:first.id});
+  const other = store.createTask('其他任务');
+  await store.save();
+  const filename = store.dbPath;
+  await store.dispose();
+  // Recreate the shipped v1 table without the optional style column.
+  const db = new (require('node:sqlite').DatabaseSync)(filename);
+  try { db.exec('ALTER TABLE tasks DROP COLUMN folder_style_json'); }
+  finally { db.close(); }
+  store = new SqliteSuiraStore(dir, OPTIONS);
+  const decorate = async (style, id = first.id) => {
+    const handlers = new Map();
+    require('../lib/task-ipc').registerTaskIpc({
+      store, handle:(channel,fn) => handlers.set(channel,fn), onChange() {}
+    });
+    return handlers.get('tasks:decorate')(null, {id,style});
+  };
+  const style = { tone:'lake', sticker:'whale', finish:'stamp' };
+  assert.equal((await decorate(style, 'absent')).ok,false);
+  for (const invalid of [{tone:'bad'}, {sticker:'../foo'}, {finish:'__proto__'}, {sticker:['fox']}]) {
+    assert.equal((await decorate({...style,...invalid})).ok,false);
+  }
+  assert.equal(store.getTask(first.id).folderStyle,undefined);
+  assert.equal((await decorate({...style,html:'discard'})).ok,true);
+  assert.equal(store.getTask(first.id).updatedAt,first.updatedAt);
+  assert.equal(store.getTask(other.id).folderStyle,undefined);
+  store.updateTask(first.id,{title:'工作集'});
+  await store.save();
+  await store.dispose();
+  store = new SqliteSuiraStore(dir, OPTIONS);
+  assert.deepEqual(store.getTask(first.id).folderStyle,style);
+  assert.equal(store.getTask(first.id).title,'工作集');
+  assert.equal(store.getNote(note.id).text,'不要改动正文');
+  assert.equal((await decorate(null)).ok,true);
+  await store.dispose();
+  store = new SqliteSuiraStore(dir, OPTIONS);
+  assert.equal(store.getTask(first.id).folderStyle,undefined);
+  assert.deepEqual(store.getTask(first.id).itemIds,['note:' + note.id]);
+});
+
 test('任务按 ID 引用速记与文档，重启、编辑、移出和多选整理保持一致', async t => {
   let store;
   t.after(() => store?.dispose());

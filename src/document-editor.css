@@ -1186,7 +1186,16 @@ html.tool-window[data-tool="markdown"] {
     background:var(--seal-wash);stroke-width:2.8;transform:rotate(-6deg);
     box-shadow:0 2px 6px color-mix(in srgb,var(--station-depth) 5%,transparent),inset 0 1px var(--home-light);
   }
-  #md-empty .md-start-intro h1 {font-size:22px;margin-bottom:6px}
+  #md-empty .md-start-intro h1 {font-size:22px;margin-bottom:5px;line-height:1.35;font-weight:var(--title-weight)}
+  :is(.markdown-preview,.md-write-content) {
+    font-weight:var(--reading-weight);
+    :is(h1,h2,h3,h4,h5,h6) + :is(h2,h3,h4,h5,h6) {margin-block-start:.6em}
+    :is(h1,h2,h3,h4,h5,h6) + :is(p,ul,ol,blockquote) {margin-block-start:0}
+    :is(li,blockquote) > p:last-child {margin-block-end:0}
+    :is(p,li) {font-variant-numeric:proportional-nums}
+    :is(pre,code,td,th) {font-variant-numeric:tabular-nums}
+    :is(h1,h2,h3,h4,h5,h6) {overflow-wrap:anywhere}
+  }
   #md-empty .md-start-intro p {font-size:13px;color:var(--paper-muted)}
   #md-empty .welcome-actions {
     margin:22px auto 8px;width:fit-content;max-width:100%;padding:5px;gap:5px;
@@ -1232,7 +1241,14 @@ html.tool-window[data-tool="markdown"] {
     .document-foot {background:transparent;border-top-color:var(--home-edge)}
   }
   @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
-    &:has(.mia-start:not(.mia-browsing)) #md-empty {background-image:radial-gradient(ellipse at center,transparent 40%,color-mix(in srgb,var(--station-fog) 8%,transparent))}
+    /* The glass surface resets child backgrounds. Layer just the ink wash
+       on top of that surface, retaining the user's backdrop underneath. */
+    &:has(.mia-start:not(.mia-browsing)) #page-markdown #md-empty {
+      background-image:
+        radial-gradient(ellipse 85% clamp(145px,29vh,300px) at 4% 0%,color-mix(in srgb,var(--mist-iris) 44%,transparent),transparent),
+        radial-gradient(ellipse 80% clamp(135px,27vh,280px) at 98% 0%,color-mix(in srgb,var(--mist-blue) 34%,transparent),transparent),
+        linear-gradient(color-mix(in srgb,var(--mist-petal) 28%,transparent),transparent clamp(125px,24vh,240px));
+    }
   }
   @media(max-width:640px),(max-height:640px) {
     #md-empty:not(.has-folder) .md-landing {padding:22px 16px}
