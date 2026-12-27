@@ -111,7 +111,7 @@ const { createModelPacks } = require('./lib/offline-packs');
 const { createVoiceWindow } = require('./lib/voice-window');
 const { createActionRegistry, mergeLines, cleanText } = require('./lib/actions');
 const { RECIPES, getRecipe, listRecipes, runRecipe } = require('./lib/recipes');
-const { searchCandidates, searchAppCandidates, COMMANDS } = require('./lib/search');
+const { libraryPinyinMatches, searchCandidates, searchAppCandidates, COMMANDS } = require('./lib/search');
 const { shouldExcludeCapture, summarizeLargeText } = require('./lib/clipboard-guard');
 const { captureTarget, validateTarget, decideCommit, normalizeHwnd, ClipboardWriteLedger } = require('./lib/return-target');
 const { AppIndex, sortAppsByUsage, validateLauncherLayout, isLowPrioritySystemApp } = require('./lib/app-index');
@@ -5547,15 +5547,25 @@ function registerIpc() {
     if(command.type==='currency'){const result=await currencyService.convert(command,store.getSettings().currencyEnabled===true);if(!result.ok)return result;if(!store.getSettings().currencyEnabled)return {ok:false,error:'已关闭汇率换算，结果已丢弃'};await writeClipboardText(result.text);return {...result,copied:true,message:result.text+' 已复制 · '+result.date+' Frankfurter 日参考汇率'};}
     if(command.type!=='copy')return {ok:false,error:command.title};await writeClipboardText(command.value);return {ok:true,copied:true,text:command.value,message:command.value+' 已复制'};
   });
+  const librarySearches = new WeakMap();
   windowIpc.handle('search:query', async (_event, query, options) => {
     const value = String(query || '').trim();
     if(options?.scope==='library') {
-      if(!/^[a-z]+$/i.test(value)) return [];
-      const candidates=[];
-      for (const row of store.data.items) {
-        if(!row.meta?.workspace) candidates.push({id:row.id,kind:'content',title:row.title,subtitle:row.text?.slice(0,80)});
+      const sender = _event.sender;
+      librarySearches.get(sender)?.abort();
+      const request = new AbortController();
+      librarySearches.set(sender, request);
+      const cancel = () => request.abort();
+      sender.once('destroyed', cancel);
+      try {
+        return await libraryPinyinMatches(value, store.data.items, request.signal);
+      } catch (error) {
+        if (request.signal.aborted) return [];
+        throw error;
+      } finally {
+        sender.off('destroyed', cancel);
+        if (librarySearches.get(sender) === request) librarySearches.delete(sender);
       }
-      return searchCandidates(value,candidates,{limit:500}).map(({id,kind})=>({id,kind}));
     }
     if(options?.scope==='apps'){const apps=searchAppCandidates(value,await appIndex.candidates(),{limit:40,fuzzy:true}),command=require('./lib/search').commandCandidate(value,{exchangeEnabled:store.getSettings().currencyEnabled===true});return command?[command,...apps].slice(0,40):apps;}
     const candidates = [];

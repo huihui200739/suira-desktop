@@ -6,8 +6,15 @@
   // Skip layout of the partial keyboard and fallback glyphs in the hidden window.
   if (document.currentScript?.hasAttribute('data-launch-surface') && document.readyState === 'loading') {
     document.body.hidden = true;
-    document.addEventListener('DOMContentLoaded', () => { document.body.hidden = false; }, {once:true});
-    document.fonts.load('14px "MiSans VF"').catch(() => {});
+    const font = document.fonts.load('14px "MiSans VF"').catch(() => {});
+    // Deferred scripts can finish before MiSans. Avoid shaping the full keyboard
+    // in fallback fonts only to throw that layout away a few milliseconds later.
+    const waitForFont = document.currentScript.dataset.launchSurface === 'panel';
+    document.addEventListener('DOMContentLoaded', () => {
+      const revealBody = () => { document.body.hidden = false; };
+      if (waitForFont) font.then(revealBody);
+      else revealBody();
+    }, {once:true});
   }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const feedback = new WeakMap();

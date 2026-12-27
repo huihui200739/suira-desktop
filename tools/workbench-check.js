@@ -84,15 +84,23 @@ async function until(fn, label = 'state') {
       const sample = await page.evaluate(`new Promise(resolve => {
         const search = document.getElementById('library-search');
         const scroll = document.querySelector('.main-scroll');
-        const samples = [], counts = new Set();
+        const samples = [], counts = new Set(), commits = [];
+        let inputAt, lastCount;
         let maxScroll = 0;
         let previous;
         function frame(now) {
           if (previous !== undefined) samples.push(now - previous);
           previous = now;
-          counts.add(document.querySelector('.lib-count').textContent);
-          if (samples.length >= 120) { resolve({samples, maxScroll, counts:[...counts]}); return; }
+          const count = document.querySelector('.lib-count').textContent;
+          if (count !== lastCount && inputAt !== undefined) {
+            commits.push([count, Math.round(performance.now() - inputAt)]);
+            inputAt = undefined;
+          }
+          counts.add(count);
+          lastCount = count;
+          if (samples.length >= 120) { resolve({samples, maxScroll, counts:[...counts], commits}); return; }
           if (${filter} && samples.length % 30 === 0) {
+            inputAt = performance.now();
             search.value = samples.length % 60 === 0 ? 'blue' : '';
             search.dispatchEvent(new Event('input', {bubbles:true}));
           }
@@ -110,6 +118,8 @@ async function until(fn, label = 'state') {
       console.log('MOTION', JSON.stringify({phase, scale, baselineScroll, samples: sorted.length, medianMs: round(baseline), p95Ms: round(sorted[113]),
         meanMs: round(sorted.reduce((a,b)=>a+b,0)/sorted.length), maxMs: round(sorted.at(-1)),
         over6ms: sorted.filter(time=>time>6).length, over17ms: sorted.filter(time=>time>17).length,
+        commits: sample.commits, scriptMs: round((after.ScriptDuration-before.ScriptDuration)*1000),
+        styleMs: round((after.RecalcStyleDuration-before.RecalcStyleDuration)*1000),
         layouts: after.LayoutCount - before.LayoutCount, layoutMs: round((after.LayoutDuration - before.LayoutDuration) * 1000)}));
     }
     await page.evaluate('document.querySelector(".main-scroll").scrollTop=0');

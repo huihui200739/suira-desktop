@@ -195,6 +195,7 @@ async function checkFrame(panel) {
   return {ok:stable>=2 && !document.body.hidden && !document.hidden && document.fonts.check('14px "MiSans VF"'),
     frames, cards:document.querySelectorAll('.bar-card').length,
     domMs:Math.round(nav.domContentLoadedEventEnd), parse:Math.round(nav.domInteractive),
+    domHandlers:Math.round(nav.domContentLoadedEventEnd - nav.domContentLoadedEventStart),
     response:Math.round(nav.responseEnd)};
 }
 if(process.versions.electron) observe();

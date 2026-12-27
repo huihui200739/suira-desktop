@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const { pinyinForms, scoreText, searchCandidates, COMMANDS, isSubsequence } = require('../lib/search');
+const { libraryPinyinMatches, pinyinForms, scoreText, searchCandidates, COMMANDS, isSubsequence } = require('../lib/search');
 const { RECIPES, getRecipe, listRecipes, runRecipe } = require('../lib/recipes');
 const {
   readWithRetry,
@@ -24,6 +24,30 @@ const ta = async (n, f) => { try { await f(); console.log('  PASS  ' + n); pass+
 
 (async () => {
   console.log('\n== 拼音与首字母 ==');
+  await ta('素材库拼音补充不重复字面结果，排除工作区并保留同分顺序', async () => {
+    const items = [
+      {id:'literal', title:'rwx 任务匣'}, {id:'doc',title:'任务匣',meta:{workspace:true}},
+      {id:'a',title:'任务匣'}, {id:'b',text:'任务匣'}, {id:'c',title:'无关'}
+    ];
+    assert.deepStrictEqual(await libraryPinyinMatches('RWX', items), ['a','b'].map(id=>({id,kind:'content'})));
+    assert.deepStrictEqual(await libraryPinyinMatches('任务',items), []);
+  });
+  await ta('大库只生成一次拼音，复用结果并回收子进程', async () => {
+    const jobs = require('../lib/job-process');
+    const rows = Array.from({length:80},(_,i)=>({id:String(i),title:'验收清单 '+i,text:'准备交付 '+i}));
+    const first = await libraryPinyinMatches('ysqd', rows);
+    assert.equal(first.length,rows.length);
+    const job = jobs.metrics().recent[0];
+    assert.equal(job.job,'library-search-worker.js');
+    assert.equal(jobs.metrics().active,0);
+    assert.deepStrictEqual(await libraryPinyinMatches('zbjf',rows),first);
+    assert.strictEqual(jobs.metrics().recent[0],job);
+    const controller = new AbortController();
+    const pending = libraryPinyinMatches('ys',rows.map(r=>({...r,title:r.title+'修改'})),controller.signal);
+    controller.abort();
+    await assert.rejects(pending,/取消/);
+    assert.equal(jobs.metrics().active,0);
+  });
   t('中文转全拼', () => assert.deepStrictEqual(pinyinForms('任务匣').full, 'renwuxia'));
   t('中文转首字母', () => assert.deepStrictEqual(pinyinForms('任务匣').initials, 'rwx'));
   t('纯英文不做拼音转换', () => assert.strictEqual(pinyinForms('Settings').full, ''));

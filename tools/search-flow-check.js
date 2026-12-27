@@ -187,6 +187,16 @@ async function run({page,port,sockets,until,wait}) {
   assert.equal(await page.evaluate('document.activeElement===document.querySelectorAll(".library-card")[1]'),true);
   await key(page,'ArrowDown');
   assert.equal(await page.evaluate('document.activeElement===document.querySelectorAll(".library-card")[5]'),true);
+  // Intercept the delegated button click before it touches the system clipboard.
+  assert.equal(await page.evaluate(`(() => {
+    const card=document.activeElement, copies=[];
+    const observe=event=>{event.stopImmediatePropagation();event.preventDefault();copies.push(event.target.dataset.copy)};
+    card.addEventListener('click',observe,true);
+    for(const options of [{isComposing:true},{repeat:true},{shiftKey:true},{}])
+      card.dispatchEvent(new KeyboardEvent('keydown',{key:'c',ctrlKey:true,bubbles:true,cancelable:true,...options}));
+    card.removeEventListener('click',observe,true);
+    return copies.length===1 && copies[0]===card.dataset.id && document.activeElement===card;
+  })()`),true,'Ctrl+C copies exactly the focused card');
   await shot(page,'focus');
   if (process.env.SUIRA_SEARCH_SHOTS) {
     await page.evaluate('window.suira.settings.update({theme:"dark"})');
@@ -203,6 +213,10 @@ async function run({page,port,sockets,until,wait}) {
   await until(()=>page.evaluate('document.activeElement.matches(".library-card") && !document.activeElement.querySelector(".pin-mark")'),'unpin preserves keyboard navigation');
   await key(page,'Escape');
   assert.equal(await page.evaluate('document.activeElement.id'),'library-search');
+  await input(page,'#library-search','hyjl');
+  await key(page,'ArrowDown');
+  await until(()=>page.evaluate('document.activeElement.matches(".library-card") && document.activeElement.textContent.includes("会议记录")'), 'Enter delayed phonetic results');
+  await key(page,'Escape');
   await input(page,'#library-search','印刷色样');
   await key(page,'Enter');
   await until(()=>page.evaluate('!document.querySelector("#preview").hidden'),'quick Enter');

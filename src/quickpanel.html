@@ -15,11 +15,23 @@
 <link rel="stylesheet" href="ui-motion.css"><link rel="stylesheet" href="glass-select.css"><link rel="stylesheet" href="ui-primitives.css">
 <link rel="stylesheet" href="stage-tools.css"><link rel="stylesheet" href="action-strip.css"><link rel="stylesheet" href="panel-context.css">
   <link rel="stylesheet" href="first-run.css">
+  <script defer src="first-run.js"></script>
+  <script defer src="vendor/suira-components.js"></script>
+  <script defer src="tool-art.js"></script>
+  <script defer src="keycap-motion.js"></script>
+  <script defer src="action-strip.js"></script>
+  <script defer src="panel-context.js"></script>
+  <script defer src="launchpad.js"></script>
+  <script defer src="liquid-glass.js"></script>
+  <script defer src="quickpanel.js"></script>
+  <script defer src="relay-surfaces.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="glass-select.js"></script>
+  <script defer src="license-modal.js"></script>
 </head>
 <body>
-  <script src="ui-motion.js" data-launch-surface></script>
+  <script src="ui-motion.js" data-launch-surface="panel"></script>
   <dialog id="panel-guide" class="panel-guide" aria-labelledby="guide-title" aria-describedby="tour-caption" hidden></dialog>
-  <script src="first-run.js"></script>
   <main class="panel" id="panel" data-mode="actions" data-presentation="window" data-peek="false" aria-label="随序动作面板">
     <div id="launchpad-backdrop" class="launchpad-backdrop" aria-hidden="true"></div>
     <div id="peek-banner" class="peek-banner" role="status" hidden>
@@ -67,13 +79,11 @@
       <button type="button" role="menuitem" data-menu-action="restart">重启随序</button>
       <button type="button" role="menuitem" data-menu-action="quit">退出随序</button>
     </div>
-
     <section id="recent-context" class="recent-context" popover="manual" role="dialog" aria-label="手上的内容" hidden><header><b id="recent-context-label">最近内容</b><span id="recent-context-time"></span></header><div class="recent-context-preview"><img id="recent-context-image" alt="最近图片" hidden><p id="recent-context-text"></p></div><div id="recent-context-actions"></div></section>
     <section class="panel-body" id="panel-body">
       <div id="context-scene-row" class="context-scene-row" role="region" aria-label="场景感知推荐动作" hidden></div>
       <!-- 动作面板：38 键固定布局 -->
       <div class="keyboard" id="key-grid" aria-label="38 键动作面板"></div>
-
       <section class="apps" id="apps-panel" hidden aria-label="应用启动台">
         <div class="app-folder-bar" id="app-folder-bar" hidden>
           <button type="button" id="app-folder-back">‹ 全部应用</button>
@@ -93,19 +103,16 @@
           <button class="pager-btn" id="apps-next" type="button" aria-label="下一页">›</button>
         </div>
       </section>
-
       <!-- 工具箱 -->
       <section class="toolbox" id="toolbox-panel" hidden aria-label="工具箱">
         <div class="tool-grid" id="tool-grid"></div>
       </section>
-
       <!-- 搜索结果 -->
       <section class="command-section" id="command-section" hidden>
         <div class="command-heading"><b id="command-heading" aria-live="polite">搜索结果</b><span>↑ ↓ 选择　Enter 打开　Alt+1~9 直达</span></div>
         <div class="command-list" id="command-list" role="listbox" aria-label="搜索结果"></div>
       </section>
     </section>
-
     <div class="ocr-panel" id="ocr-panel" hidden>
       <div class="ocr-head">
         <div><span class="eyebrow">本地 OCR</span><b>识别结果</b></div>
@@ -125,7 +132,6 @@
         <button type="button" class="primary" id="ocr-copy">复制文字</button>
       </div>
     </div>
-
     <div class="ocr-panel translate-panel" id="translate-panel" hidden>
       <div class="ocr-head">
         <div><span class="eyebrow">TRANSLATE</span><b>翻译结果</b></div>
@@ -151,7 +157,6 @@
         <button type="button" class="primary" id="translate-copy">复制译文</button>
       </div>
     </div>
-
     <footer class="panel-foot">
       <div class="foot-hints">
         <span><kbd>空格</kbd> 切换应用</span>
@@ -183,7 +188,6 @@
         <button id="quick-license-btn" class="quick-license-chip" type="button" aria-haspopup="dialog" hidden>免费版 · 升级 Pro</button>
       </div>
     </footer>
-
     <!-- 贴合键位的分类菜单：右键任意键或点击空键进入 -->
     <div class="binding-editor" id="binding-editor" hidden role="dialog" aria-modal="true" aria-labelledby="binding-title">
       <div class="binding-card" data-glass>
@@ -242,7 +246,6 @@
         </footer>
       </div>
     </div>
-
     <div id="update-dialog" class="update-dialog" role="dialog" aria-modal="true" aria-labelledby="update-title" hidden><div class="update-card"><header><b id="update-title">软件更新</b><button id="update-close" type="button" aria-label="关闭更新面板">×</button></header><p id="update-version"></p><p id="update-message" role="status"></p><section id="update-notes" aria-label="更新内容" hidden></section><div id="update-transfer" hidden>
       <div class="update-transfer-row"><b id="update-mode"></b><span id="update-host"></span></div>
       <progress id="update-progress" max="100" value="0" hidden aria-label="下载进度"></progress>
@@ -382,10 +385,5 @@
       </div>
     </div>
   </div>
-  <script src="vendor/suira-components.js"></script>
-  <script src="tool-art.js"></script>
-  <script src="keycap-motion.js"></script>
-  <script src="action-strip.js"></script><script src="panel-context.js"></script><script src="launchpad.js"></script><script src="liquid-glass.js"></script><script src="quickpanel.js"></script>
-  <script src="relay-surfaces.js"></script>
-<script src="icons.js"></script><script src="glass-select.js"></script><script src="license-modal.js"></script></body>
+</body>
 </html>

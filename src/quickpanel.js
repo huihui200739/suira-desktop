@@ -3400,8 +3400,10 @@ function installEvents() {
     window.SuiraGlassSelect?.close();
     await initialPanelLoad;
     closeMoreMenu(false);
+    // The initial action grid is populated by loadState. Re-entering the same
+    // mode would invalidate all key styles again just before the first paint.
     const reuseActions = mode === 'window' && presentation === 'window' &&
-      document.documentElement.dataset.panelPrepared && state.mode === 'actions' &&
+      state.mode === 'actions' &&
       !state.query && !$('#search').value && !$('#key-grid').hidden && $('#command-section').hidden;
     if (!reuseActions) {
       if (mode === 'window' || mode === 'fullscreen') syncPresentation({ mode });
@@ -3433,7 +3435,7 @@ function installEvents() {
     // The unchanged grid already has a painted frame. A hidden rAF can stall until
     // the timeout, so only wait for paint on initial load or a changed view.
     $('#panel').getBoundingClientRect();
-    if (!sameGrid) await new Promise(resolve => {
+    if (!sameGrid || !document.documentElement.dataset.panelPrepared) await new Promise(resolve => {
       const fallback = setTimeout(resolve, 40);
       requestAnimationFrame(() => { clearTimeout(fallback); setTimeout(resolve, 0); });
     });

@@ -518,6 +518,7 @@
   html.workbench .main-scroll:has(#page-library.is-active) {
     /* Composite the scrolling viewport, never promote each card. Released on navigation. */
     will-change: scroll-position;
+    overflow-anchor: none;
     background: var(--lib-canvas-bg);
     padding: 20px 32px 44px;
   }
@@ -550,7 +551,7 @@
   }
   html.workbench #page-library .library-card {
     display: flex; flex-direction: column; position: relative;
-    contain: layout style;
+    contain: strict;
     content-visibility: auto;
     contain-intrinsic-size: auto 196px;
     height: 196px;
@@ -667,8 +668,6 @@
   }
   html.workbench #page-library .library-card[data-kind="text"]:not(.is-short-snippet) .shelf-text {
     color: var(--ink);
-    -webkit-mask-image: linear-gradient(180deg, var(--ink) 66%, transparent 100%);
-    mask-image: linear-gradient(180deg, var(--ink) 66%, transparent 100%);
   }
   html.workbench #page-library .library-card.is-auto-excerpt .shelf-text {
     order: 1; -webkit-line-clamp: 6;

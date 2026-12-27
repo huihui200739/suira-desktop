@@ -1043,7 +1043,7 @@ let collectionTimer;
 let librarySearchStatus = 'ready';
 let pendingLibraryKey = '';
 const collectionDates = {from:null,until:null};
-function updateCollection(reset=true) {
+function updateCollection(reset=true, delay=65) {
   // Invalidate replies as soon as the filter changes, including the debounce interval.
   libraryRefreshVersion++;
   librarySearchStatus = 'pending';
@@ -1051,7 +1051,7 @@ function updateCollection(reset=true) {
   clearTimeout(collectionTimer);
   collectionTimer=setTimeout(()=>{if(state.page==='library') refreshLibrary().catch(error => {
     showGlobalToast(error.message || '读取素材失败，请重试', 'error');
-  });},65);
+  });},delay);
 }
 const LIBRARY_PAGE_SIZE = 60;
 let libraryVisibleLimit = LIBRARY_PAGE_SIZE;
@@ -1079,13 +1079,21 @@ function refreshPinyinMatches(query) {
       const next = new Set((results || []).filter((r) => r.kind === 'content').map((r) => r.id));
       const changed = next.size !== state.pinyinMatches.size || [...next].some((id) => !state.pinyinMatches.has(id));
       state.pinyinMatches = next;
-      if (changed) scheduleRenderLibrary();
+      // The user has already waited through the phonetic lookup. Do not
+      // debounce the same input again or jump back from a later page.
+      if (changed) {
+        if (window.suira.content.page) updateCollection(false, 0);
+        else scheduleRenderLibrary();
+      }
     } catch {
       // 搜索失败时退化为纯文本匹配
     } finally {
       if (version === pinyinSearchVersion) {
         pinyinPending = false;
-        if (librarySearchStatus === 'ready' && !state.items.length) pendingLibraryKey = '';
+        if (librarySearchStatus === 'ready' && !state.items.length) {
+          pendingLibraryKey = '';
+          if (state.page === 'library' && $('#library-grid .library-searching')) renderLibrary();
+        }
       }
     }
   }, 90);
@@ -1137,8 +1145,12 @@ function syncLibraryCount(result, items) {
   const badge = $('#nav-library-count');
   if (!badge) return;
   const total = result?.total ?? items.filter(item => !item.meta?.workspace).length;
-  badge.textContent = total + ' 条';
-  badge.title = '全部素材记录（含重复）' + (result?.byKind ? '，其中图片 ' + result.byKind.image + ' 张' : '');
+  // Selection indicators observe the nav subtree. Replacing an identical text
+  // node there would force a layout of the just-filtered grid in a microtask.
+  const count = total + ' 条';
+  const hint = '全部素材记录（含重复）' + (result?.byKind ? '，其中图片 ' + result.byKind.image + ' 张' : '');
+  if (badge.textContent !== count) badge.textContent = count;
+  if ((badge.dataset?.hint || badge.title) !== hint) badge.title = hint;
 }
 
 async function refreshLibrary() {
@@ -1457,9 +1469,12 @@ function createLibraryCard(item, derivedCount, sig, excerpt, reusable) {
     : item.kind === 'files'
       ? `<div class="lib-obj-visual lib-file-visual" aria-hidden="true"><span class="lib-file-doc"><span class="lib-file-ext">${escapeHtml(extractLibraryFileExt(rawTitle, item.filePath))}</span></span></div>`
       : '';
+  const id = escapeHtml(item.id);
+  const open = item.kind === 'files' || item.kind === 'link';
+  const copyButton = `<button type="button" data-copy="${id}">复制</button>`;
   const tpl = document.createElement('template');
   tpl.innerHTML = `
-    <article class="${cardClasses}" tabindex="-1" data-kind="${escapeHtml(item.kind)}" data-id="${escapeHtml(item.id)}" data-preview="${escapeHtml(item.id)}">
+    <article class="${cardClasses}" tabindex="-1" data-kind="${escapeHtml(item.kind)}" data-id="${id}" data-preview="${id}">
       ${objectVisual}
       <header class="shelf-card-head">
         <span class="kind-tag ${escapeHtml(item.kind)}">${KIND_LABELS[item.kind] || '内容'}</span>
@@ -1472,16 +1487,19 @@ function createLibraryCard(item, derivedCount, sig, excerpt, reusable) {
         : `<p class="shelf-text">${bodyHtml}</p>`}
       ${derivedCount ? `<div class="derived-note">${derivedCount} 个处理结果</div>` : ''}
       <footer class="shelf-card-actions">
-        <button type="button" data-copy="${escapeHtml(item.id)}">复制</button>
-        <button type="button" data-paste="${escapeHtml(item.id)}">粘贴</button>
-        ${item.kind === 'image' ? `<button type="button" data-edit-image="${escapeHtml(item.id)}">编辑图片</button>` : ''}
-        ${item.kind === 'image' ? `<button type="button" data-ocr="${escapeHtml(item.id)}"${state.ocrBusy.has(item.id) ? ' disabled' : ''}>${state.ocrBusy.has(item.id) ? '识别中…' : '提取文字'}</button>` : ''}
-        ${item.kind === 'image' ? `<button type="button" data-pin="${escapeHtml(item.id)}">钉住</button>` : ''}
-        ${item.kind === 'files' || item.kind === 'link' ? `<button type="button" data-open="${escapeHtml(item.id)}">打开</button>` : ''}
-        ${item.kind === 'files' ? `<button type="button" data-reveal="${escapeHtml(item.id)}">所在文件夹</button>` : ''}
-        <button type="button" data-shelf="${escapeHtml(item.id)}">加入任务</button>
-        <button type="button" data-fix="${escapeHtml(item.id)}">${item.pinned ? '取消收藏' : '收藏'}</button>
-        <button type="button" class="is-danger" data-delete="${escapeHtml(item.id)}">删除</button>
+        ${open ? `<button type="button" data-open="${id}">打开</button>` : copyButton}
+        <button type="button" class="lib-menu-toggle" aria-label="更多操作" aria-expanded="false" aria-controls="library-actions-${id}">${window.suiraIcons.svg('more_horizontal')}</button>
+        <div class="lib-menu" id="library-actions-${id}" popover="manual" hidden>
+          ${open ? copyButton : ''}
+          <button type="button" data-paste="${id}">粘贴</button>
+          ${item.kind === 'image' ? `<button type="button" data-edit-image="${id}">编辑图片</button>` : ''}
+          ${item.kind === 'image' ? `<button type="button" data-ocr="${id}"${state.ocrBusy.has(item.id) ? ' disabled' : ''}>${state.ocrBusy.has(item.id) ? '识别中…' : '提取文字'}</button>` : ''}
+          ${item.kind === 'image' ? `<button type="button" data-pin="${id}">钉住</button>` : ''}
+          ${item.kind === 'files' ? `<button type="button" data-reveal="${id}">所在文件夹</button>` : ''}
+          <button type="button" data-shelf="${id}">加入任务</button>
+          <button type="button" data-fix="${id}">${item.pinned ? '取消收藏' : '收藏'}</button>
+          <button type="button" class="is-danger" data-delete="${id}">删除</button>
+        </div>
       </footer>
     </article>`.trim();
   const card = tpl.content.firstElementChild;
@@ -1498,23 +1516,6 @@ function createLibraryCard(item, derivedCount, sig, excerpt, reusable) {
 
     }
   }
-  const footer = card.querySelector('.shelf-card-actions');
-  const primary = footer.querySelector('[data-open]') || footer.querySelector('[data-copy]');
-  const controls = [...footer.children].filter((btn) => btn !== primary);
-  const menu = document.createElement('div');
-  menu.className = 'lib-menu';
-  menu.id = `library-actions-${card.dataset.id}`;
-  menu.setAttribute('popover', 'manual');
-  menu.hidden = true;
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'lib-menu-toggle';
-  toggle.innerHTML = window.suiraIcons.svg('more_horizontal');
-  toggle.setAttribute('aria-label', '更多操作');
-  toggle.setAttribute('aria-controls', menu.id);
-  toggle.setAttribute('aria-expanded', 'false');
-  menu.append(...controls);
-  footer.append(toggle, menu);
   card._suiraSig = sig;
   card._titleHtml = titleHtml;
   card._bodyHtml = bodyHtml;
@@ -1544,6 +1545,11 @@ function renderLibrary() {
   if (!items.length) {
     window.SuiraCollection?.sync(items,collectionResult);
     closeLibraryMenu();
+    if (pinyinPending && state.query) {
+      grid.innerHTML = '<div class="library-empty library-searching" role="status">正在查找拼音匹配…</div>';
+      if (focusedCard) $('#library-search').focus({ preventScroll: true });
+      return;
+    }
     grid.innerHTML = `<div class="library-empty">${collectionView==='duplicates' ? '没有找到完全相同的图片' : collectionView==='favorites' ? '当前没有匹配的收藏' : filtered ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。'}</div>`;
     if (filtered) {
       const reset = document.createElement('button');
@@ -3076,7 +3082,15 @@ function bindResultKeys(field, list, selector) {
     } else enterResults(list.querySelector(selector), event.key);
   });
   list.addEventListener('keydown', event => {
-    if (!plain(event) || !event.target.matches(selector)) return;
+    if (!event.target.matches(selector)) return;
+    if (library && event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+        event.key.toLowerCase() === 'c' && !event.isComposing && event.keyCode !== 229 &&
+        !event.defaultPrevented && !list.classList.contains('selecting') && !window.getSelection()?.toString()) {
+      event.preventDefault();
+      if (!event.repeat && librarySearchStatus === 'ready') event.target.querySelector('[data-copy]')?.click();
+      return;
+    }
+    if (!plain(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       field.focus();

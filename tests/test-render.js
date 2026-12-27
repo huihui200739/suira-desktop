@@ -465,7 +465,7 @@ window.suira.apps = {
 };
 `;
   const qpHtml = fs.readFileSync(path.join(PROJECT_ROOT, 'src', 'quickpanel.html'), 'utf8')
-    .replace('<script src="quickpanel.js"></script>', '<script src="__fx_qp_mock.js"></script><script src="quickpanel.js"></script>')
+    .replace('<script defer src="quickpanel.js"></script>', '<script defer src="__fx_qp_mock.js"></script>$&')
     .replace('</body>', `<script>
 window.addEventListener('load', function () {
   setTimeout(function () {

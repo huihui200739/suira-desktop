@@ -100,9 +100,9 @@ function buildPage(tmp) {
   const html = fs.readFileSync(path.join(ROOT, 'src', 'quickpanel.html'), 'utf8')
     .replace('../assets/suira-icon-runtime.png', 'suira-icon-runtime.png')
     .replace('<link rel="stylesheet" href="quickpanel.css">', '<link rel="stylesheet" href="quickpanel.css">')
-    .replace('<script src="quickpanel.js"></script>',
+    .replace('<script defer src="quickpanel.js"></script>',
       '<script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message||e.error));});window.addEventListener("unhandledrejection",function(e){window.__errs.push("rejection: "+String((e.reason&&e.reason.message)||e.reason));});</script>'
-      + '<script src="__mock.js"></script><script src="quickpanel.js"></script>');
+      + '<script defer src="__mock.js"></script>$&');
   fs.writeFileSync(path.join(tmp, '__mock.js'), MOCK + bindingFixture, 'utf8');
   require('./browser-fixture').writeFixture(path.join(tmp, 'panel.html'), html);
   fs.copyFileSync(path.join(ROOT, 'assets', 'suira-icon-runtime.png'), path.join(tmp, 'suira-icon-runtime.png'));
