@@ -70,7 +70,7 @@ html, body {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--ink);
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
 }
 .ocr-win-meta {
   padding: 2px 8px;
@@ -314,12 +314,12 @@ html, body {
 .ocr-editor-wrap,.ocr-split-pane { flex:1; min-height:0; display:flex; flex-direction:column; }
 .ocr-split-pane:focus-within { background:color-mix(in srgb,var(--tool-fill) 16%,transparent); }
 .ocr-split-pane:not([hidden]) + .ocr-split-pane { border-top:1px solid var(--line); }
-.ocr-pane-label { color:var(--tool-color); font:600 12px var(--font-ui); letter-spacing:0.03em; padding:13px 19px 0; }
+.ocr-pane-label { color:var(--tool-color); font:600 12px var(--font-ui); letter-spacing:0.03em; padding:14px 24px 0; }
 .ocr-win-editor {
-  flex:1; min-height:0; width:100%; resize:none; border:0; outline:none; padding:16px 20px;
-  background:transparent; color:var(--ink); font:400 14.5px/1.75 var(--font-ui);
+  flex:1; min-height:0; width:100%; resize:none; border:0; outline:none; padding:20px 24px;
+  background:transparent; color:var(--ink); font:400 15.5px/1.78 var(--font-ui);
   letter-spacing:0; font-kerning:normal; text-autospace:normal; text-spacing-trim:normal;
-  line-break:strict; overflow-wrap:anywhere;
+  line-break:strict; overflow-wrap:break-word;
 }
 .ocr-pane-label:not([hidden]) + textarea { padding-top:6px; }
 .ocr-win-editor.is-secondary,.ocr-win-editor[readonly] { color:var(--ink-soft); }

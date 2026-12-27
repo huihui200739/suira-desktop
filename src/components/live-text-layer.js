@@ -258,14 +258,27 @@
     const list = Array.isArray(boxes) ? boxes : [];
     if (!list.length) return '';
     if (translated) {
+      const visible = list.filter((b) => !b?.translatedMerged);
       const hasMerged = list.some((b) => Boolean(b?.translatedMerged || b?.translatedRect));
       const parts = [];
-      for (const b of list) {
-        if (b?.translatedMerged) continue;
+      let prevGeom = null;
+      for (const b of visible) {
         const val = String(b?.translated || b?.text || '').trim();
-        if (val) parts.push(val);
+        if (!val) continue;
+        const geom = b.translatedRect || b;
+        if (parts.length) {
+          let sep = hasMerged ? '\n\n' : '\n';
+          if (!hasMerged && prevGeom && Number.isFinite(geom?.y) && Number.isFinite(prevGeom?.y)) {
+            const gap = geom.y - (prevGeom.y + (prevGeom.h || 0));
+            const refH = Math.min(prevGeom.h || 0, geom.h || 0);
+            if (refH > 0 && gap > refH * 1.1) sep = '\n\n';
+          }
+          parts.push(sep);
+        }
+        parts.push(val);
+        prevGeom = geom;
       }
-      return parts.join(hasMerged ? '\n\n' : '\n').trim();
+      return parts.join('').trim();
     }
     if (paragraphs) {
       const groups = groupBoxesIntoParagraphs(list);
@@ -447,7 +460,65 @@
       }
     }
     if (current.trim()) lines.push(current.trimEnd());
-    return lines.length ? lines : [clean];
+    if (!lines.length) return [clean];
+
+    // Balanced 2-line wrap (like CSS text-wrap: balance) to prevent lonely 1-word runts on short titles/blocks.
+    if (lines.length === 2 && tokens.length >= 3) {
+      const w0 = measure(lines[0]);
+      const w1 = measure(lines[1]);
+      if (w1 < w0 * 0.58) {
+        let bestSplit = -1;
+        let bestDiff = Math.abs(w0 - w1);
+        for (let k = 1; k < tokens.length; k += 1) {
+          const left = tokens.slice(0, k).join('').trimEnd();
+          const right = tokens.slice(k).join('').trimStart();
+          if (!left || !right) continue;
+          const leftChars = Array.from(left);
+          const rightChars = Array.from(right);
+          if (CJK_NO_LINE_END.test(leftChars[leftChars.length - 1]) || CJK_NO_LINE_START.test(rightChars[0])) continue;
+          const lw = measure(left);
+          const rw = measure(right);
+          if (lw <= maxWidth && rw <= maxWidth) {
+            const diff = Math.abs(lw - rw);
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              bestSplit = k;
+            }
+          }
+        }
+        if (bestSplit > 0) {
+          return [
+            tokens.slice(0, bestSplit).join('').trimEnd(),
+            tokens.slice(bestSplit).join('').trimStart()
+          ];
+        }
+      }
+    }
+
+    // Pretty multi-line wrap (like CSS text-wrap: pretty): avoid a single-word orphan on the final line.
+    if (lines.length >= 3) {
+      const prev = lines[lines.length - 2];
+      const last = lines[lines.length - 1];
+      const prevTokens = prev.match(tokenRe) || [];
+      if (prevTokens.length >= 3 && measure(last) < measure(prev) * 0.35) {
+        let idx = prevTokens.length - 1;
+        while (idx > 0 && /^\s+$/.test(prevTokens[idx])) idx -= 1;
+        const pulled = prevTokens.slice(idx).join('').trimStart();
+        const nextPrev = prevTokens.slice(0, idx).join('').trimEnd();
+        const joiner = /[A-Za-z0-9]$/.test(pulled) && /^[A-Za-z0-9]/.test(last) ? ' ' : '';
+        const nextLast = (pulled + joiner + last).trim();
+        const prevChars = Array.from(nextPrev);
+        if (
+          nextPrev &&
+          !CJK_NO_LINE_END.test(prevChars[prevChars.length - 1]) &&
+          measure(nextLast) <= maxWidth
+        ) {
+          lines[lines.length - 2] = nextPrev;
+          lines[lines.length - 1] = nextLast;
+        }
+      }
+    }
+    return lines;
   }
 
   /** Auto-fits translated text inside a bounding box (maxWidth × maxHeight) cleanly. */

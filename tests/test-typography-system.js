@@ -103,6 +103,10 @@ document.getElementById('md-preview').innerHTML = window.SuiraMarkdown.renderWit
   const unitFit = LiveText.fitTextLines('当前设备支持高速存储128 GB与刷新率60 fps输出', 150, 120, null, 14);
   assert.ok(unitFit.lines.some((line) => line.includes('128 GB')),
     `Translated wrap must keep 128 GB atomic on one line: ${JSON.stringify(unitFit.lines)}`);
+  const balancedHeading = LiveText.fitTextLines('6 Clipboard LongBook Preview & OCR Literacy Contrast', 240, 80, null, 14);
+  assert.equal(balancedHeading.lines.length, 2, `Expected balanced 2-line heading: ${JSON.stringify(balancedHeading.lines)}`);
+  assert.ok(balancedHeading.lines[1].trim().split(/\s+/).length >= 2,
+    `Balanced 2-line heading must not strand a single orphan word like "Contrast": ${JSON.stringify(balancedHeading.lines)}`);
   assert.ok(read('src/pin.css').includes('.pin-text') && read('src/pin.css').includes('text-autospace:normal'),
     'Pinned text notes override <pre> with text-autospace: normal');
   for (const rel of ['src/overlay.css', 'src/pin.css', 'src/ocr-window.css']) {

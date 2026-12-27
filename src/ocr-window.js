@@ -410,9 +410,11 @@
       state.translatedText = editorEl.value;
       const targets = state.boxes.filter((box) => !box.translatedMerged);
       const hasMerged = state.boxes.some((box) => box.translatedMerged || box.translatedRect);
+      const byPara = state.translatedText.split(/\r?\n[ \t]*\r?\n+/);
+      const byLine = state.translatedText.split(/\r?\n/);
       const blocks = hasMerged
-        ? state.translatedText.split(/\r?\n[ \t]*\r?\n+/)
-        : state.translatedText.split(/\r?\n/);
+        ? byPara
+        : (byPara.length === targets.length ? byPara : byLine);
       const aligned = blocks.length === targets.length && blocks.every((line) => line.trim());
       targets.forEach((box, i) => { box.translated = aligned ? blocks[i].trim() : ''; });
       if (!aligned) state.overlayVisible = false;
