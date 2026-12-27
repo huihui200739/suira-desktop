@@ -11,6 +11,14 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
     const {data} = await target.send('Page.captureScreenshot',{format:'png'});
     fs.writeFileSync(path.join(process.env.SUIRA_STATION_SHOTS,name+'.png'),Buffer.from(data,'base64'));
   }
+  async function checkBrandPosition() {
+    const offset = await page.evaluate(`(() => {
+      const bar = document.querySelector('.titlebar');
+      const icon = bar.querySelector('.brand img').getBoundingClientRect();
+      return icon.left - bar.getBoundingClientRect().left - parseFloat(getComputedStyle(bar).paddingLeft);
+    })()`);
+    assert.ok(Math.abs(offset) <= 1, 'Brand should align with the left titlebar inset');
+  }
   async function windowFor(url) {
     const child = await until(() => connect(port, t => t.url.includes(url)), url);
     sockets.push(child.ws);
@@ -19,6 +27,7 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await page.evaluate('window.suira.settings.update({theme:"light",themePreset:"mist"})');
   await until(() => page.evaluate('document.querySelectorAll("#station .tray").length === 3'), 'recent tasks');
   await shot(page,'home');
+  await checkBrandPosition();
   const bounds = await page.evaluate('document.querySelector(".station-line").getBoundingClientRect().toJSON()');
   assert.ok(bounds.width <= 526 && bounds.height <= 56, JSON.stringify(bounds));
   await click('#station-all');
@@ -78,6 +87,7 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await page.evaluate('window.suira.settings.update({theme:"dark"})');
   await page.send('Emulation.setDeviceMetricsOverride',{width:800,height:600,deviceScaleFactor:1,mobile:false});
   await shot(page,'compact');
+  await checkBrandPosition();
   assert.equal(await page.evaluate('document.getElementById("station").scrollWidth > innerWidth'),false);
   const imageResult = await page.evaluate(`(async () => {
     const file = await new Promise(resolve => document.createElement('canvas').toBlob(resolve));

@@ -13,8 +13,6 @@ html.workbench:has(#page-shelf.is-active) .titlebar {
 }
 html.workbench:has(#page-shelf.is-active) .titlebar-right {grid-column:3}
 html.workbench:has(#page-shelf.is-active #station:not([hidden])) .titlebar {
-  .brand { grid-column:2; grid-row:1; gap:6px }
-  .brand img {width:26px;height:26px}
   .win-tabs {
     position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
     padding:4px; border-radius:24px; z-index:6;
