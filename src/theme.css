@@ -3,13 +3,11 @@
 /* Floating voice controls keep a dark surface over any desktop. */
 @layer tokens {
   :root {
-    --voice-mint: #6ff3d0;
-    --voice-ice: #97c7ff;
-    --voice-text: #f8fbff;
-    --voice-edge: rgb(227 241 255 / 25%);
-    --voice-start: #13243a;
-    --voice-base: #132033;
-    --voice-end: #1a293e;
+    --voice-mint: #84dbb9;
+    --voice-ice: #9ebfff;
+    --voice-text: #edeef0;
+    --voice-edge: rgb(255 255 255 / 18%);
+    --voice-base: #212225;
     --voice-highlight: rgb(255 255 255 / 8%);
     --voice-shadow: rgb(6 18 40 / 18%);
     --voice-recording: #ff767e;
@@ -18,10 +16,10 @@
     --voice-control: rgb(240 250 255 / 15%);
     --voice-stop: #eefbff;
     --voice-hover: rgb(240 250 255 / 30%);
-    --voice-muted: #c3d0e2;
+    --voice-muted: #b0b4ba;
     --voice-focus: rgb(240 250 255 / 12%);
     --voice-track: rgb(111 243 208 / 25%);
-    --voice-warning: #ffb486;
+    --voice-warning: #ebca7f;
 
     /* Keymap Poster Studio Skins (5 curated editorial & hardware themes) */
     --poster-frost-bg-a: #edf4fc;
@@ -610,7 +608,7 @@
   --live-fab-shadow: var(--seal-shadow);
   --live-fab-active-shadow: 0 6px 18px rgba(10, 18, 32, .34), inset 0 1px 0 rgba(255, 255, 255, .26);
   --ocr-win-canvas-bg: color-mix(in srgb, var(--slate-3) 76%, var(--paper));
-  --ocr-win-zoom-bg: rgba(255, 255, 255, .86);
+  --ocr-win-zoom-bg: var(--paper-sheet);
   --ocr-win-zoom-shadow: 0 8px 24px rgba(15, 23, 42, .14), inset 0 1px 0 rgba(255, 255, 255, .85);
   --beautify-bloom-base: #ffffff;
   --beautify-bloom-dark-base: #0f141f;
@@ -734,7 +732,7 @@
     --tier-paper-canvas: var(--slate-2);
     --tier-paper-sheet: var(--slate-3);
     --tier-paper-elevated: var(--slate-4);
-    --tier-paper-sunk: #121620;
+    --tier-paper-sunk: var(--slate-1);
     --tier-paper-border: color-mix(in srgb, var(--slate-12) 9%, transparent);
     --tier-paper-border-strong: color-mix(in srgb, var(--slate-12) 16%, transparent);
     --tier-paper-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent);
@@ -858,7 +856,7 @@
     --island-magnet-ring: color-mix(in srgb, var(--edge-accent) 62%, var(--floating-edge));
     --deliver-pulse-glow: color-mix(in srgb, var(--accent-9) 32%, transparent);
     --ocr-win-canvas-bg: color-mix(in srgb, var(--slate-2) 86%, var(--paper));
-    --ocr-win-zoom-bg: rgba(24, 30, 42, .84);
+    --ocr-win-zoom-bg: var(--paper-sheet);
     --ocr-win-zoom-shadow: 0 10px 26px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .14);
 
     --shadow-float:
@@ -1057,7 +1055,6 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --scene-win-ink: rgba(255, 255, 255, 0.78);
   --scene-win-hi-bg: var(--seal-wash);
   --scene-win-hi-ink: var(--seal-ink);
-  --scene-hero-kbd-bg: rgba(255, 255, 255, 0.16);
   --scene-thumb-badge-bg: rgba(16, 20, 28, 0.56);
   --scene-thumb-badge-ink: rgba(255, 255, 255, 0.92);
   --sw-bg: var(--paper-base);
@@ -1087,7 +1084,6 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
     --scene-screen-bg: #0f1218;
     --scene-win-bg: rgba(255, 255, 255, 0.11);
     --scene-win-hi-bg: var(--seal-wash);
-    --scene-hero-kbd-bg: rgba(0, 0, 0, 0.18);
     --sw-bg: var(--paper-base);
     --sw-edge: rgba(255, 255, 255, 0.14);
     --sw-act-bg: var(--seal-wash);
@@ -1743,8 +1739,8 @@ html, body {
   --panel-app-icon-filter: drop-shadow(0 3px 3px #14263816);
 }
 .tool-item {
-  --panel-tool-tile-bg: linear-gradient(145deg,color-mix(in srgb,var(--control-top) 52%,transparent),color-mix(in srgb,var(--control-bottom) 20%,transparent));
-  --panel-tool-tile-hover-bg: linear-gradient(145deg,color-mix(in srgb,var(--control-top) 74%,transparent),color-mix(in srgb,var(--control-bottom) 36%,transparent));
+  --panel-tool-tile-bg: var(--paper-sheet);
+  --panel-tool-tile-hover-bg: var(--slate-4);
   --panel-tool-tile-edge: var(--floating-edge);
   --panel-tool-tile-shadow: var(--shadow-card);
   --panel-tool-item-shadow: inset 0 1px 0 var(--floating-edge),0 3px 10px #14263808;
@@ -1918,8 +1914,8 @@ html, body {
 }
 @media(prefers-color-scheme:dark) {
 .panel .tool-item {
-  --panel-tool-tile-bg: linear-gradient(145deg, rgba(48, 58, 78, 0.80), rgba(28, 35, 49, 0.88));
-  --panel-tool-tile-hover-bg: linear-gradient(145deg, rgba(64, 77, 102, 0.92), rgba(39, 48, 67, 0.94));
+  --panel-tool-tile-bg: var(--paper-sheet);
+  --panel-tool-tile-hover-bg: var(--slate-4);
   --panel-tool-tile-edge: rgba(218, 232, 255, 0.16);
   --panel-tool-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px -4px rgba(0, 0, 0, 0.44);
 }
@@ -1969,12 +1965,12 @@ html,body {
   --utility-ink: var(--ink);
 }
 .utility-window {
-  --utility-utility-window-surface: var(--paper);
+  --utility-utility-window-surface: var(--workspace-canvas);
   --utility-utility-window-border: 1px solid var(--line);
 }
 
 .utility-head {
-  --utility-utility-head-surface: var(--slate-3);
+  --utility-utility-head-surface: var(--workspace-canvas);
   --utility-utility-head-border-bottom: 1px solid var(--line);
 }
 .utility-window-actions button {
@@ -2071,18 +2067,18 @@ html,body {
 }
 @media(prefers-color-scheme:dark) {
 .utility-window {
-  --utility-utility-window-surface: var(--paper);
+  --utility-utility-window-surface: var(--workspace-canvas);
 }
 }
 @media(prefers-color-scheme:dark) {
 .utility-head {
-  --utility-utility-head-surface: var(--slate-3);
+  --utility-utility-head-surface: var(--workspace-canvas);
 }
 }
 @media(prefers-color-scheme:dark) {
 .text-tool-split section,.text-tool-controls select,.utility-quiet {
-  --utility-text-tool-split-text-tool-controls-utility-quiet-surface: #242d38;
-  --utility-text-tool-split-text-tool-controls-utility-quiet-ink: #e5eaf1;
+  --utility-text-tool-split-text-tool-controls-utility-quiet-surface: var(--paper-sheet);
+  --utility-text-tool-split-text-tool-controls-utility-quiet-ink: var(--paper-ink);
 }
 }
 @media(prefers-color-scheme:dark) {
@@ -2092,7 +2088,7 @@ html,body {
 }
 @media(prefers-color-scheme:dark) {
 .text-tool-controls label,.text-tool-foot p,.text-tool-split header span,.text-tool-foot small {
-  --utility-text-tool-foot-text-tool-split-text-tool-foot-ink: #aebdcc;
+  --utility-text-tool-foot-text-tool-split-text-tool-foot-ink: var(--paper-muted);
 }
 }
 @media(prefers-color-scheme:dark) {
@@ -2453,18 +2449,18 @@ html,body {
 /* Floating panel search capsule & top controls: blends with translucent backdrop while keeping crisp legibility. */
 :root {
   --panel-day-ink: #222631;
-  --panel-night-ink: #fafbff;
+  --panel-night-ink: #f5f6f8;
   --panel-day-base: #f7f8fa;
-  --panel-night-base: #141821;
-  --panel-search-surface: color-mix(in srgb, var(--slate-1) 82%, transparent);
-  --panel-search-hover: color-mix(in srgb, var(--slate-1) 90%, transparent);
-  --panel-search-focus: color-mix(in srgb, var(--slate-1) 96%, transparent);
+  --panel-night-base: #18191b;
+  --panel-search-surface: color-mix(in srgb, var(--slate-1) 46%, transparent);
+  --panel-search-hover: color-mix(in srgb, var(--slate-1) 58%, transparent);
+  --panel-search-focus: color-mix(in srgb, var(--slate-1) 76%, transparent);
   --panel-search-edge: color-mix(in srgb, var(--slate-12) 14%, transparent);
   --panel-search-hover-edge: color-mix(in srgb, var(--slate-12) 22%, transparent);
   --panel-search-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 54%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--slate-12) 6%, transparent);
-  --panel-search-placeholder: var(--body-ink);
+  --panel-search-placeholder: color-mix(in srgb, var(--slate-12) 74%, transparent);
   --panel-more-hover: color-mix(in srgb, var(--slate-12) 9%, transparent);
-  --panel-seg-surface: color-mix(in srgb, var(--slate-1) 84%, transparent);
+  --panel-seg-surface: color-mix(in srgb, var(--slate-1) 44%, transparent);
   --panel-seg-edge: color-mix(in srgb, var(--slate-12) 13%, transparent);
   --panel-seg-active: color-mix(in srgb, var(--slate-1) 92%, transparent);
   --panel-seg-active-edge: color-mix(in srgb, var(--slate-12) 12%, transparent);
@@ -2727,17 +2723,17 @@ html,body {
   --shadow-ambient-md: 0 8px 24px rgba(15, 23, 42, 0.14);
   --shadow-ambient-lg: 0 12px 30px -14px rgba(15, 23, 42, 0.22);
   --shadow-inset-soft: inset 0 0 0 1px color-mix(in srgb, var(--paper-raised) 80%, transparent), inset 0 2px 8px rgba(15, 23, 42, 0.05);
-  --cta-brand-bg: var(--slate-12);
-  --cta-brand-hover: var(--slate-11);
-  --cta-brand-ink: var(--slate-1);
+  --cta-brand-bg: var(--seal);
+  --cta-brand-hover: var(--seal-hover);
+  --cta-brand-ink: var(--seal-on);
   --cta-brand-edge: transparent;
-  --cta-brand-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.28);
+  --cta-brand-shadow: var(--seal-shadow);
   --cta-blue-bg: var(--seal);
   --cta-blue-hover: var(--seal-hover);
   --cta-blue-ink: var(--seal-on);
   --cta-blue-shadow: var(--seal-shadow);
-  --cta-jade-bg: #1e8e6e;
-  --cta-jade-hover: #17785c;
+  --cta-jade-bg: #157557;
+  --cta-jade-hover: #105e48;
   --cta-jade-ink: #ffffff;
   --bar-bg-wash: var(--paper-base);
   --bar-card-bg: var(--paper-sheet);
@@ -2817,7 +2813,7 @@ html,body {
     --wb-tactile-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085), 0 1px 2px rgba(0, 0, 0, 0.36), 0 10px 26px -10px rgba(0, 0, 0, 0.56);
     --wb-tactile-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.42), 0 16px 34px -12px rgba(0, 0, 0, 0.66);
     --wb-control-border: rgba(214, 228, 250, 0.14);
-    --wb-capsule-track: rgba(8, 11, 17, 0.56);
+    --wb-capsule-track: var(--slate-1);
     --wb-capsule-track-edge: rgba(214, 228, 250, 0.09);
     --wb-capsule-active-bg: var(--tier-paper-elevated);
     --wb-capsule-active-edge: rgba(226, 236, 252, 0.16);
@@ -2846,7 +2842,7 @@ html,body {
     --folder-add-bg: rgba(214, 228, 252, 0.024);
     --folder-add-hover-bg: rgba(214, 228, 252, 0.055);
     --folder-add-edge: rgba(214, 228, 252, 0.16);
-    --shelf-ambient-bg: radial-gradient(ellipse 68% 42% at 50% -12%, color-mix(in srgb, var(--seal) 7%, transparent), transparent 70%);
+    --shelf-ambient-bg: none;
     --wb-titlebar-bg: var(--tier-paper-canvas);
     --wb-titlebar-edge: rgba(214, 228, 250, 0.09);
     --wb-titlebar-highlight: inset 0 -1px 0 rgba(0, 0, 0, 0.28);
@@ -2898,30 +2894,30 @@ html,body {
     --shadow-ambient-md: 0 10px 28px rgba(0, 0, 0, 0.52);
     --shadow-ambient-lg: 0 14px 36px -10px rgba(0, 0, 0, 0.60);
     --shadow-inset-soft: inset 0 0 0 1px rgba(214, 228, 250, 0.08), inset 0 2px 8px rgba(0, 0, 0, 0.34);
-    --cta-brand-bg: #356ee0;
-    --cta-brand-hover: #417aed;
-    --cta-brand-ink: #f8fbff;
-    --cta-brand-edge: rgba(186, 212, 255, 0.28);
-    --cta-brand-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 3px 12px rgba(45, 108, 232, 0.36);
+    --cta-brand-bg: var(--seal);
+    --cta-brand-hover: var(--seal-hover);
+    --cta-brand-ink: var(--seal-on);
+    --cta-brand-edge: transparent;
+    --cta-brand-shadow: var(--seal-shadow);
     --cta-blue-bg: var(--seal);
     --cta-blue-hover: var(--seal-hover);
     --cta-blue-ink: var(--seal-on);
     --cta-blue-shadow: var(--seal-shadow);
-    --cta-jade-bg: #22926e;
-    --cta-jade-hover: #2aa37c;
-    --cta-jade-ink: #f6fffb;
+    --cta-jade-bg: #157557;
+    --cta-jade-hover: #105e48;
+    --cta-jade-ink: #ffffff;
     --bar-bg-wash: var(--paper-base);
     --bar-card-bg: var(--paper-sheet);
     --bar-card-text-bg: var(--paper-base);
-    --bar-card-edge: rgba(214, 228, 250, 0.11);
+    --bar-card-edge: var(--paper-line);
     --bar-card-selected-bg: var(--seal-wash);
     --bar-card-selected-edge: var(--seal);
-    --bar-field-bg: rgba(8, 11, 17, 0.56);
+    --bar-field-bg: var(--paper-sheet);
     --bar-pill-active-bg: var(--paper-sheet);
     --bar-pill-active-edge: rgba(220, 232, 252, 0.18);
     --bar-pill-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.38);
     --bar-popover-bg: var(--paper-sheet);
-    --bar-inner-bg: rgba(9, 12, 18, 0.52);
+    --bar-inner-bg: var(--slate-1);
     --lib-site-badge-bg: #253148;
     --lib-site-badge-ink: #e8f0ff;
     --lib-site-badge-edge: rgba(186, 210, 252, 0.22);
@@ -3454,43 +3450,43 @@ html,body {
 dialog.panel-guide,
 .onboarding-stage {
   --tour-paper: rgba(249, 252, 255, .94);
-  --tour-tone: #10233d;
-  --tour-sub: #4d6480;
-  --tour-line: rgba(26, 62, 108, .12);
-  --tour-soft: rgba(232, 242, 253, .72);
+  --tour-tone: var(--paper-ink);
+  --tour-sub: var(--paper-muted);
+  --tour-line: var(--paper-line);
+  --tour-soft: var(--paper-tint);
   --tour-blue: var(--seal-ink);
-  --tour-active: rgba(23, 98, 206, .12);
+  --tour-active: var(--seal-wash);
   --tour-rim: rgba(255, 255, 255, .82);
   --tour-inner-glow: rgba(255, 255, 255, .62);
   --tour-shadow: rgba(9, 32, 68, .28);
   --tour-soft-shadow: rgba(12, 39, 82, .11);
   --tour-backdrop: rgba(12, 29, 56, .34);
-  --tour-focus: #3b92ff;
-  --tour-skip-light-ink: #24456a;
-  --tour-skip-light-fill: rgba(22, 62, 114, .08);
-  --tour-skip-light-hover: rgba(22, 62, 114, .15);
+  --tour-focus: var(--seal);
+  --tour-skip-light-ink: var(--body-ink);
+  --tour-skip-light-fill: var(--paper-tint);
+  --tour-skip-light-hover: var(--slate-5);
   --tour-white: #ffffff;
   --tour-sky: #0e2444;
   --tour-frame-line: rgba(132, 200, 255, .82);
   --tour-frame-glow: rgba(74, 166, 255, .45);
   --tour-logo-shadow: rgba(5, 19, 44, .15);
-  --tour-key-ink: #143662;
-  --tour-key-sub: #4e6f96;
-  --tour-key-top: #ffffff;
-  --tour-key-side: #a9c6e5;
-  --tour-key-edge: rgba(255, 255, 255, .92);
+  --tour-key-ink: var(--paper-ink);
+  --tour-key-sub: var(--paper-muted);
+  --tour-key-top: var(--paper-sheet);
+  --tour-key-side: var(--slate-6);
+  --tour-key-edge: var(--paper-line);
   --tour-key-shadow: rgba(7, 25, 56, .34);
-  --tour-key-active-top: #2b7df0;
-  --tour-key-active-side: #0c3b86;
-  --tour-key-active-ink: #ffffff;
+  --tour-key-active-top: var(--seal);
+  --tour-key-active-side: var(--seal-hover);
+  --tour-key-active-ink: var(--seal-on);
   --tour-key-fill: #e6f4ffb8;
   --tour-key-inset: #a9c6e266;
-  --tour-mock-surface: rgba(255, 255, 255, .94);
-  --tour-mock-edge: rgba(255, 255, 255, .74);
+  --tour-mock-surface: var(--paper-sheet);
+  --tour-mock-edge: var(--paper-line);
   --tour-mock-shadow: rgba(6, 22, 48, .34);
-  --tour-mock-ink: #132842;
-  --tour-mock-muted: #56708e;
-  --tour-mock-chip: rgba(23, 98, 206, .11);
+  --tour-mock-ink: var(--paper-ink);
+  --tour-mock-muted: var(--paper-muted);
+  --tour-mock-chip: var(--seal-wash);
   --tour-mock-swatch-a: #1762ce;
   --tour-mock-swatch-b: #16a3b8;
   --tour-mock-swatch-c: #f08a24;
@@ -3501,14 +3497,14 @@ dialog.panel-guide,
   --tour-result-edge: rgba(132, 200, 255, .36);
   --tour-result-chip: rgba(255, 255, 255, .12);
   --tour-picked-shadow: rgba(23, 98, 206, .16);
-  --tour-switch: #9cb0c7;
+  --tour-switch: var(--slate-8);
   --tour-thumb-shadow: rgba(15, 36, 68, .32);
-  --tour-on: #1b6ce0;
-  --tour-ok: #189e64;
-  --tour-ok-soft: rgba(24, 158, 100, .13);
-  --tour-warn: #c77710;
-  --tour-warn-soft: rgba(199, 119, 16, .13);
-  --tour-error: #d24944;
+  --tour-on: var(--seal);
+  --tour-ok: var(--state-ok);
+  --tour-ok-soft: var(--state-ok-bg);
+  --tour-warn: var(--state-wait);
+  --tour-warn-soft: var(--state-wait-bg);
+  --tour-error: var(--state-error);
   --tour-button: var(--seal);
   --tour-highlight: rgba(255, 255, 255, .28);
   --tour-button-shadow: rgba(21, 95, 210, .32);
@@ -3517,49 +3513,25 @@ dialog.panel-guide,
   --tour-shade-start: rgba(14, 34, 68, .28);
   --tour-shade-end: rgba(10, 25, 50, .12);
   --tour-skip-dark: rgba(14, 34, 64, .56);
-  --tour-progress-track: rgba(23, 98, 206, .14);
+  --tour-progress-track: var(--slate-6);
 }
 @media (prefers-color-scheme: dark) {
   dialog.panel-guide,
   .onboarding-stage {
     --tour-paper: rgba(16, 28, 46, .95);
-    --tour-tone: #f2f7ff;
-    --tour-sub: #a9c0dc;
-    --tour-line: rgba(165, 204, 255, .14);
-    --tour-soft: rgba(31, 52, 82, .72);
-    --tour-blue: var(--seal-ink);
-    --tour-active: rgba(94, 169, 255, .18);
     --tour-rim: rgba(168, 210, 255, .24);
     --tour-inner-glow: rgba(196, 226, 255, .14);
     --tour-shadow: rgba(2, 8, 20, .62);
     --tour-soft-shadow: rgba(2, 10, 24, .34);
     --tour-backdrop: rgba(4, 10, 22, .52);
-    --tour-skip-light-ink: #d2e4fa;
-    --tour-skip-light-fill: rgba(173, 212, 255, .12);
-    --tour-skip-light-hover: rgba(173, 212, 255, .22);
-    --tour-key-ink: #eaf4ff;
-    --tour-key-sub: #9eb9d9;
-    --tour-key-top: #253d60;
-    --tour-key-side: #0e1a2d;
-    --tour-key-edge: rgba(176, 214, 255, .26);
     --tour-key-shadow: rgba(2, 8, 20, .58);
-    --tour-mock-surface: rgba(24, 41, 66, .92);
-    --tour-mock-edge: rgba(168, 208, 255, .22);
-    --tour-mock-ink: #eef6ff;
-    --tour-mock-muted: #9eb9d8;
-    --tour-mock-chip: rgba(109, 179, 255, .18);
-    --tour-ok: #46d191;
-    --tour-ok-soft: rgba(70, 209, 145, .16);
-    --tour-warn: #f4b350;
-    --tour-warn-soft: rgba(244, 179, 80, .16);
-    --tour-switch: #465d79;
-    --tour-progress-track: rgba(109, 179, 255, .18);
   }
 }
 
 /* A solid sheet for workspace windows, following the selected paper preset. */
 :root {
   --workspace-canvas:var(--paper-sheet);
+  --action-key-rim:inset 0 0 0 1px color-mix(in srgb,currentColor 36%,transparent);
   --workspace-track:color-mix(in srgb,var(--workspace-canvas) 93%,var(--ink));
   --station-sky:#8eafff;
   --station-honey:#ffcf80;

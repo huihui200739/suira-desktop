@@ -3,21 +3,21 @@
   max-width:1030px; padding:clamp(128px,12vw,180px) 0 90px; min-height:calc(100svh - 110px);
 }
 .feedback-intro { padding-top:50px }
-.feedback-intro .chapter { display:flex; align-items:center; gap:8px; color:var(--blue) }
+.feedback-intro .chapter { display:flex; align-items:center; gap:8px; color:var(--link) }
 .feedback-intro .chapter::before { display:none }
 .feedback-intro svg { width:21px }
 .feedback h1 { font-size:clamp(32px,3.5vw,48px); font-weight:660; line-height:1.2; letter-spacing:-.028em; text-wrap:balance; margin:16px 0 22px }
 .feedback p { color:var(--muted); line-height:1.75; text-wrap:pretty }
 .feedback-help { display:flex; gap:24px; margin-top:30px; font-size:14px }
-.feedback a:not(.button) { color:var(--blue) }
+.feedback a:not(.button) { color:var(--link) }
 .feedback a:not(.button):hover { text-decoration:underline }
-.feedback form,.feedback-sent { min-width:0; padding:clamp(22px,3vw,38px); background:white; border:1px solid var(--edge); border-radius:26px; box-shadow:0 15px 55px -22px #1a457827; font-size:15px }
+.feedback form,.feedback-sent { min-width:0; padding:clamp(22px,3vw,38px); background:var(--card); border:1px solid var(--edge); border-radius:26px; box-shadow:0 15px 55px -22px #1a457827; font-size:15px }
 .feedback fieldset { display:flex; margin:0 0 24px; padding:4px; background:var(--hover); border:0; border-radius:15px; min-width:0 }
 .feedback fieldset label { cursor:pointer; flex:1; position:relative }
 .feedback input[type=radio] { position:absolute; width:1px; height:1px; opacity:0 }
 .feedback fieldset span { display:flex; justify-content:center; align-items:center; gap:8px; color:var(--muted); min-height:44px; border-radius:12px; transition:background .2s,color .2s }
 .feedback fieldset svg { width:19px }
-.feedback input:checked + span { background:white; color:var(--blue); box-shadow:0 2px 8px #172d5114 }
+.feedback input:checked + span { background:var(--card); color:var(--link); box-shadow:0 2px 8px #172d5114 }
 .feedback input:focus-visible + span { outline:2px solid var(--blue) }
 .feedback label { font-weight:600 }
 .feedback small,.feedback #feedback-help { font-size:13px; color:var(--muted); font-weight:400 }
@@ -27,7 +27,7 @@
   background:var(--paper); margin:8px 0 4px; font-family:inherit; font-weight:400; color:var(--ink);
 }
 .feedback textarea { resize:vertical; min-height:145px; font-size:15px; line-height:1.65 }
-.feedback :is(input,textarea):focus { outline:2px solid #165cce33; border-color:var(--blue); background:white }
+.feedback :is(input,textarea):focus { outline:2px solid #165cce33; border-color:var(--blue); background:var(--card) }
 .feedback-fields { display:grid; grid-template-columns:1.5fr 1fr; gap:16px; margin:20px 0 26px }
 .feedback-fields label { min-width:0 }
 .feedback .button { min-height:46px; padding-inline:26px }

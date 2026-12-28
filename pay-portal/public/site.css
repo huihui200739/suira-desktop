@@ -4,7 +4,7 @@
   font:16px/1.65 "Segoe UI Variable Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   font-kerning:normal; text-autospace:normal; text-spacing-trim:normal; line-break:strict;
   -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
-  color:var(--ink); scroll-behavior:smooth; scroll-padding-top:104px;
+  color:var(--ink); background:var(--paper); scroll-behavior:smooth; scroll-padding-top:104px;
 }
 body,h1,h2,h3,p,h4 { margin:0 }
 button,input { font:inherit; color:inherit; border:none; background:none; padding:0 }
@@ -15,13 +15,13 @@ button:disabled { opacity:.6; cursor:default }
 [hidden] { display:none!important }
 svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; vertical-align:middle }
 .sr,.skip-link:not(:focus) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-.skip-link:focus { position:fixed; top:4px; left:4px; background:white; z-index:8 }
+.skip-link:focus { position:fixed; top:4px; left:4px; background:var(--card); z-index:8 }
 .wrap { width:min(1160px,90%); margin:auto }
 header.wrap,footer,.brand,.nav-links,.actions,.button,.crop-actions,header nav a,.crop-actions button,#stage-zoom,.status-chip,.desk-actions,.field-row { display:flex; align-items:center }
 header.wrap {
   position:fixed; inset:16px 0 auto; z-index:5; width:min(1200px,94%); height:68px; padding:0 19px;
   justify-content:space-between; font-size:14px; font-weight:550; border-radius:34px;
-  background:#ffffffdf; backdrop-filter:blur(20px) saturate(140%); border:1px solid #172d510f;
+  background:color-mix(in srgb,var(--paper) 92%,transparent); backdrop-filter:blur(20px); border:1px solid var(--edge);
   box-shadow:0 3px 24px #10285808; transition:box-shadow .25s,top .25s;
 }
 header.scrolled { top:9px; box-shadow:0 7px 28px #0f295b14,0 1px 4px #0e20400a }
@@ -29,7 +29,7 @@ header .actions { gap:14px }
 .quick-actions { display:flex; gap:8px; align-items:center; opacity:0; visibility:hidden; transform:translateY(-5px); transition:opacity .24s,transform .28s,visibility .24s }
 .has-actions .quick-actions { visibility:visible; opacity:1; transform:none }
 header .quick-actions .button { min-height:38px; padding:0 18px; white-space:nowrap }
-header .quick-actions .button--outline { gap:7px; background:white; color:var(--link); box-shadow:inset 0 0 0 1px #155feb80 }
+header .quick-actions .button--outline { gap:7px; background:var(--card); color:var(--link); box-shadow:inset 0 0 0 1px #155feb80 }
 header .quick-actions .button--outline:hover { background:var(--wash); color:var(--link) }
 header .windows { width:15px }
 header .order { white-space:nowrap }
@@ -71,21 +71,21 @@ header .actions { justify-content:flex-end }
 .nav-links .mobile-order,#menu-toggle { display:none }
 .actions { gap:24px; justify-content:center }
 a:hover,summary:hover,button:hover { color:var(--link) }
-.button { justify-content:center; gap:10px; min-height:42px; border-radius:30px; background:var(--ink); color:white; font-weight:600; padding:0 22px }
-.button:hover { background:var(--body-ink); color:white }
+.button { justify-content:center; gap:10px; min-height:42px; border-radius:30px; background:var(--ink); color:var(--paper); font-weight:600; padding:0 22px }
+.button:hover { background:var(--body-ink); color:var(--paper) }
 .button--blue,#collect { background:var(--blue); color:white; box-shadow:0 5px 14px #125ae324 }
-.button--blue:hover,#collect:hover,.intro .button--blue:hover,.plan-action:hover { background:var(--link); color:white }
+.button--blue:hover,#collect:hover,.intro .button--blue:hover,.plan-action:hover { background:var(--blue-hover); color:white }
 body#top { background:var(--paper) }
 .hero { display:grid; grid-template-columns:46% 54%; align-items:center; padding:clamp(125px,10vw,160px) 0 clamp(55px,6vw,106px) }
 h1 { display:flex; gap:.21em; align-items:baseline; font-weight:760; line-height:1.14; font-size:clamp(64px,7.2vw,103px); letter-spacing:-.07em; margin-left:-.04em }
-h1 em { font:italic 500 1.03em/1 Georgia,serif; color:var(--blue); letter-spacing:-.066em }
+h1 em { font:italic 500 1.03em/1 Georgia,serif; color:var(--link); letter-spacing:-.066em }
 .intro strong { display:block; margin-top:29px; font-size:clamp(24px,2.28vw,35px); line-height:1.28; letter-spacing:-.035em; text-wrap:balance }
 .intro p { margin:15px 0 33px; font-size:clamp(15px,1.25vw,19px); line-height:1.78; color:var(--body-ink); text-wrap:pretty }
 .intro .actions { justify-content:start; gap:14px }
 .intro .button { height:54px; padding:0 26px; font-size:17px; border-radius:15px }
 .windows { fill:currentColor; stroke:none }
-.more,.button--outline { background:#ffffff8c; color:var(--ink); box-shadow:inset 0 0 0 1px #15283f33 }
-.more:hover,.button--outline:hover { background:white; color:var(--link); box-shadow:inset 0 0 0 1px var(--blue) }
+.more,.button--outline { background:var(--paper); color:var(--ink); box-shadow:inset 0 0 0 1px #15283f33 }
+.more:hover,.button--outline:hover { background:var(--card); color:var(--link); box-shadow:inset 0 0 0 1px var(--blue) }
 .intro small { display:block; margin-top:15px; color:var(--muted); font-size:13px; letter-spacing:.035em }
 
 /* The file, print, and field notes scale together with the available column. */
@@ -138,7 +138,7 @@ h1 em { font:italic 500 1.03em/1 Georgia,serif; color:var(--blue); letter-spacin
 [data-corner$=e] { right:-13px }
 [data-corner=nw],[data-corner=se] { cursor:nwse-resize }
 [data-corner=ne],[data-corner=sw] { cursor:nesw-resize }
-.crop-actions { position:absolute; gap:3px; padding:5px; cursor:default; background:#fffffffa; border-radius:14px; box-shadow:0 6px 28px #001c3945,0 1px 3px #001c3926 }
+.crop-actions { position:absolute; gap:3px; padding:5px; cursor:default; background:var(--card); border-radius:14px; box-shadow:0 6px 28px #001c3945,0 1px 3px #001c3926 }
 .crop-actions button { border-radius:9px; height:34px; padding:0 9px; gap:6px; font-size:14px; font-weight:600 }
 .crop-actions button:hover { background:var(--hover) }
 .crop-actions svg { width:18px }
@@ -162,7 +162,7 @@ dialog::backdrop { background:#05101ee0 }
 dialog img { max-width:95vw; max-height:82vh; display:block }
 #shot-dialog-close { position:absolute; top:-40px; right:0; color:white; padding:4px }
 #allowances p { font-size:14px; color:var(--muted) }
-#allowances { margin-top:32px; padding:clamp(16px,3vw,36px); border:1px solid var(--edge); border-radius:22px; background:white }
+#allowances { margin-top:32px; padding:clamp(16px,3vw,36px); border:1px solid var(--edge); border-radius:22px; background:var(--card) }
 #allowances table { border-collapse:collapse; width:100%; font-size:clamp(13px,1.5vw,16px) }
 #allowances caption { text-align:left; font-size:20px; font-weight:650; margin-bottom:12px }
 #allowances th,#allowances td { text-align:center; padding:12px 4px; border-bottom:1px solid var(--edge) }
@@ -214,7 +214,7 @@ footer .brand { margin-right:auto }
 .entries li::marker { color:var(--muted); font-size:.92em; font-variant-numeric:tabular-nums }
 .entries b { margin-right:12px; color:var(--ink) }
 .entries code { font-family:"Cascadia Mono",Consolas,monospace; font-size:.85em; padding:.08em .34em; margin-inline:.12em; border-radius:4px; background:var(--hover); text-autospace:no-autospace }
-#pay-sheet { width:min(100%,480px); height:100dvh; max-width:100vw; max-height:100dvh; margin:0 0 0 auto; padding:clamp(18px,4vw,32px); overflow:auto; overscroll-behavior:contain; color:var(--ink); background:white }
+#pay-sheet { width:min(100%,480px); height:100dvh; max-width:100vw; max-height:100dvh; margin:0 0 0 auto; padding:clamp(18px,4vw,32px); overflow:auto; overscroll-behavior:contain; color:var(--ink); background:var(--paper) }
 body:has(dialog[open]) { overflow:hidden }
 #pay-sheet::backdrop { background:#13120f70 }
 .sheet-head { display:flex; align-items:center; justify-content:space-between }
@@ -225,7 +225,7 @@ body:has(dialog[open]) { overflow:hidden }
 #license-step,.mobile-pay-wrap { margin-top:12px }
 #start-actions { margin-top:8px }
 #open-cashier { padding:0!important; min-height:32px!important; color:var(--link); border:none; justify-content:flex-start }
-.qr-stage img { margin:auto }
+.qr-stage img { margin:auto; padding:8px; background:white; border-radius:10px }
 .qr-stage h4 { margin-block:10px 5px }
 @media (prefers-reduced-motion: no-preference) {
   #pay-sheet[open] { animation:reveal .22s ease-out }
@@ -278,7 +278,7 @@ body:has(dialog[open]) { overflow:hidden }
   header .brand { font-size:19px; gap:7px }
   .brand img { width:30px; height:30px }
   #menu-toggle { display:block; padding:6px }
-  .nav-links { display:none; position:absolute; top:95%; right:0; background:white; padding:12px; border-radius:15px; box-shadow:0 10px 32px #253f5d2e }
+  .nav-links { display:none; position:absolute; top:95%; right:0; background:var(--card); padding:12px; border-radius:15px; box-shadow:0 10px 32px #253f5d2e }
   .nav-links.is-open { display:block; max-height:calc(100svh - 84px); overflow:auto }
   .nav-links a { padding:11px 26px }
   header .nav-links { min-width:160px }
@@ -335,7 +335,7 @@ header .quick-actions .button--blue { box-shadow:0 3px 8px #1358c322 }
   header .quick-actions .windows { display:none }
   header .quick-actions .button { padding:0 9px }
 }
-h1 em { color:var(--blue) }
+h1 em { color:var(--link) }
 .intro strong { letter-spacing:0; margin-top:25px; font-weight:650 }
 .intro p { max-width:29em; font-size:clamp(15px,1.17vw,18px); margin:18px 0 30px; color:var(--muted) }
 .intro small { margin-top:20px; font-size:13px; letter-spacing:0 }
@@ -362,11 +362,11 @@ h2 { font-size:clamp(30px,3vw,44px); font-weight:670; letter-spacing:-.035em; ma
 #pricing,#faq { max-width:1040px; padding-top:56px; border-top:1px solid var(--edge) }
 #pricing h2 { margin-bottom:12px }
 .summary { margin-bottom:32px; font-size:17px }
-.pass { border:1px solid var(--edge); background:var(--paper); box-shadow:0 20px 46px -34px #183f7540,inset 0 1px 1px #fff; border-radius:28px; overflow:hidden; position:relative; isolation:isolate; padding:44px 30px 35px; text-align:center }
+.pass { border:1px solid var(--edge); background:var(--paper); box-shadow:0 20px 46px -34px #183f7540,inset 0 1px 1px var(--rim); border-radius:28px; overflow:hidden; position:relative; isolation:isolate; padding:44px 30px 35px; text-align:center }
 .pass-art { position:absolute; inset:0 0 auto; height:360px; pointer-events:none; z-index:-1; opacity:.32; background:url('/shots/lake.webp') 50% 74%/cover; mask-image:linear-gradient(90deg,#000,transparent 37% 63%,#000),linear-gradient(transparent,#000 42%,transparent 100%); mask-composite:intersect }
 .plan-switch { display:inline-flex; background:var(--hover); padding:4px; border-radius:30px; border:1px solid var(--edge); gap:4px }
 .plan-switch button { min-width:110px; min-height:39px; font-size:15px; font-weight:550; border-radius:24px; color:var(--muted) }
-.plan-switch [aria-pressed=true] { background:white; color:var(--link); box-shadow:0 1px 4px #183f7520,0 1px 2px #183f7512 }
+.plan-switch [aria-pressed=true] { background:var(--card); color:var(--link); box-shadow:0 1px 4px #183f7520,0 1px 2px #183f7512 }
 .amount { font:500 clamp(60px,6vw,78px)/1.12 Georgia,"Times New Roman",serif; letter-spacing:-.05em; margin:19px 0 10px; color:var(--ink); font-variant-numeric:lining-nums }
 .amount::first-letter { font-size:.56em; letter-spacing:0; vertical-align:13% }
 .plan p { color:var(--body-ink); font-size:16px }

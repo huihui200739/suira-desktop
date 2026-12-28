@@ -54,7 +54,7 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 .sheet {
   position:absolute; inset:0; display:flex; flex-direction:column; gap:7px; padding:10px 14px 9px; overflow:hidden;
   border-radius:0 0 var(--radius-island) var(--radius-island); border:0; border-bottom:1px solid var(--tier-float-edge, var(--edge-line));
-  background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--seal) 9%,transparent),transparent 62%),linear-gradient(120deg,transparent 55%,color-mix(in srgb,var(--jade-9) 6%,transparent)),var(--tier-float-bg, var(--edge-surface)); box-shadow:none;
+  background:var(--paper-base); box-shadow:none;
   transform-origin:top center;
   transition:opacity var(--dur-fast) var(--ease-out), transform var(--dur-spring, var(--dur-base)) var(--ease-spring, var(--ease-out));
   @starting-style { opacity:.5; transform:translateY(-14px) scaleY(.82); }
@@ -97,9 +97,9 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 .shelf { height:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:52px; gap:6px 7px; align-content:start; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .shelf.is-sparse { align-content:safe center; }
 @media(max-width:490px) { .shelf { grid-template-columns:1fr; } }
-.shelf-wrap::after { content:""; position:absolute; left:0; right:0; bottom:0; height:12px; pointer-events:none; background:linear-gradient(transparent,var(--edge-surface)); opacity:0; transition:opacity var(--dur-fast) var(--ease-out); }
+.shelf-wrap::after { content:""; position:absolute; left:0; right:0; bottom:0; height:12px; pointer-events:none; background:linear-gradient(transparent,var(--paper-base)); opacity:0; transition:opacity var(--dur-fast) var(--ease-out); }
 .shelf-wrap.is-scrollable::after { opacity:.9; }
-.file-card { position:relative; display:flex; align-items:center; min-width:0; height:100%; padding:0 5px 0 8px; border-radius:11px; border:1px solid color-mix(in srgb, var(--edge-line) 55%, transparent); background:var(--edge-item); box-shadow:none; transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),transform var(--dur-quick) var(--ease-out); }
+.file-card { position:relative; display:flex; align-items:center; min-width:0; height:100%; padding:0 5px 0 8px; border-radius:11px; border:1px solid color-mix(in srgb, var(--edge-line) 55%, transparent); background:var(--paper-sheet); box-shadow:none; transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),transform var(--dur-quick) var(--ease-out); }
 .island[data-mode="sheet"] .file-card {
   animation:island-card-stagger 135ms var(--ease-out) both;
   animation-delay:min(calc(var(--item-idx, 0) * 18ms), 120ms);

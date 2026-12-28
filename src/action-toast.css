@@ -123,11 +123,11 @@
 .suira-atoast-btn:hover { background: var(--surface-hover); border-color: var(--accent-8); color: var(--ink); }
 .suira-atoast-btn.is-primary {
   border-color: transparent;
-  background: var(--accent-9);
-  color: var(--on-accent);
+  background: var(--seal);
+  color: var(--seal-on);
   font-weight: 600;
 }
-.suira-atoast-btn.is-primary:hover { background: var(--accent-10); }
+.suira-atoast-btn.is-primary:hover { background: var(--seal-hover); }
 .suira-atoast-btn:disabled { opacity: 0.55; cursor: default; }
 .suira-atoast-progress {
   position: absolute;

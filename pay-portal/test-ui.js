@@ -21,7 +21,8 @@ async function verify() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
-    browser = await openPageSession({width:1440, height:900, deviceScaleFactor:1, colorScheme:'light'});
+    const colorScheme = process.env.SUIRA_REVIEW_SCHEME === 'dark' ? 'dark' : 'light';
+    browser = await openPageSession({width:1440, height:900, deviceScaleFactor:1, colorScheme});
     const { send } = browser;
     const origin = 'http://127.0.0.1:' + server.address().port;
     const evaluate = async expression => {
@@ -44,6 +45,7 @@ async function verify() {
     };
     async function shot(label) {
       const out = process.env.SUIRA_REVIEW_SHOTS;
+      assert.equal(await evaluate('getComputedStyle(document.documentElement).colorScheme'),colorScheme,label);
       if (!out) return;
       const data = await send('Page.captureScreenshot',{format:'png'});
       fs.writeFileSync(path.join(out,label+'.png'), Buffer.from(data.data,'base64'));
@@ -99,6 +101,7 @@ async function verify() {
     `});
     await send('Page.navigate',{url:origin+'/'});
     await until('findId("lake")?.naturalWidth && !findId("btn-generate-qr").disabled');
+    assert.equal(await evaluate('getComputedStyle(document.documentElement).colorScheme'),colorScheme);
     if (process.env.SUIRA_REVIEW_SHOTS) {
       await resize(1200,630);
       await evaluate(`(() => {
@@ -122,9 +125,9 @@ async function verify() {
       assert.ok(await evaluate('document.querySelector(".quick-actions").inert'));
       if (width===1440 || width===390) await shot(width===1440?'site':'phone');
     }
-    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:colorScheme},{name:'prefers-reduced-motion',value:'reduce'}]});
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".folder")).animationName'),'none');
-    await send('Emulation.setEmulatedMedia',{features:[]});
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:colorScheme}]});
     await evaluate('findId("menu-toggle").click();true');
     assert.equal(await evaluate('findId("menu-toggle").getAttribute("aria-expanded")'),'true');
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));true');
@@ -248,6 +251,7 @@ async function verify() {
     await wait(350);
     await until('findId("pay-sheet").open && !findId("qr-panel").hidden && window.consult.createLinkIfNeeded');
     assert.ok(await evaluate('findId("pay-sheet").scrollWidth <= findId("pay-sheet").clientWidth'));
+    assert.equal(await evaluate('getComputedStyle(findId("qr-img")).backgroundColor'),'rgb(255, 255, 255)');
     await shot('drawer');
     await evaluate('window.paid=true;findId("btn-verify").click();true');
     await until('!findId("cert-panel").hidden');
@@ -260,6 +264,7 @@ async function verify() {
     await until('location.pathname==="/cashier.html" && findId("qr-loading")?.hidden');
     assert.ok(await evaluate('!location.search && !sessionStorage.getItem("suira_checkout_key_v1")'));
     await resize(390,844);
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".qr-img-wrap")).backgroundColor'),'rgb(255, 255, 255)');
     await shot('phone-pay');
     await resize(1440,900);
     await shot('pay');
@@ -346,6 +351,14 @@ async function verify() {
     await until('findId("list-installers").textContent.includes("暂无下载")');
     await evaluate('window.noVisitors=true;findId("reload-stats").click();true');
     await until('findId("kpi-conv-rate").textContent==="—"');
+    await resize(1280,840);
+    for (const page of ['privacy', 'download-fast']) {
+      const route = '/' + page + '.html';
+      await send('Page.navigate',{url:origin+route});
+      await until('location.pathname===' + JSON.stringify(route) + ' && document.readyState==="complete"');
+      await shot(page);
+      assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+    }
     console.log('PASS download attribution, range selection, conversion and mobile dashboard');
     console.log('PASS feedback retry and receipt');
     console.log('PASS fixed navigation, reduced motion, release links, responsive layout, crop, PNG copy, navigation, gallery, simulated payment and recovery');

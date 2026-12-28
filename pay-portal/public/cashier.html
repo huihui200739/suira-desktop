@@ -10,7 +10,7 @@
     * { box-sizing:border-box }
     body { margin:0; font:15px/1.68 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; font-kerning:normal; text-autospace:normal; text-spacing-trim:normal; line-break:strict; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; background:var(--surface); color:var(--ink) }
     .wrap { width:min(950px,92%); margin:auto }
-    a { text-decoration:none; color:var(--blue) }
+    a { text-decoration:none; color:var(--link) }
     .header-inner,.cashier-brand,.order-bar,.qr-foot,.btn-row,.steps li { display:flex; align-items:center; gap:12px }
     .header-inner,.order-bar { justify-content:space-between; padding:24px 0 }
     .cashier-brand { font-size:20px; font-weight:700 }
@@ -20,22 +20,22 @@
     .order-price-box { text-align:right }
     .order-amount { font-size:28px; font-weight:700; line-height:1.3; letter-spacing:-.025em; font-variant-numeric:tabular-nums }
     .order-amount small { font-size:14px; margin-left:6px }
-    .cashier-card { display:grid; grid-template-columns:55% 45%; border:1px solid var(--edge); background:white; border-radius:24px; overflow:hidden; box-shadow:0 16px 56px #142a4a0a }
+    .cashier-card { display:grid; grid-template-columns:55% 45%; border:1px solid var(--edge); background:var(--card); border-radius:24px; overflow:hidden; box-shadow:0 16px 56px #142a4a0a }
     .cashier-left,.cashier-right { padding:clamp(22px,3vw,42px); min-width:0 }
     .cashier-left { text-align:center }
     .cashier-right { background:var(--surface); display:flex; flex-direction:column; justify-content:center }
     .scan-price { font-size:36px; font-weight:700; line-height:1.25; letter-spacing:-.03em; font-variant-numeric:tabular-nums }
-    .qr-img-wrap { position:relative; width:min(224px,100%); margin:14px auto; aspect-ratio:1; padding:10px; border:1px solid var(--edge); border-radius:14px }
+    .qr-img-wrap { background:white; position:relative; width:min(224px,100%); margin:14px auto; aspect-ratio:1; padding:10px; border:1px solid var(--edge); border-radius:14px }
     #qr-img { display:block; width:100%; height:100% }
-    .qr-loading { position:absolute; inset:1px; padding:36% 10px 0; background:white; border-radius:14px; color:var(--muted) }
+    .qr-loading { position:absolute; inset:1px; padding:36% 10px 0; background:var(--card); border-radius:14px; color:var(--muted) }
     .qr-foot,.btn-row { justify-content:center }
-    svg { width:26px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--blue) }
+    svg { width:26px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--link) }
     .live-poll { margin:10px auto 18px }
     .btn-row { flex-wrap:wrap; gap:9px }
-    .btn { padding:11px 15px; border:1px solid var(--edge); border-radius:12px; cursor:pointer; background:white; color:inherit; font:inherit; font-weight:600; flex:auto }
-    .btn:hover { border-color:var(--blue); color:var(--blue) }
+    .btn { padding:11px 15px; border:1px solid var(--edge); border-radius:12px; cursor:pointer; background:var(--card); color:inherit; font:inherit; font-weight:600; flex:auto }
+    .btn:hover { border-color:var(--blue); color:var(--link) }
     .btn--alipay { color:white; background:var(--blue); border-color:transparent }
-    .btn--alipay:hover { color:white; background:var(--link) }
+    .btn--alipay:hover { color:white; background:var(--blue-hover) }
     .btn:disabled { opacity:.6 }
     #btn-launch { flex-basis:100% }
     #btn-mobile-open { display:block; background:var(--blue); color:white }
@@ -44,9 +44,9 @@
     h3 { font-size:23px }
     .steps { padding:0; list-style:none; margin:0 }
     .steps li { align-items:flex-start; margin:18px 0 }
-    .step-num { flex:none; text-align:center; border-radius:50%; color:var(--blue); background:white; width:26px; font-weight:650; font-variant-numeric:tabular-nums }
+    .step-num { flex:none; text-align:center; border-radius:50%; color:var(--link); background:var(--card); width:26px; font-weight:650; font-variant-numeric:tabular-nums }
     .self-pay-tip,.paid-stage p { color:var(--muted); font-size:14px; line-height:1.68; text-wrap:pretty }
-    .paid-key,.err-banner,.self-pay-tip { border-radius:12px; padding:16px; background:#ffffffbf; margin-top:16px; overflow-wrap:anywhere }
+    .paid-key,.err-banner,.self-pay-tip { border-radius:12px; padding:16px; background:var(--paper); margin-top:16px; overflow-wrap:anywhere }
     .err-banner { color:var(--error); background:var(--error-bg) }
     .paid-key { font:600 18px/1.6 "Cascadia Mono",Consolas,monospace; font-variant-numeric:tabular-nums; text-autospace:no-autospace; user-select:all; background:var(--surface); margin-bottom:18px }
     .paid-badge { background:var(--ok-bg); color:var(--ok); font-size:26px; border-radius:50%; width:48px; margin:0 auto 14px }

@@ -1,5 +1,11 @@
-/* Shared light palette for the site, checkout and feedback inbox. */
+/* Shared palette for the site, checkout and feedback inbox. */
 :root {
+  color-scheme: light;
+  --blue-hover:#1d4ed8;
+  --card:#fff;
+  --rim:#fff;
+  --chart-pv:#cfe0fb;
+  --chart-dl:#0d946f;
   --ink:#23262f;
   --body-ink:#414553;
   --muted:#63636e;
@@ -19,4 +25,35 @@
   --result-bg:#f2effe;
   --error:#b3212a;
   --error-bg:#fff0f1;
+}
+
+::placeholder { color:var(--muted); opacity:1 }
+@media (prefers-color-scheme:dark) {
+  :root {
+    color-scheme:dark;
+    --ink:#edeef0;
+    --body-ink:#d2d6df;
+    --muted:#b0b4ba;
+    --paper:#18191b;
+    --surface:#212225;
+    --card:#272a2d;
+    --hover:#303338;
+    --edge:#363a3f;
+    --control-edge:#757b85;
+    --rim:#ffffff12;
+    --chart-pv:#536985;
+    --chart-dl:#53bea0;
+    --blue:#356ee0;
+    --blue-hover:#3064cf;
+    --link:#9ebfff;
+    --wash:#1b2c4c;
+    --ok:#84dbb9;
+    --ok-bg:#17362e;
+    --wait:#ebca7f;
+    --wait-bg:#392f1e;
+    --result:#c4b6ff;
+    --result-bg:#322b4b;
+    --error:#ff9fa7;
+    --error-bg:#41252d;
+  }
 }

@@ -19,7 +19,7 @@ body {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--tier-paper-canvas, var(--utility-utility-window-surface));
+  background: var(--workspace-canvas);
   border: var(--utility-utility-window-border);
   border-radius: 8px;
   overflow: hidden;
@@ -141,7 +141,7 @@ select:focus-visible {
   gap:14px; padding:0 var(--tool-gutter);
 }
 .text-tool-split section {
-  display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--tier-paper-elevated);
+  display:flex; flex-direction:column; min-width:0; min-height:0; background: var(--paper-sheet);
   border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 2px 6px var(--jewel-cap-shadow);
 }
 .text-tool-split section:has(#tool-result) { box-shadow:0 2px 6px var(--jewel-cap-shadow); }
@@ -152,7 +152,7 @@ select:focus-visible {
   flex:none; height:46px; display:flex; align-items:center; gap:7px; padding:0 13px;
   border-bottom:1px solid var(--line); font-size:12px; white-space:nowrap;
 }
-.text-tool-split section:last-child > header { background:color-mix(in srgb,var(--jade-3) 47%,transparent); }
+.text-tool-split section:last-child > header { background:color-mix(in srgb,var(--state-result-bg) 56%,transparent); }
 .text-tool-split header label,.text-tool-split header button,.text-tool-tabs button,
 .text-source-menu summary,.text-tool-foot button {
   display:inline-flex; align-items:center; justify-content:center; gap:5px;
@@ -160,7 +160,7 @@ select:focus-visible {
 .text-tool-split header label,.text-tool-split header b { font-weight:600; font-size:13px; }
 .text-tool-split header label svg { color:var(--seal-ink); }
 .text-tool-split header #result-label { font-size:13px; }
-.text-tool-split section:last-child label svg { color:var(--jade-11); }
+.text-tool-split section:last-child label svg { color:var(--state-result); }
 .text-tool-split header > span {
   color:var(--ink-muted); margin-right:auto; font-size:11px; font-variant-numeric:tabular-nums;
   overflow:hidden; text-overflow:ellipsis; min-width:0;
@@ -342,11 +342,11 @@ select:focus-visible {
 }
 .text-tool-tabs button { height:30px; padding:0 13px; border-radius:8px; color:var(--ink-soft); font-size:13px; }
 .text-tool-tabs button[aria-selected='true'] {
-  color:var(--seal-ink); background:var(--tier-paper-elevated); box-shadow:0 1px 4px var(--jewel-cap-contact); font-weight:600;
+  color:var(--seal-ink); background: var(--paper-sheet); box-shadow:0 1px 4px var(--jewel-cap-contact); font-weight:600;
 }
 .text-tool-controls { display:flex; align-items:center; gap:8px; flex:1; min-width:0; justify-content:flex-end; }
 #operation-label { display:flex; align-items:center; gap:8px; flex-direction:row; color:var(--ink-muted); }
-#operation-label .glass-select-trigger { background:var(--tier-paper-elevated); border-radius:9px; font-size:12.5px; }
+#operation-label .glass-select-trigger { background: var(--paper-sheet); border-radius:9px; font-size:12.5px; }
 .language-capsule {
   display: flex;
   align-items: center;
@@ -391,7 +391,7 @@ select:focus-visible {
 }
 #quick-convert button {
   font-size:12px; padding:5px 10px; border:1px solid var(--line); border-radius:8px;
-  background:var(--tier-paper-elevated); color:var(--ink-soft);
+  background: var(--paper-sheet); color:var(--ink-soft);
 }
 #quick-convert button:is(:hover,[aria-pressed=true]) {
   background:var(--seal-wash); color:var(--seal-ink); border-color:color-mix(in srgb,var(--seal) 35%,transparent);

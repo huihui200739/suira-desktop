@@ -36,6 +36,10 @@
   padding: 28px 28px 44px;
   background: var(--shelf-ambient-bg, none), var(--tier-paper-canvas, var(--wb-canvas));
 }
+#page-shelf .shelf-overview:has(#task-list[data-layout="list"]) {
+  --overview-width: min(100%, 840px);
+  padding-bottom: 84px;
+}
 
 #page-shelf .shelf-overview-bar {
   width: 100%;
@@ -328,7 +332,6 @@
   display:flex; gap:10px; white-space:nowrap; font-size:var(--text-1); color:var(--ink-muted);
   padding-top:12px; border-top:1px solid var(--line); align-items:center; line-height:18px;
 }
-#page-shelf [data-layout="list"] .task-meta > :last-child { width:72px; text-align:right; }
 #page-shelf .task-status { margin-right:auto; display:flex; align-items:center; gap:6px; }
 #page-shelf .task-status::before {
   content:""; width:6px; height:6px; background:var(--focus-ring-color,var(--focus-ring)); border-radius:50%;
@@ -344,19 +347,66 @@
 #page-shelf .jewel-add:hover { color:var(--ink); background:var(--folder-add-hover-bg,var(--tier-paper-elevated,var(--wb-surface))); }
 #page-shelf .jewel-empty-state { grid-column:1/-1; text-align:center; padding:32px 0; color:var(--ink-muted); }
 #page-shelf .jewel-empty-state button { display:block; margin:10px auto; color:var(--ink); text-decoration:underline; }
-#page-shelf .jewel-grid[data-layout="list"] { grid-template-columns:1fr; gap:6px; }
-#page-shelf [data-layout="list"] .task-jewel.task-row {
-  grid-template-columns:36px minmax(0,1fr) 220px; align-items:center; padding:12px 100px 12px 16px;
+#page-shelf .jewel-grid[data-layout="list"] { grid-template-columns:1fr; gap:0; padding:8px 0 20px; }
+#page-shelf .jewel-grid[data-layout="list"] .task-jewel.task-row {
+  grid-template-columns:36px minmax(0,1fr) auto; align-items:center; padding:14px 12px; gap:14px;
 }
-#page-shelf [data-layout="list"] .task-meta { border:0; padding:0; }
-#page-shelf [data-layout="list"] .task-card { border-radius:12px; box-shadow:none; }
+#page-shelf .jewel-grid[data-layout="list"] .task-jewel.task-row:hover {
+  background:transparent;
+}
+#page-shelf .jewel-grid[data-layout="list"] .task-meta {
+  border:0; padding:0; gap:14px; font-variant-numeric:tabular-nums;
+  transition:opacity var(--dur-fast) var(--ease-out);
+}
+#page-shelf .jewel-grid[data-layout="list"] .task-status { margin-right:0; min-width:86px; }
+#page-shelf .jewel-grid[data-layout="list"] .task-meta > :nth-child(2) { min-width:36px; text-align:right; }
+#page-shelf .jewel-grid[data-layout="list"] .task-meta > :last-child { min-width:58px; text-align:right; }
+#page-shelf [data-layout="list"] .task-card :is(.folder-edit,.task-card-rename,.task-card-done) {
+  opacity:0;
+  transition:opacity var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out);
+}
+#page-shelf [data-layout="list"] .task-card:is(:hover,:focus-within) :is(.folder-edit,.task-card-rename,.task-card-done) {
+  opacity:1;
+}
+@media (hover:hover) {
+  #page-shelf .jewel-grid[data-layout="list"] .task-card:is(:hover,:focus-within) .task-meta {
+    opacity:0;
+  }
+}
+@media (hover:none) {
+  #page-shelf .jewel-grid[data-layout="list"] .task-jewel.task-row { padding-right:118px; }
+  #page-shelf [data-layout="list"] .task-card :is(.folder-edit,.task-card-rename,.task-card-done) { opacity:1; }
+}
+#page-shelf [data-layout="list"] .task-card {
+  border-radius:12px; border:0; box-shadow:none; background:transparent;
+  position:relative;
+}
+#page-shelf [data-layout="list"] .task-card:hover,
+#page-shelf [data-layout="list"] .jewel-add:hover {
+  border-color:transparent;
+  background:color-mix(in srgb,var(--ink) 3.5%,transparent);
+  box-shadow:none;
+}
+#page-shelf [data-layout="list"] .task-card::after {
+  content:""; position:absolute; left:12px; right:12px; bottom:0; height:1px;
+  background:color-mix(in srgb,var(--ink) 6%,transparent); pointer-events:none;
+  transition:opacity var(--dur-fast) var(--ease-out);
+}
+#page-shelf [data-layout="list"] .task-card:hover::after,
+#page-shelf [data-layout="list"] .task-card:has(+ .task-card:hover)::after,
+#page-shelf [data-layout="list"] .task-card:last-of-type::after { opacity:0; }
 #page-shelf [data-layout="list"] .task-card :is(.task-card-rename,.task-card-done) { top:calc(50% - 14px); }
 #page-shelf [data-layout="list"] .jewel-label { gap:2px; }
 #page-shelf [data-layout="list"] .jewel-label b { font-size:var(--text-2); }
 #page-shelf [data-layout="list"] .jewel-label span { height:20px; -webkit-line-clamp:1; }
-#page-shelf [data-layout="list"] .jewel-add { min-height:46px; }
+#page-shelf [data-layout="list"] .jewel-add {
+  justify-self:start; width:fit-content; min-height:36px; padding:6px 12px; margin-top:8px;
+  border:0; border-radius:999px; background:transparent; box-shadow:none;
+  font-size:13px; font-weight:500; color:var(--ink-muted);
+}
 @media (max-width: 900px) {
   #page-shelf .shelf-overview { padding:22px; }
+  #page-shelf .shelf-overview:has(#task-list[data-layout="list"]) { padding-bottom:84px; }
   #page-shelf .shelf-overview-tools { width:100%; }
   #page-shelf .compact-search { flex:1; }
   #page-shelf .shelf-overview-bar { margin-bottom:18px; }
@@ -364,9 +414,9 @@
 @media (max-width: 640px) {
   #page-shelf .text-filters { gap:12px; }
   #page-shelf .compact-search kbd { display:none; }
-  #page-shelf [data-layout="list"] .task-jewel.task-row { grid-template-columns:36px minmax(0,1fr); gap:4px 12px; }
-  #page-shelf [data-layout="list"] .task-meta { grid-column:2; justify-content:start; }
-  #page-shelf [data-layout="list"] .task-status { margin-right:0; }
+  #page-shelf .jewel-grid[data-layout="list"] .task-jewel.task-row { grid-template-columns:36px minmax(0,1fr); gap:4px 12px; }
+  #page-shelf .jewel-grid[data-layout="list"] .task-meta { grid-column:2; justify-content:start; }
+  #page-shelf .jewel-grid[data-layout="list"] .task-status { min-width:0; }
 }
 
 /* ==================== ② 点进任务：高可读单焦点工作台 ==================== */
@@ -582,10 +632,9 @@
 
 #page-shelf .d-hero-btn kbd {
   font-size: 0.64rem;
-  opacity: 0.78;
   padding: 0 4px;
   border-radius: 3px;
-  background: var(--scene-hero-kbd-bg);
+  box-shadow: var(--action-key-rim);
   font-family: var(--font-mono);
 }
 

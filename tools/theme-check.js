@@ -5,9 +5,22 @@ const {connect}=require('./runtime-client'),{SuiraStore}=require('../lib/store')
 const root=path.resolve(__dirname,'..'),version=require('../package.json').version,tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-theme-')),control=path.join(tmp,'control.json'),response=path.join(tmp,'response.json'),log=path.join(tmp,'app.log');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let child,client;
 async function until(fn){let last;for(let i=0;i<360;i++){try{const v=await fn();if(v)return v;}catch(e){last=e;}await wait(50);}throw last||Error('Theme verification timed out');}
-const probe=`(()=>{const r=document.documentElement,s=getComputedStyle(r),n=document.createElement('span');n.style.cssText='position:absolute;color:var(--on-accent);background:var(--accent-9)';document.body.append(n);const c=getComputedStyle(n),v={name:location.pathname+location.search,preset:r.dataset.theme,revision:r.dataset.themeRevision,mode:r.dataset.glassMode,first:r.dataset.themeCheckFirst?JSON.parse(r.dataset.themeCheckFirst):null,slate:s.getPropertyValue('--slate-2').trim(),accent:s.getPropertyValue('--accent-9').trim(),ink:c.color,button:c.backgroundColor};n.remove();return v;})()`;
-const expectedRoles=['main','panel','calendar','markdown','text','notes','clipboard','island','voice','overlay','editor','pin','longCapture','picker','longPreview','longOutline','export'];
-const windowSpecs=[['panel','quickpanel',''],['calendar','index','tool=calendar'],['markdown','index','tool=markdown'],['text','text-tools','mode=translate'],['notes','notes',''],['clipboard','clipboardbar',''],['island','island',''],['voice','voice-input',''],['overlay','overlay',''],['editor','overlay','mode=image-editor'],['pin','pin',''],['longCapture','long-capture',''],['picker','long-picker',''],['longPreview','long-preview',''],['longOutline','long-outline',''],['export','export','']];
+const probe=`(()=>{const r=document.documentElement,s=getComputedStyle(r),n=document.createElement('span');n.style.cssText='position:absolute;color:var(--on-accent);background:var(--accent-9)';document.body.append(n);const c=getComputedStyle(n),v={name:location.pathname+location.search,preset:r.dataset.theme,revision:r.dataset.themeRevision,mode:r.dataset.glassMode,first:r.dataset.themeCheckFirst?JSON.parse(r.dataset.themeCheckFirst):null,slate:s.getPropertyValue('--slate-2').trim(),accent:s.getPropertyValue('--accent-9').trim(),ink:c.color,button:c.backgroundColor};n.remove();
+ // Exercise actual component rules as well as the palette. Resolve color-mix through canvas.
+ const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+ const rgba=value=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data)};
+ v.controls={};
+ for(const selector of ['#create','#ocr-copy-all','#ocr-copy-all kbd','#bar','#search']){
+   const element=document.querySelector(selector);if(!element)continue;
+   const style=getComputedStyle(element);
+   v.controls[selector]={ink:rgba(style.color),fill:rgba(style.backgroundColor)};
+ }
+ return v;})()`;
+const expectedRoles=['main','panel','calendar','markdown','text','notes','clipboard','island','voice','overlay','editor','pin','longCapture','picker','longPreview','longOutline','export','settings','clipboardPreview','lanShare','recorder','stepshot','ocrWindow','onboarding','taskPicker','toast'];
+const windowSpecs=[['panel','quickpanel',''],['calendar','index','tool=calendar'],['markdown','index','tool=markdown'],['text','text-tools','mode=translate'],['notes','notes',''],['clipboard','clipboardbar',''],['island','island',''],['voice','voice-input',''],['overlay','overlay',''],['editor','overlay','mode=image-editor'],['pin','pin',''],['longCapture','long-capture',''],['picker','long-picker',''],['longPreview','long-preview',''],['longOutline','long-outline',''],['export','export',''],
+ ['settings','index','tool=settings'],['clipboardPreview','clipboard-preview',''],['lanShare','lan-share',''],
+ ['recorder','recorder',''],['stepshot','stepshot',''],['ocrWindow','ocr-window',''],['onboarding','onboarding',''],
+ ['taskPicker','task-picker',''],['toast','toast-overlay','']];
 (async()=>{
  const profile=path.join(tmp,'profile'),store=new SuiraStore(path.join(profile,'suira-data.json'));await store.updateSettings({recordClipboard:false,globalShortcutsEnabled:false,panelGuideSeen:true});await store.save();fs.writeFileSync(control,'{}');
  const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));
@@ -42,7 +55,7 @@ const windowSpecs=[['panel','quickpanel',''],['calendar','index','tool=calendar'
  const errors=[];app.on('browser-window-created',(_e,w)=>{w.webContents.on('preload-error',(_e,p,error)=>errors.push(String(error)));});
  require(${JSON.stringify(path.join(root,'main.js'))});let last=0;
  setInterval(async()=>{let c;try{c=JSON.parse(fs.readFileSync(${JSON.stringify(control)}));}catch{return;}if(!c.id||last===c.id)return;last=c.id;try{
- if(c.open){await Promise.all(${JSON.stringify(windowSpecs)}.map(([role,file,query])=>{const preload=['export','long-outline'].includes(file)?undefined:file==='pin'?'pin-preload.js':file==='voice-input'?'voice-preload.js':'preload.js';const wp={preload:preload&&path.join(${JSON.stringify(root)},preload),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false};if(role==='voice')wp.partition='suira-voice';const w=boundary.create(role,{show:false,width:1024,height:740,webPreferences:wp});return w.loadFile(path.join(${JSON.stringify(root)},'src',file+'.html'),{query:Object.fromEntries(new URLSearchParams(query+'&themeFixture=1'))});}));}
+ if(c.open){await Promise.all(${JSON.stringify(windowSpecs)}.map(([role,file,query])=>{const preload=['export','long-outline'].includes(file)?undefined:file==='pin'?'pin-preload.js':file==='voice-input'?'voice-preload.js':role==='toast'?'toast-preload.js':'preload.js';const wp={preload:preload&&path.join(${JSON.stringify(root)},preload),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false};if(role==='voice')wp.partition='suira-voice';const w=boundary.create(role,{show:false,width:1024,height:740,webPreferences:wp});return w.loadFile(path.join(${JSON.stringify(root)},'src',file+'.html'),{query:Object.fromEntries(new URLSearchParams(query+'&themeFixture=1'))});}));}
  if(c.accent)systemPreferences.emit('accent-color-changed',{},c.accent);
  if(c.wallpaper){fs.writeFileSync(wallpaper,png(c.wallpaper));const now=new Date(Date.now()+1000);fs.utimesSync(wallpaper,now,now);}
  const sample=await background.readWallpaperSample(nativeImage),all=await Promise.all(BrowserWindow.getAllWindows().filter(w=>!w.isDestroyed()&&w.webContents.getURL().includes('.html')).map(async w=>({role:roles.get(w.webContents.id)||null,...(await w.webContents.executeJavaScript(${JSON.stringify(probe)}).catch(error=>({error:String(error)})))})));
@@ -63,6 +76,13 @@ const windowSpecs=[['panel','quickpanel',''],['calendar','index','tool=calendar'
    const state=await client.evaluate('window.suira.theme.state()');
    const result=await until(async()=>{const r=await rpc();const map=byRole(r.all);return expectedRoles.every(role=>{const w=map.get(role);return w&&w.preset===preset&&w.slate===state.palette[mode].slate[1];})?r:null;});
    for(const w of result.all){const ink=w.ink.match(/[\d.]+/g).slice(0,3).map(Number),button=w.button.match(/[\d.]+/g).slice(0,3).map(Number);assert.ok(contrast(ink,button)>=4.5,w.name+' primary contrast');}
+   const roles=byRole(result.all);
+   for(const [role,selector] of [['taskPicker','#create'],['taskPicker','#search'],['ocrWindow','#ocr-copy-all'],['ocrWindow','#ocr-copy-all kbd'],['clipboard','#bar']]){
+     const control=roles.get(role).controls[selector],label=mode+' '+preset+' '+selector;
+     assert.ok(control,label+' missing');
+     assert.equal(control.fill[3],255,label+' needs an opaque surface');
+     assert.ok(contrast(control.ink.slice(0,3),control.fill.slice(0,3))>=4.5,label+' text contrast');
+   }
    records.push({preset,mode,windows:result.all.length,slate:result.all[0].slate});console.log('PASS',preset,mode,result.all.length,'windows');
  }
  await client.evaluate('window.suira.settings.update({themePreset:"paper",theme:"light",accentSource:"windows"})');await rpc({accent:'10c080ff'});

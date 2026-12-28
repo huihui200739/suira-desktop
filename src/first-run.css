@@ -735,7 +735,7 @@ dialog.panel-guide.is-standalone::backdrop {
 .panel-guide[data-step="0"] #tour-back { visibility: hidden; }
 .tour-foot #guide-apply {
   justify-self: end;
-  color: var(--tour-white);
+  color: var(--seal-on);
   padding: 10px 20px;
   background: var(--tour-button);
   box-shadow: inset 0 1px 0 var(--tour-highlight), 0 6px 16px var(--tour-button-shadow);

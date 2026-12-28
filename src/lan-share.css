@@ -1,14 +1,14 @@
 @layer components {
 * { box-sizing:border-box; }
-html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--paper); color:var(--ink); font-family:var(--font-ui); }
-.lan-shell { width:100%; max-width:100%; height:100%; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); gap:12px; padding:14px 16px; background:var(--paper); border:1px solid var(--line-strong); overflow:hidden; }
+html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--workspace-canvas); color:var(--ink); font-family:var(--font-ui); }
+.lan-shell { width:100%; max-width:100%; height:100%; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); gap:12px; padding:14px 16px; background:var(--workspace-canvas); border:1px solid var(--line-strong); overflow:hidden; }
 .lan-head { width:100%; min-width:0; display:flex; align-items:center; justify-content:space-between; gap:10px; -webkit-app-region:drag; user-select:none; }
 .lan-brand { flex:1 1 auto; display:flex; align-items:center; gap:10px; min-width:0; }
 .lan-brand > div { flex:1 1 auto; min-width:0; }
 .lan-brand h1 { margin:0; font-size:15px; font-weight:650; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lan-brand p { margin:2px 0 0; font-size:12px; color:var(--ink-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lan-dot { width:9px; height:9px; border-radius:50%; flex:none; background:var(--ink-muted); }
-.lan-dot.is-live { background:var(--accent-9); box-shadow:0 0 0 3px var(--accent-soft); }
+.lan-dot.is-live { background:var(--state-ok); box-shadow:0 0 0 3px var(--state-ok-bg); }
 .lan-head-actions { display:flex; align-items:center; gap:6px; -webkit-app-region:no-drag; flex:none; }
 .lan-btn { height:30px; padding:0 11px; border:1px solid var(--line); border-radius:8px; background:var(--paper-raised); color:var(--ink); font:500 12px var(--font-ui); cursor:pointer; white-space:nowrap; flex:none; }
 .lan-btn:hover { background:var(--surface-hover); border-color:var(--line-strong); }
@@ -18,7 +18,7 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(
 .lan-icon-btn { width:30px; height:30px; flex:none; display:grid; place-items:center; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--ink-muted); cursor:pointer; }
 .lan-icon-btn:hover { background:var(--surface-hover); color:var(--ink); }
 #lan-close { border-color:var(--line); background:var(--paper-soft); color:var(--ink-soft); }
-#lan-close:hover { background:var(--danger); border-color:var(--danger); color:var(--on-accent); }
+#lan-close:hover { background:var(--danger-solid); border-color:var(--danger-solid); color:var(--on-danger); }
 .lan-icon-btn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
 .lan-qr-card { width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:10px; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--paper-raised); overflow:hidden; }
 .lan-qr-frame { width:188px; height:188px; display:grid; place-items:center; border-radius:12px; border:1px solid var(--line); background:var(--paper-soft); overflow:hidden; }
@@ -49,7 +49,6 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(
 #lan-text {flex:1;min-width:0;resize:none;outline:none;border:0;font:inherit;font-size:var(--text-1);color:var(--ink);background:transparent;line-height:1.68}
 #lan-send:not(:disabled),.lan-shared-tag {color:var(--accent-deep);background:var(--accent-soft)}
 .lan-section-head {flex-wrap:wrap}
-.lan-qr-card {background:linear-gradient(155deg,var(--paper-raised) 45%,color-mix(in srgb,var(--accent-soft) 45%,var(--paper-raised)))}
 @media(max-height:550px){.lan-qr-frame{width:148px;height:148px}.lan-qr-frame img{width:140px;height:140px}.lan-qr-card{gap:6px;padding:8px}}
 
 .lan-qr-frame [hidden] {display:none}
