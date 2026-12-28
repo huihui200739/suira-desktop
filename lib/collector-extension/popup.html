@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>收进任务</title><link rel="stylesheet" href="popup.css">
+<body>
+<header>随序 · 收进任务 <button id="disconnect" hidden>断开</button></header>
+<form id="pair" hidden>
+<label for="code">在随序设置的「快捷键 → 随手收集」生成配对码</label>
+<input required autocomplete="off" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" id="code" placeholder="8 位配对码">
+<button>连接本机随序</button>
+</form>
+<section hidden id="preview">
+<div id="origin"></div>
+<textarea id="body" rows="7" maxlength="200000" aria-label="将要收集的文字"></textarea>
+<div id="pictures"></div>
+<small id="hint"></small>
+<button id="send">收进任务</button>
+<button id="link">仅收链接</button>
+</section>
+<p id="msg" role="status"></p>
+<script src="popup.js"></script></body></html>

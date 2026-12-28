@@ -175,6 +175,10 @@ const MOCK = `
     emitState();
   };
   window.suira = window.suira || {};
+  window.suira.collection = {
+    status:async()=>({recent:[{id:'demo',title:'设计技巧'}]}),
+    drop:async data=>{window.__collected=data;return {ok:true};}
+  };
   window.suira.island = {
     getState: function(){
       if (scenario === 'error') return Promise.reject(new Error('主进程暂存状态读取失败'));
@@ -360,7 +364,7 @@ const PROBE = `
       await sleep(80);
       output.afterClick = metrics();
     } else if (scenario === 'hover') {
-      // 普通悬停/文字拖拽保持隐藏；只有 Files 拖入才展开。
+      // 普通悬停保持隐藏，文字可投进任务，文件可单独暂存。
       output.before = metrics();
       enter();
       await sleep(220);
@@ -370,6 +374,10 @@ const PROBE = `
       root.dispatchEvent(new DragEvent('dragenter', {bubbles:true,cancelable:true,dataTransfer:textTransfer}));
       await sleep(60);
       output.afterText = metrics();
+      var zone=document.querySelector('[data-destination="demo"]');
+      zone.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:textTransfer}));
+      await sleep(50);
+      output.collected=window.__collected;
       var fileTransfer = new DataTransfer();
       fileTransfer.items.add(new File(['test'], 'test.txt', {type:'text/plain'}));
       root.dispatchEvent(new DragEvent('dragenter', {bubbles:true,cancelable:true,dataTransfer:fileTransfer}));
@@ -719,7 +727,7 @@ async function runChecks(send) {
   check('普通悬停不显示胶囊或卡片', hover.afterEnter.mode === 'sleep'
     && hover.afterEnter.railHidden === true && hover.afterEnter.sheetHidden === true,
     hover.afterEnter.mode);
-  check('拖拽文字不会唤醒文件中转', hover.afterText.mode === 'sleep');
+  check('拖拽文字可指定任务', hover.afterText.mode === 'sheet' && hover.collected?.taskId==='demo' && hover.collected?.text==='不是文件');
   check('文件拖入时展开成暂存卡片', hover.afterClick.mode === 'sheet' && hover.afterClick.sheetHidden === false,
     hover.afterClick.mode);
   check('指针刚离开时卡片仍保留（留出移动到卡片的时间）', hover.afterLeaveShort.mode === 'sheet',

@@ -136,6 +136,14 @@ contextBridge.exposeInMainWorld('suira', {
     onError: (callback) => subscribe('stepshot:error', callback)
   },
   // 浮引岛：文件中转浮层。只传路径与元数据，文件本体不进渲染进程。
+  collection: {
+    status: () => ipcRenderer.invoke('collect:status'),
+    session: (id,minutes) => ipcRenderer.invoke('collect:session',{id,minutes}),
+    clipboard: () => ipcRenderer.invoke('collect:clipboard'),
+    drop: payload => ipcRenderer.invoke('collect:drop',payload),
+    browser: command => ipcRenderer.invoke('collect:browser',command),
+    onChanged: callback => subscribe('collect:changed',callback)
+  },
   island: {
     getState: () => ipcRenderer.invoke('island:get-state'),
     addPaths: (paths) => ipcRenderer.invoke('island:add-paths', paths),

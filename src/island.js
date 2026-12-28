@@ -109,10 +109,10 @@
     return Boolean(state.api && typeof state.api.setMode === 'function');
   }
 
-  function hasFiles(dataTransfer) {
+  function canReceiveDrop(dataTransfer) {
     if (!dataTransfer) return false;
     try {
-      return Array.from(dataTransfer.types || []).indexOf('Files') >= 0;
+      return Array.from(dataTransfer.types || []).some(type=>['Files','text/plain','text/uri-list'].includes(type));
     } catch {
       return false;
     }
@@ -592,17 +592,40 @@
     }
   }
 
+  async function showDropTargets(hasPaths) {
+    const zones=$('#collect-zones');
+    const api=window.suira?.collection;
+    if(!zones||!api)return;
+    const status=await api.status().catch(()=>null);
+    if(!status||!$('#island').classList.contains('is-drop'))return;
+    const destinations=[{id:'',title:status.active?.title||'临时收集'},
+      ...status.recent.filter(t=>status.active?t.id!==status.active.id:t.title!=='临时收集'),
+      {id:'pick',title:'其他任务…'}];
+    if(hasPaths)destinations.unshift({id:'stage',title:'暂存文件'});
+    zones.replaceChildren(...destinations.map(t=>{
+      const node=document.createElement('div');
+      node.dataset.destination=t.id;
+      const label=document.createElement('span');
+      label.textContent=t.title;
+      node.textContent=t.id==='stage'?'浮引岛':t.id===''?'默认收进':'收进';
+      node.append(label);
+      return node;
+    }));
+  }
+
   function setDropClass(active) {
     const root = $('#island');
     if (!root) return;
+    if(!active)$('#collect-zones')?.replaceChildren();
     root.classList.toggle('is-drop', Boolean(active));
     root.classList.toggle('is-drag-magnet', Boolean(active) && !isReducedMotion());
   }
 
   async function onDrop(event) {
-    if (!hasFiles(event.dataTransfer)) return;
+    if (!canReceiveDrop(event.dataTransfer)) return;
     event.preventDefault();
     if (state.receiving) return;
+    const destination=closestFrom(event.target,'[data-destination]')?.dataset.destination;
     state.dragDepth = 0;
     setDropClass(false);
     clearRestTimer();
@@ -610,6 +633,23 @@
     const api = state.api;
     const shelf = $('#shelf');
     const files = Array.from((event.dataTransfer && event.dataTransfer.files) || []);
+    if(window.suira?.collection && (destination!==undefined&&destination!=='stage'||!files.length)) {
+      state.receiving=true;
+      try {
+        const transfer=event.dataTransfer;
+        const url=transfer.getData('text/uri-list').split(/\r?\n/).find(s=>/^https?:\/\//i.test(s));
+        const payload={taskId:destination||'',url,text:transfer.getData('text/plain')||url};
+        const paths=files.map(file=>api.pathForFile(file)).filter(Boolean);
+        if(files.length===1&&/^image\/(?:png|jpeg|webp|gif|bmp)$/.test(files[0].type)&&files[0].size<=32*1024*1024){
+          payload.image=await files[0].arrayBuffer();
+        }else if(paths.length===files.length&&paths.length)payload.files=paths;
+        else if(files.length&&!url)throw Error('无法读取图片，请尝试复制后收集');
+        const result=await window.suira.collection.drop(payload);
+        if(result.ok)triggerCatchPulse();
+      }catch(error){toast(errorText(error,'收集失败'));}
+      finally{state.receiving=false;scheduleRest(1200);}
+      return;
+    }
     if (!files.length) {
       toast('没有读到拖入的文件');
       return;
@@ -734,24 +774,27 @@
 
     // 拖入：立刻展开成卡片，这是岛存在的主要理由
     root.addEventListener('dragenter', (event) => {
-      if (!hasFiles(event.dataTransfer)) return;
+      if (!canReceiveDrop(event.dataTransfer)) return;
       event.preventDefault();
       state.dragDepth += 1;
       clearHoverTimer();
       clearRestTimer();
       requestMode('sheet');
       setDropClass(true);
+      if(state.dragDepth===1)showDropTargets(Array.from(event.dataTransfer.types).includes('Files'));
     });
     root.addEventListener('dragover', (event) => {
-      if (!hasFiles(event.dataTransfer)) return;
+      if (!canReceiveDrop(event.dataTransfer)) return;
       event.preventDefault();
       try { event.dataTransfer.dropEffect = 'copy'; } catch {}
+      const target=closestFrom(event.target,'[data-destination]');
+      for(const zone of $('#collect-zones')?.children||[])zone.classList.toggle('over',zone===target);
       clearRestTimer();
       if (state.mode !== 'sheet') requestMode('sheet');
       setDropClass(true);
     });
     root.addEventListener('dragleave', (event) => {
-      if (!hasFiles(event.dataTransfer)) return;
+      if (!canReceiveDrop(event.dataTransfer)) return;
       state.dragDepth = Math.max(0, state.dragDepth - 1);
       if (state.dragDepth === 0) {
         setDropClass(false);

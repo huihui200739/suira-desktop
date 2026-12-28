@@ -268,7 +268,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   background: transparent;
   box-shadow: none;
 }
-.tool-dock[hidden] { display: none; }
+.tool-dock[hidden], .tool-dock .tool-button[hidden] { display: none; }
 .tool-capsule {
   display: inline-flex;
   align-items: center;
@@ -282,7 +282,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   backdrop-filter: blur(20px) saturate(1.18);
   max-width: calc(100vw - 24px);
 }
-.tool-dock.is-folded .tool-capsule > :not([data-action="expand"], [data-action="save"], [data-action="cancel"], [data-action="copy"]) { display: none; }
+.tool-dock.is-folded .tool-capsule > :not([data-action="expand"], [data-action="shelf"], [data-action="save"], [data-action="cancel"], [data-action="copy"]) { display: none; }
 .tool-capsule [hidden] { display: none; }
 #capture-root.is-annotating-drag .tool-dock,
 #capture-root.is-annotating-drag .tool-options,

@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "随序 · 收进任务",
+  "version": "1.0.0",
+  "description": "主动收集选区、帖子正文、来源和配图到本机随序。",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://pbs.twimg.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "收进随序任务"
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "打开收集预览"
+    }
+  }
+}

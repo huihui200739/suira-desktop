@@ -54,9 +54,23 @@
         <section class="page is-active" id="page-shelf" data-view="overview" aria-label="任务">
           <section class="station" id="station" aria-label="任务首页">
             <div class="station-tools">
+              <button id="collect-open" popovertarget="collect-menu"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 14v4q0 2 2 2h12q2 0 2-2v-4"/></svg><span>随手收集</span></button>
               <button id="station-all" title="查找任务或内容"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>全部任务 <kbd>Ctrl F</kbd></button>
               <button id="station-new" title="新建任务"><svg viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7q2 0 2 2v3m-9 7H5q-2 0-2-2m15-3v8m-4-4h8"/></svg>新建任务</button>
             </div>
+            <section id="collect-menu" popover aria-label="随手收集">
+              <strong id="collect-heading">收进临时收集</strong>
+              <button id="collect-clip">收集剪贴板<kbd></kbd></button>
+              <button id="collect-region">框选收集<kbd></kbd></button>
+              <p id="collect-tip"></p>
+              <div class="collect-choices">
+                <strong>选择任务，连续收集</strong>
+                <div><button data-minutes="10">10 分钟</button><button data-minutes="30">30 分钟</button><button data-minutes="0">手动结束</button></div>
+                <button id="collect-end" hidden>结束连续收集</button>
+              </div>
+              <p>只收集主动提交的内容。普通复制不加入任务。</p>
+              <button id="collect-settings">快捷键和浏览器扩展 <span>›</span></button>
+            </section>
             <div class="station-center">
               <form id="station-compose">
                 <div class="station-line">
@@ -751,6 +765,13 @@
               <label class="setting-row"><span><b>内容上限</b><small>默认 2000 条</small></span><input class="number-input" type="number" min="50" max="20000" id="setting-max"></label>
               <div class="setting-row"><span><b>OCR 语言</b><small>离线语言包已随应用提供</small></span><select id="setting-langs"><option value="chi_sim+eng">简体中文 + 英文</option><option value="chi_sim">简体中文</option><option value="eng">英文</option></select></div>
             </section>
+            <section class="setting-card" data-category="shortcuts">
+              <div class="setting-title"><b>随手收集</b><span>仅在你主动收集时保存到任务</span></div>
+              <label class="setting-row"><span><b>快捷键优先收集选区</b><small>临时复制选区后还原剪贴板，沿用选区读取排除名单。无选区时收集剪贴板。</small></span><span class="suira-switch"><input id="setting-collect-selection" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>建议相关任务</b><small>根据本机任务标题和近期素材的相似度，在临时收集后提供改放建议。</small></span><span class="suira-switch"><input id="setting-collect-suggest" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <div class="setting-row"><span><b>浏览器扩展</b><small>在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择「加载已解压的扩展」，选中打开的文件夹。</small></span><button type="button" class="quiet-btn" id="collect-folder">打开扩展文件夹</button></div>
+              <div class="setting-row"><span><b>连接浏览器</b><small id="collect-pair-status" role="status">在扩展中输入配对码，随序退出后需重新配对。</small></span><button type="button" class="quiet-btn" id="collect-pair">生成配对码</button><button type="button" class="quiet-btn" id="collect-stop" hidden>断开</button></div>
+            </section>
             <section class="setting-card">
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M8 14h8"/></svg></span><b>快捷键</b></span><span>输入框与输入法优先</span></div>
               <label class="setting-row"><span><b>启用全局快捷键</b><small>在其他应用里也能使用，冲突时自动跳过。</small></span><span class="suira-switch"><input type="checkbox" id="setting-global-shortcuts"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
@@ -768,6 +789,26 @@
               </details>
               <div class="setting-title setting-title-row"><b>常用快捷键</b><span>点击输入框录制组合键</span></div>
               <div class="shortcut-edit-list">
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-collect">
+                    <span class="shortcut-edit-head"><b>随手收集</b><span class="shortcut-status" id="status-collect"></span></span>
+                    <small>选中文字或复制内容后，直接收进任务</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-collect" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="collect" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
+                <div class="setting-row shortcut-edit">
+                  <label class="shortcut-edit-copy" for="setting-key-collectCapture">
+                    <span class="shortcut-edit-head"><b>框选收集</b><span class="shortcut-status" id="status-collectCapture"></span></span>
+                    <small>框选屏幕，松开鼠标收进任务</small>
+                  </label>
+                  <div class="shortcut-edit-controls">
+                    <input class="shortcut-input" type="text" id="setting-key-collectCapture" readonly placeholder="点击录入">
+                    <button class="quiet-btn shortcut-clear-btn" data-shortcut-clear="collectCapture" type="button" title="解除绑定后不再响应该快捷键">清除</button>
+                  </div>
+                </div>
                 <div class="setting-row shortcut-edit">
                   <label class="shortcut-edit-copy" for="setting-key-longCapture">
                     <span class="shortcut-edit-head"><b>长截图</b><span class="shortcut-status" id="status-longCapture"></span></span>
@@ -1032,7 +1073,7 @@
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="components/search-excerpt.js"></script>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
-  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="folder-catalog.js"></script><script src="folder-style.js"></script><script src="task-station.js"></script><script src="app.js"></script>
+  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="folder-catalog.js"></script><script src="folder-style.js"></script><script src="task-station.js"></script><script src="app.js"></script><script src="collection.js"></script>
   <script src="library-tools.js"></script><script src="studio.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>

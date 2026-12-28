@@ -737,7 +737,7 @@ const check = (name, cond, detail) => {
       });
     })()`);
     const bd = JSON.parse(bindings);
-    const buttonsWithAction = ['undo', 'redo', 'lock-size', 'reselect', 'cancel', 'pin', 'save', 'ocr', 'translate', 'copy', 'long', 'fold', 'expand', 'qr', 'watermark'];
+    const buttonsWithAction = ['undo', 'redo', 'lock-size', 'reselect', 'cancel', 'pin', 'shelf', 'save', 'ocr', 'translate', 'copy', 'long', 'fold', 'expand', 'qr', 'watermark'];
     check('工具栏带 data-action 的按钮数量完整', bd.total === buttonsWithAction.length, bindings);
     const wired = bd.classes.map((c) => String(c).split('|')[1]);
     for (const action of buttonsWithAction) {

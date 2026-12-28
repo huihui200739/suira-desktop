@@ -119,7 +119,7 @@
       const item = row.item;
       const view = row.view || {};
       return [
-        item.title, view.title, view.text, view.bodyText, item.text, item.filePath,
+        item.title, view.title, view.text, view.bodyText, item.text, item.filePath, item.meta?.collectionAuthor, item.meta?.collectionUrl,
         ...(view.ocrChildren || []).flatMap((child) => [child.title, child.text])
       ].filter(Boolean).join('\n').toLocaleLowerCase();
     };
@@ -200,6 +200,8 @@
     const sourceLabelFor = item => {
       if (kindOf(item) === 'note') return '速记 · 编辑后同步更新';
       if (kindOf(item) === 'markdown') return 'Markdown 文档';
+      if(item.meta?.collectionUrl)return [item.meta.collectionAuthor,item.source?.appName||'网页'].filter(Boolean).join(' · ');
+      if(item.source?.type==='selection')return item.source.appName||'选区';
       const base = item.source?.type === 'derived' ? '' : SOURCE_LABELS[item.source?.type] || item.source?.app || '本地收集';
       if (item.kind === 'files' && item.filePath) return item.filePath;
       return base ? `来源：${base}` : '';
@@ -321,7 +323,7 @@
           ${contentHtml}
           <div class="entry-foot">
             <span class="entry-source" title="${esc(sourceLabelFor(item))}">${esc(sourceLabelFor(item))}</span>
-            <div class="entry-ops">${entryActionsHtml(item)}</div>
+            <div class="entry-ops">${/^https?:\/\//i.test(item.meta?.collectionUrl||'')?'<button type="button" data-collection-url="'+esc(item.meta.collectionUrl)+'">查看原文</button>':''}${entryActionsHtml(item)}</div>
           </div>
         </div>`;
 
@@ -487,6 +489,8 @@
       state.selectedId = itemId;
       state.focusId = itemId;
 
+      const source=event.target.closest('[data-collection-url]');
+      if(source){window.suira.workspace.openLink(source.dataset.collectionUrl);return;}
       const verBtn = event.target.closest('[data-ver]');
       if (verBtn) {
         if (verBtn.dataset.ver === 'raw') state.rawModeIds.add(itemId);

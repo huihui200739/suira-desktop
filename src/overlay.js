@@ -3562,6 +3562,7 @@ function setupEvents() {
   root.addEventListener('pointercancel', cancelPointer);
   root.addEventListener('lostpointercapture', () => { if (state.drawing) cancelPointer(); });
 
+  if (editorMode) $('[data-action="shelf"]',toolDock).hidden=true;
   $$('[data-shortcut]', toolDock).forEach(button => {
     const shortcut = { escape: 'Esc', enter: 'Enter', delete: 'Delete' }[button.dataset.shortcut] || button.dataset.shortcut.toUpperCase();
     const label = button.getAttribute('title') || [...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE)?.textContent.trim() || button.textContent.trim();
@@ -3603,6 +3604,7 @@ function setupEvents() {
       else if (action === 'lock-size') {lockSize(!sizeLocked);renderSelection();}
       else if (action === 'reselect') clearSelection();
       else if (action === 'cancel') cancel();
+      else if (action === 'shelf' && !editorMode) finish('shelf');
       else if (action === 'save') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('save'); }
       else if (action === 'pin') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('pin'); }
       else if (action === 'copy') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('copy'); }
@@ -4537,9 +4539,12 @@ async function handleShown(options) {
  * 少一次重复点击，也保证按键语义与最终动作一致。
  */
 function applyIntent(intent) {
-  if (!intent || intent === 'copy' || intent === 'save' || intent === 'shelf') return;
+  if (!intent || intent === 'copy' || intent === 'save') return;
   state.intent = intent;
-  if (intent === 'ocr' || intent === 'ocr-return' || intent === 'document-text') {
+  if (intent === 'shelf') {
+    if(hintBrand)hintBrand.textContent='框选收集';
+    showAction('松手收进任务 · Esc 取消');
+  } else if (intent === 'ocr' || intent === 'ocr-return' || intent === 'document-text') {
     // 提示用户这一趟是要提字的，不必再找工具栏
     if (hintBrand) hintBrand.textContent = '截图提字';
     showAction('框选要识别的区域，完成后自动识别');
@@ -4569,6 +4574,7 @@ function autoAdvanceForIntent() {
   if (intent === 'ocr' || intent === 'ocr-return' || intent === 'document-text') startOcr();
   else if(intent==='document-image')finish('insert');
   else if (intent === 'translate') startTranslate();
+  else if (intent === 'shelf') finish('shelf');
   else if (intent === 'pin') finish('pin');
   else if (intent === 'long') startLongSelection();
 }

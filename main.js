@@ -258,7 +258,7 @@ windowIpc.handleSync('theme:initial', () => themeController?.snapshot());
 windowIpc.handle('theme:state', () => themeController?.snapshot() || null);
 let ocr = null;
 let actions = null;
-let chooseTask;
+let chooseTask, quickCollect, browserCollect;
 let captureWorkflow,undoLastDeletion;
 let mainWindow = null;
 let settingsWindow = null;
@@ -467,6 +467,8 @@ function shortcutBindings() {
     quick: settings.shortcutQuick ?? DEFAULT_BINDINGS.quick,
     capture: settings.shortcutCapture ?? DEFAULT_BINDINGS.capture,
     longCapture: settings.shortcutLongCapture ?? (actionKey(store.getPanelBindings(),'long-capture') ? panelAccelerator(actionKey(store.getPanelBindings(),'long-capture')) : ''),
+    collect: settings.shortcutCollect ?? DEFAULT_BINDINGS.collect,
+    collectCapture: settings.shortcutCollectCapture ?? DEFAULT_BINDINGS.collectCapture,
     launchpad: settings.shortcutLaunchpad ?? DEFAULT_BINDINGS.launchpad,
     panelCycle: settings.shortcutPanelCycle ?? DEFAULT_BINDINGS.panelCycle,
     pinnedToggle: settings.shortcutPinnedToggle ?? DEFAULT_BINDINGS.pinnedToggle,
@@ -484,6 +486,8 @@ const SHORTCUT_SETTING_KEYS = {
   quick: 'shortcutQuick',
   capture: 'shortcutCapture',
   longCapture: 'shortcutLongCapture',
+  collect: 'shortcutCollect',
+  collectCapture: 'shortcutCollectCapture',
   launchpad: 'shortcutLaunchpad',
   panelCycle: 'shortcutPanelCycle',
   pinnedToggle: 'shortcutPinnedToggle',
@@ -804,6 +808,7 @@ async function addAgentSessionToShelf(session) {
 }
 
 function broadcast(channel, payload) {
+  if(channel==='tasks:changed')quickCollect?.syncSession();
   if (channel === 'content:changed') {
     contentRevision += 1;
     if (clipboardPreviewWindow && !clipboardPreviewWindow.isDestroyed() && clipboardPreviewWindow.isVisible() && clipboardPreviewState.itemIds.length) {
@@ -3574,8 +3579,7 @@ async function reopenCapture(context) {
 }
 
 async function completeCapture(dataUrl, action, session, draft, region) {
-  const targetId = action === 'shelf' ? await chooseTask() : '';
-  if (action === 'shelf' && (!targetId || session !== capturePayload)) return { ok:false, canceled:true };
+  const targetId = action === 'shelf' ? quickCollect.current()?.id : '';
   const { image, filePath: writtenPath, png } = await saveDataUrlImage(dataUrl);
   let savedFilePath = '';
   if (action === 'save') {
@@ -3599,12 +3603,10 @@ async function completeCapture(dataUrl, action, session, draft, region) {
   if ((action === 'copy' || (action === 'save' && session.reedit)) && session === capturePayload) {
     await writeClipboardImage(image, { png, beforeWrite: () => session === capturePayload });
   }
-  if (!session.reedit && ['copy','save','pin','shelf'].includes(action)) captureWorkflow?.enqueue(item.id);
+  if (!session.reedit && ['copy','save','pin'].includes(action)) captureWorkflow?.enqueue(item.id);
   if (action === 'shelf') {
-    const task = store.getTask(targetId);
-    if (!task || task.archived || !store.addItemToTask(targetId, item.id)) return { ok:false, error:'目标任务已不存在' };
-    await store.save();
-    broadcast('tasks:changed');
+    await quickCollect.collect([{itemId:item.id}],{taskId:targetId,temporary:!targetId});
+    if(!session.reedit)captureWorkflow?.enqueue(item.id,{attached:true});
   } else if (action === 'ocr') {
     if (!item) throw new Error('截图保存失败');
     const result = await actions.execute(item.id, 'ocr.local');
@@ -3642,11 +3644,8 @@ async function completeCapture(dataUrl, action, session, draft, region) {
       reedit.displayId = screen.getDisplayNearestPoint({ x: Math.round(reedit.bounds.x + x + w / 2), y: Math.round(reedit.bounds.y + y + h / 2) }).id;
     }
     showCapturePreview(image, item.id, { reedit });
-  } else if (mainWindow && !mainWindow.isDestroyed()) {
-    const messages = {
-      pin: '截图已钉在桌面',
-      shelf: '截图已加入「' + store.getTask(targetId)?.title + '」'
-    };
+  } else if (action !== 'shelf' && mainWindow && !mainWindow.isDestroyed()) {
+    const messages = { pin: '截图已钉在桌面' };
     mainWindow.webContents.send('app:toast', { message: messages[action] || '截图已处理', type: 'success' });
   }
   return { ok: true, filePath, savedFilePath, item };
@@ -4512,6 +4511,7 @@ const desktopToast = createToastWindowController({
     }
   },
   onAction: async (actionId, ctx) => {
+    if (ctx?.kind === 'collection') return quickCollect.act(actionId,ctx);
     if (ctx?.kind === 'onboarding-ready') {
       if (actionId === 'try-capture') return beginScreenCapture('shortcut');
       if (actionId === 'open-main') { showMain('shelf'); return { ok: true }; }
@@ -4567,6 +4567,128 @@ async function handleOnboardingClosed({ completed = false, skipped = false, open
   }
 }
 
+// Collect only in response to an explicit action. Normal copy never routes into a task.
+let readingCollection = false;
+const { createQuickCollect, webUrl } = require('./lib/quick-collect');
+function collectionNotice(options) {
+  return desktopToast.show(options).catch(error=>reportDiagnostic('warn','collection-toast',error));
+}
+function collectionFailure(error) {
+  const message=error?.message || '收集失败，请重试';
+  collectionNotice({type:'error',title:message,durationMs:3200});
+  return {ok:false,error:message};
+}
+function collectionImage(bytes) {
+  if (!bytes?.byteLength || bytes.byteLength>32*1024*1024) throw Error('图片需小于 32 MB');
+  const image=nativeImage.createFromBuffer(Buffer.from(bytes));
+  if(image.isEmpty())throw Error('图片无法读取，请尝试框选收集');
+  return image;
+}
+async function collectionSnapshot() {
+  const snap=await clipboardHistory.readClipboardSnapshot({withSource:true});
+  snap.url=webUrl(snap.url);
+  return snap;
+}
+async function collectFromDesktop(trySelection=false) {
+  if(readingCollection)return {ok:false,canceled:true};
+  readingCollection=true;
+  try {
+    let selected,fg;
+    const settings=store.getSettings();
+    if(trySelection && settings.collectSelection!==false) {
+      const start=panelNative.foreground();
+      if(start&&!start.isDesktop&&Number(start.pid)!==process.pid) {
+        fg=await foregroundProbe.query(start.hwnd).catch(()=>null);
+        scheduleForegroundStop();
+        if(fg&&Number(fg.pid)===Number(start.pid)) {
+          if(shouldExcludeCapture({text:'',processName:fg.processName,windowTitle:fg.title,excludeSensitive:settings.pauseSensitive}).excluded)
+            throw Error('已跳过敏感窗口');
+          selected=await selectionReader.read(fg,{...settings,selectionEnabled:true},collectionSnapshot);
+        }
+      }
+    }
+    const snap=selected||await collectionSnapshot();
+    const source=selected?{type:'selection',appName:fg.processName}:{type:'clipboard'};
+    const input={source,url:snap.url};
+    if(snap.files.length===1 && /^[a-z]:[\\/].+\.(?:png|jpe?g|webp|gif|bmp)$/i.test(snap.files[0])) {
+      const file=snap.files[0];
+      try {
+        if((await fsp.stat(file)).size<=32*1024*1024){
+          input.image=collectionImage(await fsp.readFile(file));
+          input.title=path.basename(file);
+        }
+      } catch { /* Retain the file reference if no preview can be decoded. */ }
+      if(!input.image)input.files=snap.files;
+    } else if(snap.files.length)input.files=snap.files;
+    else if(snap.imageBuffer)input.image=collectionImage(snap.imageBuffer);
+    else input.text=snap.text||snap.url;
+    return await quickCollect.collect([input]);
+  } catch(error){return collectionFailure(error);}
+  finally {readingCollection=false;}
+}
+async function startCollectCapture() {
+  try {
+    const result=await beginScreenCapture('shortcut',{intent:'shelf'});
+    if(!result.ok&&!result.canceled)throw Error(result.error||'无法开始截图');
+    return result;
+  } catch(error){return collectionFailure(error);}
+}
+async function collectionSession(id,minutes) {
+  try {
+    if(id==='pick'){
+      id=await chooseTask({collect:true});
+      if(!id)return {ok:false,canceled:true};
+      await store.save();
+      broadcast('tasks:changed');
+    }
+    if(typeof id!=='string')throw Error('请选择任务');
+    const status=quickCollect.start(id,minutes);
+    const title=status.active?'连续收进「'+status.active.title+'」':'已结束连续收集';
+    collectionNotice({title,subtitle:id?(minutes?minutes+' 分钟':'直到手动结束')+' · 仅收集主动提交的内容':'',durationMs:3000});
+    return {ok:true,...status};
+  } catch(error){return collectionFailure(error);}
+}
+async function collectDrop(payload) {
+  try {
+    let taskId=payload?.taskId;
+    if(taskId==='pick'){
+      taskId=await chooseTask({collect:true});
+      if(!taskId)return {ok:false,canceled:true};
+    }
+    const {files,image,text,url}=payload;
+    const input={url,source:{acquisitionMethod:'island-drop'}};
+    if(Array.isArray(files)&&files.length){
+      if(files.length>64||!files.every(f=>typeof f==='string'&&path.isAbsolute(f)))throw Error('请拖入不超过 64 个本地文件');
+      input.files=files;
+    } else if(image)input.image=collectionImage(image);
+    else input.text=text||webUrl(url);
+    return await quickCollect.collect([input],{taskId});
+  } catch(error){return collectionFailure(error);}
+}
+function registerCollection() {
+  quickCollect=createQuickCollect({
+    store,chooseTask,image:addImageToStore,notify:collectionNotice,
+    changed:kind=>{
+      if(kind==='items'){broadcast('content:changed');broadcast('tasks:changed');}
+      broadcast('collect:changed');
+      refreshTrayMenu();
+    }
+  });
+  browserCollect=require('./lib/collect-browser').createBrowserCollector({
+    directory:path.join(userRoot(),'browser-extension'),open:dir=>shell.openPath(dir),
+    collect:async inputs=>{
+      const result=await quickCollect.collect(inputs.map(input=>input.bytes ?
+        {...input,image:collectionImage(input.bytes)}:input));
+      return {count:result.count};
+    }
+  });
+  windowIpc.handle('collect:status',()=>quickCollect.status());
+  windowIpc.handle('collect:clipboard',()=>collectFromDesktop());
+  windowIpc.handle('collect:session',(_,p)=>collectionSession(p?.id,p?.minutes));
+  windowIpc.handle('collect:drop',(_,p)=>collectDrop(p));
+  windowIpc.handle('collect:browser',(_,command)=>browserCollect.command(command));
+}
+
 function registerIpc() {
   registerAgentRadarIpc({
     handle: (channel, handler) => windowIpc.handle(channel, handler),
@@ -4612,6 +4734,7 @@ function registerIpc() {
   voice.registerIpc();
   pins.registerIpc();
   desktopToast.registerIpc();
+  registerCollection();
   noteDomain.registerIpc();
   registerTranslationIpc({ handle: windowIpc.handle, translateStatus, runTranslation });
   windowIpc.handle('models:status', () => modelPacks.status());
@@ -5018,6 +5141,10 @@ function registerIpc() {
     writeClipboardText,
     writeClipboardImage,
     addTextToShelf: async ({ text, title, source }) => {
+      if(quickCollect.current()){
+        const result=await quickCollect.collect([{text,title,source:{type:'derived',acquisitionMethod:source||'ocr'}}]);
+        return {ok:true,id:result.ids[0],message:'已收进「'+result.title+'」'};
+      }
       const taskId = await chooseTask();
       if (!taskId) return { ok:false, canceled:true };
       const target = store.getTask(taskId);
@@ -6958,6 +7085,13 @@ function buildTrayMenu() {
     { label: '应用启动台', click: toggleLaunchpad },
     { label: '设置', click: () => showMain('settings') },
     { type: 'separator' },
+    { label:'收集剪贴板', click:()=>collectFromDesktop() },
+    { label:'框选收集', click:startCollectCapture },
+    { label:quickCollect?.current()?'连续收集 · '+quickCollect.current().title.replaceAll('&','&&'):'连续收集',
+      submenu:[
+        ...[10,30,0].map(m=>({label:'选择任务 · '+(m?m+' 分钟':'直到手动结束'),click:()=>collectionSession('pick',m)})),
+        {label:'结束连续收集',enabled:!!quickCollect?.current(),click:()=>collectionSession('',0)}
+      ] },
     { label: '截图', click: () => beginScreenCapture('tray') },
     { label: '长截图', click: () => beginScreenCapture('tray', { intent: 'long' }) },
     { label: '录屏', click: () => recorderControllerRef?.open?.() },
@@ -7071,6 +7205,8 @@ function registerShortcuts() {
     handlers: {
       ...Object.fromEntries(KEY_ROWS.flat().map(key=>[panelShortcutName(key),()=>runGlobalPanelKey(key)])),
       quick: toggleQuickPanel,
+      collect: () => collectFromDesktop(true),
+      collectCapture: startCollectCapture,
       capture: () => beginScreenCapture('shortcut'),
       longCapture: () => dispatchGlobalPanelAction('long-capture'),
       launchpad: toggleLaunchpad,
@@ -7573,6 +7709,7 @@ let stopCalendarSubTimer = null;
 let stopLanTransfer = null;
 let stopCalendarReminderTimer = null;
 
+app.on('before-quit', () => { quickCollect?.dispose(); browserCollect?.stop(); });
 app.on('before-quit', () => agentRadarService?.setWatching(false));
 app.on('before-quit', createQuitCoordinator({
   pendingWindows: () => [...workspaceWindows.values()].filter(win => !win.isDestroyed() && !win.__allowClose),

@@ -147,3 +147,22 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
   #station .station-under > span {display:none}
   #station .tray b {font-size:var(--text-2)}
 }
+
+#station #collect-open span {max-width:155px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#station #collect-open.collecting {color:var(--accent-deep)}
+#station #collect-menu {
+  position:fixed;inset:96px 24px auto auto;margin:0;padding:12px;width:min(318px,calc(100vw - 24px));
+  max-height:calc(100vh - 112px);overflow:auto;text-align:left;box-sizing:border-box;
+  color:var(--ink);background:var(--paper-raised);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 8px 32px color-mix(in srgb,var(--station-depth) 15%,transparent);
+  font-size:13px;line-height:1.55;
+  strong {display:block;padding:6px 9px;overflow-wrap:anywhere}
+  button {width:100%;justify-content:space-between;padding:8px 9px;font-size:13px;border-radius:9px}
+  button:hover,button:focus-visible {background:var(--workspace-track)}
+  p {font-size:12px;color:var(--ink-muted);margin:6px 9px 10px}
+  .collect-choices {border-top:1px solid var(--line);padding-top:6px}
+  .collect-choices div {display:flex;gap:6px;padding:3px 6px}
+  .collect-choices div button {background:var(--workspace-track);justify-content:center;padding-inline:2px}
+  #collect-end {justify-content:center;color:var(--accent-deep)}
+  #collect-settings {color:var(--ink-muted);border-top:1px solid var(--line);border-radius:0;padding-bottom:4px}
+}

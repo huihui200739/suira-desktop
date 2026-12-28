@@ -1959,6 +1959,8 @@ async function refreshSettings() {
     if (emptyKey) emptyKey.hidden = Boolean(compact);
   };
   syncLivePreview(settings.panelCompact===true);
+  $('#setting-collect-selection').checked=settings.collectSelection!==false;
+  $('#setting-collect-suggest').checked=settings.collectSuggest!==false;
   $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;renderSelectionExclusions(settings.selectionExcludedApps||[]);
   $('#setting-global-shortcuts').checked=settings.globalShortcutsEnabled===true;
   syncAutoLaunchUi(settings);
@@ -1993,6 +1995,8 @@ function bindSettings() {
     if (event.detail === 'shortcuts' || event.detail === 'ai') refreshShortcuts().catch(() => {});
   });
   $('#setting-panel-recent').onchange=event=>window.suira.settings.update({panelRecent:event.target.checked});
+  $('#setting-collect-selection').onchange=event=>window.suira.settings.update({collectSelection:event.target.checked});
+  $('#setting-collect-suggest').onchange=event=>window.suira.settings.update({collectSuggest:event.target.checked});
   $('#setting-selection').onchange=event=>window.suira.settings.update({selectionEnabled:event.target.checked});
   $('#save-selection-exclusions').onclick=async()=>{await saveSelectionExclusions($('#setting-selection-exclusions').value.split(/[\n,;，；]+/));};
   const addSelectionExclusion = async () => {
@@ -2518,6 +2522,8 @@ function prettyAccelerator(accelerator) {
 function bindShortcutEditors() {
   const editors = [
     { name: 'quick', input: $('#setting-key-quick'), status: $('#status-quick') },
+    { name: 'collect', input: $('#setting-key-collect'), status: $('#status-collect') },
+    { name: 'collectCapture', input: $('#setting-key-collectCapture'), status: $('#status-collectCapture') },
     { name: 'longCapture', input: $('#setting-key-longCapture'), status: $('#status-longCapture') },
     { name: 'capture', input: $('#setting-key-capture'), status: $('#status-capture') },
     { name: 'momentary', input: $('#setting-key-momentary'), status: $('#status-momentary') },
@@ -2812,6 +2818,8 @@ async function refreshShortcuts() {
     };
     render('quick', '#setting-key-quick', '#status-quick');
     render('capture', '#setting-key-capture', '#status-capture');
+    render('collect', '#setting-key-collect', '#status-collect');
+    render('collectCapture', '#setting-key-collectCapture', '#status-collectCapture');
     render('longCapture', '#setting-key-longCapture', '#status-longCapture');
     window.WorkspaceUI?.shortcuts(snapshot);
     render('launchpad', '#setting-key-launchpad', '#status-launchpad');
