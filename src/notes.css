@@ -97,12 +97,11 @@ html.notes-window {
   flex:none; border-radius:4px; padding-block:2px;
   font-size:clamp(20px,3.8vw,24px); font-weight:600; line-height:1.32; letter-spacing:var(--tracking-display);
   text-autospace:normal; font-kerning:normal;
-  transition:font-size var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+  transition:font-size var(--dur-fast) var(--ease-out);
 }
 .note-page-title[data-has-title="false"]:not(:focus) {
-  font-size:12px; font-weight:500; line-height:1.4; height:22px; letter-spacing:0; opacity:.62;
+  font-size:12px; font-weight:500; line-height:1.4; height:22px; letter-spacing:0;
 }
-.note-page-title[data-has-title="false"]:hover:not(:focus) { opacity:.9; }
 .note .note-body {
   flex:1; min-height:0; overflow:auto;
   font:400 15.5px/1.72 var(--font-ui); letter-spacing:0;

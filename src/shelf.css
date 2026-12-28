@@ -131,7 +131,7 @@
 
 #page-shelf .text-filters :is(.filter-count, .num) {
   font-size: 0.7rem;
-  opacity: 0.62;
+  color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 

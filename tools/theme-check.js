@@ -9,11 +9,32 @@ const probe=`(()=>{const r=document.documentElement,s=getComputedStyle(r),n=docu
  // Exercise actual component rules as well as the palette. Resolve color-mix through canvas.
  const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
  const rgba=value=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data)};
+ // Hidden Electron windows can pause halfway through a color transition.
+ // Sample the target palette without changing the app's animation settings.
+ function settleColors(element){
+   for(const animation of element.getAnimations()){
+     if(['color','background-color'].includes(animation.transitionProperty))animation.finish();
+   }
+ }
  v.controls={};
  for(const selector of ['#create','#ocr-copy-all','#ocr-copy-all kbd','#bar','#search']){
    const element=document.querySelector(selector);if(!element)continue;
+   settleColors(element);
    const style=getComputedStyle(element);
    v.controls[selector]={ink:rgba(style.color),fill:rgba(style.backgroundColor)};
+ }
+ // Check small labels against their enclosing surface, including any extra fading.
+ for(const [selector,surface,pseudo] of [
+   ['#page-shelf .filter-count','#page-shelf'],
+   ['#note-page-title','.note','::placeholder'],
+   ['#lan-text','#lan-compose','::placeholder']
+ ]){
+   const element=document.querySelector(selector);if(!element)continue;
+   settleColors(element);
+   const style=getComputedStyle(element,pseudo),ink=rgba(style.color);
+   const fill=rgba(getComputedStyle(element.closest(surface)).backgroundColor);
+   const a=ink[3]/255 * Number(style.opacity) * (pseudo?Number(getComputedStyle(element).opacity):1);
+   v.controls[selector]={ink:ink.slice(0,3).map((c,i)=>Math.round(c*a+fill[i]*(1-a))),fill};
  }
  return v;})()`;
 const expectedRoles=['main','panel','calendar','markdown','text','notes','clipboard','island','voice','overlay','editor','pin','longCapture','picker','longPreview','longOutline','export','settings','clipboardPreview','lanShare','recorder','stepshot','ocrWindow','onboarding','taskPicker','toast'];
@@ -76,14 +97,17 @@ const windowSpecs=[['panel','quickpanel',''],['calendar','index','tool=calendar'
    const state=await client.evaluate('window.suira.theme.state()');
    const result=await until(async()=>{const r=await rpc();const map=byRole(r.all);return expectedRoles.every(role=>{const w=map.get(role);return w&&w.preset===preset&&w.slate===state.palette[mode].slate[1];})?r:null;});
    for(const w of result.all){const ink=w.ink.match(/[\d.]+/g).slice(0,3).map(Number),button=w.button.match(/[\d.]+/g).slice(0,3).map(Number);assert.ok(contrast(ink,button)>=4.5,w.name+' primary contrast');}
-   const roles=byRole(result.all);
-   for(const [role,selector] of [['taskPicker','#create'],['taskPicker','#search'],['ocrWindow','#ocr-copy-all'],['ocrWindow','#ocr-copy-all kbd'],['clipboard','#bar']]){
+   const roles=byRole(result.all),controlContrast={};
+   for(const [role,selector] of [['taskPicker','#create'],['taskPicker','#search'],['ocrWindow','#ocr-copy-all'],['ocrWindow','#ocr-copy-all kbd'],['clipboard','#bar'],
+     ['main','#page-shelf .filter-count'],['notes','#note-page-title'],['lanShare','#lan-text']]){
      const control=roles.get(role).controls[selector],label=mode+' '+preset+' '+selector;
      assert.ok(control,label+' missing');
      assert.equal(control.fill[3],255,label+' needs an opaque surface');
-     assert.ok(contrast(control.ink.slice(0,3),control.fill.slice(0,3))>=4.5,label+' text contrast');
+     const ratio=contrast(control.ink.slice(0,3),control.fill.slice(0,3));
+     assert.ok(ratio>=4.5,label+' text contrast '+ratio.toFixed(2)+' '+JSON.stringify(control));
+     controlContrast[selector]=Number(ratio.toFixed(2));
    }
-   records.push({preset,mode,windows:result.all.length,slate:result.all[0].slate});console.log('PASS',preset,mode,result.all.length,'windows');
+   records.push({preset,mode,windows:result.all.length,slate:result.all[0].slate,controlContrast});console.log('PASS',preset,mode,result.all.length,'windows');
  }
  await client.evaluate('window.suira.settings.update({themePreset:"paper",theme:"light",accentSource:"windows"})');await rpc({accent:'10c080ff'});
  await until(()=>client.evaluate('window.suira.theme.state().then(s=>s.dominant==="#10c080")'));const accentState=await client.evaluate('window.suira.theme.state()');assert.equal(accentState.palette.light.slate[1],presetPalette('paper').light.slate[1]);
