@@ -1739,8 +1739,8 @@ html, body {
   --panel-app-icon-filter: drop-shadow(0 3px 3px #14263816);
 }
 .tool-item {
-  --panel-tool-tile-bg: var(--paper-sheet);
-  --panel-tool-tile-hover-bg: var(--slate-4);
+  --panel-tool-tile-bg: var(--panel-search-surface);
+  --panel-tool-tile-hover-bg: var(--panel-search-hover);
   --panel-tool-tile-edge: var(--floating-edge);
   --panel-tool-tile-shadow: var(--shadow-card);
   --panel-tool-item-shadow: inset 0 1px 0 var(--floating-edge),0 3px 10px #14263808;
@@ -1914,8 +1914,8 @@ html, body {
 }
 @media(prefers-color-scheme:dark) {
 .panel .tool-item {
-  --panel-tool-tile-bg: var(--paper-sheet);
-  --panel-tool-tile-hover-bg: var(--slate-4);
+  --panel-tool-tile-bg: var(--panel-search-surface);
+  --panel-tool-tile-hover-bg: var(--panel-search-hover);
   --panel-tool-tile-edge: rgba(218, 232, 255, 0.16);
   --panel-tool-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px -4px rgba(0, 0, 0, 0.44);
 }

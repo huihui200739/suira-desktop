@@ -76,7 +76,7 @@
         const s = String(child.text || '');
         return sum + s.length * 31 + (s.match(/\n/g) || []).length;
       }, 0);
-      const bodyText = rawMode ? rawBodyText(item) : cleanBodyText(item, view);
+      const bodyText = item.caption || (rawMode ? rawBodyText(item) : cleanBodyText(item, view));
       const bodyLines = (bodyText.match(/\n/g) || []).length;
       return `${item.kind}|${rawMode}|${state.selectMode ? 1 : 0}|${bodyText.length}:${bodyLines}|${ocr.length}:${ocrSig}|${String(view.title || item.title || '').length}`;
     };
@@ -91,7 +91,8 @@
           const lines = String(child.text || '').split('\n');
           return sum + lines.reduce((acc, line) => acc + Math.max(1, Math.ceil(line.length / Math.max(18, charsPerLine - 10))), 0);
         }, 0);
-        return Math.max(150, 128 + ocrLines * 22);
+        const captionLines = row.item.caption?.split('\n').reduce((n,line) => n + Math.max(1,Math.ceil(line.length / charsPerLine)),0) || 0;
+        return Math.max(150, 128 + (ocrLines + captionLines) * 22);
       }
       const text = state.rawModeIds.has(row.item.id) ? rawBodyText(row.item) : cleanBodyText(row.item, row.view);
       const wrappedLines = text.split('\n').reduce((acc, line) => acc + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
@@ -119,7 +120,7 @@
       const item = row.item;
       const view = row.view || {};
       return [
-        item.title, view.title, view.text, view.bodyText, item.text, item.filePath, item.meta?.collectionAuthor, item.meta?.collectionUrl,
+        item.title, item.caption, view.title, view.text, view.bodyText, item.text, item.filePath, item.meta?.collectionAuthor, item.meta?.collectionUrl,
         ...(view.ocrChildren || []).flatMap((child) => [child.title, child.text])
       ].filter(Boolean).join('\n').toLocaleLowerCase();
     };
@@ -155,7 +156,7 @@
         if (row.item.kind === 'text' || row.item.kind === 'link') {
           return acc + cleanBodyText(row.item, row.view).trim().length;
         }
-        return acc + (row.view?.ocrChildren || []).reduce((sum, child) => sum + String(child.text || '').trim().length, 0);
+        return acc + (row.item.caption?.length || 0) + (row.view?.ocrChildren || []).reduce((sum, child) => sum + String(child.text || '').trim().length, 0);
       }, 0);
       const shownSuffix = rows.length !== total ? `（当前显示 ${rows.length} 项）` : '';
       const charPart = chars > 0 ? ` · 约 ${chars} 字` : '';
@@ -291,7 +292,7 @@
               </div>`;
             }).join('')}</div>`
           : '';
-        contentHtml = extraOcr;
+        contentHtml = (item.caption ? '<p class="entry-text entry-caption">' + highlight(item.caption, query, false) + '</p>' : '') + extraOcr;
       } else {
         visual = `<span class="entry-icon ${esc(kind)}" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="${entryIcons[kind] || entryIcons.text}"/></svg>

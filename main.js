@@ -548,7 +548,9 @@ async function commitPanelConfiguration(bindings, requested = {}, options = {}) 
   }
   broadcast('panel:changed');
   publishShortcutStatus();
-  for (const name of result.unavailable) localKeys.push(acceleratorKey(desired[name]));
+  for (const name of result.unavailable) {
+    if (!shortcutManager.status[name]?.ok && !shortcutManager.recovery?.active.has(name)) localKeys.push(acceleratorKey(desired[name]));
+  }
   const local = localKeys.filter(Boolean).join('、');
   return { ok: true, status: shortcutManager.snapshot().status,
     ...(local ? { message: '已保存。全局组合键不可用，打开面板按 ' + local + ' 即可' } :
@@ -604,6 +606,7 @@ function panelState() {
     actions: implementedPanelActions().filter(action => action.id !== 'voice' || !singleVoiceKey(shortcuts.voice)),
     tools: TOOLBOX_TOOLS.filter(tool => tool.id !== 'voice' || !singleVoiceKey(shortcuts.voice)),
     globalEnabled,
+    shortcutPriority: store.getSettings().shortcutPriority === true,
     altHoldPeek: store.getSettings().altHoldPeek !== false,
     conflictCount,
     conflictPreview,
@@ -6458,6 +6461,7 @@ function registerIpc() {
     return {
       bindings: { ...snapshot.bindings, momentary: momentary.accelerator },
       globalEnabled: globalShortcutsEnabled(),
+      shortcutPriority: store.getSettings().shortcutPriority === true,
       startupCheck:shortcutStartupReport,
       voicePanelKey: actionKey(slots, 'voice'),
       freePanelKeys: KEY_ROWS.flat().filter(key => effectiveBinding(slots, key).type === 'none'),
@@ -6477,7 +6481,7 @@ function registerIpc() {
     });
   });
 
-  windowIpc.handle('shortcuts:check', () => ({ok:true,entries:currentShortcutReport(),note:'全局快捷键只在系统允许注册时生效；按住型使用后台侦测，不会抢占其他程序或系统快捷键。'}));
+  windowIpc.handle('shortcuts:check', () => ({ok:true,entries:currentShortcutReport(),note:'被占用的组合键将自动重试。可在设置中开启面板键位优先响应。'}));
   windowIpc.handle('shortcuts:retry',()=>queuePanelConfiguration(async()=>{
     if(!globalShortcutsEnabled())return {ok:false,error:'请先开启全局快捷键'};
     registerShortcuts();await setupMomentaryProbe();broadcast('panel:changed');return {ok:true};
@@ -6985,8 +6989,9 @@ function registerIpc() {
     if ([...Object.values(SHORTCUT_SETTING_KEYS), 'shortcutMomentary'].some(key => Object.hasOwn(incoming, key))) {
       return { ok: false, error: '请通过快捷键设置修改组合键，以便同步面板键位' };
     }
-    if(Object.hasOwn(incoming,'globalShortcutsEnabled')) {
-      if(typeof incoming.globalShortcutsEnabled!=='boolean'||Object.keys(incoming).length!==1)return {ok:false,error:'请单独设置快捷键响应范围'};
+    const scopeKey = Object.hasOwn(incoming,'shortcutPriority') ? 'shortcutPriority' : 'globalShortcutsEnabled';
+    if(Object.hasOwn(incoming,scopeKey)) {
+      if(typeof incoming[scopeKey]!=='boolean'||Object.keys(incoming).length!==1)return {ok:false,error:'请单独设置快捷键响应范围'};
       return queuePanelConfiguration(async () => {
         await store.updateSettings(incoming);
         registerShortcuts();
@@ -7204,7 +7209,7 @@ function currentShortcutReport() {
   const bindings = shortcutManager?.bindings || shortcutBindings();
   const entries = shortcutCaptureActive
     ? Object.entries(bindings).filter(([,accelerator])=>accelerator).map(([name,accelerator])=>({name,accelerator,state:'paused',reason:'正在录制组合键'}))
-    : shortcutReport(globalShortcut, bindings, globalShortcutsEnabled() ? shortcutManager?.globalShortcut : globalShortcut);
+    : shortcutReport(globalShortcut, bindings, globalShortcutsEnabled() ? shortcutManager?.globalShortcut : globalShortcut, shortcutManager?.status);
   const accelerator = momentaryAccelerator();
   if (accelerator) {
     const entry = shortcutCaptureActive
@@ -7235,6 +7240,9 @@ function registerShortcuts() {
       publishShortcutStatus();
       broadcast('panel:changed');
     }),
+    autoRetry:enabled,
+    priorityWatch:enabled && store.getSettings().shortcutPriority === true && nativeInputBridgeAvailable()
+      ? require('./lib/native-input-bridge').createNativeKeyWatchAdapter : null,
     legacyBindings:false,
     handlers: {
       ...Object.fromEntries(KEY_ROWS.flat().map(key=>[panelShortcutName(key),()=>runGlobalPanelKey(key)])),
@@ -7261,10 +7269,10 @@ function registerShortcuts() {
       legacy: toggleQuickPanel
     },
     bindings: panelGlobalBindings(store.getPanelBindings(), shortcutBindings(), momentaryAccelerator()),
-    onChange: (status) => {
-      // 把注册结果同步给设置页，让用户看到哪个键被占用
-      broadcast('shortcuts:changed', shortcutStatus(status));
-      }
+    onChange: () => {
+      publishShortcutStatus();
+      broadcast('panel:changed');
+    }
   });
   const status = shortcutManager.registerAll();
   for (const [name, entry] of Object.entries(status)) {
@@ -7653,11 +7661,11 @@ async function collectDiagnostics() {
   }
 
   section('快捷键');
-  add('响应范围',globalShortcutsEnabled()?'全局（仅成功注册的组合键）':'面板内（全局快捷键未启用）');
+  add('响应范围',globalShortcutsEnabled()?(store.getSettings().shortcutPriority ? '全局（面板冲突键优先响应）':'全局（仅成功注册的组合键）'):'面板内（全局快捷键未启用）');
   const snap = shortcutManager ? shortcutManager.snapshot() : { bindings: {}, status: {} };
   for (const [name, accelerator] of Object.entries(snap.bindings)) {
     const entry = snap.status[name] || {};
-    const state = !accelerator ? '未绑定' : (!globalShortcutsEnabled()?'仅保留配置，未注册':entry.ok ? '已注册' : '注册失败：' + (entry.error || '未知'));
+    const state = !accelerator ? '未绑定' : (!globalShortcutsEnabled()?'仅保留配置，未注册':entry.priority ? '随序优先' : entry.ok ? '已注册' : '注册失败：' + (entry.error || '未知'));
     add(name, `${accelerator || '—'} ${state}`);
   }
   if (!shortcutManager) add('管理器', '未初始化');

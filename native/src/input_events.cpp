@@ -53,6 +53,7 @@ struct SuiraInput {
     unsigned excluded = 0;
     bool keys = false;
     bool tap = false;
+    bool altShortcut = false;
     bool needsKeyboard = false;
     bool needsMouse = false;
     bool pointer = false;
@@ -61,12 +62,12 @@ struct SuiraInput {
     DWORD error = 0;
     SuiraInput* next = nullptr;
 
-    void push(SuiraInputEvent event) {
-        if (interrupted.load(std::memory_order_relaxed) || overflow.load(std::memory_order_relaxed)) return;
+    bool push(SuiraInputEvent event) {
+        if (interrupted.load(std::memory_order_relaxed) || overflow.load(std::memory_order_relaxed)) return false;
         const auto index = write.load(std::memory_order_relaxed);
         const auto used = index - read.load(std::memory_order_acquire);
         // Leave space for button and key edges when the consumer falls behind.
-        if ((event.flags & SUIRA_POINTER_MOVE) && used >= queueSize / 2) return;
+        if ((event.flags & SUIRA_POINTER_MOVE) && used >= queueSize / 2) return false;
         if (used == queueSize) {
             overflow.store(true, std::memory_order_release);
         } else {
@@ -76,6 +77,7 @@ struct SuiraInput {
         }
         if (auto shared = wake.load(std::memory_order_acquire)) SetEvent(shared);
         else SetEvent(ready.get());
+        return used < queueSize;
     }
 
     void keyEdge() {
@@ -107,7 +109,7 @@ unsigned subscriptions = 0;
 SuiraInput* watchers = nullptr;
 HHOOK keyboardHook = nullptr;
 HHOOK mouseHook = nullptr;
-std::array<bool, keyCount> pressed{};
+std::array<bool, keyCount> pressed{}, consumed{};
 POINT pendingPoint{};
 UINT_PTR pendingTimer = 0;
 bool moveScheduled = false;
@@ -133,6 +135,7 @@ void keyState(unsigned vk, bool down) {
     const bool genericChanged = generic && pressed[generic] != anySide;
     if (genericChanged) pressed[generic] = anySide;
     for (auto watch = watchers; watch; watch = watch->next) {
+        if (watch->altShortcut) continue;
         bool changed = false;
         updateKey(*watch, vk, down, changed);
         if (genericChanged) updateKey(*watch, generic, anySide, changed);
@@ -147,7 +150,24 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM message, LPARAM data) {
         if (vk == VK_SHIFT) vk = key.scanCode == 0x36 ? VK_RSHIFT : VK_LSHIFT;
         if (vk == VK_CONTROL) vk = key.flags & LLKHF_EXTENDED ? VK_RCONTROL : VK_LCONTROL;
         if (vk == VK_MENU) vk = key.flags & LLKHF_EXTENDED ? VK_RMENU : VK_LMENU;
-        keyState(vk, !(key.flags & LLKHF_UP));
+        const bool down = !(key.flags & LLKHF_UP);
+        const bool fresh = vk < keyCount && !pressed[vk];
+        keyState(vk, down); // Cancel standalone Alt before dispatching a chord.
+        if (vk < keyCount && !(key.flags & LLKHF_INJECTED)) {
+            if (consumed[vk]) {
+                if (!down) consumed[vk] = false;
+                return 1;
+            }
+            if (down && fresh && pressed[VK_MENU] && (key.flags & LLKHF_ALTDOWN) &&
+                !pressed[VK_CONTROL] && !pressed[VK_SHIFT] && !pressed[VK_LWIN] && !pressed[VK_RWIN]) {
+                for (auto watch = watchers; watch; watch = watch->next) {
+                    if (!watch->altShortcut || !watch->target[vk]) continue;
+                    if (!watch->push({SUIRA_DOWN, 0, 0, 0})) break;
+                    consumed[vk] = true;
+                    return 1;
+                }
+            }
+        }
     }
     return CallNextHookEx(nullptr, code, message, data);
 }
@@ -209,7 +229,7 @@ void updateHooks() {
         keyboard |= watch->needsKeyboard;
         mouse |= watch->needsMouse;
     }
-    if (keyboardHook && !keyboard) { UnhookWindowsHookEx(keyboardHook); keyboardHook = nullptr; }
+    if (keyboardHook && !keyboard) { UnhookWindowsHookEx(keyboardHook); keyboardHook = nullptr; consumed.fill(false); }
     if (mouseHook && !mouse) {
         UnhookWindowsHookEx(mouseHook);
         mouseHook = nullptr;
@@ -239,7 +259,7 @@ void addWatch(SuiraInput& watch) {
     watchers = &watch;
     // A Ctrl key already down when settings were applied is not a fresh tap.
     if (watch.tap && !watch.remaining) watch.tainted = true;
-    if (watch.keys) watch.keyEdge();
+    if (watch.keys && !watch.altShortcut) watch.keyEdge();
 }
 
 void flushMove() {
@@ -323,12 +343,20 @@ SuiraInput* suira_input_start(uint32_t watches, const uint32_t* codes, uint32_t 
         return nullptr;
     };
     const bool keys = (watches & SUIRA_WATCH_KEYS) != 0;
-    if (!watches || (watches & ~(SUIRA_WATCH_KEYS | SUIRA_WATCH_POINTER | SUIRA_WATCH_TAP)) ||
+    if (!watches || (watches & ~(SUIRA_WATCH_KEYS | SUIRA_WATCH_POINTER | SUIRA_WATCH_TAP | SUIRA_WATCH_ALT_SHORTCUT)) ||
         ((watches & SUIRA_WATCH_TAP) && !keys) ||
         (keys && (!count || !codes || (excludeCount && !excluded)))) return fail(ERROR_INVALID_PARAMETER);
     auto watch = std::unique_ptr<SuiraInput>(new (std::nothrow) SuiraInput);
     if (!watch) return fail(ERROR_NOT_ENOUGH_MEMORY);
     if (!watch->ready) return fail(GetLastError());
+    watch->altShortcut = (watches & SUIRA_WATCH_ALT_SHORTCUT) != 0;
+    if (watch->altShortcut) {
+        if (watches != (SUIRA_WATCH_KEYS | SUIRA_WATCH_ALT_SHORTCUT) || count != 1 || excludeCount)
+            return fail(ERROR_INVALID_PARAMETER);
+        const unsigned vk = codes[0];
+        if (!(('A' <= vk && vk <= 'Z') || ('0' <= vk && vk <= '9') || vk == VK_OEM_PLUS || vk == VK_OEM_MINUS))
+            return fail(ERROR_INVALID_PARAMETER);
+    }
     watch->keys = keys;
     watch->tap = (watches & SUIRA_WATCH_TAP) != 0;
     watch->pointer = (watches & SUIRA_WATCH_POINTER) != 0;

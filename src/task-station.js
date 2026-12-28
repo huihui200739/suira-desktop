@@ -12,7 +12,8 @@ window.SuiraStation = (() => {
   function mount({ openTaskDetail, selectedTask, refreshShelf, syncShelfViewMode, showGlobalToast, label, escapeHtml: esc }) {
     const station = $('station'), input = $('station-input'), target = $('station-target');
     const trays = $('station-trays'), resume = $('station-resume'), picker = $('station-picker');
-    let home = true, tasks = [], last = '', attachment = null, saving = false;
+    let home = true, tasks = [], last = '', saving = false;
+    const attachments = [];
     const report = e => showGlobalToast(e.message || '操作失败', 'error');
     function showHome() {
       home = true;
@@ -104,52 +105,54 @@ window.SuiraStation = (() => {
       (Array.from(trays.querySelectorAll('.tray')).find(b => b.dataset.task === id) || input).focus({ preventScroll: true });
     }
     function paint() {
-      $('station-send').disabled = saving || reading || !(attachment || input.value.trim());
-      $('station-preview').hidden = !attachment;
-      input.placeholder = attachment ? '给图片留一句话…' : '记下一句话，或粘贴图片、链接…';
+      $('station-send').disabled = saving || !(attachments.length || input.value.trim());
+      $('station-preview').hidden = !attachments.length;
+      input.placeholder = attachments.length ? (attachments.length > 1 ? '给这 ' + attachments.length + ' 张图片添加说明…' : '给图片留一句话…') : '记下一句话，或粘贴图片、链接…';
       input.style.height = 'auto';
       input.style.height = Math.min(120, input.scrollHeight) + 'px';
     }
-    let request = 0, reading = false;
-    function setImage(next, preview) {
-      request++;
-      reading = false;
-      attachment = next;
-      const img = $('station-preview').querySelector('img');
-      if (preview) img.src = preview;
-      else img.removeAttribute('src');
-      paint();
-    }
-    function attach(file) {
-      if (!file || saving) return;
-      if (file.size > 3 * 1024 * 1024 || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
-        return report(Error('请选择 3 MB 以内的 PNG、JPEG、WebP 或 GIF 图片'));
-      }
-      const reader = new FileReader(), token = ++request;
-      reading = true;
-      paint();
-      reader.onload = () => {
-        if (request !== token) return;
-        setImage({ image: reader.result }, reader.result);
+    const previews = $('station-preview');
+    function appendImage(entry) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.title = '移除图片';
+      const img = document.createElement('img');
+      img.alt = entry.file?.name || '剪贴板图片';
+      if (entry.preview) img.src = entry.preview;
+      button.append(img, '×');
+      button.onclick = () => {
+        if (saving) return;
+        attachments.splice(attachments.indexOf(entry), 1);
+        if (entry.file) URL.revokeObjectURL(entry.preview);
+        button.remove();
+        paint();
         input.focus();
       };
-      reader.onerror = () => {
-        if (request !== token) return;
-        reading = false;
-        paint();
-        report(Error('无法读取图片'));
-      };
-      reader.readAsDataURL(file);
+      attachments.push(entry);
+      previews.append(button);
+      paint();
+      previews.scrollLeft = previews.scrollWidth;
+    }
+    function attach(files) {
+      if (!files.length || saving) return;
+      if (attachments.length + files.length > 12) return report(Error('一次最多收集 12 张图片'));
+      if (files.some(file => !/^image\/(png|jpeg|webp|gif)$/i.test(file.type))) return report(Error('请选择 PNG、JPEG、WebP 或 GIF 图片'));
+      if (files.some(file => file.size > 32 * 1024 * 1024)) return report(Error('单张图片不能超过 32 MB'));
+      const bytes = attachments.reduce((n, entry) => n + (entry.file?.size || 0), 0);
+      if (files.reduce((n, file) => n + file.size, bytes) > 64 * 1024 * 1024) return report(Error('每次最多收集 64 MB 图片，请分批添加'));
+      for (const file of files) appendImage({ file, preview: URL.createObjectURL(file) });
+      input.focus();
     }
     function clearImage() {
-      setImage(null);
+      for (const entry of attachments.splice(0)) if (entry.file) URL.revokeObjectURL(entry.preview);
+      previews.replaceChildren();
+      paint();
     }
     input.parentElement.onclick = e => {
       if (e.target === e.currentTarget) input.focus();
     };
     $('station-attach').onclick = () => $('station-file').click();
-    $('station-preview').onclick = clearImage;
-    $('station-file').onchange = e => { attach(e.target.files[0]); e.target.value = ''; };
+    $('station-file').onchange = e => { attach(Array.from(e.target.files)); e.target.value = ''; };
     function canAttach() {
       return !saving && !station.hidden && station.getClientRects().length > 0 &&
         !document.querySelector('dialog[open]') && $('modal').hidden && $('preview').hidden;
@@ -157,13 +160,16 @@ window.SuiraStation = (() => {
     api.relay?.onRequest(({ kind, token, itemId, thumbnail }) => {
       if (kind !== 'station.image') return;
       const pasted = document.activeElement === input && canAttach();
-      if (pasted) setImage({ imageId: itemId }, thumbnail);
+      if (pasted && !attachments.some(entry => entry.imageId === itemId)) {
+        if (attachments.length >= 12) return api.relay.reply({token,ok:false,error:'一次最多收集 12 张图片'});
+        appendImage({ imageId: itemId, preview: thumbnail });
+      }
       return api.relay.reply({ token, ok: true, pasted });
     });
     document.addEventListener('paste', e => {
       if (!canAttach() || (e.target !== input && e.target.closest('input,textarea,[contenteditable]'))) return;
-      const file = Array.from(e.clipboardData.files).find(f => f.type.startsWith('image/'));
-      if (file) { e.preventDefault(); attach(file); }
+      const files = Array.from(e.clipboardData.files).filter(f => f.type.startsWith('image/'));
+      if (files.length) { e.preventDefault(); attach(files); }
     });
     input.oninput = paint;
     input.onkeydown = e => {
@@ -178,12 +184,15 @@ window.SuiraStation = (() => {
     };
     $('station-compose').onsubmit = async e => {
       e.preventDefault();
-      if (saving || reading || !(attachment || input.value.trim())) return;
+      if (saving || !(attachments.length || input.value.trim())) return;
       saving = true;
       const controls = Array.from(e.target.elements);
       controls.forEach(c => c.disabled = true);
       try {
-        const result = checked(await api.tasks.collect({ taskId:target.value, text:input.value, ...attachment }));
+        const images = await Promise.all(attachments.map(async entry => entry.file
+          ? { bytes: new Uint8Array(await entry.file.arrayBuffer()), mime: entry.file.type }
+          : { imageId: entry.imageId }));
+        const result = checked(await api.tasks.collect({ taskId:target.value, text:input.value, images }));
         last = result.taskId;
         input.value = '';
         clearImage();

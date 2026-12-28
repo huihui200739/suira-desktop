@@ -40,7 +40,7 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
   kbd {font:500 11px/1.4 var(--font-mono);border:1px solid var(--line);padding:1px 5px;border-radius:5px}
   .station-center {margin:auto;width:min(100%,580px)}
   .station-line {
-    display:flex;align-items:center;gap:13px;background:var(--paper-raised);padding:9px 12px 9px 18px;
+    display:flex;flex-wrap:wrap;align-items:center;gap:13px;background:var(--paper-raised);padding:9px 12px 9px 18px;
     min-height:52px;border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);border-radius:17px;
     box-shadow:var(--station-shadow);transition:box-shadow .16s,border-color .16s;
   }
@@ -50,7 +50,13 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
     font-weight:var(--reading-weight);font-family:inherit;font-size:var(--text-3);line-height:22px;padding:0;margin:0;min-height:22px;max-height:120px}
   #station-input::placeholder {color:var(--ink-faint);font-weight:400}
   #station-attach {color:var(--ink-muted);width:24px;height:28px}
-  #station-preview img {display:block;width:48px;height:34px;object-fit:cover;border-radius:6px}
+  #station-preview:not([hidden]) {display:flex;gap:8px;flex:0 0 100%;min-width:0;overflow-x:auto;padding:3px;scrollbar-width:thin}
+  #station-preview button {position:relative;flex:none;display:grid;place-items:end start;padding:0;border-radius:8px;overflow:hidden;
+    background:var(--surface-inset);font-size:0}
+  #station-preview button::after {content:"×";position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;
+    background:var(--ink);color:var(--paper-raised);font-size:15px;line-height:17px;text-align:center}
+  #station-preview button:hover::after {background:var(--seal);color:var(--seal-on)}
+  #station-preview img {display:block;width:72px;height:54px;object-fit:cover;font-size:var(--text-1)}
   #station-send {background:var(--seal);color:var(--seal-on);width:32px;height:32px;border-radius:50%;flex:none}
   #station-send:disabled {cursor:default;opacity:1;background:var(--surface-inset);color:var(--ink-faint)}
   .station-under,.station-under label {display:flex;align-items:center;gap:5px;font-size:var(--text-1);font-weight:400;color:var(--ink-muted)}

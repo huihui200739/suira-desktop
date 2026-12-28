@@ -107,6 +107,9 @@ async function run() {
     const env = { ...process.env };
     delete env.ELECTRON_RUN_AS_NODE;
     const args = [entry, '--user-data-dir='+path.join(temp,'profile'), `--remote-debugging-port=${port}`];
+    // CDP can drive an occluded fixture while Chromium freezes screenX/Y.
+    // Keep its renderer live for the same coordinate checks as a visible drag.
+    if (!nativeMouse && process.platform === 'win32') args.push('--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion');
     if (forcedDpi) args.push(`--force-device-scale-factor=${forcedDpi}`);
     child = spawn(exe, args, { env, stdio: 'inherit' });
     pin = await waitFor(() => connect(port, target => target.url.endsWith('/pin.html')).catch(() => null), '测试钉图未打开');

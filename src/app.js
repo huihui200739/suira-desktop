@@ -348,6 +348,7 @@ function meaningfulItemHeadline(item) {
   const isGenericTitle = (value) => !value
     || /^(?:截图|长截图|贴图|图片|屏幕截图|剪贴板|文字|文本|链接|文件|未命名)(?:\s*[\d:/._-]+)?$/i.test(value)
     || /^(?:image|screenshot|capture|clipboard|untitled)(?:\s*[\d:/._-]+)?$/i.test(value);
+  if (item.kind === 'image' && item.caption) return item.caption.replace(/\s+/g, ' ').slice(0, 28);
   if (rawTitle && !isGenericTitle(rawTitle) && !/^https?:\/\//i.test(rawTitle)) {
     return rawTitle.slice(0, 28);
   }
@@ -579,7 +580,7 @@ function renderTaskList() {
     if (String(task.title || '').toLowerCase().includes(q)) return true;
     for (const item of task.items || []) {
       const view = item.shelfView;
-      for (const value of [item.title, view?.bodyText, item.text, ...(view?.ocrChildren || []).map(child => child.text)]) {
+      for (const value of [item.title, item.caption, view?.bodyText, item.text, ...(view?.ocrChildren || []).map(child => child.text)]) {
         const text = String(value || '');
         const hit = text.toLowerCase().indexOf(q);
         if (hit < 0) continue;
@@ -2136,9 +2137,21 @@ function bindSettings() {
       showGlobalToast(error.message || '切换专注模式失败', 'error');
     }
   });
+  $('#setting-shortcut-priority')?.addEventListener('change', async event => {
+    const input = event.target, enabled = input.checked;
+    input.disabled = true;
+    try {
+      const result = await window.suira.settings.update({shortcutPriority:enabled});
+      if (!result.ok) throw Error(result.error || '设置失败');
+      await refreshShortcuts();
+    } catch (error) {
+      input.checked = !enabled;
+      showGlobalToast(error.message, 'error');
+    } finally { input.disabled = false; }
+  });
   $('#setting-global-shortcuts').addEventListener('change', async event => {
     const input=event.target, enabled=input.checked;
-    if(enabled && !confirm('开启后，随序会在其他应用中响应已注册的组合键，Alt+字母可能覆盖它们的菜单快捷键。已被系统或其他程序占用的按键不会被抢占。是否开启？')){input.checked=false;return;}
+    if(enabled && !confirm('开启后，随序会在其他应用中响应已注册的组合键，Alt+字母可能覆盖它们的菜单快捷键。若开启了随序优先，其他软件可能收不到冲突的面板组合键。是否开启？')){input.checked=false;return;}
     input.disabled=true;
     try{const result=await window.suira.settings.update({globalShortcutsEnabled:enabled});if(!result.ok)throw Error(result.error||'设置失败');await refreshShortcuts();}
     catch(error){input.checked=!enabled;showGlobalToast(error.message,'error');}finally{input.disabled=false;}
@@ -2765,9 +2778,14 @@ async function refreshShortcuts() {
     }
     if($('#shortcut-check'))$('#shortcut-check').textContent=snapshot.globalEnabled?'重新检测':'检查快捷键';
     if($('#setting-global-shortcuts'))$('#setting-global-shortcuts').checked=snapshot.globalEnabled===true;
+    const priority = $('#setting-shortcut-priority');
+    if (priority) {
+      priority.checked = snapshot.shortcutPriority === true;
+      priority.disabled = !snapshot.globalEnabled;
+    }
     const limitedNativeEditing = editableNames && editableNames.size < 8;
     const editingNote = !editable ? ' 当前运行环境不支持编辑快捷键。' : limitedNativeEditing ? ' 原生版可编辑随手面板、区域截图与剪贴板栏快捷键。' : '';
-    if($('#shortcut-policy-status'))$('#shortcut-policy-status').textContent=(snapshot.globalEnabled===true?'全局模式：冲突键会自动跳过，不会强抢其他软件。':'面板模式：仅在随手面板内响应。')+editingNote;
+    if($('#shortcut-policy-status'))$('#shortcut-policy-status').textContent=(snapshot.globalEnabled===true?(priority?.checked ? '全局模式 · 面板键位优先响应' : '全局模式 · 被占用的键位每 2 秒重试'):'面板模式：仅在随手面板内响应。')+editingNote;
     const render = (name, inputId, statusId) => {
       const input = $(inputId);
       const status = $(statusId);
@@ -2782,6 +2800,7 @@ async function refreshShortcuts() {
       input.placeholder = '点击录入';
       const clearBtn = document.querySelector(`[data-shortcut-clear="${name}"]`);
       if (clearBtn) {
+        if (name === 'quick') clearBtn.textContent = accelerator === 'Alt+,' ? '释放 Alt+,' : '清除';
         const shouldHide = !accelerator;
         const wasFocused = shouldHide && document.activeElement === clearBtn;
         clearBtn.hidden = shouldHide;
@@ -2802,6 +2821,9 @@ async function refreshShortcuts() {
         status.textContent = !rawErr || /占用|冲突|无法注册/.test(rawErr) ? '已被占用' : '注册失败';
         status.title = rawErr || '注册失败';
         status.className = 'shortcut-status is-error';
+      } else if (entry?.priority) {
+        status.textContent = '随序优先';
+        status.className = 'shortcut-status is-ok';
       } else if (entry?.fallback && entry?.ok) {
         status.textContent = '已生效';
         status.className = 'shortcut-status is-ok';
@@ -2828,7 +2850,9 @@ async function refreshShortcuts() {
     render('voice', '#setting-key-voice', '#status-voice');
     const peek = snapshot.globalEnabled && snapshot.altHoldPeek !== false;
     if ($('#panel-open-label')) $('#panel-open-label').textContent = peek ? '备用唤起键' : '打开面板';
-    if ($('#panel-open-help')) $('#panel-open-help').textContent = peek ? '轻点 Alt 也能打开，可清除备用键' : '打开或收起随手面板';
+    if ($('#panel-open-help')) $('#panel-open-help').textContent = peek
+      ? snapshot.bindings?.quick === 'Alt+,' ? '释放后仍能轻点 Alt 打开，逗号组合键留给其他软件' : '轻点 Alt 也能打开，可清除备用键'
+      : '打开或收起随手面板';
     const voiceKey = snapshot.bindings?.voice || '';
     const voiceChord = prettyAccelerator(voiceKey);
     const voiceEntry = snapshot.status?.voice;

@@ -125,6 +125,46 @@ test('旧任务升级后可独立装饰，改名、重启与重置不改变正�
   assert.deepEqual(store.getTask(first.id).itemIds,['note:' + note.id]);
 });
 
+test('多图说明按任务加密，保留原图引用，移除与还原时跟随图片', async t => {
+  let store;
+  t.after(() => store?.dispose());
+  const dir = await fixture(t);
+  store = new SqliteSuiraStore(dir, OPTIONS);
+  const handlers = new Map();
+  require('../lib/task-ipc').registerTaskIpc({
+    handle: (name, fn) => handlers.set(name, fn), store, workspace:require('../lib/workspace').createWorkspace(store),
+    onChange() {}, broadcast() {}, copyText() {}
+  });
+  const run = (name, payload) => handlers.get('tasks:' + name)(null, payload);
+  const taskId = store.createTask('图册').id;
+  const other = store.createTask('复用').id;
+  const ids = ['位置','构图'].map(title => store.addItem({kind:'image',title}).id);
+  const images = ids.map(imageId => ({imageId}));
+  const text = '图册说明-私有-2026';
+  assert.equal((await run('collect',{taskId,images:[...images,{imageId:'missing'}],text})).ok,false);
+  assert.deepEqual(store.getTask(taskId).itemIds,[]);
+  assert.ok((await run('collect',{taskId,images,text})).ok);
+  assert.deepEqual(store.getTask(taskId).itemIds,ids);
+  assert.equal(store.listNotes().length,0);
+  assert.ok((await run('collect',{taskId:other,imageId:ids[0],text:'另一条说明'})).ok);
+  const rows = await run('list');
+  assert.equal(rows.find(row=>row.id===other).items[0].caption,'另一条说明');
+  assert.deepEqual(rows.find(row=>row.id===taskId).items.map(i=>i.caption),[text,text]);
+  assert.equal((await run('copy-text',{taskId,itemIds:[ids[0]]})).text,text);
+  const doc = await run('compose',{taskId,itemIds:ids});
+  assert.ok(store.getItem(doc.id).text.includes(text));
+  await assertNoPlaintext(store.dbPath,text,'另一条说明');
+  await store.dispose();
+  store = new SqliteSuiraStore(dir, OPTIONS);
+  assert.equal(store.getTask(taskId).imageCaptions[ids[0]],text);
+  const removed = store.detachItem(ids[0]);
+  assert.equal(store.getTask(other).imageCaptions,undefined);
+  store.restoreDetachedItem(removed);
+  assert.equal(store.getTask(other).imageCaptions[ids[0]],'另一条说明');
+  store.removeItemFromTask(taskId,ids[0]);
+  assert.equal(store.getTask(taskId).imageCaptions[ids[0]],undefined);
+});
+
 test('任务按 ID 引用速记与文档，重启、编辑、移出和多选整理保持一致', async t => {
   let store;
   t.after(() => store?.dispose());

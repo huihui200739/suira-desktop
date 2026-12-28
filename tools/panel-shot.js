@@ -284,6 +284,17 @@ async function capture(send, name) {
     await sleep(300);
     await evaluate(send, `document.getElementById('toolbox').click(), 'ok'`);
     await sleep(500);
+    const glass = await evaluate(send, `(() => {
+      const card = document.querySelector('.panel .tool-item');
+      if (!card) return false;
+      const color = getComputedStyle(card).backgroundColor;
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.fillStyle = color;
+      ctx.fillRect(0,0,1,1);
+      const alpha = ctx.getImageData(0,0,1,1).data[3];
+      return alpha > 0 && alpha < 255;
+    })()`);
+    if (!glass) throw Error('工具箱卡片没有使用半透明玻璃底色');
     console.log('14-panel-toolbox.png  ' + await capture(send, '14-panel-toolbox.png') + ' bytes');
 
     // ---- 第二批：从面板按键进入工具，验证真的走通到结果 ----

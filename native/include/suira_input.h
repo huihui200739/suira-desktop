@@ -15,7 +15,7 @@ extern "C" {
 
 typedef struct SuiraInput SuiraInput;
 
-enum SuiraInputWatch { SUIRA_WATCH_KEYS = 1, SUIRA_WATCH_POINTER = 2, SUIRA_WATCH_TAP = 4 };
+enum SuiraInputWatch { SUIRA_WATCH_KEYS = 1, SUIRA_WATCH_POINTER = 2, SUIRA_WATCH_TAP = 4, SUIRA_WATCH_ALT_SHORTCUT = 8 };
 enum SuiraInputType { SUIRA_DOWN = 1, SUIRA_UP = 2, SUIRA_UP_TAINT = 3, SUIRA_POINTER = 4 };
 enum SuiraPointerFlags { SUIRA_POINTER_DOWN = 1, SUIRA_POINTER_MOVE = 2 };
 enum SuiraPollResult { SUIRA_EVENT = 1, SUIRA_TIMEOUT = 0, SUIRA_STOPPED = -1, SUIRA_EVENT_ERROR = -2 };

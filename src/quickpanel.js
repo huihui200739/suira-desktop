@@ -281,6 +281,7 @@ function keyMarkup(key) {
       : `<span class="key-letter">${escapeHtml(key.key)}</span>`;
   const shortcutHint = !key.accelerator ? `（面板内按 ${key.key}）` : key.shortcutStatus?.recording ? '（全局键录入中）'
     : key.shortcutStatus?.localOnly ? `（面板内按 ${key.key}，全局快捷键未开启）`
+      : key.shortcutStatus?.priority ? '（全局 ' + display + ' · 随序优先）'
       : hasConflict ? '（全局 ' + display + ' 不可用，' + (state.altHoldPeek ? '轻点并松开 Alt，再按 ' : '打开面板按 ') + key.key + ' 即可）'
         : `（面板内按 ${key.key}，全局${tap ? '轻点' : '按 '}${display}）`;
   const title = bound ? `${key.label}${key.hint ? `：${key.hint}` : ''}${shortcutHint}`
@@ -1689,6 +1690,7 @@ async function loadState() {
     state.tools = snapshot?.tools || [];
     state.actions = snapshot?.actions || [];
     state.globalEnabled = snapshot?.globalEnabled === true;
+    state.shortcutPriority = snapshot?.shortcutPriority === true;
     state.altHoldPeek = snapshot?.altHoldPeek !== false;
     state.conflictCount = Number(snapshot?.conflictCount || 0);
     state.conflictPreview = Array.isArray(snapshot?.conflictPreview) ? snapshot.conflictPreview : [];
@@ -2026,6 +2028,8 @@ function installEvents() {
         }
         return plan;
       })();
+    const offerPriority = !state.shortcutPriority && conflicts.some(item => item.priorityEligible);
+    $('#conflict-priority').hidden = !offerPriority;
     currentAutoMovePlan = autoPlan;
     if (titleEl) {
       titleEl.textContent = conflicts.length ? `热键冲突（${conflicts.length}）` : '热键冲突';
@@ -2040,9 +2044,11 @@ function installEvents() {
       return;
     }
     if (note) {
-      note.textContent = conflicts.some(item => /\+F\d+$/i.test(item.accelerator))
+      note.textContent = offerPriority
+        ? '开启后，冲突的面板组合键将优先触发随序，其他软件可能收不到这些按键。可在快捷键设置中关闭。'
+        : conflicts.some(item => /\+F\d+$/i.test(item.accelerator))
         ? 'Windows 按组合键全局注册，即使键盘没有独立 F 键也会冲突。下列软件仅供排查。'
-        : '请更换占用的组合键。下列软件仅供排查，无法确定占用者。';
+        : '正在自动重试被占用的组合键。下列软件仅供排查。';
     }
     list.innerHTML = conflicts.map((item) => {
       const accelText = triggerLabel(item.accelerator).replace(/\+/g, ' + ');
@@ -2194,6 +2200,18 @@ function installEvents() {
     } finally {
       if (btn) btn.disabled = false;
     }
+  });
+  listen($('#conflict-priority'), 'click', async () => {
+    const button = $('#conflict-priority');
+    button.disabled = true;
+    try {
+      const result = await window.suira.settings.update({shortcutPriority:true});
+      if (!result?.ok) throw Error(result?.error || '设置失败');
+      closeConflictDialog(false);
+      await loadState();
+      toast('已开启随序优先，可在快捷键设置中关闭');
+    } catch (error) { toast(error.message, 'error'); }
+    finally { button.disabled = false; }
   });
   listen($('#conflict-settings'), 'click', async () => {
     closeConflictDialog(false);
@@ -3410,6 +3428,11 @@ function installEvents() {
   window.suira.panel.onChanged?.(() => {
     panelDirty = true;
     syncPanelKeys();
+    if ($('#conflict-dialog')?.hidden === false) {
+      window.suira.panel.conflicts().then(diag => {
+        if (!$('#conflict-dialog').hidden) renderConflictList(diag);
+      }).catch(() => {});
+    }
   });
   // 主进程的「面板布局轮换」快捷键：动作 / 应用 / 工具箱 之间切换
   window.suira.quick.onMode((mode) => {

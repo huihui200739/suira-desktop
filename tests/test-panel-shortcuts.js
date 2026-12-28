@@ -192,6 +192,46 @@ check('显式 Alt+F 不会被兼容唤起键覆盖，重启注册与移走后恢
 manager.dispose();
 
 (async()=>{
+  const {panelVk} = require('../lib/shortcut-recovery');
+  const {panelAccelerator} = require('../lib/panel-shortcuts');
+  const all = KEY_ROWS.flat().map(key => panelVk('panelKey:'+key,panelAccelerator(key)));
+  assert.equal(new Set(all).size,38);
+  assert.ok(!all.includes(0) && !all.includes(0xbc));
+  for (const chord of ['Alt+,','Alt+Tab','Ctrl+Alt+Z','Alt+F4','Ctrl+Z']) assert.equal(panelVk('collect',chord),0);
+  const watches = new Map(), actions = [], blocked = new Set(['Alt+A','Alt+Q','Alt+Z','Alt+,']);
+  const entries = {collect:'Alt+Q',collectCapture:'Alt+A','panelKey:Z':'Alt+Z',quick:'Alt+,'};
+  const manager = new ShortcutManager({
+    bindings:entries, autoRetry:true, legacyBindings:false,
+    globalShortcut:{register:key=>!blocked.has(key),unregister(){}},
+    handlers:Object.fromEntries(Object.keys(entries).map(name=>[name,()=>actions.push(name)])),
+    priorityWatch:options=>{
+      assert.equal(options.altShortcut,true);
+      const key=String.fromCharCode(options.vkCodes[0]);
+      watches.set(key,options);
+      return {start:async()=>({ok:true}), stop:()=>watches.delete(key)};
+    }
+  });
+  manager.registerAll();
+  await Promise.resolve();
+  assert.equal(manager.status.quick.ok,false);
+  assert.equal(watches.size,3);
+  for (const key of ['Q','A','Z']) watches.get(key).onDown();
+  assert.deepEqual(actions,['collect','collectCapture','panelKey:Z']);
+  const old=watches.get('Z');
+  blocked.delete('Alt+Z');
+  manager.recovery.sync(true);
+  assert.equal(manager.status['panelKey:Z'].ok,true);
+  assert.ok(!manager.status['panelKey:Z'].priority && !watches.has('Z'));
+  old.onDown();
+  assert.equal(actions.length,3);
+  manager.rebindMany({collect:''});
+  assert.ok(!watches.has('Q'));
+  watches.get('A').onError('test');
+  assert.equal(manager.status.collectCapture.ok,false);
+  manager.dispose();
+  assert.equal(watches.size,0);
+  console.log('PASS 38-key priority scope, dispatch, stale events, interruption and release');
+
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-bindings-'));
   try{
     const file=path.join(tmp,'data.json'),store=new SuiraStore(file);
