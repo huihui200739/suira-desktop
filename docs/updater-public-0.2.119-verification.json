@@ -1,0 +1,20 @@
+{
+  "version": "0.2.119",
+  "previousVersion": "0.2.118",
+  "checkedAt": "2026-12-28T16:01:12.347Z",
+  "anonymous": true,
+  "productionFeed": true,
+  "olderVersionDiscoversRelease": true,
+  "releaseNotesAvailable": true,
+  "downloadSha512": "2J6w1fynjodl7HSBveUBiP0M8zvVr+ndHj1WLH4+xFvA+RkpA5ERP9qZfOC4nCJD2fVvf/jFDaKHFmhb3Mf8hA==",
+  "currentVersionReportsLatest": true,
+  "isolatedDataAndCache": true,
+  "installationTriggered": false,
+  "differential": true,
+  "automaticRoute": true,
+  "transfer": {
+    "mode": "delta",
+    "bytes": 6223826,
+    "host": "github.com"
+  }
+}

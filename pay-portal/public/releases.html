@@ -24,7 +24,7 @@
       <a class="order" href="/#recover">查询订单</a>
       <div class="quick-actions">
         <a class="button button--blue" href="/#checkout">购买</a>
-        <a class="button button--outline" href="/download/Suira-0.2.118-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
+        <a class="button button--outline" href="/download/Suira-0.2.119-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
       </div>
       <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="打开导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
     </div>
@@ -36,6 +36,7 @@
     <p>已安装随序？打开随手面板，点击右上角「…」，选择「检查更新」。</p>
     <div class="log-layout">
       <nav class="versions" aria-label="版本导航">
+        <a href="#v0.2.119">v0.2.119</a>
         <a href="#v0.2.118">v0.2.118</a>
         <a href="#v0.2.117">v0.2.117</a>
         <a href="#v0.2.116">v0.2.116</a>
@@ -78,10 +79,23 @@
         <a href="#v0.2.79">v0.2.79</a>
       </nav>
       <div class="entries">
+      <article id="v0.2.119">
+        <div class="release-head"><h2><a href="#v0.2.119">v0.2.119</a></h2>
+          <time datetime="2026-12-29">2026-12-29</time>
+          <a class="button button--blue" href="/download/Suira-0.2.119-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载最新版</a>
+        </div>
+        <ol>
+          <li>全局快捷键被占用时，随序会每 2 秒重试。在「设置 → 快捷键」开启「冲突时随序优先」，即可优先响应已绑定的 Alt + 字母、数字、减号和等号。默认关闭，开启后其他软件可能收不到这些组合键。</li>
+          <li>任务输入框支持一次粘贴、多次追加或选择多张图片，可逐张移除。每次最多 12 张，单张最多 32 MB，合计最多 64 MB。</li>
+          <li>图片和说明保存在同一条任务记录里。一次提交多张图片时，每张都附上这段说明，搜索和导出时也会保留。</li>
+          <li>恢复悬浮面板工具箱卡片的半透明玻璃背景，适配浅色和深色模式。</li>
+          <li>安装包 142.0 MB，尚未进行 Windows 代码签名。SHA-256 <code style="overflow-wrap:anywhere">477240A9D37773724DB280EE691966E98EC2C8C6299F2AB17C2A2FD29BE15C1A</code></li>
+        </ol>
+      </article>
       <article id="v0.2.118">
         <div class="release-head"><h2><a href="#v0.2.118">v0.2.118</a></h2>
           <time datetime="2026-12-28">2026-12-28</time>
-          <a class="button button--blue" href="/download/Suira-0.2.118-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载最新版</a>
+          <a class="button button--blue" href="/download/Suira-0.2.118-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载此版本</a>
         </div>
         <ol>
           <li>新增随手收集。选中帖子文字或复制图片、链接、文件后按 Alt + Q，直接收进任务。按 Alt + A 框选屏幕，松手即保存。收集提示支持改放和撤销。</li>
