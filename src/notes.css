@@ -92,7 +92,7 @@ html.notes-window {
 .note-meta-time { color:var(--note-muted); font-size:12px; font-variant-numeric:tabular-nums; }
 .note-meta-pin { padding:1px 7px; border-radius:999px; background:var(--amber-3); color:var(--action-amber); font-weight:500; font-size:12px; }
 .note-meta-pin[hidden] { display:none; }
-.note-page-title,.note .note-body { display:block; width:100%; min-width:0; padding:0; margin:0; border:0; background:transparent; color:var(--note-ink); caret-color:var(--note-tone); }
+.note-page-title,.note .note-body { display:block; width:100%; min-width:0; padding:0; margin:0; border:0; background:transparent; color:var(--note-ink); caret-color:var(--seal-ink); }
 .note-page-title {
   flex:none; border-radius:4px; padding-block:2px;
   font-size:clamp(20px,3.8vw,24px); font-weight:600; line-height:1.32; letter-spacing:var(--tracking-display);
@@ -132,8 +132,8 @@ html.notes-window {
   background:color-mix(in srgb, currentColor 5.5%, transparent); text-autospace:no-autospace;
   -webkit-box-decoration-break:clone; box-decoration-break:clone;
 }
-.note .note-body input[type="checkbox"] { accent-color:var(--note-tone); cursor:pointer; }
-.note .note-body input[type="checkbox"]:checked { background-color:var(--note-tone); border-color:var(--note-tone); }
+.note .note-body input[type="checkbox"] { accent-color:var(--seal); cursor:pointer; }
+.note .note-body input[type="checkbox"]:checked { background-color:var(--seal); border-color:var(--seal); }
 .note-body p.is-editor-empty:first-child::before { content:attr(data-placeholder); float:inline-start; height:0; color:var(--note-muted); pointer-events:none; }
 .note .note-file { max-width:100%; padding:1px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; border:1px solid var(--note-line); border-radius:6px; background:var(--note-side); color:var(--note-ink); }
 .note .note-file:hover { background:var(--note-tint); }
@@ -152,7 +152,7 @@ html.notes-window {
 .note-format .note-promote-btn svg { width:14px; height:14px; flex:none; }
 .note-format button:disabled { opacity:.5; cursor:wait; }
 .note-status { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
-.note-status .note-date-hint { margin-inline-end:auto; height:24px; padding:0 8px; border-radius:999px; background:var(--note-tone-soft); color:var(--note-tone); font-size:12px; font-weight:500; }
+.note-status .note-date-hint { margin-inline-end:auto; height:24px; padding:0 8px; border-radius:999px; background:var(--seal-wash); color:var(--seal-ink); font-size:12px; font-weight:500; }
 .note-status button[hidden] { display:none; }
 .note-count { white-space:nowrap; font-variant-numeric:tabular-nums; color:var(--note-muted); }
 .note-saved { white-space:nowrap; color:var(--note-muted); }
@@ -228,7 +228,7 @@ html.notes-window {
 .note-page-pill { display:flex; align-items:center; gap:6px; white-space:nowrap }
 .note-page-pill::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--note-tone); opacity:.74 }
 .note-page-chars { margin-inline-start:auto; white-space:nowrap }
-.note-pages mark { background:color-mix(in srgb,var(--note-tone-5-accent) 19%,var(--note-paper)); color:var(--note-ink); border-radius:2px }
+.note-pages mark { background:var(--seal-wash); color:var(--note-ink); border-radius:2px }
 .note-pages b { font-size:14px; font-weight:630; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .note-pages .note-page-preview { font-size:12px; color:var(--note-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media (max-height:360px) {
@@ -333,7 +333,7 @@ html.notes-window {
   .note-format button[aria-pressed="true"],.note-promote-btn {
     background:var(--note-paper);box-shadow:0 1px 4px color-mix(in srgb,var(--station-depth) 8%,transparent);
   }
-  .note-promote-btn {border-color:transparent;color:var(--note-tone)}
+  .note-promote-btn {border-color:transparent;color:var(--seal-ink)}
   .note-index {background:var(--note-side);border-color:transparent}
   .note-search-wrap,.note-filters button,.note-new-page {border-radius:20px}
   .note-pages {padding:4px}
@@ -342,7 +342,7 @@ html.notes-window {
   .note-pages button[aria-current=true]::before {display:none}
   .note-pages b {font-size:var(--text-2);line-height:1.46;font-weight:var(--heading-weight)}
   .note-pages small {line-height:var(--lh-label);font-variant-numeric:tabular-nums}
-  #note-related {color:var(--note-tone);border-radius:14px;background:var(--note-tone-soft);
+  #note-related {color:var(--seal-ink);border-radius:14px;background:var(--seal-wash);
     padding:4px 9px;margin-left:auto;font-size:11px;white-space:nowrap}
 }
 @media(max-height:490px) {

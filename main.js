@@ -4799,7 +4799,10 @@ function registerIpc() {
       highContrast: Boolean(nativeTheme.shouldUseHighContrastColors)
     };
   });
-  windowIpc.handle('quick:background',()=>({dataUrl:'',source:'native'}));
+  windowIpc.handle('quick:background', async () => {
+    const { readWallpaperSample, panelTone } = require('./lib/launchpad-background');
+    return { source: 'native', tone: panelTone(await readWallpaperSample(nativeImage)) };
+  });
   windowIpc.on('quick:prepared',(event,token)=>{
     const pending=quickWindow?.__prepareShow;
     if(event.sender===quickWindow?.webContents&&pending?.token===token)pending.finish();

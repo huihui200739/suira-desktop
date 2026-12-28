@@ -8,20 +8,20 @@
   <link rel="stylesheet" href="/site.css">
   <script src="/download-fast.js" defer></script>
   <style>
-    body { background:linear-gradient(160deg,#eaf2ff,transparent 65%),#f8fafc; min-height:100vh; padding:4vh 20px }
+    body { background:var(--surface); min-height:100vh; padding:4vh 20px }
     main { max-width:560px; margin:auto }
     .home { display:inline-block; margin-bottom:clamp(24px,9vh,100px); color:var(--muted) }
-    article { background:white; border:1px solid #dbe3ef; border-radius:26px; padding:clamp(20px,5vw,42px); box-shadow:0 16px 48px #263e640d }
+    article { background:white; border:1px solid var(--edge); border-radius:26px; padding:clamp(20px,5vw,42px); box-shadow:0 16px 48px #263e640d }
     h1 { font-size:clamp(21px,5vw,29px); line-height:1.25; letter-spacing:-.02em; text-wrap:balance; margin:18px 0 4px }
     p,details { font-size:14px; color:var(--muted); line-height:1.72; text-wrap:pretty }
     code { font-family:"Cascadia Mono",Consolas,monospace; font-size:.85em; text-autospace:no-autospace }
     progress { width:100%; height:12px; margin:28px 0 6px; accent-color:var(--blue) }
     .line { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-variant-numeric:tabular-nums }
     #status { margin:8px 0 22px; font-size:15px }
-    #action { flex:1; padding:12px; border-radius:13px; text-align:center; background:#155feb; color:white; font-weight:600 }
-    #action:hover { background:#114ebf }
-    #normal { color:#1356b2; padding:10px }
-    .note { margin:22px 0 0; padding-top:18px; border-top:1px solid #e8edf5 }
+    #action { flex:1; padding:12px; border-radius:13px; text-align:center; background:var(--blue); color:white; font-weight:600 }
+    #action:hover { background:var(--link) }
+    #normal { color:var(--link); padding:10px }
+    .note { margin:22px 0 0; padding-top:18px; border-top:1px solid var(--edge) }
     details { margin-top:10px; overflow-wrap:anywhere }
   </style>
 </head>

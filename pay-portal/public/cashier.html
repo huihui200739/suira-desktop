@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>支付宝即刻收 · 随序 SUIRA Pro 收银台</title>
   <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="stylesheet" href="/colors.css">
   <style>
     * { box-sizing:border-box }
-    :root { --ink-2:#556477; --blue:#155feb; --edge:#dfe5ee }
-    body { margin:0; font:15px/1.68 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; font-kerning:normal; text-autospace:normal; text-spacing-trim:normal; line-break:strict; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; background:#f3f6fa; color:#122135 }
+    body { margin:0; font:15px/1.68 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; font-kerning:normal; text-autospace:normal; text-spacing-trim:normal; line-break:strict; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; background:var(--surface); color:var(--ink) }
     .wrap { width:min(950px,92%); margin:auto }
     a { text-decoration:none; color:var(--blue) }
     .header-inner,.cashier-brand,.order-bar,.qr-foot,.btn-row,.steps li { display:flex; align-items:center; gap:12px }
@@ -16,18 +16,18 @@
     .cashier-brand { font-size:20px; font-weight:700 }
     .order-bar { border-top:1px solid var(--edge) }
     .order-title-row b { display:block; font-size:19px }
-    .order-tip,.order-payee,.order-pill,.live-poll,.footer { color:var(--ink-2); font-size:13px }
+    .order-tip,.order-payee,.order-pill,.live-poll,.footer { color:var(--muted); font-size:13px }
     .order-price-box { text-align:right }
     .order-amount { font-size:28px; font-weight:700; line-height:1.3; letter-spacing:-.025em; font-variant-numeric:tabular-nums }
     .order-amount small { font-size:14px; margin-left:6px }
     .cashier-card { display:grid; grid-template-columns:55% 45%; border:1px solid var(--edge); background:white; border-radius:24px; overflow:hidden; box-shadow:0 16px 56px #142a4a0a }
     .cashier-left,.cashier-right { padding:clamp(22px,3vw,42px); min-width:0 }
     .cashier-left { text-align:center }
-    .cashier-right { background:linear-gradient(145deg,#f1f6ff,#faf8f5); display:flex; flex-direction:column; justify-content:center }
+    .cashier-right { background:var(--surface); display:flex; flex-direction:column; justify-content:center }
     .scan-price { font-size:36px; font-weight:700; line-height:1.25; letter-spacing:-.03em; font-variant-numeric:tabular-nums }
     .qr-img-wrap { position:relative; width:min(224px,100%); margin:14px auto; aspect-ratio:1; padding:10px; border:1px solid var(--edge); border-radius:14px }
     #qr-img { display:block; width:100%; height:100% }
-    .qr-loading { position:absolute; inset:1px; padding:36% 10px 0; background:white; border-radius:14px; color:var(--ink-2) }
+    .qr-loading { position:absolute; inset:1px; padding:36% 10px 0; background:white; border-radius:14px; color:var(--muted) }
     .qr-foot,.btn-row { justify-content:center }
     svg { width:26px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--blue) }
     .live-poll { margin:10px auto 18px }
@@ -35,7 +35,7 @@
     .btn { padding:11px 15px; border:1px solid var(--edge); border-radius:12px; cursor:pointer; background:white; color:inherit; font:inherit; font-weight:600; flex:auto }
     .btn:hover { border-color:var(--blue); color:var(--blue) }
     .btn--alipay { color:white; background:var(--blue); border-color:transparent }
-    .btn--alipay:hover { color:white; background:#004cd2 }
+    .btn--alipay:hover { color:white; background:var(--link) }
     .btn:disabled { opacity:.6 }
     #btn-launch { flex-basis:100% }
     #btn-mobile-open { display:block; background:var(--blue); color:white }
@@ -45,11 +45,11 @@
     .steps { padding:0; list-style:none; margin:0 }
     .steps li { align-items:flex-start; margin:18px 0 }
     .step-num { flex:none; text-align:center; border-radius:50%; color:var(--blue); background:white; width:26px; font-weight:650; font-variant-numeric:tabular-nums }
-    .self-pay-tip,.paid-stage p { color:var(--ink-2); font-size:14px; line-height:1.68; text-wrap:pretty }
+    .self-pay-tip,.paid-stage p { color:var(--muted); font-size:14px; line-height:1.68; text-wrap:pretty }
     .paid-key,.err-banner,.self-pay-tip { border-radius:12px; padding:16px; background:#ffffffbf; margin-top:16px; overflow-wrap:anywhere }
-    .err-banner { color:#a53127; background:#fff2eb }
-    .paid-key { font:600 18px/1.6 "Cascadia Mono",Consolas,monospace; font-variant-numeric:tabular-nums; text-autospace:no-autospace; user-select:all; background:#f4f7fb; margin-bottom:18px }
-    .paid-badge { background:#ddf8ef; color:#117b5c; font-size:26px; border-radius:50%; width:48px; margin:0 auto 14px }
+    .err-banner { color:var(--error); background:var(--error-bg) }
+    .paid-key { font:600 18px/1.6 "Cascadia Mono",Consolas,monospace; font-variant-numeric:tabular-nums; text-autospace:no-autospace; user-select:all; background:var(--surface); margin-bottom:18px }
+    .paid-badge { background:var(--ok-bg); color:var(--ok); font-size:26px; border-radius:50%; width:48px; margin:0 auto 14px }
     .footer { text-align:center; padding:28px 0 }
     [hidden],body:has(#paid-view:not([hidden])) .order-tip { display:none }
     @media(max-width:740px) {
@@ -137,7 +137,7 @@
               <button class="btn btn--secondary" id="btn-copy" type="button">复制许可证密钥</button>
               <button class="btn btn--secondary" id="btn-download" type="button">下载凭证 (.txt)</button>
             </div>
-            <p id="launch-tip" style="margin:14px 0 0;font-size:12.5px;color:var(--ink-2);" hidden></p>
+            <p id="launch-tip" style="margin:14px 0 0;font-size:12.5px;color:var(--muted);" hidden></p>
           </div>
         </div>
 

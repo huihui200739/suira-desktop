@@ -1904,8 +1904,8 @@ function syncPresentation(value){
   const full=presentation==='fullscreen',button=$('#presentation-toggle');
   $('#panel').dataset.presentation=presentation;button.setAttribute('aria-pressed',String(full));
   button.setAttribute('aria-label',full?'切换到窗口启动台':'切换到全屏启动台');
-  if(full&&previous!==presentation){state.appPage=0;resetSearch();setMode(state.mode);loadImmersiveBackground();}
-  if(!full&&previous!==presentation){$('#launchpad-backdrop').style.backgroundImage='';renderApps();}
+  if(full&&previous!==presentation){state.appPage=0;resetSearch();setMode(state.mode);}
+  if(!full&&previous!==presentation)renderApps();
   if(previous!==presentation)window.SuiraUI?.syncSelections?.();
   if(full){setSearchExpanded(true);$('#search').placeholder=state.mode==='apps'?'直接按首字母搜索':'搜索工具、应用、内容';renderApps();loadAppIcons();fitFullscreenKeys();}
   button.title=full?'窗口模式 (F11 / Esc)':'全屏启动台 (F11)';button.querySelector('span').textContent=full?'窗口':'全屏';
@@ -1915,8 +1915,14 @@ async function changePresentation(mode=presentation==='fullscreen'?'window':'ful
   try{const result=await window.suira.quick.setPresentation(mode,{remember});if(!result?.ok)throw Error(result?.error||'切换显示模式失败');syncPresentation(result);positionBindingEditor();}
   catch(error){toast(error.message,'error');}finally{button.disabled=false;}
 }
-async function loadImmersiveBackground(){
-  try{const result=await window.suira.quick.background?.();if(presentation!=='fullscreen')return;const data=result?.dataUrl||'';if(data.startsWith('data:image/'))$('#launchpad-backdrop').style.backgroundImage=`url("${data}")`;$('#panel').dataset.backdrop=result?.source||'gradient';}catch{}
+// No extra polling while hidden, and never block the first panel paint.
+let nextToneCheck = 0;
+async function refreshPanelTone() {
+  if (document.documentElement.dataset.glassMode === 'solid' || Date.now() < nextToneCheck) return;
+  nextToneCheck = Date.now() + 30000;
+  let tone;
+  try { tone = (await window.suira.quick.background?.())?.tone; } catch {}
+  $('#panel').dataset.backdrop = tone === 'dark' || tone === 'light' ? tone : 'mixed';
 }
 function setSearchExpanded(expanded = true) {
   // 唤出面板时传 false 要真的收起：以前函数没有参数，永远只做展开，
@@ -1959,6 +1965,7 @@ function installEvents() {
   });
   const syncMaterial=settings=>{
     window.SuiraGlass?.setPanelMaterial(settings.panelMaterial);
+    void refreshPanelTone();
     const value=settings.panelMaterial||'liquid';$('#panel').style.setProperty('--panel-opacity',({soft:.94,clear:.87,solid:.98})[value]||.94);$$('[data-material]').forEach(button=>button.setAttribute('aria-checked',String(button.dataset.material===value)));const compact=settings.panelCompact===true;if(compact!==state.compact){state.compact=compact;renderKeys();}$('#panel-compact').setAttribute('aria-checked',String(compact));
     const layout = $('#quick-layout');
     layout.setAttribute('aria-pressed', String(compact));
@@ -3423,6 +3430,7 @@ function installEvents() {
     }
   });
   window.suira.quick.onPrepare(async ({token, mode, view}) => {
+    void refreshPanelTone();
     const wasDirect = directApps;
     directApps = view === 'apps';
     if (directApps && $('#panel-guide').open) {

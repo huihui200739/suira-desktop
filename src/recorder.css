@@ -32,10 +32,10 @@ body { padding: 10px; }
 .rec-brand { min-width: 0; gap: 10px; }
 .rec-brand-mark { width: 28px; height: 28px; flex: none; }
 .rec-brand-copy { min-width: 0; }
-.rec-brand-title-row { gap: 8px; }
+.rec-brand-title-row { gap: 8px; line-height:20px; }
 .rec-brand-title-row h1 { margin: 0; color: var(--ink); font-size: var(--text-3); font-weight: 720; letter-spacing: -0.02em; }
-.rec-brand-tag { padding: 2px 7px; border: 1px solid var(--tier-paper-border); border-radius: var(--radius-pill); color: var(--ink-muted); font-size: 10px; }
-#rec-status { display: block; max-width: 430px; margin-top: 2px; overflow: hidden; color: var(--ink-muted); font-size: var(--text-0); text-overflow: ellipsis; white-space: nowrap; }
+.rec-brand-tag { line-height:14px; padding: 2px 7px; border: 1px solid var(--tier-paper-border); border-radius: var(--radius-pill); color: var(--ink-muted); font-size: 10px; }
+#rec-status { display: block; line-height:18px; max-width: 430px; margin-top: 2px; overflow: hidden; color: var(--ink-muted); font-size: var(--text-0); text-overflow: ellipsis; white-space: nowrap; }
 .rec-head-right { gap: 8px; flex: none; -webkit-app-region: no-drag; }
 .rec-timer-pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 1px solid var(--tier-paper-border-strong); border-radius: var(--radius-pill); background: var(--tier-float-control); box-shadow: var(--tier-float-highlight); }
 .rec-live-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--rec-idle-dot); }

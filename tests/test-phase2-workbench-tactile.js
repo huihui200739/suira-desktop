@@ -288,10 +288,9 @@ function startServer() {
           active: ['.win-tabs', '#library-filters'].map(s => css(s + ' > .shared-selection').backgroundColor)
         };
       });
-      assert.equal(main.canvas, 'rgb(252, 252, 252)');
+      assert.equal(main.canvas, 'rgb(255, 255, 255)');
       assert.equal(main.filter, 'none');
-      assert.equal(main.badge[1], 16);
-      assert.ok(main.badge[0] >= main.badge[1]);
+      assert.deepEqual(main.badge, [0, 0], 'Non-urgent counts stay hidden on the bottom capsule');
       assert.equal(main.primary, 'rgb(37, 99, 235)');
       assert.deepEqual(main.active, ['rgb(255, 255, 255)', 'rgb(255, 255, 255)']);
 
@@ -314,10 +313,10 @@ function startServer() {
           nums: getComputedStyle(document.querySelector('#setting-days')).fontVariantNumeric
         };
       });
-      assert.equal(info.radius, '16px');
-      assert.notEqual(info.shadow, 'none');
-      assert.equal(info.badge, 26);
-      assert.equal(info.active, 'rgb(255, 255, 255)');
+      assert.equal(info.radius, '0px');
+      assert.equal(info.shadow, 'none');
+      assert.equal(info.badge, 17);
+      assert.equal(info.active, 'rgb(234, 241, 255)');
       assert.equal(info.track, main.primary);
       assert.deepEqual([info.before, info.after, info.initial, info.pct], [true, false, '33%', '100%']);
       assert.match(info.nums, /tabular-nums/);
@@ -368,8 +367,8 @@ function startServer() {
         const bg = css(card).backgroundColor;
         const track = css(off.nextElementSibling).backgroundColor;
         const tab = document.querySelector('.settings-nav button.is-active');
-        const marker = css(tab, '::before');
-        if (marker.content === 'none' || !parseFloat(marker.width)) throw new Error('Missing settings selection marker');
+        const selected = document.querySelector('.settings-nav > .shared-selection');
+        if (!selected?.offsetWidth || !selected.offsetHeight) throw new Error('Missing settings selection capsule');
         const token = key => {
           const el = document.createElement('span');
           el.style.color = 'var(' + key + ')';
@@ -384,7 +383,7 @@ function startServer() {
           switchOffTrack: [track, bg], switchOffThumb: [css(off.nextElementSibling.firstElementChild).backgroundColor, track],
           selectBorder: [css(card.querySelector('.glass-select-trigger')).borderTopColor, bg],
           rangeTrack: [token('--primitive-range-track'), bg], rangeAccent: [token('--primitive-range-fill'), bg],
-          tabMarker: [marker.backgroundColor, css(document.querySelector('.settings-nav > .shared-selection')).backgroundColor]
+          tabLabel: [css(tab).color, css(selected).backgroundColor, 4.5]
         };
       })));
       assert.equal(failures.length, 0, failures.join('\n'));
@@ -404,7 +403,7 @@ function startServer() {
         return probe(s => {
           const el = document.querySelector(s);
           const ring = getComputedStyle(el.matches('input') ? el.nextElementSibling : el);
-          const bg = el.closest('.setting-card') || document.querySelector('.glass-scene');
+          const bg = document.querySelector('.sw-top');
           return {
             focused: el === document.activeElement && el.matches(':focus-visible'),
             style: ring.outlineStyle, width: parseFloat(ring.outlineWidth), offset: parseFloat(ring.outlineOffset),
@@ -441,9 +440,9 @@ function startServer() {
         return first;
       };
       await settings();
-      const [nav] = await checkGeometry(['.settings-nav', '.settings-nav > .shared-selection',
+      const [rail] = await checkGeometry(['.sw-top', '.settings-nav', '.settings-nav > .shared-selection',
         '.setting-card:has(#setting-panel-recent)', '#setting-panel-recent + span']);
-      assert.equal(nav[0], 184);
+      assert.ok(rail[0] >= 184 && rail[0] <= 216, 'Settings column follows the responsive 184–216px rail');
       await library();
       const [bar] = await checkGeometry(['.titlebar', '.win-tabs', '.win-tabs > .shared-selection', '#library-filters > .shared-selection']);
       assert.equal(bar[1], 52);

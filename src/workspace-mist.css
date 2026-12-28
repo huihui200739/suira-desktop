@@ -47,7 +47,7 @@
     --checkbox-mixed: var(--t3-checkbox-mixed);
     --switch-thumb-on: var(--t3-switch-thumb);
     --switch-thumb-off: var(--t3-switch-thumb-off);
-    --focus-ring-color: var(--t3-action-hover);
+    --focus-ring-color: var(--seal-ink);
     --focus-ring: var(--focus-ring-color);
     --action-blue: var(--t3-accent);
     --wb-liquid-ui-workbench-selection-surface: var(--t3-line);
@@ -58,7 +58,7 @@
     --blue-3: var(--t3-stone-wash); --blue-11: var(--t3-stone);   /* 石青 */
     --jade-3: var(--t3-pine-wash); --jade-9: var(--t3-pine); --jade-11: var(--t3-pine-ink); /* 松绿 */
     --cyan-3: var(--t3-stone-wash); --cyan-9: var(--t3-stone); --cyan-11: var(--t3-stone);
-    --violet-3: var(--t3-gold-wash); --violet-4: var(--t3-gold-wash); --violet-9: var(--t3-accent); --violet-11: var(--t3-gold-ink);
+    --violet-3: var(--state-result-bg); --violet-4: var(--state-result-bg); --violet-9: var(--t3-accent); --violet-11: var(--state-result);
     --amber-3: var(--t3-gold-wash); --amber-4: var(--t3-gold-wash); --amber-9: var(--t3-gold); --amber-11: var(--t3-gold-ink);
     --red-3: var(--t3-cinnabar-wash); --red-4: var(--t3-cinnabar-wash); --red-9: var(--t3-cinnabar); --red-11: var(--t3-cinnabar-ink);
     --kind-blue: var(--t3-stone); --kind-blue-bg: var(--t3-stone-wash);
@@ -82,7 +82,7 @@
     --edge-danger: var(--t3-cinnabar);
 
     /* Status colours:朱砂 for danger, 松绿 for success. */
-    --danger: var(--t3-cinnabar); --danger-solid: var(--t3-cinnabar); --danger-soft: var(--t3-cinnabar-wash);
+    --danger: var(--state-error); --danger-solid: var(--danger-btn-bg); --danger-soft: var(--t3-cinnabar-wash);
     --success: var(--t3-pine-ink); --success-soft: var(--t3-pine-wash);
 
     /* Glass / floating surfaces are solid; no blur, no glow. */
@@ -607,24 +607,12 @@
   html.workbench #page-library .library-card .kind-tag {
     display: inline-flex; align-items: center; gap: 5px; flex: none;
     padding: 2px 8px; border-radius: var(--radius-pill);
+    background: var(--tag-bg); color: var(--tag-ink);
     font-size: var(--text-1); font-weight: 600; line-height: 1.45;
   }
   html.workbench #page-library .library-card .kind-tag::before {
     content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor;
   }
-  html.workbench #page-library .library-card .kind-tag.text {
-    background: var(--kind-blue-bg); color: var(--kind-blue);
-  }
-  html.workbench #page-library .library-card .kind-tag.image {
-    background: var(--kind-violet-bg); color: var(--kind-violet);
-  }
-  html.workbench #page-library .library-card .kind-tag.link {
-    background: var(--kind-jade-bg); color: var(--kind-jade);
-  }
-  html.workbench #page-library .library-card .kind-tag.files {
-    background: var(--kind-amber-bg); color: var(--kind-amber);
-  }
-
   /* 1) Clean Two-Zone Image Gallery Card */
   html.workbench #page-library .library-card[data-kind="image"] {
     padding: 0;
@@ -749,7 +737,7 @@
   }
   html.workbench #page-library .library-card .lib-file-ext {
     padding: 1px 5px; border-radius: 4px;
-    background: var(--kind-amber); color: var(--on-accent);
+    background: var(--body-ink); color: var(--paper-sheet);
     font-size: 9px; font-weight: 750; letter-spacing: 0.04em; line-height: 1.3;
   }
   html.workbench #page-library .library-card[data-kind="files"] .shelf-card-head {

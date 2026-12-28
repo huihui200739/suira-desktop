@@ -202,7 +202,7 @@ html.tool-window #open-settings-btn { display:none; }
 .liquid-ui.workbench .shelf-card-head { gap:calc(var(--space-1) * 2.5); margin-bottom:0; }
 .liquid-ui.workbench .shelf-card-head b { font-weight:600; font-size:14px; color:var(--ink); }
 .liquid-ui.workbench .shelf-card-head time { margin-left:auto; font:400 12px/1 var(--wb-num);font-variant-numeric:tabular-nums; color:var(--ink-muted); }
-.liquid-ui.workbench .kind-tag { display:inline-flex; align-items:center; gap:calc(var(--space-1) * 1.5); padding:0; background:transparent; font-size:12px; font-weight:500; }
+.liquid-ui.workbench .kind-tag { display:inline-flex; align-items:center; gap:calc(var(--space-1) * 1.5); padding:2px 7px; background:var(--tag-bg); color:var(--tag-ink); font-size:12px; font-weight:500; }
 .liquid-ui.workbench .kind-tag::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
 .liquid-ui.workbench .shelf-text { margin:calc(var(--space-1) * 1.5) 0 0; font-size:14px; line-height:1.62; color:var(--ink-soft); letter-spacing:0; word-spacing:normal; text-align:left; white-space:pre-wrap; text-wrap:pretty; }
 .liquid-ui.workbench .shelf-thumb { margin-top:var(--space-2); border:1px solid var(--line); border-radius:8px; }

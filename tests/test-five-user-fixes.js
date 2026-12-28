@@ -436,8 +436,9 @@ async function run() {
   // 10. Task detail reading stream visual polish (tokens & layer compliant)
   await test('主工作台任务详情流语义标签、按钮触感与行聚焦交互均已打磨到位', () => {
     const shelfCss = read('src/shelf.css');
-    assert.ok(shelfCss.includes('#page-shelf .entry-kind.text') && shelfCss.includes('var(--kind-blue-bg)'), '任务详情流文字类型标签须使用语义淡彩令牌');
-    assert.ok(shelfCss.includes('#page-shelf .entry-kind.image') && shelfCss.includes('#page-shelf .entry-kind.link') && shelfCss.includes('#page-shelf .entry-kind.files'), '任务详情流四类内容标签须全部覆盖');
+    const tag = shelfCss.match(/#page-shelf \.entry-kind\s*\{([^}]+)\}/)?.[1] || '';
+    assert.ok(tag.includes('var(--tag-ink)') && tag.includes('var(--tag-bg)'), '任务内容类型标签使用统一的中性前景和背景');
+    assert.doesNotMatch(shelfCss, /#page-shelf \.entry-kind\.(text|image|link|files|note)\b/, '类型标签不再用状态色区分');
     assert.ok(shelfCss.includes('#page-shelf .shelf-row:not(:hover, :focus-visible, :has(:focus-visible))') && shelfCss.includes('#page-shelf .entry-thumb-btn:hover img'), '任务详情操作随悬停和键盘焦点显示，缩略图保留微缩放');
   });
 

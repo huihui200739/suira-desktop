@@ -246,11 +246,11 @@
   --blue-5: #c2e5ff;   --blue-6: #acd8fc;   --blue-7: #8ec8f6;   --blue-8: #5eb1ef;
   --blue-9: #0090ff;   --blue-10: #0588f0;  --blue-11: #0d74ce;  --blue-12: #113264;
   --cyan-3: #def7f9;   --cyan-4: #caf1f6;   --cyan-9: #00a2c7;   --cyan-11: #107d98;
-  --jade-3: #e6f7ed;   --jade-4: #d6f1e3;   --jade-9: #29a383;   --jade-11: #208368;
+  --jade-3: var(--state-ok-bg);   --jade-4: #d6f1e3;   --jade-9: #29a383;   --jade-11: var(--state-ok);
   --violet-3: #f4f0fe; --violet-4: #ebe4ff; --violet-9: #6e56cf; --violet-11: #6550b9;
-  --amber-3: #fff7c2;  --amber-4: #ffee9c;  --amber-9: #ffc53d;  --amber-11: #ab6400;
-  --red-3: #feebec;    --red-4: #ffdbdc;    --red-7: #f4a9aa;    --red-9: #e5484d;
-  --red-11: #ce2c31;
+  --amber-3: var(--state-wait-bg);  --amber-4: #ffee9c;  --amber-9: #ffc53d;  --amber-11: var(--state-wait);
+  --red-3: var(--state-error-bg);    --red-4: #ffdbdc;    --red-7: #f4a9aa;    --red-9: #e5484d;
+  --red-11: var(--state-error);
 
   /* ---------- 2. 语义令牌（浅色） ---------- */
   /* 面 */
@@ -309,9 +309,9 @@
   --primitive-switch-track: color-mix(in srgb, var(--slate-12) 52%, var(--slate-2));
   --primitive-switch-track-hover: color-mix(in srgb, var(--slate-12) 60%, var(--slate-2));
   --primitive-switch-border: color-mix(in srgb, var(--slate-12) 56%, var(--slate-2));
-  --primitive-switch-track-on: color-mix(in srgb, var(--accent-9) 84%, var(--accent-11));
+  --primitive-switch-track-on: var(--seal);
   --primitive-switch-thumb: #ffffff;
-  --primitive-switch-thumb-on: var(--on-accent);
+  --primitive-switch-thumb-on: var(--seal-on);
   --primitive-switch-shadow: 0 1px 2.5px color-mix(in srgb, var(--slate-12) 26%, transparent);
   --primitive-chip-bg: color-mix(in srgb, var(--slate-1) 72%, var(--slate-2));
   --primitive-chip-hover: color-mix(in srgb, var(--slate-1) 92%, var(--slate-3));
@@ -321,7 +321,7 @@
   --primitive-seg-edge: color-mix(in srgb, var(--slate-12) 16%, transparent);
   --primitive-seg-active: var(--tier-paper-elevated);
   --primitive-seg-active-shadow: 0 1px 3px color-mix(in srgb, var(--slate-12) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 85%, transparent);
-  --primitive-range-track: color-mix(in srgb, var(--slate-12) 52%, var(--slate-1));
+  --primitive-range-track: color-mix(in srgb, var(--slate-12) 56%, var(--slate-1));
   --primitive-range-fill: color-mix(in srgb, var(--wb-action-bg, var(--accent-9)) 84%, var(--accent-11, var(--ink)));
   --primitive-range-thumb: #ffffff;
   --primitive-range-thumb-shadow: 0 1px 3px color-mix(in srgb, var(--slate-12) 26%, transparent);
@@ -358,65 +358,32 @@
     0 14px 32px -12px color-mix(in srgb, #1b2840 10%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 96%, transparent);
   --ar-row-divider: color-mix(in srgb, #1b2840 6%, transparent);
-  --ar-row-hover: color-mix(in srgb, #4b73e8 4.2%, var(--ar-card-bg));
-  --ar-hero-badge-bg: linear-gradient(145deg, #5c82f2 0%, #4468df 100%);
-  --ar-hero-badge-urgent-bg: linear-gradient(145deg, #ef534e 0%, #d93836 100%);
-  --ar-hero-badge-ink: #ffffff;
-  --ar-hero-badge-shadow: 0 6px 16px -4px color-mix(in srgb, #4468df 46%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 36%, transparent);
-  --ar-hero-badge-urgent-shadow: 0 6px 18px -4px color-mix(in srgb, #df3c38 48%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 34%, transparent);
-  --ar-waiting-solid: #df3c36;
-  --ar-waiting-solid-hover: #c9302b;
-  --ar-waiting-on-solid: #ffffff;
-  --ar-waiting-ink: #c92d29;
-  --ar-waiting-soft: #fff1f0;
-  --ar-waiting-row-bg: color-mix(in srgb, #e5484d 8%, var(--ar-card-bg));
-  --ar-waiting-ring: color-mix(in srgb, #df3c36 22%, transparent);
-  --ar-running-ink: #128057;
-  --ar-running-dot: #20b47a;
-  --ar-running-soft: #e6f7ef;
-  --ar-running-pill-bg: #e7f7ef;
-  --ar-running-pill-ring: color-mix(in srgb, #128057 14%, transparent);
-  --ar-bg-ink: #0f6ab8;
-  --ar-bg-dot: #2e8de6;
-  --ar-bg-pill-bg: #e8f3fe;
-  --ar-bg-pill-ring: color-mix(in srgb, #0f6ab8 14%, transparent);
-  --ar-result-ink: #5b47c7;
-  --ar-result-dot: #7c67e8;
-  --ar-result-pill-bg: #f1edfe;
-  --ar-done-pill-bg: #edf9f2;
-  --ar-done-pill-ring: color-mix(in srgb, #189664 16%, transparent);
-  --ar-done-ink: #147a52;
+  --ar-row-hover: var(--paper-tint);
+  --ar-waiting-solid: var(--state-wait);
+  --ar-waiting-on-solid: var(--state-wait-bg);
+  --ar-waiting-ink: var(--state-wait);
+  --ar-waiting-soft: var(--state-wait-bg);
+  --ar-waiting-row-bg: color-mix(in srgb, var(--state-wait-bg) 62%, var(--ar-card-bg));
+  --ar-waiting-ring: color-mix(in srgb, var(--state-wait) 22%, transparent);
+  --ar-running-ink: var(--state-ok);
+  --ar-running-dot: var(--state-ok);
+  --ar-running-soft: var(--state-ok-bg);
+  --ar-running-pill-bg: var(--state-ok-bg);
+  --ar-running-pill-ring: color-mix(in srgb, var(--state-ok) 14%, transparent);
+  --ar-bg-ink: var(--tag-ink);
+  --ar-bg-dot: var(--tag-ink);
+  --ar-bg-pill-bg: var(--tag-bg);
+  --ar-bg-pill-ring: var(--line);
+  --ar-result-ink: var(--state-result);
+  --ar-result-pill-bg: var(--state-result-bg);
+  --ar-done-pill-bg: var(--state-ok-bg);
+  --ar-done-pill-ring: var(--ar-running-pill-ring);
+  --ar-done-ink: var(--state-ok);
   --ar-muted-pill-bg: color-mix(in srgb, var(--slate-12) 5%, transparent);
   --ar-muted-pill-ink: var(--ink-muted);
   --ar-provider-claude: #d97736;
   --ar-provider-antigravity: #4870e6;
   --ar-provider-gpt: #199a6c;
-  --ar-badge-amber-bg: linear-gradient(150deg, #fff5e6 0%, #fce7cb 100%);
-  --ar-badge-amber-ink: #b35613;
-  --ar-badge-amber-ring: color-mix(in srgb, #c96a1c 22%, transparent);
-  --ar-badge-blue-bg: linear-gradient(150deg, #edf4ff 0%, #dce9fe 100%);
-  --ar-badge-blue-ink: #2653b8;
-  --ar-badge-blue-ring: color-mix(in srgb, #3b6fd8 22%, transparent);
-  --ar-badge-teal-bg: linear-gradient(150deg, #e7f8f2 0%, #d1f0e5 100%);
-  --ar-badge-teal-ink: #127053;
-  --ar-badge-teal-ring: color-mix(in srgb, #1c8a68 22%, transparent);
-  --ar-badge-violet-bg: linear-gradient(150deg, #f3efff 0%, #e5dcfe 100%);
-  --ar-badge-violet-ink: #5c3ca8;
-  --ar-badge-violet-ring: color-mix(in srgb, #7451c7 22%, transparent);
-  --ar-badge-pink-bg: linear-gradient(150deg, #fdf0f5 0%, #f9dce7 100%);
-  --ar-badge-pink-ink: #a83460;
-  --ar-badge-pink-ring: color-mix(in srgb, #c74776 22%, transparent);
-  --ar-badge-green-bg: linear-gradient(150deg, #e8f8ee 0%, #d3f1df 100%);
-  --ar-badge-green-ink: #157347;
-  --ar-badge-green-ring: color-mix(in srgb, #1f8f5b 22%, transparent);
-  --ar-badge-indigo-bg: linear-gradient(150deg, #eef2ff 0%, #dfe6fd 100%);
-  --ar-badge-indigo-ink: #344eb2;
-  --ar-badge-indigo-ring: color-mix(in srgb, #4965d1 22%, transparent);
-  --ar-badge-coral-bg: linear-gradient(150deg, #fff0ef 0%, #fcdcdb 100%);
-  --ar-badge-coral-ink: #b8322e;
-  --ar-badge-coral-ring: color-mix(in srgb, #d44742 22%, transparent);
-  --ar-badge-sheen: color-mix(in srgb, #ffffff 72%, transparent);
-  --ar-badge-ink: #1c2024;
   --ar-backdrop: color-mix(in srgb, #0f172a 24%, transparent);
 
   /* 浮层的透光面：以 slate 中性色为基，白高光描边 */
@@ -436,7 +403,7 @@
 
   /* 字：12 高反差 / soft 9.4:1 / muted 5.6:1 / faint 4.9:1，层级清晰且满足无障碍对比度 */
   --ink: var(--slate-12);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-muted: var(--slate-11);
   --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 
@@ -457,19 +424,19 @@
   --accent-soft: var(--accent-3);
   --accent-glow: color-mix(in srgb, var(--accent-9) 14%, transparent);
   --on-accent:#ffffff;
-  --focus-ring-color: var(--accent-11);
+  --focus-ring-color: var(--seal-ink);
   --focus-ring: var(--focus-ring-color);
   --drawing-red:#ff646f; --drawing-orange:#ffb457; --drawing-blue:#6aa7ff;
   --drawing-green:#64dca2; --drawing-white:#fff; --drawing-black:#171923;
   --magnifier-surface:#111113; --magnifier-crosshair:#00b050; --magnifier-center-outline:rgba(0,0,0,.55);
-  --danger: var(--red-11);
-  --danger-solid: var(--red-9);
+  --danger: var(--state-error);
+  --danger-solid: var(--danger-btn-bg);
   --danger-btn-bg: #c92a2f;
   --danger-btn-hover: #ad2025;
   --on-danger: #ffffff;
-  --danger-soft: var(--red-3);
-  --success: var(--jade-11);
-  --success-soft: var(--jade-3);
+  --danger-soft: var(--state-error-bg);
+  --success: var(--state-ok);
+  --success-soft: var(--state-ok-bg);
 
   /* 动作 / 分类色：文字与图标用 11，底色用 3-4，实色底用 9 */
   --action-blue: var(--accent-11);
@@ -598,19 +565,19 @@
   --overlay-snap-shadow: 0 0 0 1px rgba(10, 16, 28, .64), inset 0 0 0 1px rgba(255, 255, 255, .92), 0 0 12px rgba(20, 108, 224, .24);
   --overlay-spotlight-dim: rgba(9, 12, 18, .62);
   --overlay-select-ring: rgba(255, 255, 255, .96);
-  --overlay-capsule-bg: linear-gradient(168deg, rgba(255, 255, 255, .64), rgba(250, 249, 247, .32) 65%), color-mix(in srgb, var(--paper-raised) 90%, transparent);
-  --overlay-capsule-sub-bg: linear-gradient(168deg, rgba(255, 255, 255, .58), rgba(250, 249, 247, .24) 68%), color-mix(in srgb, var(--paper-raised) 88%, transparent);
-  --overlay-capsule-edge: color-mix(in srgb, #ffffff 82%, var(--slate-7));
+  --overlay-capsule-bg: var(--paper-sheet);
+  --overlay-capsule-sub-bg: var(--paper-base);
+  --overlay-capsule-edge: var(--paper-line);
   --overlay-capsule-shadow: 0 0 0 1px rgba(15, 23, 42, .08), 0 4px 12px rgba(15, 23, 42, .10), 0 16px 34px rgba(15, 23, 42, .14), inset 0 1px 0 var(--floating-edge);
-  --overlay-tool-active-bg: #e6f1fe;
-  --overlay-tool-active-ink: #0b57c4;
-  --overlay-tool-active-edge: rgba(11, 87, 196, .34);
-  --overlay-focus-ring: #0b57c4;
-  --overlay-primary-bg: linear-gradient(180deg, #146ce0 0%, #0c5ac7 100%);
-  --overlay-primary-hover: linear-gradient(180deg, #0d65d9 0%, #084eb3 100%);
+  --overlay-tool-active-bg: var(--seal-wash);
+  --overlay-tool-active-ink: var(--seal-ink);
+  --overlay-tool-active-edge: var(--seal-edge);
+  --overlay-focus-ring: var(--seal-ink);
+  --overlay-primary-bg: var(--seal);
+  --overlay-primary-hover: var(--seal-hover);
   --overlay-primary-edge: rgba(255, 255, 255, .28);
-  --overlay-primary-ink: #ffffff;
-  --overlay-primary-shadow: 0 2px 10px rgba(12, 90, 199, .34), inset 0 1px 0 rgba(255, 255, 255, .32);
+  --overlay-primary-ink: var(--seal-on);
+  --overlay-primary-shadow: var(--seal-shadow);
 
   /* 截图完成右下角浮窗预览卡与熏黑磨砂玻璃按钮 */
   --capture-preview-surface: rgba(246, 248, 252, .92);
@@ -635,12 +602,12 @@
   --live-spotlight-outline: rgba(255, 255, 255, .72);
   --live-box-hover: rgba(30, 136, 255, .14);
   --live-box-selection: rgba(30, 136, 255, .36);
-  --live-fab-bg: #1e88ff;
-  --live-fab-hover: #0e76f0;
-  --live-fab-active-bg: rgba(18, 24, 34, .82);
-  --live-fab-ink: #ffffff;
+  --live-fab-bg: var(--seal);
+  --live-fab-hover: var(--seal-hover);
+  --live-fab-active-bg: var(--seal-ink);
+  --live-fab-ink: var(--seal-on);
   --live-fab-ring: rgba(255, 255, 255, .42);
-  --live-fab-shadow: 0 6px 18px rgba(14, 118, 240, .38), inset 0 1px 0 rgba(255, 255, 255, .32);
+  --live-fab-shadow: var(--seal-shadow);
   --live-fab-active-shadow: 0 6px 18px rgba(10, 18, 32, .34), inset 0 1px 0 rgba(255, 255, 255, .26);
   --ocr-win-canvas-bg: color-mix(in srgb, var(--slate-3) 76%, var(--paper));
   --ocr-win-zoom-bg: rgba(255, 255, 255, .86);
@@ -735,11 +702,11 @@
     --blue-5: #004074;   --blue-6: #104d87;   --blue-7: #205d9e;   --blue-8: #2870bd;
     --blue-9: #0090ff;   --blue-10: #3b9eff;  --blue-11: #70b8ff;  --blue-12: #c2e6ff;
     --cyan-3: #082c36;   --cyan-4: #003848;   --cyan-9: #00a2c7;   --cyan-11: #4ccce6;
-    --jade-3: #0f2e22;   --jade-4: #0b3b2c;   --jade-9: #29a383;   --jade-11: #1fd8a4;
+    --jade-3: var(--state-ok-bg);   --jade-4: #0b3b2c;   --jade-9: #29a383;   --jade-11: var(--state-ok);
     --violet-3: #291f43; --violet-4: #33255b; --violet-9: #6e56cf; --violet-11: #baa7ff;
-    --amber-3: #302008;  --amber-4: #3f2700;  --amber-9: #ffc53d;  --amber-11: #ffca16;
-    --red-3: #3b1219;    --red-4: #500f1c;    --red-7: #8c333a;    --red-9: #e5484d;
-    --red-11: #ff9592;
+    --amber-3: var(--state-wait-bg);  --amber-4: #3f2700;  --amber-9: #ffc53d;  --amber-11: var(--state-wait);
+    --red-3: var(--state-error-bg);    --red-4: #500f1c;    --red-7: #8c333a;    --red-9: #e5484d;
+    --red-11: var(--state-error);
 
     --paper: var(--slate-1);
     --paper-raised: var(--slate-3);
@@ -795,9 +762,7 @@
     --primitive-switch-track: color-mix(in srgb, var(--slate-12) 44%, var(--slate-2));
     --primitive-switch-track-hover: color-mix(in srgb, var(--slate-12) 52%, var(--slate-2));
     --primitive-switch-border: color-mix(in srgb, var(--slate-12) 50%, var(--slate-2));
-    --primitive-switch-track-on: color-mix(in srgb, var(--accent-9) 84%, var(--accent-11));
     --primitive-switch-thumb: var(--slate-12);
-    --primitive-switch-thumb-on: var(--on-accent);
     --primitive-switch-shadow: 0 1px 3px color-mix(in srgb, #000000 46%, transparent);
     --primitive-chip-bg: color-mix(in srgb, var(--slate-3) 78%, var(--slate-2));
     --primitive-chip-hover: color-mix(in srgb, var(--slate-4) 92%, var(--slate-3));
@@ -844,65 +809,12 @@
       0 16px 34px -12px color-mix(in srgb, #000000 50%, transparent),
       inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent);
     --ar-row-divider: color-mix(in srgb, #ffffff 6.5%, transparent);
-    --ar-row-hover: color-mix(in srgb, #ffffff 4.5%, transparent);
-    --ar-hero-badge-bg: linear-gradient(145deg, #5278e8 0%, #3d5ecc 100%);
-    --ar-hero-badge-urgent-bg: linear-gradient(145deg, #e04f4a 0%, #c43633 100%);
-    --ar-hero-badge-ink: #f8fafc;
-    --ar-hero-badge-shadow: 0 6px 18px -4px color-mix(in srgb, #3d5ecc 48%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 22%, transparent);
-    --ar-hero-badge-urgent-shadow: 0 6px 18px -4px color-mix(in srgb, #c43633 52%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 22%, transparent);
-    --ar-waiting-solid: #d9413b;
-    --ar-waiting-solid-hover: #e5524c;
-    --ar-waiting-on-solid: #fff8f8;
-    --ar-waiting-ink: #ff8f8a;
-    --ar-waiting-soft: color-mix(in srgb, #e5484d 18%, var(--slate-3));
-    --ar-waiting-row-bg: color-mix(in srgb, #e5484d 8%, var(--ar-card-bg));
-    --ar-waiting-ring: color-mix(in srgb, #ff7b75 28%, transparent);
-    --ar-running-ink: #6ce0b1;
-    --ar-running-dot: #36c98e;
-    --ar-running-soft: color-mix(in srgb, #29a383 20%, var(--slate-3));
-    --ar-running-pill-bg: color-mix(in srgb, #29a383 18%, var(--slate-3));
-    --ar-running-pill-ring: color-mix(in srgb, #6ce0b1 22%, transparent);
-    --ar-bg-ink: #7bc4ff;
-    --ar-bg-dot: #4ea8f5;
-    --ar-bg-pill-bg: color-mix(in srgb, #0090ff 18%, var(--slate-3));
-    --ar-bg-pill-ring: color-mix(in srgb, #7bc4ff 22%, transparent);
-    --ar-result-ink: #b8a6ff;
-    --ar-result-dot: #937ef2;
-    --ar-result-pill-bg: color-mix(in srgb, #6e56cf 22%, var(--slate-3));
-    --ar-done-pill-bg: color-mix(in srgb, #29a383 16%, var(--slate-3));
-    --ar-done-pill-ring: color-mix(in srgb, #6ce0b1 22%, transparent);
-    --ar-done-ink: #7de3b9;
+    --ar-row-hover: var(--paper-tint);
     --ar-muted-pill-bg: color-mix(in srgb, #ffffff 7%, transparent);
     --ar-muted-pill-ink: var(--ink-muted);
     --ar-provider-claude: #eb9354;
     --ar-provider-antigravity: #6c92f5;
     --ar-provider-gpt: #3bc48f;
-    --ar-badge-amber-bg: linear-gradient(150deg, color-mix(in srgb, #e88e3e 26%, var(--slate-3)) 0%, color-mix(in srgb, #c96a1c 16%, var(--slate-3)) 100%);
-    --ar-badge-amber-ink: #f7b377;
-    --ar-badge-amber-ring: color-mix(in srgb, #f5a65b 26%, transparent);
-    --ar-badge-blue-bg: linear-gradient(150deg, color-mix(in srgb, #4f7ef0 26%, var(--slate-3)) 0%, color-mix(in srgb, #3560c9 16%, var(--slate-3)) 100%);
-    --ar-badge-blue-ink: #8eb5ff;
-    --ar-badge-blue-ring: color-mix(in srgb, #7ea8ff 26%, transparent);
-    --ar-badge-teal-bg: linear-gradient(150deg, color-mix(in srgb, #29a383 26%, var(--slate-3)) 0%, color-mix(in srgb, #1c7c62 16%, var(--slate-3)) 100%);
-    --ar-badge-teal-ink: #6fdcb8;
-    --ar-badge-teal-ring: color-mix(in srgb, #5ed4ae 26%, transparent);
-    --ar-badge-violet-bg: linear-gradient(150deg, color-mix(in srgb, #8861e6 26%, var(--slate-3)) 0%, color-mix(in srgb, #6a46c4 16%, var(--slate-3)) 100%);
-    --ar-badge-violet-ink: #bda4ff;
-    --ar-badge-violet-ring: color-mix(in srgb, #a98eff 26%, transparent);
-    --ar-badge-pink-bg: linear-gradient(150deg, color-mix(in srgb, #e05c8c 26%, var(--slate-3)) 0%, color-mix(in srgb, #bd406d 16%, var(--slate-3)) 100%);
-    --ar-badge-pink-ink: #f799bc;
-    --ar-badge-pink-ring: color-mix(in srgb, #f086ae 26%, transparent);
-    --ar-badge-green-bg: linear-gradient(150deg, color-mix(in srgb, #2eb575 26%, var(--slate-3)) 0%, color-mix(in srgb, #1d8a55 16%, var(--slate-3)) 100%);
-    --ar-badge-green-ink: #7be3ab;
-    --ar-badge-green-ring: color-mix(in srgb, #69db9e 26%, transparent);
-    --ar-badge-indigo-bg: linear-gradient(150deg, color-mix(in srgb, #5a74f0 26%, var(--slate-3)) 0%, color-mix(in srgb, #3f58cc 16%, var(--slate-3)) 100%);
-    --ar-badge-indigo-ink: #9bb1ff;
-    --ar-badge-indigo-ring: color-mix(in srgb, #8da5ff 26%, transparent);
-    --ar-badge-coral-bg: linear-gradient(150deg, color-mix(in srgb, #e85d56 26%, var(--slate-3)) 0%, color-mix(in srgb, #c23f3a 16%, var(--slate-3)) 100%);
-    --ar-badge-coral-ink: #ff9c97;
-    --ar-badge-coral-ring: color-mix(in srgb, #ff8a84 26%, transparent);
-    --ar-badge-sheen: color-mix(in srgb, #ffffff 10%, transparent);
-    --ar-badge-ink: #f8fafc;
     --ar-backdrop: color-mix(in srgb, #000000 54%, transparent);
 
     --floating-surface: color-mix(in srgb, #0e121b var(--dark-glass-density, 80%), transparent);
@@ -940,7 +852,7 @@
     --danger-btn-bg: #c6282e;
     --danger-btn-hover: #b02026;
     --on-danger: #ffffff;
-    --danger-soft: var(--red-3);
+    --danger-soft: var(--state-error-bg);
     --island-catch-halo: color-mix(in srgb, var(--edge-accent) 44%, transparent);
     --island-magnet-glow: color-mix(in srgb, var(--edge-accent) 38%, transparent);
     --island-magnet-ring: color-mix(in srgb, var(--edge-accent) 62%, var(--floating-edge));
@@ -957,22 +869,11 @@
     --shadow-lift: 0 2px 8px color-mix(in srgb, var(--slate-1) 30%, transparent),
       0 8px 20px color-mix(in srgb, var(--slate-1) 28%, transparent);
     --shadow-inset-top: inset 0 1px 0 color-mix(in srgb, #ffffff 6%, transparent);
-    --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+    --ink-soft: var(--body-ink);
     --ink-muted: var(--slate-11);
     --ink-faint: color-mix(in srgb, var(--slate-11) 68%, var(--slate-10));
-    --overlay-capsule-bg: linear-gradient(168deg, rgba(255, 255, 255, .08), transparent 65%), color-mix(in srgb, var(--slate-2) 90%, transparent);
-    --overlay-capsule-sub-bg: linear-gradient(168deg, rgba(255, 255, 255, .06), transparent 68%), color-mix(in srgb, var(--slate-2) 88%, transparent);
-    --overlay-capsule-edge: color-mix(in srgb, #ffffff 18%, var(--slate-6));
     --overlay-capsule-shadow: 0 0 0 1px rgba(0, 0, 0, .42), 0 6px 16px rgba(0, 0, 0, .38), 0 18px 40px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .10);
-    --overlay-tool-active-bg: #142847;
-    --overlay-tool-active-ink: #75b8ff;
-    --overlay-tool-active-edge: rgba(117, 184, 255, .36);
-    --overlay-focus-ring: #75b8ff;
-    --overlay-primary-bg: linear-gradient(180deg, #1b6fe3 0%, #125bc7 100%);
-    --overlay-primary-hover: linear-gradient(180deg, #146ce0 0%, #0c5ac7 100%);
     --overlay-primary-edge: rgba(255, 255, 255, .24);
-    --overlay-primary-ink: #ffffff;
-    --overlay-primary-shadow: 0 3px 14px rgba(18, 91, 199, .46), inset 0 1px 0 rgba(255, 255, 255, .24);
   }
 }
 
@@ -1007,22 +908,22 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
 /* Scoped semantic paint. Component files own structure, never literal colour. */
 
 :root {
-  --writing-paper: #ffffff;
-  --writing-side: #f7f8fa;
-  --writing-line: #e6e8ec;
-  --writing-hover: #eef0f4;
-  --writing-selected: #e4e7ee;
-  --writing-ink: #1f242c;
-  --writing-muted: #4b5360;
-  --writing-focus: #6c7482;
+  --writing-paper: var(--paper-sheet);
+  --writing-side: var(--paper-base);
+  --writing-line: var(--paper-line);
+  --writing-hover: var(--paper-tint);
+  --writing-selected: var(--seal-wash);
+  --writing-ink: var(--paper-ink);
+  --writing-muted: var(--paper-muted);
+  --writing-focus: var(--seal-ink);
   --writing-scrim: #18202c2e;
-  --md-quote-bar: #d7dbe2;
+  --md-quote-bar: var(--seal-edge);
   --md-quote-bg: transparent;
-  --md-code-bg: #f6f7f9;
-  --md-code-head-bg: #eef0f3;
+  --md-code-bg: #f7f8fa;
+  --md-code-head-bg: #f1f3f6;
   --md-code-inline-bg: rgb(45 57 78 / 5%);
   --md-code-inline-edge: transparent;
-  --md-code-inline-ink: #333944;
+  --md-code-inline-ink: var(--body-ink);
   --md-row-active-bg: #edf0f5;
   --md-row-active-edge: transparent;
   --md-row-active-shadow: none;
@@ -1091,9 +992,9 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --jewel-cap-contact: rgba(20, 28, 42, 0.16);
   --jewel-glass-lip-bg: linear-gradient(172deg, rgba(255, 255, 255, 0.34) 0%, rgba(242, 246, 251, 0.64) 48%, rgba(232, 238, 246, 0.86) 100%);
   --jewel-glass-lip-rim: rgba(255, 255, 255, 0.95);
-  --jewel-signal-live: #d14334;
-  --jewel-signal-amber: #c27b20;
-  --jewel-signal-pine: #258569;
+  --jewel-signal-live: var(--state-ok);
+  --jewel-signal-amber: var(--state-wait);
+  --jewel-signal-pine: var(--state-ok);
   --art-md-bg: linear-gradient(175deg, #fffdf9 0%, #f5efe6 100%);
   --art-md-edge: rgba(186, 134, 68, 0.28);
   --art-md-shadow: 0 5px 12px -4px rgba(120, 78, 28, 0.20);
@@ -1154,8 +1055,8 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --scene-win-bg-alt: rgba(255, 255, 255, 0.20);
   --scene-win-edge: rgba(255, 255, 255, 0.18);
   --scene-win-ink: rgba(255, 255, 255, 0.78);
-  --scene-win-hi-bg: rgba(209, 67, 52, 0.30);
-  --scene-win-hi-ink: #ffffff;
+  --scene-win-hi-bg: var(--seal-wash);
+  --scene-win-hi-ink: var(--seal-ink);
   --scene-hero-kbd-bg: rgba(255, 255, 255, 0.16);
   --scene-thumb-badge-bg: rgba(16, 20, 28, 0.56);
   --scene-thumb-badge-ink: rgba(255, 255, 255, 0.92);
@@ -1175,9 +1076,9 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
     --jewel-cap-contact: rgba(0, 0, 0, 0.56);
     --jewel-glass-lip-bg: linear-gradient(172deg, rgba(46, 54, 70, 0.34) 0%, rgba(28, 33, 44, 0.68) 48%, rgba(20, 24, 32, 0.88) 100%);
     --jewel-glass-lip-rim: rgba(255, 255, 255, 0.24);
-    --jewel-signal-live: #f06553;
-    --jewel-signal-amber: #e2a246;
-    --jewel-signal-pine: #3cc297;
+    --jewel-signal-live: var(--state-ok);
+    --jewel-signal-amber: var(--state-wait);
+    --jewel-signal-pine: var(--state-ok);
     --art-paper-1-bg: linear-gradient(180deg, #eef1f6 0%, #dde2ec 100%);
     --art-paper-2-bg: linear-gradient(180deg, #e5eaf2 0%, #d4dce8 100%);
     --art-paper-3-bg: linear-gradient(180deg, #dce2ec 0%, #cbd4e2 100%);
@@ -1185,7 +1086,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
     --art-paper-shadow: 0 6px 14px -5px rgba(0, 0, 0, 0.44);
     --scene-screen-bg: #0f1218;
     --scene-win-bg: rgba(255, 255, 255, 0.11);
-    --scene-win-hi-bg: rgba(240, 101, 83, 0.30);
+    --scene-win-hi-bg: var(--seal-wash);
     --scene-hero-kbd-bg: rgba(0, 0, 0, 0.18);
     --sw-bg: var(--paper-base);
     --sw-edge: rgba(255, 255, 255, 0.14);
@@ -1194,22 +1095,12 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
     --sw-act-ink: var(--seal-ink);
 
     /* 速记 & Markdown 暗色黑曜石纸面体系 */
-    --writing-paper: #141821;
-    --writing-side: #10141c;
-    --writing-line: rgba(214, 228, 250, 0.10);
-    --writing-hover: rgba(214, 228, 250, 0.065);
-    --writing-selected: rgba(78, 134, 245, 0.18);
-    --writing-ink: #e8edf6;
-    --writing-muted: #8c98ae;
-    --writing-focus: #68a4ff;
     --writing-scrim: rgba(4, 6, 11, 0.64);
-    --md-quote-bar: rgba(230, 226, 216, 0.24);
     --md-quote-bg: transparent;
     --md-code-bg: #24272c;
     --md-code-head-bg: #2c3037;
     --md-code-inline-bg: rgb(218 228 248 / 8%);
     --md-code-inline-edge: transparent;
-    --md-code-inline-ink: #dce3ef;
     --md-row-active-bg: #30343b;
     --md-row-active-edge: transparent;
     --md-row-active-shadow: none;
@@ -1277,7 +1168,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --md-text: var(--md-ink-warm);
   --md-muted: var(--md-muted-warm);
   --md-selected: var(--md-selected-warm);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 }
 .md-format-menus button span {
@@ -1521,7 +1412,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
   --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
   --ink: var(--slate-12);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-muted: var(--slate-11);
   --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 }
@@ -1552,7 +1443,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
 }
 .liquid-ui .panel[data-presentation="fullscreen"] {
   --ink: var(--slate-12);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-muted: var(--slate-11);
   --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
 }
@@ -1622,7 +1513,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
   --line-strong: color-mix(in srgb,var(--slate-12) 28%,transparent);
   --ink: var(--slate-12);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-muted: var(--slate-11);
   --ink-faint: color-mix(in srgb, var(--slate-11) 68%, var(--slate-10));
 }
@@ -1665,7 +1556,7 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
 @media(prefers-color-scheme:dark) {
 .liquid-ui .panel[data-presentation="fullscreen"] {
   --ink: var(--slate-12);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-muted: var(--slate-11);
   --ink-faint: color-mix(in srgb, var(--slate-11) 68%, var(--slate-10));
 }
@@ -1867,7 +1758,7 @@ html, body {
 }
 .panel[data-presentation="fullscreen"] {
   --ink: var(--slate-12);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-muted: var(--slate-11);
   --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
@@ -2047,10 +1938,6 @@ html, body {
 .icon-btn.danger:hover {
   --styles-icon-btn-danger-hover-edge: var(--red-7);
 }
-.kind-tag.text {
-  --styles-kind-tag-text-surface: var(--kind-blue-bg);
-  --styles-kind-tag-text-ink: var(--kind-blue);
-}
 .shelf-card-actions button.is-danger:hover {
   --styles-shelf-card-actions-is-danger-hover-edge: var(--red-7);
 }
@@ -2077,49 +1964,6 @@ html, body {
 }
 .bar {
   --tool-surfaces-bar-shadow: inset 0 1px 0 #ffffff4d;
-}
-.trace-metric.is-warn b {
-  --trail-trace-metric-is-warn-ink: #b54738;
-}
-.trace-search:focus-within {
-  --trail-trace-search-outline: 2px solid #1377ce66;
-}
-.trace-status.done {
-  --trail-trace-status-done-ink: #237b61;
-}
-.trace-status.failed {
-  --trail-trace-status-failed-ink: #b54738;
-}
-.trace-flow>span.failed {
-  --trail-trace-flow-failed-ink: #b54738;
-  --trail-trace-flow-failed-surface: #c35e4910;
-}
-.trace-step-dot.done {
-  --trail-trace-step-dot-done-surface: #2b876a;
-  --trail-trace-step-dot-done-edge: #2b876a;
-}
-.trace-step-dot.failed {
-  --trail-trace-step-dot-failed-surface: #b54738;
-  --trail-trace-step-dot-failed-edge: #b54738;
-}
-.trace-error {
-  --trail-trace-error-border-left: 2px solid #c5674c;
-  --trail-trace-error-surface: #bb4d3508;
-}
-@media(prefers-color-scheme:dark) {
-.trace-status.done {
-  --trail-trace-status-done-ink: #79c6a9;
-}
-}
-@media(prefers-color-scheme:dark) {
-.trace-status.failed,.trace-metric.is-warn b,.trace-flow>span.failed {
-  --trail-is-warn-trace-flow-failed-ink: #f1a18f;
-}
-}
-@media(prefers-color-scheme:dark) {
-.trace-error {
-  --trail-trace-error-surface: #c5685010;
-}
 }
 html,body {
   --utility-ink: var(--ink);
@@ -2299,7 +2143,7 @@ html,body {
   --wb-done: #2f8466;
   --wb-done-wash: #e3f2ec;
   --ink: var(--slate-12);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-muted: var(--slate-11);
   --ink-faint: color-mix(in srgb, var(--slate-11) 74%, var(--slate-10));
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
@@ -2427,7 +2271,7 @@ html,body {
   --wb-workbench-menu-shadow: 0 12px 32px #1d22291f,0 2px 6px #1d222914;
 }
 .workbench-menu button.danger {
-  --wb-workbench-menu-danger-ink: #b13d3a;
+  --wb-workbench-menu-danger-ink: var(--state-error);
 }
 @media(prefers-color-scheme:dark) {
 .liquid-ui.workbench {
@@ -2451,7 +2295,7 @@ html,body {
   --wb-done: #4cc49a;
   --wb-done-wash: #173328;
   --ink: var(--slate-12);
-  --ink-soft: color-mix(in srgb, var(--slate-12) 46%, var(--slate-11));
+  --ink-soft: var(--body-ink);
   --ink-muted: var(--slate-11);
   --ink-faint: color-mix(in srgb, var(--slate-11) 68%, var(--slate-10));
   --line: color-mix(in srgb,var(--slate-12) 14%,transparent);
@@ -2537,7 +2381,7 @@ html,body {
 }
 @media(prefers-color-scheme:dark) {
 .liquid-ui.workbench .workbench-menu button.danger {
-  --wb-workbench-workbench-menu-danger-ink: #ff9592;
+  --wb-workbench-workbench-menu-danger-ink: var(--state-error);
 }
 }
 @media(prefers-color-scheme:dark) {
@@ -2608,15 +2452,19 @@ html,body {
 :root[data-glass-mode="solid"] { --glass-density:100%; }
 /* Floating panel search capsule & top controls: blends with translucent backdrop while keeping crisp legibility. */
 :root {
-  --panel-search-surface: color-mix(in srgb, var(--slate-1) 46%, transparent);
-  --panel-search-hover: color-mix(in srgb, var(--slate-1) 58%, transparent);
-  --panel-search-focus: color-mix(in srgb, var(--slate-1) 76%, transparent);
+  --panel-day-ink: #222631;
+  --panel-night-ink: #fafbff;
+  --panel-day-base: #f7f8fa;
+  --panel-night-base: #141821;
+  --panel-search-surface: color-mix(in srgb, var(--slate-1) 82%, transparent);
+  --panel-search-hover: color-mix(in srgb, var(--slate-1) 90%, transparent);
+  --panel-search-focus: color-mix(in srgb, var(--slate-1) 96%, transparent);
   --panel-search-edge: color-mix(in srgb, var(--slate-12) 14%, transparent);
   --panel-search-hover-edge: color-mix(in srgb, var(--slate-12) 22%, transparent);
   --panel-search-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 54%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--slate-12) 6%, transparent);
-  --panel-search-placeholder: color-mix(in srgb, var(--slate-12) 74%, transparent);
+  --panel-search-placeholder: var(--body-ink);
   --panel-more-hover: color-mix(in srgb, var(--slate-12) 9%, transparent);
-  --panel-seg-surface: color-mix(in srgb, var(--slate-1) 44%, transparent);
+  --panel-seg-surface: color-mix(in srgb, var(--slate-1) 84%, transparent);
   --panel-seg-edge: color-mix(in srgb, var(--slate-12) 13%, transparent);
   --panel-seg-active: color-mix(in srgb, var(--slate-1) 92%, transparent);
   --panel-seg-active-edge: color-mix(in srgb, var(--slate-12) 12%, transparent);
@@ -2741,12 +2589,12 @@ html,body {
 
 /* T3 workspace colors. The view stylesheet controls where they apply. */
 :root {
-  --t3-canvas: var(--paper-base);
+  --t3-canvas: var(--paper-sheet);
   --t3-rail: var(--paper-base);
   --t3-card: var(--paper-sheet);
   --t3-wash: var(--paper-tint);
   --t3-ink: var(--paper-ink);
-  --t3-secondary: var(--slate-11);
+  --t3-secondary: var(--body-ink);
   --t3-muted: var(--paper-muted);
   --t3-line: var(--paper-line);
   --t3-strong-line: var(--slate-6);
@@ -2763,21 +2611,21 @@ html,body {
   --t3-badge-rest: var(--t3-pine);
   --t3-today-surface: var(--t3-cinnabar-wash);
   --t3-stone-wash: var(--paper-tint);
-  --t3-stone: var(--ochre-ink);
-  --t3-pine-wash: #edf2ea;
+  --t3-stone: var(--paper-muted);
+  --t3-pine-wash: var(--state-ok-bg);
   --t3-pine: #5f7a5a;
-  --t3-pine-ink: #4d6749;
-  --t3-gold-wash: #fbf3df;
-  --t3-gold-ink: #8a6d1f;
+  --t3-pine-ink: var(--state-ok);
+  --t3-gold-wash: var(--state-wait-bg);
+  --t3-gold-ink: var(--state-wait);
   --t3-gold: #c99a3c;
-  --t3-cinnabar-wash: #fbefea;
+  --t3-cinnabar-wash: var(--state-error-bg);
   --t3-cinnabar: #c24a38;
-  --t3-cinnabar-ink: #a43e2f;
+  --t3-cinnabar-ink: var(--state-error);
   --t3-ochre: #9c5a3c;
   --t3-inset: rgb(39 39 42 / 0.04);
   --t3-control-shade: rgb(39 39 42 / 0.06);
-  --t3-shadow-near: rgb(0 0 0 / 0.04);
-  --t3-shadow-far: rgb(0 0 0 / 0.06);
+  --t3-shadow-near: rgb(23 46 84 / 0.04);
+  --t3-shadow-far: rgb(23 46 84 / 0.06);
   --t3-action-bg: var(--seal);
   --t3-action-hover: var(--seal-hover);
   --t3-action-ink: var(--seal-on);
@@ -2790,7 +2638,7 @@ html,body {
   --wb-tactile-card-edge: color-mix(in srgb, var(--slate-12) 10%, transparent);
   --wb-tactile-card-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 94%, transparent), 0 1px 2px color-mix(in srgb, var(--slate-12) 4%, transparent), 0 6px 18px -6px color-mix(in srgb, var(--slate-12) 7%, transparent);
   --wb-tactile-card-hover-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 96%, transparent), 0 2px 5px color-mix(in srgb, var(--slate-12) 6%, transparent), 0 10px 24px -8px color-mix(in srgb, var(--slate-12) 10%, transparent);
-  --wb-control-border: color-mix(in srgb, var(--slate-12) 52%, var(--slate-1));
+  --wb-control-border: color-mix(in srgb, var(--slate-12) 56%, var(--slate-1));
   --wb-capsule-track: color-mix(in srgb, var(--slate-12) 5.5%, var(--paper-soft));
   --wb-capsule-track-edge: color-mix(in srgb, var(--slate-12) 14%, transparent);
   --wb-capsule-active-bg: var(--tier-paper-elevated);
@@ -2800,30 +2648,30 @@ html,body {
   --wb-action-hover: var(--accent-10);
   --wb-action-ink: var(--on-accent);
   --wb-action-glow: color-mix(in srgb, var(--accent-9) 24%, transparent);
-  --wb-notice-bg: #fdf6e9;
-  --wb-notice-edge: #ebd9b8;
-  --wb-notice-ink: #6b4810;
-  --wb-notice-dot: #c8841c;
-  --wb-notice-ok-bg: #edf7f1;
-  --wb-notice-ok-edge: #c4e4d1;
-  --wb-notice-ok-ink: #1e5c3a;
-  --wb-notice-ok-dot: #268755;
-  --wb-notice-err-bg: #fdf0ee;
-  --wb-notice-err-edge: #f1c8c2;
-  --wb-notice-err-ink: #9f2720;
-  --wb-notice-err-dot: #d64035;
+  --wb-notice-bg: var(--state-wait-bg);
+  --wb-notice-edge: color-mix(in srgb, var(--state-wait) 22%, var(--state-wait-bg));
+  --wb-notice-ink: var(--state-wait);
+  --wb-notice-dot: var(--state-wait);
+  --wb-notice-ok-bg: var(--state-ok-bg);
+  --wb-notice-ok-edge: color-mix(in srgb, var(--state-ok) 22%, var(--state-ok-bg));
+  --wb-notice-ok-ink: var(--state-ok);
+  --wb-notice-ok-dot: var(--state-ok);
+  --wb-notice-err-bg: var(--state-error-bg);
+  --wb-notice-err-edge: color-mix(in srgb, var(--state-error) 22%, var(--state-error-bg));
+  --wb-notice-err-ink: var(--state-error);
+  --wb-notice-err-dot: var(--state-error);
   --mineral-blue-bg: var(--seal-wash);
   --mineral-blue-edge: var(--seal-edge);
   --mineral-blue-ink: var(--seal-ink);
-  --mineral-green-bg: #e8f6ee;
-  --mineral-green-edge: #c2e7d2;
-  --mineral-green-ink: #1b7a4c;
-  --mineral-orange-bg: #fdf1e6;
-  --mineral-orange-edge: #f5d4b6;
-  --mineral-orange-ink: #a84d0e;
-  --mineral-violet-bg: #f1ecfd;
-  --mineral-violet-edge: #d8c8fb;
-  --mineral-violet-ink: #6d46c7;
+  --mineral-green-bg: var(--state-ok-bg);
+  --mineral-green-edge: color-mix(in srgb, var(--state-ok) 22%, var(--state-ok-bg));
+  --mineral-green-ink: var(--state-ok);
+  --mineral-orange-bg: var(--state-wait-bg);
+  --mineral-orange-edge: color-mix(in srgb, var(--state-wait) 22%, var(--state-wait-bg));
+  --mineral-orange-ink: var(--state-wait);
+  --mineral-violet-bg: var(--state-result-bg);
+  --mineral-violet-edge: color-mix(in srgb, var(--state-result) 22%, var(--state-result-bg));
+  --mineral-violet-ink: var(--state-result);
   --mineral-slate-bg: #eef0f4;
   --mineral-slate-edge: #d6dbe4;
   --mineral-slate-ink: #475569;
@@ -2831,7 +2679,7 @@ html,body {
   /* 任务文件夹与工作台顶栏/搜索/主按钮共享语义令牌（浅色默认） */
   --folder-blue: var(--blue-9);
   --folder-jade: var(--jade-9);
-  --folder-violet: var(--ar-badge-violet-ink);
+  --folder-violet: #5c3ca8;
   --folder-amber: color-mix(in srgb, var(--amber-9) 74%, var(--amber-11));
   --folder-cyan: var(--cyan-9);
   --folder-rose: color-mix(in srgb, var(--red-9) 86%, var(--amber-9));
@@ -2924,7 +2772,7 @@ html,body {
     --t3-capsule-active: var(--paper-sheet);
     --t3-wash: var(--paper-tint);
     --t3-ink: var(--paper-ink);
-    --t3-secondary: var(--slate-11);
+    --t3-secondary: var(--body-ink);
     --t3-muted: var(--paper-muted);
     --t3-line: var(--paper-line);
     --t3-strong-line: var(--slate-6);
@@ -2938,16 +2786,17 @@ html,body {
     --t3-switch-thumb: #ffffff;
     --t3-switch-thumb-off: #cfd7e6;
     --t3-stone-wash: var(--paper-tint);
-    --t3-stone: var(--ochre-ink);
-    --t3-pine-wash: #172b24;
+    --t3-stone: var(--paper-muted);
+    --t3-pine-wash: var(--state-ok-bg);
     --t3-pine: #5cc49c;
-    --t3-pine-ink: #84dbb9;
-    --t3-gold-wash: #2f2616;
-    --t3-gold-ink: #ebca7f;
+    --t3-pine-ink: var(--state-ok);
+    --t3-gold-wash: var(--state-wait-bg);
+    --t3-gold-ink: var(--state-wait);
     --t3-gold: #dca446;
-    --t3-cinnabar-wash: #34201f;
+    --folder-violet: #bda4ff;
+    --t3-cinnabar-wash: var(--state-error-bg);
     --t3-cinnabar: #e48473;
-    --t3-cinnabar-ink: #f3a698;
+    --t3-cinnabar-ink: var(--state-error);
     --t3-ochre: #e0a583;
     --t3-badge-work: #335b7c;
     --t3-badge-rest: #2f6149;
@@ -3008,30 +2857,30 @@ html,body {
     --wb-primary-btn-hover: var(--seal-hover);
     --wb-primary-btn-edge: transparent;
     --wb-primary-btn-shadow: var(--seal-shadow);
-    --wb-notice-bg: #2c2315;
-    --wb-notice-edge: #5a4522;
-    --wb-notice-ink: #f5d08a;
-    --wb-notice-dot: #f0b354;
-    --wb-notice-ok-bg: #172a20;
-    --wb-notice-ok-edge: #2d553f;
-    --wb-notice-ok-ink: #8fdcb0;
-    --wb-notice-ok-dot: #4bc480;
-    --wb-notice-err-bg: #301c1a;
-    --wb-notice-err-edge: #63342e;
-    --wb-notice-err-ink: #f7a19a;
-    --wb-notice-err-dot: #ef6c60;
+    --wb-notice-bg: var(--state-wait-bg);
+    --wb-notice-edge: color-mix(in srgb, var(--state-wait) 22%, var(--state-wait-bg));
+    --wb-notice-ink: var(--state-wait);
+    --wb-notice-dot: var(--state-wait);
+    --wb-notice-ok-bg: var(--state-ok-bg);
+    --wb-notice-ok-edge: color-mix(in srgb, var(--state-ok) 22%, var(--state-ok-bg));
+    --wb-notice-ok-ink: var(--state-ok);
+    --wb-notice-ok-dot: var(--state-ok);
+    --wb-notice-err-bg: var(--state-error-bg);
+    --wb-notice-err-edge: color-mix(in srgb, var(--state-error) 22%, var(--state-error-bg));
+    --wb-notice-err-ink: var(--state-error);
+    --wb-notice-err-dot: var(--state-error);
     --mineral-blue-bg: var(--seal-wash);
     --mineral-blue-edge: var(--seal-edge);
     --mineral-blue-ink: var(--seal-ink);
-    --mineral-green-bg: #182d22;
-    --mineral-green-edge: #2a523d;
-    --mineral-green-ink: #6fd6a0;
-    --mineral-orange-bg: #322416;
-    --mineral-orange-edge: #5c3f21;
-    --mineral-orange-ink: #f5aa63;
-    --mineral-violet-bg: #271f3b;
-    --mineral-violet-edge: #46366e;
-    --mineral-violet-ink: #b99cff;
+    --mineral-green-bg: var(--state-ok-bg);
+    --mineral-green-edge: color-mix(in srgb, var(--state-ok) 22%, var(--state-ok-bg));
+    --mineral-green-ink: var(--state-ok);
+    --mineral-orange-bg: var(--state-wait-bg);
+    --mineral-orange-edge: color-mix(in srgb, var(--state-wait) 22%, var(--state-wait-bg));
+    --mineral-orange-ink: var(--state-wait);
+    --mineral-violet-bg: var(--state-result-bg);
+    --mineral-violet-edge: color-mix(in srgb, var(--state-result) 22%, var(--state-result-bg));
+    --mineral-violet-ink: var(--state-result);
     --mineral-slate-bg: #23262d;
     --mineral-slate-edge: #3a404c;
     --mineral-slate-ink: #b4becc;
@@ -3085,6 +2934,39 @@ html,body {
   }
 }
 
+/* Text, neutral labels and state pairs are independent of the user's accent. */
+:root {
+  --body-ink: color-mix(in srgb, var(--slate-12) 52%, var(--slate-11));
+  --tag-ink: var(--slate-11);
+  --tag-bg: var(--slate-3);
+  --state-ok: #176c55;
+  --state-ok-bg: #eaf6f1;
+  --state-wait: #856019;
+  --state-wait-bg: #fff5da;
+  --state-result: #6852bc;
+  --state-result-bg: #f2effe;
+  --state-error: #b3212a;
+  --state-error-bg: #fff0f1;
+}
+:root:is([data-theme="mist"],[data-theme="wallpaper"]), :root:not([data-theme]) {
+  --body-ink: #414553;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --state-ok: #84dbb9;
+    --state-ok-bg: #17362e;
+    --state-wait: #ebca7f;
+    --state-wait-bg: #392f1e;
+    --state-result: #c4b6ff;
+    --state-result-bg: #322b4b;
+    --state-error: #ff9fa7;
+    --state-error-bg: #41252d;
+  }
+  :root:is([data-theme="mist"],[data-theme="wallpaper"]), :root:not([data-theme]) {
+    --body-ink: #d2d6df;
+  }
+}
+
 /* 雾白使用中性白与随序蓝。强调色在配对的文字和底色之间切换。 */
 :root {
   --seal: #2563eb;
@@ -3093,12 +2975,12 @@ html,body {
   --seal-on: #ffffff;
   --seal-wash: #eaf1ff;
   --seal-edge: #c5d8fc;
-  --seal-shadow: 0 3px 10px -2px rgb(37 99 235 / 32%);
-  --paper-base: #fcfcfc;
+  --seal-shadow: 0 3px 10px -2px rgb(37 99 235 / 16%);
+  --paper-base: #f7f8fa;
   --paper-sheet: #ffffff;
-  --paper-tint: #f4f4f5;
-  --paper-line: #e4e4e7;
-  --paper-ink: #27272a;
+  --paper-tint: #f1f3f6;
+  --paper-line: #e7e9ed;
+  --paper-ink: #23262f;
   --paper-muted: #63636e;
   --paper-bronze: #9498a1;
   --ochre-ink: #6f5836;
@@ -3113,7 +2995,7 @@ html,body {
     --seal-on: #ffffff;
     --seal-wash: #1b2c4c;
     --seal-edge: #29487f;
-    --seal-shadow: 0 3px 12px rgb(45 108 232 / 36%);
+    --seal-shadow: 0 3px 12px rgb(45 108 232 / 18%);
     --paper-base: #18191b;
     --paper-sheet: #212225;
     --paper-tint: #272a2d;
@@ -3200,18 +3082,18 @@ html,body {
 
 /* BEGIN GENERATED THEME SCALES */
 :root[data-theme="mist"], .theme-swatch[data-theme="mist"] {
-  --slate-1:#fcfcfd;
-  --slate-2:#f9f9fb;
-  --slate-3:#f0f0f3;
-  --slate-4:#e8e8ec;
+  --slate-1:#ffffff;
+  --slate-2:#f7f8fa;
+  --slate-3:#f1f3f6;
+  --slate-4:#e7e9ed;
   --slate-5:#e0e1e6;
   --slate-6:#d9d9e0;
   --slate-7:#cdced6;
   --slate-8:#b9bbc6;
   --slate-9:#8b8d98;
   --slate-10:#80838d;
-  --slate-11:#60646c;
-  --slate-12:#1c2024;
+  --slate-11:#63636e;
+  --slate-12:#23262f;
   --accent-1:#fbfcff;
   --accent-2:#f5f8ff;
   --accent-3:#eaf1ff;
@@ -3299,7 +3181,7 @@ html,body {
   --accent-7:#eab89a;
   --accent-8:#e0986c;
   --accent-9:#cc4e00;
-  --accent-10:#ba4700;
+  --accent-10:#eb5a00;
   --accent-11:#b34400;
   --accent-12:#5c2300;
 }
@@ -3356,18 +3238,18 @@ html,body {
   --accent-12:#004b5c;
 }
 :root[data-theme="wallpaper"], .theme-swatch[data-theme="wallpaper"] {
-  --slate-1:#fcfcfd;
-  --slate-2:#f9f9fb;
-  --slate-3:#f0f0f3;
-  --slate-4:#e8e8ec;
+  --slate-1:#ffffff;
+  --slate-2:#f7f8fa;
+  --slate-3:#f1f3f6;
+  --slate-4:#e7e9ed;
   --slate-5:#e0e1e6;
   --slate-6:#d9d9e0;
   --slate-7:#cdced6;
   --slate-8:#b9bbc6;
   --slate-9:#8b8d98;
   --slate-10:#80838d;
-  --slate-11:#60646c;
-  --slate-12:#1c2024;
+  --slate-11:#63636e;
+  --slate-12:#23262f;
   --accent-1:#fbfcff;
   --accent-2:#f5f8ff;
   --accent-3:#eaf1ff;

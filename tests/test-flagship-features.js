@@ -802,7 +802,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
       assert.ok(themeCss.includes('--note-tone-' + i + '-accent:'));
       assert.ok(themeCss.includes('--note-tone-' + i + '-bloom:'));
     }
-    assert.ok(themeCss.includes('--writing-muted: #4b5360;'));
+    assert.ok(themeCss.includes('--writing-muted: var(--paper-muted);'));
     assert.doesNotMatch(notesCss, /--note-page-wash|--note-card-bg/);
     assert.match(notesCss, /\.note-page\s*\{[^}]*background:var\(--note-bloom\),\s*var\(--note-paper\)/);
 

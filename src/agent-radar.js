@@ -36,11 +36,6 @@
     return mins > 0 ? `${hours} 小时 ${mins} 分` : `${hours} 小时`;
   }
 
-  function safeTone(tone) {
-    const allowed = new Set(['amber', 'blue', 'teal', 'violet', 'pink', 'green', 'indigo', 'coral']);
-    return allowed.has(tone) ? tone : 'blue';
-  }
-
   function safeStatus(status) {
     const allowed = new Set(['waiting', 'running', 'background', 'result', 'done_today', 'stopped_today', 'stale']);
     return allowed.has(status) ? status : 'stale';
@@ -57,13 +52,14 @@
       stopped_today: '今日已停',
       stale: '一天以上没动'
     }[status] || '已暂停');
-    const showDot = status === 'running' || status === 'background' || status === 'result';
-    return `<span class="ar-status-pill" data-status="${status}">${showDot ? '<span class="ar-status-dot" aria-hidden="true"></span>' : ''}${escapeHtml(label)}</span>`;
+    const showDot = status === 'running' || status === 'background';
+    const symbol = status === 'waiting' ? '◷' : status === 'result' ? '✓' : '';
+    return `<span class="ar-status-pill" data-status="${status}">${showDot ? '<span class="ar-status-dot" aria-hidden="true"></span>' : symbol ? '<span aria-hidden="true">' + symbol + '</span>' : ''}${escapeHtml(label)}</span>`;
   }
 
   function renderAvatar(item, small = false) {
     const ch = String(item?.badgeChar || item?.title || 'A').trim().slice(0, 1) || 'A';
-    return `<span class="ar-avatar${small ? ' is-sm' : ''}" data-tone="${safeTone(item?.badgeTone)}" aria-hidden="true">${escapeHtml(ch)}</span>`;
+    return `<span class="ar-avatar${small ? ' is-sm' : ''}" aria-hidden="true">${escapeHtml(ch)}</span>`;
   }
 
   function mount(root, options = {}) {
@@ -133,27 +129,14 @@
         subEl.dataset.urgent = String(urgent);
       }
 
-      $('#ar-stat-result').textContent = String(snap?.summary?.result || 0);
-      $('[data-ar-stat="result"]').setAttribute('aria-pressed', String(ui.metricFilter === 'result'));
-      const statWaiting = $('#ar-stat-waiting');
-      const statRunning = $('#ar-stat-running');
-      const statDone = $('#ar-stat-done');
-      if (statWaiting) statWaiting.textContent = String(waiting);
-      if (statRunning) statRunning.textContent = String(running);
-      if (statDone) statDone.textContent = String(doneToday);
-
-      const tileWaiting = $('[data-ar-stat="waiting"]');
-      const tileRunning = $('[data-ar-stat="running"]');
-      const tileDone = $('[data-ar-stat="done"]');
-      if (tileWaiting) {
-        tileWaiting.dataset.hasValue = String(waiting > 0);
-        tileWaiting.setAttribute('aria-pressed', String(ui.metricFilter === 'waiting'));
-      }
-      if (tileRunning) {
-        tileRunning.setAttribute('aria-pressed', String(ui.metricFilter === 'running'));
-      }
-      if (tileDone) {
-        tileDone.setAttribute('aria-pressed', String(ui.doneExpanded));
+      for (const [key, count] of Object.entries({waiting, running, result:snap?.summary?.result || 0, done:doneToday})) {
+        const number = $('#ar-stat-' + key);
+        const tile = $('[data-ar-stat="' + key + '"]');
+        if (number) number.textContent = String(count);
+        if (tile) {
+          tile.dataset.hasValue = String(count > 0);
+          tile.setAttribute('aria-pressed', String(key === 'done' ? ui.doneExpanded : ui.metricFilter === key));
+        }
       }
 
       const updatedEl = $('#ar-updated-label');
@@ -251,6 +234,7 @@
       const count = Number(highlight.count || 0);
       const items = Array.isArray(highlight.items) ? highlight.items : [];
 
+      banner.dataset.hasValue = String(count > 0);
       banner.dataset.expanded = String(ui.doneExpanded && items.length > 0);
       toggleBtn.setAttribute('aria-expanded', String(ui.doneExpanded && items.length > 0));
       countEl.textContent = `今天办完 ${count} 件`;

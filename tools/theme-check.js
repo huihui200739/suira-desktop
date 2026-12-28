@@ -80,10 +80,18 @@ const windowSpecs=[['panel','quickpanel',''],['calendar','index','tool=calendar'
    assert.ok(w.first.revision,role+' first-frame revision');
    assert.equal(w.first.mode,role==='panel'?initialMaterial:'solid',role+' first-frame glassMode');
  }
- await client.evaluate('document.querySelector("[data-page=settings]").click();true');await until(()=>client.evaluate('document.querySelectorAll(".theme-presets button").length===6'));
- await client.evaluate('document.querySelector("[data-preset=pine]").click();true');await until(()=>client.evaluate('document.documentElement.dataset.theme==="pine"'));
+ await client.evaluate('window.suira.settings.update({accentSource:"preset"})');
+ await client.evaluate('document.getElementById("open-settings-btn").click();true');
+ const settings=await until(()=>connect(port,t=>t.url.includes('tool=settings')));
+ client.ws.close();
+ client=settings;
+ await until(()=>settings.evaluate('document.readyState==="complete" && !!document.getElementById("theme-status")?.textContent'));
+ assert.equal(await settings.evaluate('document.querySelectorAll(".theme-presets button").length'), PRESET_NAMES.length);
+ await client.evaluate('document.querySelector("#theme-presets [data-preset=pine]").click();true');await until(()=>client.evaluate('document.documentElement.dataset.theme==="pine"'));
  assert.equal(await client.evaluate('document.querySelector("[data-glass-setting]").type'),'range');
- const shot=await client.send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(root,'docs/screenshots/theme-settings.png'),Buffer.from(shot.data,'base64'));
- fs.writeFileSync(path.join(root,'docs',`themes-${version}.json`),JSON.stringify({version,records,nativeWallpaperMax64:true,nativeBgraVerified:true,windowsAccentLive:true,wallpaperChangesLive:true,sharedPreloadsBeforeDomReady:true,primaryContrastAtLeast4_5:true,materialFourModes:true,settingsCardsWork:true},null,2)+'\n');
+ const reportDir=process.env.SUIRA_THEME_REPORT_DIR||path.join(root,'docs');
+ fs.mkdirSync(path.join(reportDir,'screenshots'),{recursive:true});
+ const shot=await client.send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(reportDir,'screenshots/theme-settings.png'),Buffer.from(shot.data,'base64'));
+ fs.writeFileSync(path.join(reportDir,`themes-${version}.json`),JSON.stringify({version,records,nativeWallpaperMax64:true,nativeBgraVerified:true,windowsAccentLive:true,wallpaperChangesLive:true,sharedPreloadsBeforeDomReady:true,primaryContrastAtLeast4_5:true,materialFourModes:true,settingsCardsWork:true},null,2)+'\n');
  console.log('PASS live Windows/wallpaper updates, all windows, initial frames, card controls and four material modes');
 })().catch(e=>{console.error(e);if(fs.existsSync(log))console.error(fs.readFileSync(log,'utf8').slice(-1200));process.exitCode=1;}).finally(async()=>{client?.ws.close();if(child&&child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill();await done;}await wait(300);try{fs.rmSync(tmp,{recursive:true,force:true,maxRetries:4,retryDelay:150});}catch{}});

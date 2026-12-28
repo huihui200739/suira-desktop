@@ -1,0 +1,22 @@
+/* Shared light palette for the site, checkout and feedback inbox. */
+:root {
+  --ink:#23262f;
+  --body-ink:#414553;
+  --muted:#63636e;
+  --paper:#fff;
+  --surface:#f7f8fa;
+  --hover:#f1f3f6;
+  --edge:#e7e9ed;
+  --control-edge:#c3c8d2;
+  --blue:#2563eb;
+  --link:#1d4ed8;
+  --wash:#eaf1ff;
+  --ok:#176c55;
+  --ok-bg:#eaf6f1;
+  --wait:#856019;
+  --wait-bg:#fff5da;
+  --result:#6852bc;
+  --result-bg:#f2effe;
+  --error:#b3212a;
+  --error-bg:#fff0f1;
+}

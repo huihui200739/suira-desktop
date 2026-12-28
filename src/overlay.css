@@ -1116,6 +1116,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 }
 .overlay-live-layer .live-translate-fab.is-active {
   background: var(--live-fab-active-bg);
+  color: var(--paper-sheet);
   box-shadow: var(--live-fab-active-shadow);
 }
 .overlay-live-layer .live-translate-fab.is-inactive {

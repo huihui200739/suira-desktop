@@ -282,15 +282,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   flex: 0 0 auto;
   padding: 2px 7px;
   border-radius: var(--radius-pill);
-  background: var(--paper-soft);
-  color: var(--ink-muted);
+  background: var(--tag-bg);
+  color: var(--tag-ink);
   font-size: var(--text-1);
   font-weight:600;
 }
-.kind-tag.text { background:var(--styles-kind-tag-text-surface); color:var(--styles-kind-tag-text-ink); }
-.kind-tag.link { background: var(--kind-jade-bg); color: var(--kind-jade); }
-.kind-tag.image { background: var(--kind-violet-bg); color: var(--kind-violet); }
-.kind-tag.files { background: var(--kind-amber-bg); color: var(--kind-amber); }
 
 /* 固定标记：表示该内容不会被保留策略自动清理 */
 .pin-mark {

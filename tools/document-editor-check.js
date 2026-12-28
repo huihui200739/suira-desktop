@@ -38,7 +38,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await main.send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
  await until(()=>main.evaluate('Boolean(document.querySelector(".glass-scene") && document.querySelector("#task-list .task-row"))'));
  assert.equal(await main.evaluate('Boolean(document.querySelector(".titlebar-center,#show-quick,#title-capture"))'),false,'Shortcut hints are removed');
- assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".glass-scene")).backgroundColor'),'rgb(252, 252, 252)','Workbench has the opaque Mist reading canvas');
+ assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".glass-scene")).backgroundColor'),'rgb(255, 255, 255)','Workbench has the opaque Mist reading canvas');
  assert.equal(await main.evaluate('getComputedStyle(document.querySelector(".win-tabs")).backdropFilter'),'none','Workbench navigation is stable matte');
  await main.evaluate('window.suira.workspace.open("markdown")');
  const md=await page('tool=markdown');
@@ -207,7 +207,7 @@ const article='# 山间拍摄手记\n\n在山里把一个周末放慢。带上�
  await until(()=>md.evaluate('document.getElementById("md-preview").offsetWidth>0'));
  await md.evaluate('document.getElementById("md-preview").scrollTop=0;document.activeElement.blur();true');
  await wait(250);
- assert.deepEqual(await md.evaluate('["#md-preview pre","#md-preview .md-code-head","#md-preview th"].map(s=>getComputedStyle(document.querySelector(s)).backgroundColor)'), ['rgb(246, 247, 249)','rgb(238, 240, 243)','rgb(238, 240, 243)'], 'Code blocks and table headers use a neutral palette');
+ assert.deepEqual(await md.evaluate('["#md-preview pre","#md-preview .md-code-head","#md-preview th"].map(s=>getComputedStyle(document.querySelector(s)).backgroundColor)'), ['rgb(247, 248, 250)','rgb(241, 243, 246)','rgb(241, 243, 246)'], 'Code blocks and table headers use a neutral palette');
  await shot(md,'reading');
  await md.evaluate('document.querySelector("[data-md-view=edit]").click();true');
  await md.evaluate('document.getElementById("md-panes").click();true');

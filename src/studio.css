@@ -102,7 +102,7 @@ html.settings-window #page-settings {
   --wb-action-ink: var(--seal-on);
   --wb-action-glow: var(--t3-action-glow);
   --primitive-switch-track-on: var(--seal);
-  --primitive-switch-thumb-on: var(--primitive-switch-thumb);
+  --primitive-switch-thumb-on: var(--seal-on);
   --focus-ring-color: var(--seal-ink);
   --focus-ring: var(--focus-ring-color);
   --studio-indicator: color-mix(in srgb, var(--seal) 90%, var(--ink));
@@ -138,7 +138,7 @@ html.settings-window #page-settings #scene-tools {
 #page-settings #scene-tools details[open] .setting-disclosure-body {padding:12px 0 0;margin-top:10px;border-top:1px solid var(--tier-paper-border)}
 #page-settings #scene-tools [data-scenes] {display:grid;grid-template-columns:repeat(auto-fit,minmax(77px,1fr));gap:6px}
 #page-settings #scene-tools [data-scene] {padding:5px 3px;white-space:nowrap;font-size:12px}
-#page-settings #scene-tools [data-scene][aria-pressed=true] {background:var(--slate-12);color:var(--slate-1);border-color:transparent}
+#page-settings #scene-tools [data-scene][aria-pressed=true] {background:var(--seal-wash);color:var(--seal-ink);border-color:var(--seal-edge)}
 html.workbench #page-library .collection-views {background:none;border:none;padding:0;gap:16px}
 html.workbench #page-library .collection-strip [data-view] {padding:0 1px;border-radius:0;box-shadow:none;background:none;border-bottom:2px solid transparent;color:var(--ink-muted)}
 html.workbench #page-library .collection-strip [data-view][aria-pressed=true] {color:var(--ink);border-color:var(--wb-action-bg);font-weight:650}
@@ -188,10 +188,10 @@ html.settings-window #page-settings .theme-presets button {
   height:38px;font-size:var(--text-1);border-radius:11px;box-shadow:none;font-weight:var(--reading-weight)
 }
 html.settings-window #page-settings .theme-presets button[aria-pressed=true] {
-  background:var(--surface-inset);border-color:var(--ink-soft);font-weight:var(--label-weight)
+  background:var(--seal-wash);border-color:var(--seal-ink);font-weight:var(--label-weight)
 }
 html.settings-window #page-settings .sw-tabs {
-  --selection-ink:var(--ink);--selection-fill:var(--workspace-track);--selection-edge:transparent;
+  --selection-ink:var(--seal-ink);--selection-fill:var(--seal-wash);--selection-edge:transparent;
 }
 html.settings-window #page-settings .sw-tabs > .shared-selection {border-radius:20px;box-shadow:none}
 html.settings-window #page-settings .sw-tabs button.is-active {

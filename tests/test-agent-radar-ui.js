@@ -526,6 +526,11 @@ function startServer(mockScript) {
       const input = document.getElementById('ar-search-input');
       const entries = window.__radarSnap.providers.flatMap(p => p.allItems).sort((a,b)=>b.updatedAt-a.updatedAt);
       const ids = list().map(r=>r.dataset.arOpenDetail);
+      const color = selector => getComputedStyle(document.querySelector(selector)).color;
+      const metrics = ['waiting','running','result'];
+      const stats = metrics.map(key=>color('#ar-stat-'+key));
+      const pills = metrics.map(key=>color('.ar-session-row[data-status="'+key+'"] .ar-status-pill'));
+      const avatarFills = new Set(list().map(row=>getComputedStyle(row.querySelector('.ar-avatar')).backgroundColor));
       click('[data-ar-stat="result"]');
       const filtered = list().map(row=>row.dataset.status);
       input.value='no-such-session';
@@ -535,9 +540,12 @@ function startServer(mockScript) {
       const reset = input.value === '' && list().length === ids.length;
       click('[data-ar-view="groups"]');
       provider.allItems.pop();
-      return {ids,expected:entries.map(item=>item.id),filtered,empty,reset};
+      return {ids,stats,pills,avatarFills:avatarFills.size,expected:entries.map(item=>item.id),filtered,empty,reset};
     })()`);
     assert.deepEqual(stream.ids,stream.expected);
+    assert.deepEqual(stream.stats,stream.pills,'统计数字与行内状态颜色一致');
+    assert.equal(new Set(stream.stats).size,3,'待回复、运行中和有结果各有独立颜色');
+    assert.equal(stream.avatarFills,1,'头像底色不与状态色竞争');
     assert.deepEqual(stream.filtered, ['result']);
     assert.equal(stream.empty,1);
     assert.equal(stream.reset,true);

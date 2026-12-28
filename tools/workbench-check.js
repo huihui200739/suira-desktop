@@ -199,7 +199,7 @@ async function until(fn, label = 'state') {
       dark: matchMedia('(prefers-color-scheme: dark)').matches,
       background: getComputedStyle(document.querySelector('.app-shell > .glass-scene')).backgroundColor };
   })()`);
-  const t3Background = 'rgb(252, 252, 252)', darkBackground = 'rgb(24, 25, 27)';
+  const t3Background = 'rgb(255, 255, 255)', darkBackground = 'rgb(24, 25, 27)';
   const changeAppearance = async (settings, expected) => {
     await page.evaluate(`window.suira.settings.update(${JSON.stringify(settings)})`);
     await until(async () => {

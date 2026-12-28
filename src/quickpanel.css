@@ -1721,3 +1721,45 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 #apps-panel.in-folder .app-icon img {max-width:100%;max-height:100%}
 #apps-panel .folder-icon {grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
 @media(max-width:460px){#app-folder-bar{gap:4px}#app-folder-bar button{padding-inline:4px}}
+
+/* Only content directly on the desktop glass follows its backdrop. Controls
+   with their own surface, apps and the solid/high-contrast modes keep theirs. */
+@layer overrides {
+  @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+    :root:is([data-glass-mode="clear"],[data-glass-mode="liquid"],[data-glass-mode="soft"]) #panel:not([data-mode="apps"]) {
+      --caption-ink:var(--panel-night-ink);
+      --caption-base:var(--panel-night-base);
+      --caption-density:88%;
+      @media (prefers-color-scheme:light) {
+        --caption-density:73%;
+        &[data-backdrop="light"] {
+          --caption-ink:var(--panel-day-ink);
+          --caption-base:var(--panel-day-base);
+          --caption-density:65%;
+        }
+        &:not([data-backdrop="light"],[data-backdrop="dark"]) {
+          --caption-ink:var(--ink);
+          --caption-base:var(--paper-sheet);
+        }
+      }
+      > .glass-scene {background:color-mix(in srgb,var(--caption-base) var(--caption-density),transparent)}
+      :is(.panel-brand,.panel-brand b,.panel-brand small,.key .key-name,.foot-hints,.foot-hints kbd,.foot-action-btn:not(:hover,:focus-visible,[aria-pressed="true"])) {
+        color:var(--caption-ink);text-shadow:none;
+      }
+      .key.is-unbound:not(:hover,:focus-visible) .key-card {opacity:1}
+      .key.is-unbound:not(:hover,:focus-visible) .key-letter {color:color-mix(in srgb,var(--caption-ink) 60%,transparent)}
+      .key.is-unbound:not(:hover,:focus-visible) .key-face {border-color:color-mix(in srgb,var(--caption-ink) 13%,transparent)}
+    }
+    :root[data-glass-mode="soft"] #panel:not([data-mode="apps"]) > .glass-scene {
+      background:color-mix(in srgb,var(--caption-base) 84%,transparent);
+    }
+    :root[data-glass-mode="clear"] #panel:not([data-mode="apps"]) {
+      > .glass-scene {background:color-mix(in srgb,var(--caption-base) 30%,transparent)}
+      .key-name:not(:empty),.foot-actions,.panel-brand,.foot-hints {
+        background:color-mix(in srgb,var(--caption-base) 68%,transparent);
+        box-shadow:0 0 0 3px color-mix(in srgb,var(--caption-base) 68%,transparent);
+        border-radius:8px;
+      }
+    }
+  }
+}

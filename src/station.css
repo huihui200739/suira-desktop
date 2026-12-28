@@ -51,7 +51,7 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
   #station-input::placeholder {color:var(--ink-faint);font-weight:400}
   #station-attach {color:var(--ink-muted);width:24px;height:28px}
   #station-preview img {display:block;width:48px;height:34px;object-fit:cover;border-radius:6px}
-  #station-send {background:var(--accent-9);color:var(--on-accent);width:32px;height:32px;border-radius:50%;flex:none}
+  #station-send {background:var(--seal);color:var(--seal-on);width:32px;height:32px;border-radius:50%;flex:none}
   #station-send:disabled {cursor:default;opacity:1;background:var(--surface-inset);color:var(--ink-faint)}
   .station-under,.station-under label {display:flex;align-items:center;gap:5px;font-size:var(--text-1);font-weight:400;color:var(--ink-muted)}
   .station-under {margin:7px 12px 0;justify-content:space-between}
@@ -106,8 +106,6 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
   #page-shelf .shelf-row {padding-inline:6px;gap:8px}
   #page-shelf .shelf-row > .entry-thumb-btn {width:74px;height:54px}
 }
-#page-shelf .entry-kind:is(.note,.text) {background:var(--surface-inset);color:var(--ink-muted)}
-#page-shelf .entry-kind.markdown {background:var(--accent-soft);color:var(--accent-deep)}
 #page-shelf .entry:has(.entry-kind:is(.markdown,.note)) .entry-text {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #page-shelf .entry-ops button:not(.is-main) {color:var(--ink-muted)}
 #page-shelf .detail-foot {flex-wrap:wrap;gap:6px}
