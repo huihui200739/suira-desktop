@@ -570,6 +570,9 @@ function panelState() {
     if (key.state === 'bound' || key.state === 'custom') {
       const derived = panelShortcutName(key.key);
       const name = dedicatedKeys.get(key.key) || derived;
+      if (quickCollect && ['collect','collect-capture'].includes(key.actionId)) {
+        key.hint = '收进「' + quickCollect.destination().title + '」 · ' + key.hint;
+      }
       key.shortcutName = name;
       key.accelerator = shortcuts[name] || '';
       key.shortcutStatus = statusMap[name] || null;
@@ -3303,6 +3306,8 @@ function applyOverlayBounds(win, bounds) {
 }
 
 async function showOverlayWindow(payload, revision = regionCaptureRevision) {
+  // Freeze the destination shown for this gesture, even if the session expires while selecting.
+  if (payload.intent === 'shelf') payload.collectionTarget = quickCollect.destination();
   capturePayload = payload;
   const win = createOverlayWindow();
   cancelIdleTeardown(win);
@@ -3600,7 +3605,7 @@ async function reopenCapture(context) {
 }
 
 async function completeCapture(dataUrl, action, session, draft, region) {
-  const targetId = action === 'shelf' ? quickCollect.current()?.id : '';
+  const targetId = action === 'shelf' ? (session.collectionTarget || quickCollect.destination()).id : '';
   const { image, filePath: writtenPath, png } = await saveDataUrlImage(dataUrl);
   let savedFilePath = '';
   if (action === 'save') {
@@ -4535,7 +4540,15 @@ const desktopToast = createToastWindowController({
     }
   },
   onAction: async (actionId, ctx) => {
-    if (ctx?.kind === 'collection') return quickCollect.act(actionId,ctx);
+    if (ctx?.kind === 'collection') {
+      if (actionId === 'open-task') {
+        const task = store.getTask(ctx.taskId);
+        if (!task || task.archived) return {ok:false,error:'任务已移除'};
+        showMain('task:' + task.id);
+        return {ok:true};
+      }
+      return quickCollect.act(actionId,ctx);
+    }
     if (ctx?.kind === 'onboarding-ready') {
       if (actionId === 'try-capture') return beginScreenCapture('shortcut');
       if (actionId === 'open-main') { showMain('shelf'); return { ok: true }; }
@@ -4595,6 +4608,11 @@ async function handleOnboardingClosed({ completed = false, skipped = false, open
 let readingCollection = false;
 const { createQuickCollect, webUrl } = require('./lib/quick-collect');
 function collectionNotice(options) {
+  const task = options.context?.kind === 'collection' && store.getTask(options.context.taskId);
+  if (task) {
+    const { folderDefaults, taskTone } = require('./src/folder-catalog');
+    options.destination = { tone: taskTone(task, folderDefaults(store.data.tasks)), title:task.title };
+  }
   return desktopToast.show(options).catch(error=>reportDiagnostic('warn','collection-toast',error));
 }
 function collectionFailure(error) {
@@ -4617,6 +4635,7 @@ async function collectFromDesktop(trySelection=false) {
   if(readingCollection)return {ok:false,canceled:true};
   readingCollection=true;
   try {
+    const {id:taskId} = quickCollect.destination();
     let selected,fg;
     const settings=store.getSettings();
     const fromPanel = trySelection && quickWindow?.isVisible();
@@ -4654,7 +4673,7 @@ async function collectFromDesktop(trySelection=false) {
     } else if(snap.files.length)input.files=snap.files;
     else if(snap.imageBuffer)input.image=collectionImage(snap.imageBuffer);
     else input.text=snap.text||snap.url;
-    return await quickCollect.collect([input]);
+    return await quickCollect.collect([input],{taskId,temporary:!taskId});
   } catch(error){return collectionFailure(error);}
   finally {readingCollection=false;}
 }
@@ -4673,7 +4692,7 @@ async function startCollectCapture() {
 async function collectionSession(id,minutes) {
   try {
     if(id==='pick'){
-      id=await chooseTask({collect:true});
+      id=await chooseTask({collect:true,minutes});
       if(!id)return {ok:false,canceled:true};
       await store.save();
       broadcast('tasks:changed');
@@ -4681,7 +4700,7 @@ async function collectionSession(id,minutes) {
     if(typeof id!=='string')throw Error('请选择任务');
     const status=quickCollect.start(id,minutes);
     const title=status.active?'连续收进「'+status.active.title+'」':'已结束连续收集';
-    collectionNotice({title,subtitle:id?(minutes?minutes+' 分钟':'直到手动结束')+' · 仅收集主动提交的内容':'',durationMs:3000});
+    collectionNotice({title,context:id?{kind:'collection',taskId:id}:null,subtitle:id?(minutes?minutes+' 分钟':'直到手动结束')+' · 仅收集主动提交的内容':'',durationMs:3000});
     return {ok:true,...status};
   } catch(error){return collectionFailure(error);}
 }
@@ -4708,6 +4727,7 @@ function registerCollection() {
     changed:kind=>{
       if(kind==='items'){broadcast('content:changed');broadcast('tasks:changed');}
       broadcast('collect:changed');
+      if (kind === 'session' && quickWindow?.isVisible()) quickWindow.webContents.send('panel:changed');
       refreshTrayMenu();
     }
   });

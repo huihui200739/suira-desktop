@@ -3,9 +3,7 @@
 window.SuiraFolderStyle = (() => {
   const { tones, stickers, finishes, normalize } = window.SuiraFolderCatalog;
   const originals = ['photo', 'camera', 'leaf'];
-  const defaultStyle = i => ({
-    tone:['lilac','lake','honey'][i % 3], sticker:originals[i % 3], finish:'cut'
-  });
+  const { defaultStyle } = window.SuiraFolderCatalog;
   const src = key => (originals.includes(key) ? 'station-' : 'stickers/') + key + '.svg';
   const badge = ({sticker,finish}) => sticker === 'none' ? '' :
     '<span class="badge" data-finish="' + finish + '"><img alt="" src="' + src(sticker) + '"></span>';

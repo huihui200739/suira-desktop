@@ -4506,7 +4506,7 @@ async function loadCapture(seq) {
   }
   if (editorMode) { setTool(payload.tool === 'select' ? 'select' : 'pen'); renderSelection(); }
   setHidden(loadingState, true);
-  applyIntent(payload.intent);
+  applyIntent(payload.intent, payload.collectionTarget);
   if (perf) perf.imageReadyAt = performance.now();
 }
 
@@ -4538,12 +4538,14 @@ async function handleShown(options) {
  * 按 P（intent=pin）时，框选完成后直接钉图。这样「面板 → 工具 → 完成」
  * 少一次重复点击，也保证按键语义与最终动作一致。
  */
-function applyIntent(intent) {
+function applyIntent(intent, target) {
   if (!intent || intent === 'copy' || intent === 'save') return;
   state.intent = intent;
   if (intent === 'shelf') {
-    if(hintBrand)hintBrand.textContent='框选收集';
-    showAction('松手收进任务 · Esc 取消');
+    const name = Array.from(target?.title || '临时收集');
+    const label = name.length > 18 ? name.slice(0,18).join('') + '…' : name.join('');
+    if(hintBrand)hintBrand.textContent='收进「'+label+'」';
+    showAction('松手收进「'+label+'」 · Esc 取消');
   } else if (intent === 'ocr' || intent === 'ocr-return' || intent === 'document-text') {
     // 提示用户这一趟是要提字的，不必再找工具栏
     if (hintBrand) hintBrand.textContent = '截图提字';

@@ -351,7 +351,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     const handlers = {};
     const listeners = {};
     const sent = [];
-    const shapes = [];
+    const shapes = [], bounds = [];
     const executed = [];
     const dragged = [];
     let hidden = 0;
@@ -363,7 +363,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
       destroy: () => {},
       setAlwaysOnTop: () => {},
       setMenuBarVisibility: () => {},
-      setBounds: () => {},
+      setBounds: ({width,height}) => bounds.push([width,height]),
       setShape: (shape) => shapes.push(shape),
       on: () => {},
       loadFile: () => Promise.resolve(),
@@ -391,19 +391,17 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     });
     assert.equal(shown.ok, true);
     assert.deepEqual(sent.at(-1)[1].preview, {
-      src: 'data:image/png;base64,example', width: 8, height: 160, compact: true, inset: 22, toolbarHeight: 46
+      src: 'data:image/png;base64,example', width: 148, height: 160, inset: 22
     });
-    const imageBounds = { x: 218, y: 46, width: 52, height: 204 };
-    if (process.platform === 'win32') assert.deepEqual(shapes.at(-1), [imageBounds]);
+    assert.deepEqual(bounds.at(-1), [192,204]);
+    assert.equal(shapes.length, 0, 'preview must not reserve a separate external toolbar');
     // Disallowed action must be rejected without consuming the toast token
     const bad = await handlers['toast:action']({}, { id: shown.id, actionId: 'ocr' });
     assert.equal(bad.ok, false);
     assert.equal(executed.length, 0);
     // Hover pause keeps token alive, valid action succeeds and consumes token
     listeners['toast:hover']({}, { id: shown.id, hovering: true });
-    if (process.platform === 'win32') assert.deepEqual(shapes.at(-1), [
-      imageBounds, { x: 0, y: 0, width: 270, height: 68 }
-    ]);
+    assert.equal(shapes.length, 0, 'hover must leave the preview window geometry unchanged');
     listeners['toast:drag']({ sender: {} }, { id: shown.id });
     listeners['toast:drag']({ sender: fakeWin.webContents }, { id: 'old-id' });
     assert.equal(dragged.length, 0);
@@ -431,9 +429,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
       src: 'data:image/png;base64,long',
       width: 244,
       height: 188,
-      compact: false,
       inset: 22,
-      toolbarHeight: 0,
       isLong: true,
       origWidth: 680,
       origHeight: 3800,
@@ -449,7 +445,7 @@ function fillRectRgba(buf, w, h, rx, ry, rw, rh, r, g, b, a = 255) {
     });
     assert.equal(tallShown.ok, true);
     assert.equal(sent.at(-1)[1].preview.isLong, true);
-    assert.equal(sent.at(-1)[1].preview.compact, false);
+    assert.equal(sent.at(-1)[1].preview.toolbarHeight, undefined);
     assert.equal(sent.at(-1)[1].preview.width, 244);
     assert.equal(sent.at(-1)[1].preview.height, 188);
     ctrl.hide();

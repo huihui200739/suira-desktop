@@ -364,6 +364,11 @@ html.tool-window[data-tool="calendar"],
 
 /* Task cover art: acrylic pockets and paper inserts. */
 /* Preset artwork colours are independent of the window theme. */
+.task-folder-mark,
+.glass-select-menu[data-menu="task"] .glass-select-option::before {
+  content:"";display:inline-block;flex:none;width:14px;height:11px;border-radius:3px;
+  background:var(--c);clip-path:polygon(0 0,38% 0,52% 19%,100% 19%,100% 100%,0 100%);
+}
 [data-paint="lilac"] {--c:#a999f8;--light:#d9d0ff;--deep:#7861d6}
 [data-paint="lake"]  {--c:#79bdf6;--light:#bfe6ff;--deep:#3889d5}
 [data-paint="honey"] {--c:#ffc170;--light:#ffe4b4;--deep:#d98036}

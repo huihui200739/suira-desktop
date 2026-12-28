@@ -75,14 +75,14 @@
               <form id="station-compose">
                 <div class="station-line">
                   <div id="station-preview" role="group" aria-label="待收集图片" hidden></div>
-                  <textarea id="station-input" aria-label="速记或收集" rows="1" placeholder="记下一句话，或粘贴图片、链接…" maxlength="20000"></textarea>
+                  <textarea id="station-input" aria-keyshortcuts="Control+ArrowDown" aria-label="速记或收集" rows="1" placeholder="记下一句话，或粘贴图片、链接…" maxlength="20000"></textarea>
                   <input type="file" id="station-file" multiple accept="image/jpeg,image/png,image/webp,image/gif" hidden>
                   <button id="station-attach" type="button" aria-label="添加图片" title="添加图片"><svg viewBox="0 0 24 24"><path d="M21 11 12 20a6 6 0 0 1-8-9l9-9a4.5 4.5 0 0 1 6 7l-9 9a2.5 2.5 0 0 1-3-4L16 5"/></svg></button>
                   <button id="station-send" type="submit" title="收下 (Enter)" aria-label="收下" disabled><svg viewBox="0 0 24 24"><path d="M20 5v8a2 2 0 0 1-2 2H4m5-5-5 5 5 5"/></svg></button>
                 </div>
                 <div class="station-under">
-                  <label>收进 <select aria-label="收进任务" id="station-target" data-menu="task"></select></label>
-                  <span>Alt + ↓ 选任务　　 Shift + 回车换行</span>
+                  <label>收进 <select aria-label="收进任务" id="station-target" data-menu="task" data-return-focus="station-input"></select></label>
+                  <span>Ctrl + ↓ 选任务　　 Shift + 回车换行</span>
                 </div>
               </form>
               <div id="station-trays"></div>

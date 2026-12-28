@@ -79,7 +79,7 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 }
 #page-shelf .station-return {align-self:flex-start;border:0;background:none;color:var(--ink-muted);padding:0;margin:0 0 14px;font-size:13px;cursor:pointer}
 #page-shelf #task-detail {background:transparent}
-#page-shelf .detail-scroll {padding-top:clamp(20px,4vh,52px)}
+#page-shelf .detail-scroll {padding-block:clamp(20px,4vh,52px) 6px}
 #page-shelf .detail-scroll > * {max-width:840px}
 #page-shelf .d-header {margin-bottom:23px}
 #page-shelf .d-header .d-title-block h1 {font-size:22px;font-weight:var(--title-weight);letter-spacing:var(--tracking-heading)}
@@ -114,14 +114,11 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 }
 #page-shelf .entry:has(.entry-kind:is(.markdown,.note)) .entry-text {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #page-shelf .entry-ops button:not(.is-main) {color:var(--ink-muted)}
-#page-shelf .detail-foot {flex-wrap:wrap;gap:6px}
 .glass-select-menu[data-menu="task"] {
   border:1px solid var(--line);border-radius:15px;padding:5px;background:var(--paper-raised);
   box-shadow:var(--station-shadow);font-size:13px;
   .glass-select-option {
     display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;
-    &::before {content:"";flex:none;width:14px;height:11px;border-radius:3px;
-      background:var(--c);clip-path:polygon(0 0,38% 0,52% 19%,100% 19%,100% 100%,0 100%)}
     &:is(:hover,.is-active) {background:var(--surface-inset);color:var(--ink)}
     &[aria-selected="true"]::after {content:"";margin-left:auto;flex:none;width:8px;height:4px;
       border:solid var(--ink-muted);border-width:0 0 1.5px 1.5px;transform:rotate(-45deg)}

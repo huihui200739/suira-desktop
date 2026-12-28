@@ -23,7 +23,18 @@
         !(sticker === 'none' || Object.hasOwn(stickers,sticker))) return null;
     return { tone, sticker, finish };
   }
-  const catalog = { tones, stickers, finishes, normalize };
+  const defaultStyle = i => ({
+    tone:['lilac','lake','honey'][i % 3], sticker:['photo','camera','leaf'][i % 3], finish:'cut'
+  });
+  function folderDefaults(tasks) {
+    return new Map(tasks.filter(t => !t.archived)
+      .sort((a,b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+      .map((task, i) => [task.id, defaultStyle(i)]));
+  }
+  function taskTone(task, defaults) {
+    return (normalize(task.folderStyle) || defaults.get(task.id) || defaultStyle(0)).tone;
+  }
+  const catalog = { tones, stickers, finishes, normalize, defaultStyle, folderDefaults, taskTone };
   if (typeof module !== 'undefined') module.exports = catalog;
   else root.SuiraFolderCatalog = catalog;
 })(globalThis);

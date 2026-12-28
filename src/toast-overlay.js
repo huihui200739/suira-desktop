@@ -77,14 +77,13 @@
     activeId = String(payload.id || '');
     if (payload.preview) {
       controller.hide(false);
-      const { src, width, height, compact, isLong, origWidth, origHeight, inset } = payload.preview;
+      const { src, width, height, isLong, origWidth, origHeight, inset } = payload.preview;
       preview.style.setProperty('--preview-inset', `${inset}px`);
       frame.style.width = `${width}px`;
       frame.style.height = `${height}px`;
       image.width = width;
       image.height = height;
       image.src = src;
-      preview.classList.toggle('is-compact', Boolean(compact));
       preview.classList.toggle('is-long', Boolean(isLong));
       if (longBadge && longLabel) {
         longBadge.hidden = !isLong;

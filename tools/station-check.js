@@ -94,6 +94,24 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await until(() => settings.evaluate('getComputedStyle(document.getElementById("page-settings")).backgroundColor === "rgb(255, 255, 255)"'), 'settings light paper');
   await settings.evaluate('document.getElementById("settings-close-btn").click();true');
   await checkBrandPosition();
+  await click('#station-input');
+  const chooserKey = async (key, modifiers) => {
+    for (const type of ['keyDown', 'keyUp']) {
+      await page.send('Input.dispatchKeyEvent', {type, key, code:key, modifiers, windowsVirtualKeyCode:{Escape:27, ArrowDown:40, Enter:13}[key]});
+    }
+  };
+  const chooserOpen = () => page.evaluate('!!document.querySelector("#station [role=combobox][aria-expanded=true]")');
+  await chooserKey('ArrowDown', 1);
+  assert.equal(await chooserOpen(), false);
+  await chooserKey('ArrowDown', 2);
+  await until(chooserOpen, 'Ctrl+Down opens the task chooser');
+  await chooserKey('Escape', 0);
+  assert.equal(await chooserOpen(), false);
+  assert.ok(await page.evaluate('document.activeElement.id === "station-input"'), 'return to composing after closing the chooser');
+  await chooserKey('ArrowDown', 2);
+  await chooserKey('ArrowDown', 0);
+  await chooserKey('Enter', 0);
+  assert.ok(await page.evaluate('document.activeElement.id === "station-input" && document.querySelector("#station-target").selectedIndex === 1'));
   const bounds = await page.evaluate('document.querySelector(".station-line").getBoundingClientRect().toJSON()');
   assert.equal(await page.evaluate('document.querySelector(".station-line > svg") === null'), true);
   assert.ok(bounds.width <= 526 && bounds.height <= 56, JSON.stringify(bounds));
@@ -137,6 +155,12 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
 
   await checkDock();
   assert.ok(await page.evaluate('!document.querySelector("#task-timeline, [data-row-action=paste]") && !document.getElementById("task-items").innerText.includes("已自动整理")'));
+  assert.ok(await page.evaluate(`(() => {
+    const footer = document.querySelector('.detail-foot');
+    const r = footer.getBoundingClientRect();
+    return r.width > 0 && r.width <= 840 && (r.width < 750 || r.height <= 50) &&
+      [...footer.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= r.right + 1);
+  })()`), 'compact detail footer');
   const row = '#task-items .shelf-row';
   const actionsOpacity = () => page.evaluate('getComputedStyle(document.querySelector("#task-items .shelf-row .entry-ops")).opacity');
   if (await page.evaluate('matchMedia("(hover:hover) and (pointer:fine)").matches')) {
@@ -243,6 +267,7 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   })()`);
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: false });
   await page.send('Page.bringToFront');
+  await until(() => page.evaluate('document.hasFocus()'), 'workbench focused for clipboard relay');
   await click('#station-input');
   await page.evaluate(`document.getElementById('station-target').value = ${JSON.stringify(destination)}`);
   await page.send('Input.insertText', { text: '保留这句说明' });
@@ -250,6 +275,7 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   const bar = await windowFor('clipboardbar.html');
   const card = '.bar-card[data-id="' + imageId + '"]';
   await until(() => bar.evaluate(`document.querySelector('${card}')?.checkVisibility()`), 'history image');
+  await until(() => bar.evaluate('document.hasFocus()'), 'clipboard bar focused');
   const copied = await bar.evaluate(`window.suira.returnTo.commit({itemId:"${imageId}", intent:"copy-only"})`);
   assert.ok(copied.copied && !copied.pasted);
   assert.ok(await page.evaluate('document.getElementById("station-preview").hidden'));

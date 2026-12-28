@@ -75,8 +75,7 @@ window.SuiraStation = (() => {
       if (selected && open.some(t => t.id === selected)) target.value = selected;
       const recent = open.filter(t => t.id === last).concat(open.filter(t => t.id !== last)).slice(0, 3);
       const focused = document.activeElement?.dataset.task;
-      defaults = new Map([...tasks].sort((a,b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-        .map((task, i) => [task.id, art.defaultStyle(i)]));
+      defaults = window.SuiraFolderCatalog.folderDefaults(tasks);
       const byId = new Map(open.map(t => [t.id, t]));
       for (const option of target.options) {
         const task = byId.get(option.value);
@@ -175,10 +174,11 @@ window.SuiraStation = (() => {
     input.onkeydown = e => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('station-send').click(); }
-      if (e.altKey && e.key === 'ArrowDown') {
+      if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.key === 'ArrowDown') {
         e.preventDefault();
+        if (e.repeat) return;
         const trigger = target.parentElement.querySelector('[role=combobox]');
-        if (trigger) trigger.click();
+        if (trigger) { trigger.focus(); trigger.click(); }
         else target.showPicker?.();
       }
     };

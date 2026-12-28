@@ -121,9 +121,23 @@
       main.className = 'suira-atoast-main';
       const head = document.createElement('div');
       head.className = 'suira-atoast-head';
-      const titleEl = document.createElement('b');
+      const destination = payload.destination;
+      const titleEl = document.createElement(destination ? 'button' : 'b');
       titleEl.className = 'suira-atoast-title';
       titleEl.textContent = title || '已完成';
+      if (destination) {
+        titleEl.type = 'button';
+        titleEl.title = '打开任务「' + destination.title + '」';
+        titleEl.setAttribute('aria-label', titleEl.title);
+        titleEl.dataset.paint = destination.tone;
+        const folder = document.createElement('i');
+        folder.className = 'task-folder-mark';
+        folder.setAttribute('aria-hidden','true');
+        const name = document.createElement('span');
+        name.textContent = titleEl.textContent;
+        titleEl.replaceChildren(folder, name);
+        titleEl.addEventListener('click', () => payload.onAction('open-task'));
+      }
       head.append(titleEl);
 
       const closeBtn = document.createElement('button');

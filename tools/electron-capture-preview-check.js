@@ -36,6 +36,10 @@ async function run() {
   const copied = path.join(tmp, 'clipboard.txt');
   const opened = path.join(tmp, 'opened.txt');
   const entry = path.join(tmp, 'app.js');
+  const { SuiraStore } = require('../lib/store');
+  const store = new SuiraStore(path.join(tmp, 'profile', 'suira-data.json'));
+  await store.updateSettings({recordClipboard:false, globalShortcutsEnabled:false, panelGuideSeen:true});
+  await store.save();
   fs.writeFileSync(entry, `
     const { app, clipboard, desktopCapturer, dialog, globalShortcut, nativeImage, screen, shell } = require('electron');
     app.on('web-contents-created', (_event, contents) => {
@@ -44,6 +48,7 @@ async function run() {
     app.setPath('userData', ${JSON.stringify(path.join(tmp, 'profile'))});
     clipboard.read = async () => [];
     clipboard.readText = async () => '';
+    clipboard.writeImage = () => {};
     clipboard.write = async () => {};
     clipboard.writeText = text => require('node:fs').writeFileSync(${JSON.stringify(copied)}, text);
     shell.openExternal = async url => require('node:fs').writeFileSync(${JSON.stringify(opened)}, url);
@@ -136,21 +141,42 @@ async function run() {
   await move("document.querySelector('#capture-preview-image')");
   await wait(220);
   assert.equal(await preview.evaluate(`getComputedStyle(${button('edit')}).visibility`), 'visible');
-  assert.ok(await preview.evaluate(`(() => {
-    const card = document.querySelector('#capture-preview-frame').getBoundingClientRect();
-    const edit = ${button('edit')}.getBoundingClientRect();
-    return Math.abs(card.x + card.width / 2 - edit.x - edit.width / 2) < 3
-      && Math.abs(card.y + card.height / 2 - edit.y - edit.height / 2) < 3;
-  })()`));
+  async function checkControls(size) {
+    assert.ok(await preview.evaluate(`(() => {
+      const card = document.querySelector('#capture-preview-frame').getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('#capture-preview [data-action]')];
+      const edit = document.querySelector('[data-action=edit]').getBoundingClientRect();
+      return buttons.length === 4 && Math.abs(card.x + card.width/2 - edit.x - edit.width/2) < 3 &&
+        Math.abs(card.y + card.height/2 - edit.y - edit.height/2) < 3 && buttons.every((button,i) => {
+          const r = button.getBoundingClientRect();
+          return r.left >= card.left && r.top >= card.top && r.right <= card.right && r.bottom <= card.bottom &&
+            button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)) &&
+            buttons.slice(i+1).every(other => {
+              const t = other.getBoundingClientRect();
+              return r.right <= t.left || r.left >= t.right || r.bottom <= t.top || r.top >= t.bottom;
+            });
+        });
+    })()`), size);
+  }
+  await checkControls('860x520');
   await screenshot('capture-preview-hover');
   await click('close');
 
+  for (const [w,h] of [[599,711],[1,1200],[16,16],[1200,1]]) {
+    await capture(w,h);
+    await wait(220);
+    await move("document.querySelector('#capture-preview-image')");
+    await wait(220);
+    await checkControls(w+'x'+h);
+    await screenshot('capture-preview-'+w+'x'+h);
+    await click('close');
+  }
   const item = await capture(1600, 28);
   await wait(220);
   await move("document.querySelector('#capture-preview-image')");
   await wait(220);
   assert.equal(await preview.evaluate(`getComputedStyle(${button('edit')}).visibility`), 'visible');
-  assert.ok(await preview.evaluate(`(${button('edit')}).getBoundingClientRect().bottom < document.querySelector('#capture-preview-image').getBoundingClientRect().top`));
+  await checkControls('1600x28');
   await screenshot('capture-preview-wide-hover');
   await click('save');
   const original = fs.readFileSync(item.filePath);
@@ -234,7 +260,7 @@ async function run() {
   await until(() => fs.readFileSync(copied, 'utf8') === url, 'copied QR');
   await overlay.evaluate('document.querySelector("#qr-open").click(); true');
   await until(() => fs.readFileSync(opened, 'utf8') === url, 'opened QR');
-  console.log('PASS preview hover and shadow, compact save, fallback editor, pin, original-region re-edit, history, cancel, copy/save, native drag IPC and QR actions');
+  console.log('PASS preview hover and shadow, responsive controls and save, fallback editor, pin, original-region re-edit, history, cancel, copy/save, native drag IPC and QR actions');
 }
 
 run().catch(error => {

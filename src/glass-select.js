@@ -24,7 +24,11 @@
     instance.menu.hidden = true;
     instance.trigger.setAttribute('aria-expanded', 'false');
     instance.trigger.removeAttribute('aria-activedescendant');
-    if (focus && available(instance)) instance.trigger.focus({ preventScroll: true });
+    if (focus && available(instance)) {
+      const field = instance.select.dataset.returnFocus;
+      const target = field && document.getElementById(field);
+      (target || instance.trigger).focus({ preventScroll: true });
+    }
   }
 
   function nameOf(select) {

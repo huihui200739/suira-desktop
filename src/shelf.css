@@ -1264,9 +1264,11 @@
 
 #page-shelf .detail-foot {
   flex: 0 0 auto;
-  padding: 9px 22px;
-  border-top: 1px solid var(--tier-paper-border, var(--line));
-  background: var(--tier-paper-canvas, var(--wb-canvas));
+  width: min(840px, calc(100% - 56px));
+  margin: 0 auto;
+  padding: 6px 0;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1277,14 +1279,24 @@
 
 #page-shelf .detail-foot-btns {
   display: inline-flex;
-  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 #page-shelf .detail-foot-btns .d-quiet {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
   height: 28px;
   min-height: 28px;
   font-size: var(--text-1);
   padding: 0 10px;
+}
+
+#page-shelf .detail-foot-btns .d-quiet:is(:hover,:focus-visible) {
+  background: var(--surface-inset);
+  color: var(--ink);
 }
 
 #page-shelf .shelf-batch-bar {
