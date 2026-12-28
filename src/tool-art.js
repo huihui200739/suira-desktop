@@ -7,6 +7,9 @@
     capture: 'blue',
     'capture-translate': 'blue',
     'long-capture': 'blue',
+    collect: 'jade',
+    'collect-capture': 'blue',
+    'collect-session': 'iris',
     ocr: 'jade',
     pin: 'blue',
     clipboard: 'amber',
@@ -103,6 +106,14 @@
           '<path class="art-stroke" stroke-width="2.4" d="M27.5 31.5h9M33 27.5l4 4-4 4"/>'
         );
 
+      case 'collect':
+        return '<path class="art-rim-hi" fill="' + gh + '" d="M10 26h9a5 5 0 0 0 10 0h9v7a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4z"/>' +
+          '<path class="art-stroke-92" stroke-width="2.6" d="M24 10v14m-6-6 6 6 6-6M10 26l4-10h2m16 0h2l4 10"/>';
+      case 'collect-capture':
+        return '<path class="art-stroke-92" stroke-width="2.5" d="M11 19v-4a4 4 0 0 1 4-4h4m10 0h4a4 4 0 0 1 4 4v4m0 10v4a4 4 0 0 1-4 4h-4m-10 0h-4a4 4 0 0 1-4-4v-4M24 17v13m-6-6 6 6 6-6"/>';
+      case 'collect-session':
+        return '<path class="art-rim-hi" fill="' + gh + '" d="m10 19 14-8 14 8-14 8z"/>' +
+          '<path class="art-stroke-92" stroke-width="2.4" d="m11 25 13 7 13-7m-26 6 13 7 13-7"/>';
       case 'stepshot':
         return (
           `<rect class="art-rim-soft" x="11" y="11" width="22" height="26" rx="5.5" fill="${gl}"/>` +

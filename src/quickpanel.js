@@ -281,7 +281,8 @@ function keyMarkup(key) {
       : `<span class="key-letter">${escapeHtml(key.key)}</span>`;
   const shortcutHint = !key.accelerator ? `（面板内按 ${key.key}）` : key.shortcutStatus?.recording ? '（全局键录入中）'
     : key.shortcutStatus?.localOnly ? `（面板内按 ${key.key}，全局快捷键未开启）`
-      : `（面板内按 ${key.key}，全局${tap ? '轻点' : '按 '}${display}）${key.shortcutStatus?.ok === false ? ' 全局键冲突：' + key.shortcutStatus.error + '（请在设置中调整）' : ''}`;
+      : hasConflict ? '（全局 ' + display + ' 不可用，' + (state.altHoldPeek ? '轻点并松开 Alt，再按 ' : '打开面板按 ') + key.key + ' 即可）'
+        : `（面板内按 ${key.key}，全局${tap ? '轻点' : '按 '}${display}）`;
   const title = bound ? `${key.label}${key.hint ? `：${key.hint}` : ''}${shortcutHint}`
     : custom ? `${key.label}：${key.hint}${shortcutHint}（右键可改绑）`
     : key.state === 'unimplemented' ? `${key.label}：暂未开放` : '未绑定，点击或右键配置';

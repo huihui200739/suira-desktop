@@ -46,6 +46,8 @@ function makePanel(overrides = {}) {
   return createPanelActions({
     store,
     actions,
+    collect: async () => ({ok:true,count:1}),
+    toggleCollectionSession: async () => ({ok:true,active:{id:'task-1'}}),
     capture: async (intent) => { calls.capture.push(intent); return { ok: true }; },
     pin: (filePath, size) => calls.pin.push({ filePath, size }),
     switchToDesktop: () => { calls.desktop++; return { ok: true, message: '已显示桌面', closePanel: true }; },
@@ -98,7 +100,14 @@ function makePanel(overrides = {}) {
     assert.strictEqual(calls.voice, 1);
   });
 
-  await ta('Z 截图：进入覆盖层并收起面板', async () => {
+  await ta('Q、A、Z 分别收集内容、直接框选、切换连续收集', async () => {
+    assert.equal((await panel.run('collect')).count, 1);
+    assert.equal((await panel.run('collect-capture')).closePanel, true);
+    assert.equal(calls.capture.at(-1), 'shelf');
+    assert.equal((await panel.run('collect-session')).active.id, 'task-1');
+  });
+
+  await ta('C 截图：进入覆盖层并收起面板', async () => {
     const r = await panel.run('capture');
     assert.strictEqual(r.ok, true);
     assert.strictEqual(r.closePanel, true, '截图会独占屏幕，面板必须收起');

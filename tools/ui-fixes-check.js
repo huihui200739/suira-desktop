@@ -7,11 +7,23 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
 (async()=>{
  const electron = process.env.SUIRA_ELECTRON || ['C:\\suira-electron\\electron.exe', path.join(root,'node_modules','electron','dist','electron.exe')].find(fs.existsSync);
  assert.ok(electron && fs.existsSync(electron), 'Install Electron dependencies or set SUIRA_ELECTRON to a valid executable');
- const profile=path.join(tmp,'profile'),store=new SuiraStore(path.join(profile,'suira-data.json'));await store.updateSettings({recordClipboard:false,globalShortcutsEnabled:false,panelGuideSeen:true});await store.save();
+ const profile=path.join(tmp,'profile'),store=new SuiraStore(path.join(profile,'suira-data.json'));await store.updateSettings({recordClipboard:false,globalShortcutsEnabled:false,panelGuideSeen:true,collectSelection:false,shortcutCollect:'Alt+F3',shortcutCollectCapture:'Alt+F7'});await store.save();
  const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));
  const control=path.join(tmp,'control.json'),stateFile=path.join(tmp,'state.json'),entry=path.join(tmp,'app.js');fs.writeFileSync(control,'{}');
- const hooks=`\nlocalTasks.ai=async()=>({ok:true,text:'Fixture result',provider:'local',model:'fixture'});localTasks.translate=async()=>({ok:true,text:'Fixture result',provider:'local',to:'zh'});translateStatus=()=>({configured:true,provider:'openai',hasKey:true,target:'zh',targets:[{code:'zh',label:'中文'},{code:'en',label:'英文'}]});global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global.__ui40Store=()=>store;appIndex.candidates=async()=>[];`;
- fs.writeFileSync(entry,`const fs=require('node:fs'),{app,clipboard,net,shell,globalShortcut,ipcMain}=require('electron');app.setPath('userData',${JSON.stringify(profile)});app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});app.getVersion=()=>${JSON.stringify(version)};global.__requests=[];global.__opened=[];global.__copied='';global.__captures=[];const handle=ipcMain.handle.bind(ipcMain);ipcMain.handle=(channel,fn)=>handle(channel,channel==='capture:start'?(_event,options)=>{global.__captures.push(options);return {ok:true};}:fn);clipboard.read=async()=>global.__fixture?[{types:['text/plain'],getType:async()=>global.__fixture}]:[];clipboard.readText=async()=>global.__copied;clipboard.writeText=async value=>{global.__copied=value;};shell.openExternal=async url=>global.__opened.push(url);globalShortcut.register=()=>false;net.fetch=async(url,options)=>{global.__requests.push({url:String(url),body:options?.body?JSON.parse(options.body):null});if(String(url).includes('frankfurter.dev'))return {ok:true,json:async()=>({base:'USD',quote:'CNY',rate:7,date:'2026-11-06'})};if(String(url).includes('example.invalid'))return {ok:true,json:async()=>({choices:[{message:{content:'Fixture result'}}]})};throw Error('Unexpected network endpoint');};require(${JSON.stringify(path.join(root,'lib/ocr'))}).OcrService.prototype.recognizeFile=async()=>({text:'',engine:'fixture'});const Module=require('node:module'),filename=${JSON.stringify(path.join(root,'main.js'))},m=new Module(filename,module);m.filename=filename;m.paths=Module._nodeModulePaths(${JSON.stringify(root)});m._compile(fs.readFileSync(filename,'utf8')+${JSON.stringify(hooks)},filename);let last=0;setInterval(async()=>{if(!app.isReady())return;let c;try{c=JSON.parse(fs.readFileSync(${JSON.stringify(control)}));}catch{return;}if(!c.id||c.id===last)return;last=c.id;try{if('fixture'in c)global.__fixture=c.fixture;if(c.show)await global.__ui40Show();if(c.overlay)await global.__ui40Overlay(c.overlay);fs.writeFileSync(${JSON.stringify(stateFile)},JSON.stringify({id:c.id,copied:global.__copied,captures:global.__captures,requests:global.__requests,opened:global.__opened,executions:global.__ui40Store()?.data.executions}));}catch(error){fs.writeFileSync(${JSON.stringify(stateFile)},JSON.stringify({id:c.id,error:String(error)}));}},30).unref();`);
+ const hooks=`\nlocalTasks.ai=async()=>({ok:true,text:'Fixture result',provider:'local',model:'fixture'});localTasks.translate=async()=>({ok:true,text:'Fixture result',provider:'local',to:'zh'});translateStatus=()=>({configured:true,provider:'openai',hasKey:true,target:'zh',targets:[{code:'zh',label:'中文'},{code:'en',label:'英文'}]});// Route panel captures to a synthetic desktop, never the user's screen.
+beginScreenCapture=async (source,{intent})=>{
+  if(!global.__captureFixture)throw Error('Missing synthetic screen');
+  if(source==='panel')hideQuickPanel();
+  await showOverlayWindow({...global.__captureFixture,intent});
+  return {ok:true};
+};
+global.__ui40BlockZ=()=>{
+  const adapter=shortcutManager.globalShortcut;
+  const register=adapter.register.bind(adapter);
+  adapter.register=(key,handler)=>key!=='Alt+Z' && register(key,handler);
+};
+global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global.__ui40Store=()=>store;appIndex.candidates=async()=>[];`;
+ fs.writeFileSync(entry,`const fs=require('node:fs'),{app,clipboard,net,shell,globalShortcut,ipcMain}=require('electron');app.setPath('userData',${JSON.stringify(profile)});app.commandLine.appendSwitch('user-data-dir',${JSON.stringify(profile)});app.getVersion=()=>${JSON.stringify(version)};global.__requests=[];global.__opened=[];global.__copied='';global.__captures=[];const handle=ipcMain.handle.bind(ipcMain);ipcMain.handle=(channel,fn)=>handle(channel,channel==='capture:start'?(_event,options)=>{global.__captures.push(options);return {ok:true};}:fn);clipboard.read=async()=>global.__fixture?[{types:['text/plain'],getType:async()=>global.__fixture}]:[];clipboard.readText=async()=>global.__copied;clipboard.writeText=async value=>{global.__copied=value;};shell.openExternal=async url=>global.__opened.push(url);globalShortcut.register=()=>false;net.fetch=async(url,options)=>{global.__requests.push({url:String(url),body:options?.body?JSON.parse(options.body):null});if(String(url).includes('frankfurter.dev'))return {ok:true,json:async()=>({base:'USD',quote:'CNY',rate:7,date:'2026-11-06'})};if(String(url).includes('example.invalid'))return {ok:true,json:async()=>({choices:[{message:{content:'Fixture result'}}]})};throw Error('Unexpected network endpoint');};require(${JSON.stringify(path.join(root,'lib/ocr'))}).OcrService.prototype.recognizeFile=async()=>({text:'',engine:'fixture'});const Module=require('node:module'),filename=${JSON.stringify(path.join(root,'main.js'))},m=new Module(filename,module);m.filename=filename;m.paths=Module._nodeModulePaths(${JSON.stringify(root)});m._compile(fs.readFileSync(filename,'utf8')+${JSON.stringify(hooks)},filename);let last=0;setInterval(async()=>{if(!app.isReady())return;let c;try{c=JSON.parse(fs.readFileSync(${JSON.stringify(control)}));}catch{return;}if(!c.id||c.id===last)return;last=c.id;try{if('fixture'in c)global.__fixture=c.fixture;if(c.blockZ)global.__ui40BlockZ();if(c.captureFixture)global.__captureFixture=c.captureFixture;if(c.show)await global.__ui40Show();if(c.overlay)await global.__ui40Overlay(c.overlay);fs.writeFileSync(${JSON.stringify(stateFile)},JSON.stringify({id:c.id,copied:global.__copied,captures:global.__captures,requests:global.__requests,opened:global.__opened,executions:global.__ui40Store()?.data.executions}));}catch(error){fs.writeFileSync(${JSON.stringify(stateFile)},JSON.stringify({id:c.id,error:String(error)}));}},30).unref();`);
  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const fd=fs.openSync(path.join(tmp,'app.log'),'w');child=spawn(electron,[entry,'--remote-debugging-port='+port],{cwd:root,env,windowsHide:true,stdio:['ignore',fd,fd]});fs.closeSync(fd);
  const page=async suffix=>{const result=await until(()=>connect(port,target=>target.url.includes(suffix)));sockets.push(result.ws);await until(()=>result.evaluate(suffix==='/toast-overlay.html'?'Boolean(window.toastApi)':'Boolean(window.suira)'));await result.send('Runtime.enable');result.ws.addEventListener('message',event=>{const message=JSON.parse(event.data);if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);});return result;};
  let id=0;const rpc=async values=>{const key=++id;fs.writeFileSync(control,JSON.stringify({id:key,...values}));return until(()=>{if(!fs.existsSync(stateFile))return;const state=JSON.parse(fs.readFileSync(stateFile));if(state.id!==key)return;if(state.error)throw Error(state.error);return state;});};
@@ -123,6 +135,16 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
  await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});assert.equal(await panel.evaluate('document.getElementById("recent-context").matches(":popover-open")'),false);await shot(panel,'recent-collapsed');
  await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key:'k',code:'KeyK',modifiers:2});await until(()=>panel.evaluate('document.querySelector("#recent-context .action-strip-menu").matches(":popover-open")'));await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});assert.equal(await panel.evaluate('document.getElementById("recent-context").matches(":popover-open")'),true,'First Escape closes action list only');await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});assert.equal(await panel.evaluate('document.getElementById("recent-context").matches(":popover-open")'),false);
  await click(panel,'#recent-context-trigger');await click(panel,'#mode-actions');assert.equal(await panel.evaluate('document.getElementById("recent-context").matches(":popover-open")'),false,'Outside click dismisses');await main.evaluate('window.suira.settings.update({panelRecent:false})');await until(()=>panel.evaluate('document.getElementById("recent-context-trigger").hidden'));await wait(100);assert.deepEqual(await keyBox(),before,'No recent entry has same keyboard geometry');
+ for (const [key,id] of [['Q','collect'],['A','collect-capture'],['Z','collect-session']]) {
+   assert.ok(await panel.evaluate('!!document.querySelector(\'.key[data-key="'+key+'"] [data-art-id="'+id+'"] svg\')'),key+' should have its own icon');
+ }
+ // Reproduce an occupied Alt+Z with the isolated shortcut adapter, then exercise Z below.
+ await rpc({blockZ:true});
+ assert.equal((await panel.evaluate('window.suira.panel.setBinding({key:"Z",binding:null})')).ok,true);
+ const rebound=await panel.evaluate('window.suira.panel.setBinding({key:"Z",binding:{type:"action",id:"collect-session"}})');
+ assert.equal(rebound.ok,true);
+ assert.equal(rebound.status['panelKey:Z'].ok,false);
+ assert.match(rebound.message,/面板按 Z/);
  const {PNG}=require('pngjs'),image=new PNG({width:800,height:600});for(let y=0;y<600;y++)for(let x=0;x<800;x++){const i=(y*800+x)*4;image.data[i]=x%256;image.data[i+1]=y%256;image.data[i+2]=0x56;image.data[i+3]=255;}
  const dataUrl='data:image/png;base64,'+PNG.sync.write(image).toString('base64'),payload={dataUrl,size:{width:800,height:600},bounds:{x:0,y:0,width:800,height:600},scaleFactor:1,intent:''};await rpc({overlay:payload});const overlay=await page('/overlay.html');await until(()=>overlay.evaluate('Boolean(state.image)'));
  await overlay.send('Emulation.setDeviceMetricsOverride',{width:1000,height:750,deviceScaleFactor:1,mobile:false});await wait(100);
@@ -187,23 +209,38 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
  assert.equal(session.active.id,task.task.id);
  const contents=()=>main.evaluate('window.suira.tasks.list().then(tasks=>tasks.find(t=>t.id==='+JSON.stringify(task.task.id)+').items)');
  await rpc({fixture:'https://fixture.invalid/collect'});
- const received=await main.evaluate('window.suira.collection.clipboard()');
- assert.equal(received.count,1,JSON.stringify(received));
+ const pressPanelKey=async key=>{
+   await rpc({show:true});
+   await until(()=>panel.evaluate('document.visibilityState==="visible"'));
+   await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key,code:'Key'+key.toUpperCase(),windowsVirtualKeyCode:key.toUpperCase().charCodeAt(0)});
+   await panel.send('Input.dispatchKeyEvent',{type:'keyUp',key,code:'Key'+key.toUpperCase(),windowsVirtualKeyCode:key.toUpperCase().charCodeAt(0)});
+ };
+ await pressPanelKey('q');
+ await until(async()=>(await contents()).length===2);
  assert.equal((await contents()).at(-1).kind,'link');
  const notice=await page('/toast-overlay.html');
  await until(()=>notice.evaluate('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes("撤销"))'));
  await notice.evaluate('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("撤销")).click()');
  await until(async()=>(await contents()).length===1);
- await rpc({fixture:'',overlay:{...payload,intent:'shelf'}});
+ await rpc({fixture:'',captureFixture:payload});
+ await pressPanelKey('a');
  await until(()=>overlay.evaluate('Boolean(state.image && state.intent==="shelf")'));
  await move(overlay,100,120);
  await overlay.send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,x:100,y:120});
  await move(overlay,500,400);
  await overlay.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:500,y:400});
  await until(async()=>(await contents()).at(-1)?.kind==='image');
- assert.equal((await main.evaluate('window.suira.collection.session("",0)')).active,null);
+ await pressPanelKey('z');
+ await until(()=>main.evaluate('window.suira.collection.status().then(s=>!s.active)'));
  assert.deepEqual(errors,[]);
- console.log('PASS 随手收集、通知撤销、框选松手直接收集');
+ await pressPanelKey('z');
+ const picker=await page('/task-picker.html');
+ await until(()=>picker.evaluate('!!document.querySelector("#choices button")'));
+ await click(picker,'#choices button');
+ await until(()=>main.evaluate('window.suira.collection.status().then(s=>s.active?.until>Date.now())'));
+ await pressPanelKey('z');
+ await until(()=>main.evaluate('window.suira.collection.status().then(s=>!s.active)'));
+ console.log('PASS 面板 Q 随手收集、通知撤销、A 框选松手直接收集、Z 开关连续收集');
  const proof={version,quickCollection:true,isolatedFixture:true,actualPointerHitTests:true,idleMagnifier:true,sourcePixelAndDpiMapping:true,sourceEdgeClamped:true,crosshairAndHexRgb:true,greenWeChatCrosshair:true,weChatTwoRowReadout:true,ctrlCHint:true,renderedCrosshairPixels:true,shiftCCopiesAndKeepsCapture:true,ctrlCCopiesColorAndKeepsCapture:true,penDragKeepsPoints:true,pointerUpPointIncluded:true,originalViewerProtectsSelection:true,staleShiftCIgnored:true,dynamicMagnifierBounds:true,toolbarHidesPreview:true,resetHidesPreview:true,allTaskButtons:true,multipleItemsAndDerivedButtons:true,removedItemRetained:true,compactCaptureButton:true,collapsedRecentEntry:true,recentDoesNotDisplaceKeyboard:true,popoverDismissal:true,ctrlKAndNestedEscape:true,noRendererErrors:true};
  if (!reviewDir) writeVerificationReport(`ui-fixes-${version}.json`, proof);
  console.log('PASS four UI fixes',JSON.stringify(proof));

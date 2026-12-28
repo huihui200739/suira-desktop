@@ -144,7 +144,7 @@ const { createPanelActions } = require('./lib/panel-actions');
 // 38 键面板的自定义键位绑定：清洗与换位是纯模型，主进程只负责落盘与执行
 const { assignPanelBinding, movePanelBinding, effectiveBinding, quicklinkVariables, resolveQuicklinkUrl, parseInternetShortcutUrl, classifyDroppedTarget } = require('./lib/panel-bindings');
 const { buildBindingDialogOptions, resolveExistingDirectory, listBindableFolders } = require('./lib/panel-folder-picker');
-const { singleVoiceKey, releaseVoiceSlot, PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
+const { upgradeCollectionKeys, singleVoiceKey, releaseVoiceSlot, PANEL_SHORTCUT_ACTIONS, actionKey, acceleratorKey, alignPanelShortcuts, shortcutPatchForPanel, clearShortcutPanelAction, migrateLegacyPanelBindings, panelGlobalBindings, panelShortcutName, panelAccelerator } = require('./lib/panel-shortcuts');
 // 第三批：按住型唤起用常驻 PowerShell 助手拿「松开」事件；浮引岛纯模型负责暂存语义
 const { KeyWatchProbe, ALT_PEEK_VK_CODES, ALT_PEEK_EXCLUDE_VK_CODES } = require('./lib/key-watch');
 const { appNativeHost } = require('./lib/native-hosts');
@@ -515,13 +515,28 @@ async function commitPanelConfiguration(bindings, requested = {}, options = {}) 
   bindings = releaseVoiceSlot(bindings, dedicated.voice);
   const movedPinnedToggle = dedicated.voice !== snapshot.bindings.voice && voicePinConflict(dedicated.voice, dedicated.pinnedToggle);
   if (movedPinnedToggle) dedicated.pinnedToggle = PINNED_TOGGLE_VOICE_ALTERNATE;
-  const desired = panelGlobalBindings(bindings, dedicated);
-  const patch=Object.fromEntries(Object.entries(desired).filter(([name,value])=>value!==(snapshot.bindings[name]||'')));
   const momentary = options.momentary ?? momentaryAccelerator();
+  const allowLocal = Object.keys(requested).length === 0;
+  const localKeys = [];
+  if (allowLocal) {
+    // 专用入口（例如钉图显隐）已有这个组合键时，移动的动作只占面板位置。
+    for (const [name, action] of Object.entries(PANEL_SHORTCUT_ACTIONS)) {
+      const value = dedicated[name];
+      if (!value || value === snapshot.bindings[name]) continue;
+      const conflict = Object.entries(dedicated).some(([other, chord]) =>
+        other !== name && !other.startsWith('panelKey:') && chord && normalizeAccelerator(chord) === normalizeAccelerator(value));
+      if (conflict || (momentary && normalizeAccelerator(value) === normalizeAccelerator(momentary))) {
+        localKeys.push(actionKey(bindings, action));
+        dedicated[name] = '';
+      }
+    }
+  }
+  const desired = panelGlobalBindings(bindings, dedicated, momentary);
+  const patch=Object.fromEntries(Object.entries(desired).filter(([name,value])=>value!==(snapshot.bindings[name]||'')));
   if (momentary && Object.values(patch).some(value => value && normalizeAccelerator(value) === normalizeAccelerator(momentary))) {
     return { ok: false, error: '与「按住型唤起」的快捷键重复' };
   }
-  const result = shortcutManager.rebindMany(patch, { notify: false });
+  const result = shortcutManager.rebindMany(patch, { notify: false, allowLocal });
   if (!result.ok) return result;
   const settingsPatch = Object.fromEntries(Object.entries(patch).filter(([name])=>SHORTCUT_SETTING_KEYS[name]).map(([name, value]) => [SHORTCUT_SETTING_KEYS[name], value]));
   if (options.momentary !== undefined) settingsPatch.shortcutMomentary = options.momentary;
@@ -533,8 +548,11 @@ async function commitPanelConfiguration(bindings, requested = {}, options = {}) 
   }
   broadcast('panel:changed');
   publishShortcutStatus();
+  for (const name of result.unavailable) localKeys.push(acceleratorKey(desired[name]));
+  const local = localKeys.filter(Boolean).join('、');
   return { ok: true, status: shortcutManager.snapshot().status,
-    ...(movedPinnedToggle ? { message: 'Alt+H 已绑定语音输入，钉图显隐移至 Alt+F8' } : {}) };
+    ...(local ? { message: '已保存。全局组合键不可用，打开面板按 ' + local + ' 即可' } :
+      movedPinnedToggle ? { message: 'Alt+H 已绑定语音输入，钉图显隐移至 Alt+F8' } : {}) };
 }
 
 function panelState() {
@@ -4223,6 +4241,8 @@ function getPanelActions() {
       actions,
       capture: (intent, source = 'panel', sender) => beginScreenCapture(source, { intent, sender }),
       pin: (filePath, size) => createPinWindow(pathToFileURL(filePath).href, size),
+      collect: () => collectFromDesktop(true),
+      toggleCollectionSession,
       switchToDesktop,
       toggleDesktopIcons: desktopIcons.toggle,
       lockWorkstation,
@@ -4347,6 +4367,7 @@ async function runGlobalPanelKey(key) {
   try {
     const panelWasVisible = Boolean(quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible());
     const result=await runBindingKey(key,{source:'shortcut'});
+    if (result?.canceled || result?.notified) return;
     if(result?.openClipboardBar){await showClipboardBar({ fromPanel: panelWasVisible });return;}
     if(result?.openPage){hideQuickPanel();showMain(result.openPage);return;}
     if(result?.translate||result?.ocr||result?.output||result?.quicklinkQuery||!result?.ok) {
@@ -4576,7 +4597,7 @@ function collectionNotice(options) {
 function collectionFailure(error) {
   const message=error?.message || '收集失败，请重试';
   collectionNotice({type:'error',title:message,durationMs:3200});
-  return {ok:false,error:message};
+  return {ok:false,error:message,notified:true};
 }
 function collectionImage(bytes) {
   if (!bytes?.byteLength || bytes.byteLength>32*1024*1024) throw Error('图片需小于 32 MB');
@@ -4595,9 +4616,17 @@ async function collectFromDesktop(trySelection=false) {
   try {
     let selected,fg;
     const settings=store.getSettings();
+    const fromPanel = trySelection && quickWindow?.isVisible();
+    const target = fromPanel ? quickInvocationTarget : null;
+    if (fromPanel) hideQuickPanel();
+    else if (trySelection) dismissAltPeek();
     if(trySelection && settings.collectSelection!==false) {
+      if (fromPanel && target) await new Promise(resolve => setTimeout(resolve, RETURN_FOCUS_DELAY));
       const start=panelNative.foreground();
-      if(start&&!start.isDesktop&&Number(start.pid)!==process.pid) {
+      const original = !fromPanel || (target && normalizeHwnd(start?.hwnd) === target.hwnd
+        && Number(start?.pid) === target.pid
+        && (!target.processStartedAt || Number(start?.processStartedAt) === target.processStartedAt));
+      if(original&&start&&!start.isDesktop&&Number(start.pid)!==process.pid) {
         fg=await foregroundProbe.query(start.hwnd).catch(()=>null);
         scheduleForegroundStop();
         if(fg&&Number(fg.pid)===Number(start.pid)) {
@@ -4626,9 +4655,14 @@ async function collectFromDesktop(trySelection=false) {
   } catch(error){return collectionFailure(error);}
   finally {readingCollection=false;}
 }
+async function toggleCollectionSession() {
+  hideQuickPanel();
+  return collectionSession(quickCollect.current() ? '' : 'pick', 10);
+}
 async function startCollectCapture() {
+  dismissAltPeek();
   try {
-    const result=await beginScreenCapture('shortcut',{intent:'shelf'});
+    const result=await beginScreenCapture(quickWindow?.isVisible() ? 'panel' : 'shortcut',{intent:'shelf'});
     if(!result.ok&&!result.canceled)throw Error(result.error||'无法开始截图');
     return result;
   } catch(error){return collectionFailure(error);}
@@ -7226,7 +7260,7 @@ function registerShortcuts() {
       },
       legacy: toggleQuickPanel
     },
-    bindings: panelGlobalBindings(store.getPanelBindings(),shortcutBindings()),
+    bindings: panelGlobalBindings(store.getPanelBindings(), shortcutBindings(), momentaryAccelerator()),
     onChange: (status) => {
       // 把注册结果同步给设置页，让用户看到哪个键被占用
       broadcast('shortcuts:changed', shortcutStatus(status));
@@ -7338,9 +7372,13 @@ async function initialize() {
   }
   // 老版本覆盖表基于 Z/X/V。先还原旧有效绑定，再按实际保存的组合键对齐。
   const currentPanel = releaseVoiceSlot(migrateLegacyPanelBindings(store.getPanelBindings(), store.data.panelShortcutVersion), shortcutBindings().voice);
-  const alignedPanel = alignPanelShortcuts(currentPanel, shortcutBindings());
+  const shortcuts = shortcutBindings();
+  // 先还原旧布局，再填空位。独立配置的收集键不能在重启时覆盖已有应用。
+  const alignedPanel = alignPanelShortcuts(currentPanel, { ...shortcuts, collect: '', collectCapture: '' });
   if (!alignedPanel.ok) console.warn(`面板键位无法自动对齐：${alignedPanel.error}`);
-  await store.setPanelConfiguration(alignedPanel.ok ? alignedPanel.bindings : currentPanel, {}, 2);
+  const version = store.data.panelShortcutVersion;
+  const upgraded = upgradeCollectionKeys(alignedPanel.ok ? alignedPanel.bindings : currentPanel, shortcuts, version, momentaryAccelerator());
+  await store.setPanelConfiguration(upgraded.bindings, upgraded.settings, Math.max(version, 3));
   await migrateLegacyHistory();  // 按保留策略启动清理一次：过期内容不该等到下一次复制才消失
   store.prune();
   await store.save();
