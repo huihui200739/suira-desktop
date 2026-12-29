@@ -113,12 +113,16 @@ async function smoke() {
     const combined = start(3, [0xfe], 1, [0x11], 1, error);
     debug('combined', i, combined, error);
     assert.ok(combined, `combined hook failed: Win32 ${error[0]}`);
-    let second;
+    let second, inspectionMs = 0;
     try {
       second = start(1, [0xfe], 1, null, 0, error);
       debug('second', i, second, error);
       assert.ok(second, `second subscription failed: Win32 ${error[0]}`);
+      // Toolhelp enumerates threads across the entire machine. Keep the leak and
+      // shared-thread assertions, but measure the hook lifecycle independently.
+      const inspectionStart = performance.now();
       const active = win.resources();
+      inspectionMs = performance.now() - inspectionStart;
       debug('resources', active);
       assert.equal(active.threads.length, baseline.threads.length + 1);
       const event = Buffer.alloc(16);
@@ -131,7 +135,7 @@ async function smoke() {
       stop(combined);
       if (second) stop(second);
     }
-    slowest = Math.max(slowest, performance.now() - began);
+    slowest = Math.max(slowest, performance.now() - began - inspectionMs);
   }
   assert.ok(slowest < 200, `native lifecycle took ${slowest.toFixed(2)} ms`);
   assert.deepEqual(win.resources(), baseline);

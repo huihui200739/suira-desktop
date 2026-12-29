@@ -2,7 +2,7 @@
 const api=window.suira.collection;
 const {icon,folder}=window.CollectionSurface;
 const el=id=>document.getElementById(id);
-let state,timer,serial=0,signature;
+let state,timer,serial=0,signature,reviewStarted;
 const pending=new Set();
 const kind={image:'图片',files:'文件',text:'文字',link:'链接',note:'速记',post:'帖子'};
 async function control(action,data){
@@ -33,6 +33,11 @@ function review(batch){
   el('total').textContent=items.length+' 项';
   el('stats').textContent=[Math.max(1,Math.ceil((batch.ended-batch.started)/60000))+' 分钟',
     ...Object.keys(counts).map(k=>(kind[k]||'其他')+' '+counts[k]),batch.duplicates?'已跳过 '+batch.duplicates+' 项重复内容':''].filter(Boolean).join('　·　');
+  const list=document.querySelector('section');
+  const sameBatch=reviewStarted===batch.started;
+  const selected=new Set(sameBatch?Array.from(list.querySelectorAll('input:checked'),box=>box.value):[]);
+  const offset=sameBatch?list.scrollTop:0;
+  reviewStarted=batch.started;
   const checks=new Set();
   const remove=el('remove');
   remove.classList.remove('confirm');
@@ -44,10 +49,11 @@ function review(batch){
     if(!confirm){confirm=true;remove.classList.add('confirm');remove.textContent='确认从任务移出 '+checks.size+' 项';return;}
     control('remove',{batch:batch.started,entries:Array.from(checks,e=>({id:e.id,taskId:e.taskId}))});
   };
-  const list=document.querySelector('section');
   list.replaceChildren(...items.map(e=>{
     const row=document.createElement('label'),box=document.createElement('input');
     box.type='checkbox';
+    box.value=JSON.stringify([e.taskId,e.id]);
+    if(selected.has(box.value)){box.checked=true;checks.add(e);}
     box.onchange=()=>{
       if(box.checked)checks.add(e);else checks.delete(e);
       remove.disabled=!checks.size;
@@ -86,14 +92,27 @@ function review(batch){
     empty.append(icon('inbox'),'本批没有新增内容');
     list.append(empty);
   }
-  el('continue').onclick=()=>api.session(batch.id,10);
+  list.scrollTop=offset;
+  if(checks.size){
+    remove.disabled=false;
+    remove.textContent='移出所选 ('+checks.size+')';
+  }
+  const resume=el('continue');
+  resume.replaceChildren(icon('play'),batch.canContinue?'继续 10 分钟':'选任务继续');
+  resume.title=batch.canContinue?'继续收集 10 分钟':'原任务已完成或移除，选择其他任务继续收集 10 分钟';
+  resume.onclick=async()=>{
+    if(resume.disabled)return;
+    resume.disabled=true;
+    try{await api.session(batch.canContinue?batch.id:'pick',10);}
+    finally{resume.disabled=false;}
+  };
 }
 async function refresh(){
   const n=++serial;
   const next=await api.status();
   if(n!==serial)return;
   const prior=state?.active;
-  if(next.active)signature=undefined;
+  if(next.active){signature=undefined;reviewStarted=undefined;}
   state=next;
   clearInterval(timer);
   const a=state.active;

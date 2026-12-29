@@ -4818,7 +4818,10 @@ function registerCollection() {
         if(action==='thumbnail')return quickCollect.thumbnail(data?.batch,data?.id);
         if(action==='close')collectionBar.close();
         if(action==='remove')await quickCollect.removeBatch(data.batch,data.entries);
-        if(action==='view'&&store.getTask(data))showMain('task:'+data);
+        if(action==='view'&&store.getTask(data)){
+          showMain('task:'+data);
+          collectionBar.close();
+        }
       }
       return {ok:true};
     }catch(error){return collectionFailure(error);}

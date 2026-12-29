@@ -263,6 +263,16 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  await click(reportPage,'section input');
  await reportPage.evaluate('refresh()');
  assert.ok(await reportPage.evaluate('document.querySelector("section input").checked'),'refresh preserves review selection');
+ await main.evaluate('window.suira.tasks.status('+JSON.stringify({id:task.task.id,done:true})+')');
+ await until(()=>reportPage.evaluate('document.querySelector("#continue").textContent.includes("选任务继续")'));
+ assert.ok(await reportPage.evaluate('document.querySelector("section input").checked'),'task status change keeps review selection');
+ await click(reportPage,'#continue');
+ const fallback=await page('/task-picker.html');
+ await until(()=>fallback.evaluate('document.querySelector("h1").textContent.includes("连续收集")'));
+ assert.ok(await fallback.evaluate('!document.querySelector("#choices").textContent.includes("任务按钮验收")'));
+ await fallback.evaluate('setTimeout(()=>document.querySelector("#cancel").click(),0);true');
+ await main.evaluate('window.suira.tasks.status('+JSON.stringify({id:task.task.id,done:false})+')');
+ await until(()=>reportPage.evaluate('document.querySelector("#continue").textContent.includes("继续 10 分钟")'));
  assert.deepEqual(errors,[]);
  await pressPanelKey('z');
  const picker=await page('/task-picker.html');
