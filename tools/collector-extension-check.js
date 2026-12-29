@@ -92,6 +92,70 @@ let ctx;
   assert.equal(task.itemIds.length,2);
   assert.equal(task.imageCaptions[task.itemIds[1]],'用于色彩测试');
   assert.equal(store.getItem(task.itemIds[1]).meta.collectionPhotos.length,0);
+  // A translated detail view with no tweet test IDs, outside a clickable
+  // wrapper. A taller reply is visible beneath the original.
+  const translated='在浏览器里给工作台重新配色。';
+  const status='https://x.com/design/status/112233';
+  const markup=`<div role="link"><div role="article" id="post">
+    <a href="/design">设计手记</a><span>翻译自 英语</span>
+    <div lang="en" hidden>Hidden original</div><div lang="zh">${translated}<br><br>浅色和深色都可以用。</div>
+    <a href="/design/status/112233/photo/1"><img width="190" height="100" src="https://pbs.twimg.com/media/palette.png"></a>
+    <a href="/design/status/112233"><time datetime="2026-12-29T13:35:00Z">今天</time></a>
+    <div style="display:flex;max-width:540px;justify-content:space-between">
+      <button aria-label="26 条回复">回复</button><button>转帖</button><button>喜欢</button><button>收藏</button>
+    </div>
+  </div></div><div style="height:400px">${tweet(8).replace('<article ','<article style="height:400px" ')}</div>`;
+  await ctx.route(status,route=>route.fulfill({body:markup,contentType:'text/html; charset=utf-8'}));
+  await ctx.route('https://pbs.twimg.com/media/palette.png',route=>route.fulfill({
+    body:fs.readFileSync(path.join(__dirname,'../pay-portal/public/share-96.png')),contentType:'image/png'}));
+  await feed.goto(status);
+  await feed.waitForSelector('#post [data-suira-action]');
+  await feed.evaluate(()=>{const group=document.querySelector('#post button').parentNode;group.replaceWith(group.cloneNode(true));});
+  await feed.waitForSelector('#post [data-suira-action]');
+  await page.reload();
+  await page.waitForSelector('#preview');
+  assert.equal(await feed.locator('#post [data-suira-action]').count(),1);
+  assert.equal(await page.textContent('#origin'),'设计手记');
+  assert.equal(await page.inputValue('#body'),translated+'\n\n浅色和深色都可以用。');
+  assert.equal(await page.locator('#pictures input').count(),1);
+  assert.equal(await page.isEnabled('#send'),true);
+  assert.ok(await page.evaluate(()=>document.body.getBoundingClientRect().height<=600),'popup should fit a typical single-photo preview');
+  if(process.env.SUIRA_EXTENSION_SHOTS){
+    for(const colorScheme of ['light','dark']){
+      await page.emulateMedia({colorScheme});
+      await page.locator('body').screenshot({path:path.join(process.env.SUIRA_EXTENSION_SHOTS,'popup-'+colorScheme+'.png')});
+    }
+  }
+  await feed.locator('#post [data-suira-action]').click();
+  for(let i=0;task.itemIds.length<3&&i<60;i++)await page.waitForTimeout(100);
+  const entry=store.getItem(task.itemIds[2]);
+  assert.equal(entry.meta.collectionUrl,status);
+  assert.equal(entry.meta.collectionPhotos.length,1);
+  assert.ok(entry.text.startsWith(translated));
+  await feed.evaluate(()=>{
+    const post=document.querySelector('#post');
+    const inner=document.createElement('div');
+    inner.dataset.testid='tweet';
+    inner.append(...post.childNodes);
+    post.append(inner);
+    inner.querySelector('[lang=zh]').remove();
+    const video=document.createElement('video');
+    video.poster='https://pbs.twimg.com/media/palette.png';
+    inner.querySelector('img').replaceWith(video);
+  });
+  await page.click('#refresh');
+  await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('视频'));
+  assert.equal(await page.locator('#pictures input').count(),1);
+  assert.equal(await page.isEnabled('#send'),true);
+  await page.uncheck('#pictures input');
+  assert.equal(await page.isEnabled('#send'),false);
+  await feed.evaluate(()=>document.querySelector('#post').remove());
+  await page.click('#refresh');
+  await page.waitForSelector('#reread');
+  assert.equal(await page.isEnabled('#send'),false,'must not save a reply or an empty post');
+  assert.equal(await page.isEnabled('#link'),true);
+  assert.equal(task.itemIds.length,3);
+  await page.click('#connection');
   await page.click('#disconnect');
   await page.waitForSelector('#pair');
   assert.equal((await browser.command('status')).connected,false);

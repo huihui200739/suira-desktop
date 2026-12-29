@@ -138,6 +138,8 @@ const {createSelectionReader}=require('../lib/selection');
     return {text:'unrelated copy'};
   }),/剪贴板已变化/);
   const post={...input,images:[]};
+  assert.throws(()=>postInputs({...post,mode:'post',text:'  '}),/empty post/);
+  assert.equal(postInputs({...post,mode:'link',text:''})[0].post,null);
   assert.throws(()=>postInputs({...post,url:'file:///C:/test'}));
   assert.throws(()=>postInputs({...post,images:['not a jpeg']}));
   let calls=0;

@@ -1,34 +1,48 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><title>收进任务</title><link rel="stylesheet" href="popup.css">
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>随序网页收集</title><link rel="stylesheet" href="popup.css"></head>
 <body>
-<header><strong>随序 · 网页收集</strong><button id="disconnect" hidden>断开</button></header>
+<header>
+  <img src="suira.png" alt="" width="25" height="25"><strong>网页收集</strong>
+  <button id="connection" aria-expanded="false" hidden><i></i><span>已连接</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <div hidden id="account"><span>本机随序</span><button id="disconnect">断开授权</button></div>
+</header>
 <form id="pair" hidden>
-  <h2>把整条帖子收进任务</h2>
-  <p>正文、配图和原文链接，放在同一张卡片里。</p>
-  <label for="code">在随序任务首页点击「网页收集」，生成配对码。</label>
-  <input required autocomplete="off" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" id="code" placeholder="8 位配对码">
-  <button>连接本机随序</button>
+  <h2>把网页收进任务</h2>
+  <p>在随序任务首页打开「网页收集」，点击「生成配对码」。</p>
+  <label for="code">本机配对码</label>
+  <input required autocomplete="off" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" id="code" placeholder="输入 8 位数字">
+  <button>连接随序</button>
   <small>授权后可读取任务名称、切换任务和保存内容。下次自动连接，可随时断开。</small>
 </form>
-<p id="msg" role="status"></p><button hidden id="retry">重新连接</button>
+<div id="status"><p id="msg" role="status"></p><button hidden id="retry">重新连接</button></div>
 <section id="controls" hidden>
-  <button id="target" aria-expanded="false"><i></i><span></span>⌄</button>
+  <button id="target" aria-expanded="false"><i></i><small>收进</small><span>选择任务</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
   <div id="choose" hidden>
     <input id="query" placeholder="搜索或输入新任务名称" maxlength="120" aria-label="搜索或新建任务">
     <div id="list"></div>
     <button id="create">＋ 新建任务</button>
   </div>
-  <label id="enable"><input type="checkbox" id="x">在 X 帖子下显示「随序」按钮</label>
-  <small id="xhint">开启后，点击帖子下的「随序」即可收进上方任务。</small>
 </section>
 <section hidden id="preview">
-<div id="modes"><button id="whole" aria-pressed="true">整条帖子</button><button id="part" aria-pressed="false">仅选区</button></div>
-<div id="origin"></div>
-<textarea id="body" rows="7" maxlength="200000" aria-label="将要收集的文字"></textarea>
-<div id="pictures"></div>
-<textarea id="note" rows="2" maxlength="20000" placeholder="给这条内容加备注（可选）" aria-label="任务备注"></textarea>
-<small id="hint"></small>
-<footer><button id="send">收进任务</button>
-<button id="link">仅收链接</button></footer>
+  <div id="modes"><button id="whole" aria-pressed="true">整条帖子</button><button id="part" aria-pressed="false">仅选区</button></div>
+  <div id="card">
+    <div id="source"><b id="site"></b><div><strong id="origin"></strong><small id="byline"></small></div>
+      <button id="refresh" title="重新读取当前网页" aria-label="重新读取"><svg viewBox="0 0 24 24"><path d="M20 5v5h-5m4.7-.5a8 8 0 1 0-.4 6"/></svg></button>
+    </div>
+    <textarea id="body" rows="2" maxlength="200000" aria-label="编辑将要收集的文字"></textarea>
+    <div id="pictures"></div>
+    <div id="details"><small id="hint"></small><button id="reread" hidden>重新读取</button></div>
+    <div id="annotation"><svg viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6l-3-3L5 16Z"/></svg><textarea id="note" rows="1" maxlength="20000" placeholder="添加备注…" aria-label="任务备注"></textarea></div>
+  </div>
 </section>
-<script src="client.js"></script><script src="popup.js"></script></body></html>
+<section id="options" hidden>
+  <label id="enable"><span>在 X 帖子下显示「随序」</span><input type="checkbox" role="switch" id="x"></label>
+  <small id="xhint" role="status"></small>
+</section>
+<footer hidden>
+  <button id="link">仅收链接</button>
+  <button id="send"><svg viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span>收进任务</span></button>
+</footer>
+<script src="client.js"></script><script src="popup.js"></script>
+</body></html>

@@ -96,7 +96,7 @@
       }
       const text = state.rawModeIds.has(row.item.id) ? rawBodyText(row.item) : cleanBodyText(row.item, row.view);
       const wrappedLines = text.split('\n').reduce((acc, line) => acc + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
-      return Math.min(1200, 88 + wrappedLines * 23 + (row.photos?.length?104:0) + (row.item.caption?38:0));
+      return Math.min(1200, 88 + wrappedLines * 23 + (row.photos?.length===1?180:Math.ceil((row.photos?.length||0)/2)*110) + (row.item.caption?38:0));
     };
 
     const findOffsetIndex = (offsets, target) => {
@@ -201,7 +201,11 @@
     const sourceLabelFor = item => {
       if (kindOf(item) === 'note') return '速记 · 编辑后同步更新';
       if (kindOf(item) === 'markdown') return 'Markdown 文档';
-      if(item.meta?.collectionUrl)return [item.meta.collectionAuthor,item.meta.collectionDate,item.source?.appName||'网页'].filter(Boolean).join(' · ');
+      if (item.meta?.collectionUrl) {
+        const {collectionDate: date, collectionAuthor: author} = item.meta;
+        const published = /^\d{4}-\d\d-\d\dT/.test(date) && Number.isFinite(Date.parse(date)) ? formatDate(date) : date;
+        return [author !== itemName(item,item.shelfView).title && author, published, item.source?.appName || '网页'].filter(Boolean).join(' · ');
+      }
       if(item.source?.type==='selection')return item.source.appName||'选区';
       const base = item.source?.type === 'derived' ? '' : SOURCE_LABELS[item.source?.type] || item.source?.app || '本地收集';
       if (item.kind === 'files' && item.filePath) return item.filePath;
@@ -251,7 +255,11 @@
     const rowElement = (row) => {
       const item = row.item;
       const view = row.view || {};
+      const url = item.meta?.collectionUrl;
+      const urlBody = item.meta?.collectionPost && url && item.text?.trim() === url;
+      const linkOnly = urlBody && !item.meta.collectionPhotos?.length;
       const name = itemName(item, view);
+      if (linkOnly) name.title = name.title.replace(/^\(\d+\)\s*/, '');
       const checked = state.selectedIds.has(item.id);
       const selected = state.selectedId === item.id;
       const query = state.query.trim();
@@ -266,6 +274,7 @@
 
       let bodyText = viewingRaw ? rawBodyText(item) : cleanBodyText(item, view);
       const kind = kindOf(item);
+      if (urlBody) bodyText = '';
       if (kind === 'markdown' && bodyText.split('\n')[0].trim() === '# ' + name.title) {
         bodyText = bodyText.slice(bodyText.indexOf(name.title) + name.title.length).trimStart();
       }
@@ -297,6 +306,9 @@
         visual = `<span class="entry-icon ${esc(kind)}" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="${entryIcons[kind] || entryIcons.text}"/></svg>
         </span>`;
+        if (linkOnly && /^https?:\/\//i.test(url)) {
+          contentHtml = `<p class="post-link-only">仅保存了网址 <button type="button" data-collection-url="${esc(url)}">打开原帖</button></p>`;
+        }
         if (bodyText) contentHtml = `<p class="entry-text">${highlight(bodyText, query, false)}</p>`;
       }
 
@@ -320,7 +332,7 @@
         <div class="entry-body">
           <div class="entry-head">
             <div class="entry-meta">
-              <span class="entry-kind ${esc(kindOf(item))}">${esc(item.meta?.collectionPost?'帖子':KIND_LABELS[kindOf(item)] || '内容')}</span>
+              <span class="entry-kind ${esc(kindOf(item))}">${esc(item.meta?.collectionPost&&!linkOnly?'帖子':KIND_LABELS[kindOf(item)] || '内容')}</span>
               <b title="${esc(name.full)}">${highlight(name.title, query, false)}</b>
               <time>${esc(formatDate(item.createdAt))}</time>
             </div>

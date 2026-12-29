@@ -164,11 +164,13 @@ async function runUiTests() {
       meta: {}
     }));
     const mainItems = [
-      { id: 'i1', kind: 'text', title: '设计讨论纪要', text: '三栏紧凑工作集方案\\n\\n  与键盘流设计', createdAt: 1733000001000, source: { type: 'clipboard' }, parentIds: [], meta: {},
+      { id: 'i1', kind: 'text', title: '设计讨论纪要', text: '三栏紧凑工作集方案\\n\\n  与键盘流设计', createdAt: 1733000001000, source: { type: 'clipboard' }, parentIds: [],
+        meta: { collectionPost:true, collectionUrl:'https://x.com/design/status/112233', collectionPhotos:['pic1'] },
+        photos: [{ id:'pic1', thumbnail:'${thumb}' }],
         shelfView: { displayItemId: 'i1', title: '设计讨论纪要', text: '三栏紧凑工作集方案与键盘流设计', bodyText: '三栏紧凑工作集方案与键盘流设计', ocrChildren: [] } },
       { id: 'i2', kind: 'image', title: '首页截图', thumbnail: '${thumb}', filePath: 'C:/tmp/home.png', createdAt: 1733000002000, source: { type: 'screenshot' }, parentIds: [], meta: {},
         shelfView: { displayItemId: 'i2', title: '首页截图', text: '', bodyText: '', ocrChildren: [{ id: 'ocr2', title: '识别文字', text: '独一无二的OCR关键词星辰', sourceType: 'ocr' }] } },
-      { id: 'i3', kind: 'link', title: 'GitHub 主页', text: 'https://github.com/huihui200739/suira-desktop', createdAt: 1733000003000, source: { type: 'clipboard' }, parentIds: [], meta: {},
+      { id: 'i3', kind: 'link', title: 'GitHub 主页', text: 'https://github.com/huihui200739/suira-desktop', createdAt: 1733000003000, source: { type: 'clipboard' }, parentIds: [], meta: { collectionPost:true, collectionUrl:'https://github.com/huihui200739/suira-desktop', collectionPhotos:[] },
         shelfView: { displayItemId: 'i3', title: 'GitHub 主页', text: 'https://github.com/huihui200739/suira-desktop', bodyText: 'https://github.com/huihui200739/suira-desktop', ocrChildren: [] } },
       { id: 'i4', kind: 'files', title: '方案终稿.pdf', filePath: 'C:/docs/方案终稿.pdf', createdAt: 1733000004000, source: { type: 'clipboard' }, parentIds: [], meta: {},
         shelfView: { displayItemId: 'i4', title: '方案终稿.pdf', text: 'C:/docs/方案终稿.pdf', bodyText: 'C:/docs/方案终稿.pdf', ocrChildren: [] } }
@@ -325,6 +327,10 @@ async function runUiTests() {
           return { view: shelf.dataset.view, chips, primaryBtns, cleanText, rawText };
         })()`);
         assert.equal(res.view, 'detail');
+        assert.equal(await session.evaluate(`document.querySelector('#task-items [data-item-id="i1"] .entry-kind').textContent`), '帖子');
+        assert.ok(await session.evaluate(`document.querySelector('#task-items [data-item-id="i1"] [data-photo="pic1"] img').getBoundingClientRect().width > 200`));
+        assert.equal(await session.evaluate(`document.querySelector('#task-items [data-item-id="i3"] .entry-kind').textContent`), '链接');
+        assert.equal(await session.evaluate(`document.querySelector('#task-items .post-link-only button').dataset.collectionUrl`), 'https://github.com/huihui200739/suira-desktop');
         assert.deepEqual(res.chips, ['全部 4', '文字 1', '图片 1', '链接 1', '文件 1']);
         assert.equal(res.primaryBtns, 1, 'At most one visible primary hero button in detail view');
         assert.equal(res.cleanText, '三栏紧凑工作集方案与键盘流设计');
