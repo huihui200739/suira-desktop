@@ -1,12 +1,26 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><title>收进任务</title><link rel="stylesheet" href="popup.css">
 <body>
-<header>随序 · 收进任务 <button id="disconnect" hidden>断开</button></header>
+<header><strong>随序 · 网页收集</strong><button id="disconnect" hidden>断开</button></header>
 <form id="pair" hidden>
-<label for="code">在随序设置的「快捷键 → 随手收集」生成配对码</label>
-<input required autocomplete="off" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" id="code" placeholder="8 位配对码">
-<button>连接本机随序</button>
+  <h2>把整条帖子收进任务</h2>
+  <p>正文、配图和原文链接，放在同一张卡片里。</p>
+  <label for="code">在随序任务首页点击「网页收集」，生成配对码。</label>
+  <input required autocomplete="off" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" id="code" placeholder="8 位配对码">
+  <button>连接本机随序</button>
+  <small>授权后可读取任务名称、切换任务和保存内容。下次自动连接，可随时断开。</small>
 </form>
+<p id="msg" role="status"></p><button hidden id="retry">重新连接</button>
+<section id="controls" hidden>
+  <button id="target" aria-expanded="false"><i></i><span></span>⌄</button>
+  <div id="choose" hidden>
+    <input id="query" placeholder="搜索或输入新任务名称" maxlength="120" aria-label="搜索或新建任务">
+    <div id="list"></div>
+    <button id="create">＋ 新建任务</button>
+  </div>
+  <label id="enable"><input type="checkbox" id="x">在 X 帖子下显示「随序」按钮</label>
+  <small id="xhint">开启后，点击帖子下的「随序」即可收进上方任务。</small>
+</section>
 <section hidden id="preview">
 <div id="modes"><button id="whole" aria-pressed="true">整条帖子</button><button id="part" aria-pressed="false">仅选区</button></div>
 <div id="origin"></div>
@@ -14,8 +28,7 @@
 <div id="pictures"></div>
 <textarea id="note" rows="2" maxlength="20000" placeholder="给这条内容加备注（可选）" aria-label="任务备注"></textarea>
 <small id="hint"></small>
-<button id="send">收进任务</button>
-<button id="link">仅收链接</button>
+<footer><button id="send">收进任务</button>
+<button id="link">仅收链接</button></footer>
 </section>
-<p id="msg" role="status"></p>
-<script src="popup.js"></script></body></html>
+<script src="client.js"></script><script src="popup.js"></script></body></html>

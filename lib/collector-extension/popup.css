@@ -1,12 +1,12 @@
 :root{color-scheme:light dark;font:14px/1.6 "Microsoft YaHei UI",sans-serif;color:light-dark(#202534,#e7eaf0);background:light-dark(white,#191b20);--subtle:light-dark(#f3f4f6,#282b32)}
-body{margin:16px;width:320px}header{font-size:16px;font-weight:600;margin-bottom:12px}
+body{margin:16px;width:338px}header{font-size:16px;font-weight:600;margin-bottom:12px}
 button,input,textarea{font:inherit;color:inherit;background:var(--subtle);border:0;border-radius:10px;padding:7px 12px;box-sizing:border-box}
-#disconnect{float:right;font-size:12px;padding:3px 8px}
+#disconnect{font-size:12px;padding:3px 8px}
 button{cursor:pointer}button:hover{filter:brightness(.93)}button:disabled{opacity:.6}
-textarea,input{width:100%;margin:10px 0;resize:vertical}
+textarea,input:not([type=checkbox]){width:100%;margin:10px 0;resize:vertical}
 #send,form button{background:light-dark(#245bd9,#91b6ff);color:light-dark(white,#131820)}
 #pictures{display:flex;gap:6px}#pictures label{position:relative}img{width:74px;height:68px;object-fit:cover;border-radius:8px}
-[type=checkbox]{position:absolute;top:5px;left:5px;width:16px;height:16px;margin:0}
+#pictures [type=checkbox]{position:absolute;top:5px;left:5px;width:16px;height:16px;margin:0}
 #origin,small,p,label{font-size:12px;overflow-wrap:anywhere;opacity:.85}
 small{display:block;margin-bottom:10px}p:empty{display:none}
 
@@ -18,3 +18,30 @@ textarea{margin:6px 0}
 #pictures label:has(input:not(:checked)) img{opacity:.4}
 [hidden]{display:none!important}
 #pictures{overflow:auto;max-height:96px}#pictures label{flex:none}
+
+body{--brand:light-dark(#245bd9,#91b6ff);font-family:MiSans,"Microsoft YaHei UI",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between}
+h2{font-size:18px;margin:8px 0}
+#msg:not(:empty){padding:8px 11px;background:var(--subtle);border-radius:12px;font-size:13px;opacity:1}
+#pair button{width:100%;margin-bottom:10px}
+#target,#list button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;font-weight:550}
+#target{border-radius:14px;padding-block:10px}
+#list button{background:none;font-weight:450}
+#list button:hover{background:var(--subtle)}
+#list{max-height:130px;overflow:auto;scrollbar-width:thin}
+#choose{margin-bottom:8px}
+button span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button i{background:currentColor;width:18px;height:12px;border-radius:3px;position:relative}
+button i:before{content:"";position:absolute;top:-2px;width:45%;height:5px;background:inherit;border-radius:2px}
+#enable{display:flex;gap:5px;align-items:center;margin:10px 0 2px;font-size:13px;opacity:1}
+#enable input{width:16px;height:16px;accent-color:var(--brand)}
+#origin{margin-bottom:4px}
+#modes{padding:3px;background:var(--subtle);border-radius:14px}
+#modes button[aria-pressed=true]{background:light-dark(white,#404451);color:inherit;box-shadow:0 1px 4px #0002;font-weight:600}
+#send{width:65%;border-radius:16px}
+#link{background:none}
+#body{height:106px}
+#note{height:56px}
+:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+footer{position:sticky;bottom:0;padding:8px 0;background:light-dark(white,#191b20)}
+#msg:not(:empty){position:sticky;top:0;z-index:2}

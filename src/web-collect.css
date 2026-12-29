@@ -1,0 +1,62 @@
+#web-guide {
+  padding:20px 24px 16px;margin:auto;width:min(492px,94vw);max-height:94vh;overflow:auto;
+  background:var(--paper-raised);color:var(--ink);border:1px solid var(--line);
+  border-radius:22px;box-shadow:0 16px 55px color-mix(in srgb,var(--station-depth) 18%,transparent);
+  font-size:14px;line-height:1.5;
+  &::backdrop {background:color-mix(in srgb,var(--station-depth) 18%,transparent);backdrop-filter:blur(4px)}
+  [hidden] {display:none!important}
+  header,footer,li,.web-links {display:flex;align-items:center;gap:10px}
+  header {justify-content:space-between;font-size:16px}
+  button {
+    padding:6px 11px;border:0;border-radius:10px;font-size:13px;cursor:pointer;white-space:nowrap;
+    background:var(--workspace-track);color:var(--ink);font-weight:550;transition:background .15s;
+    &:hover {background:var(--seal-wash);color:var(--seal-ink)}
+    &:focus-visible {outline:2px solid var(--seal);outline-offset:2px}
+  }
+  #web-close {font-size:20px;padding:0;width:28px;line-height:28px;background:transparent}
+  #web-pair {background:var(--seal);color:var(--seal-on)}
+  #web-pair:hover {filter:brightness(1.1)}
+  h2 {font-size:20px;line-height:1.4;margin:14px 0 0}
+  p {font-size:13px;color:var(--ink-muted);margin:4px 0 0;line-height:1.6}
+  ol {counter-reset:step;padding:0;margin:6px 0 0}
+  li {padding:12px 0;counter-increment:step}
+  li::before {content:counter(step);border-radius:50%;background:var(--seal-wash);color:var(--seal-ink);
+    min-width:22px;font-size:12px;text-align:center;font-weight:650;line-height:22px;align-self:flex-start}
+  li>div,footer span {flex:1}
+  li+li,footer {border-top:1px solid var(--line)}
+  .web-links {margin-top:8px;flex-wrap:wrap}
+  .web-links button {font-size:12px;color:var(--seal-ink)}
+  #web-code {display:block;letter-spacing:.16em;font-size:22px;color:var(--seal-ink);font-variant-numeric:tabular-nums}
+  .web-ready {padding:14px 16px;margin:16px 0;background:var(--workspace-track);border-radius:14px}
+  .web-ready p+p {margin-top:8px}
+  footer {color:var(--ink-muted);font-size:12px;padding-top:12px}
+}
+.web-demo {
+  display:flex;align-items:center;justify-content:center;gap:6%;margin:12px 0 0;padding:16px;
+  border-radius:16px;background:linear-gradient(120deg,var(--seal-wash),var(--workspace-track));
+  svg {width:15%;fill:none;stroke:var(--ink-muted);stroke-width:1.5;stroke-linecap:round;stroke-dasharray:4 4}
+  .web-post {
+    display:grid;width:134px;padding:9px 11px;gap:6px;border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--station-shadow);background:var(--paper-raised);font-size:12px;
+    div {display:flex;gap:3px}
+    i {flex:1;height:28px;background:var(--station-sky);border-radius:5px}
+    i+i {background:var(--station-mint)}
+    i:last-child {background:var(--station-honey)}
+    em {justify-self:end;color:var(--seal-ink);font-size:11px;font-style:normal;font-weight:650;border-radius:8px;padding:1px 7px}
+  }
+  .web-pocket {
+    position:relative;text-align:center;padding-top:12px;font-size:12px;
+    &::before {content:"";position:absolute;inset:3px 6px 25px 0;background:var(--station-sky);border-radius:9px;transform:rotate(-6deg)}
+    img {display:block;position:relative;box-sizing:border-box;width:88px;height:54px;padding:11px;margin-bottom:7px;
+      background:linear-gradient(color-mix(in srgb,var(--station-sky) 43%,var(--folder-glint-mix)),var(--station-sky));
+      box-shadow:var(--station-shadow),inset 0 1px 2px var(--folder-glint-mix);border-radius:10px}
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .web-demo .web-post em {animation:web-tap 8s ease infinite}
+  .web-demo svg {animation:web-route 8s ease infinite}
+  .web-demo .web-pocket {animation:web-arrive 8s ease infinite}
+}
+@keyframes web-tap {25%,42% {background:transparent} 30%,37% {background:var(--seal);color:var(--seal-on)}}
+@keyframes web-route {34% {stroke-dashoffset:0} 52%,100% {stroke-dashoffset:-64px} 41%,48% {stroke:var(--seal)}}
+@keyframes web-arrive {48%,65% {transform:none} 55% {transform:translateY(-5px) scale(1.07)}}

@@ -30,12 +30,12 @@ function render() {
     folder(row.firstChild,task.art);
     row.title=task.title;
     row.querySelector('.name').textContent=task.title;
-    row.querySelector('.detail').textContent=(task.done?'已完成 · ':'')+task.count+' 项 · '+dates.format(task.updatedAt);
+    row.querySelector('.detail').textContent=!task.id?'首次收进时创建':(task.done?'已完成 · ':'')+task.count+' 项 · '+dates.format(task.updatedAt);
     if(task.id===currentId){
       row.setAttribute('aria-current','true');
       row.lastChild.append(icon('check'),'当前');
     }else row.lastChild.append(icon('right'));
-    row.onclick = () => choose({ id:task.id });
+    row.onclick = () => choose(task.id?{id:task.id}:{title:task.title});
     rowCache.set(task,row);
     return row;
   });
@@ -96,10 +96,12 @@ async function refresh() {
     choices.after(opt);
     document.body.classList.add('timed');
   }
-  currentId=data.currentId===''?data.tasks.find(t=>t.title==='临时收集')?.id:data.currentId;
+  currentId=data.currentId||undefined;
+  if(!data.label&&data.currentId==='')currentId=data.tasks.find(t=>t.title==='临时收集')?.id;
   tasks = data.tasks;
+  if(data.label)tasks.sort((a,b)=>Number(b.id===currentId)-Number(a.id===currentId));
   continuous = data.minutes != null;
-  document.querySelector('h1').textContent = continuous ? '连续收集' : data.moving ? '改放到任务' : '加入任务';
+  document.querySelector('h1').textContent = continuous ? '连续收集' : data.moving ? '改放到任务' : data.label ? data.label+' · 选择任务' : '加入任务';
   search.placeholder = '搜索任务或新建，支持拼音首字母';
   const duration = document.getElementById('duration');
   duration.textContent = continuous ? (data.minutes ? data.minutes + ' 分钟' : '直到手动结束') : '';
@@ -130,7 +132,7 @@ document.onkeydown = e => {
     else choose(null);
     return;
   }
-  if (['ArrowDown','ArrowUp'].includes(e.key)) {
+  if (!editor&&['ArrowDown','ArrowUp'].includes(e.key)) {
     e.preventDefault();
     const controls = [search, ...choices.querySelectorAll('button'), create];
     const next = controls.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);

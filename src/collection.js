@@ -3,40 +3,21 @@
   if(!api)return;
   const el=id=>document.getElementById('collect-'+id);
   const tool=document.documentElement.dataset.tool;
-  if(tool==='settings'){
-    let timer;
-    async function browser(command){
-      clearTimeout(timer);
-      const result=await api.browser(command).catch(()=>({error:'浏览器连接不可用'}));
-      const status=el('pair-status');
-      if(!result.ok){status.textContent=result.error;return;}
-      el('stop').hidden=!result.connected&&!result.code;
-      el('pair').hidden=result.connected;
-      el('pair').textContent=result.code?'重新生成':'生成配对码';
-      status.textContent=result.connected?'已连接本机浏览器，退出随序后断开。':result.code?
-        '在扩展内输入 '+result.code+' · 5 分钟内有效':'在扩展中输入配对码，随序退出后需重新配对。';
-      if(result.code&&!document.hidden)timer=setTimeout(()=>browser('status'),2000);
-    }
-    for(const action of ['folder','pair','stop'])el(action).onclick=()=>browser(action);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)browser('status');});
-    browser('status');
-    return;
-  }
   if(tool)return;
   const menu=el('menu'),trigger=el('open');
   let timer;
   async function refresh(){
-    const {active,destination,hasSummary}=await api.status();
+    const {active,hasSummary}=await api.status();
     el("review").hidden=!!active||!hasSummary;
     clearTimeout(timer);
     const left=active?.until?Math.max(0,Math.ceil((active.until-Date.now())/60000)):0;
-    const title=active?'连续收进「'+active.title+'」'+(left?' · '+left+' 分钟':''):'收进「'+destination.title+'」';
+    const title=active?'连续收进「'+active.title+'」'+(left?' · '+left+' 分钟':''):'收集前选择任务';
     trigger.querySelector('span').textContent=active?'收集中 · '+active.title:'随手收集';
     trigger.classList.toggle('collecting',!!active);
     trigger.title=el('heading').textContent=title;
     el('end').hidden=!active;
     el('policy').textContent=active?.auto?(active.paused?'自动收集已暂停，仍可主动收集。':'正在自动收集外部复制内容，可在收集条暂停。'):
-      '默认仅收集主动提交的内容。限时收集时可勾选自动收集复制内容。';
+      '单次收集先选任务。连续收集期间，内容直接收进选好的任务。';
     if(left&&!document.hidden)timer=setTimeout(refresh,30000);
   }
   menu.addEventListener('toggle',async()=>{

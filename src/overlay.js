@@ -4542,6 +4542,11 @@ function applyIntent(intent, target) {
   if (!intent || intent === 'copy' || intent === 'save') return;
   state.intent = intent;
   if (intent === 'shelf') {
+    if(target?.ask){
+      if(hintBrand)hintBrand.textContent='框选收集';
+      showAction('松手选择任务 · Esc 取消');
+      return;
+    }
     const name = Array.from(target?.title || '临时收集');
     const label = name.length > 18 ? name.slice(0,18).join('') + '…' : name.join('');
     if(hintBrand)hintBrand.textContent='收进「'+label+'」';

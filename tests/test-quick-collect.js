@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {SuiraStore}=require('../lib/store');
 const {createQuickCollect,webUrl}=require('../lib/quick-collect');
-const {createBrowserCollector,postInputs}=require('../lib/collect-browser');
+const {createBrowserCollector,postInputs,pairingStorage,browserActions}=require('../lib/collect-browser');
 const {createSelectionReader}=require('../lib/selection');
 
 (async()=>{
@@ -16,6 +16,10 @@ const {createSelectionReader}=require('../lib/selection');
   assert.equal(webUrl('https://me:secret@example.com'),'');
   const input={text:'实用编程技巧',url:'https://example.org/a',author:'随序'};
   assert.deepEqual(qc.destination(),{id:'',title:'临时收集'});
+  assert.deepEqual(qc.gesture(),{ask:true,id:''});
+  choice='';
+  assert.equal(await qc.resolveGesture(qc.gesture(),'随手收集'),'');
+  assert.equal(store.data.tasks.length,1);
   const first=await qc.collect([input]);
   assert.equal(first.title,'临时收集');
   assert.equal(msg.context.suggestion,target.id);
@@ -28,6 +32,7 @@ const {createSelectionReader}=require('../lib/selection');
   await qc.act('continue',msg.context);
   assert.equal(qc.current().id,target.id);
   assert.deepEqual(qc.destination(),{id:target.id,title:target.title});
+  assert.equal(await qc.resolveGesture(qc.gesture(),'框选收集'),target.id);
   const batch=await qc.collect([input,{text:'https://example.org'},{image:{},url:input.url},{files:['C:\\temp\\a.txt']}]);
   assert.equal(batch.count,3);
   assert.deepEqual(batch.ids.map(id=>store.getItem(id).kind),['link','image','files']);
@@ -136,9 +141,15 @@ const {createSelectionReader}=require('../lib/selection');
   assert.throws(()=>postInputs({...post,url:'file:///C:/test'}));
   assert.throws(()=>postInputs({...post,images:['not a jpeg']}));
   let calls=0;
-  const browser=createBrowserCollector({port:0,collect:async rows=>{calls++;assert.equal(rows[0].url,input.url);return {count:1};}});
+  const fs=require('node:fs'),path=require('node:path');
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'suira-pair-'));
+  const storage=pairingStorage(path.join(dir,'grant'),{
+    isEncryptionAvailable:()=>true,encryptString:s=>Buffer.from(s),decryptString:b=>b.toString()
+  });
+  const actions=browserActions(store,qc);
+  const browser=createBrowserCollector({port:0,storage,actions,collect:async rows=>{calls++;assert.equal(rows[0].url,input.url);return {count:1};}});
   try{
-    const {code,port}=await browser.command('pair');
+    let {code,port}=await browser.command('pair');
     assert.match(code,/^\d{8}$/);
     const send=(route,body,token='',origin='chrome-extension://'+'a'.repeat(32))=>fetch('http://127.0.0.1:'+port+'/'+route,
       {method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
@@ -151,6 +162,21 @@ const {createSelectionReader}=require('../lib/selection');
     assert.equal((await send('collect',post,token,'chrome-extension://'+'b'.repeat(32))).status,403);
     assert.equal((await send('collect',post,token)).status,200);
     assert.equal(calls,1);
-  }finally{browser.stop();}
+    const selected=await (await send('target',{title:'网页摘录'},token)).json();
+    assert.ok(selected.id);
+    assert.equal((await (await send('pick',{},token)).json()).id,selected.id);
+    const state=await (await send('tasks',{},token)).json();
+    assert.equal(state.current,selected.id);
+    assert.deepEqual(Object.keys(state.tasks[0]).sort(),['id','title','tone']);
+    browser.stop();
+    qc.select('');
+    const restored=await browser.command('restore');
+    assert.ok(restored.connected);
+    port=restored.port;
+    assert.equal((await (await send('tasks',{},token)).json()).current,selected.id);
+    assert.equal((await send('disconnect',{},token)).status,200);
+    assert.equal((await browser.command('restore')).connected,false);
+    assert.equal(storage.load(),undefined);
+  }finally{browser.stop();storage.clear();fs.rmdirSync(dir);}
   console.log('Quick collect: routing, deduplication, undo, temporary clipboard, browser pairing passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

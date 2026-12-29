@@ -571,7 +571,7 @@ function panelState() {
       const derived = panelShortcutName(key.key);
       const name = dedicatedKeys.get(key.key) || derived;
       if (quickCollect && ['collect','collect-capture'].includes(key.actionId)) {
-        key.hint = '收进「' + quickCollect.destination().title + '」 · ' + key.hint;
+        key.hint = (quickCollect.current()?'收进「' + quickCollect.destination().title + '」':'收集前选任务') + ' · ' + key.hint;
       }
       key.shortcutName = name;
       key.accelerator = shortcuts[name] || '';
@@ -3320,7 +3320,7 @@ function applyOverlayBounds(win, bounds) {
 
 async function showOverlayWindow(payload, revision = regionCaptureRevision) {
   // Freeze the destination shown for this gesture, even if the session expires while selecting.
-  if (payload.intent === 'shelf') payload.collectionTarget = quickCollect.destination();
+  if (payload.intent === 'shelf') payload.collectionTarget = quickCollect.gesture();
   capturePayload = payload;
   const win = createOverlayWindow();
   cancelIdleTeardown(win);
@@ -3618,7 +3618,22 @@ async function reopenCapture(context) {
 }
 
 async function completeCapture(dataUrl, action, session, draft, region) {
-  const targetId = action === 'shelf' ? (session.collectionTarget || quickCollect.destination()).id : '';
+  const target = action === 'shelf' && (session.collectionTarget || quickCollect.gesture());
+  if(target?.ask){
+    if(session!==capturePayload)return {ok:false,canceled:true};
+    // Release the full-screen window before the picker. No file is written on Esc.
+    hideOverlayWindow();
+    try{
+      const taskId=await quickCollect.resolveGesture(target,'框选收集');
+      if(!taskId)return {ok:false,canceled:true};
+      const image=nativeImage.createFromDataURL(dataUrl);
+      if(image.isEmpty())throw Error('截图无法读取，请重新框选');
+      const saved=await quickCollect.collect([{image,title:'屏幕截图',
+        source:{type:'screenshot',acquisitionMethod:'screen-capture',confidence:'certain'}}],{taskId});
+      if(!session.reedit&&saved.ids.length)captureWorkflow?.enqueue(saved.ids[0],{attached:true});
+      return saved;
+    }catch(error){return collectionFailure(error);}
+  }
   const { image, filePath: writtenPath, png } = await saveDataUrlImage(dataUrl);
   let savedFilePath = '';
   if (action === 'save') {
@@ -3644,7 +3659,7 @@ async function completeCapture(dataUrl, action, session, draft, region) {
   }
   if (!session.reedit && ['copy','save','pin'].includes(action)) captureWorkflow?.enqueue(item.id);
   if (action === 'shelf') {
-    await quickCollect.collect([{itemId:item.id}],{taskId:targetId,temporary:!targetId});
+    await quickCollect.collect([{itemId:item.id}],{taskId:target.id});
     if(!session.reedit)captureWorkflow?.enqueue(item.id,{attached:true});
   } else if (action === 'ocr') {
     if (!item) throw new Error('截图保存失败');
@@ -4658,7 +4673,7 @@ async function collectFromDesktop(trySelection=false,confirmed=null) {
   if(readingCollection)return {ok:false,canceled:true};
   readingCollection=true;
   try {
-    const taskId=confirmed?confirmed.taskId:quickCollect.destination().id;
+    const destination=confirmed?.destination||quickCollect.gesture();
     const before=inputInjector.clipboardSequence();
     let selected,fg;
     const settings=store.getSettings();
@@ -4685,8 +4700,8 @@ async function collectFromDesktop(trySelection=false,confirmed=null) {
     const sequence=inputInjector.clipboardSequence();
     if(!selected&&trySelection&&settings.collectSelection!==false&&sequence!=null&&
       !(recentCopy?.sequence===before&&Date.now()-recentCopy.at<30000)){
-      await collectionNotice({title:'没有读到选区',subtitle:'改收剪贴板内容到「'+quickCollect.destination().title+'」？',
-        actions:[{id:'use-clipboard',label:'收集剪贴板'}],context:{kind:'confirm-clipboard',taskId,sequence}});
+      await collectionNotice({title:'没有读到选区',subtitle:destination.ask?'要选择任务收集剪贴板内容吗？':'改收剪贴板内容到「'+destination.title+'」？',
+        actions:[{id:'use-clipboard',label:'收集剪贴板'}],context:{kind:'confirm-clipboard',destination,sequence}});
       return {ok:false,canceled:true};
     }
     const snap=selected||await collectionSnapshot();
@@ -4705,7 +4720,10 @@ async function collectFromDesktop(trySelection=false,confirmed=null) {
     } else if(snap.files.length)input.files=snap.files;
     else if(snap.imageBuffer)input.image=collectionImage(snap.imageBuffer);
     else input.text=snap.text||snap.url;
-    return await quickCollect.collect([input],{taskId,temporary:!taskId});
+    if(!input.image&&!input.files&&!input.text?.trim())throw Error('请先选中文字或复制内容');
+    const taskId=await quickCollect.resolveGesture(destination,'随手收集');
+    if(!taskId)return {ok:false,canceled:true};
+    return await quickCollect.collect([input],{taskId});
   } catch(error){return collectionFailure(error);}
   finally {readingCollection=false;}
 }
@@ -4770,12 +4788,18 @@ function registerCollection() {
       refreshTrayMenu();
     }
   });
-  browserCollect=require('./lib/collect-browser').createBrowserCollector({
+  const {createBrowserCollector,pairingStorage,browserActions}=require('./lib/collect-browser');
+  browserCollect=createBrowserCollector({
     directory:path.join(userRoot(),'browser-extension'),open:dir=>shell.openPath(dir),
-    collect:async inputs=>{
-      const result=await quickCollect.collect(inputs.map(input=>({...input,decode:collectionImage})));
-      return {count:result.count,noted:result.noted};
+    storage:pairingStorage(path.join(userRoot(),'browser-pair.bin'),safeStorage),
+    actions:browserActions(store,quickCollect,()=>broadcast('tasks:changed')),
+    collect:async (inputs,taskId)=>{
+      if(typeof taskId!=='string'||!taskId)throw Error('请先选择任务');
+      return quickCollect.collect(inputs.map(input=>({...input,decode:collectionImage,image:input.photo&&collectionImage(input.photo)})),{taskId});
     }
+  });
+  browserCollect.command('restore').then(result=>{
+    if(!result.ok)reportDiagnostic('warn','browser-restore',result.error);
   });
   windowIpc.handle('collect:status',event=>{
     const review=windowIpc.roleOf(event.sender)==='collectionBar';
@@ -4804,6 +4828,7 @@ function registerCollection() {
             await store.save();data=task.id;broadcast('tasks:changed');
           }
           quickCollect.select(data);
+          if(!quickCollect.current())browserCollect.rememberTarget(data);
         }else if(action==='note'&&store.getTask(data?.taskId)?.itemIds.includes(data?.id)){
           return await quickCollect.act('note',{taskId:data.taskId,original:data.id,ids:[]});
         }else if(action==='review'&&!quickCollect.current()&&quickCollect.status().hasSummary)collectionBar.show('review');
@@ -4829,7 +4854,13 @@ function registerCollection() {
   windowIpc.handle('collect:clipboard',()=>collectFromDesktop());
   windowIpc.handle('collect:session',(_,p)=>collectionSession(p?.id,p?.minutes));
   windowIpc.handle('collect:drop',(_,p)=>collectDrop(p));
-  windowIpc.handle('collect:browser',(_,command)=>browserCollect.command(command));
+  windowIpc.handle('collect:browser',async(_,command)=>{
+    if(command==='chrome'||command==='edge'){
+      await writeClipboardText(command+'://extensions/');
+      return {ok:true};
+    }
+    return ['status','folder','pair','stop'].includes(command)?browserCollect.command(command):{ok:false,error:'未知操作'};
+  });
 }
 
 function registerIpc() {
