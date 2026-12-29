@@ -847,6 +847,7 @@ function renderTaskDetail() {
 
   const rows = task.items.map((item) => ({
     item,
+    photos:item.photos?.map(p=>({...p,src:p.thumbnail||previewImageSource(p)})),
     view: taskItemView(item),
     imageSrc: item.kind === 'image' ? previewImageSource(item) : ''
   }));
@@ -885,6 +886,7 @@ function taskItemView(item) {
 }
 
 async function performShelfAction(type, itemId, meta = {}) {
+  if(type==='photo')return openPreview(itemId);
   const task = selectedTask();
   const taskItem = task?.items.find((entry) => entry.id === itemId);
   if (type === 'batch-compose' || type === 'write' || (taskItem?.meta?.noteId && ['preview', 'copy'].includes(type))) {
@@ -1961,6 +1963,7 @@ async function refreshSettings() {
   };
   syncLivePreview(settings.panelCompact===true);
   $('#setting-collect-selection').checked=settings.collectSelection!==false;
+  $('#setting-collect-private').checked=settings.collectPrivate===true;
   $('#setting-collect-suggest').checked=settings.collectSuggest!==false;
   $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;renderSelectionExclusions(settings.selectionExcludedApps||[]);
   $('#setting-global-shortcuts').checked=settings.globalShortcutsEnabled===true;
@@ -1997,6 +2000,7 @@ function bindSettings() {
   });
   $('#setting-panel-recent').onchange=event=>window.suira.settings.update({panelRecent:event.target.checked});
   $('#setting-collect-selection').onchange=event=>window.suira.settings.update({collectSelection:event.target.checked});
+  $('#setting-collect-private').onchange=event=>window.suira.settings.update({collectPrivate:event.target.checked});
   $('#setting-collect-suggest').onchange=event=>window.suira.settings.update({collectSuggest:event.target.checked});
   $('#setting-selection').onchange=event=>window.suira.settings.update({selectionEnabled:event.target.checked});
   $('#save-selection-exclusions').onclick=async()=>{await saveSelectionExclusions($('#setting-selection-exclusions').value.split(/[\n,;，；]+/));};

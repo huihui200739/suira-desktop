@@ -68,7 +68,8 @@
                 <div><button data-minutes="10">10 分钟</button><button data-minutes="30">30 分钟</button><button data-minutes="0">手动结束</button></div>
                 <button id="collect-end" hidden>结束连续收集</button>
               </div>
-              <p>只收集主动提交的内容。普通复制不加入任务。</p>
+              <button id="collect-review" hidden>查看上次收集</button>
+              <p id="collect-policy">默认仅收集主动提交的内容。限时收集时可勾选自动收集复制内容。</p>
               <button id="collect-settings">快捷键和浏览器扩展 <span>›</span></button>
             </section>
             <div class="station-center">
@@ -767,9 +768,10 @@
             </section>
             <section class="setting-card" data-category="shortcuts">
               <div class="setting-title"><b>随手收集</b><span>仅在你主动收集时保存到任务</span></div>
-              <label class="setting-row"><span><b>快捷键优先收集选区</b><small>临时复制选区后还原剪贴板，沿用选区读取排除名单。无选区时收集剪贴板。</small></span><span class="suira-switch"><input id="setting-collect-selection" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>快捷键优先收集选区</b><small>临时复制选区后还原剪贴板，沿用选区读取排除名单。选区读取失败时，较早复制的内容需确认。</small></span><span class="suira-switch"><input id="setting-collect-selection" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+              <label class="setting-row"><span><b>隐藏收集预览</b><small>桌面提示只显示收集去向和操作，隐藏正文与缩略图。</small></span><span class="suira-switch"><input id="setting-collect-private" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
               <label class="setting-row"><span><b>建议相关任务</b><small>根据本机任务标题和近期素材的相似度，在临时收集后提供改放建议。</small></span><span class="suira-switch"><input id="setting-collect-suggest" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-              <div class="setting-row"><span><b>浏览器扩展</b><small>在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择「加载已解压的扩展」，选中打开的文件夹。</small></span><button type="button" class="quiet-btn" id="collect-folder">打开扩展文件夹</button></div>
+              <div class="setting-row"><span><b>浏览器扩展</b><small>在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择「加载已解压的扩展」，选中打开的文件夹。升级时重新打开文件夹并在扩展页点重新加载。配对后可右键收集帖子，或在扩展快捷键页绑定按键。</small></span><button type="button" class="quiet-btn" id="collect-folder">打开扩展文件夹</button></div>
               <div class="setting-row"><span><b>连接浏览器</b><small id="collect-pair-status" role="status">在扩展中输入配对码，随序退出后需重新配对。</small></span><button type="button" class="quiet-btn" id="collect-pair">生成配对码</button><button type="button" class="quiet-btn" id="collect-stop" hidden>断开</button></div>
             </section>
             <section class="setting-card">

@@ -8,9 +8,11 @@
 <button>连接本机随序</button>
 </form>
 <section hidden id="preview">
+<div id="modes"><button id="whole" aria-pressed="true">整条帖子</button><button id="part" aria-pressed="false">仅选区</button></div>
 <div id="origin"></div>
 <textarea id="body" rows="7" maxlength="200000" aria-label="将要收集的文字"></textarea>
 <div id="pictures"></div>
+<textarea id="note" rows="2" maxlength="20000" placeholder="给这条内容加备注（可选）" aria-label="任务备注"></textarea>
 <small id="hint"></small>
 <button id="send">收进任务</button>
 <button id="link">仅收链接</button>

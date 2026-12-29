@@ -207,6 +207,9 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  await overlay.evaluate('resetOverlay();true');assert.equal(await overlay.evaluate('document.getElementById("magnifier").hidden'),true);assert.deepEqual(errors,[]);
  const session=await main.evaluate('window.suira.collection.session('+JSON.stringify(task.task.id)+',10)');
  assert.equal(session.active.id,task.task.id);
+ const strip=await page('/collection-bar.html');
+ await until(()=>strip.evaluate('document.querySelector("#switch b").textContent==="任务按钮验收"'));
+ assert.ok(await strip.evaluate('document.getElementById("pause").hidden'), 'manual collection never opts in to copying');
  const contents=()=>main.evaluate('window.suira.tasks.list().then(tasks=>tasks.find(t=>t.id==='+JSON.stringify(task.task.id)+').items)');
  await rpc({fixture:'https://fixture.invalid/collect'});
  const pressPanelKey=async key=>{
@@ -222,8 +225,11 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  await until(()=>notice.evaluate('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes("撤销"))'));
  const showsTarget=()=>notice.evaluate('!!document.querySelector("button.suira-atoast-title .task-folder-mark") && document.querySelector(".suira-atoast-title").textContent.includes("任务按钮验收")');
  await until(showsTarget);
+ await until(()=>strip.evaluate('document.querySelector("#count").innerText==="1 项"'));
+ assert.ok(await notice.evaluate('document.querySelector(".collection-preview").innerText.includes("fixture.invalid")'));
  await notice.evaluate('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("撤销")).click()');
  await until(async()=>(await contents()).length===1);
+ await until(()=>strip.evaluate('document.querySelector("#count").innerText==="0 项"'));
  await rpc({fixture:'',captureFixture:payload});
  await pressPanelKey('a');
  await until(()=>overlay.evaluate('Boolean(state.image && state.intent==="shelf")'));
@@ -239,6 +245,11 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  await until(()=>main.evaluate('!document.querySelector("#task-detail").hidden && document.querySelector("#task-title").textContent==="任务按钮验收"'));
  await pressPanelKey('z');
  await until(()=>main.evaluate('window.suira.collection.status().then(s=>!s.active)'));
+ await until(()=>notice.evaluate('document.body.innerText.includes("查看本批")'));
+ await notice.evaluate('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("查看本批")).click()');
+ const reportPage=await page('/collection-bar.html');
+ await until(()=>reportPage.evaluate('document.querySelector("section label img")?.naturalWidth>0'));
+ assert.equal(await reportPage.evaluate('document.querySelectorAll("section label").length'),1);
  assert.deepEqual(errors,[]);
  await pressPanelKey('z');
  const picker=await page('/task-picker.html');

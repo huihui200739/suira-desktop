@@ -26,14 +26,17 @@
   const menu=el('menu'),trigger=el('open');
   let timer;
   async function refresh(){
-    const {active}=await api.status();
+    const {active,destination,hasSummary}=await api.status();
+    el("review").hidden=!!active||!hasSummary;
     clearTimeout(timer);
     const left=active?.until?Math.max(0,Math.ceil((active.until-Date.now())/60000)):0;
-    const title=active?'连续收进「'+active.title+'」'+(left?' · '+left+' 分钟':''):'收进「临时收集」';
+    const title=active?'连续收进「'+active.title+'」'+(left?' · '+left+' 分钟':''):'收进「'+destination.title+'」';
     trigger.querySelector('span').textContent=active?'收集中 · '+active.title:'随手收集';
     trigger.classList.toggle('collecting',!!active);
     trigger.title=el('heading').textContent=title;
     el('end').hidden=!active;
+    el('policy').textContent=active?.auto?(active.paused?'自动收集已暂停，仍可主动收集。':'正在自动收集外部复制内容，可在收集条暂停。'):
+      '默认仅收集主动提交的内容。限时收集时可勾选自动收集复制内容。';
     if(left&&!document.hidden)timer=setTimeout(refresh,30000);
   }
   menu.addEventListener('toggle',async()=>{
@@ -60,6 +63,7 @@
       const result=await window.suira.capture.start({intent:'shelf'});
       if(!result.ok&&!result.canceled)showGlobalToast(result.error||'截图未启动','error');
     }else if(button===el('settings'))openStandaloneSettings('shortcuts');
+    else if(button===el('review'))await api.control('review');
     else if(button===el('end'))await api.session('',0);
     else if(button.hasAttribute('data-minutes'))await api.session('pick',Number(button.dataset.minutes));
   });

@@ -1,17 +1,22 @@
 {
   "manifest_version": 3,
   "name": "随序 · 收进任务",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "主动收集选区、帖子正文、来源和配图到本机随序。",
   "permissions": [
     "activeTab",
     "scripting",
-    "storage"
+    "storage",
+    "contextMenus"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",
-    "https://pbs.twimg.com/*"
+    "https://pbs.twimg.com/*",
+    "https://*.xhscdn.com/*",
+    "https://*.zhimg.com/*",
+    "https://mmbiz.qpic.cn/*"
   ],
+  "background": {"service_worker":"menu.js"},
   "action": {
     "default_popup": "popup.html",
     "default_title": "收进随序任务"

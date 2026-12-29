@@ -258,7 +258,7 @@ windowIpc.handleSync('theme:initial', () => themeController?.snapshot());
 windowIpc.handle('theme:state', () => themeController?.snapshot() || null);
 let ocr = null;
 let actions = null;
-let chooseTask, quickCollect, browserCollect;
+let chooseTask, quickCollect, browserCollect, collectionBar, recentCopy;
 let captureWorkflow,undoLastDeletion;
 let mainWindow = null;
 let settingsWindow = null;
@@ -1205,7 +1205,7 @@ async function rememberClipboardFiles(paths, source = {}) {
  */
 async function clipboardSourceSnapshot(method = 'clipboard-update') {
   const base = { type: 'clipboard', acquisitionMethod: method, confidence: 'inferred' };
-  if (!foregroundProbe.isReady()) return base;
+  if (!foregroundProbe.isReady()&&!quickCollect?.automatic()) return base;
   try {
     const snapshot = await queryForeground();
     if (!snapshot) return base;
@@ -1228,6 +1228,19 @@ const clipboardHistory = createClipboardHistory({
   copyFileList: (...args) => require('./lib/clipboard-file-list').copyFileList(...args),
   createListenerWindow: () => windowIpc.create('clipboardListener', { show: false, skipTaskbar: true, focusable: false }),
   clipboardSourceSnapshot, rememberClipboardText, rememberClipboardFiles, addImageToStore,
+  copyToken:()=>quickCollect?.automatic(),
+  async onCopy(item,source,token,sequence){
+    if(!source?.appName||source.appId===APP_ID||/^(?:\d{4,8}|.*(?:验证码|密码|one.time.code|password)\s*[:：=].*)$/i.test(item.text?.trim()))return;
+    const settings=store.getSettings();
+    const {DEFAULT_SELECTION_EXCLUSIONS,cleanExclusions}=require('./lib/selection');
+    const excluded=cleanExclusions(settings.selectionExcludedApps??DEFAULT_SELECTION_EXCLUSIONS);
+    if(excluded.includes(source.appName.toLowerCase().replace(/\.exe$/,''))||
+      shouldExcludeCapture({text:item.text||'',processName:source.appName,windowTitle:source.windowTitle,excludeSensitive:true}).excluded)return;
+    recentCopy={sequence,at:Date.now()};
+    if(token&&token===quickCollect?.automatic()&&settings.recordClipboard){
+      await quickCollect.collect([{itemId:item.id,source:{type:'clipboard'}}],{autoToken:token}).catch(collectionFailure);
+    }
+  },
   onDiagnostic: (area, error) => reportDiagnostic('warn', area, error)
 });
 const { pollClipboard, readClipboardText, writeClipboardText, writeClipboardImage, writeClipboardFileList } = clipboardHistory;
@@ -4540,6 +4553,15 @@ const desktopToast = createToastWindowController({
     }
   },
   onAction: async (actionId, ctx) => {
+    if(ctx?.kind==='confirm-clipboard'){
+      if(ctx.sequence==null||ctx.sequence!==inputInjector.clipboardSequence())return collectionFailure(Error('剪贴板已变化，请重新收集'));
+      return collectFromDesktop(false,ctx);
+    }
+    if(ctx?.kind==='review'){
+      if(quickCollect.current()||quickCollect.status(true).summary?.started!==ctx.batch)return {ok:false,error:'本批已更新'};
+      collectionBar.show('review');
+      return {ok:true};
+    }
     if (ctx?.kind === 'collection') {
       if (actionId === 'open-task') {
         const task = store.getTask(ctx.taskId);
@@ -4611,7 +4633,7 @@ function collectionNotice(options) {
   const task = options.context?.kind === 'collection' && store.getTask(options.context.taskId);
   if (task) {
     const { folderDefaults, taskTone } = require('./src/folder-catalog');
-    options.destination = { tone: taskTone(task, folderDefaults(store.data.tasks)), title:task.title };
+    options.destination = { preview:options.preview, tone: taskTone(task, folderDefaults(store.data.tasks)), title:task.title };
   }
   return desktopToast.show(options).catch(error=>reportDiagnostic('warn','collection-toast',error));
 }
@@ -4631,11 +4653,12 @@ async function collectionSnapshot() {
   snap.url=webUrl(snap.url);
   return snap;
 }
-async function collectFromDesktop(trySelection=false) {
+async function collectFromDesktop(trySelection=false,confirmed=null) {
   if(readingCollection)return {ok:false,canceled:true};
   readingCollection=true;
   try {
-    const {id:taskId} = quickCollect.destination();
+    const taskId=confirmed?confirmed.taskId:quickCollect.destination().id;
+    const before=inputInjector.clipboardSequence();
     let selected,fg;
     const settings=store.getSettings();
     const fromPanel = trySelection && quickWindow?.isVisible();
@@ -4658,7 +4681,15 @@ async function collectFromDesktop(trySelection=false) {
         }
       }
     }
+    const sequence=inputInjector.clipboardSequence();
+    if(!selected&&trySelection&&settings.collectSelection!==false&&sequence!=null&&
+      !(recentCopy?.sequence===before&&Date.now()-recentCopy.at<30000)){
+      await collectionNotice({title:'没有读到选区',subtitle:'改收剪贴板内容到「'+quickCollect.destination().title+'」？',
+        actions:[{id:'use-clipboard',label:'收集剪贴板'}],context:{kind:'confirm-clipboard',taskId,sequence}});
+      return {ok:false,canceled:true};
+    }
     const snap=selected||await collectionSnapshot();
+    if(!selected&&sequence!=null&&inputInjector.clipboardSequence()!==sequence)throw Error('剪贴板已变化，请重新收集');
     const source=selected?{type:'selection',appName:fg.processName}:{type:'clipboard'};
     const input={source,url:snap.url};
     if(snap.files.length===1 && /^[a-z]:[\\/].+\.(?:png|jpe?g|webp|gif|bmp)$/i.test(snap.files[0])) {
@@ -4691,16 +4722,20 @@ async function startCollectCapture() {
 }
 async function collectionSession(id,minutes) {
   try {
+    let auto=false;
     if(id==='pick'){
-      id=await chooseTask({collect:true,minutes});
+      const result=await chooseTask({collect:true,minutes,optional:!!minutes,currentId:quickCollect.destination().id});
+      auto=result?.auto===true&&store.getSettings().recordClipboard;
+      id=result?.id||result;
       if(!id)return {ok:false,canceled:true};
       await store.save();
       broadcast('tasks:changed');
     }
     if(typeof id!=='string')throw Error('请选择任务');
-    const status=quickCollect.start(id,minutes);
+    const status=quickCollect.start(id,minutes,auto);
+    if(!id)return {ok:true,...status};
     const title=status.active?'连续收进「'+status.active.title+'」':'已结束连续收集';
-    collectionNotice({title,context:id?{kind:'collection',taskId:id}:null,subtitle:id?(minutes?minutes+' 分钟':'直到手动结束')+' · 仅收集主动提交的内容':'',durationMs:3000});
+    collectionNotice({title,context:id?{kind:'collection',taskId:id}:null,subtitle:id?(minutes?minutes+' 分钟':'直到手动结束')+(auto?' · 正在收集外部复制内容':' · 仅收集主动提交的内容'):'',durationMs:3000});
     return {ok:true,...status};
   } catch(error){return collectionFailure(error);}
 }
@@ -4722,10 +4757,12 @@ async function collectDrop(payload) {
   } catch(error){return collectionFailure(error);}
 }
 function registerCollection() {
+  collectionBar=require('./lib/collection-bar').createCollectionBar({windowIpc,screen,root:__dirname,stop:()=>quickCollect.start('',0)});
   quickCollect=createQuickCollect({
     store,chooseTask,image:addImageToStore,notify:collectionNotice,
     changed:kind=>{
       if(kind==='items'){broadcast('content:changed');broadcast('tasks:changed');}
+      collectionBar.sync(quickCollect.current());
       broadcast('collect:changed');
       if (kind === 'session' && quickWindow?.isVisible()) quickWindow.webContents.send('panel:changed');
       refreshTrayMenu();
@@ -4734,12 +4771,48 @@ function registerCollection() {
   browserCollect=require('./lib/collect-browser').createBrowserCollector({
     directory:path.join(userRoot(),'browser-extension'),open:dir=>shell.openPath(dir),
     collect:async inputs=>{
-      const result=await quickCollect.collect(inputs.map(input=>input.bytes ?
-        {...input,image:collectionImage(input.bytes)}:input));
-      return {count:result.count};
+      const result=await quickCollect.collect(inputs.map(input=>({...input,decode:collectionImage})));
+      return {count:result.count,noted:result.noted};
     }
   });
-  windowIpc.handle('collect:status',()=>quickCollect.status());
+  windowIpc.handle('collect:status',event=>{
+    const review=windowIpc.roleOf(event.sender)==='collectionBar';
+    const state=quickCollect.status(review&&collectionBar.mode()==='review');
+    if(review){
+      state.mode=collectionBar.mode();
+      const {folderDefaults,taskTone}=require('./src/folder-catalog');
+      if(state.active)state.tone=taskTone(quickCollect.current(),folderDefaults(store.data.tasks));
+    }
+    return state;
+  });
+  windowIpc.handle('collect:control',async(event,{action,data}={})=>{
+    try{
+      if(windowIpc.roleOf(event.sender)==='main'){
+        if(action==='target'&&typeof data==='string'){
+          if(!data&&quickCollect.current()){
+            const task=store.data.tasks.find(t=>!t.archived&&t.progress!=='done'&&t.title==='临时收集')||store.createTask('临时收集');
+            await store.save();data=task.id;broadcast('tasks:changed');
+          }
+          quickCollect.select(data);
+        }else if(action==='note'&&store.getTask(data?.taskId)?.itemIds.includes(data?.id)){
+          return await quickCollect.act('note',{taskId:data.taskId,original:data.id,ids:[]});
+        }else if(action==='review'&&!quickCollect.current()&&quickCollect.status(true).summary)collectionBar.show('review');
+        else throw Error('没有可查看的收集记录');
+      }else if(quickCollect.current()){
+        if(action==='switch'){
+          const id=await chooseTask({collect:true,currentId:quickCollect.destination().id});
+          if(id&&quickCollect.current()){await store.save();quickCollect.select(id);broadcast('tasks:changed');}
+        }else if(action==='size')collectionBar.show(collectionBar.mode()==='small'?'bar':'small');
+        else quickCollect.adjust(action);
+      }else if(collectionBar.mode()==='review'){
+        if(action==='thumbnail')return quickCollect.thumbnail(data?.batch,data?.id);
+        if(action==='close')collectionBar.close();
+        if(action==='remove')await quickCollect.removeBatch(data.batch,data.entries);
+        if(action==='view'&&store.getTask(data))showMain('task:'+data);
+      }
+      return {ok:true};
+    }catch(error){return collectionFailure(error);}
+  });
   windowIpc.handle('collect:clipboard',()=>collectFromDesktop());
   windowIpc.handle('collect:session',(_,p)=>collectionSession(p?.id,p?.minutes));
   windowIpc.handle('collect:drop',(_,p)=>collectDrop(p));
@@ -6920,6 +6993,7 @@ function registerIpc() {
   });
   taskSnapshotServiceRef = taskSnapshotService;
   registerTaskIpc({
+    onCollect:(...args)=>quickCollect.track(...args),
     handle: windowIpc.handle, workspace, addImageToStore, addImageBufferToStore, nativeImage, broadcast,
     store,
     taskSnapshot: taskSnapshotService,
@@ -7042,6 +7116,7 @@ function registerIpc() {
     }
     const settings = store.getSettings();
     if (settings.recordClipboard !== recordedClipboard) {
+      if(!settings.recordClipboard&&quickCollect?.status().active?.auto)quickCollect.start('',0);
       try { await clipboardHistory.start(); }
       catch (error) {
         return { ok: false, error: `剪贴板监听未启动：${error.message}` };

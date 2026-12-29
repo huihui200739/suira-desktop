@@ -28,3 +28,11 @@ p { text-align:center; margin:48px auto; font-size:13px; line-height:1.65; text-
 footer { border-top:1px solid var(--line); }
 #create { width:100%; height:38px; justify-content:center; color:var(--seal-on); background:var(--seal); font-weight:550; }
 #create:hover { background:var(--seal-hover); }
+
+section>small {display:block;margin:6px 10px;font-size:12px}
+button[aria-current] {color:var(--seal-ink);background:var(--seal-wash)}
+#duration {overflow:hidden;text-overflow:ellipsis}
+textarea {grid-row:2/4;resize:none;padding:12px;border-radius:12px;background:var(--paper-soft);color:inherit;border:1px solid var(--line);font:inherit;line-height:1.6;outline-color:var(--seal)}
+body.timed {grid-template-rows:60px 38px 1fr 44px 66px}
+label {display:flex;gap:6px;font-size:12px;align-items:center;cursor:pointer}
+label input {accent-color:var(--seal)}

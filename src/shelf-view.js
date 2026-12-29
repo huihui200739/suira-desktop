@@ -76,7 +76,7 @@
         const s = String(child.text || '');
         return sum + s.length * 31 + (s.match(/\n/g) || []).length;
       }, 0);
-      const bodyText = item.caption || (rawMode ? rawBodyText(item) : cleanBodyText(item, view));
+      const bodyText = (item.caption||"") + (rawMode ? rawBodyText(item) : cleanBodyText(item, view));
       const bodyLines = (bodyText.match(/\n/g) || []).length;
       return `${item.kind}|${rawMode}|${state.selectMode ? 1 : 0}|${bodyText.length}:${bodyLines}|${ocr.length}:${ocrSig}|${String(view.title || item.title || '').length}`;
     };
@@ -96,7 +96,7 @@
       }
       const text = state.rawModeIds.has(row.item.id) ? rawBodyText(row.item) : cleanBodyText(row.item, row.view);
       const wrappedLines = text.split('\n').reduce((acc, line) => acc + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
-      return Math.min(1200, 88 + wrappedLines * 23);
+      return Math.min(1200, 88 + wrappedLines * 23 + (row.photos?.length?104:0) + (row.item.caption?38:0));
     };
 
     const findOffsetIndex = (offsets, target) => {
@@ -201,7 +201,7 @@
     const sourceLabelFor = item => {
       if (kindOf(item) === 'note') return '速记 · 编辑后同步更新';
       if (kindOf(item) === 'markdown') return 'Markdown 文档';
-      if(item.meta?.collectionUrl)return [item.meta.collectionAuthor,item.source?.appName||'网页'].filter(Boolean).join(' · ');
+      if(item.meta?.collectionUrl)return [item.meta.collectionAuthor,item.meta.collectionDate,item.source?.appName||'网页'].filter(Boolean).join(' · ');
       if(item.source?.type==='selection')return item.source.appName||'选区';
       const base = item.source?.type === 'derived' ? '' : SOURCE_LABELS[item.source?.type] || item.source?.app || '本地收集';
       if (item.kind === 'files' && item.filePath) return item.filePath;
@@ -300,6 +300,11 @@
         if (bodyText) contentHtml = `<p class="entry-text">${highlight(bodyText, query, false)}</p>`;
       }
 
+      if(row.photos?.length){
+        contentHtml+='<div class="post-photos">'+row.photos.map((photo,i)=>photo.missing?'<small>配图已移除</small>':
+          '<button type="button" data-photo="'+esc(photo.id)+'" aria-label="查看配图 '+(i+1)+'"><img loading="lazy" alt="配图 '+(i+1)+'" src="'+esc(photo.src)+'"></button>').join('')+'</div>';
+      }
+      if(item.caption&&item.kind!=='image')contentHtml+='<p class="entry-text task-caption">'+highlight(item.caption,query,false)+'</p>';
       const verSwitchHtml = showSwitch
         ? `<div class="ver-switch" role="group" aria-label="正文版本">
             <button type="button" class="${viewingRaw ? '' : 'is-active'}" data-ver="clean" aria-pressed="${String(!viewingRaw)}">正文</button>
@@ -315,7 +320,7 @@
         <div class="entry-body">
           <div class="entry-head">
             <div class="entry-meta">
-              <span class="entry-kind ${esc(kindOf(item))}">${esc(KIND_LABELS[kindOf(item)] || '内容')}</span>
+              <span class="entry-kind ${esc(kindOf(item))}">${esc(item.meta?.collectionPost?'帖子':KIND_LABELS[kindOf(item)] || '内容')}</span>
               <b title="${esc(name.full)}">${highlight(name.title, query, false)}</b>
               <time>${esc(formatDate(item.createdAt))}</time>
             </div>
@@ -324,7 +329,7 @@
           ${contentHtml}
           <div class="entry-foot">
             <span class="entry-source" title="${esc(sourceLabelFor(item))}">${esc(sourceLabelFor(item))}</span>
-            <div class="entry-ops">${/^https?:\/\//i.test(item.meta?.collectionUrl||'')?'<button type="button" data-collection-url="'+esc(item.meta.collectionUrl)+'">查看原文</button>':''}${entryActionsHtml(item)}</div>
+            <div class="entry-ops">${!item.meta?.noteId&&!item.meta?.workspace?'<button type="button" data-task-note>'+(item.caption?'编辑备注':'备注')+'</button>':''}${/^https?:\/\//i.test(item.meta?.collectionUrl||'')?'<button type="button" data-collection-url="'+esc(item.meta.collectionUrl)+'">查看原文</button>':''}${entryActionsHtml(item)}</div>
           </div>
         </div>`;
 
@@ -490,6 +495,11 @@
       state.selectedId = itemId;
       state.focusId = itemId;
 
+      const photo=event.target.closest('[data-photo]');
+      if(photo){fire('photo',photo.dataset.photo);return;}
+      if(event.target.closest('[data-task-note]')){
+        window.suira.collection.control('note',{taskId:state.taskId,id:itemId});return;
+      }
       const source=event.target.closest('[data-collection-url]');
       if(source){window.suira.workspace.openLink(source.dataset.collectionUrl);return;}
       const verBtn = event.target.closest('[data-ver]');

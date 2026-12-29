@@ -137,6 +137,7 @@ contextBridge.exposeInMainWorld('suira', {
   },
   // 浮引岛：文件中转浮层。只传路径与元数据，文件本体不进渲染进程。
   collection: {
+    control: (action,data) => ipcRenderer.invoke('collect:control',{action,data}),
     status: () => ipcRenderer.invoke('collect:status'),
     session: (id,minutes) => ipcRenderer.invoke('collect:session',{id,minutes}),
     clipboard: () => ipcRenderer.invoke('collect:clipboard'),

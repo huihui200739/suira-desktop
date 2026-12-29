@@ -98,7 +98,7 @@
       const subtitle = String(payload.subtitle || '').trim();
       const type = String(payload.type || 'info');
       const thumbnail = typeof payload.thumbnail === 'string' && payload.thumbnail.startsWith('data:image/') ? payload.thumbnail : '';
-      const actions = Array.isArray(payload.actions) ? payload.actions.slice(0, 3) : [];
+      const actions = Array.isArray(payload.actions) ? payload.actions.slice(0, payload.destination ? 4 : 3) : [];
       const durationMs = Math.max(1200, Number(payload.durationMs) || (actions.length ? 5200 : 2800));
 
       hostEl.replaceChildren();
@@ -148,6 +148,19 @@
       closeBtn.addEventListener('click', () => hide(true));
       head.append(closeBtn);
       main.append(head);
+      if(destination?.preview){
+        const {text,thumbnail}=destination.preview;
+        const line=document.createElement('div');
+        line.className='collection-preview';
+        if(typeof thumbnail==='string'&&/^data:image\/(?:png|jpeg|webp);base64,/i.test(thumbnail)){
+          const picture=document.createElement('img');
+          picture.src=thumbnail;picture.alt='';
+          line.append(picture);
+        }
+        const snippet=document.createElement('span');
+        snippet.textContent=text;
+        line.append(snippet);main.append(line);
+      }
 
       if (subtitle) {
         const subEl = document.createElement('p');

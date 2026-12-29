@@ -312,3 +312,8 @@ button.suira-atoast-title:hover {color:var(--seal-ink)}
   }
 }
 }
+
+.collection-preview{display:flex;align-items:center;gap:8px;height:32px;font-size:13px}
+.collection-preview img{width:44px;height:30px;border-radius:5px;object-fit:contain}
+.collection-preview span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.suira-atoast-card:has(.task-folder-mark) .suira-atoast-actions button{padding-inline:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -9,3 +9,12 @@ textarea,input{width:100%;margin:10px 0;resize:vertical}
 [type=checkbox]{position:absolute;top:5px;left:5px;width:16px;height:16px;margin:0}
 #origin,small,p,label{font-size:12px;overflow-wrap:anywhere;opacity:.85}
 small{display:block;margin-bottom:10px}p:empty{display:none}
+
+#modes{display:flex;gap:4px;margin:8px 0}
+#modes button{flex:1;padding:4px}
+[aria-pressed=true]{background:light-dark(#e7efff,#283957);color:light-dark(#1549be,#c2daff)}
+#origin{max-height:46px;overflow:auto}
+textarea{margin:6px 0}
+#pictures label:has(input:not(:checked)) img{opacity:.4}
+[hidden]{display:none!important}
+#pictures{overflow:auto;max-height:96px}#pictures label{flex:none}

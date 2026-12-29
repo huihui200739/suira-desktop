@@ -65,6 +65,31 @@ window.SuiraStation = (() => {
       group.append(btn, edit);
       return group;
     }
+    let destinationId,version=0;
+    function follow(){
+      if(destinationId===undefined)return;
+      const option=Array.from(target.options).find(o=>o.value===destinationId)||target.options[0];
+      if(option&&target.value!==option.value){
+        target.value=option.value;
+        target.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+    }
+    async function syncTarget(){
+      const check=++version;
+      const status=await api.collection.status();
+      if(check!==version)return;
+      destinationId=status.destination.id;
+      follow();
+    }
+    if(api.collection){
+      target.addEventListener('change',()=>{
+        destinationId=target.value;
+        version++;
+        api.collection.control('target',target.value).then(syncTarget).catch(report);
+      });
+      api.collection.onChanged(syncTarget);
+      syncTarget();
+    }
     function render(list) {
       tasks = list;
       const selected = target.value;
@@ -73,6 +98,7 @@ window.SuiraStation = (() => {
       target.replaceChildren(new Option('临时收集', inbox?.id || ''),
         ...open.filter(t => t !== inbox).map(t => new Option(t.title, t.id)));
       if (selected && open.some(t => t.id === selected)) target.value = selected;
+      follow();
       const recent = open.filter(t => t.id === last).concat(open.filter(t => t.id !== last)).slice(0, 3);
       const focused = document.activeElement?.dataset.task;
       defaults = window.SuiraFolderCatalog.folderDefaults(tasks);
@@ -214,6 +240,7 @@ window.SuiraStation = (() => {
       if (!task) return;
       if (task.progress === 'done') return report(Error('请先将任务恢复为进行中'));
       target.value = task.id;
+      target.dispatchEvent(new Event("change",{bubbles:true}));
       showHome();
     };
     function openWriting(item) {

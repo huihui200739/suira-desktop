@@ -169,3 +169,10 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
   #collect-end {justify-content:center;color:var(--accent-deep)}
   #collect-settings {color:var(--ink-muted);border-top:1px solid var(--line);border-radius:0;padding-bottom:4px}
 }
+
+#page-shelf .post-photos {display:flex;gap:8px;margin-block:10px;flex-wrap:wrap}
+#page-shelf .post-photos button {padding:0;overflow:hidden;border-radius:10px;background:var(--paper-soft);border:1px solid var(--line)}
+#page-shelf .post-photos button:hover {border-color:var(--seal)}
+#page-shelf .post-photos img {display:block;width:112px;height:84px;object-fit:cover}
+#page-shelf .entry-text.task-caption {padding:6px 12px;margin-top:8px;border-left:3px solid var(--seal);color:var(--ink-muted);white-space:pre-wrap}
+#page-shelf .entry-ops {flex-wrap:wrap;justify-content:flex-end}

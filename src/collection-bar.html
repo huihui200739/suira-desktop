@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>随序 · 连续收集</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="tool-art.css">
+<link rel="stylesheet" href="collection-bar.css">
+</head>
+<body>
+<header>
+  <span class="handle" title="拖动收集条">⠿</span>
+  <button id="switch" title="更换后续收集任务"><i class="task-folder-mark"></i><b></b><span>⌄</span></button>
+  <span id="count"></span>
+  <button id="extend" title="延长 10 分钟，最多剩余 60 分钟"></button>
+  <button id="pause" hidden></button>
+  <button id="stop">结束</button>
+  <button id="size" title="收起">−</button>
+</header>
+<main hidden>
+  <div class="heading"><strong>本次收集</strong><button id="close">关闭</button></div>
+  <p id="stats"></p>
+  <section aria-label="本批收集内容"></section>
+  <footer><button id="remove" disabled>移出所选</button><button id="continue">继续 10 分钟</button></footer>
+</main>
+<script src="collection-bar.js"></script>
+</body></html>

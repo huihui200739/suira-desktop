@@ -598,8 +598,8 @@
     if(!zones||!api)return;
     const status=await api.status().catch(()=>null);
     if(!status||!$('#island').classList.contains('is-drop'))return;
-    const destinations=[{id:'',title:status.active?.title||'临时收集'},
-      ...status.recent.filter(t=>status.active?t.id!==status.active.id:t.title!=='临时收集'),
+    const destinations=[{id:'',title:status.destination?.title||'临时收集'},
+      ...status.recent.filter(t=>status.destination?.id?t.id!==status.destination.id:t.title!=='临时收集'),
       {id:'pick',title:'其他任务…'}];
     if(hasPaths)destinations.unshift({id:'stage',title:'暂存文件'});
     zones.replaceChildren(...destinations.map(t=>{
