@@ -116,5 +116,19 @@
         }
       }
     });
+    if(payload.collection){
+      const {folder,icon}=window.CollectionSurface;
+      const card=host.querySelector('.suira-atoast-card');
+      card.classList.add('is-collection');
+      const mark=card.querySelector('.task-folder-mark');
+      if(mark)folder(mark,payload.destination?.art);
+      card.querySelector('.suira-atoast-close').replaceChildren(icon('close'));
+      const icons={undo:'undo',note:'note',move:'move',also:'plus',continue:'play',review:'inbox'};
+      for(const button of card.querySelectorAll('[data-toast-action]')){
+        const name=icons[button.dataset.toastAction];
+        button.title=button.textContent;
+        if(name)button.prepend(icon(name));
+      }
+    }
   });
 })();

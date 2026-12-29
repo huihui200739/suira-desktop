@@ -313,7 +313,37 @@ button.suira-atoast-title:hover {color:var(--seal-ink)}
 }
 }
 
-.collection-preview{display:flex;align-items:center;gap:8px;height:32px;font-size:13px}
-.collection-preview img{width:44px;height:30px;border-radius:5px;object-fit:contain}
-.collection-preview span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.suira-atoast-card:has(.task-folder-mark) .suira-atoast-actions button{padding-inline:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#toast-host:has(.is-collection) {padding:9px 11px 14px}
+.is-collection.suira-atoast-card {
+  border:1px solid var(--collect-edge);border-radius:19px;background:var(--paper-raised);
+  backdrop-filter:none;box-shadow:var(--collect-shadow);padding:12px 14px 14px;min-width:0;
+}
+.is-collection .suira-atoast-main {gap:5px}
+.is-collection .suira-atoast-head {min-height:28px}
+.is-collection .suira-atoast-title {font-weight:600;font-size:14px}
+.is-collection button.suira-atoast-title {gap:10px}
+.is-collection .suira-atoast-title:hover {color:var(--seal-ink)}
+.is-collection .suira-atoast-close {width:27px;height:27px;border-radius:50%;margin-right:-4px;color:var(--ink-muted)}
+.is-collection .suira-atoast-close:hover {background:var(--workspace-track)}
+.is-collection .suira-atoast-sub {font-size:12px;line-height:18px;color:var(--ink-muted);margin:0;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.collection-preview {display:flex;align-items:center;gap:10px;min-height:24px;max-height:40px;font-size:13px;line-height:19px}
+.collection-preview img {width:54px;height:39px;border-radius:7px;object-fit:contain;background:var(--surface-inset)}
+.collection-preview span {overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.is-collection .suira-atoast-actions {gap:4px;flex-wrap:nowrap;margin:3px 0 0}
+.is-collection .suira-atoast-actions button {
+  border:none;display:flex;justify-content:center;align-items:center;gap:4px;border-radius:15px;height:30px;font-size:12px;font-weight:500;
+  padding-inline:9px;background:transparent;color:var(--ink-muted);white-space:nowrap;
+}
+.is-collection .suira-atoast-actions svg {width:14px;height:14px}
+.is-collection .suira-atoast-actions button:first-child {color:var(--seal-ink);background:var(--seal-wash)}
+.is-collection .suira-atoast-actions button:hover {color:var(--ink);background:var(--workspace-track)}
+.is-collection .suira-atoast-actions button[data-toast-action=undo] {margin-left:auto}
+.is-collection .suira-atoast-actions button[data-toast-action=suggest] {overflow:hidden;display:block;text-overflow:ellipsis;min-width:0}
+.is-collection .suira-atoast-actions button:not([data-toast-action=suggest]) {flex:none}
+.is-collection .suira-atoast-progress {height:2px;background:transparent}
+.is-collection .suira-atoast-progress span {background:var(--seal);opacity:.55}
+@media(max-width:400px){
+  .is-collection .suira-atoast-actions button {padding-inline:5px}
+  .is-collection .suira-atoast-actions svg {display:none}
+}

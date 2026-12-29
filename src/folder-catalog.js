@@ -31,10 +31,13 @@
       .sort((a,b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
       .map((task, i) => [task.id, defaultStyle(i)]));
   }
-  function taskTone(task, defaults) {
-    return (normalize(task.folderStyle) || defaults.get(task.id) || defaultStyle(0)).tone;
+  function taskArt(task, defaults) {
+    return normalize(task.folderStyle) || defaults.get(task.id) || defaultStyle(0);
   }
-  const catalog = { tones, stickers, finishes, normalize, defaultStyle, folderDefaults, taskTone };
+  function taskTone(task, defaults) {
+    return taskArt(task, defaults).tone;
+  }
+  const catalog = { tones, stickers, finishes, normalize, defaultStyle, folderDefaults, taskTone, taskArt };
   if (typeof module !== 'undefined') module.exports = catalog;
   else root.SuiraFolderCatalog = catalog;
 })(globalThis);

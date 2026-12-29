@@ -4632,10 +4632,11 @@ const { createQuickCollect, webUrl } = require('./lib/quick-collect');
 function collectionNotice(options) {
   const task = options.context?.kind === 'collection' && store.getTask(options.context.taskId);
   if (task) {
-    const { folderDefaults, taskTone } = require('./src/folder-catalog');
-    options.destination = { preview:options.preview, tone: taskTone(task, folderDefaults(store.data.tasks)), title:task.title };
+    const { folderDefaults, taskArt } = require('./src/folder-catalog');
+    const art=taskArt(task,folderDefaults(store.data.tasks));
+    options.destination = { preview:options.preview, art, tone:art.tone, title:task.title };
   }
-  return desktopToast.show(options).catch(error=>reportDiagnostic('warn','collection-toast',error));
+  return desktopToast.show({...options,collection:true}).catch(error=>reportDiagnostic('warn','collection-toast',error));
 }
 function collectionFailure(error) {
   const message=error?.message || '收集失败，请重试';
@@ -4757,11 +4758,12 @@ async function collectDrop(payload) {
   } catch(error){return collectionFailure(error);}
 }
 function registerCollection() {
-  collectionBar=require('./lib/collection-bar').createCollectionBar({windowIpc,screen,root:__dirname,stop:()=>quickCollect.start('',0)});
+  collectionBar=require('./lib/collection-bar').createCollectionBar({windowIpc,screen,root:__dirname,reviewSize:()=>quickCollect.reviewSize(),stop:()=>quickCollect.start('',0)});
   quickCollect=createQuickCollect({
     store,chooseTask,image:addImageToStore,notify:collectionNotice,
     changed:kind=>{
-      if(kind==='items'){broadcast('content:changed');broadcast('tasks:changed');}
+      // tasks:changed already runs syncSession, which publishes the final count and target.
+      if(kind==='items'){broadcast('content:changed');broadcast('tasks:changed');return;}
       collectionBar.sync(quickCollect.current());
       broadcast('collect:changed');
       if (kind === 'session' && quickWindow?.isVisible()) quickWindow.webContents.send('panel:changed');
@@ -4780,8 +4782,16 @@ function registerCollection() {
     const state=quickCollect.status(review&&collectionBar.mode()==='review');
     if(review){
       state.mode=collectionBar.mode();
-      const {folderDefaults,taskTone}=require('./src/folder-catalog');
-      if(state.active)state.tone=taskTone(quickCollect.current(),folderDefaults(store.data.tasks));
+      const {folderDefaults,taskArt}=require('./src/folder-catalog');
+      const defaults=folderDefaults(store.data.tasks);
+      if(state.active)state.art=taskArt(quickCollect.current(),defaults);
+      if(state.summary){
+        const tasks=new Map(store.data.tasks.map(t=>[t.id,t]));
+        state.summary.art={};
+        for(const {taskId} of state.summary.entries){
+          if(tasks.has(taskId)&&!state.summary.art[taskId])state.summary.art[taskId]=taskArt(tasks.get(taskId),defaults);
+        }
+      }
     }
     return state;
   });
@@ -4796,7 +4806,7 @@ function registerCollection() {
           quickCollect.select(data);
         }else if(action==='note'&&store.getTask(data?.taskId)?.itemIds.includes(data?.id)){
           return await quickCollect.act('note',{taskId:data.taskId,original:data.id,ids:[]});
-        }else if(action==='review'&&!quickCollect.current()&&quickCollect.status(true).summary)collectionBar.show('review');
+        }else if(action==='review'&&!quickCollect.current()&&quickCollect.status().hasSummary)collectionBar.show('review');
         else throw Error('没有可查看的收集记录');
       }else if(quickCollect.current()){
         if(action==='switch'){
@@ -7492,7 +7502,7 @@ async function initialize() {
       if (message?.status === 'recognizing text') broadcast('ocr:progress', { progress: message.progress, status: message.status });
     }
   });
-  chooseTask = require('./lib/task-picker').registerTaskPicker({ windowIpc, BrowserWindow, store, root: __dirname });
+  chooseTask = require('./lib/task-picker').registerTaskPicker({ windowIpc, BrowserWindow, screen, store, root: __dirname });
   actions = createActionRegistry({
     chooseTask,
     store,

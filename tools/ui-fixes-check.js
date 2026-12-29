@@ -210,6 +210,16 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  const strip=await page('/collection-bar.html');
  await until(()=>strip.evaluate('document.querySelector("#switch b").textContent==="任务按钮验收"'));
  assert.ok(await strip.evaluate('document.getElementById("pause").hidden'), 'manual collection never opts in to copying');
+ const stripShape=()=>strip.evaluate('(()=>{const b=document.querySelector("#size").getBoundingClientRect();return [innerWidth,screenX+b.x,document.querySelector("#switch img")?.naturalWidth>0,document.querySelector("#count").getBoundingClientRect().right<=innerWidth]})()');
+ await until(async()=>(await stripShape())[2]);
+ const wide=await stripShape();
+ await click(strip,'#size');
+ await until(()=>strip.evaluate('document.body.classList.contains("small")'));
+ const compact=await stripShape();
+ assert.ok(compact[0]<wide[0]&&compact[2]&&compact[3],'compact strip preserves art and count');
+ assert.ok(Math.abs(compact[1]-wide[1])<3,'fold button stays under pointer');
+ await click(strip,'#size');
+ await until(()=>strip.evaluate('!document.body.classList.contains("small")'));
  const contents=()=>main.evaluate('window.suira.tasks.list().then(tasks=>tasks.find(t=>t.id==='+JSON.stringify(task.task.id)+').items)');
  await rpc({fixture:'https://fixture.invalid/collect'});
  const pressPanelKey=async key=>{
@@ -250,10 +260,14 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  const reportPage=await page('/collection-bar.html');
  await until(()=>reportPage.evaluate('document.querySelector("section label img")?.naturalWidth>0'));
  assert.equal(await reportPage.evaluate('document.querySelectorAll("section label").length'),1);
+ await click(reportPage,'section input');
+ await reportPage.evaluate('refresh()');
+ assert.ok(await reportPage.evaluate('document.querySelector("section input").checked'),'refresh preserves review selection');
  assert.deepEqual(errors,[]);
  await pressPanelKey('z');
  const picker=await page('/task-picker.html');
  await until(()=>picker.evaluate('!!document.querySelector("#choices button")'));
+ await until(()=>picker.evaluate('document.querySelector("#choices button .badge img")?.naturalWidth>0'));
  assert.ok(await picker.evaluate('document.querySelector("h1").textContent.includes("连续收集") && document.querySelector("#duration").textContent.includes("10")'));
  assert.ok(await picker.evaluate('[...document.querySelectorAll("#choices button")].every(b=>b.dataset.paint && getComputedStyle(b.querySelector(".task-folder-mark")).backgroundColor!=="rgba(0, 0, 0, 0)")'));
  // Choosing destroys the modal synchronously. Acknowledge the driver command before invoking it.

@@ -1,4 +1,5 @@
 'use strict';
+const {icon,folder}=window.CollectionSurface;
 const picker = window.suira.taskPicker;
 const search = document.getElementById('search');
 const choices = document.getElementById('choices');
@@ -15,25 +16,33 @@ async function choose(choice) {
     search.placeholder = '任务已不存在，请重新选择';
   }
 }
+const dates=new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const rowCache=new WeakMap();
 function render() {
   const query = search.value.trim();
-  const matches = tasks.filter(t => [t.title,t.forms?.full,t.forms?.initials].some(x=>x?.toLowerCase().includes(query.toLowerCase())));
+  const term=query.toLowerCase();
+  const matches=tasks.filter(t=>!term||[t.title,t.forms?.full,t.forms?.initials].some(x=>x?.toLowerCase().includes(term)));
   const rows = matches.map(task => {
+    if(rowCache.has(task))return rowCache.get(task);
     const row = document.createElement('button');
-    row.dataset.paint = task.tone;
-    row.innerHTML = '<i class="task-folder-mark" aria-hidden="true"></i><b><span></span><small></small></b><small></small>';
-    row.title = task.title;
-    if(task.id===currentId)row.setAttribute('aria-current','true');
-    row.querySelector('span').textContent = task.title;
-    row.querySelector('small').textContent = (task.done ? '已完成 · ' : '更新于 ') +
-      new Date(task.updatedAt).toLocaleString('zh-CN', { dateStyle:'short', timeStyle:'short' });
-    row.lastChild.textContent = task.id===currentId?'✓ 当前':task.count + ' 项';
+    row.dataset.paint = task.art.tone;
+    row.innerHTML='<i class="task-folder-mark" aria-hidden="true"></i><div class="copy"><b class="name"></b><small class="detail"></small></div><span class="trailing"></span>';
+    folder(row.firstChild,task.art);
+    row.title=task.title;
+    row.querySelector('.name').textContent=task.title;
+    row.querySelector('.detail').textContent=(task.done?'已完成 · ':'')+task.count+' 项 · '+dates.format(task.updatedAt);
+    if(task.id===currentId){
+      row.setAttribute('aria-current','true');
+      row.lastChild.append(icon('check'),'当前');
+    }else row.lastChild.append(icon('right'));
     row.onclick = () => choose({ id:task.id });
+    rowCache.set(task,row);
     return row;
   });
   if (!rows.length) {
     const empty = document.createElement('p');
-    empty.textContent = query ? '没有匹配的任务，可直接新建' : '输入名称，创建第一个任务';
+    empty.className='empty';
+    empty.append(icon('inbox'),query?'没有匹配的任务，按回车新建':'输入名称，创建第一个任务');
     rows.push(empty);
   }
   if(!query&&matches.length>3){
@@ -43,22 +52,32 @@ function render() {
   }
   choices.replaceChildren(...rows);
   choices.scrollTop = 0;
-  const label = continuous ? '新建并开始收集' : '新建并加入';
-  create.textContent = query ? '＋ ' + label + '「' + [...query].slice(0, 11).join('') + ([...query].length > 11 ? '…' : '') + '」' : '＋ 新建任务';
+  create.classList.toggle('primary',!!query&&!matches.length);
+  create.querySelector('span').textContent=query?'新建「'+query+'」':'新建任务';
+  create.title=query?'新建「'+query+'」'+(continuous?'并开始收集':'并加入'):'新建任务';
+  document.getElementById('hint').hidden=!!query&&!matches.length;
 }
 async function refresh() {
   const data = await picker.list();
   if(data.note!=null){
     document.querySelector('h1').textContent='任务备注';
-    document.getElementById('duration').textContent=data.title;
+    document.body.classList.add('editing');
+    const duration=document.getElementById('duration'),mark=document.createElement('i'),name=document.createElement('span');
+    mark.className='task-folder-mark';
+    folder(mark,data.art);
+    name.className='detail';
+    name.textContent=name.title=data.title||'';
+    duration.replaceChildren(mark,name);
     editor=document.createElement('textarea');
     editor.maxLength=20000;
     editor.value=data.note;
-    editor.placeholder='写下想法，Shift + 回车换行，清空后保存可删除';
+    editor.placeholder='记下这条内容值得保留的原因…';
     editor.setAttribute('aria-label','任务备注');
     search.replaceWith(editor);
     choices.remove();
-    create.textContent='保存备注 ↵';
+    document.getElementById('hint').innerHTML='<kbd>Shift</kbd> + <kbd>↵</kbd> 换行';
+    create.className='primary';
+    create.replaceChildren('保存备注',icon('enter'));
     create.onclick=()=>choose({note:editor.value});
     editor.focus();
     return;
@@ -68,7 +87,12 @@ async function refresh() {
     automatic=document.createElement('input');
     automatic.type='checkbox';
     automatic.disabled=!data.recording;
-    opt.append(automatic,data.recording?'同时收集外部复制内容（会跳过疑似敏感信息）':'复制自动收集需先开启剪贴板记录');
+    opt.className='auto';
+    const label=document.createElement('span'),help=document.createElement('small');
+    label.textContent='复制时自动收集';
+    help.textContent=data.recording?'仅本次生效，跳过疑似敏感内容':'需先在设置中开启剪贴板记录';
+    label.append(help);
+    opt.append(label,automatic);
     choices.after(opt);
     document.body.classList.add('timed');
   }
@@ -76,9 +100,10 @@ async function refresh() {
   tasks = data.tasks;
   continuous = data.minutes != null;
   document.querySelector('h1').textContent = continuous ? '连续收集' : data.moving ? '改放到任务' : '加入任务';
-  search.placeholder = continuous ? '选择收集任务，或输入新任务名称' : '搜索任务，或输入新任务名称';
+  search.placeholder = '搜索任务或新建，支持拼音首字母';
   const duration = document.getElementById('duration');
   duration.textContent = continuous ? (data.minutes ? data.minutes + ' 分钟' : '直到手动结束') : '';
+  if(continuous)duration.prepend(icon('clock'));
   render();
 }
 search.oninput = render;
@@ -89,7 +114,7 @@ create.onclick = () => {
 };
 document.getElementById('cancel').onclick = () => choose(null);
 document.onkeydown = e => {
-  if (e.isComposing) return;
+  if (e.isComposing || e.keyCode===229) return;
   if(editor&&e.target===editor&&e.key!=='Escape'){
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();create.click();}
     return;
@@ -99,7 +124,12 @@ document.onkeydown = e => {
     (choices.querySelector('button') || create).click();
     return;
   }
-  if (e.key === 'Escape') { e.preventDefault(); choose(null); }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if(!editor&&search.value){search.value='';render();search.focus();}
+    else choose(null);
+    return;
+  }
   if (['ArrowDown','ArrowUp'].includes(e.key)) {
     e.preventDefault();
     const controls = [search, ...choices.querySelectorAll('button'), create];
@@ -107,7 +137,4 @@ document.onkeydown = e => {
     controls[Math.max(0, Math.min(next, controls.length - 1))].focus();
   }
 };
-const theme=t=>{if(t?.theme)document.documentElement.dataset.theme=t.theme;};
-window.suira.theme.state().then(theme);
-window.suira.theme.onChanged(theme);
 refresh();
