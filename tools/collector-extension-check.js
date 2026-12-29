@@ -14,7 +14,7 @@ const directory=path.join(tmp,'extension');
 const store=new SuiraStore(path.join(tmp,'fixture.json'));
 store.save=async()=>{};
 const qc=createQuickCollect({store,notify(){},changed(){},chooseTask:async()=>'',image:async photo=>
-  store.addItem({kind:'image',meta:{bytes:photo.length}})});
+  store.data.items.find(i=>i.kind==='image'&&i.meta.bytes===photo.length)||store.addItem({kind:'image',meta:{bytes:photo.length}})});
 const browser=createBrowserCollector({port:0,directory,open:()=>'',actions:browserActions(store,qc),
   collect:(inputs,taskId)=>qc.collect(inputs,{taskId})});
 const tweet=id=>`<article data-testid="tweet"><div data-testid="User-Name">作者${id}</div>
@@ -28,7 +28,7 @@ let ctx;
   const {port,code}=await browser.command('pair');
   const manifest=path.join(directory,'manifest.json'),client=path.join(directory,'client.js');
   const data=JSON.parse(fs.readFileSync(manifest));
-  data.host_permissions.push(...data.optional_host_permissions);
+  data.host_permissions.push('https://example.org/*',...data.optional_host_permissions.filter(o=>o!=='https://*/*'));
   delete data.optional_host_permissions;
   fs.writeFileSync(manifest,JSON.stringify(data));
   fs.writeFileSync(client,fs.readFileSync(client,'utf8').replace('49378',String(port)));
@@ -155,11 +155,46 @@ let ctx;
   assert.equal(await page.isEnabled('#send'),false,'must not save a reply or an empty post');
   assert.equal(await page.isEnabled('#link'),true);
   assert.equal(task.itemIds.length,3);
+  // The main column is taller than the post. A bad second image must not
+  // block the first or third, or create a second task entry on retry.
+  let failPhoto=true;
+  await ctx.route('https://example.org/article',route=>route.fulfill({contentType:'text/html; charset=utf-8',
+    body:'<main><nav>网站导航</nav><article><h1>图文测试</h1><p>前文</p><img data-src="https://pbs.twimg.com/media/first.png" loading="lazy">'+
+      '<p>中间</p><img data-src="https://pbs.twimg.com/media/bad.png" loading="lazy"><p>后文</p>'+
+      '<img data-src="https://pbs.twimg.com/media/last.png" loading="lazy"><div class="comments">回复</div></article>'+
+      '<aside style="height:900px">推荐文章</aside></main>'}));
+  await ctx.route('https://pbs.twimg.com/media/bad.png',route=>failPhoto?route.fulfill({status:503}):route.fulfill({body:png,contentType:'image/png'}));
+  await feed.goto('https://example.org/article');
+  await page.reload();
+  await page.waitForSelector('#body');
+  assert.equal(await page.inputValue('#body'),'前文\n\n中间\n\n后文');
+  assert.equal(await page.locator('#pictures input').count(),3);
+  await page.click('#select-all');
+  assert.equal(await page.locator('#pictures input:checked').count(),0);
+  await page.click('#select-all');
+  await page.click('#send');
+  await page.waitForFunction(()=>document.querySelector('#msg').textContent.includes('第 2 张未收进'));
+  const saved=store.getItem(task.itemIds[3]);
+  assert.deepEqual(saved.meta.collectionOffsets,[2,10]);
+  assert.deepEqual(saved.meta.collectionMissing,[1]);
+  failPhoto=false;
+  await page.click('#send');
+  await page.waitForFunction(()=>!document.querySelector('#send').disabled);
+  assert.equal(task.itemIds.length,4);
+  assert.deepEqual(saved.meta.collectionOffsets,[2,6,10]);
+  assert.deepEqual(saved.meta.collectionMissing,[]);
+  failPhoto=true;
+  await feed.evaluate(()=>{document.querySelector('article').innerHTML='<img data-src="https://pbs.twimg.com/media/bad.png">';});
+  await page.click('#refresh');
+  await page.waitForFunction(()=>document.querySelectorAll('#pictures input').length===1);
+  await page.click('#send');
+  await page.waitForFunction(()=>document.querySelector('#msg').textContent.includes('未保存'));
+  assert.equal(task.itemIds.length,4,'a failed image-only post must never silently become a link');
   await page.click('#connection');
   await page.click('#disconnect');
   await page.waitForSelector('#pair');
   assert.equal((await browser.command('status')).connected,false);
-  console.log('PASS 扩展配对、重载、建任务、动态帖子定位、图文并存、折叠拦截、预览与备注、撤销授权');
+  console.log('PASS 扩展配对、重载、建任务、动态帖子定位、图文并存、折叠拦截、预览与备注、配图部分失败和补收、空帖拦截、撤销授权');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(async()=>{
   browser.stop();
   await ctx?.close();

@@ -58,6 +58,7 @@
       selectMode: false,
       selectedIds: new Set(),
       selectedId: '',
+      expandedPosts: new Set(),
       rawModeIds: new Set(),
       pinyinIds: new Set(),
       rowHeights: new Map(),
@@ -70,6 +71,7 @@
     const rowHeightKey = (row) => {
       const item = row.item;
       const view = row.view || {};
+      const layout = [state.expandedPosts.has(item.id)||!!state.query.trim(),row.photos?.length||0].join(':');
       const rawMode = state.rawModeIds.has(item.id) ? 1 : 0;
       const ocr = view.ocrChildren || [];
       const ocrSig = ocr.reduce((sum, child) => {
@@ -78,13 +80,16 @@
       }, 0);
       const bodyText = (item.caption||"") + (rawMode ? rawBodyText(item) : cleanBodyText(item, view));
       const bodyLines = (bodyText.match(/\n/g) || []).length;
-      return `${item.kind}|${rawMode}|${state.selectMode ? 1 : 0}|${bodyText.length}:${bodyLines}|${ocr.length}:${ocrSig}|${String(view.title || item.title || '').length}`;
+      return layout+'|'+`${item.kind}|${rawMode}|${state.selectMode ? 1 : 0}|${bodyText.length}:${bodyLines}|${ocr.length}:${ocrSig}|${String(view.title || item.title || '').length}`;
     };
 
     const estimateRowHeight = (row) => {
       const sig = rowHeightKey(row);
       const cached = state.rowHeights.get(row.item.id);
       if (cached && cached.sig === sig && cached.height > 24) return cached.height;
+      if(row.item.meta?.collectionPost&&!state.expandedPosts.has(row.item.id)&&!state.query.trim()){
+        return 170+(row.photos?.length===1?180:row.photos?.length?110:0)+(row.item.caption?38:0);
+      }
       const charsPerLine = Math.max(20, Math.floor(((state.lastListWidth || list?.clientWidth || 680) - 24) / 14));
       if (row.item.kind === 'image') {
         const ocrLines = (row.view?.ocrChildren || []).reduce((sum, child) => {
@@ -203,7 +208,8 @@
       if (kindOf(item) === 'markdown') return 'Markdown 文档';
       if (item.meta?.collectionUrl) {
         const {collectionDate: date, collectionAuthor: author} = item.meta;
-        const published = /^\d{4}-\d\d-\d\dT/.test(date) && Number.isFinite(Date.parse(date)) ? formatDate(date) : date;
+        const published = /^\d{4}-\d\d-\d\dT/.test(date) && Number.isFinite(Date.parse(date)) ?
+          new Date(date).toLocaleDateString('zh-CN') : date;
         return [author !== itemName(item,item.shelfView).title && author, published, item.source?.appName || '网页'].filter(Boolean).join(' · ');
       }
       if(item.source?.type==='selection')return item.source.appName||'选区';
@@ -263,7 +269,8 @@
       const checked = state.selectedIds.has(item.id);
       const selected = state.selectedId === item.id;
       const query = state.query.trim();
-      const showSwitch = hasDistinctClean(item, view);
+      const positioned = Array.isArray(item.meta?.collectionOffsets)&&item.meta.collectionOffsets.length===row.photos?.length;
+      const showSwitch = !positioned&&hasDistinctClean(item, view);
       const viewingRaw = showSwitch && state.rawModeIds.has(item.id);
 
       const el = document.createElement('article');
@@ -274,6 +281,7 @@
 
       let bodyText = viewingRaw ? rawBodyText(item) : cleanBodyText(item, view);
       const kind = kindOf(item);
+      if (positioned) bodyText=rawBodyText(item);
       if (urlBody) bodyText = '';
       if (kind === 'markdown' && bodyText.split('\n')[0].trim() === '# ' + name.title) {
         bodyText = bodyText.slice(bodyText.indexOf(name.title) + name.title.length).trimStart();
@@ -285,7 +293,7 @@
         ? `${item.meta.width}×${item.meta.height}`
         : (item.kind === 'image' ? 'PNG' : '');
 
-      let contentHtml = '', visual = '';
+      let contentHtml = '', visual = '', foldTop = '';
       if (item.kind === 'image') {
         const thumbSrc = row.imageSrc || item.thumbnail || '';
         const ocrChildren = view.ocrChildren || [];
@@ -309,12 +317,43 @@
         if (linkOnly && /^https?:\/\//i.test(url)) {
           contentHtml = `<p class="post-link-only">仅保存了网址 <button type="button" data-collection-url="${esc(url)}">打开原帖</button></p>`;
         }
-        if (bodyText) contentHtml = `<p class="entry-text">${highlight(bodyText, query, false)}</p>`;
-      }
-
-      if(row.photos?.length){
-        contentHtml+='<div class="post-photos">'+row.photos.map((photo,i)=>photo.missing?'<small>配图已移除</small>':
-          '<button type="button" data-photo="'+esc(photo.id)+'" aria-label="查看配图 '+(i+1)+'"><img loading="lazy" alt="配图 '+(i+1)+'" src="'+esc(photo.src)+'"></button>').join('')+'</div>';
+        const photos=row.photos||[];
+        const isPost=item.meta?.collectionPost&&!linkOnly;
+        const foldable=isPost&&!query&&(bodyText.length>150||bodyText.split('\n').length>4||photos.length>3||
+          positioned&&item.meta.collectionOffsets.some(n=>n<bodyText.length));
+        const collapsed=foldable&&!state.expandedPosts.has(item.id);
+        if(foldable&&!collapsed)foldTop='<button type="button" data-fold aria-expanded="true">收起全文</button>';
+        const paragraph=str=>str?'<p class="entry-text">'+highlight(str,query,false)+'</p>':'';
+        const gallery=(start,end,compact=false)=>{
+          if(start===end)return '';
+          return '<div class="post-photos'+(compact?' compact':foldable&&!collapsed||positioned&&query?' reading':'')+'">'+photos.slice(start,end).map((photo,j)=>{
+            const i=start+j;
+            if(photo.missing)return '<small>配图已移除</small>';
+            return '<button type="button" data-photo="'+esc(photo.id)+'" aria-label="查看配图 '+(i+1)+'"><img loading="lazy" alt="配图 '+(i+1)+'" src="'+esc(!collapsed&&photo.full||photo.src)+'"></button>';
+          }).join('')+'</div>';
+        };
+        if(collapsed){
+          const excerpt=bodyText.replace(/\s+/g,' ').trim();
+          contentHtml+=paragraph(excerpt.length>118?excerpt.slice(0,118).replace(/[\uD800-\uDBFF]$/,'')+'…':excerpt);
+          contentHtml+=gallery(0,Math.min(3,photos.length),photos.length>1);
+        }else if(positioned&&photos.length){
+          let cursor=0;
+          for(let i=0;i<photos.length;){
+            const at=item.meta.collectionOffsets[i];
+            const start=i++;
+            while(i<photos.length&&item.meta.collectionOffsets[i]===at)i++;
+            contentHtml+=paragraph(bodyText.slice(cursor,at).trim())+gallery(start,i);
+            cursor=at;
+          }
+          contentHtml+=paragraph(bodyText.slice(cursor).trim());
+        }else contentHtml+=paragraph(bodyText)+gallery(0,photos.length);
+        if(isPost){
+          const count=item.meta.collectionMissing?.length;
+          contentHtml+='<div class="post-tools">'+(foldable?'<button type="button" data-fold aria-expanded="'+!collapsed+'">'+
+            (collapsed?'展开全文'+(photos.length?' · '+photos.length+' 张图':''):'收起全文')+'</button>':'')+
+            (count?'<small>'+count+' 张配图未收进</small>':'')+
+            (/^https?:\/\//i.test(url)?'<button type="button" data-collection-url="'+esc(url)+'">查看原文 ↗</button>':'')+'</div>';
+        }
       }
       if(item.caption&&item.kind!=='image')contentHtml+='<p class="entry-text task-caption">'+highlight(item.caption,query,false)+'</p>';
       const verSwitchHtml = showSwitch
@@ -336,12 +375,12 @@
               <b title="${esc(name.full)}">${highlight(name.title, query, false)}</b>
               <time>${esc(formatDate(item.createdAt))}</time>
             </div>
-            ${verSwitchHtml}
+            ${foldTop}${verSwitchHtml}
           </div>
           ${contentHtml}
           <div class="entry-foot">
             <span class="entry-source" title="${esc(sourceLabelFor(item))}">${esc(sourceLabelFor(item))}</span>
-            <div class="entry-ops">${!item.meta?.noteId&&!item.meta?.workspace?'<button type="button" data-task-note>'+(item.caption?'编辑备注':'备注')+'</button>':''}${/^https?:\/\//i.test(item.meta?.collectionUrl||'')?'<button type="button" data-collection-url="'+esc(item.meta.collectionUrl)+'">查看原文</button>':''}${entryActionsHtml(item)}</div>
+            <div class="entry-ops">${!item.meta?.noteId&&!item.meta?.workspace?'<button type="button" data-task-note>'+(item.caption?'编辑备注':'备注')+'</button>':''}${!item.meta?.collectionPost&&/^https?:\/\//i.test(item.meta?.collectionUrl||'')?'<button type="button" data-collection-url="'+esc(item.meta.collectionUrl)+'">查看原文</button>':''}${entryActionsHtml(item)}</div>
           </div>
         </div>`;
 
@@ -507,6 +546,21 @@
       state.selectedId = itemId;
       state.focusId = itemId;
 
+      if(event.target.closest('[data-fold]')){
+        const opening=!state.expandedPosts.has(itemId);
+        const before=rowEl.getBoundingClientRect().top;
+        if(opening)state.expandedPosts.add(itemId);
+        else state.expandedPosts.delete(itemId);
+        if(!opening)scrollHost.scrollTop+=before-scrollHost.getBoundingClientRect().top;
+        renderList();
+        const next=list.querySelector('[data-item-id="'+CSS.escape(itemId)+'"]');
+        if(next){
+          if(opening)scrollHost.scrollTop+=next.getBoundingClientRect().top-before;
+          else next.scrollIntoView({block:'start'});
+          if(event.detail===0)next.querySelector('[data-fold]')?.focus({preventScroll:true});
+        }
+        return;
+      }
       const photo=event.target.closest('[data-photo]');
       if(photo){fire('photo',photo.dataset.photo);return;}
       if(event.target.closest('[data-task-note]')){
@@ -570,7 +624,7 @@
         callbacks.onBack?.();
         return;
       }
-      if (inField) return;
+      if (inField || event.target.closest?.('button')&&['Enter',' '].includes(event.key)) return;
       const rows = filteredRows();
       if (!rows.length) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -612,6 +666,7 @@
           state.selectMode = false;
           state.selectedId = '';
           state.focusId = '';
+          state.expandedPosts.clear();
           state.rawModeIds.clear();
           state.rowHeights.clear();
           state.filter = 'all';

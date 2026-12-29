@@ -337,6 +337,29 @@ async function runUiTests() {
         assert.equal(res.rawText, '三栏紧凑工作集方案\n\n  与键盘流设计');
       });
 
+      await test('UI: post expansion keeps photo position and provides collapse controls at both ends', async () => {
+        await session.evaluate(`(async()=>{
+          const item=(await window.suira.tasks.list())[0].items[0];
+          item.meta.collectionOffsets=[9];
+          window.updateTasks();
+        })()`);
+        await until(()=>session.evaluate(`!!document.querySelector('[data-item-id="i1"] [data-fold]')`),3000,'collapsed post');
+        const result=await session.evaluate(`(()=>{
+          const row=()=>document.querySelector('[data-item-id="i1"]');
+          row().querySelector('[data-fold]').click();
+          const order=[...row().querySelectorAll('.entry-text,[data-photo]')].map(n=>n.dataset.photo||n.textContent);
+          const buttons=row().querySelectorAll('[data-fold]');
+          buttons[buttons.length-1].click();
+          return [order,buttons.length,row().querySelector('[data-fold]').getAttribute('aria-expanded')];
+        })()`);
+        assert.deepEqual(result,[['三栏紧凑工作集方案','pic1','与键盘流设计'],2,'false']);
+        await session.evaluate(`(async()=>{
+          delete (await window.suira.tasks.list())[0].items[0].meta.collectionOffsets;
+          window.updateTasks();
+        })()`);
+        await until(()=>session.evaluate(`!!document.querySelector('[data-item-id="i1"] [data-ver]')`),3000,'legacy post');
+      });
+
       await test('UI: type filter, OCR search keeps parent image row & highlights inline OCR block, pinyin search works', async () => {
         await session.evaluate(`(() => {
           const input = document.getElementById('shelf-search');

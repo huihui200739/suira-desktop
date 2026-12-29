@@ -847,7 +847,7 @@ function renderTaskDetail() {
 
   const rows = task.items.map((item) => ({
     item,
-    photos:item.photos?.map(p=>({...p,src:p.thumbnail||previewImageSource(p)})),
+    photos:item.photos?.map(p=>({...p,src:p.thumbnail||previewImageSource(p),full:previewImageSource(p)})),
     view: taskItemView(item),
     imageSrc: item.kind === 'image' ? previewImageSource(item) : ''
   }));

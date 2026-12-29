@@ -96,3 +96,21 @@ footer{position:sticky;bottom:0;padding:10px 0 12px;background:var(--base)}
 #pair button{width:100%;margin-bottom:10px}
 body:has(#choose:not([hidden])){min-height:410px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#pictures:has(label:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
+#pictures label[data-error] img{visibility:hidden}
+#pictures label[data-error]::before{content:attr(data-error);position:absolute;inset:22px 0 0;display:grid;place-items:center;color:var(--muted);font-size:12px}
+#pictures label[data-failed]{box-shadow:inset 0 0 0 2px light-dark(#b96022,#ffbc80)}
+#pictures label[data-failed] img{opacity:.65}
+#media-actions{display:flex;align-items:center;gap:8px;margin-top:6px}
+#media-actions button{color:var(--blue);font-size:12px;padding:4px 0}
+#allow{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:245px}
+#select-all{flex:none}
+
+#card:has(#pictures:not([hidden]) label:nth-child(3)) #body{max-height:96px}
+#pictures:has(label:nth-child(3)){max-height:132px}
+#pictures:has(label:nth-child(3)) label{height:64px}
+#media-actions{float:right;margin-top:7px}
+#media-actions:has(#allow:not([hidden])){float:none}
+#details{min-height:26px;gap:6px}
+#annotation{clear:both}
