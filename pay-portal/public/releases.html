@@ -24,7 +24,7 @@
       <a class="order" href="/#recover">查询订单</a>
       <div class="quick-actions">
         <a class="button button--blue" href="/#checkout">购买</a>
-        <a class="button button--outline" href="/download/Suira-0.2.119-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
+        <a class="button button--outline" href="/download/Suira-0.2.120-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载</a>
       </div>
       <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="打开导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
     </div>
@@ -36,6 +36,7 @@
     <p>已安装随序？打开随手面板，点击右上角「…」，选择「检查更新」。</p>
     <div class="log-layout">
       <nav class="versions" aria-label="版本导航">
+        <a href="#v0.2.120">v0.2.120</a>
         <a href="#v0.2.119">v0.2.119</a>
         <a href="#v0.2.118">v0.2.118</a>
         <a href="#v0.2.117">v0.2.117</a>
@@ -79,10 +80,23 @@
         <a href="#v0.2.79">v0.2.79</a>
       </nav>
       <div class="entries">
+      <article id="v0.2.120">
+        <div class="release-head"><h2><a href="#v0.2.120">v0.2.120</a></h2>
+          <time datetime="2026-12-29">2026-12-29</time>
+          <a class="button button--blue" href="/download/Suira-0.2.120-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载最新版</a>
+        </div>
+        <ol>
+          <li>随手收集和框选收集会显示目标任务。收集后，点击右下角提示里的任务名即可打开任务，也可以改放或撤销。</li>
+          <li>连续收集的任务列表沿用首页的彩色文件夹，并显示本次收集时长。框选期间即使连续收集到期，截图仍会存入开始框选时显示的任务。</li>
+          <li>任务首页输入框改用 Ctrl + ↓ 选择任务，避免触发 Alt 悬浮面板。选好任务或按 Esc 后可继续输入。任务详情底栏也更紧凑了。</li>
+          <li>修复竖图、细长截图和小图的预览按钮错位问题。关闭、钉图、下载和标注按钮都留在预览卡片内。</li>
+          <li>安装包 142.0 MB，尚未进行 Windows 代码签名。SHA-256 <code style="overflow-wrap:anywhere">9C658BA5A90A9A14C1965B6C55B5DC749D2A4F4EE823E09AAC6152B40AF7B9C3</code></li>
+        </ol>
+      </article>
       <article id="v0.2.119">
         <div class="release-head"><h2><a href="#v0.2.119">v0.2.119</a></h2>
           <time datetime="2026-12-29">2026-12-29</time>
-          <a class="button button--blue" href="/download/Suira-0.2.119-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载最新版</a>
+          <a class="button button--blue" href="/download/Suira-0.2.119-x64.exe"><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>下载此版本</a>
         </div>
         <ol>
           <li>全局快捷键被占用时，随序会每 2 秒重试。在「设置 → 快捷键」开启「冲突时随序优先」，即可优先响应已绑定的 Alt + 字母、数字、减号和等号。默认关闭，开启后其他软件可能收不到这些组合键。</li>
