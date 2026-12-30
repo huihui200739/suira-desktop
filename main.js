@@ -1500,7 +1500,40 @@ function appWindowDetails() {
   };
 }
 
+let pendingPanelIcons = null;
+function boundPanelIcons() {
+  const paths = [...new Set(Object.values(store.getPanelBindings())
+    .filter(binding => binding.type === 'app' && /^[a-z]:[\\/]/i.test(binding.target))
+    .map(binding => binding.target))];
+  if (!paths.length) return null;
+  const id = JSON.stringify(paths);
+  if (pendingPanelIcons?.id === id) return pendingPanelIcons;
+  const job = {id, icons:{}, previews:{}};
+  pendingPanelIcons = job;
+  const full = getAppIconLoader().getMany(paths).then(icons => {
+    job.icons = icons;
+  }).catch(() => {}).finally(() => {
+    if (pendingPanelIcons === job) pendingPanelIcons = null;
+  });
+  // A cold resource helper can take longer than window creation. Start a
+  // shell preview only for a cold batch and use each icon as soon as it arrives.
+  const preview = new Promise(resolve => setTimeout(resolve, 30)).then(async () => {
+    if (pendingPanelIcons !== job) return;
+    await Promise.all(paths.map(async target => {
+      try {
+        const file = /\.lnk$/i.test(target) ? shell.readShortcutLink(target).target : target;
+        if (!/^[a-z]:[\\/].*\.exe$/i.test(file)) return;
+        const icon = await app.getFileIcon(file, {size:'large'});
+        if (!icon.isEmpty()) job.previews[target] = icon.toDataURL();
+      } catch {}
+    }));
+  });
+  job.ready = Promise.race([full, preview]);
+  return job;
+}
+
 function createQuickWindow() {
+  const icons = boundPanelIcons();
   quickWindow = windowIpc.create('panel', {
     width: QUICK_WIDTH,
     height: QUICK_HEIGHT,
@@ -1534,6 +1567,7 @@ function createQuickWindow() {
   prepareFloatingSurface(quickWindow, 12, true);
   quickWindow.__instantTransitions=panelNative.disableTransitions(quickWindow);
   quickWindow.on('will-resize',event=>event.preventDefault());
+  quickWindow.__firstIcons = icons;
   positionQuickPanel(quickWindow);
   quickWindow.__loaded=quickWindow.loadFile(path.join(__dirname, 'src', 'quickpanel.html'));
   quickWindow.__loaded.catch(error=>console.warn('面板加载失败:',error.message));
@@ -6256,7 +6290,22 @@ function registerIpc() {
     await new Promise(r => setTimeout(r, 90));
     return toggleFocusMode({ excludePid: process.pid, keepHwnd });
   });
-  windowIpc.handle('panel:state', panelState);
+  windowIpc.handle('panel:state', async event => {
+    const win = quickWindow;
+    const icons = win?.webContents === event.sender && win.__firstIcons;
+    if (!icons) return panelState();
+    // Do not hold up the panel for an inaccessible shortcut. The regular
+    // apps:icons queue shares the same in-flight request and handles misses.
+    await Promise.race([icons.ready, new Promise(resolve => setTimeout(resolve, 24))]);
+    const {icons:ready, previews:preview} = icons;
+    win.__firstIcons = null;
+    const snapshot = panelState();
+    for (const key of snapshot.keys) {
+      if (key.appPath && ready[key.appPath]) key.icon = ready[key.appPath];
+      else if (key.appPath && preview[key.appPath]) key.previewIcon = preview[key.appPath];
+    }
+    return snapshot;
+  });
   windowIpc.handle('panel:conflicts', async () => {
     const stateSnapshot = panelState();
     const snap = shortcutManager?.snapshot?.() || { bindings: shortcutBindings(), status: {} };
@@ -7526,6 +7575,9 @@ async function initialize() {
   const version = store.data.panelShortcutVersion;
   const upgraded = upgradeCollectionKeys(alignedPanel.ok ? alignedPanel.bindings : currentPanel, shortcuts, version, momentaryAccelerator());
   await store.setPanelConfiguration(upgraded.bindings, upgraded.settings, Math.max(version, 3));
+  // Warm only locally bound applications, once. The loader deduplicates
+  // pending work and survives idle disposal of the quick window.
+  boundPanelIcons();
   await migrateLegacyHistory();  // 按保留策略启动清理一次：过期内容不该等到下一次复制才消失
   store.prune();
   await store.save();

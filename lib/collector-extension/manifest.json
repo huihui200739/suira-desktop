@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "随序 · 收进任务",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "主动收集选区、帖子正文、来源和配图到本机随序。",
   "permissions": [
     "activeTab",

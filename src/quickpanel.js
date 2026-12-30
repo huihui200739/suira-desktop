@@ -275,7 +275,7 @@ function keyMarkup(key) {
     display && !['Alt+' + key.key, key.key === '-' ? 'Alt+Minus' : key.key === '=' ? 'Alt+Plus' : ''].includes(globalKey);
   const badge = special ? display : key.key;
   const inner = bound || custom
-    ? `${conflictDot}<span class="key-glyph">${key.appPath?`<span class="key-app-icon" data-icon-path="${escapeHtml(key.appPath)}">${appIconMarkup(key.appPath,'',key.label)}</span>`:glyph}</span><i class="key-badge${special ? ' key-trigger' : ''}">${escapeHtml(badge)}</i>`
+    ? `${conflictDot}<span class="key-glyph">${key.appPath?`<span class="key-app-icon" data-icon-path="${escapeHtml(key.appPath)}">${appIconMarkup(key.appPath,key.previewIcon,key.label)}</span>`:glyph}</span><i class="key-badge${special ? ' key-trigger' : ''}">${escapeHtml(badge)}</i>`
     : key.state === 'unimplemented'
       ? `<span class="key-letter">${escapeHtml(key.key)}</span>`
       : `<span class="key-letter">${escapeHtml(key.key)}</span>`;
@@ -983,7 +983,7 @@ function appToneIndex(label) {
 }
 function appIconMarkup(filePath, icon = '', name = '') {
   const image = appIconCache.get(filePath) || icon;
-  if (image) return `<img src="${escapeHtml(image)}" alt="" decoding="async">`;
+  if (image) return `<img src="${escapeHtml(image)}" alt="" decoding="${state.mode === 'actions' ? 'sync' : 'async'}">`;
   const mono = appMonogram(name, filePath);
   const tone = appToneIndex(name || filePath);
   return `<span class="app-monogram" data-tone="${tone}" aria-hidden="true">${escapeHtml(mono)}</span>`;
@@ -1686,6 +1686,7 @@ async function loadState() {
     if (revision !== panelRevision) return;
     state.rows = snapshot?.rows || [];
     state.keys = snapshot?.keys || [];
+    for (const key of state.keys) if (key.appPath && key.icon) appIconCache.set(key.appPath, key.icon);
     state.count = snapshot?.count || state.keys.length;
     state.tools = snapshot?.tools || [];
     state.actions = snapshot?.actions || [];

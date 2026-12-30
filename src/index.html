@@ -131,7 +131,7 @@
             </div>
 
             <div class="detail-body" id="task-body" hidden>
-              <div class="detail-scroll" id="detail-scroll">
+              <div class="reader-head">
                 <header class="d-header shelf-task-head">
                   <div class="d-title-left">
                     <button type="button" class="d-back" id="shelf-back" aria-label="返回全部任务" title="返回全部任务 (Esc)">
@@ -166,6 +166,39 @@
                   <button id="task-delete" type="button" role="menuitem" class="danger">删除任务</button>
                 </div>
 
+                <div class="stream-bar shelf-toolbar" role="toolbar" aria-label="任务内容筛选与搜索">
+                  <div class="shelf-type-filters text-filters" aria-label="按内容类型筛选">
+                    <button type="button" data-shelf-filter="all" aria-pressed="true">全部 <span class="num">0</span></button>
+                    <button type="button" data-shelf-filter="note" aria-pressed="false" hidden>速记</button>
+                    <button type="button" data-shelf-filter="markdown" aria-pressed="false" hidden>文档</button>
+                    <button type="button" data-shelf-filter="text" aria-pressed="false">文字 <span class="num">0</span></button>
+                    <button type="button" data-shelf-filter="image" aria-pressed="false">图片 <span class="num">0</span></button>
+                    <button type="button" data-shelf-filter="link" aria-pressed="false">链接 <span class="num">0</span></button>
+                    <button type="button" data-shelf-filter="files" aria-pressed="false">文件 <span class="num">0</span></button>
+                  </div>
+                  <div class="stream-tools">
+                    <button id="outline-toggle" class="d-quiet" type="button" aria-controls="task-outline" aria-expanded="false">目录</button>
+                    <label class="compact-search shelf-search">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                      <input id="shelf-search" type="search" placeholder="在此任务中搜索" aria-label="在此任务中搜索" title="在此任务中搜索 (Ctrl+F)" aria-keyshortcuts="Control+f">
+                    </label>
+                    <label class="visually-hidden" for="shelf-sort">排序方式</label>
+                    <select id="shelf-sort" class="stream-sort" aria-label="排序">
+                      <option value="order">收集顺序</option>
+                      <option value="newest">最新优先</option>
+                      <option value="kind">按类型</option>
+                    </select>
+                    <button class="d-quiet quiet-btn stream-select-btn" id="shelf-select-toggle" type="button" aria-pressed="false">多选</button>
+                  </div>
+                </div>
+
+              </div>
+              <div class="reader-frame">
+                <nav class="reader-side" id="task-outline" aria-label="任务目录">
+                  <div class="reader-label">内容目录 <span id="outline-count"></span></div>
+                  <div id="outline-list"></div>
+                </nav>
+                <div class="detail-scroll" id="detail-scroll">
                 <div class="scene-deck task-context-capsule" id="task-context-capsule" role="region" aria-label="桌面工作现场">
                   <div class="scene-zipper" id="scene-zipper" aria-hidden="true">
                     <span class="scene-zipper-teeth"></span>
@@ -188,35 +221,18 @@
                   </div>
                 </div>
 
-                <div class="stream-bar shelf-toolbar" role="toolbar" aria-label="任务内容筛选与搜索">
-                  <div class="shelf-type-filters text-filters" aria-label="按内容类型筛选">
-                    <button type="button" data-shelf-filter="all" aria-pressed="true">全部 <span class="num">0</span></button>
-                    <button type="button" data-shelf-filter="note" aria-pressed="false" hidden>速记</button>
-                    <button type="button" data-shelf-filter="markdown" aria-pressed="false" hidden>文档</button>
-                    <button type="button" data-shelf-filter="text" aria-pressed="false">文字 <span class="num">0</span></button>
-                    <button type="button" data-shelf-filter="image" aria-pressed="false">图片 <span class="num">0</span></button>
-                    <button type="button" data-shelf-filter="link" aria-pressed="false">链接 <span class="num">0</span></button>
-                    <button type="button" data-shelf-filter="files" aria-pressed="false">文件 <span class="num">0</span></button>
-                  </div>
-                  <div class="stream-tools">
-                    <label class="compact-search shelf-search">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-                      <input id="shelf-search" type="search" placeholder="在此任务中搜索" aria-label="在此任务中搜索">
-                    </label>
-                    <label class="visually-hidden" for="shelf-sort">排序方式</label>
-                    <select id="shelf-sort" class="stream-sort" aria-label="排序">
-                      <option value="order">收集顺序</option>
-                      <option value="newest">最新优先</option>
-                      <option value="kind">按类型</option>
-                    </select>
-                    <button class="d-quiet quiet-btn stream-select-btn" id="shelf-select-toggle" type="button" aria-pressed="false">多选</button>
-                  </div>
-                </div>
-
                 <div class="reading-stream task-items" id="task-items" role="list" aria-label="任务内容"></div>
+                </div>
+                <aside class="reader-side" id="task-gallery" aria-label="图片速览" hidden>
+                  <div class="reader-label">图片速览 <span id="gallery-count"></span></div>
+                  <div id="gallery-list"></div>
+                </aside>
               </div>
-
               <footer class="detail-foot">
+                <div class="reader-jumps">
+                  <button type="button" id="reader-top" aria-label="回到顶部" title="回到顶部"><svg viewBox="0 0 24 24"><path d="M5 4h14M6 14l6-6 6 6M12 9v12"/></svg></button>
+                  <button type="button" id="reader-end" aria-label="跳到底部" title="跳到底部"><svg viewBox="0 0 24 24"><path d="M5 20h14M6 10l6 6 6-6M12 15V3"/></svg></button>
+                </div>
                 <span id="task-content-count">共 0 项，本地加密保存</span>
                 <div class="detail-foot-btns">
                   <button type="button" class="d-quiet" id="station-add">收进此任务</button>

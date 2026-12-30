@@ -14,6 +14,8 @@ async function until(fn){let last;const deadline=Date.now()+20000;for(let n=0;n<
   const {SuiraStore}=require('../lib/store');
   const store=new SuiraStore(path.join(tmp,'profile','suira-data.json'));
   await store.updateSettings({panelGuideSeen:false,recordClipboard:false});
+  const testApp=process.env.SUIRA_TEST_APP_ICON||path.join(process.env.WINDIR,'System32','notepad.exe');
+  await store.setPanelBindings({'2':{type:'app',target:testApp,name:'微信'}});
   await store.save();
   const menu=path.join(tmp,'menu');fs.mkdirSync(menu);
   const names=['微信','微信开发者工具','记事本','终端'];
@@ -36,6 +38,11 @@ require('node:fs').watchFile(signal,{interval:50,persistent:false},stat=>{
 });
 dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]});
 const index=require(${JSON.stringify(path.join(root,'lib','app-index.js'))}),Base=index.AppIndex;index.AppIndex=class extends Base{constructor(options){super({...options,roots:[${JSON.stringify(menu)}]});}};
+ipcMain.once('quick:prepared',event=>{
+  event.sender.executeJavaScript("Boolean(document.querySelector('.key[data-key=\\"2\\"] .key-app-icon img')?.naturalWidth)").then(ready=>{
+    require('node:fs').writeFileSync(require('node:path').join(__dirname,'first-frame'),String(ready));
+  });
+});
 const handle=ipcMain.handle.bind(ipcMain);ipcMain.handle=(name,fn)=>handle(name,name==='app:info'?async(...args)=>({...await fn(...args),windows:BrowserWindow.getAllWindows().map(w=>({url:w.webContents.getURL(),bounds:w.getBounds(),display:screen.getDisplayMatching(w.getBounds()).bounds,area:screen.getDisplayMatching(w.getBounds()).workArea,full:Boolean(w.__launchpadFullscreen),visible:w.isVisible(),nativeBlur:Boolean(w.__nativeBlur)}))}):fn);
 require(${JSON.stringify(path.join(root,'main.js'))});`);
   const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
@@ -52,6 +59,9 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   await until(()=>panel.evaluate('document.querySelectorAll(".key").length===38'));
   const info=async()=> (await main.evaluate('window.suira.app.info()')).windows.find(w=>w.url.endsWith('/quickpanel.html'));
   await until(async()=>(await info()).visible);await wait(200);assert.equal((await info()).nativeBlur,nativeBackdropExpected,'Rounded panel follows native backdrop support');
+  await until(()=>fs.existsSync(path.join(tmp,'first-frame')));
+  assert.equal(fs.readFileSync(path.join(tmp,'first-frame'),'utf8'),'true','bound application image decoded at panel preparation');
+  console.log('PASS native binding icon decoded by first prepared frame');
   await until(()=>panel.evaluate('!document.getElementById("panel-guide").hidden'));
   assert.equal(await panel.evaluate('getComputedStyle(document.querySelector(".foot-hints")).display'),'none');
   await panel.evaluate(`document.getElementById('guide-close').click();true`);

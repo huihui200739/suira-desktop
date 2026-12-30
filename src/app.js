@@ -814,6 +814,7 @@ function renderTaskDetail() {
   const suspended = Boolean(snapshot?.suspended);
 
   $('#task-title').textContent = task.title;
+  $('#task-title').title = task.title;
   const doneBtn = $('#task-done');
   if (doneBtn) {
     doneBtn.classList.toggle('is-done', isDone);
@@ -3575,7 +3576,9 @@ function installEvents() {
     if (cycleWorkbenchPage(event)) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
         && $('#modal').hidden && $('#preview').hidden && !document.querySelector('.cmd-overlay-backdrop')) {
-      const field = state.page === 'agents' && $('#ar-detail-backdrop').hidden ? $('#ar-search-input') : state.page === 'library' ? $('#library-search') : state.page === 'shelf' && state.shelfViewMode === 'overview' ? $('#task-search') : null;
+      const field = state.page === 'agents' && $('#ar-detail-backdrop').hidden ? $('#ar-search-input') :
+        state.page === 'library' ? $('#library-search') :
+        state.page === 'shelf' ? $(state.shelfViewMode === 'overview' ? '#task-search' : '#shelf-search') : null;
       if (field?.id === 'task-search' && station?.home) station.showAll();
       if (field?.checkVisibility()) {
         event.preventDefault();

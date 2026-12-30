@@ -331,7 +331,7 @@ async function runUiTests() {
         assert.ok(await session.evaluate(`document.querySelector('#task-items [data-item-id="i1"] [data-photo="pic1"] img').getBoundingClientRect().width > 200`));
         assert.equal(await session.evaluate(`document.querySelector('#task-items [data-item-id="i3"] .entry-kind').textContent`), '链接');
         assert.equal(await session.evaluate(`document.querySelector('#task-items .post-link-only button').dataset.collectionUrl`), 'https://github.com/huihui200739/suira-desktop');
-        assert.deepEqual(res.chips, ['全部 4', '文字 1', '图片 1', '链接 1', '文件 1']);
+        assert.deepEqual(res.chips, ['全部 4', '文字 1', '图片 2', '链接 1', '文件 1']);
         assert.equal(res.primaryBtns, 1, 'At most one visible primary hero button in detail view');
         assert.equal(res.cleanText, '三栏紧凑工作集方案与键盘流设计');
         assert.equal(res.rawText, '三栏紧凑工作集方案\n\n  与键盘流设计');
@@ -465,6 +465,11 @@ async function runUiTests() {
         assert.equal(virt.chipCount, 3, 'Scene chips should list doc, pin, and link');
         assert.equal(virt.boxHi, true, 'Hovering scene chip must highlight matching desktop mini-screen box');
 
+        const anchor = await session.evaluate(`document.getElementById('shelf-back').getBoundingClientRect().top`);
+        await session.evaluate(`document.querySelector('[data-jump="1200"]').click()`);
+        await until(() => session.evaluate(`document.querySelector('[data-item-id="big-1200"]')?.getBoundingClientRect().top >= document.getElementById('detail-scroll').getBoundingClientRect().top-1`), 3000, 'jump to an unmounted entry');
+        await session.evaluate(`document.getElementById('reader-top').click()`);
+        await until(() => session.evaluate(`document.getElementById('detail-scroll').scrollTop===0`),3000,'return to start');
         // Scroll to bottom of variable-height 2000-item list -> last row renders, then search matching 200 items (>80) -> never blank
         await session.evaluate(`(() => {
           const host = document.getElementById('detail-scroll');
@@ -472,6 +477,8 @@ async function runUiTests() {
           host.dispatchEvent(new Event('scroll'));
         })()`);
         await until(() => session.evaluate(`Boolean(document.querySelector('#task-items .shelf-row[data-item-id="big-1999"]'))`), 3000, 'bottom variable-height item big-1999');
+        assert.equal(await session.evaluate(`document.getElementById('shelf-back').getBoundingClientRect().top`),anchor);
+        assert.equal(await session.evaluate(`document.getElementById('shelf-search').getBoundingClientRect().top>0`),true);
 
         await session.evaluate(`(() => {
           const input = document.getElementById('shelf-search');
@@ -509,6 +516,13 @@ async function runUiTests() {
           host.dispatchEvent(new Event('scroll'));
         })()`);
         await until(() => session.evaluate(`Boolean(document.querySelector('#task-items .shelf-row[data-item-id="big-1999"]'))`), 3000, 'bottom item big-1999 after narrow viewport resize');
+        assert.equal(await session.evaluate(`(()=>{
+          document.getElementById('outline-toggle').click();
+          const index=document.getElementById('task-outline');
+          const visible=index.checkVisibility();
+          index.querySelector('button').click();
+          return visible&&!index.checkVisibility()&&document.getElementById('detail-scroll').scrollTop<800;
+        })()`),true);
       });
     } finally {
       await session.close();

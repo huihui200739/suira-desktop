@@ -190,6 +190,47 @@ let ctx;
   await page.click('#send');
   await page.waitForFunction(()=>document.querySelector('#msg').textContent.includes('未保存'));
   assert.equal(task.itemIds.length,4,'a failed image-only post must never silently become a link');
+  // A timeline row contains a presentational article. Its quotation and
+  // teaser are not the article content. Read the canonical detail in a tab.
+  const permalink='/studio/status/7890';
+  const card='<div role="article" data-href="'+permalink+'"><article role="none">'+
+    '<a href="/studio">Studio</a><div lang="en">Teaser</div>'+
+    '<a href="'+permalink+'">Article<br>Palette<img src="https://pbs.twimg.com/media/palette.png"></a>'+
+    '<div data-slot="embedded-tweet-frame"><article role="none"><div lang="en">Quote</div></article></div>'+
+    '<div role="group"><button aria-label="回复">回复</button><button>点赞</button></div></article></div>';
+  const detail='<article><a href="/studio">Studio</a><div lang="en">Teaser</div>'+
+    '<a data-article-part="cover"><img src="https://pbs.twimg.com/media/cover.png"></a>'+
+    '<h1 data-article-part="title">Palette</h1><div data-article-part="body">'+
+    '<div data-article-body-html style="display:contents"><p>Before</p><figure><img src="https://pbs.twimg.com/media/palette.png"></figure><p>After</p></div></div>'+
+    '<a href="'+permalink+'">今天</a></article>';
+  await ctx.route('https://x.com/studio',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:card}));
+  await ctx.route('https://x.com'+permalink,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:detail}));
+  await feed.goto('https://x.com/studio');
+  // Attach Playwright's network routing before the first extension-created
+  // navigation. Chromium otherwise starts its first request outside the mock.
+  await worker.evaluate(()=>{
+    const create=chrome.tabs.create.bind(chrome.tabs);
+    chrome.tabs.create=async options=>{
+      const tab=await create({...options,url:'about:blank'});
+      await new Promise(resolve=>setTimeout(resolve,250));
+      return chrome.tabs.update(tab.id,{url:options.url});
+    };
+  });
+  const tabs=ctx.pages().length;
+  await feed.locator('[data-suira-action]').click();
+  for(let i=0;task.itemIds.length<5&&i<100;i++)await page.waitForTimeout(100);
+  const article=store.getItem(task.itemIds[4]);
+  assert.equal(article?.text,'Before\n\nAfter');
+  assert.equal(article.title,'Palette');
+  assert.deepEqual(article.meta.collectionOffsets,[0,6]);
+  assert.equal(ctx.pages().length,tabs);
+  assert.equal(feed.url(),'https://x.com/studio');
+  await page.reload();
+  await page.waitForSelector('#reread');
+  assert.equal(await page.innerText('#reread'),'读取全文');
+  await page.click('#reread');
+  await page.waitForFunction(()=>document.querySelector('#body').value==='Before\n\nAfter');
+  assert.equal(await page.locator('#pictures input').count(),2);
   await page.click('#connection');
   await page.click('#disconnect');
   await page.waitForSelector('#pair');

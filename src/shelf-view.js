@@ -130,10 +130,11 @@
       ].filter(Boolean).join('\n').toLocaleLowerCase();
     };
 
+    const hasPictures = row => row.photos?.some(photo => !photo.missing);
     const filteredRows = () => {
       const query = state.query.trim().toLocaleLowerCase();
       const rows = currentRows().filter((row) => {
-        const kindMatch = state.filter === 'all' || kindOf(row.item) === state.filter;
+        const kindMatch = state.filter === 'all' || kindOf(row.item) === state.filter || (state.filter === 'image' && hasPictures(row));
         const textMatch = !query || rowSearchText(row).includes(query) || rowMatchesPinyin(row);
         return kindMatch && textMatch;
       });
@@ -147,6 +148,7 @@
     const focusRow = (id) => {
       if (!id || !list) return;
       const row = list.querySelector(`[data-item-id="${CSS.escape(id)}"]`);
+      if (!row && offsets) return jump(displayed.findIndex(entry=>entry.item.id===id));
       if (row) {
         row.focus({ preventScroll: true });
         row.scrollIntoView({ block: 'nearest' });
@@ -174,11 +176,13 @@
       for (const row of rows) {
         const kind = kindOf(row.item);
         if (Object.hasOwn(counts, kind)) counts[kind] += 1;
+        if (kind !== 'image' && hasPictures(row)) counts.image += 1;
       }
       root.querySelectorAll('[data-shelf-filter]').forEach((button) => {
         const key = button.dataset.shelfFilter;
         const label = key === 'all' ? '全部' : (key === 'image' ? '图片' : (KIND_LABELS[key] || key));
         const active = state.filter === key;
+        if (key === 'image') button.title = '包含截图和配图的内容，按条目计数';
         if (key === 'note' || key === 'markdown') button.hidden = !active && !counts[key];
         button.setAttribute('aria-pressed', String(active));
         button.classList.toggle('is-active', active);
@@ -319,8 +323,8 @@
         }
         const photos=row.photos||[];
         const isPost=item.meta?.collectionPost&&!linkOnly;
-        const foldable=isPost&&!query&&(bodyText.length>150||bodyText.split('\n').length>4||photos.length>3||
-          positioned&&item.meta.collectionOffsets.some(n=>n<bodyText.length));
+        const foldable=!query&&(isPost ? bodyText.length>150||bodyText.split('\n').length>4||photos.length>3||
+          positioned&&item.meta.collectionOffsets.some(n=>n<bodyText.length) : bodyText.length>600||bodyText.split('\n').length>12);
         const collapsed=foldable&&!state.expandedPosts.has(item.id);
         if(foldable&&!collapsed)foldTop='<button type="button" data-fold aria-expanded="true">收起全文</button>';
         const paragraph=str=>str?'<p class="entry-text">'+highlight(str,query,false)+'</p>':'';
@@ -335,7 +339,7 @@
         if(collapsed){
           const excerpt=bodyText.replace(/\s+/g,' ').trim();
           contentHtml+=paragraph(excerpt.length>118?excerpt.slice(0,118).replace(/[\uD800-\uDBFF]$/,'')+'…':excerpt);
-          contentHtml+=gallery(0,Math.min(3,photos.length),photos.length>1);
+          contentHtml+=gallery(0,Math.min(4,photos.length),photos.length>1);
         }else if(positioned&&photos.length){
           let cursor=0;
           for(let i=0;i<photos.length;){
@@ -347,12 +351,12 @@
           }
           contentHtml+=paragraph(bodyText.slice(cursor).trim());
         }else contentHtml+=paragraph(bodyText)+gallery(0,photos.length);
-        if(isPost){
-          const count=item.meta.collectionMissing?.length;
+        if(isPost||foldable){
+          const count=item.meta?.collectionMissing?.length;
           contentHtml+='<div class="post-tools">'+(foldable?'<button type="button" data-fold aria-expanded="'+!collapsed+'">'+
             (collapsed?'展开全文'+(photos.length?' · '+photos.length+' 张图':''):'收起全文')+'</button>':'')+
             (count?'<small>'+count+' 张配图未收进</small>':'')+
-            (/^https?:\/\//i.test(url)?'<button type="button" data-collection-url="'+esc(url)+'">查看原文 ↗</button>':'')+'</div>';
+            (isPost&&/^https?:\/\//i.test(url)?'<button type="button" data-collection-url="'+esc(url)+'">查看原文 ↗</button>':'')+'</div>';
         }
       }
       if(item.caption&&item.kind!=='image')contentHtml+='<p class="entry-text task-caption">'+highlight(item.caption,query,false)+'</p>';
@@ -387,13 +391,130 @@
       return el;
     };
 
-    const renderList = () => {
+    const outline = root.querySelector('#task-outline');
+    const indexList = root.querySelector('#outline-list');
+    const toggle = root.querySelector('#outline-toggle');
+    const gallery = root.querySelector('#gallery-list');
+    const topButton = root.querySelector('#reader-top');
+    const endButton = root.querySelector('#reader-end');
+    let displayed = [], offsets, heights, measuredWidth, activeIndex = -1, mountedRange = '';
+    const closeIndex = () => {
+      outline.classList.remove('is-open');
+      toggle.setAttribute('aria-expanded','false');
+    };
+    toggle.addEventListener('click', () => {
+      const open = outline.classList.toggle('is-open');
+      toggle.setAttribute('aria-expanded',String(open));
+      if (open) indexList.children[Math.max(activeIndex,0)]?.focus();
+    });
+    root.addEventListener('focusin', event => {
+      if (!event.target.closest('#task-outline,#outline-toggle')) closeIndex();
+    });
+    root.addEventListener('pointerdown', event => {
+      if (!event.target.closest('#task-outline,#outline-toggle')) closeIndex();
+    });
+    root.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && outline.classList.contains('is-open')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeIndex();
+        toggle.focus();
+      }
+    },true);
+    const renderSides = rows => {
+      const pics = [];
+      activeIndex = -1;
+      root.querySelector('#outline-count').textContent = rows.length + ' 项';
+      indexList.innerHTML = rows.map(({item,view,photos,imageSrc},i) => {
+        const title = itemName(item,view).full;
+        const snippet = (item.caption || cleanBodyText(item,view)).slice(0,90).replace(/\s+/g,' ').trim();
+        const label = snippet && (item.meta?.collectionAuthor === title || ['识别文字','屏幕截图','提取文字','剪贴板图片'].includes(title)) ? snippet : title;
+        if (item.kind === 'image' && (item.thumbnail || imageSrc)) pics.push({id:item.id,src:item.thumbnail||imageSrc,title:label});
+        for (const p of photos || []) if (!p.missing && p.src) pics.push({id:p.id,src:p.src,title:label});
+        return '<button type="button" data-jump="'+i+'" title="'+esc(label)+'"><small>'+(i+1)+'</small><span>'+esc(label)+'</span></button>';
+      }).join('');
+      toggle.disabled = !rows.length;
+      if (!rows.length) closeIndex();
+      root.querySelector('#task-gallery').hidden = !pics.length;
+      root.querySelector('#gallery-count').textContent = pics.length + ' 张';
+      gallery.replaceChildren();
+      let next = 0;
+      const more = () => {
+        gallery.querySelector('.gallery-more')?.remove();
+        const batch = pics.slice(next,next+48);
+        gallery.insertAdjacentHTML('beforeend',batch.map(p => '<button type="button" data-preview-id="'+esc(p.id)+'" title="'+esc(p.title)+'"><img loading="lazy" decoding="async" src="'+esc(p.src)+'" alt="查看图片 '+(++next)+' · '+esc(p.title)+'"></button>').join(''));
+        if(next<pics.length) gallery.insertAdjacentHTML('beforeend','<button type="button" class="gallery-more">更多图片</button>');
+      };
+      more();
+      gallery.onclick = event => {
+        if(event.target.closest('.gallery-more')) return more();
+        const button = event.target.closest('[data-preview-id]');
+        if(button) fire('photo',button.dataset.previewId);
+      };
+    };
+    const syncPosition = () => {
+      const bottom = scrollHost.scrollHeight - scrollHost.clientHeight - scrollHost.scrollTop < 2;
+      topButton.disabled = scrollHost.scrollTop < 2;
+      endButton.disabled = bottom;
+      if (!displayed.length) return;
+      const top = scrollHost.getBoundingClientRect().top;
+      const first = [...list.querySelectorAll('.shelf-row')].find(el => el.getBoundingClientRect().bottom > top+16);
+      if (!first) return;
+      const i = bottom && !topButton.disabled ? displayed.length-1 : Number(first.dataset.position);
+      if (i === activeIndex) return;
+      indexList.children[activeIndex]?.removeAttribute('aria-current');
+      activeIndex = i;
+      const btn = indexList.children[i];
+      if (!btn) return;
+      btn.setAttribute('aria-current','location');
+      if (!indexList.matches(':hover,:focus-within') && indexList.clientHeight) {
+        const y = btn.getBoundingClientRect().top - indexList.getBoundingClientRect().top;
+        if (y<0 || y+btn.offsetHeight>indexList.clientHeight) indexList.scrollTop += y-indexList.clientHeight/2;
+      }
+    };
+    const jump = i => {
+      const row = displayed[i];
+      if (!row) return;
+      closeIndex();
+      if (offsets) {
+        let y = list.offsetTop;
+        for (let j=0;j<i;j++) y+=heights[j];
+        scrollHost.scrollTop = y;
+        renderList(true);
+      }
+      const el = list.querySelector('[data-position="'+i+'"]');
+      if (!el) return;
+      el.scrollIntoView({block:'start'});
+      el.focus({preventScroll:true});
+      syncPosition();
+    };
+    indexList.addEventListener('click', event => {
+      const button = event.target.closest('[data-jump]');
+      if (button) jump(Number(button.dataset.jump));
+    });
+    topButton.addEventListener('click', () => {scrollHost.scrollTop=0;});
+    endButton.addEventListener('click', () => {scrollHost.scrollTop=scrollHost.scrollHeight;});
+
+    const renderList = (scrollOnly = false) => {
       if (!list) return;
-      const rows = filteredRows();
-      updateFooterSummary(rows);
+      if (!scrollOnly) {
+        displayed = filteredRows();
+        heights = offsets = null;
+        mountedRange = '';
+        if (state.sideModel !== state.model || state.sideRows?.length !== displayed.length ||
+            displayed.some((row,i)=>row!==state.sideRows[i])) {
+          state.sideModel = state.model;
+          state.sideRows = displayed;
+          renderSides(displayed);
+        }
+        updateFooterSummary(displayed);
+      }
+      const rows = displayed;
+      if (scrollOnly && rows.length <= VIRTUALIZE_OVER) return syncPosition();
       if (!rows.some((row) => row.item.id === state.focusId)) state.focusId = rows[0]?.item.id || '';
       if (state.selectedId && !rows.some((row) => row.item.id === state.selectedId)) state.selectedId = '';
       if (!rows.length) {
+        topButton.disabled = endButton.disabled = true;
         list.classList.remove('is-virtualized');
         const hasAny = currentRows().length > 0;
         list.innerHTML = hasAny
@@ -414,9 +535,13 @@
       let topPad = 0;
       let bottomPad = 0;
       if (virtualize) {
-        const offsets = new Float64Array(rows.length + 1);
+        if (!heights || measuredWidth !== currentWidth) {
+          heights = Float64Array.from(rows,estimateRowHeight);
+          measuredWidth = currentWidth;
+          offsets = new Float64Array(rows.length + 1);
+        }
         for (let i = 0; i < rows.length; i += 1) {
-          offsets[i + 1] = offsets[i] + estimateRowHeight(rows[i]);
+          offsets[i + 1] = offsets[i] + heights[i];
         }
         const totalHeight = offsets[rows.length];
         const viewHeight = scrollHost.clientHeight || 560;
@@ -431,6 +556,9 @@
         bottomPad = Math.max(0, totalHeight - offsets[end]);
       }
 
+      const range = start + ':' + end + ':' + currentWidth;
+      if (scrollOnly && range === mountedRange) return syncPosition();
+      mountedRange = range;
       const fragment = document.createDocumentFragment();
       if (virtualize && topPad > 0) {
         const top = document.createElement('div');
@@ -441,6 +569,7 @@
       const mounted = [];
       for (let i = start; i < end; i += 1) {
         const el = rowElement(rows[i]);
+        el.dataset.position = i;
         mounted.push([rows[i], el]);
         fragment.append(el);
       }
@@ -450,13 +579,19 @@
         bottom.style.height = `${Math.round(bottomPad)}px`;
         fragment.append(bottom);
       }
+      const atEnd = scrollOnly && scrollHost.scrollTop>0 && scrollHost.scrollHeight-scrollHost.scrollTop-scrollHost.clientHeight < 2;
       list.replaceChildren(fragment);
+      if (atEnd) scrollHost.scrollTop = scrollHost.scrollHeight;
       if (virtualize) {
         for (const [row, el] of mounted) {
           const rect = el.getBoundingClientRect();
-          if (rect.height > 24) state.rowHeights.set(row.item.id, { sig: rowHeightKey(row), height: Math.round(rect.height) });
+          if (rect.height > 24) {
+            heights[Number(el.dataset.position)] = Math.round(rect.height);
+            state.rowHeights.set(row.item.id, { sig: rowHeightKey(row), height: Math.round(rect.height) });
+          }
         }
       }
+      syncPosition();
     };
 
     const setSelectionMode = (active) => {
@@ -473,11 +608,11 @@
     };
 
     const queueVirtualRender = () => {
-      if (state.renderQueued || currentRows().length <= VIRTUALIZE_OVER) return;
+      if (state.renderQueued) return;
       state.renderQueued = true;
       requestAnimationFrame(() => {
         state.renderQueued = false;
-        renderList();
+        renderList(true);
       });
     };
 
@@ -488,12 +623,15 @@
         if (nextWidth > 0 && state.lastListWidth > 0 && nextWidth !== state.lastListWidth) {
           state.lastListWidth = nextWidth;
           state.rowHeights.clear();
-          if (currentRows().length > VIRTUALIZE_OVER) queueVirtualRender();
+          queueVirtualRender();
         } else if (nextWidth > 0 && !state.lastListWidth) {
           state.lastListWidth = nextWidth;
         }
       });
       listResizeObserver.observe(list);
+      const controlsResize = new ResizeObserver(syncPosition);
+      controlsResize.observe(scrollHost);
+      controlsResize.observe(list);
     }
 
     root.querySelectorAll('[data-shelf-filter]').forEach((button) => {
@@ -624,6 +762,12 @@
         callbacks.onBack?.();
         return;
       }
+      if (event.target.closest?.('#outline-list') && ['ArrowDown','ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        const target = event.key === 'ArrowDown' ? event.target.nextElementSibling : event.target.previousElementSibling;
+        target?.focus();
+        return;
+      }
       if (inField || event.target.closest?.('button')&&['Enter',' '].includes(event.key)) return;
       const rows = filteredRows();
       if (!rows.length) return;
@@ -666,9 +810,12 @@
           state.selectMode = false;
           state.selectedId = '';
           state.focusId = '';
+          closeIndex();
+          indexList.scrollTop = gallery.scrollTop = 0;
           state.expandedPosts.clear();
           state.rawModeIds.clear();
           state.rowHeights.clear();
+          state.pinyinIds.clear();
           state.filter = 'all';
           state.query = '';
           const searchInput = root.querySelector('#shelf-search');

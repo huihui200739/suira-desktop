@@ -79,9 +79,57 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 }
 #page-shelf .station-return {align-self:flex-start;border:0;background:none;color:var(--ink-muted);padding:0;margin:0 0 14px;font-size:13px;cursor:pointer}
 #page-shelf #task-detail {background:transparent}
-#page-shelf .detail-scroll {padding-block:clamp(20px,4vh,52px) 6px}
-#page-shelf .detail-scroll > * {max-width:840px}
-#page-shelf .d-header {margin-bottom:23px}
+
+/* Keep the task controls outside all three independent scrolling surfaces. */
+#page-shelf #task-body {--reader-width:1360px;--reader-pad:24px;--rail:clamp(198px,16vw,236px)}
+#page-shelf :is(.reader-head,.reader-frame,.detail-foot) {width:min(var(--reader-width),100% - 2 * var(--reader-pad));margin-inline:auto}
+#page-shelf .reader-head {flex:none;padding-top:clamp(10px,2vh,24px)}
+#page-shelf .d-header {margin-bottom:14px}
+#page-shelf #task-title {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#page-shelf .reader-frame {display:flex;flex:1;position:relative;min-height:0;gap:clamp(12px,1.6vw,28px)}
+#page-shelf .detail-scroll {padding:0 10px 12px;min-width:0;position:relative;scrollbar-gutter:stable;overscroll-behavior:contain}
+#page-shelf .detail-scroll > * {max-width:860px}
+#page-shelf .reader-side {display:flex;flex-direction:column;flex:0 0 var(--rail);min-width:0;min-height:0;padding-block:14px}
+#page-shelf .reader-side[hidden],#page-shelf #outline-toggle {display:none}
+#page-shelf .reader-label {display:flex;align-items:center;justify-content:space-between;padding:3px 9px 12px;font-size:var(--text-1);font-weight:600;color:var(--ink-muted)}
+#page-shelf .reader-label span {font-weight:400;font-variant-numeric:tabular-nums}
+#page-shelf :is(#outline-list,#gallery-list) {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px}
+#page-shelf #outline-list button {display:flex;gap:9px;align-items:center;width:100%;height:38px;padding:0 9px;color:var(--ink-soft);font-size:var(--text-2);text-align:left;content-visibility:auto;contain-intrinsic-size:38px}
+#page-shelf #outline-list span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-shelf #outline-list small {font-variant-numeric:tabular-nums;color:var(--ink-muted);min-width:2ch;text-align:right}
+#page-shelf :is(.reader-side,.reader-jumps) button {background:none;border:0;border-radius:9px;cursor:pointer}
+#page-shelf :is(.reader-side,.reader-jumps) button:enabled:hover {background:var(--surface-inset);color:var(--ink)}
+#page-shelf #outline-list button[aria-current] {color:var(--accent-deep);background:var(--accent-soft);font-weight:600}
+#page-shelf #outline-list button[aria-current] small {color:inherit}
+#page-shelf #gallery-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:7px;align-content:start}
+#page-shelf #gallery-list button {overflow:hidden;padding:0;width:100%;aspect-ratio:1.28;border:1px solid var(--line);background:var(--surface-inset)}
+#page-shelf #gallery-list img {width:100%;height:100%;object-fit:cover;display:block}
+#page-shelf #gallery-list button:hover {border-color:var(--seal)}
+#page-shelf #gallery-list .gallery-more {grid-column:1/-1;aspect-ratio:auto;height:32px;color:var(--ink-soft)}
+#page-shelf .reader-jumps {display:flex;gap:4px}
+#page-shelf .reader-jumps button {display:grid;place-items:center;width:30px;height:30px;color:var(--ink-soft)}
+#page-shelf .reader-jumps svg {width:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#page-shelf .reader-jumps button:disabled {opacity:.35;cursor:default}
+#page-shelf .detail-foot {justify-content:flex-start}
+#page-shelf .detail-foot-btns {margin-left:auto}
+@media(max-width:1199px) {
+  #page-shelf #task-gallery {display:none}
+  #page-shelf #task-body {--reader-width:1110px}
+}
+@media(max-width:959px) {
+  #page-shelf #task-body {--reader-pad:16px}
+  #page-shelf #outline-toggle {display:inline-flex}
+  #page-shelf #task-outline {display:none}
+  #page-shelf #task-outline.is-open {display:flex;position:absolute;inset:3px auto 10px 0;width:min(290px,95%);padding:10px;z-index:5;background:var(--paper-raised);border:1px solid var(--line);box-shadow:var(--station-shadow);border-radius:14px}
+  #page-shelf .stream-tools {min-width:0;max-width:100%;flex-wrap:wrap}
+  #page-shelf .stream-tools .compact-search {width:clamp(105px,21vw,178px)}
+}
+@media(max-height:610px) {
+  #page-shelf .reader-head {padding-top:3px}
+  #page-shelf .d-header {margin-bottom:6px}
+  #page-shelf #task-subtitle {display:none}
+  #page-shelf .detail-foot {padding-block:1px}
+}
 #page-shelf .d-header .d-title-block h1 {font-size:22px;font-weight:var(--title-weight);letter-spacing:var(--tracking-heading)}
 #page-shelf :is(.task-heading h1,.jewel-label b) {font-weight:var(--heading-weight);letter-spacing:var(--tracking-heading)}
 #page-shelf .jewel-label span {font-weight:400}
@@ -181,9 +229,14 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 #page-shelf .post-photos img {display:block;width:100%;height:100px;object-fit:cover}
 #page-shelf .post-photos.reading {max-width:min(100%,600px);margin-block:15px}
 #page-shelf .post-photos.reading button:only-child {max-width:none}
-#page-shelf .post-photos.reading button:only-child img {height:clamp(190px,32vh,360px)}
-#page-shelf .post-photos.compact {grid-template-columns:repeat(auto-fit,minmax(min(95px,100%),1fr));max-width:360px}
+#page-shelf .post-photos.reading button:only-child img {height:auto;max-height:72vh;object-fit:contain}
+#page-shelf .post-photos.reading img {height:clamp(132px,22vh,210px);object-fit:contain}
+#page-shelf .post-photos.reading button {min-height:96px}
+#page-shelf .post-photos.compact {grid-template-columns:repeat(auto-fit,minmax(min(85px,100%),1fr));max-width:440px}
 #page-shelf .post-photos.compact img {height:82px}
+#page-shelf .post-photos.compact:has(:nth-child(4)) {grid-template-columns:repeat(4,minmax(0,1fr))}
+#page-shelf .post-photos.compact:has(:nth-child(4)) img {height:auto;aspect-ratio:1.3}
+#page-shelf .reading-stream.is-virtualized .post-photos.reading button:only-child img {height:clamp(190px,32vh,360px)}
 #page-shelf .post-tools {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:7px;color:var(--ink-muted)}
 #page-shelf .entry-head [data-fold] {flex:none}
 #page-shelf .entry-body [data-fold] {border-radius:6px}
