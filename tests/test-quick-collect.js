@@ -171,6 +171,39 @@ const {createSelectionReader}=require('../lib/selection');
   let calls=0;
   const fs=require('node:fs'),path=require('node:path');
   const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'suira-pair-'));
+  const directory=path.join(dir,'browser-extension');
+  const manifest=path.join(directory,'manifest.json');
+  const fixture=require('../lib/collector-extension/manifest.json');
+  const popup=path.join(directory,'popup.js');
+  const mark=path.join(directory,'keep.txt');
+  let opened=0;
+  const exported=createBrowserCollector({directory,open(){opened++;return '';}});
+  try{
+    await exported.command('restore');
+    assert.equal(fs.existsSync(directory),false,'no silent installation');
+    assert.equal((await exported.command('folder')).extensionVersion,fixture.version);
+    fs.writeFileSync(mark,'untouched');
+    const older=JSON.stringify({...fixture,version:'1.2.3'});
+    fs.writeFileSync(manifest,older);
+    fs.writeFileSync(popup,'old');
+    const blocked=path.join(directory,'menu.js');
+    fs.unlinkSync(blocked);
+    fs.mkdirSync(blocked);
+    assert.ok((await exported.command('restore')).extensionError);
+    assert.equal(fs.readFileSync(popup,'utf8'),'old');
+    assert.equal(fs.readFileSync(manifest,'utf8'),older);
+    fs.rmdirSync(blocked);
+    assert.equal((await exported.command('restore')).extensionVersion,fixture.version);
+    assert.deepEqual(fs.readFileSync(popup),fs.readFileSync(path.join(__dirname,'../lib/collector-extension/popup.js')));
+    assert.equal(fs.readFileSync(mark,'utf8'),'untouched');
+    assert.ok(!fs.readdirSync(directory).some(file=>file.endsWith('.tmp')));
+    const before=fs.statSync(manifest).mtimeMs;
+    await exported.command('restore');
+    assert.equal(fs.statSync(manifest).mtimeMs,before,'current installation is left alone');
+    fs.writeFileSync(manifest,JSON.stringify({...fixture,version:'99.0.0'}));
+    assert.equal((await exported.command('restore')).extensionVersion,'99.0.0');
+    assert.equal(opened,1,'only a manual export opens Explorer');
+  }finally{fs.rmSync(directory,{recursive:true,force:true});}
   const storage=pairingStorage(path.join(dir,'grant'),{
     isEncryptionAvailable:()=>true,encryptString:s=>Buffer.from(s),decryptString:b=>b.toString()
   });

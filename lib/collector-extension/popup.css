@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+#upgrade {width:100%;background:var(--wash);color:var(--blue);padding:9px;margin-bottom:8px}
 :root{
   color-scheme:light dark;--base:light-dark(#f7f8fb,#181b22);--paper:light-dark(#fff,#232731);
   --ink:light-dark(#1f2636,#eef1f8);--muted:light-dark(#606b7e,#afbad0);--line:light-dark(#e4e8f0,#383e4b);

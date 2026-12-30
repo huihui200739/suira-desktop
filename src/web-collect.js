@@ -6,10 +6,12 @@
   const by=id=>document.getElementById(id);
   const guide=by('web-guide'),info=by('web-info');
   let timer,busy=false,help=false,feedback='',lastCode;
-  function render({connected,code}){
+  function render({connected,code,extensionVersion,extensionError}){
     if(lastCode!==code){feedback='';lastCode=code;}
-    by('collect-pair-status').textContent=connected?'已授权本机浏览器，下次自动连接。':code?
-      '在扩展内输入 '+code+' · 5 分钟内有效':'在扩展中输入配对码，授权后下次自动连接。';
+    const status=extensionError||(connected ? (extensionVersion ?
+      '已授权 · 本机扩展文件 '+extensionVersion : '未找到原扩展目录，请打开「安装与修复」') : '');
+    by('collect-pair-status').textContent=code?
+      '在扩展内输入 '+code+' · 5 分钟内有效':status||'在扩展中输入配对码，授权后下次自动连接。';
     by('collect-stop').hidden=!connected&&!code;
     by('collect-pair').hidden=connected;
     by('collect-pair').textContent=code?'重新生成':'生成配对码';
@@ -19,11 +21,11 @@
     by('web-stop').textContent=code?'取消配对':'断开授权';
     by('web-stop').hidden=!connected&&!code;
     by('web-help').hidden=!connected;
-    by('web-help').textContent=help?'使用说明':'更新扩展';
+    by('web-help').textContent=help?'使用说明':'安装与修复';
     guide.querySelector('ol').hidden=connected&&!help;
     by('web-pair').closest('li').hidden=connected;
     guide.querySelector('.web-ready').hidden=!connected||help;
-    info.textContent=feedback||(connected?'已授权 · 下次自动连接':code?'配对码 5 分钟内有效，仅在随序扩展中输入':'支持电脑端 Chrome 和 Edge');
+    info.textContent=feedback||(code?'配对码 5 分钟内有效，仅在随序扩展中输入':status||'支持电脑端 Chrome 和 Edge');
   }
   async function run(action='status'){
     if(busy)return;
