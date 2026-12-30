@@ -1995,6 +1995,15 @@ async function refreshSettings() {
 }
 
 function bindSettings() {
+  for (const help of document.querySelectorAll('.setting-help-inline')) {
+    help.addEventListener('toggle', () => {
+      if (!help.open) return;
+      const viewport = help.closest('.settings-layout').getBoundingClientRect();
+      const anchor = help.getBoundingClientRect();
+      const below = viewport.bottom - anchor.bottom;
+      help.toggleAttribute('data-above', below < help.querySelector('p').offsetHeight + 8 && below < anchor.top - viewport.top);
+    });
+  }
   document.addEventListener('suira:settings-tab', event => {
     if (event.detail === 'ai') void refreshModelPacks();
     if (event.detail === 'shortcuts' || event.detail === 'ai') refreshShortcuts().catch(() => {});
@@ -2754,7 +2763,13 @@ function renderShortcutCheck(entries) {
     const cls = isIssue(entry) ? 'is-error' : ['registered','watching'].includes(entry.state) ? 'is-ok' : '';
     return `<div><kbd>${escapeHtml(prettyAccelerator(entry.accelerator))}</kbd><small class="${cls}" title="${escapeHtml(entry.reason || '')}">${escapeHtml(labels[entry.state] || '未知')}</small></div>`;
   }).join('');
-  target.innerHTML = `${summaryHtml}${issuesHtml}<details class="setting-disclosure shortcut-all-details"><summary>查看全部 ${entries.length} 项检测详情</summary><div class="setting-disclosure-body"><div class="shortcut-matrix">${allRowsHtml}</div></div></details>`;
+  // Refreshing shortcuts must not detach the search target or collapse an open report.
+  if (!target.querySelector('.shortcut-all-details')) {
+    target.innerHTML = '<div class="shortcut-report"></div><details class="setting-disclosure shortcut-all-details"><summary></summary><div class="setting-disclosure-body"><div class="shortcut-matrix"></div></div></details>';
+  }
+  target.querySelector('.shortcut-report').innerHTML = summaryHtml + issuesHtml;
+  target.querySelector('summary').textContent = `查看全部 ${entries.length} 项检测详情`;
+  target.querySelector('.shortcut-matrix').innerHTML = allRowsHtml;
 }
 async function refreshShortcuts() {
   try {

@@ -77,7 +77,27 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
     await settings.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false});
     await settings.evaluate("document.querySelector('[data-setting-tab=ai]').click();true");
     await until(()=>settings.evaluate('document.querySelector("#setting-voice-language + .glass-select").offsetHeight>0'),'voice settings');
-    await settings.evaluate('document.querySelector(".settings-layout").scrollTop=1e6;true');
+    // A deep search result must scroll the pane, never the entire settings window.
+    assert.ok(await settings.evaluate(`(() => {
+      document.getElementById('settings-find').click();
+      const results = [...document.querySelectorAll('#settings-results button')];
+      const names = results.map(button => button.querySelector('span').textContent);
+      const index = names.indexOf('检测 Fn');
+      if (index < 0 || names.includes('?') || !names.includes('全局听写键')) return false;
+      results[index].click();
+      return document.activeElement.id === 'voice-test-fn';
+    })()`), 'Search names and focus for voice controls');
+    assert.equal(await settings.evaluate('document.querySelector(".main-scroll").scrollTop'),0);
+    await settings.evaluate('document.querySelector(".setting-help-inline:has([aria-label*=语音]) summary").click();true');
+    await wait(150);
+    assert.ok(await settings.evaluate(`(() => {
+      const tip = document.querySelector('.setting-help-inline[open] p').getBoundingClientRect();
+      const pane = document.querySelector('.settings-layout');
+      return tip.width > 0 && tip.left >= pane.getBoundingClientRect().left && tip.right <= innerWidth &&
+        tip.bottom <= innerHeight && pane.scrollWidth === pane.clientWidth;
+    })()`),'Voice privacy help fits the settings pane');
+    await shot(settings,'voice-help-'+width);
+    await settings.evaluate('document.querySelector(".setting-help-inline[open] summary").click();true');
     await wait(300);
     const press=async({x,y})=>{
       for(const type of ['mousePressed','mouseReleased'])await settings.send('Input.dispatchMouseEvent',
@@ -203,14 +223,28 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
 
   await checkDock();
   assert.ok(await page.evaluate('!document.querySelector("#task-timeline, [data-row-action=paste]") && !document.getElementById("task-items").innerText.includes("已自动整理")'));
-  assert.ok(await page.evaluate(`(() => {
-    const footer = document.querySelector('.detail-foot');
-    const r = footer.getBoundingClientRect();
-    const frame = document.querySelector('.reader-frame').getBoundingClientRect();
-    return r.width > 0 && Math.abs(r.left-frame.left)<1 && Math.abs(r.right-frame.right)<1 &&
-      (r.width < 750 || r.height <= 50) &&
-      [...footer.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= r.right + 1);
-  })()`), 'compact detail footer');
+  for (const width of [1700, 940, 800, 1360]) {
+    await page.send('Emulation.setDeviceMetricsOverride',{width,height:width < 1000 ? 680 : 900,deviceScaleFactor:1,mobile:false});
+    await wait(130);
+    await shot(page,'task-corners-'+width);
+    const geometry = await page.evaluate(`(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const left = box('.reader-jumps'), right = box('.detail-foot-btns'), count = box('#task-content-count');
+      const dock = box('.win-tabs'), frame = box('.reader-frame');
+      const reachable = [...document.querySelectorAll('.detail-foot button:enabled,.win-tabs button')].every(button => {
+        const r = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      });
+      return { reachable, inset:left.left, end:innerWidth-right.right, gap:right.left-count.right,
+        clears:frame.bottom<=left.top+1 && frame.bottom<=right.top+1,
+        aligned:Math.abs(left.top+left.height/2-dock.top-dock.height/2)<2 &&
+          count.right<dock.left && right.left>dock.right,
+        stacked:left.bottom<=dock.top && right.bottom<=dock.top };
+    })()`);
+    assert.ok(geometry.inset>=12 && geometry.inset<=30 && geometry.end>=12 && geometry.end<=30 &&
+      geometry.reachable && geometry.gap>=0 && geometry.clears && (width>=900 ? geometry.aligned : geometry.stacked),
+      'Task corners '+width+' '+JSON.stringify(geometry));
+  }
   const row = '#task-items .shelf-row';
   const actionsOpacity = () => page.evaluate('getComputedStyle(document.querySelector("#task-items .shelf-row .entry-ops")).opacity');
   if (await page.evaluate('matchMedia("(hover:hover) and (pointer:fine)").matches')) {

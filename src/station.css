@@ -6,6 +6,7 @@ html.workbench:not(.tool-window,.settings-window) {
   .titlebar,.main-scroll,:is(#page-shelf,#page-library,#page-agents).is-active {
     background:var(--workspace-canvas);
   }
+  #global-toast {bottom:74px}
   .titlebar .win-tabs {
     padding:4px;border-radius:24px;background:var(--workspace-track);border:0;
     .win-tab,.shared-selection {border-radius:20px}
@@ -82,7 +83,7 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 
 /* Keep the task controls outside all three independent scrolling surfaces. */
 #page-shelf #task-body {--reader-width:1360px;--reader-pad:24px;--rail:clamp(198px,16vw,236px)}
-#page-shelf :is(.reader-head,.reader-frame,.detail-foot) {width:min(var(--reader-width),100% - 2 * var(--reader-pad));margin-inline:auto}
+#page-shelf :is(.reader-head,.reader-frame) {width:min(var(--reader-width),100% - 2 * var(--reader-pad));margin-inline:auto}
 #page-shelf .reader-head {flex:none;padding-top:clamp(10px,2vh,24px)}
 #page-shelf .d-header {margin-bottom:14px}
 #page-shelf #task-title {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
@@ -92,11 +93,11 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 #page-shelf .reader-side {display:flex;flex-direction:column;flex:0 0 var(--rail);min-width:0;min-height:0;padding-block:14px}
 #page-shelf .reader-side[hidden],#page-shelf #outline-toggle {display:none}
 #page-shelf .reader-label {display:flex;align-items:center;justify-content:space-between;padding:3px 9px 12px;font-size:var(--text-1);font-weight:600;color:var(--ink-muted)}
-#page-shelf .reader-label span {font-weight:400;font-variant-numeric:tabular-nums}
+#page-shelf .reader-label span {min-width:3em;text-align:center;white-space:nowrap;font-weight:400;font-variant-numeric:tabular-nums}
 #page-shelf :is(#outline-list,#gallery-list) {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px}
 #page-shelf #outline-list button {display:flex;gap:9px;align-items:center;width:100%;height:38px;padding:0 9px;color:var(--ink-soft);font-size:var(--text-2);text-align:left;content-visibility:auto;contain-intrinsic-size:38px}
 #page-shelf #outline-list span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#page-shelf #outline-list small {font-variant-numeric:tabular-nums;color:var(--ink-muted);min-width:2ch;text-align:right}
+#page-shelf #outline-list small {font-variant-numeric:tabular-nums;color:var(--ink-muted);flex:none;min-width:1.6em;text-align:center}
 #page-shelf :is(.reader-side,.reader-jumps) button {background:none;border:0;border-radius:9px;cursor:pointer}
 #page-shelf :is(.reader-side,.reader-jumps) button:enabled:hover {background:var(--surface-inset);color:var(--ink)}
 #page-shelf #outline-list button[aria-current] {color:var(--accent-deep);background:var(--accent-soft);font-weight:600}
@@ -110,8 +111,25 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 #page-shelf .reader-jumps button {display:grid;place-items:center;width:30px;height:30px;color:var(--ink-soft)}
 #page-shelf .reader-jumps svg {width:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #page-shelf .reader-jumps button:disabled {opacity:.35;cursor:default}
-#page-shelf .detail-foot {justify-content:flex-start}
-#page-shelf .detail-foot-btns {margin-left:auto}
+#page-shelf #task-content-count {
+  min-width:0;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#page-shelf .detail-foot-btns {flex:none}
+/* Use the space already reserved for the centered workspace navigator. */
+@media(min-width:900px) {
+  #page-shelf .detail-foot {
+    position:fixed;inset:auto var(--reader-pad) 20px;height:37px;margin:0;padding:0;
+    pointer-events:none;
+  }
+  #page-shelf .detail-foot > * {pointer-events:auto}
+  #page-shelf #task-content-count {max-width:calc(50vw - 240px)}
+}
+@media(max-width:999px) {
+  #page-shelf .detail-foot-btns .d-quiet {padding-inline:6px}
+}
+@media(max-width:599px) {
+  #page-shelf .detail-foot {flex-wrap:wrap;gap:4px}
+}
 @media(max-width:1199px) {
   #page-shelf #task-gallery {display:none}
   #page-shelf #task-body {--reader-width:1110px}

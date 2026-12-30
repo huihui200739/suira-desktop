@@ -128,7 +128,7 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  await shot(main,'task-buttons');await click(main,'[data-page="library"]');
  for(const width of [1160,800]){await main.send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});await wait(100);const box=await main.evaluate('(()=>{const e=document.getElementById("library-capture"),r=e.getBoundingClientRect(),s=e.querySelector("svg").getBoundingClientRect();return {width:r.width,height:r.height,icon:s.width,line:e.querySelector("span").getBoundingClientRect().height,right:r.right};})()');assert.ok(box.width>=66&&box.width<110&&Math.abs(box.height-36)<0.01&&box.icon===16&&box.line<25&&box.right<=width,JSON.stringify(box));}
  await click(main,'#library-capture');await until(async()=>(await rpc()).captures.length===1);await main.send('Emulation.clearDeviceMetricsOverride');await shot(main,'library-button');
- await main.evaluate('window.suira.content.addText({text:"Latest copied text",source:"clipboard"})');await rpc({show:true});const panel=await page('/quickpanel.html');await until(()=>panel.evaluate('!document.getElementById("recent-context-trigger").hidden'));assert.equal(await panel.evaluate('document.getElementById("recent-context").matches(":popover-open")'),false);
+ await main.evaluate('window.suira.content.addText({text:"Latest copied text",source:"clipboard"})');await rpc({show:true});let panel=await page('/quickpanel.html');await until(()=>panel.evaluate('!document.getElementById("recent-context-trigger").hidden'));assert.equal(await panel.evaluate('document.getElementById("recent-context").matches(":popover-open")'),false);
  await panel.evaluate('Promise.all(document.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished.catch(()=>{}))).then(()=>true)');
  const keyBox=()=>panel.evaluate('(()=>{const r=document.getElementById("key-grid").getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};})()');const before=await keyBox();
  await click(panel,'#recent-context-trigger');assert.equal(await panel.evaluate('document.getElementById("recent-context").matches(":popover-open")'),true);assert.deepEqual(await keyBox(),before,'Popover never displaces keyboard');assert.ok(await panel.evaluate('(()=>{const r=document.getElementById("recent-context").getBoundingClientRect();return r.width<=440&&r.right<=innerWidth&&r.bottom<=innerHeight;})()'));await shot(panel,'recent-open');
@@ -224,6 +224,8 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  await rpc({fixture:'https://fixture.invalid/collect'});
  const pressPanelKey=async key=>{
    await rpc({show:true});
+   // The launcher can be reclaimed while the screenshot checks run on a busy machine.
+   if (panel.ws.readyState !== WebSocket.OPEN) panel=await page('/quickpanel.html');
    await until(()=>panel.evaluate('document.visibilityState==="visible"'));
    await panel.send('Input.dispatchKeyEvent',{type:'keyDown',key,code:'Key'+key.toUpperCase(),windowsVirtualKeyCode:key.toUpperCase().charCodeAt(0)});
    await panel.send('Input.dispatchKeyEvent',{type:'keyUp',key,code:'Key'+key.toUpperCase(),windowsVirtualKeyCode:key.toUpperCase().charCodeAt(0)});

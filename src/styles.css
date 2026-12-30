@@ -670,7 +670,7 @@ label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: no
   box-shadow: var(--shadow-float);
 }
 .global-toast.is-visible { opacity: 1; transform: translate(-50%, 0) scale(1); }
-.global-toast.error { background: var(--danger-solid); }
+.global-toast.error { background: var(--danger-solid); color: var(--on-danger); }
 .global-toast.success { background: var(--jade-9); }
 .undo-toast:not([hidden]) {
   display: flex; align-items: center; gap: var(--space-3); opacity: 1; transform: translate(-50%, 0) scale(1);
@@ -1545,10 +1545,11 @@ body { background:transparent; }
   list-style: none;
 }
 .setting-help-inline summary::-webkit-details-marker { display: none; }
+.setting-help-inline[data-above] > p { top: auto; bottom: calc(100% + 6px); }
 .setting-help-inline > p {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
+  right: 0;
   z-index: 20;
   width: min(360px, 70vw);
   margin: 0;

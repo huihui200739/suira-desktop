@@ -13,20 +13,26 @@
   field.setAttribute('aria-controls',list.id='settings-results');
   const categories={general:'通用',data:'数据',shortcuts:'快捷键',ai:'AI 与语音'};
   let index=[],results=[],active=0;
+  const searchable = [
+    '.setting-title b', '.setting-row b', '.shortcut-edit-copy b', 'label > b',
+    'details:not(.setting-help-inline) > summary', '.setting-disclosure-body > b', '.voice-launch-title b',
+    '#tour-replay', '#setting-voice-open', '#voice-test-fn', '#web-guide-settings', '#reset-window-size'
+  ].join(',');
   function collect() {
     index=[];
     const seen=new Set();
     for (const card of document.querySelectorAll('.settings-grid > [data-category]')) {
       const tab=card.dataset.category;
       const title=card.querySelector('.setting-title b')?.textContent.trim();
-      for(const label of card.querySelectorAll('.setting-title b, .setting-row b, .shortcut-edit-copy b, summary, label > b')) {
-        const name=label.textContent.trim().replace(/\s+/g,' ').slice(0,52);
+      for(const label of card.querySelectorAll(searchable)) {
+        const caption=label.querySelector('b') || label;
+        const name=caption.textContent.trim().replace(/\s+/g,' ').slice(0,52);
         const key=tab+' '+name;
         if (!name || !categories[tab] || seen.has(key)) continue;
         seen.add(key);
         const hint=(name.includes('图片存储')?' 截图 保存目录 路径 迁移 ': '')+
           (/识字|文字识别/.test(name)?' OCR ':'')+(/快捷键/.test(name)?' 热键 改键 ':'');
-        index.push({tab,name,label,group:title && title!==name ? title : categories[tab],key:(key+hint+' '+categories[tab]).toLowerCase()});
+        index.push({tab,name,label,group:title && title!==name ? title : categories[tab],key:(key+hint+' '+(label.querySelector('small')?.textContent || '')+' '+categories[tab]).toLowerCase()});
       }
     }
   }
@@ -44,8 +50,8 @@
     dialog.close();
     window.SuiraSettingsTab(entry.tab);
     for(let p=entry.label.parentElement;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true;
-    const row=entry.label.closest('.setting-row,.shortcut-edit-row,details,.setting-card') || entry.label;
-    row.tabIndex=-1;
+    const row=entry.label.closest('.setting-row,.shortcut-edit-row,.voice-position,.voice-launch-title,summary,button,.setting-disclosure-body > b,.setting-card') || entry.label;
+    if (!row.hasAttribute('tabindex') && row.tabIndex < 0) row.tabIndex=-1;
     row.focus({preventScroll:true});
     row.scrollIntoView({block:'center'});
     row.classList.add('find-hit');

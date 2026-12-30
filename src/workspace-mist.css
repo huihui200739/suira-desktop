@@ -831,7 +831,7 @@
   html.workbench #page-settings .setting-row .theme-status { display: block; margin: 2px 0 0; font-size: var(--text-1); color: var(--ink-muted); }
   html.settings-window .app-shell { background: var(--sw-bg); border: 1px solid var(--sw-edge); }
   html.settings-window .titlebar { display: none; }
-  html.settings-window .main-scroll { padding: 0; overflow: hidden; scrollbar-gutter: auto; display: flex; flex-direction: column; }
+  html.settings-window .main-scroll { padding: 0; overflow: clip; scrollbar-gutter: auto; display: flex; flex-direction: column; }
   html.settings-window #page-settings .settings-grid { width: 100%; max-width: 100%; margin: 0 auto; }
 
   /* Calendar: clean grid rules and traditional-color semantics across all presets. */

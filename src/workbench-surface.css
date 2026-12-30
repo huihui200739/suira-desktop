@@ -256,7 +256,8 @@ html.tool-window #open-settings-btn { display:none; }
 html.settings-window .app-body { grid-template-columns:minmax(0,1fr); }
 html.settings-window .app-shell { grid-template-rows:minmax(0,1fr); background:var(--sw-bg); border:1px solid var(--sw-edge); }
 html.settings-window .titlebar { display:none; }
-html.settings-window .main-scroll { padding:0; overflow:hidden; scrollbar-gutter:auto; display:flex; flex-direction:column; }
+/* Only .settings-layout may scroll, including focus and scrollIntoView calls. */
+html.settings-window .main-scroll { padding:0; overflow:clip; scrollbar-gutter:auto; display:flex; flex-direction:column; }
 html.settings-window .page:not(#page-settings) { display:none !important; }
 html.settings-window:not(.settings-painted) #page-settings *,
 html.settings-window:not(.settings-painted) #page-settings *::before,

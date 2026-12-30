@@ -130,6 +130,9 @@
 }
 
 #page-shelf .text-filters :is(.filter-count, .num) {
+  flex: none;
+  min-width: 1.5em;
+  text-align: center;
   font-size: 0.7rem;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
@@ -1264,14 +1267,10 @@
 
 #page-shelf .detail-foot {
   flex: 0 0 auto;
-  width: min(840px, calc(100% - 56px));
-  margin: 0 auto;
-  padding: 6px 0;
-  flex-wrap: wrap;
-  border-top: 1px solid var(--line);
+  margin: 0 var(--reader-pad);
+  padding: 4px 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   font-size: var(--text-1);
   color: var(--ink-muted);

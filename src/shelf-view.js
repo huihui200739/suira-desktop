@@ -167,7 +167,7 @@
       }, 0);
       const shownSuffix = rows.length !== total ? `（当前显示 ${rows.length} 项）` : '';
       const charPart = chars > 0 ? ` · 约 ${chars} 字` : '';
-      countEl.textContent = `共 ${total} 项${shownSuffix}${charPart} · 本地加密保存`;
+      countEl.title = countEl.textContent = `共 ${total} 项${shownSuffix}${charPart} · 本地加密保存`;
     };
 
     const renderFilters = () => {
@@ -427,7 +427,7 @@
       root.querySelector('#outline-count').textContent = rows.length + ' 项';
       indexList.innerHTML = rows.map(({item,view,photos,imageSrc},i) => {
         const title = itemName(item,view).full;
-        const snippet = (item.caption || cleanBodyText(item,view)).slice(0,90).replace(/\s+/g,' ').trim();
+        const snippet = (item.caption || (item.kind === 'image' ? '' : cleanBodyText(item,view))).slice(0,90).replace(/\s+/g,' ').trim();
         const label = snippet && (item.meta?.collectionAuthor === title || ['识别文字','屏幕截图','提取文字','剪贴板图片'].includes(title)) ? snippet : title;
         if (item.kind === 'image' && (item.thumbnail || imageSrc)) pics.push({id:item.id,src:item.thumbnail||imageSrc,title:label});
         for (const p of photos || []) if (!p.missing && p.src) pics.push({id:p.id,src:p.src,title:label});

@@ -441,10 +441,10 @@ html.tool-window[data-tool="markdown"] #md-editor::selection { color:var(--md-te
   justify-content:flex-start; gap:8px; height:32px; padding:0 9px;
   font-size:13px; color:var(--md-text); border-radius:7px;
 }
-.mia-shell .mia-library .mia-location span { position:static; clip-path:none; width:auto; height:auto; }
+.mia-shell .mia-library .mia-location span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; position:static; clip-path:none; width:auto; height:auto; }
 .mia-shell .mia-library .mia-location svg { display:block; width:15px; height:15px; color:var(--md-muted); flex:none; }
 .mia-shell .mia-library .mia-location[aria-current="true"] svg { color:var(--md-text); }
-.mia-shell .mia-location-count { margin-left:auto; font-size:11px; color:var(--md-muted); }
+.mia-shell .mia-location-count { flex:none; min-width:17px; text-align:center; margin-left:auto; font-size:11px; color:var(--md-muted); }
 .mia-shell .mia-library .mia-location[data-location^="folder:"] { justify-content:flex-start; padding:0 9px; gap:8px; height:32px; font-size:13px; color:var(--md-text); }
 .mia-shell .mia-library .mia-location[data-location^="folder:"]:first-of-type { margin-top:4px; }
 .mia-shell .mia-location[aria-current="true"] { background:var(--md-selected); color:var(--md-text); font-weight:580; }

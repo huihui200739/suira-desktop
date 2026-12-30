@@ -189,6 +189,7 @@ html.notes-window {
 .note-index-badge { width:9px; height:9px; border-radius:3px; background:var(--note-tone); opacity:.9; flex:none; box-shadow:0 0 0 3px var(--note-tone-soft); }
 .note-index-title { font-size:13.5px; font-weight:650; color:var(--note-ink); }
 .note-index-count {
+  flex:none; min-width:2.5em; text-align:center;
   margin-inline-start:auto; padding:1px 7px; border-radius:999px;
   background:var(--note-tint); color:var(--note-muted); font-size:12px; font-variant-numeric:tabular-nums;
 }

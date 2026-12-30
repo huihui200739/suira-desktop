@@ -50,6 +50,7 @@
 .liquid-ui.workbench .shortcut-check-bar #shortcut-policy-status { margin:0;flex:0 1 auto; }
 .liquid-ui.workbench .shortcut-check-bar #shortcut-check { flex:none;min-height:32px;height:32px;padding:0 12px;border-radius:8px;font-size:var(--text-1); }
 .liquid-ui.workbench .shortcut-check-panel { display:flex;flex-direction:column;gap:10px;margin:0 0 12px; }
+.liquid-ui.workbench .shortcut-report { display:contents; }
 .liquid-ui.workbench .shortcut-check-panel:empty { display:none; }
 .liquid-ui.workbench .shortcut-check-summary { display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:var(--text-1);color:var(--ink-soft);font-variant-numeric:tabular-nums; }
 .liquid-ui.workbench .shortcut-check-summary .is-ok { color:var(--jade-11);font-weight:600; }
