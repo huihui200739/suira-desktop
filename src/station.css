@@ -181,10 +181,17 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
   header b {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   button {cursor:pointer;border:0;background:none;color:inherit}
   input {width:100%;padding:10px 14px;border:1px solid var(--line);color:var(--ink);background:var(--surface-inset);border-radius:11px;margin:14px 0}
-  #station-matches {max-height:46vh;overflow:auto;color:var(--ink-muted);font-size:13px}
-  #station-matches button {width:100%;padding:11px 8px;border-radius:10px}
+  #station-kinds {display:flex;background:var(--surface-inset);border-radius:12px;padding:3px;margin-top:15px}
+  #station-kinds button {flex:1;justify-content:center;gap:7px;min-height:32px;border-radius:9px;font-size:13px;color:var(--ink-muted)}
+  #station-kinds small {font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink-muted)}
+  #station-kinds button[aria-pressed="true"] {color:var(--ink);background:var(--paper-raised);font-weight:650;box-shadow:0 1px 4px color-mix(in srgb,var(--station-depth) 15%,transparent)}
+  #station-matches {height:min(calc(var(--picker-rows, 3) * 42px),max(90px,80vh - 220px));overflow:auto;color:var(--ink-muted);font-size:13px;scrollbar-width:thin}
+  #station-matches:not(:has(button)) {display:grid;place-items:center}
+  #station-matches small {font-size:12px;flex:none}
+  #station-matches button {width:100%;height:42px;padding:0 8px;border-radius:10px}
   button span {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;white-space:nowrap;color:var(--ink)}
-  button:disabled {opacity:.6}
+  button:disabled {opacity:.6;cursor:default}
+  #station-matches button:not(:disabled):is(:hover,:focus-visible) small {color:var(--seal)}
   button:not(:disabled):hover {background:var(--surface-inset)}
 }
 @media (max-height:680px),(max-width:620px) {

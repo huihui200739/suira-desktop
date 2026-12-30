@@ -158,7 +158,9 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   assert.ok(await page.evaluate(`(() => {
     const footer = document.querySelector('.detail-foot');
     const r = footer.getBoundingClientRect();
-    return r.width > 0 && r.width <= 840 && (r.width < 750 || r.height <= 50) &&
+    const frame = document.querySelector('.reader-frame').getBoundingClientRect();
+    return r.width > 0 && Math.abs(r.left-frame.left)<1 && Math.abs(r.right-frame.right)<1 &&
+      (r.width < 750 || r.height <= 50) &&
       [...footer.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= r.right + 1);
   })()`), 'compact detail footer');
   const row = '#task-items .shelf-row';
@@ -211,6 +213,22 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await click('[data-shelf-filter="all"]');
   await shot(page,'task');
   await until(() => page.evaluate('!!document.querySelector(".entry-kind.markdown")'),'doc in task');
+  await click('#station-link');
+  await until(() => page.evaluate('!!document.querySelector("#station-matches button:disabled")'),'already linked note');
+  const counts = () => page.evaluate('Array.from(document.querySelectorAll("#station-kinds small"),s=>Number(s.textContent))');
+  const [notes, docs] = await counts();
+  assert.ok(notes && docs);
+  const visibleMatches = () => page.evaluate('document.querySelectorAll("#station-matches button").length');
+  assert.equal(await visibleMatches(),notes);
+  await shot(page,'link-notes');
+  await click('#station-kinds button:last-child');
+  assert.equal(await visibleMatches(),docs);
+  await shot(page,'link-docs');
+  await page.evaluate('const input=document.getElementById("station-find");input.value="第一屏";input.dispatchEvent(new Event("input"));true');
+  await click('#station-kinds button:first-child');
+  assert.equal(await page.evaluate('document.getElementById("station-find").value'),'第一屏');
+  assert.equal(await visibleMatches(),(await counts())[0]);
+  await click('#station-dismiss');
   await click('#shelf-select-toggle');
   await page.evaluate('document.querySelectorAll(".shelf-row-check").forEach(c=>c.click());true');
   await click('[data-batch-action="batch-compose"]');
@@ -223,7 +241,8 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await checkPaper(page, '#page-library', true);
   await shot(page,'library');
   await click('#library-writing');
-  await until(() => page.evaluate('document.querySelectorAll("#station-matches button").length >= 5'),'library writing picker');
+  await until(async () => (await counts()).reduce((a,b)=>a+b,0) >= 5,'library writing picker');
+  assert.equal(await visibleMatches(),(await counts())[0]);
   await click('#station-dismiss');
   await click('[data-page="agents"]');
   await until(() => page.evaluate('document.querySelector("#page-agents").classList.contains("is-active")'), 'agents active');

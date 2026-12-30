@@ -28,6 +28,17 @@ let ctx;
   const {port,code}=await browser.command('pair');
   const manifest=path.join(directory,'manifest.json'),client=path.join(directory,'client.js');
   const data=JSON.parse(fs.readFileSync(manifest));
+  for(const icons of [data.icons,data.action.default_icon]){
+    for(const size of [16,20,24,32,48]){
+      assert.equal(icons[size],data.icons[size]);
+      assert.ok(icons[size]);
+    }
+    for(const [size,file] of Object.entries(icons)){
+      const png=fs.readFileSync(path.join(directory,file));
+      assert.equal(png.readUInt32BE(16),Number(size));
+      assert.equal(png.readUInt32BE(20),Number(size));
+    }
+  }
   data.host_permissions.push('https://example.org/*',...data.optional_host_permissions.filter(o=>o!=='https://*/*'));
   delete data.optional_host_permissions;
   fs.writeFileSync(manifest,JSON.stringify(data));

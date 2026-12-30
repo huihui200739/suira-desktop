@@ -1110,8 +1110,12 @@
   </dialog>
   <dialog id="station-picker" aria-labelledby="station-picker-heading">
     <header><b id="station-picker-heading">速记与文档</b><button id="station-dismiss" aria-label="关闭">×</button></header>
-    <input type="search" id="station-find" placeholder="查找速记或文档" aria-label="查找速记或文档">
-    <div id="station-matches"></div>
+    <div id="station-kinds" role="group" aria-label="内容类型">
+      <button type="button" aria-pressed="true" aria-controls="station-matches">速记 <small></small></button>
+      <button type="button" aria-pressed="false" aria-controls="station-matches">文档 <small></small></button>
+    </div>
+    <input type="search" id="station-find" placeholder="查找速记或文档" aria-label="查找速记或文档" autofocus>
+    <div id="station-matches" aria-label="查找结果"></div>
   </dialog>
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="components/search-excerpt.js"></script>

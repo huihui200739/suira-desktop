@@ -257,26 +257,45 @@ window.SuiraStation = (() => {
       return true;
     }
     const find = $('station-find'), matches = $('station-matches');
+    const kinds = [...$('station-kinds').querySelectorAll('button')];
     let pickerVersion = 0;
     async function writingPicker(task) {
       const version = ++pickerVersion;
       $('station-picker-heading').textContent = task ? '关联到「' + task.title + '」' : '速记与文档';
       find.value = '';
+      kinds.forEach((button,i) => {
+        button.disabled = true;
+        button.setAttribute('aria-pressed',String(i === 0));
+        button.querySelector('small').textContent = '';
+      });
       matches.textContent = '正在读取…';
       picker.showModal();
       const [notes, docs] = await Promise.all([api.notes.list(), api.workspace.list('markdown')]);
       if (!picker.open || version !== pickerVersion) return;
-      const entries = [...notes.map(n => ({ ...n, id:'note:' + n.id, meta:{ noteId:n.id } })), ...docs]
-        .sort((a,b) => b.updatedAt - a.updatedAt);
+      const groups = [notes.map(n => ({ ...n, id:'note:' + n.id, meta:{ noteId:n.id } })), docs.slice()];
+      // Keep the search and switcher still when the shorter list is active.
+      matches.style.setProperty('--picker-rows', Math.min(8, Math.max(3,notes.length,docs.length)));
+      groups.forEach(group => group.sort((a,b) => b.updatedAt - a.updatedAt));
       const linked = new Set(task?.itemIds);
-      find.oninput = () => {
+      let active = notes.length || !docs.length ? 0 : 1;
+      let results;
+      function search() {
         const q = find.value.trim().toLowerCase();
+        results = groups.map(group => q ? group.filter(a =>
+          [a.title, a.text].some(s => s?.toLowerCase().includes(q))) : group);
+        kinds.forEach((button,i) => { button.querySelector('small').textContent = results[i].length; });
+        renderGroup();
+      }
+      function renderGroup() {
+        kinds.forEach((button,i) => button.setAttribute('aria-pressed',String(i === active)));
         matches.replaceChildren();
-        for (const a of entries) {
-          if (q && ![a.title, a.text].some(s => s?.toLowerCase().includes(q))) continue;
+        matches.scrollTop = 0;
+        const label = active ? '文档' : '速记';
+        for (const a of results[active]) {
           const button = document.createElement('button');
           button.disabled = linked.has(a.id);
-          button.innerHTML = '<small>' + (a.meta?.noteId ? '速记' : '文档') + '</small><span>' + esc(a.title) +
+          button.title = a.title || '未命名' + label;
+          button.innerHTML = '<span>' + esc(button.title) +
             '</span><small>' + (task ? button.disabled ? '已关联' : '关联' : '打开') + '</small>';
           button.onclick = async () => {
             button.disabled = true;
@@ -290,12 +309,22 @@ window.SuiraStation = (() => {
           };
           matches.append(button);
         }
-        if (!matches.children.length) matches.textContent = q ? '未找到匹配内容' : '还没有速记或文档';
-      };
-      find.oninput();
+        if (!matches.children.length) matches.textContent = (find.value.trim() ? '未找到匹配的' : '还没有') + label;
+      }
+      kinds.forEach((button,i) => {
+        button.disabled = false;
+        button.onclick = () => { active = i; renderGroup(); };
+      });
+      find.oninput = search;
+      search();
     }
     $('station-dismiss').onclick = () => picker.close();
-    picker.onclose = () => { pickerVersion++; find.oninput = null; matches.replaceChildren(); };
+    picker.onclose = () => {
+      pickerVersion++;
+      find.oninput = null;
+      kinds.forEach(button => { button.onclick = null; });
+      matches.replaceChildren();
+    };
     $('station-link').onclick = () => writingPicker(selectedTask()).catch(e => { picker.close(); report(e); });
     $('library-writing').onclick = () => writingPicker(null).catch(e => { picker.close(); report(e); });
     return { sync, render, decorate, focusCurrent, showAll, showHome, act, remember(id) { last = id; }, get home() { return home; } };

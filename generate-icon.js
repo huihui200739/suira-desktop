@@ -86,13 +86,21 @@ app.whenReady().then(async () => {
       { name: '1024', size: 1024, renderSize: 2048 },
       { name: '512', size: 512, renderSize: 2048 },
       { name: '256', size: 256, renderSize: 1024 },
+      { name: '128', size: 128, renderSize: 1024 },
       { name: '64', size: 64, renderSize: 512 },
       { name: '48', size: 48, renderSize: 384 },
       { name: '32', size: 32, renderSize: 256 },
       { name: '24', size: 24, renderSize: 192 },
+      { name: '20', size: 20, renderSize: 160 },
       { name: '16', size: 16, renderSize: 128 },
     ]);
 
+    const extension = path.join(__dirname, 'lib', 'collector-extension');
+    const {icons} = require('./lib/collector-extension/manifest.json');
+    for (const [size, file] of Object.entries(icons)) {
+      fs.writeFileSync(path.join(extension, file), bufs[size]);
+    }
+    if (process.argv.includes('--extension-only')) return app.exit(0);
     fs.writeFileSync(path.join(assetsDir, 'suira-icon.png'), bufs['2048']);
     fs.writeFileSync(path.join(assetsDir, 'logo.png'), bufs['1024']);
     fs.writeFileSync(path.join(assetsDir, 'icon.png'), bufs['512']);
