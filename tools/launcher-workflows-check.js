@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir()
 const electron=[process.env.SUIRA_ELECTRON,'C:\\suira-electron\\electron.exe',path.join(root,'node_modules','electron','dist','electron.exe')].filter(Boolean).find(fs.existsSync);
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),sockets=[];let child;
 const nativeBackdropExpected=supportsSystemGlass();
-async function until(fn){let last;for(let n=0;n<200;n++){try{const result=await fn();if(result)return result;}catch(e){last=e;}await wait(80);}throw last||Error('Launcher did not reach expected state');}
+async function until(fn){let last;const deadline=Date.now()+20000;for(let n=0;n<200&&Date.now()<deadline;n++){try{const result=await fn();if(result)return result;}catch(e){last=e;}await wait(80);}throw last||Error('Launcher did not reach expected state');}
 (async()=>{
   assert.ok(electron,'Install Electron dependencies or set SUIRA_ELECTRON');
   // An existing library bypasses standalone onboarding but still gets the in-panel guide.
@@ -35,7 +35,7 @@ require('node:fs').watchFile(signal,{interval:50,persistent:false},stat=>{
   if(stat.size) registered.get('Alt+F2')?.();
 });
 dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]});
-const index=require(${JSON.stringify(path.join(root,'lib','app-index.js'))}),Base=index.AppIndex;index.AppIndex=class extends Base{constructor(){super({roots:[${JSON.stringify(menu)}]});}};
+const index=require(${JSON.stringify(path.join(root,'lib','app-index.js'))}),Base=index.AppIndex;index.AppIndex=class extends Base{constructor(options){super({...options,roots:[${JSON.stringify(menu)}]});}};
 const handle=ipcMain.handle.bind(ipcMain);ipcMain.handle=(name,fn)=>handle(name,name==='app:info'?async(...args)=>({...await fn(...args),windows:BrowserWindow.getAllWindows().map(w=>({url:w.webContents.getURL(),bounds:w.getBounds(),display:screen.getDisplayMatching(w.getBounds()).bounds,area:screen.getDisplayMatching(w.getBounds()).workArea,full:Boolean(w.__launchpadFullscreen),visible:w.isVisible(),nativeBlur:Boolean(w.__nativeBlur)}))}):fn);
 require(${JSON.stringify(path.join(root,'main.js'))});`);
   const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
@@ -177,6 +177,9 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   const examples=['微信','微信开发者工具','Wallpaper Engine：壁纸引擎','Windows PowerShell'].map(title=>({id:title,title,kind:'app',subtitle:'应用',keywords:title}));
   assert.deepEqual(searchAppCandidates('wei',examples).map(item=>item.title),['微信','微信开发者工具']);
   console.log('PASS binding application index: Chinese, pinyin and initials use production search');
+  await main.evaluate('window.suira.quick.show()');
+  await panel.send('Page.bringToFront');
+  await until(()=>panel.evaluate('document.hasFocus()'));
   await main.evaluate(`window.suira.content.addText({title:'微信流程',text:'微信相关的私人文字'})`);
   await panel.evaluate(`document.getElementById('mode-apps').click();true`);
   await until(()=>panel.evaluate('document.querySelectorAll(".app-item").length===4'));
@@ -228,7 +231,14 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   await panel.send('Page.bringToFront');
   await until(()=>panel.evaluate('document.hasFocus()'));
   console.log('PASS clipboard source icons use the native loader and are restricted to the history bar');
-  await panel.evaluate(`document.getElementById('mode-actions').click();document.querySelector('.key[data-key="Q"]').click();document.getElementById('binding-app').click();true`);
+  const emptyKey=await panel.evaluate(`(()=>{
+    document.getElementById('mode-actions').click();
+    const slot=document.querySelector('.key[data-state="unbound"]');
+    if(!slot)return '';
+    slot.click();document.getElementById('binding-app').click();
+    return slot.dataset.key;
+  })()`);
+  assert.ok(emptyKey,'No unbound application slot');
   await until(()=>panel.evaluate('document.querySelectorAll(".binding-app-option").length===4'));
   await panel.evaluate(`(()=>{const input=document.getElementById('binding-app-search');input.value='weixin';input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
   assert.equal(await panel.evaluate('document.querySelectorAll(".binding-app-option").length'),0,'Pending query must clear stale choices');
@@ -236,8 +246,8 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   await until(()=>panel.evaluate('[...document.querySelectorAll(".picker-app-icon img")].length===2'));
   await panel.evaluate(`document.getElementById('binding-app-search').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));document.getElementById('binding-app-search').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));true`);
   await until(()=>panel.evaluate('document.getElementById("binding-editor").hidden'));
-  const key=(await panel.evaluate('window.suira.panel.state()')).keys.find(k=>k.key==='Q');assert.equal(key.label,'微信开发者工具');assert.equal(key.appPath,links[1]);
-  await until(()=>panel.evaluate('Boolean(document.querySelector(".key[data-key=Q] .key-app-icon img"))'));
+  const key=(await panel.evaluate('window.suira.panel.state()')).keys.find(k=>k.key===emptyKey);assert.equal(key.label,'微信开发者工具');assert.equal(key.appPath,links[1]);
+  await until(()=>panel.evaluate(`Boolean(document.querySelector('.key[data-key="${emptyKey}"] .key-app-icon img'))`));
   console.log('PASS bind indexed app by keyboard, retain its display name and native key icon, no manual file picker required');
   await panel.evaluate(`document.getElementById('toolbox').click();true`);
   const tools=await panel.evaluate(`[...document.querySelectorAll('.tool-item')].map(b=>{const r=b.getBoundingClientRect();return {icon:!!b.querySelector('.tool-mark .suira-art'),width:r.width,height:r.height};})`);
@@ -274,7 +284,9 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   await panel.evaluate(`document.querySelector('#apps-dots button[data-page="2"]').click();true`);
   assert.equal(await panel.evaluate('document.querySelectorAll(".app-item").length'),1);
   await panel.evaluate(`state.apps=window.__originalApps;state.appPage=0;renderApps();true`);
-  const background=await panel.evaluate('window.suira.quick.background()');assert.deepEqual(background,{dataUrl:'',source:'native'},'Fullscreen uses the live backdrop without a wallpaper image');
+  const background=await panel.evaluate('window.suira.quick.background()');
+  assert.match(background.tone,/^(light|dark|mixed)$/);
+  assert.deepEqual(background,{tone:background.tone,source:'native'},'Fullscreen uses the live backdrop without a wallpaper image');
   for(const scheme of ['light','dark']){
     await panel.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:scheme}]});
     await panel.evaluate(`(()=>{const input=document.getElementById('search');input.value='wx';input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
