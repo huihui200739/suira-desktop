@@ -76,11 +76,8 @@ a:hover,summary:hover,button:hover { color:var(--link) }
 .button--blue,#collect { background:var(--blue); color:white; box-shadow:0 5px 14px #125ae324 }
 .button--blue:hover,#collect:hover,.intro .button--blue:hover,.plan-action:hover { background:var(--blue-hover); color:white }
 body#top { background:var(--paper) }
-.hero { display:grid; grid-template-columns:46% 54%; align-items:center; padding:clamp(125px,10vw,160px) 0 clamp(55px,6vw,106px) }
+.hero { display:grid; align-items:center }
 h1 { display:flex; gap:.21em; align-items:baseline; font-weight:760; line-height:1.14; font-size:clamp(64px,7.2vw,103px); letter-spacing:-.07em; margin-left:-.04em }
-h1 em { font:italic 500 1.03em/1 Georgia,serif; color:var(--link); letter-spacing:-.066em }
-.intro strong { display:block; margin-top:29px; font-size:clamp(24px,2.28vw,35px); line-height:1.28; letter-spacing:-.035em; text-wrap:balance }
-.intro p { margin:15px 0 33px; font-size:clamp(15px,1.25vw,19px); line-height:1.78; color:var(--body-ink); text-wrap:pretty }
 .intro .actions { justify-content:start; gap:14px }
 .intro .button { height:54px; padding:0 26px; font-size:17px; border-radius:15px }
 .windows { fill:currentColor; stroke:none }
@@ -90,7 +87,6 @@ h1 em { font:italic 500 1.03em/1 Georgia,serif; color:var(--link); letter-spacin
 
 /* The file, print, and field notes scale together with the available column. */
 .archive { display:block; position:relative; aspect-ratio:1.18; container-type:inline-size; isolation:isolate; border-radius:34px }
-.archive::before { content:""; position:absolute; inset:-7% -6%; background:radial-gradient(#89a6d585 1px,transparent 1.2px) center/19px 19px; mask-image:radial-gradient(ellipse,#000 38%,transparent 74%) }
 .folder { position:absolute; inset:4% 15% 12% 12%; transform:rotate(-6deg); filter:drop-shadow(0 3.5cqw 2.6cqw #243f782f) }
 .folder>span { position:absolute }
 .folder-back { inset:31% 0 0; background:linear-gradient(145deg,#2669f8,#0a39a7); border-radius:0 4cqw 4cqw 4cqw; box-shadow:inset 0 2px 1px #ffffff8f }
@@ -114,9 +110,6 @@ h1 em { font:italic 500 1.03em/1 Georgia,serif; color:var(--link); letter-spacin
 .folder-label svg { width:16px }
 .archive:focus-visible { outline:none }
 .archive:focus-visible .folder-label { outline:2px solid var(--blue); outline-offset:5px; border-radius:4px }
-.archive:is(:focus-visible,:hover) .print { transform:translate(-2%,-9%) rotate(-12deg) }
-.archive:is(:focus-visible,:hover) .memo { transform:translate(6%,-9%) rotate(20deg) }
-.archive:is(:focus-visible,:hover) .folder-pocket { transform:skew(5deg) scaleY(.93); transform-origin:bottom }
 
 .chapter { display:flex; align-items:center; gap:10px; font-weight:650; font-size:14px; color:var(--link); margin-bottom:17px; letter-spacing:.09em }
 .chapter::before { content:""; width:21px; height:15px; background:currentColor; clip-path:polygon(0 0,40% 0,55% 21%,100% 21%,100% 100%,0 100%); border-radius:3px }
@@ -248,8 +241,7 @@ body:has(dialog[open]) { overflow:hidden }
 @media (max-width: 1000px) {
   .intro .button { padding:0 17px }
   .stage-tab { padding:12px }
-  .brand small,header .order { display:none }
-  .nav-links .mobile-order { display:flex }
+  .brand small { display:none }
 }
 @media (max-width: 800px) {
   :root { scroll-padding-top:84px }
@@ -275,6 +267,8 @@ body:has(dialog[open]) { overflow:hidden }
   .release-head time { font-size:13px }
   .release-head .button { padding:0 11px; font-size:13px }
 
+  header .order { display:none }
+  .nav-links .mobile-order { display:flex }
   header .brand { font-size:19px; gap:7px }
   .brand img { width:30px; height:30px }
   #menu-toggle { display:block; padding:6px }
@@ -283,11 +277,9 @@ body:has(dialog[open]) { overflow:hidden }
   .nav-links a { padding:11px 26px }
   header .nav-links { min-width:160px }
   header:not(.has-actions) .quick-actions { pointer-events:none }
-  .hero { display:block; padding:110px 0 40px; text-align:center }
-  .intro .actions,h1 { justify-content:center }
+  .hero { display:block; text-align:center }
+  .intro .actions { justify-content:center }
   h1 { font-size:clamp(55px,14.8vw,83px) }
-  .intro strong { margin-top:18px; font-size:clamp(21px,5.9vw,29px); padding-left:1em }
-  .intro p { margin:12px auto 21px; font-size:clamp(13px,3.65vw,17px) }
   .intro .actions { gap:9px }
   .intro .button { height:48px; padding:0 16px; font-size:15px; gap:7px }
   .intro small,.folder-label { font-size:12px }
@@ -317,12 +309,6 @@ header.wrap { width:min(1140px,94%) }
 header .quick-actions { width:auto }
 .nav-links { gap:clamp(18px,2.5vw,34px) }
 header .quick-actions .button--blue { box-shadow:0 3px 8px #1358c322 }
-.hero { width:min(1030px,90%); padding:clamp(124px,10vw,152px) 0 clamp(50px,5vw,80px) }
-@media (min-width:801px) {
-  .hero { grid-template-columns:48% 52% }
-  .hero .intro { justify-self:center }
-  .hero h1 { font-size:clamp(60px,7.2vw,97px) }
-}
 @media (min-width:801px) and (max-width:1000px) {
   header .nav-links { gap:10px; font-size:13px }
   header .quick-actions .button { padding:0 11px }
@@ -335,13 +321,10 @@ header .quick-actions .button--blue { box-shadow:0 3px 8px #1358c322 }
   header .quick-actions .windows { display:none }
   header .quick-actions .button { padding:0 9px }
 }
-h1 em { color:var(--link) }
-.intro strong { letter-spacing:0; margin-top:25px; font-weight:650 }
 .intro p { max-width:29em; font-size:clamp(15px,1.17vw,18px); margin:18px 0 30px; color:var(--muted) }
 .intro small { margin-top:20px; font-size:13px; letter-spacing:0 }
 .intro .button { border-radius:16px; font-weight:600 }
 .intro .button--blue { box-shadow:inset 0 1px 1px #ffffff54,0 6px 16px #154fc926 }
-.archive::before { inset:-7% -2%; opacity:.66 }
 .chapter { font-size:13px; font-weight:600; margin-bottom:14px; letter-spacing:.055em }
 h2 { font-size:clamp(30px,3vw,44px); font-weight:670; letter-spacing:-.035em; margin-bottom:32px; text-wrap:balance }
 #play p,.summary,.studio p { line-height:1.88; color:var(--muted) }
@@ -402,10 +385,8 @@ h2 { font-size:clamp(30px,3vw,44px); font-weight:670; letter-spacing:-.035em; ma
   .intro small { font-size:12px }
 }
 @media (max-width:800px) {
-  .hero { padding:102px 0 44px }
   .archive { width:min(94%,460px) }
   .intro p { font-size:clamp(14px,3.8vw,17px); text-wrap:balance; margin:14px auto 22px }
-  .intro strong { padding:0; margin-top:16px }
   .intro small { font-size:clamp(11px,3vw,13px); margin-top:16px }
   .intro .button { padding:0 14px; white-space:nowrap }
   .chapter { font-size:12px; margin-bottom:12px }

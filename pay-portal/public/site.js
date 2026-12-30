@@ -47,6 +47,11 @@
   // Keep the product preview operable with both pointer and keyboard input.
   const stageTabs = [...document.querySelectorAll(".stage-tab")];
   let stageTransitionTimer = null;
+  const darkPreview = matchMedia("(prefers-color-scheme:dark)");
+  darkPreview.addEventListener("change", () => {
+    const active = document.querySelector(".stage-tab.is-active[data-dark-shot]");
+    if (active) activateStageTab(active);
+  });
 
   function activateStageTab(tab, { moveFocus = false } = {}) {
     if (!tab) return;
@@ -57,7 +62,7 @@
       candidate.setAttribute("tabindex", selected ? "0" : "-1");
     });
 
-    const nextSrc = tab.getAttribute("data-shot");
+    const nextSrc = darkPreview.matches && tab.dataset.darkShot || tab.dataset.shot;
     const nextAlt = tab.getAttribute("data-alt") || tab.textContent.trim();
     const nextCaption = tab.getAttribute("data-caption") || "";
     stageFrame.setAttribute("aria-labelledby", tab.id);

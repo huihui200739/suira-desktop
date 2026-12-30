@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>随序 SUIRA · Windows 截图、长截图与本地 AI 工作台</title>
-  <meta name="description" content="在 Windows 11 上截图、识字、翻译、语音输入，将图文和笔记归入任务。随序在本机处理截图、录音与文字，免费使用，Pro ¥9.90 一次买断。">
+  <title>随序 SUIRA · Windows 截图、网页收集与本地 AI 工作台</title>
+  <meta name="description" content="在 Windows 11 上截图、识字、翻译、语音输入，用 Chrome 或 Edge 扩展把 X 长文、配图和原文链接收进任务。随序在本机处理截图、录音与文字，免费使用，Pro ¥9.90 一次买断。">
   <link rel="canonical" href="https://suira.me/">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/icon.png">
@@ -14,18 +14,20 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="随序 SUIRA">
   <meta property="og:url" content="https://suira.me/">
-  <meta property="og:title" content="随手一截，随事归档。｜随序 SUIRA">
-  <meta property="og:description" content="Windows 11 桌面工具，截图翻译、语音输入和 AI 写作在本机完成。免费下载，Pro ¥9.90 买断。">
-  <meta property="og:image" content="https://suira.me/share-96.png">
+  <meta property="og:title" content="随手收集，按任务整理。｜随序 SUIRA">
+  <meta property="og:description" content="把截图、网页长文和配图放进同一任务。支持本地识字、翻译和语音输入。免费下载，Pro ¥9.90 买断。">
+  <meta property="og:image" content="https://suira.me/share-collect.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="随序 · 框选客户消息，开口写回复">
+  <meta property="og:image:alt" content="随序 · 把截图、帖子与笔记放进同一任务">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="随序 SUIRA · 框选客户消息，开口写回复">
-  <meta name="twitter:description" content="本地截图翻译、语音输入与 AI 写作，适用于 Windows 11 x64。">
-  <meta name="twitter:image" content="https://suira.me/share-96.png">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"随序 SUIRA","url":"https://suira.me/","image":"https://suira.me/share-96.png","operatingSystem":"Windows 11 x64","applicationCategory":"UtilitiesApplication","softwareVersion":"0.2.127","downloadUrl":"https://download.suira.me/Suira-Setup.exe","offers":[{"@type":"Offer","name":"随序免费版","price":"0","priceCurrency":"CNY"},{"@type":"Offer","name":"随序 Pro","price":"9.90","priceCurrency":"CNY","url":"https://suira.me/#pricing"}]}</script>
+  <meta name="twitter:title" content="随序 SUIRA · 随手收集，按任务整理。">
+  <meta name="twitter:description" content="把截图、网页长文和配图放进同一任务，适用于 Windows 11 x64。">
+  <meta name="twitter:image" content="https://suira.me/share-collect.png">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"随序 SUIRA","url":"https://suira.me/","image":"https://suira.me/share-collect.png","operatingSystem":"Windows 11 x64","applicationCategory":"UtilitiesApplication","softwareVersion":"0.2.127","downloadUrl":"https://download.suira.me/Suira-Setup.exe","offers":[{"@type":"Offer","name":"随序免费版","price":"0","priceCurrency":"CNY"},{"@type":"Offer","name":"随序 Pro","price":"9.90","priceCurrency":"CNY","url":"https://suira.me/#pricing"}]}</script>
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/showcase.css">
+  <script src="/showcase.js" defer></script>
   <script src="/navigation.js" defer></script>
   <script src="/qrcode.min.js" defer></script>
   <script src="/site.js" defer></script>
@@ -35,7 +37,7 @@
   <header class="wrap">
     <a class="brand" href="#top"><img src="/icon.png" width="34" height="34" alt="">随序 <small>SUIRA</small></a>
     <nav id="primary-nav" class="nav-links" aria-label="站点导航">
-      <a href="#play">试试截图</a><a href="#features">功能一览</a><a href="#pricing">免费与 Pro</a><a href="#faq">常见问题</a>
+      <a href="#collection">收集体验</a><a href="#play">试试截图</a><a href="#features">功能一览</a><a href="#pricing">免费与 Pro</a><a href="#faq">常见问题</a>
       <a href="/releases.html">更新日志</a>
       <a class="mobile-order" href="/feedback.html">问题反馈与建议</a>
       <a class="mobile-order" href="#recover">查询订单</a>
@@ -52,10 +54,11 @@
   </header>
   <main id="main">
     <section class="hero wrap">
+      <canvas class="silk" aria-hidden="true"></canvas>
       <div class="intro">
-        <h1>随序 <em>Suira</em></h1>
-        <strong>随手一截，随事归档。</strong>
-        <p>框选屏幕，提取文字，随手翻译。<br>把截图、链接和笔记收进同一个任务，随时接着做。</p>
+        <a class="news" href="#collection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3Q10 12 1 12Q10 12 10 21Q10 12 19 12Q10 12 10 3ZM19 1v6m-3-3h6"/></svg> 新功能 · 一键收集 X 长文与配图 <span>→</span></a>
+        <h1><span>随手收集，</span><span>按任务整理。</span></h1>
+        <p>用随序截一张图、存一条帖子，记下当时的想法。<br>再打开任务，图文、笔记和原文链接都在一起。</p>
         <div class="actions">
           <a class="button button--blue" href="/download/Suira-0.2.127-x64.exe" data-auto-download><svg viewBox="0 0 20 20" aria-hidden="true" class="windows"><path d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></svg>免费下载</a>
           <a class="button more" href="#play">试试截图 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
@@ -81,10 +84,82 @@
         <span class="folder-label" id="folder-label" role="status">周末取景 <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></span>
       </a>
     </section>
+    <section id="collection" class="wrap block" aria-labelledby="collection-title">
+      <div class="chapter">01 / 收集体验</div>
+      <h2 id="collection-title">找到好素材，<wbr>当场收进任务。</h2>
+      <div class="collection-grid">
+        <article class="sample web-sample">
+          <h3>一键收下整条 X 帖子</h3>
+          <p>装好浏览器扩展，选好任务。点帖子下的「随序」，正文、配图、作者和原文链接就能一起保存。</p>
+          <div class="post-demo">
+            <div class="post-top">
+              <span class="post-avatar" aria-hidden="true"></span>
+              <b>山野手记</b><span>@fieldnotes</span>
+              <span class="post-source">X · 示例帖</span>
+            </div>
+            <p>清晨六点一刻，第一艘船穿过薄雾。</p>
+            <div class="photos">
+              <img src="/shots/lake.webp" alt="晨雾里行船的江面" loading="lazy">
+              <div class="sunrise" role="img" aria-label="周末日出时间卡片，早上六点十五分">
+                <svg viewBox="0 0 180 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+                  <circle cx="129" cy="69" r="21" fill="#fff6d8"/>
+                  <path fill="#efaa83" d="M0 72 22 59 58 83 92 64 133 78 180 56V112H0Z"/>
+                  <path fill="#c77564" d="M0 63 48 76 85 93 134 71 148 75 180 65V112H0Z"/>
+                  <path fill="#70465a" d="M0 85 36 77 81 92 110 96 165 78 180 75V112H0Z"/>
+                </svg>
+                <b>06:15</b>
+              </div>
+            </div>
+            <div class="post-actions">
+              <span role="status" id="post-status">试试收集这条示例</span>
+              <button type="button" id="post-action" aria-describedby="post-status" hidden>
+                <img src="/icon.png" alt="" width="20" height="20"><span>随序</span>
+              </button>
+            </div>
+          </div>
+        </article>
+        <article class="sample keys-sample">
+          <h3>在桌面上，按这三组键</h3>
+          <p>看中一段话、想截一张图，或是要连续找资料，都能直接选任务收集。</p>
+          <div class="key-deck">
+            <details name="shortcut" open>
+              <summary>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10m-4-4 4 4 4-4M5 7l-3 7v5q0 2 2 2h16q2 0 2-2v-5l-3-7M2 14h5l2 3h6l2-3h5"/></svg>
+                随手收集 <kbd>Alt</kbd> + <kbd>Q</kbd>
+              </summary>
+              <p>选中文字，或先复制链接、图片和文件。按下快捷键，选好任务再保存。</p>
+            </details>
+            <details name="shortcut">
+              <summary>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3m-8 0H5q-2 0-2-2v-3M12 7v10m-4-4 4 4 4-4"/></svg>
+                框选收集 <kbd>Alt</kbd> + <kbd>A</kbd>
+              </summary>
+              <p>拖出想保存的区域，松开鼠标选任务。收好后可以补一句备注，也可以改放或撤销。</p>
+            </details>
+            <details name="shortcut">
+              <summary>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+                连续收集 <kbd>Alt</kbd> + <kbd>Z</kbd>
+              </summary>
+              <p>选一次任务，接下来 10 分钟直接收进。可以开启「复制时自动收集」，再按一次快捷键结束并回顾。</p>
+            </details>
+          </div>
+        </article>
+      </div>
+      <details class="extension-guide" id="extension-guide">
+        <summary>如何在 Chrome 或 Edge 安装网页收集扩展？</summary>
+        <ol>
+          <li>打开随序桌面端，在任务首页点「网页收集」→「打开文件夹」。保留这个文件夹，随序会在升级时同步扩展。</li>
+          <li>打开浏览器的扩展管理页，开启「开发者模式」，点击「加载已解压的扩展」，选择刚才的文件夹。</li>
+          <li>在随序生成配对码，5 分钟内输入浏览器里的随序扩展，授权后会自动重连。</li>
+          <li>选好任务，开启「在 X 帖子下显示随序按钮」并允许访问，刷新已打开的帖子。也可以从浏览器工具栏打开扩展，预览长文、挑选配图或添加备注。</li>
+        </ol>
+      </details>
+    </section>
     <section id="play" class="wrap">
-      <div class="chapter">01 / 截图体验</div>
+      <div class="chapter">02 / 截图体验</div>
       <h2>把眼前这一幕，<wbr>收进「周末取景」。</h2>
-      <p>拖动选框，挑一段喜欢的湖光山色。点击「收进任务」，看看首页的文件夹。</p>
+      <p>拖动选框，挑一段喜欢的湖光山色。点「收进任务」，看它落进上方的蓝色文件夹。</p>
       <div class="scene">
         <img id="lake" src="/shots/lake.webp" alt="晨雾中的青山与江面上的小舟" fetchpriority="high">
         <div class="capture-surface" id="demo" tabindex="0" role="group" aria-label="网页框选演示，拖动或按方向键移动，按住 Shift 键调整大小，Esc 复位" aria-describedby="capture-hint">
@@ -103,8 +178,8 @@
       <div id="capture-hint"><span id="capture-live-label" role="status">拖动四角调整范围，按 Esc 复位</span><span class="sr">这里只截取页面内的风景，真实截图由随序桌面端完成</span></div>
     </section>
     <section id="features" class="wrap block">
-      <div class="chapter">02 / 桌面工作台</div>
-      <h2>从一张截图，到一份笔记。</h2>
+      <div class="chapter">03 / 桌面工作台</div>
+      <h2>回到任务，接着上次的思路。</h2>
       <div class="tour">
         <div class="tabs" role="tablist" aria-label="查看功能">
           <button class="stage-tab is-active" id="stage-tab-panel" type="button" role="tab" aria-selected="true" aria-controls="stage-frame" tabindex="0"
@@ -112,8 +187,8 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h1m3 0h1m3 0h1m2 0h1M7 14h10"/></svg><b>随手面板</b><span>常用工具放在指尖，按一个键就能截图、录屏或翻译。</span>
           </button>
           <button class="stage-tab" id="stage-tab-workbench" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
-            data-shot="/shots/workbench.webp" data-caption="任务工作台" data-alt="随序任务界面">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>任务</b><span>把同一件事的截图、链接和想法放在一起，回来就能接着做。</span>
+            data-shot="/shots/task-light.png" data-dark-shot="/shots/task-dark.png" data-caption="任务详情" data-alt="任务详情，左侧内容目录，中间图文记录，右侧图片速览">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>任务</b><span>用内容目录跳到某一条记录，从图片速览找回配图。展开长文时，搜索和筛选仍在手边。</span>
           </button>
           <button class="stage-tab" id="stage-tab-clipboard" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
             data-shot="/shots/clipboard-light.webp" data-caption="剪贴板历史" data-alt="随序剪贴板界面">
@@ -154,7 +229,7 @@
       </div>
     </section>
     <section id="pricing" class="wrap block">
-      <div class="chapter">03 / 免费与 Pro</div>
+      <div class="chapter">04 / 免费与 Pro</div>
       <h2>一次买断，安心常用。</h2>
       <p class="summary">日常截图、识字和编辑一直免费。需要批量处理图片、制作教程或录制高清演示时，选择 Pro。</p>
       <div class="pass" id="checkout" data-product-id="DIRECT_afb4dc262986303788566930c717598c">
@@ -224,9 +299,10 @@
       </details>
     </section>
     <section id="faq" class="wrap block">
-      <div class="chapter">04 / 常见问题</div>
+      <div class="chapter">05 / 常见问题</div>
       <h2>关于随序，你可能想问。</h2>
       <div class="questions">
+        <details><summary>网页上的收集体验会保存到电脑吗？</summary><p>两处演示只更新当前页面，刷新后复位。要保存自己的资料，请安装桌面端。收集网页图文还需<a href="#extension-guide">配对浏览器扩展</a>。</p></details>
         <details><summary>我的电脑能用吗？</summary><p>目前提供 Windows 11 x64 安装包，建议至少 8 GB 内存。模型运行速度和占用取决于电脑配置。暂未提供 macOS 版。</p></details>
         <details><summary>有了系统截图，为什么还要用随序？</summary><p>偶尔截图可以直接用系统工具。需要反复翻译图片、把参考资料钉在屏幕上、边看边听写时，随序能把这些动作放在同一个面板里。</p></details>
         <details><summary>升级到 0.2.127 后，以前的记录还在吗？</summary><p>升级不会删除原有记录。素材库默认合并显示相同图片，可在「重复图片」查看原记录。免费版剪贴板显示最近 100 条，工作现场达到 3 个后无法新增。已激活的 Pro 自动享有新增权益。</p></details>

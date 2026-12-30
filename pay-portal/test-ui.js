@@ -107,11 +107,12 @@ async function verify() {
       await evaluate(`(() => {
         const style = document.createElement('style');
         style.id='share-preview';
-        style.textContent='header.wrap, .intro .actions, .hero small, .folder-label, main>section:not(.hero),footer{display:none} .hero{height:630px;padding:20px 0 0} .intro::after{content:"Windows 11　 /　suira.me";color:var(--blue);font-weight:600} .folder{animation:none}';
+        style.textContent='header.wrap, .intro .actions, .hero small, .download-options, .news, .folder-label, main>section:not(.hero),footer{display:none} .hero{height:630px;padding-block:0} .intro::before{content:"随序  SUIRA";display:block;background:url(/icon.png) left center/42px no-repeat;padding-left:54px;font-size:25px;font-weight:700} .intro::after{content:"Windows 11　 /　suira.me";color:var(--link);font-weight:600} .folder,.hero h1 span{animation:none}';
         document.head.append(style);
         return true;
       })()`);
-      await shot('share-96');
+      await wait(300);
+      await shot('share-collect');
       await evaluate('findId("share-preview").remove();true');
     }
     for (const [width,height] of [[1440,900],[1280,720],[1101,768],[1001,768],[801,860],[320,680],[360,780],[430,932],[390,844]]) {
@@ -127,6 +128,16 @@ async function verify() {
     }
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:colorScheme},{name:'prefers-reduced-motion',value:'reduce'}]});
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".folder")).animationName'),'none');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".intro h1 span")).animationName'),'none');
+    const postWidth = await evaluate('findId("post-action").offsetWidth');
+    await evaluate('findId("post-action").click();true');
+    assert.equal(await evaluate('findId("post-action").offsetWidth'),postWidth,'Undo should keep the same hit area');
+    assert.ok(await evaluate('document.querySelector(".post-demo.is-saved .post-source").textContent.includes("周末取景") && findId("post-status").textContent.includes("原文链接")'));
+    await evaluate('findId("post-action").click();true');
+    assert.ok(await evaluate('!document.querySelector(".is-saved") && findId("post-action").textContent.includes("随序")'));
+    await evaluate('document.querySelectorAll(".key-deck summary")[2].click();true');
+    assert.ok(await evaluate('document.querySelectorAll(".key-deck [open]").length===1 && document.querySelector(".key-deck details:last-child").open'));
+    await evaluate('document.querySelector(".key-deck summary").click();true');
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:colorScheme}]});
     await evaluate('findId("menu-toggle").click();true');
     assert.equal(await evaluate('findId("menu-toggle").getAttribute("aria-expanded")'),'true');
@@ -145,6 +156,16 @@ async function verify() {
       await evaluate(`findId("${id}").scrollIntoView({behavior:"instant"});true`);
       await wait(350);
     };
+    await scroll('collection');
+    await shot('collection');
+    for (const width of [801,1001,1121,1440]) {
+      await resize(width,900);
+      assert.ok(await evaluate(`[...document.querySelectorAll('header .brand,header nav a,header .order')].every(a=>a.offsetHeight<52) &&
+        document.querySelector('header .quick-actions').getBoundingClientRect().right<=document.querySelector('header').getBoundingClientRect().right`), 'navbar at '+width);
+    }
+    await evaluate('document.querySelector("#extension-guide summary").click();true');
+    assert.ok(await evaluate('findId("extension-guide").open'));
+    await evaluate('document.querySelector("#extension-guide summary").click();true');
     await scroll('play');
     await shot('crop');
     assert.ok(await evaluate('document.querySelector("header.has-actions") && !document.querySelector(".quick-actions").inert'));
@@ -181,7 +202,7 @@ async function verify() {
     await scroll('features');
     await shot('features');
     await key('stage-tab-panel','ArrowRight');
-    await until('findId("stage-img").src.endsWith("workbench.webp") && findId("stage-img").naturalWidth');
+    await until(`findId("stage-img").src.endsWith("task-${colorScheme}.png") && findId("stage-img").naturalWidth`);
     await shot('workbench');
     await key('stage-tab-panel','End');
     await until('findId("stage-img").src.endsWith("markdown.webp") && findId("stage-img").naturalWidth');
