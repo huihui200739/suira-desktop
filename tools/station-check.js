@@ -73,6 +73,53 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
     return button.offsetHeight > 0 && button.querySelector('svg').getBoundingClientRect().width <= 18 && button.offsetHeight <= 40;
   })()`), 'Compact onboarding action');
   await shot(settings,'settings');
+  async function checkVoiceSelects(width,height,deviceScaleFactor){
+    await settings.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false});
+    await settings.evaluate("document.querySelector('[data-setting-tab=ai]').click();true");
+    await until(()=>settings.evaluate('document.querySelector("#setting-voice-language + .glass-select").offsetHeight>0'),'voice settings');
+    await settings.evaluate('document.querySelector(".settings-layout").scrollTop=1e6;true');
+    await wait(300);
+    const press=async({x,y})=>{
+      for(const type of ['mousePressed','mouseReleased'])await settings.send('Input.dispatchMouseEvent',
+        {type,x,y,button:'left',clickCount:1});
+    };
+    for(const [id,key] of [['setting-voice-language','voiceLanguage'],['setting-voice-mic','voiceMic']]){
+      const measure=()=>settings.evaluate(`(()=>{
+        const select=document.getElementById('${id}'), row=select.closest('label');
+        const rect=row.getBoundingClientRect(), trigger=row.querySelector('.glass-select-trigger');
+        const menu=document.getElementById(trigger.getAttribute('aria-controls'));
+        const layout=document.querySelector('.settings-layout');
+        const point=el=>{const r=el.getBoundingClientRect();return {x:r.left+14,y:r.top+r.height/2};};
+        return {title:point(row.querySelector('b')),space:{x:rect.left+5,y:rect.top+rect.height/2},trigger:point(trigger),
+          nav:document.querySelector('.sw-top').getBoundingClientRect().top,scroll:layout.scrollTop,
+          value:select.value,expanded:!menu.hidden,focus:document.activeElement===trigger,
+          other:menu.hidden?null:point(menu.querySelector('[aria-selected=false]'))};
+      })()`);
+      const before=await measure();
+      for(const part of ['title','space','trigger']){
+        await press(before[part]);
+        await wait(150);
+        const after=await measure();
+        assert.equal(after.nav,before.nav,id+' keeps settings header in place');
+        assert.equal(after.scroll,before.scroll,id+' keeps scrolled pane in place');
+        assert.deepEqual(after.trigger,before.trigger);
+        assert.ok(after.expanded&&after.focus,id+' opens via '+part);
+        if(part==='title'){
+          await shot(settings,id+'-'+width);
+          for(const type of ['keyDown','keyUp'])await settings.send('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+        }else{
+          await press(after.other);
+          await until(()=>settings.evaluate(`window.suira.settings.get().then(s=>s.${key}===document.getElementById('${id}').value)`),key+' saved');
+          assert.notEqual((await measure()).value,after.value);
+        }
+        assert.equal((await measure()).expanded,false);
+      }
+      assert.equal((await measure()).value,before.value);
+    }
+    await settings.send('Emulation.clearDeviceMetricsOverride');
+    console.log('PASS voice settings labels, row space, dropdown, Escape and save at',width,height,deviceScaleFactor);
+  }
+  await checkVoiceSelects(885,733,1.5);
   for (const category of ['ai','shortcuts','data','general']) {
     await settings.evaluate(`document.querySelector('[data-setting-tab="${category}"]').click();true`);
     await until(() => settings.evaluate(`document.querySelector('[data-setting-tab="${category}"]').ariaPressed === 'true'`), category);
@@ -90,6 +137,7 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
   await settings.evaluate('window.suira.settings.update({theme:"dark"})');
   await until(() => settings.evaluate('getComputedStyle(document.getElementById("page-settings")).backgroundColor === "rgb(24, 25, 27)"'), 'settings dark paper');
   await shot(settings,'settings-dark');
+  await checkVoiceSelects(550,700,1);
   await settings.evaluate('window.suira.settings.update({theme:"light"})');
   await until(() => settings.evaluate('getComputedStyle(document.getElementById("page-settings")).backgroundColor === "rgb(255, 255, 255)"'), 'settings light paper');
   await settings.evaluate('document.getElementById("settings-close-btn").click();true');

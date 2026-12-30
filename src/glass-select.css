@@ -1,5 +1,8 @@
 @layer components {
 /* Native select stays in place as the value/form authority. */
+/* Label clicks focus the native control before the combobox opens. Keep its
+   1px box inside the scrolling row so Chromium never pans the window to it. */
+label.setting-row:has(> select.glass-select-native) { position:relative; }
 select.glass-select-native { position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:0!important;clip-path:inset(50%);opacity:0;pointer-events:none; }
 .glass-select { display:inline-flex;vertical-align:middle;min-width:calc(var(--space-6) * 4);max-width:100%; }
 .glass-select[hidden] { display:none; }
