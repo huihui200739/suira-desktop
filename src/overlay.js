@@ -353,6 +353,8 @@ function syncHistoryButtons() {
 }
 
 function renderSelection() {
+  const colorHint = hasSelection() ? '按 Shift+C 复制色值' : '按 Ctrl+C 复制色值';
+  if ($('#magnifier-hint').textContent !== colorHint) $('#magnifier-hint').textContent = colorHint;
   if (!hasSelection()) {
     setHidden(selectionEl, true);
     closeProExportGate();
@@ -766,10 +768,22 @@ function setSelection(selection, render = true) {
   if (render) renderSelection();
 }
 
+// Only region changes store geometry. Annotation-only undo keeps the current crop.
+function regionSnapshot() {
+  return {
+    selection: state.selection && { ...state.selection }, locked: sizeLocked,
+    annotations: cloneAnnotations(), steps: state.steps
+  };
+}
+
 function clearSelection() {
-  lockSize(false);
   if (editorMode || !hasSelection() || state.drawing) return;
-  if (state.payload?.reedit) { void captureApi.reselect(); return; }
+  if (state.payload?.reedit) {
+    if (window.confirm('重新截图会丢弃本次编辑。仍要重新截图吗？')) void captureApi.reselect();
+    return;
+  }
+  pushUndoSnapshot(regionSnapshot());
+  lockSize(false);
   invalidatePrivacyBlur();
   dropPendingPointer();
   closeOcrResult();
@@ -779,9 +793,6 @@ function clearSelection() {
   state.selecting = false;
   state.selectionReady = false;
   state.annotations = [];
-  state.undoStack = [];
-  state.redoStack = [];
-  syncHistoryButtons();
   state.selectedAnnotationId = null;
   state.editingTextId = null;
   state.steps = 0;
@@ -795,6 +806,7 @@ function clearSelection() {
   renderSelection();
   renderAnnotations();
   setMagnifierVisible(false);
+  showAction('已清除选区，按 Ctrl+Z 恢复');
 }
 
 /** Ctrl+A：把整个屏幕作为「已经完成的选区」，工具栏随之出现 */
@@ -825,16 +837,23 @@ function repeatRegion() {
   renderAnnotations();
 }
 function selectWholeScreen() {
-  if (state.payload?.reedit) return;
+  if (state.payload?.reedit || state.drawing) return;
+  if (!editorMode && hasSelection()) {
+    if (state.selection.x === 0 && state.selection.y === 0 &&
+        state.selection.w === metrics.width && state.selection.h === metrics.height) return;
+    pushUndoSnapshot(regionSnapshot());
+    lockSize(false);
+  }
   invalidatePrivacyBlur();
   hideSnapPreview();
   state.selecting = false;
   state.selectionReady = true;
   state.selectionSnapped = false;
   state.selection = { x: 0, y: 0, w: metrics.width, h: metrics.height };
-  if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; syncHistoryButtons(); }
+  state.selectedAnnotationId = null;
   renderSelection();
   renderAnnotations();
+  syncToolOptions();
 }
 
 function showAction(message, type = '') {
@@ -2327,33 +2346,35 @@ async function runPrivacyAutoBlur() {
   }
 }
 
-function undo() {
-  const prev = state.undoStack.pop();
-  if (!prev) return;
-  state.redoStack.push({ annotations: cloneAnnotations(), steps: state.steps });
-  state.annotations = prev.annotations;
-  state.steps = prev.steps;
+function restoreEdit(from, to, message) {
+  if (state.drawing) return;
+  const edit = from.pop();
+  if (!edit) return;
+  const regionChanged = Object.hasOwn(edit, 'selection');
+  to.push(regionChanged ? regionSnapshot() : { annotations: cloneAnnotations(), steps: state.steps });
+  state.annotations = edit.annotations;
+  state.steps = edit.steps;
+  if (regionChanged) {
+    invalidatePrivacyBlur();
+    hideSnapPreview();
+    state.selection = edit.selection;
+    state.selectionReady = hasSelection();
+    state.selectionSnapped = false;
+    state.selectedAnnotationId = null;
+    lockSize(edit.locked);
+    setTool('select');
+    renderSelection();
+  }
   if (state.selectedAnnotationId && !selectedAnnotation()) state.selectedAnnotationId = null;
   syncHistoryButtons();
   renderAnnotations();
   syncToolOptions();
   updateBeautifyPreview();
-  showAction('已撤销一步');
+  showAction(message);
 }
 
-function redo() {
-  const next = state.redoStack.pop();
-  if (!next) return;
-  state.undoStack.push({ annotations: cloneAnnotations(), steps: state.steps });
-  state.annotations = next.annotations;
-  state.steps = next.steps;
-  if (state.selectedAnnotationId && !selectedAnnotation()) state.selectedAnnotationId = null;
-  syncHistoryButtons();
-  renderAnnotations();
-  syncToolOptions();
-  updateBeautifyPreview();
-  showAction('已恢复一步');
-}
+function undo() { restoreEdit(state.undoStack, state.redoStack, '已撤销一步'); }
+function redo() { restoreEdit(state.redoStack, state.undoStack, '已恢复一步'); }
 
 let beautifyGrainTile = null;
 
@@ -2663,11 +2684,17 @@ async function saveMark() {
   }
 }
 
+let proGateTrigger = null;
 let proGatePendingAction = '';
 let proGateReason = '';
 function closeProExportGate() {
   const gate = $('#pro-export-gate');
-  if (gate) gate.hidden = true;
+  if (gate && !gate.hidden) {
+    gate.hidden = true;
+    const trigger = proGateTrigger?.getClientRects().length ? proGateTrigger : toolDock.querySelector('[data-action="copy"]');
+    trigger?.focus({ preventScroll: true });
+    proGateTrigger = null;
+  }
   proGatePendingAction = '';
   proGateReason = '';
 }
@@ -2677,6 +2704,7 @@ function openProExportGate({ title, desc, preview = '', action = '', reason = ''
     window.suira?.license?.promptPro?.(reason || desc);
     return;
   }
+  proGateTrigger = document.activeElement?.closest('button') || toolDock.querySelector(`[data-action="${action}"]`);
   proGatePendingAction = action;
   proGateReason = reason || desc;
   $('#pro-gate-title').textContent = title || '解锁随序 Pro';
@@ -2733,7 +2761,13 @@ function assertPrivacyBlurReady(actionLabel = '继续操作') {
   return false;
 }
 
+// Re-edit only has the pixels inside the exported crop. Never send earlier regions.
+function cropHistory(stack) {
+  return stack.slice(stack.findLastIndex(edit => Object.hasOwn(edit, 'selection')) + 1);
+}
+let finishingSeq = -1;
 async function finish(action = 'copy') {
+  if (finishingSeq === showSeq || ocrBusy) return;
   if (!assertPrivacyBlurReady('导出')) return;
   if (!textEditor.hidden) confirmText();
   let dataUrl = dataUrlOfSelection();
@@ -2746,10 +2780,12 @@ async function finish(action = 'copy') {
     const draft = !editorMode && ['copy', 'save'].includes(action) ? {
       dataUrl: state.payload?.reedit ? state.payload.dataUrl : dataUrlOfSelection({ withoutAnnotations: true }),
       selection: state.selection, annotations: state.annotations, steps: state.steps,
-      undoStack: state.undoStack, redoStack: state.redoStack, nextAnnotationId,
+      undoStack: cropHistory(state.undoStack), redoStack: cropHistory(state.redoStack), nextAnnotationId,
       beautify: state.beautify, watermark: state.watermark, translation: translatedCaptureSnapshot()
     } : undefined;
     const proFeatures = activeCaptureProFeatures();
+    finishingSeq = seq;
+    toolDock.setAttribute('aria-busy', 'true');
     const result = await captureApi.finish({ dataUrl, action, draft, region:state.selection, proFeatures });
     dataUrl = null;
     // 等待期间窗口可能已被收起并释放：迟到的结果不能再往旧 DOM 上弹提示
@@ -2769,6 +2805,11 @@ async function finish(action = 'copy') {
     if (editorMode && result?.ok) window.SuiraEditorUI.report(result.message || '图片已处理');
   } catch (error) {
     if (seq === showSeq) showAction(error.message || '截图处理失败', 'error');
+  } finally {
+    if (finishingSeq === seq) {
+      finishingSeq = -1;
+      toolDock.removeAttribute('aria-busy');
+    }
   }
 }
 
@@ -2842,6 +2883,7 @@ function layoutOcrResult() {
   ocrResult.classList.toggle('is-stacked', width < 600);
 }
 async function startOcr({ forceDialog = false } = {}) {
+  if (finishingSeq === showSeq || ocrBusy) return null;
   if (!assertPrivacyBlurReady('提字或翻译')) return null;
   if (!textEditor.hidden) confirmText();
   const returnIntent = state.intent === 'document-text' || state.intent === 'ocr-return';
@@ -2932,19 +2974,24 @@ async function startTranslate({ forceDialog = false } = {}) {
     if (token === ocrRevision) { ocrBusy = false; updateOcrButtons(); }
   }
 }
+let sendingOcr = -1;
 async function copyOcrText(translated = false, paste = false) {
+  if (sendingOcr === showSeq) return;
   if (!assertPrivacyBlurReady(paste ? '粘贴' : '复制')) return;
   const text = translated ? translationText.value : ocrText.value;
   if (!text.trim() || (translated && !translationCurrent)) return;
+  const seq = sendingOcr = showSeq;
   try {
     const saved = await window.suira.content.addText({ text, title: translated ? '译文' : '识别文字', source: translated ? 'translate' : 'ocr' });
+    if (seq !== showSeq) return;
     if (!saved?.ok) throw new Error(saved?.error || '保存失败');
     const result = paste
       ? await window.suira.returnTo.commit({ itemId: saved.item.id, intent: 'return-and-paste' })
       : await window.suira.actions.run(saved.item.id, 'output.copy');
     if (!result?.ok) throw new Error(result?.error || '复制失败');
-    showAction(result.message || (translated ? '译文已复制' : '原文已复制'), 'copied');
-  } catch (error) { showAction(error.message || '复制失败', 'error'); }
+    if (seq === showSeq) showAction(result.message || (translated ? '译文已复制' : '原文已复制'), 'copied');
+  } catch (error) { if (seq === showSeq) showAction(error.message || '复制失败', 'error'); }
+  finally { if (sendingOcr === seq) sendingOcr = -1; }
 }
 
 function startAnnotationResize(item, handle, p) {
@@ -3082,13 +3129,14 @@ function beginDrag(event) {
   const snapCandidate = !editorMode && !hasSelection() && state.snapTarget ? { ...state.snapTarget } : null;
   hideSnapPreview();
   // 重新开始一次框选：旧选区和工具栏立刻消失，回到「拖动中」
+  if (!editorMode && hasSelection()) pushUndoSnapshot(regionSnapshot());
   state.mode = 'select';
   state.selecting = true;
   invalidatePrivacyBlur();
   state.selectionReady = false;
   state.selectionSnapped = false;
   state.selection = null;
-  if (!editorMode) { state.annotations = []; state.undoStack = []; state.redoStack = []; state.selectedAnnotationId = null; syncHistoryButtons(); }
+  if (!editorMode) { state.annotations = []; state.steps = 0; state.selectedAnnotationId = null; }
   renderSelection();
   renderAnnotations();
   state.drawing = { type: 'select', start: p, current: p, snapCandidate, dragged: false };
@@ -3844,16 +3892,18 @@ function setupEvents() {
     if (!assertPrivacyBlurReady('加入任务')) return;
     const text = ocrText.value.trim();
     if (!text) { showAction('没有可加入的文字', 'error'); return; }
+    if (sendingOcr === showSeq) return;
+    const seq = sendingOcr = showSeq;
     window.SuiraUI?.deliverPulse?.($('#ocr-result-shelf'), { direction: 'up' });
     try {
       const result = await window.suira.ocrWindow.toShelf({ text, title:'识别文字' });
-      if (result?.canceled) return;
+      if (seq !== showSeq || result?.canceled) return;
       if (!result?.ok) throw new Error(result?.error || '加入失败');
       showAction(result.message || '已加入任务');
       closeOcrResult();
     } catch (error) {
-      showAction(error.message || '加入失败', 'error');
-    }
+      if (seq === showSeq) showAction(error.message || '加入失败', 'error');
+    } finally { if (sendingOcr === seq) sendingOcr = -1; }
   });
 
   if (beautifySwatches && OverlayTools) {
@@ -4018,6 +4068,19 @@ function setupEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
+    const gate = $('#pro-export-gate');
+    if (gate && !gate.hidden) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeProExportGate();
+      } else if (event.key === 'Tab') {
+        event.preventDefault();
+        const buttons = [...gate.querySelectorAll('button:not([hidden]):not(:disabled)')];
+        const next = buttons.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1);
+        buttons[(next + buttons.length) % buttons.length]?.focus();
+      }
+      return;
+    }
     if (!textEditor.hidden) return;
     if (!originalViewer.hidden) {
       if (event.key === 'Escape') { event.preventDefault(); originalViewer.hidden = true; }
@@ -4053,10 +4116,9 @@ function setupEvents() {
       );
       if (inLiveLayer) return;
     }
-    // 取色复制跟微信一致用 Ctrl+C；Shift+C 保留给旧习惯。Ctrl+C 只在放大镜可见时取色，
-    // 指针停在工具栏或结果框上时，仍按原来的「完成并复制截图」处理（Ctrl+Shift+C 不拦截）。
+    // 框选后 Ctrl+C 始终复制截图，Shift+C 仍可取色。
     const colorCopy = key === 'c' && !overlayLive.active && !event.altKey && !event.metaKey && !magnifier.hidden
-      && (event.shiftKey !== event.ctrlKey);
+      && (event.shiftKey !== event.ctrlKey) && (event.shiftKey || !hasSelection());
     if (colorCopy) {
       event.preventDefault();
       if (event.repeat) return;
@@ -4069,7 +4131,6 @@ function setupEvents() {
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!$('#pro-export-gate')?.hidden) { closeProExportGate(); return; }
       if (state.colorPickActive) { state.colorPickActive = false; syncToolOptions(); }
       else if (!beautifyPopover.hidden) { beautifyPopover.hidden = true; beautifyToggle?.setAttribute('aria-expanded', 'false'); }
       else if (overlayLive.active) { clearOverlayLive(); updateBeautifyPreview(); }
@@ -4286,6 +4347,7 @@ function resetOverlay() {
   delete root.dataset.intent;
   root.classList.remove('is-reedit');
   dockMetrics.width = dockMetrics.height = 0;
+  toolDock.removeAttribute('aria-busy');
   showSeq += 1;
   releaseImage();
   state.payload = null;
@@ -4415,6 +4477,7 @@ function releaseOverlay() {
   setMagnifierVisible(false);
   magnifierBox = null;
   invalidatePrivacyBlur();
+  toolDock.removeAttribute('aria-busy');
   showSeq += 1; // 作废还在进行中的 loadCapture
   state.payload = null;
   state.rawTiles = null;

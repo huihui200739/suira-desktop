@@ -38,4 +38,5 @@ kbd {font:500 12px var(--font-ui);border:1px solid var(--line);border-radius:5px
 .editing #field svg {display:none}
 .editing textarea {resize:none;height:100%;line-height:1.7;scrollbar-width:thin}
 .editing footer {border-top:0}
+#picker-error { flex:none; font-size:13px; line-height:1.55; color:var(--ink); }
 @media(max-width:365px){#hint {display:none}footer {justify-content:flex-end!important}}

@@ -47,6 +47,15 @@ const { flushRendererDrafts, runRendererScript } = require('./lib/renderer-flush
 const { recordDiagnostic } = require('./lib/diagnostic-log');
 const windowIpc = createWindowBoundary({
   report: (...args)=>reportDiagnostic(...args),
+  confirmDiscard(win, role) {
+    const content = { recorder: '本次录制', ocrWindow: '文字修改', text: '结果修改', stepshot: '步骤说明' }[role];
+    const discard = dialog.showMessageBoxSync(win, {
+      type: 'warning', message: '丢弃未保存的' + content + '？',
+      detail: '关闭后将无法恢复。', buttons: ['返回', '丢弃并关闭'], defaultId: 0, cancelId: 0
+    }) === 1;
+    if (!discard) isQuitting = false;
+    return discard;
+  },
   ipcMain, BrowserWindow, srcDir: path.join(__dirname, 'src'),
   defaultIcon: () => appWindowIcon(),
   defaultAppDetails: () => appWindowDetails(),
@@ -667,7 +676,7 @@ const localTasks = createLocalTasks({ root: modelRoot, models: modelPacks, runJo
     trimClipboardImageCaches();
   }
 });
-app.once('before-quit', modelPacks.stop);
+app.once('will-quit', modelPacks.stop);
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 /* ---------- 后台常驻内存：Chromium 启动参数 ----------
@@ -3845,9 +3854,13 @@ function longPreviewBounds(rect,avoid=null) {
   return {...(overlap({...above,width,height})?corner:above),width,height};
 }
 
-function releaseLongCaptureEscape() {
+function releaseLongActionKeys() {
   if(longCaptureSpace){try{globalShortcut.unregister('Space');}catch{}longCaptureSpace=false;}
   if(longCaptureEnter){try{globalShortcut.unregister('Return');}catch{}longCaptureEnter=false;}
+}
+
+function releaseLongCaptureEscape() {
+  releaseLongActionKeys();
   if(!longCaptureEscape)return;
   try{if(globalShortcut.isRegistered('Escape'))globalShortcut.unregister('Escape');}catch{}
   longCaptureEscape=false;
@@ -4077,14 +4090,31 @@ async function startLongCapture(selection,fromPicker=false) {
     sendLongPreview(session,true);
     releaseLongPickerEscape();
     try{longCaptureEscape=globalShortcut.register('Escape',()=>cancelLongCapture());}catch(error){console.warn('长截图 Esc 注册失败:',error.message);}
-    try{longCaptureEnter=globalShortcut.register('Return',()=>{finishLongCapture().catch(error=>console.warn(error.message));});}catch(error){console.warn('长截图回车注册失败:',error.message);}
-    try{longCaptureSpace=globalShortcut.register('Space',()=>{
-      const cur=longCapture;
-      if(!cur||cur.finishing||cur.canceled||!cur.controller)return;
-      if(cur.scroller?.running){cur.scroller.stop('manual');cur.controller.pause('已按空格停在当前位置，可点击继续或按回车完成');return;}
-      if(cur.controller.paused)cur.controller.resume();
-      else cur.controller.pause('已暂停采集，可按空格继续或按回车完成');
-    });}catch(error){console.warn('长截图空格注册失败:',error.message);}
+    // Windows global accelerators consume key events before the focused HTML button can act.
+    const bindActionKeys = () => {
+      if (longCapture !== session || session.canceled || win.isDestroyed() || win.isFocused()) return;
+      const ready = () => longCapture === session && !session.finishing && !session.canceled &&
+        !win.isDestroyed() && !win.isFocused() && session.controller?.model?.frames > 0;
+      if (!longCaptureEnter) try {
+        longCaptureEnter = globalShortcut.register('Return', () => {
+          if (ready()) finishLongCapture().catch(error => console.warn(error.message));
+        });
+      } catch (error) { console.warn('长截图回车注册失败:', error.message); }
+      if (!longCaptureSpace) try {
+        longCaptureSpace = globalShortcut.register('Space', () => {
+          if (!ready()) return;
+          if (session.scroller?.running) {
+            session.scroller.stop('manual');
+            session.controller.pause('已按空格停在当前位置，可点击继续或按回车完成');
+          } else if (session.controller.paused) session.controller.resume();
+          else session.controller.pause('已暂停采集，可按空格继续或按回车完成');
+        });
+      } catch (error) { console.warn('长截图空格注册失败:', error.message); }
+    };
+    const onFocus = () => { if (longCapture === session) releaseLongActionKeys(); };
+    win.on('focus', onFocus);
+    win.on('blur', bindActionKeys);
+    bindActionKeys();
     if(fromPicker){longPickerPayload=null;captureBusy=false;}
     else if(overlayWindow&&!overlayWindow.isDestroyed())overlayWindow.webContents.send('capture:release');
     return {ok:true};
@@ -4302,7 +4332,7 @@ function appIndexReady() {
  */
 let panelActions = null;
 const desktopIcons = require('./lib/desktop-icons').createDesktopIcons({ changed: refreshTrayMenu });
-app.once('before-quit', () => desktopIcons.restore());
+app.once('will-quit', () => desktopIcons.restore());
 let recorderControllerRef = null;
 let openLanShareRef = null;
 let lanShareWindow = null;
@@ -5310,7 +5340,7 @@ function registerIpc() {
     srcDir: path.join(__dirname, 'src')
   });
   recorderControllerRef = recorderController;
-  app.once('before-quit', () => recorderController.cleanup());
+  app.once('will-quit', () => recorderController.cleanup());
   const stepShotController = registerStepShotIpc({
     isPro:hasProAccess,
     windowIpc,
@@ -5339,7 +5369,7 @@ function registerIpc() {
     srcDir: path.join(__dirname, 'src')
   });
   stepShotControllerRef = stepShotController;
-  app.once('before-quit', () => stepShotController.cleanup());
+  app.once('will-quit', () => stepShotController.cleanup());
   const ocrWindowController = registerOcrWindowIpc({
     prepareWindow(win) {
       prepareFloatingSurface(win, 12, false);
@@ -5380,7 +5410,7 @@ function registerIpc() {
     },
     srcDir: path.join(__dirname, 'src')
   });
-  app.once('before-quit', () => ocrWindowController.cleanup());
+  app.once('will-quit', () => ocrWindowController.cleanup());
   windowIpc.handle('island:clear', async () => {
     const previous = store.getIsland().items;
     await store.updateIsland({ items: [] });
@@ -5771,7 +5801,8 @@ function registerIpc() {
   });
   windowIpc.handle('capture:finish', async (_event, payload) => {
     const session = capturePayload;
-    if (!session || finishingCapture === session) return { ok: false, canceled: true };
+    if (!session) return { ok: false, canceled: true };
+    if (finishingCapture === session) return { ok: false, error: '正在处理截图，请稍候。' };
     const blocked = checkCaptureProExportGate(String(payload?.action || 'copy'), payload?.proFeatures);
     if (blocked) return blocked;
     finishingCapture = session;
@@ -7949,8 +7980,9 @@ let stopCalendarSubTimer = null;
 let stopLanTransfer = null;
 let stopCalendarReminderTimer = null;
 
-app.on('before-quit', () => { quickCollect?.dispose(); browserCollect?.stop(); });
-app.on('before-quit', () => agentRadarService?.setWatching(false));
+// A window can still veto beforeunload after the draft flush. Keep services alive until then.
+app.on('will-quit', () => { quickCollect?.dispose(); browserCollect?.stop(); });
+app.on('will-quit', () => agentRadarService?.setWatching(false));
 app.on('before-quit', createQuitCoordinator({
   pendingWindows: () => [...workspaceWindows.values()].filter(win => !win.isDestroyed() && !win.__allowClose),
   requestWindowClose(windows) {

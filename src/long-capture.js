@@ -48,7 +48,7 @@
   }
 
   async function run(command,button) {
-    if(busy&&command!=='cancel')return;
+    if (button?.hidden || button?.disabled || (busy && command !== 'cancel')) return;
     const heavy=command==='finish';
     if(heavy)busy=true;
     if(heavy&&button)button.disabled=true;
@@ -61,7 +61,7 @@
     } catch(error) {
       messageEl.textContent=error.message||'操作未完成，请重试';
     } finally {
-      if(heavy){busy=false;if(button)button.disabled=false;}
+      if (heavy) { busy=false; finishEl.disabled=!(current.frames > 0); }
     }
   }
 
@@ -73,6 +73,9 @@
   // 工具条现在可以拿到焦点（旧版 focusable:false + 每帧隐藏导致按钮点不动），
   // 键盘同样能操作：Esc 取消，空格暂停/继续，回车完成。
   document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.repeat && ['Escape',' ','Enter'].includes(event.key)) { event.preventDefault(); return; }
+    if (event.target?.closest?.('button') && event.key !== 'Escape') return;
     if(event.key==='Escape'){event.preventDefault();run('cancel',cancelEl);}
     else if(event.key===' '){event.preventDefault();run(current.paused?'resume':'pause',pauseEl);}
     else if(event.key==='Enter'){event.preventDefault();run('finish',finishEl);}

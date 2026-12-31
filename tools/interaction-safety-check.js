@@ -1,0 +1,335 @@
+'use strict';
+// Run real, hidden Electron windows with synthetic inputs and no connection to the user store.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { setTimeout: wait } = require('node:timers/promises');
+
+if (!process.versions.electron) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-interaction-'));
+  const env = { ...process.env, SUIRA_TEST_LOG: path.join(profile, 'run.log') };
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.NODE_PATH;
+  const entry = path.join(profile, 'safety.cjs');
+  try {
+    fs.mkdirSync(path.join(profile, 'data'));
+    fs.writeFileSync(entry, 'require(' + JSON.stringify(__filename) + ');');
+    const exe = [process.env.SUIRA_ELECTRON, 'C:\\suira-electron\\electron.exe', path.join(os.homedir(), 'suira-electron-dist', 'electron.exe')]
+      .find(file => file && fs.existsSync(file)) || require('electron');
+    const result = require('node:child_process').spawnSync(exe,
+      ['--user-data-dir=' + path.join(profile, 'data'), entry], { cwd: profile, env, windowsHide: true, encoding:'utf8', timeout: 36000 });
+    if (fs.existsSync(env.SUIRA_TEST_LOG)) console.log(fs.readFileSync(env.SUIRA_TEST_LOG,'utf8'));
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw Error('Electron exited ' + result.status + ': ' + result.stderr.slice(-1200));
+  } finally {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });
+  }
+} else {
+  const { app, BrowserWindow, ipcMain } = require('electron');
+  const { createWindowBoundary } = require('../lib/window-ipc');
+  const srcDir = path.join(__dirname, '../src');
+  let discard = false;
+  const log = line => fs.appendFileSync(process.env.SUIRA_TEST_LOG, line+'\n');
+  log('Electron ' + process.versions.electron);
+  const prompts = [];
+  const boundary = createWindowBoundary({
+    ipcMain, BrowserWindow, srcDir,
+    confirmDiscard(_win, role) { prompts.push(role); return discard; }
+  });
+  async function until(test) {
+    for (let i = 0; i < 100; i++) {
+      if (await test()) return;
+      await wait(30);
+    }
+    throw Error('Timed out: ' + test);
+  }
+  async function runWindow(role, file, fixture, run) {
+    const win = boundary.create(role, { width: 980, height: 640, show: false, webPreferences: { backgroundThrottling: false } });
+    const wc = win.webContents;
+    const evaluate = code => wc.executeJavaScript(code, true);
+    const errors = [];
+    await win.loadURL('about:blank');
+    wc.debugger.attach('1.3');
+    const send = (name, args) => wc.debugger.sendCommand(name, args);
+    wc.debugger.on('message', (_event, name, data) => {
+      if (name === 'Runtime.exceptionThrown') errors.push(data.exceptionDetails.exception?.description || data.exceptionDetails.text);
+    });
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: 'window.calls=[];window.accept=false;window.confirm=()=>window.accept;(' + fixture.toString() + ')()'
+    });
+    async function key(key, windowsVirtualKeyCode, modifiers = 0) {
+      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode, modifiers,
+        text: type === 'keyDown' && key === 'Enter' ? '\r' : '' });
+    }
+    async function checkClose() {
+      const count = prompts.length;
+      discard = false;
+      win.close();
+      await until(() => prompts.length > count);
+      assert.equal(prompts.at(-1), role);
+      assert.ok(!win.isDestroyed());
+      discard = true;
+      win.close();
+      await until(() => win.isDestroyed());
+      assert.equal(prompts.length, count + 2);
+    }
+    try {
+      if (file === 'index') {
+        // Mount only the settings cards so no other workbench APIs or user data are needed.
+        const html = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf8');
+        const cards = ['library-tools','scene-tools'].map(id => {
+          const start = html.lastIndexOf('<section', html.indexOf('id="' + id + '"'));
+          assert.ok(start >= 0);
+          return html.slice(start, html.indexOf('</section>',start)+10);
+        });
+        await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<main class="page">'+cards.join('')+'</main>'));
+        await evaluate(fs.readFileSync(path.join(srcDir, 'library-tools.js'), 'utf8'));
+      } else {
+        await win.loadFile(path.join(srcDir, file + '.html'));
+      }
+      await run(evaluate, key, checkClose, send).catch(error => { if(errors.length) log(errors.join('\n')); throw error; });
+      assert.deepEqual(errors, []);
+      log('PASS Electron ' + role);
+    } finally {
+      if (!win.isDestroyed()) win.destroy();
+    }
+  }
+
+  async function check() {
+    await runWindow('overlay', 'overlay', () => {
+      const screen = document.createElement('canvas');
+      screen.width=980;
+      screen.height=640;
+      screen.getContext('2d').fillRect(0,0,980,640);
+      window.suira = {
+        colors:{pick:async () => { calls.push('color');return {ok:true}; }},
+        capture:{
+          getData:async () => ({dataUrl:screen.toDataURL(),size:{width:980,height:640},scaleFactor:1}),
+          finish:async p => {
+            calls.push(p.action);
+            if (window.gated) return {ok:false,proRequired:true,features:['水印']};
+            if (p.action === 'save') return new Promise(resolve => { window.complete=resolve; });
+            return {ok:true};
+          }
+        }
+      };
+    }, async (e,key,_close,send) => {
+      await until(()=>e('!!state.image'));
+      const mouse=(type,x,y,buttons=1)=>send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons,clickCount:1});
+      async function drag(x,y,x2,y2) {
+        await mouse('mousePressed',x,y);
+        await mouse('mouseMoved',x2,y2);
+        await mouse('mouseReleased',x2,y2,0);
+      }
+      await drag(50,100,380,310);
+      await key('p',80);
+      await drag(90,130,200,200);
+      const original = await e('JSON.stringify([state.selection,state.annotations])');
+      assert.equal(await e('state.annotations.length'),1);
+      await key('a',65,2);
+      assert.equal(await e('state.annotations.length'),1);
+      assert.equal(await e('state.selection.w'),await e('innerWidth'));
+      await key('z',90,2);
+      assert.equal(await e('JSON.stringify([state.selection,state.annotations])'),original);
+      await key('Delete',46);
+      assert.equal(await e('state.selection'),null);
+      await drag(90,125,260,225);
+      await key('z',90,2);
+      assert.equal(await e('JSON.stringify([state.selection,state.annotations])'),original);
+      await key('y',89,2);
+      assert.equal(await e('state.selection.w'),170);
+      await key('z',90,2);
+      await mouse('mouseMoved',100,150,0);
+      await until(()=>e('!magnifier.hidden'));
+      await key('c',67,2);
+      await key('C',67,8);
+      assert.deepEqual(await e('calls'),['copy','color']);
+      await key('u',85);
+      assert.equal(await e('state.tool'),'sticker');
+      await key('j',74);
+      assert.equal(await e('calls.at(-1)'),'shelf');
+      await key('s',83);
+      await key('s',83);
+      assert.equal(await e("calls.filter(x=>x==='save').length"),1);
+      await e("complete({ok:false,error:'失败'});window.gated=true;true");
+      await e("document.querySelector('[data-action=save]').focus()");
+      await key('s',83);
+      await until(()=>e("!document.querySelector('#pro-export-gate').hidden"));
+      for(let i=0;i<5;i++) {
+        await key('Tab',9);
+        assert.ok(await e("!!document.activeElement.closest('#pro-export-gate')"));
+      }
+      await key('j',74);
+      assert.equal(await e('calls.at(-1)'),'save');
+      await key('Escape',27);
+      assert.ok(await e("document.querySelector('#pro-export-gate').hidden"));
+      assert.equal(await e("document.activeElement.dataset.action"),'save');
+    });
+    await runWindow('recorder','recorder',()=>{
+      window.suira={recorder:{
+        sources:async()=>[{id:'screen:1',kind:'screen',name:'测试画面'}],
+        directory:async()=>({ok:true,path:'test'}),setMode:async()=>({ok:true}),access:async()=>({pro:true,voice:true})
+      }};
+      navigator.mediaDevices.getUserMedia=async()=>{
+        const canvas=document.createElement('canvas');
+        canvas.width=320;
+        canvas.height=180;
+        const ctx=canvas.getContext('2d');
+        setInterval(()=>ctx.fillRect(0,0,320,180),40);
+        return canvas.captureStream(25);
+      };
+    },async(e,key,checkClose)=>{
+      await until(()=>e('!!document.getElementById("rec-source").value'));
+      await e(`const quantize=SuiraGifPalette.quantizeRgbaToIndices;
+        window.framesCaptured=0;
+        SuiraGifPalette.quantizeRgbaToIndices=(...args)=>{ const pixels=quantize(...args); framesCaptured++; return pixels; };
+        document.getElementById('rec-format').value='gif';
+        document.getElementById('rec-start').click();true`);
+      await until(()=>e('!document.getElementById("rec-stop").disabled'));
+      await until(()=>e('framesCaptured >= 2'));
+      await e("document.getElementById('rec-cancel').click()");
+      assert.equal(await e("document.getElementById('rec-shell').dataset.stage"),'recording');
+      await e("document.getElementById('rec-stop').click()");
+      assert.equal(await e("document.getElementById('rec-shell').dataset.stage"),'review',await e("document.getElementById('rec-status').textContent"));
+      await e("document.getElementById('rec-discard').click()");
+      assert.equal(await e("document.getElementById('rec-shell').dataset.stage"),'review');
+      await checkClose();
+    });
+    await runWindow('ocrWindow', 'ocr-window', () => {
+      window.suira = { ocrWindow: { onData: cb => window.load = cb }, window: { close: () => calls.push('close') } };
+    }, async (e, key, checkClose, send) => {
+      await e(`load({mode:'ocr',seq:1,text:'原始识别\\n第二行'});const ed=document.querySelector('#ocr-win-editor');ed.focus();ed.select();true`);
+      const edited = '手动校正的第 1 行\n第二行';
+      await send('Input.insertText', { text: edited });
+      await e(`const merge=document.querySelector('#ocr-merge-btn');merge.click();merge.click();true`);
+      assert.equal(await e('ed.value'), edited);
+      await e('load({seq:2,text:"新结果"});true');
+      assert.equal(await e('ed.value'), edited);
+      await e("merge.click();ed.value='二次校正';ed.dispatchEvent(new Event('input'));merge.click();merge.click();true");
+      assert.equal(await e('ed.value'), '二次校正');
+      await e("document.querySelector('#ocr-table-preview').hidden=false");
+      await key('Escape',27);
+      assert.deepEqual(await e('calls'), []);
+      await key('Escape', 27);
+      assert.deepEqual(await e('calls'), ['close']);
+      await checkClose();
+    });
+    await runWindow('text', 'text-tools', () => {
+      window.suira = {
+        textTools: { onInput() {}, initial: async () => ({mode:'convert',text:'原文'}), transform: async text => ({ok:true,text}) },
+        content: { addText: async () => { calls.push('save'); return {ok:true,item:{id:'x'}}; } },
+        actions: { run: async () => ({ok:true}) }
+      };
+    }, async (e, key, checkClose) => {
+      await e(`const src=document.querySelector('#tool-source'),out=document.querySelector('#tool-result');
+        out.value='手动修改';out.oninput();src.value+='！';src.oninput();true`);
+      await wait(450);
+      assert.equal(await e('out.value'), '手动修改');
+      await key('Enter',13,2);
+      assert.equal(await e('out.value'), '手动修改');
+      await e(`const copy=document.querySelector('#tool-copy');copy.click();copy.click();true`);
+      assert.deepEqual(await e('calls'), ['save']);
+      await e("out.value+='2';out.oninput();true");
+      await checkClose();
+    });
+    await runWindow('longCapture', 'long-capture', () => {
+      window.suira = { longCapture: { onState: cb => window.update = cb, state: async () => ({frames:0}),
+        command: async cmd => calls.push(cmd) } };
+    }, async (e, key) => {
+      await key('Enter',13);
+      assert.deepEqual(await e('calls'), []);
+      await e("update({frames:3,stage:'capturing'});document.querySelector('[data-command=cancel]').focus()");
+      await key('Enter',13);
+      await e("document.querySelector('#long-finish').focus()");
+      await key(' ',32);
+      assert.deepEqual(await e('calls'), ['cancel','finish']);
+    });
+    await runWindow('pin', 'pin', () => {
+      const url=document.createElement('canvas').toDataURL();
+      window.pinApi = { getData: async () => ({ok:true,data:{kind:'image',url,width:300,height:150}}),
+        readClipboardImage:async()=>({ok:true,dataUrl:url}),
+        setPassthrough: async () => { calls.push('passthrough'); return {ok:true}; },
+        copy: async () => ({ok:true}) };
+    }, async (e, key) => {
+      await e("document.querySelector('#copy').addEventListener('click',()=>calls.push('copy'));document.querySelector('#copy').focus()");
+      await key(' ',32);
+      assert.deepEqual(await e('calls'), ['copy']);
+      await e("document.querySelector('#pin-image').decode().then(()=>document.querySelector('#diff-btn').click())");
+      await until(()=>e("!document.querySelector('#pin-diff-bar').hidden"));
+      await e("document.querySelector('[data-diff-mode=split]').click();const handle=document.querySelector('#pin-split-handle');handle.focus()");
+      for (const [name, code, position] of [['Home',36,'2'],['ArrowRight',39,'3'],['End',35,'98'],['ArrowLeft',37,'97']]) {
+        await key(name,code);
+        assert.equal(await e("handle.getAttribute('aria-valuenow')"),position);
+      }
+    });
+    await runWindow('taskPicker', 'task-picker', () => {
+      window.suira={ taskPicker: { list: async () => ({ tasks: [] }), select: async p => {
+        calls.push(p); if (calls.length === 1) throw Error('offline'); return true;
+      } } };
+    }, async (e, key) => {
+      await e("search.focus();search.value='演示';search.oninput()");
+      await key('Enter',13);
+      assert.equal(await e("document.querySelector('#picker-error').hidden"),false);
+      await key('Enter',13);
+      assert.deepEqual(await e('calls'), [{title:'演示'}, {title:'演示'}]);
+    });
+    await runWindow('settings', 'index', () => {
+      window.suira={settings:{
+        get:async()=>({}), maintenance:async action=>{
+          if (action==='status') return {ok:true,counts:[0,0,0],cache:{},jobs:{running:[],recent:[]},workflow:{},warnings:[]};
+          calls.push(action);
+          return window.accept?{ok:true,count:1,files:0,skipped:0}:{ok:false,error:'磁盘空间不足'};
+        }
+      }};
+    }, async e=>{
+      await e(`const pass=document.querySelector('[data-pass]'),verify=document.querySelector('[data-confirm]'),
+        save=document.querySelector('[data-library-action=portable-save]'),panel=pass.closest('details');
+        panel.open=true;pass.value='example-test-only';verify.value='';save.click();true`);
+      assert.equal(await e('document.activeElement===verify'),true);
+      await e('verify.value=pass.value;save.click();save.click();true');
+      assert.deepEqual(await e('calls'),['portable-save']);
+      assert.equal(await e("document.querySelector('#backup-error').textContent"),'磁盘空间不足');
+      assert.equal(await e("pass.value===verify.value && pass.value.length>0"),true);
+      await e('window.accept=true;save.click();true');
+      await until(()=>e('!pass.value && !verify.value'));
+      assert.equal(await e('calls.length'),2);
+      await e("pass.value='temporary';panel.open=false;true");
+      await until(()=>e('!pass.value'));
+    });
+    await runWindow('stepshot', 'stepshot', () => {
+      window.suira={stepshot:{
+        state:async()=>({ok:true,status:{recording:false},steps:[{id:'x',index:1,caption:'说明'}]}),
+        onStatus:cb=>window.stepStatus=cb,
+        deleteStep:async()=>({ok:true,status:{canRestore:true},steps:[]}),
+        restoreStep:async()=>({ok:true,status:{canRestore:false},restoredId:'x',steps:[{id:'x',index:1,caption:'新说明'}]}),
+        updateStep:async()=>({ok:window.accept}),
+        clear:async()=>{calls.push('clear');return {ok:true};},
+        copyLongImage:async()=>{calls.push('copy');return {ok:true,stepCount:1};}
+      }};
+    }, async e => {
+      await e("stepStatus({recording:true});stepStatus({recording:false})");
+      assert.equal(await e("document.querySelector('textarea').disabled"),false);
+      await e(`const clear=document.querySelector('#ss-clear'),copy=document.querySelector('#ss-copy-long'),field=document.querySelector('textarea');
+        clear.click();field.value='新说明';field.dispatchEvent(new Event('input'));true`);
+      await e('copy.click();true');
+      assert.equal(await e('field.value'),'新说明');
+      assert.equal(await e("document.querySelector('#ss-toast').dataset.tone"),'error');
+      assert.deepEqual(await e('calls'),[]);
+      await e('window.accept=true;copy.click();copy.click();clear.click();true');
+      await until(()=>e("!document.querySelector('#ss-shell').hasAttribute('aria-busy')"));
+      assert.deepEqual(await e('calls'),['copy']);
+      await e("document.querySelector('.ss-mini-btn.is-danger').click()");
+      await until(()=>e("document.activeElement.id==='ss-undo'"));
+      await e("document.querySelector('#ss-undo').click()");
+      await until(()=>e("document.activeElement.value==='新说明'"));
+      await e('clear.click();true');
+      assert.deepEqual(await e('calls'),['copy','clear']);
+    });
+  }
+  setTimeout(() => { log('test timed out'); app.exit(1); }, 25000);
+  app.on('window-all-closed', () => {});
+  app.whenReady().then(check).then(() => app.exit(0), error => { log(error.stack); app.exit(1); });
+}

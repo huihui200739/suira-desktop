@@ -3004,6 +3004,11 @@ function openModal(title, placeholder, onConfirm, options = {}) {
   const input = $('#modal-input');
   input.value = options.initial || '';
   input.placeholder = placeholder || '';
+  const impact = $('#modal-impact');
+  if (impact) {
+    impact.textContent = options.impact || '';
+    impact.hidden = !options.impact;
+  }
   if (window.SuiraUI) window.SuiraUI.openDialog($('#modal'), { close: closeModal });
   else input.focus();
   if (options.initial) input.select();
@@ -3457,7 +3462,7 @@ function installEvents() {
     if (!result?.ok) showGlobalToast(result?.error || '暂时无法开始截图', 'error');
   });
   $('#library-clear').addEventListener('click', () => {
-    openModal('清理历史记录', '清理剪贴板、截图与派生记录，保留收藏项、任务引用和文档。输入「清空」以确认', async (value) => {
+    openModal('清理历史记录', '输入「清空」以确认', async (value) => {
       if (value !== '清空') { showGlobalToast('已取消', 'error'); return; }
       const result = await window.suira.content.clearClipboard();
       if (result?.ok) {
@@ -3466,7 +3471,10 @@ function installEvents() {
       } else {
         throw new Error(result?.error || '清空失败');
       }
-    }, { expect: '清空', confirmLabel: '清理历史记录' });
+    }, {
+      expect: '清空', confirmLabel: '清理历史记录',
+      impact: '将清理剪贴板、截图和派生记录，保留收藏项、任务引用和文档。清理的记录不进回收站。'
+    });
   });
   $('#library-search').addEventListener('input', (event) => {
     state.query = event.target.value.trim().toLowerCase();

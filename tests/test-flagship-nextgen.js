@@ -223,6 +223,13 @@ function pixelAt(png, x, y) {
       assert.equal(session.steps.length, 2);
       assert.deepEqual(session.steps.map((s) => s.index), [1, 2]);
 
+      assert.equal(session.getStatus().canRestore, true);
+      assert.deepEqual(session.restoreStep(), { ok: true, restoredId: deleted.removedId });
+      assert.equal(session.steps[1].id, deleted.removedId);
+      assert.deepEqual(session.steps.map(s => s.index), [1, 2, 3]);
+      assert.equal(session.restoreStep().ok, false);
+      session.deleteStep(1);
+
       // 5) 导出 Markdown 图文 SOP
       const mdFile = path.join(tmpDir, 'sop-demo.md');
       const mdRes = await exportStepShotMarkdown(session.steps, {

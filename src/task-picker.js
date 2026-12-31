@@ -9,12 +9,19 @@ let busy = false, currentId, editor, automatic;
 async function choose(choice) {
   if (busy) return;
   busy = true;
-  if(choice&&automatic)choice.auto=automatic.checked;
-  if (!await picker.select(choice)) {
-    busy = false;
-    await refresh();
-    search.placeholder = '任务已不存在，请重新选择';
+  const error = document.getElementById('picker-error');
+  error.hidden = true;
+  if (choice && automatic) choice.auto = automatic.checked;
+  try {
+    if (await picker.select(choice)) return;
+    if (!editor) await refresh();
+    error.textContent = '任务已不存在，请重新选择。';
+  } catch {
+    error.textContent = '操作失败，请重试或取消。';
   }
+  busy = false;
+  error.hidden = false;
+  (editor || search).focus();
 }
 const dates=new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const rowCache=new WeakMap();
@@ -116,7 +123,7 @@ create.onclick = () => {
 };
 document.getElementById('cancel').onclick = () => choose(null);
 document.onkeydown = e => {
-  if (e.isComposing || e.keyCode===229) return;
+  if (e.isComposing || e.keyCode===229 || (e.repeat && e.key === 'Enter')) return;
   if(editor&&e.target===editor&&e.key!=='Escape'){
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();create.click();}
     return;

@@ -44,9 +44,7 @@
     activeTab: 'source', // 'source' | 'translated' | 'bilingual'
     targetLang: 'zh',
     sourceText: '',
-    rawSourceText: '',
     unwrappedSourceText: '',
-    mergeMode: 'merge', // 'merge' | 'restore'
     translatedText: '',
     editable: true,
     pinned: false,
@@ -161,9 +159,9 @@
     const btn = $('#ocr-merge-btn');
     const label = $('#ocr-merge-label');
     if (!btn) return;
-    const isRestore = state.mergeMode === 'restore' && Boolean(state.rawSourceText);
+    const isRestore = beforeMerge !== null;
     if (label) label.textContent = isRestore ? '还原换行' : '合并换行';
-    btn.title = isRestore ? '还原原图逐行换行' : '智能合并断行并规范中英文空格';
+    btn.title = isRestore ? '还原合并前的文字和换行' : '智能合并断行并规范中英文空格';
     btn.setAttribute('aria-pressed', String(isRestore));
   }
 
@@ -248,7 +246,11 @@
   }
 
   async function executeTranslate({ force = false, targetLang = '' } = {}) {
-    if (state.translating && !force) return false;
+    if (state.translating) return false;
+    if (translationEditedByUser && !window.confirm('重新翻译会替换手动修改的译文。继续翻译吗？')) {
+      targetLangEl.value = state.targetLang;
+      return false;
+    }
     const reqSeq = state.seq;
     const opRev = ++state.translateOpRev;
     const reqEditRev = state.editRev;
@@ -330,6 +332,7 @@
     }
 
     if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
+    if (needBoxes || needPlain) translationEditedByUser = false;
     state.workspace = 'translate';
     state.mode = 'translate';
     state.overlayVisible = state.boxes.some((b) => Boolean(b.translated));
@@ -369,10 +372,22 @@
     }
   }
 
+  let sourceEditedByUser = false, translationEditedByUser = false;
+  let beforeMerge = null;
+  const unsaved = () => sourceEditedByUser || translationEditedByUser;
+  window.addEventListener('beforeunload', event => {
+    if (!unsaved()) return;
+    event.preventDefault();
+    event.returnValue = false;
+  });
+
   function loadPayload(data) {
     if (!data) return;
     const incomingSeq = Number(data.seq) || 0;
     if (incomingSeq && incomingSeq <= state.seq) return;
+    if (unsaved() && !window.confirm('新结果会替换当前修改。仍要打开新结果吗？')) return;
+    sourceEditedByUser = translationEditedByUser = false;
+    beforeMerge = null;
     state.seq = incomingSeq;
     setStatus('');
     state.translateOpRev += 1;
@@ -392,9 +407,7 @@
     state.overlayVisible = true;
     const rawText = String(data.text || state.boxes.map((b) => b.text).join('\n'));
     const rawBoxJoin = state.boxes.map((b) => b.text).join('\n').trim();
-    state.rawSourceText = rawText;
     state.unwrappedSourceText = '';
-    state.mergeMode = 'merge';
     state.sourceText = rawText;
     if (
       state.workspace === 'ocr' &&
@@ -404,9 +417,9 @@
     ) {
       const unwrapped = window.SuiraLiveText.unwrapOcrBoxes(state.boxes);
       if (unwrapped?.mergedCount > 0 && unwrapped.text && unwrapped.text !== rawText) {
+        beforeMerge = rawText;
         state.sourceText = unwrapped.text;
         state.unwrappedSourceText = unwrapped.text;
-        state.mergeMode = 'restore';
       }
     }
     state.translatedText = String(data.translatedText || '');
@@ -443,6 +456,7 @@
   editorEl?.addEventListener('input', () => {
     state.editRev += 1;
     if (state.workspace === 'translate' && state.activeTab !== 'source') {
+      translationEditedByUser = true;
       state.translatedText = editorEl.value;
       const targets = state.boxes.filter((box) => !box.translatedMerged);
       const hasMerged = state.boxes.some((box) => box.translatedMerged || box.translatedRect);
@@ -457,18 +471,21 @@
       syncWorkspaceChrome();
       renderLiveOverlay();
     } else {
+      sourceEditedByUser = true;
       state.sourceText = editorEl.value;
-      if (state.mergeMode === 'restore' && state.sourceText === state.rawSourceText) {
-        state.mergeMode = 'merge';
-        syncMergeButton();
-      }
+      // A manual correction supersedes the earlier merge snapshot.
+      beforeMerge = null;
+      syncMergeButton();
     }
     updateMeta();
   });
 
   sourceEditorEl?.addEventListener('input', () => {
     state.editRev += 1;
+    sourceEditedByUser = true;
     state.sourceText = sourceEditorEl.value;
+    beforeMerge = null;
+    syncMergeButton();
     updateMeta();
   });
 
@@ -484,7 +501,6 @@
   targetLangEl?.addEventListener('change', () => {
     const nextLang = targetLangEl.value;
     if (!['zh', 'en', 'ja', 'ko'].includes(nextLang)) return;
-    state.targetLang = nextLang;
     void executeTranslate({ force: true, targetLang: nextLang });
   });
 
@@ -526,24 +542,16 @@
   }, { passive: false });
 
   $('#ocr-merge-btn')?.addEventListener('click', () => {
-    if (state.mergeMode === 'restore' && state.rawSourceText) {
-      state.mergeMode = 'merge';
-      editorEl.value = state.rawSourceText;
-      editorEl.dispatchEvent(new Event('input'));
-      syncMergeButton();
-      setStatus('已还原原图逐行换行', 'ok');
-      return;
-    }
     const text = currentPrimaryText();
     if (!text.trim()) return;
-    const merged = window.SuiraTextSpacing.mergeLines(text, { ocr: true });
-    editorEl.value = merged;
-    if (state.rawSourceText && merged !== state.rawSourceText) {
-      state.mergeMode = 'restore';
-    }
-    editorEl.dispatchEvent(new Event('input'));
+    const restore = beforeMerge !== null;
+    const next = restore ? beforeMerge : window.SuiraTextSpacing.mergeLines(text, { ocr: true });
+    beforeMerge = restore ? null : text;
+    state.sourceText = editorEl.value = next;
+    state.editRev += 1;
     syncMergeButton();
-    setStatus('已合并断行', 'ok');
+    updateMeta();
+    setStatus(restore ? '已还原合并前的文字' : '已合并断行', 'ok');
   });
 
   let tableUnlockReason = '';
@@ -557,7 +565,9 @@
     void window.suira?.license?.promptPro?.(tableUnlockReason || '「提取表格」复制到 Excel / Markdown 属于随序 Pro 权益。');
   });
 
+  let extracting = false;
   $('#ocr-table-btn')?.addEventListener('click', async (event) => {
+    if (extracting) return;
     const reqSeq = state.seq;
     const reqTab = state.activeTab;
     const reqEditRev = state.editRev;
@@ -568,15 +578,16 @@
     setStatus('正在分析表格结构…');
     let res;
     try {
+      extracting = true;
       res = await window.suira?.ocr?.extractTable?.(payload);
     } catch (error) {
       if (reqSeq !== state.seq) return;
       setStatus(error?.message || '提取表格失败', 'error');
       return;
-    }
+    } finally { extracting = false; }
     if (reqSeq !== state.seq) return;
     if (!res?.ok) { setStatus(res?.error || '未检测到表格结构', 'error'); return; }
-    const canWriteEditor = reqTab === state.activeTab && reqEditRev === state.editRev;
+    const canWriteEditor = !unsaved() && reqTab === state.activeTab && reqEditRev === state.editRev;
     if (res.isTable && res.proPreviewOnly) {
       const box = $('#ocr-table-preview');
       if (box) {
@@ -593,6 +604,7 @@
       if (canWriteEditor) {
         editorEl.value = res.markdown || res.tsv;
         editorEl.dispatchEvent(new Event('input'));
+        sourceEditedByUser = false;
       }
       setStatus(
         copyFormat === 'markdown'
@@ -604,6 +616,7 @@
       if (canWriteEditor) {
         editorEl.value = res.code;
         editorEl.dispatchEvent(new Event('input'));
+        sourceEditedByUser = false;
       }
       setStatus('已按缩进还原代码并复制', 'ok');
     } else {
@@ -642,12 +655,15 @@
     }
   });
 
+  let addingToShelf = false;
   const addToShelf = async () => {
+    if (addingToShelf) return;
     const requestSeq = state.seq;
     const isTrans = state.workspace === 'translate' && state.activeTab !== 'source';
     const text = (isTrans ? state.translatedText : state.sourceText).trim();
     if (!text) { setStatus('没有可加入的文字', 'error'); return; }
     try {
+      addingToShelf = true;
       const res = await api?.toShelf?.({
         text,
         title: isTrans ? '截图译文' : '提取文字',
@@ -658,8 +674,8 @@
       if (res?.ok) setStatus(res.message || '已加入任务', 'ok');
       else setStatus(res?.error || '加入任务失败', 'error');
     } catch (error) {
-      setStatus(error?.message || '加入任务失败', 'error');
-    }
+      if (state.seq === requestSeq) setStatus(error?.message || '加入任务失败', 'error');
+    } finally { addingToShelf = false; }
   };
   $('#ocr-shelf-btn')?.addEventListener('click', addToShelf);
   $('#ocr-trans-shelf-btn')?.addEventListener('click', addToShelf);
@@ -682,6 +698,7 @@
   $('#ocr-win-close')?.addEventListener('click', () => window.suira?.window?.close?.());
 
   document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
     if (event.ctrlKey && event.shiftKey && event.code === 'KeyC') {
       event.preventDefault();
       $('#ocr-copy-all').click();
@@ -689,6 +706,7 @@
     }
     if (event.key === 'Escape') {
       event.preventDefault();
+      if (!$('#ocr-table-preview').hidden) { hideTablePreview(); $('#ocr-table-btn')?.focus(); return; }
       window.suira?.window?.close?.();
     }
   });

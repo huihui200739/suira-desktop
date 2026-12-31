@@ -462,6 +462,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     window: null
   };
   sandbox.window = sandbox;
+  sandbox.confirm = () => true;
   sandbox.addEventListener = () => {};
   sandbox.suira = {
     recorder: {
@@ -535,6 +536,11 @@ async function verifyRecorderRendererInteractions(rendererSource) {
 
     // 2) Cancel while MediaRecorder.stop() throws (inactive race): must recover cleanly to setup & allow restart
     throwOnNextStop = true;
+    sandbox.confirm = () => false;
+    const previousCalls = firstRec.stopCalls;
+    cancelBtn.click();
+    assert.equal(firstRec.stopCalls, previousCalls, 'keeping the recording must not stop it');
+    sandbox.confirm = () => true;
     cancelBtn.click();
     assert.equal(firstRec.stopCalls, 1, '#rec-cancel click must attempt MediaRecorder.stop()');
     assert.equal(shell.dataset.stage, 'setup', 'cancel after stop-race error must return stage to setup');
@@ -598,6 +604,10 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     assert.equal(createdBlobs.at(-1).parts.length, 2, 'both earlier and final queued chunks must be preserved');
 
     // Discard review back to setup
+    sandbox.confirm = () => false;
+    elements.get('rec-discard').click();
+    assert.equal(shell.dataset.stage, 'review', 'review stays open when discard is canceled');
+    sandbox.confirm = () => true;
     elements.get('rec-discard').click();
     assert.equal(shell.dataset.stage, 'setup');
 

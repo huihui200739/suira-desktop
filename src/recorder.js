@@ -1168,6 +1168,7 @@
 
   function cancelRecording() {
     if (!recordingLive && !sessionActive && !recorder) return;
+    if (!window.confirm('丢弃本次录制？录制内容将无法恢复。')) return;
     const activeRecorder = recorder;
     sessionId += 1;
     discardingRecording = true;
@@ -1219,7 +1220,13 @@
     finishReturnToSetup('录制已停止');
   }
 
-  window.addEventListener('beforeunload', () => {
+  window.addEventListener('beforeunload', event => {
+    if (reviewState || recordingLive || sessionActive || stopping || exporting) {
+      event.preventDefault();
+      event.returnValue = false;
+    }
+  });
+  window.addEventListener('pagehide', () => {
     cleanupStreams();
     clearReviewState();
   });
@@ -1244,6 +1251,7 @@
     }
   });
   $('rec-discard')?.addEventListener('click', () => {
+    if (!reviewState || exporting || !window.confirm('丢弃本次录制并重录？未保存的视频将无法恢复。')) return;
     clearReviewState();
     void setRecorderMode('setup');
     setStatus('已丢弃本次录制，随时可以重新开始');
@@ -1254,8 +1262,7 @@
     window.suira?.window?.minimize?.();
   });
   $('rec-win-close')?.addEventListener('click', () => {
-    cleanupStreams();
-    clearReviewState();
+    if (exporting) { setStatus('正在导出，请等待导出完成。'); return; }
     if (typeof window.suira?.window?.close === 'function') {
       window.suira.window.close();
     } else {

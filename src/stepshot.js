@@ -22,6 +22,65 @@
     if (!window.SuiraTheme && themeState.preset) document.documentElement.dataset.theme = themeState.preset;
   }
 
+  // Keep local edits until the main process acknowledges that exact version.
+  const drafts = new Map();
+  const saves = new Map();
+  let busy = false;
+  window.addEventListener('beforeunload', event => {
+    if (!drafts.size) return;
+    event.preventDefault();
+    event.returnValue = false;
+  });
+
+  async function saveCaption(id) {
+    if (saves.has(id)) return saves.get(id);
+    const task = (async () => {
+      while (drafts.has(id)) {
+        const text = drafts.get(id);
+        try {
+          if (!text.trim()) throw Error('步骤说明不能为空');
+          const res = await api.updateStep({ id, caption: text });
+          if (!res?.ok) throw Error(res?.error);
+          const step = state.steps.find(item => item.id === id);
+          if (step) step.caption = res.step?.caption || text.trim();
+          if (drafts.get(id) === text) drafts.delete(id);
+        } catch {
+          showToast(text.trim() ? '说明未保存，请按 Ctrl+Enter 重试。' : '请填写步骤说明。', 'error');
+          return false;
+        }
+      }
+      showToast('已保存步骤说明', 'ok');
+      return true;
+    })();
+    saves.set(id, task);
+    try { return await task; } finally { saves.delete(id); }
+  }
+
+  async function runAction(action) {
+    if (busy) return;
+    busy = true;
+    const shell = $('#ss-shell');
+    const fields = shell.querySelectorAll('.ss-caption-input');
+    fields.forEach(field => { field.readOnly = true; });
+    shell.setAttribute('aria-busy', 'true');
+    try {
+      for (const id of drafts.keys()) {
+        if (!await saveCaption(id)) {
+          const field = [...shell.querySelectorAll('textarea')].find(el => el.closest('li').dataset.stepId === String(id));
+          field?.focus();
+          return;
+        }
+      }
+      await action();
+    } catch {
+      showToast('操作失败，请重试。', 'error');
+    } finally {
+      busy = false;
+      fields.forEach(field => { field.readOnly = false; });
+      shell.removeAttribute('aria-busy');
+    }
+  }
+
   function syncControls() {
     const shell = $('#ss-shell');
     const rec = Boolean(state.status.recording);
@@ -34,6 +93,7 @@
         ? '可编辑每步文字说明、删除误点或调换顺序，一键生成图文 SOP 或步骤长图'
         : '点击「开始捕手」后正常操作鼠标，左键操作会截取当前屏幕并加上步骤序号';
 
+    $('#ss-undo').hidden = rec || !state.status.canRestore;
     $('#ss-start').disabled = rec;
     $('#ss-stop').disabled = !rec;
     $('#ss-clear').disabled = rec || !hasSteps;
@@ -90,40 +150,38 @@
       upBtn.className = 'ss-mini-btn';
       upBtn.textContent = '上移';
       upBtn.disabled = state.status.recording || idx === 0;
-      upBtn.onclick = () => moveStep(idx, idx - 1);
+      upBtn.onclick = () => runAction(() => moveStep(idx, idx - 1));
 
       const downBtn = document.createElement('button');
       downBtn.type = 'button';
       downBtn.className = 'ss-mini-btn';
       downBtn.textContent = '下移';
       downBtn.disabled = state.status.recording || idx === state.steps.length - 1;
-      downBtn.onclick = () => moveStep(idx, idx + 1);
+      downBtn.onclick = () => runAction(() => moveStep(idx, idx + 1));
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'ss-mini-btn is-danger';
       delBtn.textContent = '删除';
       delBtn.disabled = state.status.recording;
-      delBtn.onclick = () => deleteStep(step.id);
+      delBtn.onclick = () => runAction(() => deleteStep(step.id));
 
       tools.append(upBtn, downBtn, delBtn);
       head.append(badge, win, tools);
 
       const textarea = document.createElement('textarea');
       textarea.className = 'ss-caption-input';
-      textarea.value = step.caption || '';
+      textarea.value = drafts.get(step.id) ?? step.caption ?? '';
+      textarea.maxLength = 500;
       textarea.placeholder = `输入步骤 ${step.index} 说明…`;
+      textarea.setAttribute('aria-label', `步骤 ${step.index} 说明`);
       textarea.disabled = state.status.recording;
-      textarea.addEventListener('change', async () => {
-        const next = textarea.value.trim();
-        if (!next) {
-          textarea.value = step.caption || '';
-          return;
-        }
-        const res = await api.updateStep({ id: step.id, caption: next });
-        if (res?.ok) {
-          step.caption = next;
-          showToast(`已更新步骤 ${step.index} 文案`, 'ok');
+      textarea.addEventListener('input', () => drafts.set(step.id, textarea.value));
+      textarea.addEventListener('change', () => { if (drafts.has(step.id)) void saveCaption(step.id); });
+      textarea.addEventListener('keydown', event => {
+        if (event.ctrlKey && event.key === 'Enter' && !event.isComposing) {
+          event.preventDefault();
+          if (drafts.has(step.id)) void saveCaption(step.id);
         }
       });
 
@@ -139,8 +197,8 @@
     if (res?.ok && Array.isArray(res.steps)) {
       state.steps = res.steps;
       renderSteps();
-      showToast('已调整步骤顺序并重绘序号章', 'ok');
-    }
+      showToast('已调整步骤顺序', 'ok');
+    } else showToast('调整失败，请重试。', 'error');
   }
 
   async function deleteStep(id) {
@@ -149,8 +207,9 @@
       if (res.status) state.status = res.status;
       if (Array.isArray(res.steps)) state.steps = res.steps;
       renderSteps();
-      showToast('已删除误点步骤并重新编号', 'ok');
-    }
+      showToast('已删除步骤', 'ok');
+      $('#ss-undo').focus();
+    } else showToast('删除失败，请重试。', 'error');
   }
 
   async function refresh() {
@@ -169,7 +228,18 @@
 
   function bindEvents() {
     if (!api) return;
-    $('#ss-start').addEventListener('click', async () => {
+    const bind = (id, action) => $(id).addEventListener('click', () => runAction(action));
+    bind('#ss-undo', async () => {
+      const res = await api.restoreStep();
+      if (!res?.ok) return showToast(res?.error || '恢复失败，请重试。', 'error');
+      state.status = res.status;
+      state.steps = res.steps;
+      renderSteps();
+      const restored = [...$('#ss-list').children].find(item => item.dataset.stepId === String(res.restoredId));
+      restored?.querySelector('textarea')?.focus();
+      showToast('已恢复步骤', 'ok');
+    });
+    bind('#ss-start', async () => {
       showToast('正在启动全局点击捕获…');
       const res = await api.start();
       if (!res?.ok) {
@@ -182,7 +252,7 @@
       showToast('步骤捕手已开始：直接点击目标应用即可自动截帧', 'ok');
     });
 
-    $('#ss-stop').addEventListener('click', async () => {
+    bind('#ss-stop', async () => {
       const res = await api.stop();
       if (res?.ok) {
         state.status = { state: res.state, recording: res.recording, stepCount: res.stepCount };
@@ -192,30 +262,31 @@
       }
     });
 
-    $('#ss-clear').addEventListener('click', async () => {
+    bind('#ss-clear', async () => {
+      if (!window.confirm(`清空全部 ${state.steps.length} 个步骤？截图和步骤说明将无法恢复。`)) return;
       const res = await api.clear();
       if (res?.ok) {
         state.status = res.status || { state: 'idle', recording: false, stepCount: 0 };
         state.steps = [];
         renderSteps();
         showToast('已清空当前步骤');
-      }
+      } else showToast('清空失败，请重试。', 'error');
     });
 
-    $('#ss-copy-long').addEventListener('click', async () => {
+    bind('#ss-copy-long', async () => {
       showToast('正在拼接高清步骤长图…');
       const res = await api.copyLongImage({ title: currentTitle() });
       if (res?.ok) showToast(`已复制 ${res.stepCount} 步长图 (${res.width}×${res.height}) 到剪贴板`, 'ok');
       else showToast(res?.error || '复制长图失败', 'error');
     });
 
-    $('#ss-save-long').addEventListener('click', async () => {
+    bind('#ss-save-long', async () => {
       const res = await api.exportLongImage({ title: currentTitle() });
       if (res?.ok) showToast(`已保存步骤长图到 ${res.filePath}`, 'ok');
       else if (!res?.canceled) showToast(res?.error || '保存长图失败', 'error');
     });
 
-    $('#ss-pdf').addEventListener('click', async () => {
+    bind('#ss-pdf', async () => {
       if (!state.steps.length || document.getElementById('ss-paper')) return;
       const paper=document.createElement('div');
       paper.id='ss-paper';
@@ -241,13 +312,13 @@
       finally { paper.remove(); }
     });
 
-    $('#ss-export-md').addEventListener('click', async () => {
+    bind('#ss-export-md', async () => {
       const res = await api.exportMarkdown({ title: currentTitle() });
       if (res?.ok) showToast(`已导出 ${res.stepCount} 步图文 SOP 到 ${res.filePath}`, 'ok');
       else if (!res?.canceled) showToast(res?.error || '导出 Markdown 失败', 'error');
     });
 
-    $('#ss-open-md').addEventListener('click', async () => {
+    bind('#ss-open-md', async () => {
       showToast('正在生成教程并打开 Markdown 工作区…');
       const res = await api.openInMarkdown({ title: currentTitle() });
       if (res?.ok) showToast(`已在随序 Markdown 工作区打开 ${res.stepCount} 步图文教程`, 'ok');
@@ -264,8 +335,10 @@
     });
     api.onStatus?.((status) => {
       if (status) {
+        const recordingChanged = Boolean(state.status.recording) !== Boolean(status.recording);
         state.status = status;
-        renderSteps();
+        if (recordingChanged) renderSteps();
+        else syncControls();
       }
     });
     api.onError?.((payload) => {

@@ -831,8 +831,10 @@ await test('真实 Electron 验证录屏 2.56s 裁剪/归零/交叉钳制、分�
       e.dispatchEvent(new Event('input', { bubbles: true }));
       const afterEndBelowStart = snap();
 
-      // Clean up review state
-      document.getElementById('rec-discard').click();
+      // Accept the discard prompt only for this synthetic recording.
+      const originalConfirm = window.confirm;
+      window.confirm = () => true;
+      try { document.getElementById('rec-discard').click(); } finally { window.confirm = originalConfirm; }
       fakeStream.getTracks().forEach((t) => t.stop());
 
       return { initial, afterEndZero, afterStartPastEnd, afterEndBelowStart };

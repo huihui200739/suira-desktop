@@ -544,8 +544,9 @@
                   <div data-recovery-list></div>
                   <b>跨设备口令备份</b>
                   <p>包含内容、文档、日历、任务、速记和托管图片。不会转移授权、密钥及任务现场。请妥善保管口令，遗失后无法找回。</p>
-                  <input type="password" data-pass class="text-input" autocomplete="new-password" placeholder="备份口令，至少 12 位" aria-label="备份口令">
-                  <input type="password" data-confirm class="text-input" autocomplete="new-password" placeholder="导出时再次输入口令" aria-label="确认备份口令">
+                  <input type="password" data-pass class="text-input" autocomplete="new-password" placeholder="备份口令，至少 12 位" aria-label="备份口令" aria-describedby="backup-error">
+                  <input type="password" data-confirm class="text-input" autocomplete="new-password" placeholder="导出时再次输入口令" aria-label="确认备份口令" aria-describedby="backup-error">
+                  <p class="modal-hint is-error" id="backup-error" role="alert" hidden></p>
                   <label><input type="checkbox" data-external> 同时打包记录引用的外部文件和文档原件</label>
                   <div class="recipe-buttons"><button type="button" class="primary-btn" data-library-action="portable-save">导出加密包</button><button type="button" class="quiet-btn" data-library-action="portable-load">从备份导入</button></div>
                 </div>
@@ -997,7 +998,8 @@
     <div class="modal" id="modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div class="modal-head"><div><h2 id="modal-title">新建任务</h2></div><button type="button" id="modal-close">×</button></div>
-        <input class="modal-input" id="modal-input" type="text" placeholder="例如：竞品研究">
+        <p class="modal-hint" id="modal-impact" hidden></p>
+        <input class="modal-input" id="modal-input" type="text" aria-describedby="modal-impact modal-hint" placeholder="例如：竞品研究">
         <p class="modal-hint" id="modal-hint" hidden></p>
         <div class="modal-foot"><button class="quiet-btn" type="button" id="modal-cancel">取消</button><button class="primary-btn" type="button" id="modal-confirm">创建</button></div>
       </div>

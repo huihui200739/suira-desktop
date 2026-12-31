@@ -697,6 +697,15 @@
     diffOnion = Math.max(0, Math.min(1, Number(event.target.value) / 100));
     renderDiffCanvas();
   });
+  $('pin-split-handle')?.addEventListener('keydown', event => {
+    if (event.isComposing || !diffActive || diffMode !== 'split') return;
+    const step = event.shiftKey ? 0.1 : 0.01;
+    const positions = { Home: 0.02, End: 0.98, ArrowLeft: diffSplit - step, ArrowRight: diffSplit + step };
+    if (!Object.hasOwn(positions, event.key)) return;
+    event.preventDefault();
+    diffSplit = Math.max(0.02, Math.min(0.98, positions[event.key]));
+    renderDiffCanvas();
+  });
   $('pin-split-handle')?.addEventListener('pointerdown', event => {
     event.stopPropagation();
     splitDragging = true;
@@ -947,6 +956,9 @@
   }, { passive: false });
 
   document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (event.repeat && [' ', 'Enter', 'Escape', 't', 'T'].includes(event.key)) { event.preventDefault(); return; }
+    if ([' ', 'Enter'].includes(event.key) && event.target?.closest?.('button,input,select,textarea,[role=slider]')) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       if (ocrMode) { exitOcrMode(true); return; }

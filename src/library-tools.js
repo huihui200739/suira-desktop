@@ -15,6 +15,26 @@
     el.onclick=click;
     return el;
   };
+  const pass=find('[data-pass]'), confirmPass=find('[data-confirm]');
+  const backupError=find('#backup-error');
+  function resetBackup(clear=false) {
+    backupError.hidden=true;
+    backupError.textContent='';
+    for (const input of [pass,confirmPass]) {
+      input.removeAttribute('aria-invalid');
+      if (clear) input.value='';
+    }
+  }
+  for (const input of [pass,confirmPass]) input.addEventListener('input',()=>resetBackup());
+  // Keep failed attempts only in the open form. Never persist the password.
+  const panel=pass.closest('details');
+  const clearHidden=()=>{ if (!panel.open || !pass.getClientRects().length) resetBackup(true); };
+  panel.addEventListener('toggle',clearHidden);
+  const visibility=new MutationObserver(clearHidden);
+  for (const node of [card,card.closest('.page')]) {
+    visibility.observe(node,{attributes:true,attributeFilter:['class','hidden','style']});
+  }
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) resetBackup(true); });
   let busy=false;
   async function request(action,options) {
     const result=await api(action,options);
@@ -82,6 +102,8 @@
   }
   async function act(action,token) {
     if (busy) return;
+    const portable=action.startsWith('portable-');
+    let invalid;
     busy=true;
     card.setAttribute('aria-busy','true');
     card.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -99,12 +121,20 @@
           throw Error(result?.error || '保存失败');
         }
         message='已保存处理方式';
-      } else if (action.startsWith('portable-')) {
-        const password=find('[data-pass]').value;
-        if (password.length<12) throw Error('请输入至少 12 位口令');
-        if (action==='portable-save' && password!==find('[data-confirm]').value) throw Error('两次口令不一致');
-        find('[data-pass]').value=find('[data-confirm]').value='';
+      } else if (portable) {
+        resetBackup();
+        const password=pass.value;
+        if (password.length<12) {
+          invalid=pass;
+          throw Error('请输入至少 12 位口令');
+        }
+        if (action==='portable-save' && password!==confirmPass.value) {
+          invalid=confirmPass;
+          throw Error('两次口令不一致，请重新输入确认口令');
+        }
+        pass.readOnly=confirmPass.readOnly=true;
         const result=await request(action,{password,external:find('[data-external]').checked});
+        resetBackup(true);
         message=(action==='portable-save'?'已导出 ':'已补回 ')+result.count+' 条记录，'+result.files+' 个附件，未打包 '+result.skipped+' 个文件引用';
       } else if (action!=='status') {
         const result=await request(action,{token});
@@ -112,8 +142,16 @@
       }
       status.textContent=message;
       await refresh();
-    } catch (error) { status.textContent=error.message; }
-    finally {
+    } catch (error) {
+      status.textContent=error.message;
+      if (portable && panel.open && error.message!=='已取消') {
+        backupError.textContent=error.message || '备份操作失败，请重试';
+        backupError.hidden=false;
+        invalid?.setAttribute('aria-invalid','true');
+        invalid?.focus();
+      }
+    } finally {
+      if (portable) pass.readOnly=confirmPass.readOnly=false;
       busy=false;
       card.removeAttribute('aria-busy');
       card.querySelectorAll('button').forEach(b=>b.disabled=false);

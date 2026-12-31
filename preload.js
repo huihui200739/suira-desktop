@@ -124,6 +124,7 @@ contextBridge.exposeInMainWorld('suira', {
     stop: () => ipcRenderer.invoke('stepshot:stop'),
     updateStep: (payload) => ipcRenderer.invoke('stepshot:update-step', payload),
     deleteStep: (payload) => ipcRenderer.invoke('stepshot:delete-step', payload),
+    restoreStep: () => ipcRenderer.invoke('stepshot:restore-step'),
     moveStep: (payload) => ipcRenderer.invoke('stepshot:move-step', payload),
     clear: () => ipcRenderer.invoke('stepshot:clear'),
     exportPdf: () => ipcRenderer.invoke('stepshot:pdf'),

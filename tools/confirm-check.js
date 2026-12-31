@@ -34,6 +34,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <div class="modal" id="modal" hidden>
   <div class="modal-card">
     <div class="modal-head"><div><h2 id="modal-title">新建任务</h2></div><button type="button" id="modal-close">×</button></div>
+    <p class="modal-hint" id="modal-impact" hidden></p>
     <input class="modal-input" id="modal-input" type="text" placeholder="例如：竞品研究">
     <p class="modal-hint" id="modal-hint" hidden></p>
     <div class="modal-foot"><button class="quiet-btn" type="button" id="modal-cancel">取消</button><button class="primary-btn" type="button" id="modal-confirm">创建</button></div>
@@ -115,7 +116,7 @@ const check = (name, cond, detail) => {
 
     // 打开一个要求输入「清空」的确认框
     await evaluate(send, `window.__openModal('清空剪贴板记录','输入「清空」以确认',
-      async (v)=>{ window.__confirmed = v; }, { expect:'清空' }), 'ok'`);
+      async (v)=>{ window.__confirmed = v; }, { expect:'清空', impact:'保留收藏项' }), 'ok'`);
     await sleep(120);
     let s = JSON.parse(await state());
     check('初始状态确认按钮禁用', s.disabled === true, JSON.stringify(s));
@@ -154,6 +155,7 @@ const check = (name, cond, detail) => {
     check('输入正确内容后确认按钮启用', s.disabled === false, JSON.stringify(s));
     check('输入正确后提示变绿', s.hintOk === true, JSON.stringify(s));
 
+    check('输入后仍保留清理范围', await evaluate(send, "document.getElementById('modal-impact').textContent==='保留收藏项' && !document.getElementById('modal-impact').hidden"));
     // 现在点确认应当执行
     await evaluate(send, `(function(){
       window.__confirmed = null;
