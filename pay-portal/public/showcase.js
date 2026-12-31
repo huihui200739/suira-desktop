@@ -27,7 +27,7 @@
   action.addEventListener('click', () => {
     const saved = post.classList.toggle('is-saved');
     [preview.textContent, hint.textContent, label.textContent] = saved
-      ? ['周末取景 · 1 项', '已收进 · 含原文链接', '撤销']
+      ? ['江南短片 · 1 项', '已收进 · 含原文链接', '撤销']
       : initial;
   });
 

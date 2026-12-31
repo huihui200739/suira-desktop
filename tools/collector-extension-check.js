@@ -44,7 +44,8 @@ let ctx;
   fs.writeFileSync(manifest,JSON.stringify(data));
   fs.writeFileSync(client,fs.readFileSync(client,'utf8').replace('49378',String(port)));
   ctx=await chromium.launchPersistentContext(path.join(tmp,'profile'),{
-    channel:'chromium',headless:true,args:['--disable-extensions-except='+directory,'--load-extension='+directory]
+    channel:'chromium',headless:true,executablePath:process.env.SUIRA_TEST_CHROMIUM,
+    deviceScaleFactor:process.env.SUIRA_EXTENSION_SHOTS?2:1,args:['--disable-extensions-except='+directory,'--load-extension='+directory]
   });
   ctx.setDefaultTimeout(6000);
   const worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker');
@@ -52,16 +53,16 @@ let ctx;
   await page.goto(new URL('popup.html',worker.url()).href);
   await page.fill('#code',code);
   await page.click('#pair button');
-  await page.fill('#query','灵感');
+  await page.fill('#query','江南短片');
   await page.click('#create');
-  await page.waitForFunction(()=>document.querySelector('#target').innerText.includes('灵感'));
+  await page.waitForFunction(()=>document.querySelector('#target').innerText.includes('江南短片'));
   await page.click('#target');
   await page.fill('#query','研究');
   await page.click('#create');
   await page.waitForFunction(()=>document.querySelector('#target').innerText.includes('研究'));
   await page.click('#target');
-  await page.locator('#list button').filter({hasText:'灵感'}).click();
-  await page.waitForFunction(()=>document.querySelector('#target').innerText.includes('灵感'));
+  await page.locator('#list button').filter({hasText:'江南短片'}).click();
+  await page.waitForFunction(()=>document.querySelector('#target').innerText.includes('江南短片'));
   await page.reload();
   await page.waitForSelector('#target');
   assert.ok(await page.isChecked('#x'));
@@ -75,7 +76,7 @@ let ctx;
   await feed.evaluate(html=>document.body.insertAdjacentHTML('beforeend',html),tweet(3));
   await feed.waitForFunction(()=>document.querySelectorAll('[data-suira-action]').length===3);
   await feed.locator('[data-suira-action]').nth(1).click();
-  const task=store.data.tasks.find(t=>t.title==='灵感');
+  const task=store.data.tasks.find(t=>t.title==='江南短片');
   for(let i=0;!task.itemIds.length&&i<60;i++)await page.waitForTimeout(100);
   const [item]=task.itemIds.map(id=>store.getItem(id));
   assert.equal(item?.text,'配色笔记2🎨');
@@ -105,20 +106,20 @@ let ctx;
   assert.equal(store.getItem(task.itemIds[1]).meta.collectionPhotos.length,0);
   // A translated detail view with no tweet test IDs, outside a clickable
   // wrapper. A taller reply is visible beneath the original.
-  const translated='在浏览器里给工作台重新配色。';
-  const status='https://x.com/design/status/112233';
+  const translated='清晨六点一刻，第一艘船穿过薄雾。';
+  const status='https://x.com/fieldnotes/status/112233';
   const markup=`<div role="link"><div role="article" id="post">
-    <a href="/design">设计手记</a><span>翻译自 英语</span>
-    <div lang="en" hidden>Hidden original</div><div lang="zh">${translated}<br><br>浅色和深色都可以用。</div>
-    <a href="/design/status/112233/photo/1"><img width="190" height="100" src="https://pbs.twimg.com/media/palette.png"></a>
-    <a href="/design/status/112233"><time datetime="2026-12-29T13:35:00Z">今天</time></a>
+    <a href="/fieldnotes">山野手记</a><span>翻译自 英语</span>
+    <div lang="en" hidden>Hidden original</div><div lang="zh">${translated}<br><br>远山还没醒，江面上先有了光。</div>
+    <a href="/fieldnotes/status/112233/photo/1"><img width="190" height="100" src="https://pbs.twimg.com/media/palette.png"></a>
+    <a href="/fieldnotes/status/112233"><time datetime="2026-12-29T13:35:00Z">今天</time></a>
     <div style="display:flex;max-width:540px;justify-content:space-between">
       <button aria-label="26 条回复">回复</button><button>转帖</button><button>喜欢</button><button>收藏</button>
     </div>
   </div></div><div style="height:400px">${tweet(8).replace('<article ','<article style="height:400px" ')}</div>`;
   await ctx.route(status,route=>route.fulfill({body:markup,contentType:'text/html; charset=utf-8'}));
   await ctx.route('https://pbs.twimg.com/media/palette.png',route=>route.fulfill({
-    body:fs.readFileSync(path.join(__dirname,'../pay-portal/public/share-96.png')),contentType:'image/png'}));
+    body:fs.readFileSync(path.join(__dirname,'../pay-portal/public/shots/lake.webp')),contentType:'image/webp'}));
   await feed.goto(status);
   await feed.waitForSelector('#post [data-suira-action]');
   await feed.evaluate(()=>{const group=document.querySelector('#post button').parentNode;group.replaceWith(group.cloneNode(true));});
@@ -126,15 +127,17 @@ let ctx;
   await page.reload();
   await page.waitForSelector('#preview');
   assert.equal(await feed.locator('#post [data-suira-action]').count(),1);
-  assert.equal(await page.textContent('#origin'),'设计手记');
-  assert.equal(await page.inputValue('#body'),translated+'\n\n浅色和深色都可以用。');
+  assert.equal(await page.textContent('#origin'),'山野手记');
+  assert.equal(await page.inputValue('#body'),translated+'\n\n远山还没醒，江面上先有了光。');
   assert.equal(await page.locator('#pictures input').count(),1);
   assert.equal(await page.isEnabled('#send'),true);
   assert.ok(await page.evaluate(()=>document.body.getBoundingClientRect().height<=600),'popup should fit a typical single-photo preview');
   if(process.env.SUIRA_EXTENSION_SHOTS){
     for(const colorScheme of ['light','dark']){
       await page.emulateMedia({colorScheme});
-      await page.locator('body').screenshot({path:path.join(process.env.SUIRA_EXTENSION_SHOTS,'popup-'+colorScheme+'.png')});
+      await page.waitForFunction(()=>document.querySelector('#pictures img')?.naturalWidth>1);
+      const png=await page.locator('body').screenshot({path:path.join(process.env.SUIRA_EXTENSION_SHOTS,'popup-'+colorScheme+'.png')});
+      if(process.argv.includes('--portal'))await require('./portal-screenshots').write(png,'extension',colorScheme);
     }
   }
   await feed.locator('#post [data-suira-action]').click();

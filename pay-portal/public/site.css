@@ -141,17 +141,31 @@ h1 { display:flex; gap:.21em; align-items:baseline; font-weight:760; line-height
 #capture-hint { margin-top:13px; text-align:center; font-size:14px }
 .block { padding-block:clamp(72px,8vw,132px) }
 h2 { font-size:clamp(32px,3.3vw,54px); letter-spacing:-.04em; line-height:1.26; margin-bottom:1.25em; text-wrap:balance }
-.tour { display:grid; gap:5%; grid-template-columns:29% 66%; align-items:center }
-.stage-tab { padding:20px 16px; width:100%; text-align:left; border-left:3px solid var(--edge); display:grid; grid-template-columns:32px 1fr; align-items:center; font-size:19px }
-.stage-tab span { grid-column:2; font-size:15px; color:var(--muted); margin-top:6px }
-.stage-tab.is-active { background:var(--wash); color:var(--link); border-color:currentColor }
-#stage-frame { border-radius:24px; padding:5%; padding-bottom:18px; background:var(--surface) }
-#stage-img { width:100%; height:auto; aspect-ratio:1.58; display:block; object-fit:contain; cursor:zoom-in; transition:opacity .12s; filter:drop-shadow(0 10px 14px #14396720) }
+.tour { display:grid; grid-template-columns:22% 75%; gap:3%; align-items:center }
+.tabs { display:grid; gap:3px }
+.stage-tab { padding:13px 14px; width:100%; text-align:left; border-radius:15px; display:grid; grid-template-columns:34px 1fr; align-items:center; font-size:17px }
+.stage-tab svg { width:21px; color:var(--muted) }
+.stage-tab span { grid-column:2; font-size:14px; color:var(--muted); margin-top:3px }
+.stage-tab:hover { background:var(--surface) }
+.stage-tab.is-active { background:var(--wash); color:var(--link) }
+.stage-tab.is-active svg { color:inherit }
+#stage-frame { min-width:0; border-radius:24px; padding:0 3.5% 20px; background:var(--surface); border:1px solid var(--edge) }
+#stage-img { width:100%; height:auto; aspect-ratio:1.58; display:block; object-fit:contain; cursor:zoom-in; transition:opacity .12s; filter:drop-shadow(0 7px 10px #14396716) }
 #stage-frame[aria-busy] #stage-img { opacity:.58; cursor:progress }
-#stage-frame>div { margin-top:18px; display:flex; justify-content:space-between; font-size:14px; color:var(--body-ink) }
-#stage-zoom { gap:5px }
+.stage-bar { min-height:62px; display:flex; align-items:center; gap:18px; font-size:14px; color:var(--body-ink) }
+#stage-caption { margin-right:auto; font-weight:650 }
+#stage-theme { padding:5px 12px; border:1px solid var(--edge); border-radius:25px; background:var(--card) }
+#stage-theme[aria-pressed=true] { background:#262b36; color:white; border-color:#65728a }
+#stage-zoom { gap:5px; color:var(--link); min-height:40px }
 #stage-zoom svg { width:16px }
-#tour-description { display:none }
+#tour-description { margin-top:18px; min-height:3.5em; color:var(--body-ink); font-size:15px; line-height:1.75; text-wrap:pretty }
+.shot-links { display:flex; align-items:center; flex-wrap:wrap; gap:0 20px; margin-top:16px; color:var(--link); font-size:14px }
+.shot-links>* { padding-block:8px; font-weight:550 }
+.shot-links>*:hover { text-decoration:underline; text-underline-offset:4px }
+#shot-error { color:white; padding:1rem }
+#shot-scroll { max-width:95vw; max-height:min(82svh,100svh - 94px); overflow:auto; overscroll-behavior:contain; border-radius:10px }
+#shot-dialog-img { cursor:zoom-in }
+#shot-scroll.full #shot-dialog-img { max-width:none; max-height:none; cursor:zoom-out }
 dialog { border:0; padding:0; background:transparent; margin:auto; max-width:95vw; overflow:visible }
 dialog::backdrop { background:#05101ee0 }
 dialog img { max-width:95vw; max-height:82vh; display:block }
@@ -242,7 +256,8 @@ body:has(dialog[open]) { overflow:hidden }
 }
 @media (max-width: 1000px) {
   .intro .button { padding:0 17px }
-  .stage-tab { padding:12px }
+  .stage-tab { padding:10px 7px; grid-template-columns:28px 1fr; font-size:16px }
+  .stage-tab span { font-size:12px }
   .brand small { display:none }
 }
 @media (max-width: 800px) {
@@ -293,11 +308,13 @@ body:has(dialog[open]) { overflow:hidden }
   #play h2 { text-wrap:balance }
   #capture-hint,#play p { font-size:14px }
   .tour { display:block }
-  .tabs { display:flex; justify-content:space-between; gap:2px; background:var(--surface); padding:4px; border-radius:15px }
+  .tabs { grid-template-columns:repeat(3,minmax(0,1fr)) 1.24fr; background:var(--surface); padding:4px; border-radius:15px; gap:2px }
+  .stage-tab { display:block; text-align:center; white-space:nowrap; padding:11px 0; font-size:clamp(12px,3.4vw,16px); border-radius:11px; color:var(--muted) }
+  .tabs .stage-tab.is-active { color:var(--link); background:var(--card); box-shadow:0 1px 5px #10285820 }
   .stage-tab span,.stage-tab svg { display:none }
-  #stage-frame { margin:18px 0; border-radius:16px }
-  #stage-frame>div { font-size:12px }
-  #tour-description { display:block; color:var(--muted) }
+  #stage-frame { margin:14px 0; border-radius:16px; padding-bottom:14px }
+  .stage-bar { font-size:13px; gap:12px; min-height:52px }
+  #tour-description { font-size:14px; margin-top:14px; min-height:5.25em }
   footer { flex-wrap:wrap; gap:16px 22px }
   footer .brand { flex-basis:100% }
 }
@@ -330,13 +347,9 @@ h2 { font-size:clamp(30px,3vw,44px); font-weight:670; letter-spacing:-.035em; ma
 #play p,.summary,.studio p { line-height:1.88; color:var(--muted) }
 .scene { box-shadow:0 18px 38px -24px #0d33564f }
 .block { padding:clamp(64px,7vw,96px) 0 }
-.stage-tab { font-size:18px; padding:18px 16px; border-radius:0 16px 16px 0 }
-.stage-tab span { line-height:1.75; font-size:14px }
-#stage-frame { background:var(--surface); border:1px solid var(--edge) }
 .studio { margin-top:74px; border-top:1px solid var(--edge); display:grid; grid-template-columns:1fr 1.1fr; gap:9%; padding:62px 0 0; align-items:center }
 .studio-text>span { color:var(--link); font-weight:650; font-size:14px }
 .studio h3 { font-size:clamp(26px,2.6vw,36px); margin:14px 0 16px; font-weight:650; line-height:1.38; letter-spacing:-.025em }
-.studio-text>a { display:inline-block; margin-top:20px; color:var(--link); font-size:14px }
 .model-list>div { padding-left:58px; position:relative }
 .model-list>div+div { margin-top:25px }
 .model-list svg { width:40px; height:40px; padding:9px; color:var(--link); border-radius:13px; background:var(--wash); position:absolute; left:0; top:3px }
@@ -393,8 +406,6 @@ h2 { font-size:clamp(30px,3vw,44px); font-weight:670; letter-spacing:-.035em; ma
   h2 { font-size:clamp(25px,6.7vw,34px); margin-bottom:24px }
   .block,#pricing,#faq { padding:48px 0 }
   .summary { font-size:15px; margin-bottom:22px }
-  .tabs .stage-tab { display:block; flex:auto; border:0; text-align:center; width:auto; white-space:nowrap; padding:10px 3px; font-size:clamp(12px,3.55vw,16px); border-radius:11px; color:var(--muted) }
-  .tabs .stage-tab.is-active { color:var(--link); background:var(--card); box-shadow:0 1px 5px #10285820 }
   .studio { display:block; margin-top:48px; padding-top:36px }
   .model-list { margin-top:34px }
   .model-list>div { padding-left:46px }

@@ -72,13 +72,13 @@
           </details>
         </div>
       </div>
-      <a class="archive" href="#play" aria-label="打开周末取景，试试截图归档" aria-describedby="folder-label">
+      <a class="archive" href="#play" aria-label="打开江南短片，试试截图归档" aria-describedby="folder-label">
         <span class="folder" aria-hidden="true">
           <span class="folder-back"></span>
           <span class="leaf"></span>
           <span class="memo">
             <svg viewBox="0 0 24 48"><path d="M5 20V9A8 8 0 0 1 21 9v26a6 6 0 0 1-12 0V11a3 3 0 0 1 6 0v22"/></svg>
-            <strong>周末取景</strong>
+            <strong>江南短片</strong>
             <span>☑　踩点</span><span>□　日出 06:15</span>
           </span>
           <span class="print"><img id="print-photo" src="/shots/lake.webp" alt="" fetchpriority="high"></span>
@@ -87,7 +87,7 @@
             <span class="serial">SUIRA &nbsp;—&nbsp; 01</span>
           </span>
         </span>
-        <span class="folder-label" id="folder-label" role="status">周末取景 <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></span>
+        <span class="folder-label" id="folder-label" role="status">江南短片 <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></span>
       </a>
     </section>
     <section id="collection" class="wrap block" aria-labelledby="collection-title">
@@ -96,7 +96,7 @@
       <div class="collection-grid">
         <article class="sample web-sample">
           <h3>一键收下整条 X 帖子</h3>
-          <p>装好浏览器扩展，选好任务。点帖子下的「随序」，正文、配图、作者和原文链接就能一起保存。</p>
+          <p>装好浏览器扩展，选好任务。点帖子下的「随序」，长文、配图、作者和原文链接一起保存。漏掉的图片可以单独重试。</p>
           <div class="post-demo">
             <div class="post-top">
               <span class="post-avatar" aria-hidden="true"></span>
@@ -123,6 +123,7 @@
               </button>
             </div>
           </div>
+          <div class="shot-links"><button type="button" class="shot-link" aria-haspopup="dialog" data-shot="/shots/0.2.127/extension-light.webp" data-dark-shot="/shots/0.2.127/extension-dark.webp" data-alt="浏览器扩展，已连接随序，预览图文帖并选中江南短片任务">查看扩展界面 <span aria-hidden="true">↗</span></button></div>
         </article>
         <article class="sample keys-sample">
           <h3>桌面收集，三组快捷键</h3>
@@ -150,6 +151,7 @@
               <p>选一次任务，接下来 10 分钟直接收进。可以开启「复制时自动收集」，再按一次快捷键结束并回顾。</p>
             </details>
           </div>
+          <div class="shot-links"><button type="button" class="shot-link" aria-haspopup="dialog" data-shot="/shots/0.2.127/picker-light.webp" data-dark-shot="/shots/0.2.127/picker-dark.webp" data-alt="按拼音首字母查找任务，当前收进江南短片">任务选择器 <span aria-hidden="true">↗</span></button><button type="button" class="shot-link" aria-haspopup="dialog" data-shot="/shots/0.2.127/session-light.webp" data-dark-shot="/shots/0.2.127/session-dark.webp" data-alt="连续收集条上的当前任务、收集数量、倒计时和结束按钮">连续收集条 <span aria-hidden="true">↗</span></button></div>
         </article>
       </div>
       <details class="extension-guide" id="extension-guide">
@@ -159,13 +161,14 @@
           <li>打开浏览器的扩展管理页，开启「开发者模式」，点击「加载已解压的扩展」，选择刚才的文件夹。</li>
           <li>在随序生成配对码，5 分钟内输入浏览器里的随序扩展，授权后会自动重连。</li>
           <li>选好任务，开启「在 X 帖子下显示随序按钮」并允许访问，刷新已打开的帖子。也可以从浏览器工具栏打开扩展，预览长文、挑选配图或添加备注。</li>
+          <li>扩展 1.2.4 支持随桌面端更新，在浏览器空闲时自动重载。旧版用户如果看到「启用自动更新」，点击一次即可。</li>
         </ol>
       </details>
     </section>
     <section id="play" class="wrap">
       <div class="chapter">02 / 截图体验</div>
       <h2>试着截一张风景。</h2>
-      <p>拖动选框，点「收进任务」，看看「周末取景」文件夹里多了什么。</p>
+      <p>拖动选框，点「收进任务」，看看「江南短片」文件夹里多了什么。</p>
       <div class="scene">
         <img id="lake" src="/shots/lake.webp" alt="晨雾中的青山与江面上的小舟" fetchpriority="high">
         <div class="capture-surface" id="demo" tabindex="0" role="group" aria-label="网页框选演示，拖动或按方向键移动，按住 Shift 键调整大小，Esc 复位" aria-describedby="capture-hint">
@@ -184,39 +187,59 @@
       <div id="capture-hint"><span id="capture-live-label" role="status">拖动四角调整大小，点重置图标复位</span><span class="sr">这里只截取页面内的风景，真实截图由随序桌面端完成</span></div>
     </section>
     <section id="features" class="wrap block">
-      <div class="chapter">03 / 桌面工作台</div>
+      <div class="chapter">03 / 桌面工作台 · v0.2.127 实机截图</div>
       <h2>回到任务，接着上次的思路。</h2>
       <div class="tour">
         <div class="tabs" role="tablist" aria-label="查看功能">
-          <button class="stage-tab is-active" id="stage-tab-panel" type="button" role="tab" aria-selected="true" aria-controls="stage-frame" tabindex="0"
-            data-shot="/shots/panel-light.webp" data-caption="随手面板" data-alt="随序随手面板界面">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h1m3 0h1m3 0h1m2 0h1M7 14h10"/></svg><b>随手面板</b><span>常用工具放在指尖，按一个键就能截图、录屏或翻译。</span>
+          <button class="stage-tab is-active" id="stage-tab-home" type="button" role="tab" aria-selected="true" aria-controls="stage-frame" tabindex="0"
+            data-shot="/shots/0.2.127/home-light.webp" data-dark-shot="/shots/0.2.127/home-dark.webp" data-alt="任务首页，输入框下方是江南短片、阅读笔记和设计灵感三个任务文件夹" data-description="把文字和多张图片一起粘进输入框。按 Ctrl + ↓ 选任务，回车保存，说明和配图会留在一起。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>任务首页</b><span>按任务收集图文</span>
           </button>
           <button class="stage-tab" id="stage-tab-workbench" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
-            data-shot="/shots/task-light.png" data-dark-shot="/shots/task-dark.png" data-caption="任务详情" data-alt="任务详情，左侧内容目录，中间图文记录，右侧图片速览">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>任务</b><span>用内容目录跳到某一条记录，从图片速览找回配图。展开长文时，搜索和筛选仍在手边。</span>
+            data-shot="/shots/0.2.127/task-light.webp" data-dark-shot="/shots/0.2.127/task-dark.webp" data-alt="江南短片任务，内容目录、山野手记图文帖、右侧图片速览与底部两角操作" data-description="从左侧目录定位长文，在右侧速览配图。滚动时顶部仍能搜索和返回，两角可以跳到首尾、复制或导出。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM8 4v16M16 4v16"/></svg><b>任务详情</b><span>从目录跳到原文</span>
+          </button>
+          <button class="stage-tab" id="stage-tab-link" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
+            data-shot="/shots/0.2.127/link-light.webp" data-dark-shot="/shots/0.2.127/link-dark.webp" data-alt="关联到江南短片，速记和文档分栏，已关联的速记有状态标记" data-description="在任务里点「速记 / 文档」，分开查找两类内容。关联后可以直接打开原稿，继续编辑。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14l4-4M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3"/></svg><b>关联文档</b><span>把速记和文档放回任务</span>
+          </button>
+          <button class="stage-tab" id="stage-tab-library" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
+            data-shot="/shots/0.2.127/library-light.webp" data-dark-shot="/shots/0.2.127/library-dark.webp" data-alt="素材库中的文字、图片和网页卡片，以及多选、按时间筛选和重复图片入口" data-description="按类型和日期筛选素材，找回散落的截图。多选图片可以批量识字、导出，也能查看重复图片。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><b>素材库</b><span>筛选、识字与批量导出</span>
+          </button>
+          <button class="stage-tab" id="stage-tab-panel" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
+            data-shot="/shots/0.2.127/panel-light.webp" data-dark-shot="/shots/0.2.127/panel-dark.webp" data-alt="随手面板的动作键位，包含随手收集、框选收集和连续收集" data-description="在键盘布局上找到收集、截图、翻译和速记。还可以把常用的应用、网址或文件夹放到空键位。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 9h1m3 0h1m3 0h1m2 0h1M7 14h10"/></svg><b>随手面板</b><span>一个键打开常用工具</span>
+          </button>
+          <button class="stage-tab" id="stage-tab-toolbox" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
+            data-shot="/shots/0.2.127/toolbox-light.webp" data-dark-shot="/shots/0.2.127/toolbox-dark.webp" data-alt="工具箱中的长截图、轻量录屏、扫码互传、步骤捕手和 AI 看板等工具" data-description="用步骤捕手记录操作过程，或录一段带字幕的演示。需要发到手机时，打开扫码互传，选择要分享的内容。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg><b>工具箱</b><span>录屏、互传与步骤捕手</span>
           </button>
           <button class="stage-tab" id="stage-tab-clipboard" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
-            data-shot="/shots/clipboard-light.webp" data-caption="剪贴板历史" data-alt="随序剪贴板界面">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 3h8v4H8zM8 12h8m-8 4h5"/></svg><b>剪贴板</b><span>找回刚复制的图片或文字，直接贴回正在使用的窗口。</span>
+            data-shot="/shots/0.2.127/clipboard-light.webp" data-dark-shot="/shots/0.2.127/clipboard-dark.webp" data-alt="剪贴板历史横向卡片，展示近期复制的文字、网页链接和图片" data-description="搜索复制过的文字、链接和图片，点一下贴回原来的窗口。常用内容可以置顶，方便反复使用。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 3h8v4H8zM8 12h8m-8 4h5"/></svg><b>剪贴板</b><span>随时找回刚复制的内容</span>
           </button>
           <button class="stage-tab" id="stage-tab-markdown" type="button" role="tab" aria-selected="false" aria-controls="stage-frame" tabindex="-1"
-            data-shot="/shots/markdown.webp" data-caption="Markdown 文档" data-alt="随序Markdown界面">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h4"/></svg><b>Markdown</b><span>从一条速记开始，在同一个窗口里整理、预览和搜索文档。</span>
+            data-shot="/shots/0.2.127/markdown-light.webp" data-dark-shot="/shots/0.2.127/markdown-dark.webp" data-alt="江南短片拍摄计划，左侧是文档列表，中间编辑源码，右侧预览表格和任务清单" data-description="把速记转成 Markdown，分栏对照源码和排版。按 Ctrl + Shift + K 跨文档搜索，写完可导出 PDF。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h4"/></svg><b>Markdown</b><span>从速记写到成稿</span>
           </button>
         </div>
-        <div id="stage-frame" role="tabpanel" aria-labelledby="stage-tab-panel">
-          <img id="stage-img" src="/shots/panel-light.webp" alt="随序随手面板界面" loading="lazy" decoding="async" width="1740" height="930">
-          <div><span id="stage-caption">随手面板</span><button type="button" id="stage-zoom">放大查看 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></svg></button></div>
+        <div id="stage-frame" role="tabpanel" aria-labelledby="stage-tab-home">
+          <div class="stage-bar">
+            <span id="stage-caption">任务首页</span>
+            <button type="button" id="stage-theme" aria-label="深色截图" aria-pressed="false">深色</button>
+            <button type="button" id="stage-zoom" aria-haspopup="dialog">放大查看 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></svg></button>
+          </div>
+          <img id="stage-img" src="/shots/0.2.127/home-light.webp" alt="任务首页，输入框下方是江南短片、阅读笔记和设计灵感三个任务文件夹" loading="lazy" decoding="async" width="1740" height="1110">
+          <p id="tour-description">把文字和多张图片一起粘进输入框。按 Ctrl + ↓ 选任务，回车保存，说明和配图会留在一起。</p>
         </div>
-        <p id="tour-description">常用工具放在指尖，按一个键就能截图、录屏或翻译。</p>
       </div>
       <div class="studio" id="local">
         <div class="studio-text">
           <span>本地 AI</span>
           <h3>想法说出来，<br>文字留在电脑里。</h3>
           <p>把光标放进输入框，轻点听写键开始说话，再点一次，文字就落在光标处。截图识字、翻译和写作也在本机完成。</p>
-          <a href="/privacy.html">查看隐私与联网说明 ↗</a>
+          <div class="shot-links"><button type="button" class="shot-link" aria-haspopup="dialog" data-shot="/shots/0.2.127/voice-light.webp" data-dark-shot="/shots/0.2.127/voice-dark.webp" data-alt="AI 与语音设置里的听写语言、拾音模式、全局听写键和试录">查看听写设置 <span aria-hidden="true">↗</span></button><a href="/privacy.html">隐私与联网说明 ↗</a></div>
         </div>
         <div class="model-list">
           <div>
@@ -451,7 +474,8 @@
   </dialog>
   <dialog id="shot-dialog" aria-label="产品界面大图">
     <button type="button" id="shot-dialog-close" aria-label="关闭大图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
-    <img id="shot-dialog-img" alt="随序界面">
+    <div id="shot-scroll"><img id="shot-dialog-img" alt="随序界面" role="button" tabindex="0" aria-label="查看原始尺寸" aria-pressed="false"></div>
+    <p id="shot-error" role="status" hidden>图片未加载，请关闭后重试。</p>
   </dialog>
   <footer class="wrap"><a class="brand" href="#top"><img src="/icon.png" width="34" height="34" alt="">随序 <small>SUIRA</small></a><a href="/releases.html">更新日志</a><a href="/privacy.html">隐私说明</a><a href="#recover">查询订单</a><a href="/feedback.html">问题反馈与建议</a><a href="https://github.com/huihui200739/suira-updates/releases">GitHub</a><a href="#top">回到顶部 ↑</a></footer>
 </body>

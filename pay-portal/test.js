@@ -208,8 +208,8 @@ async function run() {
       assert.ok(imageTags.every((tag) => /\balt="[^"]*"/.test(tag)), 'every image must declare alternative text');
       const panel = html.match(/<([a-z][a-z0-9-]*)[^>]*id="stage-frame"[^>]*>/i)?.[0] || '';
       assert.match(panel, /role="tabpanel"/);
-      assert.match(panel, /aria-labelledby="stage-tab-panel"/);
-      for (const tabId of ['stage-tab-panel', 'stage-tab-workbench', 'stage-tab-clipboard', 'stage-tab-markdown']) {
+      assert.match(panel, /aria-labelledby="stage-tab-home"/);
+      for (const tabId of ['stage-tab-home', 'stage-tab-link', 'stage-tab-library', 'stage-tab-toolbox', 'stage-tab-panel', 'stage-tab-workbench', 'stage-tab-clipboard', 'stage-tab-markdown']) {
         assert.match(html, new RegExp('id="' + tabId + '"[^>]*role="tab"'));
         assert.match(html, new RegExp('id="' + tabId + '"[^>]*aria-controls="stage-frame"'));
       }

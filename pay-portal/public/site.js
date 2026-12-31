@@ -49,10 +49,29 @@
   const stageTabs = [...document.querySelectorAll(".stage-tab")];
   let previewRequest = 0;
   const darkPreview = matchMedia("(prefers-color-scheme:dark)");
-  darkPreview.addEventListener("change", () => {
-    const active = document.querySelector(".stage-tab.is-active[data-dark-shot]");
-    if (active) activateStageTab(active);
-  });
+  const stageTheme = $("stage-theme");
+  let manualTheme = false;
+  let dialogSource;
+  const activeTab = () => document.querySelector(".stage-tab.is-active");
+  const sourceFor = control => stageTheme.getAttribute("aria-pressed") === "true"
+    ? control.dataset.darkShot : control.dataset.shot;
+  function setPreviewTheme(dark) {
+    stageTheme.setAttribute("aria-pressed", String(dark));
+    activateStageTab(activeTab());
+    if (shotDialog.open) showScreenshot(dialogSource);
+  }
+  if (stageTheme) {
+    stageTheme.setAttribute("aria-pressed", String(darkPreview.matches));
+    // Keep the initial screenshot lazy, even on a dark desktop.
+    stageImg.src = sourceFor(activeTab());
+    stageTheme.addEventListener("click", () => {
+      manualTheme = true;
+      setPreviewTheme(stageTheme.getAttribute("aria-pressed") !== "true");
+    });
+    darkPreview.addEventListener("change", () => {
+      if (!manualTheme) setPreviewTheme(darkPreview.matches);
+    });
+  }
 
   async function activateStageTab(tab, { moveFocus = false } = {}) {
     if (!tab) return;
@@ -63,17 +82,13 @@
       candidate.setAttribute("tabindex", selected ? "0" : "-1");
     });
 
-    const nextSrc = darkPreview.matches && tab.dataset.darkShot ? tab.dataset.darkShot : tab.dataset.shot;
+    const nextSrc = sourceFor(tab);
     const nextAlt = tab.getAttribute("data-alt") || tab.textContent.trim();
-    const nextCaption = tab.getAttribute("data-caption") || "";
+    const nextCaption = tab.querySelector("b").textContent;
     stageFrame.setAttribute("aria-labelledby", tab.id);
-    stageFrame.classList.toggle(
-      "is-dark-shot",
-      tab.getAttribute("data-dark") === "1",
-    );
     const request = ++previewRequest;
     if (moveFocus) tab.focus({ preventScroll:true });
-    $("tour-description").textContent = tab.querySelector("span").textContent;
+    $("tour-description").textContent = tab.dataset.description;
     const preview = new Image();
     preview.src = nextSrc;
     stageFrame.setAttribute("aria-busy", "true");
@@ -95,27 +110,43 @@
     stageImg.alt = nextAlt;
     stageCaption.textContent = nextCaption;
     stageZoom.disabled = false;
-    if (shotDialog.open) syncShotDialog();
     if (matchMedia("(prefers-reduced-motion:no-preference)").matches) {
       stageImg.animate([{opacity:.65, transform:"translateY(4px)"}, {opacity:1, transform:"none"}], {duration:190, easing:"ease-out"});
     }
   }
 
-  function syncShotDialog() {
-    if (!shotDialogImg) return;
-    shotDialogImg.src = stageImg.src;
-    shotDialogImg.alt =
-      stageImg.alt || "\u968f\u5e8f\u4ea7\u54c1\u754c\u9762\u9884\u89c8";
+  function showScreenshot(control) {
+    dialogSource = control;
+    $("shot-scroll").classList.remove("full");
+    shotDialogImg.setAttribute("aria-pressed", "false");
+    $("shot-error").hidden = true;
+    shotDialogImg.alt = control.dataset.alt;
+    shotDialogImg.setAttribute("aria-label", control.dataset.alt + "，查看原始尺寸");
+    shotDialogImg.src = sourceFor(control);
+    if (!shotDialog.open) shotDialog.showModal();
   }
-
-  stageZoom?.addEventListener("click", () => {
-    syncShotDialog();
-    if (typeof shotDialog?.showModal === "function") shotDialog.showModal();
+  shotDialogImg?.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      shotDialogImg.click();
+    }
   });
-  stageImg?.addEventListener("click", () => {
-    if (stageZoom.disabled) return;
-    syncShotDialog();
-    if (typeof shotDialog?.showModal === "function") shotDialog.showModal();
+  shotDialogImg?.addEventListener("click", event => {
+    const view = $("shot-scroll");
+    const x = event.detail ? event.offsetX / shotDialogImg.width : .5;
+    const y = event.detail ? event.offsetY / shotDialogImg.height : .5;
+    const full = view.classList.toggle("full");
+    shotDialogImg.setAttribute("aria-pressed", String(full));
+    if (full) {
+      view.scrollLeft = x * shotDialogImg.width - view.clientWidth / 2;
+      view.scrollTop = y * shotDialogImg.height - view.clientHeight / 2;
+    }
+  });
+  shotDialogImg?.addEventListener("error", () => { $("shot-error").hidden = false; });
+  stageZoom?.addEventListener("click", () => showScreenshot(activeTab()));
+  stageImg?.addEventListener("click", () => stageZoom.click());
+  document.querySelectorAll(".shot-link").forEach(button => {
+    button.addEventListener("click", () => showScreenshot(button));
   });
   shotDialogClose?.addEventListener("click", () => shotDialog?.close());
   shotDialog?.addEventListener("click", (event) => {
@@ -672,7 +703,7 @@
         const print = byId("print-photo");
         print.src = canvas.toDataURL("image/png");
         print.classList.add("collected");
-        byId("folder-label").textContent = "已收进「周末取景」 · 再截一张 ↘";
+        byId("folder-label").textContent = "已收进「江南短片」 · 再截一张 ↘";
         archive.focus({preventScroll:true});
         const observer = new IntersectionObserver(([entry]) => {
           if (!entry.isIntersecting) return;

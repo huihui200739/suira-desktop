@@ -136,7 +136,7 @@ async function verify() {
     const postWidth = await evaluate('findId("post-action").offsetWidth');
     await evaluate('findId("post-action").click();true');
     assert.equal(await evaluate('findId("post-action").offsetWidth'),postWidth,'Undo should keep the same hit area');
-    assert.ok(await evaluate('document.querySelector(".post-demo.is-saved .post-source").textContent.includes("周末取景") && findId("post-status").textContent.includes("原文链接")'));
+    assert.ok(await evaluate('document.querySelector(".post-demo.is-saved .post-source").textContent.includes("江南短片") && findId("post-status").textContent.includes("原文链接")'));
     await evaluate('findId("post-action").click();true');
     assert.ok(await evaluate('!document.querySelector(".is-saved") && findId("post-action").textContent.includes("随序")'));
     await evaluate('document.querySelectorAll(".key-deck summary")[2].click();true');
@@ -223,15 +223,35 @@ async function verify() {
     await shot('collected');
     await scroll('features');
     await shot('features');
-    await key('stage-tab-panel','ArrowRight');
-    await until(`findId("stage-img").src.endsWith("task-${colorScheme}.png") && findId("stage-img").naturalWidth`);
+    await key('stage-tab-home','ArrowRight');
+    await until(`findId("stage-img").src.endsWith("task-${colorScheme}.webp") && findId("stage-img").naturalWidth`);
     await shot('workbench');
     await evaluate('findId("stage-tab-clipboard").click();findId("stage-tab-workbench").click();true');
     await key('stage-tab-panel','End');
-    await until('findId("stage-img").src.endsWith("markdown.webp") && findId("stage-img").naturalWidth');
+    await until(`findId("stage-img").src.endsWith("markdown-${colorScheme}.webp") && findId("stage-img").naturalWidth`);
     await evaluate('findId("stage-zoom").click();true');
     assert.ok(await evaluate('findId("shot-dialog").open && findId("shot-dialog-img").src===findId("stage-img").src'));
     await evaluate('findId("shot-dialog-close").click();true');
+    for (const scheme of [colorScheme, colorScheme === 'dark' ? 'light' : 'dark']) {
+      if (scheme !== colorScheme) await evaluate('findId("stage-theme").click();true');
+      const controls = await evaluate('Array.from(document.querySelectorAll("[data-shot]"),el=>[el.id,el.dataset.shot,el.dataset.darkShot])');
+      assert.equal(controls.length,12);
+      for (const [id,light,dark] of controls) {
+        const src = scheme === 'dark' ? dark : light;
+        assert.ok(src.startsWith('/shots/') && src.endsWith('-'+scheme+'.webp'));
+        const button = 'document.querySelector(\'[data-shot="'+light+'"]\')';
+        await evaluate(button+'.click();true');
+        if (id) {
+          await until('!findId("stage-frame").hasAttribute("aria-busy") && findId("stage-img").src.endsWith("'+src+'") && findId("stage-img").naturalWidth>0');
+          assert.equal(await evaluate('findId("stage-frame").getAttribute("aria-labelledby")'),id);
+          await evaluate('findId("stage-zoom").click();true');
+        }
+        await until('findId("shot-dialog").open && findId("shot-dialog-img").src.endsWith("'+src+'") && findId("shot-dialog-img").complete && findId("shot-dialog-img").naturalWidth>0');
+        await evaluate('findId("shot-dialog-img").click();true');
+        assert.ok(await evaluate('findId("shot-scroll").classList.contains("full") && findId("shot-dialog-close").getBoundingClientRect().top>=0'));
+        await evaluate('findId("shot-dialog-close").click();true');
+      }
+    }
     await evaluate('document.querySelector("#primary-nav a[href=\\"/releases.html\\"]").click();true');
     await until('document.querySelector(".entries h2")');
     assert.ok(await evaluate('document.querySelector(".entries h2").textContent.trim()==="v'+desktop+'" && document.querySelector(".release-head .button").pathname==="/download/Suira-'+desktop+'-x64.exe" && document.querySelector(".quick-actions .button--outline").pathname==="/download/Suira-'+desktop+'-x64.exe"'));

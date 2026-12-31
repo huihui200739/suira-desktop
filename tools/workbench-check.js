@@ -22,6 +22,7 @@ if (!process.argv.includes('--legacy-sidebar') && !scenarios.some(flag => proces
   }
   return;
 }
+const portal = process.argv.includes('--station') && process.argv.includes('--portal') && require('./portal-screenshots');
 const root = path.resolve(__dirname, '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-workspace-'));
 const measureMotion = process.argv.includes('--measure-motion');
 const appRoot = measureMotion && process.env.SUIRA_MOTION_APP_ROOT ? path.resolve(process.env.SUIRA_MOTION_APP_ROOT) : root;
@@ -38,23 +39,28 @@ async function until(fn, label = 'state') {
 (async () => {
   const profile = path.join(tmp, 'profile'), store = new SuiraStore(path.join(profile, 'suira-data.json'));
   await store.updateSettings({ recordClipboard: false, globalShortcutsEnabled: false, panelGuideSeen: true });
-  const task = store.createTask('产品体验打磨'), item = store.addItem({ kind: 'text', title: '让工作自然继续', text: '收起导航，专注当前内容。\n任务、截图和文字仍然触手可及。', source: { type: 'user' } });
-  store.addItemToTask(task.id, item.id);
-  const removedTask=store.createTask('验收中会删除的任务');store.addItemToTask(removedTask.id,item.id);
-  store.addItem({ kind: 'text', title: '整理结果', text: '保留一个干净的阅读界面。', parentIds: [item.id], source: { type: 'derived' } });
-  const link=store.addItem({ kind: 'link', title: '链接示例', text: 'https://example.com', source: { type: 'user' } });
-  if (process.argv.includes('--station')) {
-    store.updateTask(removedTask.id, { title: '旅行短片' });
-    const research = store.createTask('竞品研究');
-    const entries = [[task, 'panel-light.webp', '首页要保留足够的留白。'],
-      [removedTask, 'lake.webp', '日落后，留两秒给湖面。'],
-      [research, 'markdown.webp', '对比两版的编辑体验。']];
-    for (const [target, file, caption] of entries) {
-      const bytes = fs.readFileSync(path.join(root, 'pay-portal/public/shots', file));
-      const photo = store.addItem({kind:'image', title:'布局参考', thumbnail:'data:image/webp;base64,'+bytes.toString('base64')});
-      store.addItemToTask(target.id, photo.id);
-      const memo = store.createNote({text:caption});
-      store.addItemToTask(target.id, 'note:' + memo.id);
+  const task = store.createTask(portal ? '江南短片' : '产品体验打磨');
+  let item, removedTask, link;
+  if (portal) portal.seed(store, task);
+  else {
+    item = store.addItem({ kind: 'text', title: '让工作自然继续', text: '收起导航，专注当前内容。\n任务、截图和文字仍然触手可及。', source: { type: 'user' } });
+    store.addItemToTask(task.id, item.id);
+    removedTask=store.createTask('验收中会删除的任务');store.addItemToTask(removedTask.id,item.id);
+    store.addItem({ kind: 'text', title: '整理结果', text: '保留一个干净的阅读界面。', parentIds: [item.id], source: { type: 'derived' } });
+    link=store.addItem({ kind: 'link', title: '链接示例', text: 'https://example.com', source: { type: 'user' } });
+    if (process.argv.includes('--station')) {
+      store.updateTask(removedTask.id, { title: '旅行短片' });
+      const research = store.createTask('竞品研究');
+      const entries = [[task, 'panel-light.webp', '首页要保留足够的留白。'],
+        [removedTask, 'lake.webp', '日落后，留两秒给湖面。'],
+        [research, 'markdown.webp', '对比两版的编辑体验。']];
+      for (const [target, file, caption] of entries) {
+        const bytes = fs.readFileSync(path.join(root, 'pay-portal/public/shots', file));
+        const photo = store.addItem({kind:'image', title:'布局参考', thumbnail:'data:image/webp;base64,'+bytes.toString('base64')});
+        store.addItemToTask(target.id, photo.id);
+        const memo = store.createNote({text:caption});
+        store.addItemToTask(target.id, 'note:' + memo.id);
+      }
     }
   }
   const searchCheck = process.argv.includes('--search') && require('./search-flow-check');
@@ -68,7 +74,7 @@ async function until(fn, label = 'state') {
   if (measureMotion) for (let index = 0; index < 300; index++) {
     store.addItem({ kind: 'text', title: `Record ${index}: ${index % 2 ? 'blue' : 'green'}`, text: index + ' Sample content for scroll and filter. '.repeat(5), source: { type: 'user' } });
   }
-  if (process.argv.includes('--station') && process.env.SUIRA_TEST_APP_SHORTCUT) {
+  if (!portal && process.argv.includes('--station') && process.env.SUIRA_TEST_APP_SHORTCUT) {
     await store.setPanelBindings({ '2': {type:'app',name:'微信',target:process.env.SUIRA_TEST_APP_SHORTCUT} });
   }
   await store.save();
@@ -101,7 +107,7 @@ async function until(fn, label = 'state') {
     for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
   };
   if (process.argv.includes('--station')) {
-    await require('./station-check')({ page, port, sockets, until, wait, click, task });
+    await (portal ? portal.capture : require('./station-check'))({ page, port, sockets, until, wait, click, task });
     assert.deepEqual(errors, []);
     return;
   }
