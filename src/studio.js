@@ -168,10 +168,24 @@
     if(bar.hidden) selected.clear();
     paint();
   };
+  const layouts=document.querySelectorAll('.gallery-layout button');
+  const search=el('library-search');
+  const allPlaceholder=search.placeholder;
+  for (const button of layouts) button.onclick=()=>{
+    grid.dataset.arrange=button.dataset.arrange;
+    for (const option of layouts) option.setAttribute('aria-pressed',String(option===button));
+  };
   for (const button of document.querySelectorAll('.collection-views button')) button.onclick=()=>{
     collectionView=button.dataset.view;
+    el('library-heading').textContent=button.textContent.trim();
     for(const node of button.parentElement.children) node.setAttribute('aria-pressed',String(node===button));
-    if (collectionView==='duplicates' && !['image','all'].includes(state.filter)) el('library-filters').querySelector('[data-filter=all]').click();
+    const filters=el('library-filters');
+    filters.hidden=collectionView==='duplicates'||collectionView==='captures';
+    search.placeholder=filters.hidden?'搜索图片内容、标签或来源':allPlaceholder;
+    // Cleanup is library-wide, independent of the current view.
+    el('library-clear').hidden=collectionView!=='recent';
+    if (filters.hidden && state.filter!=='all') filters.querySelector('[data-filter=all]').click();
+    el('main-scroll').scrollTop=0;
     updateCollection();
   };
   const from=el('dates-from'),to=el('dates-to'),custom=el('dates-custom');
@@ -193,6 +207,7 @@
     }
     collectionDates.from=start ? start.getTime() : days ? midnight(1-days) : null;
     collectionDates.until=end ? end.setDate(end.getDate()+1) : days ? midnight(1) : null;
+    el('main-scroll').scrollTop=0;
     updateCollection();
   }
   const resetDates=()=>setDates(document.querySelector('.collection-dates [data-days="0"]'));
@@ -210,7 +225,7 @@
   async function turn(delta) {
     collectionPage=Math.max(0,Math.min(collectionResult.pages-1,collectionPage+delta));
     await refreshLibrary();
-    el('page-library').querySelector('.page-head').scrollIntoView({block:'start'});
+    el('main-scroll').scrollTop=0;
   }
   el('collection-prev').onclick=()=>turn(-1);
   el('collection-next').onclick=()=>turn(1);

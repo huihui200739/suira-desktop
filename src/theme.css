@@ -3533,6 +3533,9 @@ dialog.panel-guide,
   --workspace-canvas:var(--paper-sheet);
   --action-key-rim:inset 0 0 0 1px color-mix(in srgb,currentColor 36%,transparent);
   --workspace-track:color-mix(in srgb,var(--workspace-canvas) 93%,var(--ink));
+  /* Fixed reference colors for the light/dark appearance thumbnails. */
+  --mode-paper:#ffffff;
+  --mode-ink:#18191b;
   --station-sky:#8eafff;
   --station-honey:#ffcf80;
   --station-mint:#85ddbf;

@@ -254,29 +254,15 @@
         </section>
 
         <section class="page" id="page-library" aria-label="素材库">
-          <div class="page-head">
-            <div>
-              <h1>素材库<span class="lib-count"></span></h1>
-            </div>
-            <div class="page-actions"><button class="quiet-btn" type="button" id="library-writing">速记与文档</button><button class="quiet-btn" type="button" id="library-select" aria-pressed="false">多选</button><button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button></div>
-          </div>
-          <div class="toolbar">
-            <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 4.1 4.1"/></svg><input id="library-search" type="search" aria-label="搜索素材库" aria-controls="library-grid" placeholder="搜索文字、图片内容、标签或来源" title="空格分隔多个关键词，用引号精确查找短语。图片内容需先提取文字。" autocomplete="off"></div>
-            <div class="filter-chips suira-segmented" id="library-filters" data-selection-group>
-              <button class="chip suira-segmented-btn is-active" type="button" data-filter="all" aria-pressed="true">全部</button>
-              <button class="chip suira-segmented-btn" type="button" data-filter="text" aria-pressed="false">文字</button>
-              <button class="chip suira-segmented-btn" type="button" data-filter="image" aria-pressed="false">图片</button>
-              <button class="chip suira-segmented-btn" type="button" data-filter="files" aria-pressed="false">文件</button>
-              <button class="chip suira-segmented-btn" type="button" data-filter="link" aria-pressed="false">链接</button>
-            </div>
-            <button class="quiet-btn" id="library-clear" type="button">清理历史记录</button>
-          </div>
-          <div class="collection-strip">
+          <aside class="collection-strip" aria-label="素材库导航">
+            <h2>素材库</h2>
             <div class="collection-views" role="group" aria-label="素材视图">
-              <button type="button" data-view="recent" aria-pressed="true">全部素材</button>
-              <button type="button" data-view="favorites" aria-pressed="false">收藏</button>
-              <button type="button" data-view="duplicates" aria-pressed="false" title="按图片内容哈希筛选完全相同的图片">重复图片</button>
+              <button type="button" data-view="recent" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>全部素材</button>
+              <button type="button" data-view="captures" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6q0-2 2-2h4m6 0h4q2 0 2 2v3m0 6v3q0 2-2 2h-4m-6 0H5q-2 0-2-2v-3M8 12h8m-4-4v8"/></svg>截图历史</button>
+              <button type="button" data-view="favorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5Z"/></svg>我的收藏</button>
+              <button type="button" data-view="duplicates" aria-pressed="false" title="按图片内容哈希筛选完全相同的图片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h10q2 0 2 2v9q0 2-2 2H9q-2 0-2-2v-9q0-2 2-2ZM3 15V5q0-2 2-2h10M8 17l4-4 3 3 2-2 4 4"/></svg>重复图片</button>
             </div>
+            <h3>保存时间</h3>
             <div class="collection-dates" role="group" aria-label="按保存日期筛选">
               <button type="button" data-days="0" aria-pressed="true">全部时间</button>
               <button type="button" data-days="1" aria-pressed="false">今天</button>
@@ -289,20 +275,49 @@
               <label>至 <input type="date" id="dates-to"></label>
               <button type="button" id="dates-clear">清除日期</button>
             </div>
+            <button class="library-writing" type="button" id="library-writing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5H6q-2 0-2 2v11q0 2 2 2h11q2 0 2-2v-6M10 14l1-4 8-8 3 3-8 8z"/></svg>速记与文档</button>
+          </aside>
+          <div class="library-content">
+            <div class="library-header">
+              <div class="page-head">
+                <div>
+                  <h1><span id="library-heading">全部素材</span><span class="lib-count"></span></h1>
+                </div>
+                <div class="page-actions">
+                  <div class="gallery-layout" role="group" aria-label="排列方式">
+                    <button type="button" data-arrange="flow" aria-pressed="true" aria-label="瀑布流" title="瀑布流"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v10H4zM14 4h6v5h-6zM4 18h6v2H4zM14 13h6v7h-6z"/></svg></button>
+                    <button type="button" data-arrange="grid" aria-pressed="false" aria-label="等高网格" title="等高网格"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+                  </div>
+                  <button class="quiet-btn" type="button" id="library-select" aria-pressed="false">多选</button>
+                  <button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button>
+                </div>
+              </div>
+              <div class="toolbar">
+                <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 4.1 4.1"/></svg><input id="library-search" type="search" aria-label="搜索素材库" aria-controls="library-grid" placeholder="搜索文字、图片内容、标签或来源" title="空格分隔多个关键词，用引号精确查找短语。图片内容需先提取文字。" autocomplete="off"></div>
+                <div class="filter-chips suira-segmented" id="library-filters" data-selection-group>
+                  <button class="chip suira-segmented-btn is-active" type="button" data-filter="all" aria-pressed="true">全部</button>
+                  <button class="chip suira-segmented-btn" type="button" data-filter="text" aria-pressed="false">文字</button>
+                  <button class="chip suira-segmented-btn" type="button" data-filter="image" aria-pressed="false">图片</button>
+                  <button class="chip suira-segmented-btn" type="button" data-filter="files" aria-pressed="false">文件</button>
+                  <button class="chip suira-segmented-btn" type="button" data-filter="link" aria-pressed="false">链接</button>
+                </div>
+                <button class="quiet-btn" id="library-clear" type="button" title="清理历史记录" aria-label="清理历史记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M9 5V3h6v2M6 5l1 14q0 2 2 2h6q2 0 2-2l1-14M10 10v6m4-6v6"/></svg></button>
+              </div>
+            </div>
+            <div id="collection-batch" hidden role="group" aria-label="批量操作">
+              <b role="status"></b><button type="button" data-batch="page">全选本页</button>
+              <button type="button" data-batch="favorite">收藏</button><button type="button" data-batch="unfavorite">取消收藏</button>
+              <button type="button" data-batch="export" title="导出图片原件和文字，文件条目导出路径">导出</button>
+              <button type="button" data-batch="ocr" title="按顺序识别选中图片，尽量保留缩进和表格列，结果保存到素材库">批量识字</button><button type="button" data-batch="stop" hidden>停止</button>
+              <button type="button" data-batch="remove" title="将选中的素材移入回收站">删除所选</button>
+            </div>
+            <div class="library-grid" id="library-grid" data-arrange="flow"></div>
+            <nav id="collection-pager" hidden aria-label="素材翻页">
+              <button type="button" id="collection-prev">上一页</button>
+              <label>第 <input type="number" min="1" id="collection-jump" aria-label="跳转到第几页，按回车确认"> <span></span></label>
+              <button type="button" id="collection-next">下一页</button>
+            </nav>
           </div>
-          <div id="collection-batch" hidden role="group" aria-label="批量操作">
-            <b role="status"></b><button type="button" data-batch="page">全选本页</button>
-            <button type="button" data-batch="favorite">收藏</button><button type="button" data-batch="unfavorite">取消收藏</button>
-            <button type="button" data-batch="export" title="导出图片原件和文字，文件条目导出路径">导出</button>
-            <button type="button" data-batch="ocr" title="按顺序识别选中图片，尽量保留缩进和表格列，结果保存到素材库">批量识字</button><button type="button" data-batch="stop" hidden>停止</button>
-            <button type="button" data-batch="remove" title="将选中的素材移入回收站">删除所选</button>
-          </div>
-          <div class="library-grid" id="library-grid"></div>
-          <nav id="collection-pager" hidden aria-label="素材翻页">
-            <button type="button" id="collection-prev">上一页</button>
-            <label>第 <input type="number" min="1" id="collection-jump" aria-label="跳转到第几页，按回车确认"> <span></span></label>
-            <button type="button" id="collection-next">下一页</button>
-          </nav>
         </section>
 
         <section class="page" id="page-agents" aria-label="AI 看板">
@@ -548,6 +563,52 @@
               </details>
               <p role="status" class="selection-settings-copy"></p>
             </section>
+            <section class="setting-card" id="appearance-settings">
+              <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 5v14M5 12h14"/></svg></span><b>外观</b></span><details class="setting-help-inline"><summary title="查看外观同步说明" aria-label="查看外观同步说明">?</summary><p class="selection-settings-copy">主题、明暗与材质调整将实时同步到所有窗口。</p></details></div>
+              <div class="appearance-studio">
+                <div class="appearance-controls">
+                  <div class="setting-row mode-row"><span><b>明暗模式</b><small>应用到所有窗口</small></span><select id="setting-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select><div class="mode-choices" role="group" aria-label="明暗模式"></div></div>
+                  <div class="setting-row palette-row">
+                    <span><b>主题预设</b></span>
+                    <div id="theme-presets" class="theme-presets" role="group" aria-label="主题预设">
+                      <button type="button" data-preset="mist" aria-pressed="true"><span class="theme-swatch" data-theme="mist" aria-hidden="true">Aa</span>雾白</button>
+                      <button type="button" data-preset="xuan" aria-pressed="false"><span class="theme-swatch" data-theme="xuan" aria-hidden="true">Aa</span>宣纸朱砂</button>
+                      <button type="button" data-preset="ink" aria-pressed="false"><span class="theme-swatch" data-theme="ink" aria-hidden="true">Aa</span>墨夜</button>
+                      <button type="button" data-preset="paper" aria-pressed="false"><span class="theme-swatch" data-theme="paper" aria-hidden="true">Aa</span>暖纸</button>
+                      <button type="button" data-preset="pine" aria-pressed="false"><span class="theme-swatch" data-theme="pine" aria-hidden="true">Aa</span>松绿</button>
+                      <button type="button" data-preset="midnight" aria-pressed="false"><span class="theme-swatch" data-theme="midnight" aria-hidden="true">Aa</span>午夜蓝</button>
+                      <button type="button" data-preset="wallpaper" aria-pressed="false"><span class="theme-swatch" data-theme="wallpaper" aria-hidden="true">Aa</span>跟随壁纸</button>
+                    </div>
+                  </div>
+                  <label class="setting-row"><span><b>强调色来源</b><small id="theme-status" class="theme-status" role="status">所有窗口即时生效，明暗模式保持当前选择。</small></span><select id="setting-accent-source"><option value="preset">主题预设</option><option value="windows">Windows 强调色</option><option value="wallpaper">桌面壁纸</option></select></label>
+                  <div class="setting-title"><b>悬浮面板</b></div>
+                  <label class="setting-row"><span><b>悬浮板通透度</b><small>只影响悬浮面板，工作台保持纯色</small></span><span class="glass-density"><input id="setting-panel-material" class="suira-range" data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮板通透度"><output>实时玻璃</output></span></label>
+                  <label class="setting-row"><span><b>紧凑面板</b><small>只显示已绑定键帽</small></span><span class="suira-switch"><input id="setting-panel-compact" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+                  <label class="setting-row"><span><b>面板最近内容</b><small>展示 60 秒内复制或截图的快捷操作</small></span><span class="suira-switch"><input id="setting-panel-recent" type="checkbox" checked><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
+                </div>
+                <aside id="appearance-live-preview" class="appearance-live-preview" data-material="liquid" aria-label="外观实时预览">
+                  <div class="preview-wallpaper">
+                    <div class="preview-mini-panel">
+                      <div class="preview-mini-bar"><span>随序 SUIRA</span><span id="preview-mode-tag">完整 38 键</span></div>
+                      <div class="preview-mini-keys" id="preview-mini-keys">
+                        <span class="preview-key is-accent">C 截图</span>
+                        <span class="preview-key">V 剪贴板</span>
+                        <span class="preview-key">K 浮引岛</span>
+                        <span class="preview-key is-empty">Q</span>
+                      </div>
+                    </div>
+                    <div class="preview-mini-workbench">
+                      <span class="preview-wb-dot"></span>
+                      <span class="preview-wb-line"></span>
+                      <span id="preview-material-tag" class="preview-wb-tag">实时玻璃</span>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+              <div class="setting-title"><b>工作台</b></div>
+              <div class="setting-row"><span><b>工作台窗口</b><small>恢复默认尺寸并居中</small></span><button class="quiet-btn" id="reset-window-size" type="button">恢复默认大小</button></div>
+              <div class="setting-row"><span><b>键位与快捷键</b><small>查看并排查冲突键位</small></span><button class="quiet-btn" id="setup-shortcuts" type="button"><span data-icon="keyboard" aria-hidden="true"></span><span>检查与配置快捷键</span></button></div>
+            </section>
             <section class="setting-card" id="scene-tools" data-category="general">
               <div class="setting-title"><b>随序入门</b></div>
               <p class="scene-tip">挑好常用工具、配齐快捷键与离线模型，马上顺手。</p>
@@ -590,47 +651,6 @@
               <label class="setting-row"><span><b>开机自动启动</b><small>登录后自动运行，随时响应截图与快捷键</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
               <label class="setting-row"><span><b>开机静默驻留托盘</b><small>自启时不弹出主窗口，静默驻留托盘</small></span><span class="suira-switch"><input type="checkbox" id="setting-auto-launch-silent" checked><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
               <p id="auto-launch-status" role="status" class="selection-settings-copy" hidden></p>
-            </section>
-            <section class="setting-card">
-              <div class="setting-title setting-title-row"><span class="setting-title-main"><span class="setting-badge" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 5v14M5 12h14"/></svg></span><b>外观与面板材质</b></span><details class="setting-help-inline"><summary title="查看外观同步说明" aria-label="查看外观同步说明">?</summary><p class="selection-settings-copy">主题、明暗与材质调整将实时同步到所有窗口。</p></details></div>
-              <div class="appearance-studio">
-                <div class="appearance-controls">
-                  <div class="setting-row"><span><b>明暗模式</b><small>全窗口同步切换</small></span><select id="setting-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>
-                  <div id="theme-presets" class="theme-presets" role="group" aria-label="主题预设">
-                    <button type="button" data-preset="mist" aria-pressed="true"><span class="theme-swatch" data-theme="mist" aria-hidden="true">Aa</span>雾白</button>
-                    <button type="button" data-preset="xuan" aria-pressed="false"><span class="theme-swatch" data-theme="xuan" aria-hidden="true">Aa</span>宣纸朱砂</button>
-                    <button type="button" data-preset="ink" aria-pressed="false"><span class="theme-swatch" data-theme="ink" aria-hidden="true">Aa</span>墨夜</button>
-                    <button type="button" data-preset="paper" aria-pressed="false"><span class="theme-swatch" data-theme="paper" aria-hidden="true">Aa</span>暖纸</button>
-                    <button type="button" data-preset="pine" aria-pressed="false"><span class="theme-swatch" data-theme="pine" aria-hidden="true">Aa</span>松绿</button>
-                    <button type="button" data-preset="midnight" aria-pressed="false"><span class="theme-swatch" data-theme="midnight" aria-hidden="true">Aa</span>午夜蓝</button>
-                    <button type="button" data-preset="wallpaper" aria-pressed="false"><span class="theme-swatch" data-theme="wallpaper" aria-hidden="true">Aa</span>跟随壁纸</button>
-                  </div>
-                  <label class="setting-row"><span><b>悬浮板通透度</b><small>调节浮卡玻璃通透度，工作台保持清晰纯色</small></span><span class="glass-density"><input id="setting-panel-material" class="suira-range" data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮板通透度"><output>实时玻璃</output></span></label>
-                  <label class="setting-row"><span><b>强调色来源</b><small id="theme-status" class="theme-status" role="status">所有窗口即时生效，明暗模式保持当前选择。</small></span><select id="setting-accent-source"><option value="preset">主题预设</option><option value="windows">Windows 强调色</option><option value="wallpaper">桌面壁纸</option></select></label>
-                  <label class="setting-row"><span><b>紧凑面板</b><small>只显示已绑定键帽</small></span><span class="suira-switch"><input id="setting-panel-compact" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-                  <label class="setting-row"><span><b>面板最近内容</b><small>展示 60 秒内复制或截图的快捷操作</small></span><span class="suira-switch"><input id="setting-panel-recent" type="checkbox" checked><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
-                </div>
-                <aside id="appearance-live-preview" class="appearance-live-preview" data-material="liquid" aria-label="外观实时预览">
-                  <div class="preview-wallpaper">
-                    <div class="preview-mini-panel">
-                      <div class="preview-mini-bar"><span>随序 SUIRA</span><span id="preview-mode-tag">完整 38 键</span></div>
-                      <div class="preview-mini-keys" id="preview-mini-keys">
-                        <span class="preview-key is-accent">C 截图</span>
-                        <span class="preview-key">V 剪贴板</span>
-                        <span class="preview-key">K 浮引岛</span>
-                        <span class="preview-key is-empty">Q</span>
-                      </div>
-                    </div>
-                    <div class="preview-mini-workbench">
-                      <span class="preview-wb-dot"></span>
-                      <span class="preview-wb-line"></span>
-                      <span id="preview-material-tag" class="preview-wb-tag">实时玻璃</span>
-                    </div>
-                  </div>
-                </aside>
-              </div>
-              <div class="setting-row"><span><b>工作台窗口</b><small>恢复默认尺寸并居中</small></span><button class="quiet-btn" id="reset-window-size" type="button">恢复默认大小</button></div>
-              <div class="setting-row"><span><b>键位与快捷键</b><small>查看并排查冲突键位</small></span><button class="quiet-btn" id="setup-shortcuts" type="button"><span data-icon="keyboard" aria-hidden="true"></span><span>检查与配置快捷键</span></button></div>
             </section>
             <section class="setting-card" id="recipe-settings">
               <details class="setting-accordion">

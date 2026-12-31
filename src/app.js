@@ -1181,6 +1181,7 @@ function getVisibleItems() {
   if (collectionResult) return state.items;
   return state.items.filter((item) => {
     if (item.meta?.workspace || (state.filter !== 'all' && item.kind !== state.filter)) return false;
+    if (collectionView === 'captures' && (item.kind !== 'image' || item.source?.type !== 'screenshot')) return false;
     if (!state.query) return true;
     const haystack = `${item.title} ${item.text || ''} ${item.filePath || ''} ${item.source?.appName || ''}`.toLowerCase();
     if (haystack.includes(state.query)) return true;
@@ -1468,6 +1469,10 @@ function createLibraryCard(item, derivedCount, sig, excerpt, reusable) {
   card.className = cardClasses;
   card.tabIndex = -1;
   card.dataset.kind = item.kind;
+  const ratio = Number(item.meta?.height) / Number(item.meta?.width);
+  if (item.kind === 'image' && Number.isFinite(ratio) && ratio > 0) {
+    card.style.setProperty('--image-ratio', String(ratio));
+  }
   card.dataset.id = card.dataset.preview = item.id;
   card.innerHTML = `${objectVisual}
       <header class="shelf-card-head">
@@ -1526,7 +1531,7 @@ function renderLibrary() {
   const filtered = collectionDates.from != null || collectionDates.until != null || state.query || state.filter !== 'all' || collectionView !== 'recent';
   const summary = $('#page-library .lib-count');
   summary.textContent = filtered || !kinds
-    ? count + (state.filter === 'image' || collectionView === 'duplicates' ? ' 张图片' : ' 条记录')
+    ? count + (state.filter === 'image' || ['captures', 'duplicates'].includes(collectionView) ? ' 张图片' : ' 条记录')
     : '共 ' + (collectionResult.total ?? count) + ' 条记录 · 图片 ' + kinds.image + ' 张';
   const unique = collectionResult?.uniqueImages;
   if (kinds && !filtered && unique != null && unique < kinds.image) {
@@ -1541,7 +1546,12 @@ function renderLibrary() {
       if (focusedCard) $('#library-search').focus({ preventScroll: true });
       return;
     }
-    grid.innerHTML = `<div class="library-empty">${collectionView==='duplicates' ? '没有找到完全相同的图片' : collectionView==='favorites' ? '当前没有匹配的收藏' : filtered ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。'}</div>`;
+    const empty = collectionView === 'captures' && !state.query && collectionDates.from == null && collectionDates.until == null
+      ? '还没有截图。点击右上角「截图」开始。'
+      : collectionView === 'duplicates' ? '没有找到完全相同的图片'
+      : collectionView === 'favorites' ? '当前没有匹配的收藏'
+      : filtered ? '没有找到匹配的内容' : '还没有内容。截图、复制文字，或从随手面板开始。';
+    grid.innerHTML = `<div class="library-empty" role="status">${empty}</div>`;
     if (filtered) {
       const reset = document.createElement('button');
       reset.className = 'quiet-btn';
@@ -1954,7 +1964,6 @@ async function refreshSettings() {
   $('#setting-days').value = settings.retentionDays;
   $('#setting-max').value = settings.maxItems;
   $('#setting-langs').value = settings.ocrLangs;
-  $('#setting-theme').value = settings.theme || 'light';
   $('#setting-panel-compact').checked=settings.panelCompact===true;
   const syncLivePreview = (compact) => {
     const tag = $('#preview-mode-tag');
@@ -2068,8 +2077,6 @@ function bindSettings() {
   $('#setting-days').addEventListener('change', (event) => window.suira.settings.update({ retentionDays: Number(event.target.value) }));
   $('#setting-max').addEventListener('change', (event) => window.suira.settings.update({ maxItems: Number(event.target.value) }));
   $('#setting-langs').addEventListener('change', (event) => window.suira.settings.update({ ocrLangs: event.target.value }));
-  // 换肤走 nativeTheme：主进程改一次，所有窗口的 prefers-color-scheme 同时生效
-  $('#setting-theme').addEventListener('change', (event) => window.suira.settings.update({ theme: event.target.value, themeChosen: true }));
   $('#setting-auto-launch')?.addEventListener('change', async (event) => {
     const input = event.target;
     const enabled = input.checked;
@@ -3162,15 +3169,19 @@ function bindResultKeys(field, list, selector) {
       // Compare layout positions so the hover lift cannot turn a neighbour into a new row.
       const bounds = card => (library ? card : card.parentElement).getBoundingClientRect();
       const {top, left} = bounds(event.target);
+      const waterfall = library && list.dataset.arrange === 'flow';
       let best = null, distance = Infinity, row;
       for (let i = index + step; cards[i]; i += step) {
         const rect = bounds(cards[i]);
-        if (Math.abs(rect.top - top) < 4) continue;
+        if ((rect.top - top) * step < 4) continue;
         row ??= rect.top;
-        if (Math.abs(row - rect.top) > 4) break;
-        if (Math.abs(rect.left - left) < distance) {
-          distance = Math.abs(rect.left - left);
+        if (!waterfall && Math.abs(row - rect.top) > 4) break;
+        // In a waterfall the next card in this column may start several rows later.
+        const offset = Math.abs(rect.left - left);
+        if (offset < distance) {
+          distance = offset;
           best = cards[i];
+          if (distance < 1) break;
         }
       }
       if (best) best.focus();

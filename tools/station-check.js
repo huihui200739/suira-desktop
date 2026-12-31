@@ -57,6 +57,27 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
     await click('.win-tab[data-page="'+id+'"]');
     await until(()=>page.evaluate('document.querySelector("#page-'+id+'").classList.contains("is-active")'),id);
     await checkDock();
+    if (id === 'library') {
+      await click('#library-filters [data-filter=text]');
+      await click('.collection-views [data-view=captures]');
+      const heights = () => page.evaluate('Array.from(document.querySelectorAll(".library-card"),c=>c.offsetHeight)');
+      await until(()=>page.evaluate('document.querySelectorAll(".library-card[data-kind=image]").length===2 && document.querySelectorAll(".library-card").length===2'), 'history excludes clipboard images');
+      assert.ok(await page.evaluate('document.querySelector("#library-clear").hidden && document.querySelector("#library-filters").hidden'));
+      assert.equal(new Set(await heights()).size,2,'Waterfall preserves different thumbnail ratios');
+      await shot(page,'capture-history');
+      await click('.gallery-layout [data-arrange=grid]');
+      assert.equal(new Set(await heights()).size,1,'Grid uses equal heights');
+      await click('#library-select');
+      await click('.library-card .collection-check');
+      assert.equal(await page.evaluate('document.querySelectorAll(".library-card.chosen").length'),1);
+      await click('#library-select');
+      await click('.gallery-layout [data-arrange=flow]');
+      await click('#dates-custom');
+      assert.ok(await page.evaluate('document.querySelector("#dates-from").offsetWidth>0 && document.querySelector(".collection-strip").scrollWidth<=document.querySelector(".collection-strip").clientWidth'));
+      await click('#dates-clear');
+      await click('.collection-views [data-view=recent]');
+      await until(()=>page.evaluate('document.querySelectorAll(".library-card[data-kind=image]").length===3 && !document.querySelector("#library-filters").hidden'),'all materials restored');
+    }
   }
   await click('#station .glass-select-trigger');
   assert.ok(await page.evaluate('document.querySelector("[data-menu=task].glass-select-menu .glass-select-option[data-paint]").checkVisibility()'));
@@ -154,7 +175,11 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
       tabs.getBoundingClientRect().right <= document.querySelector('.sw-close').getBoundingClientRect().left;
   })()`), 'Narrow settings content and tabs fit');
   await settings.send('Emulation.clearDeviceMetricsOverride');
-  await settings.evaluate('window.suira.settings.update({theme:"dark"})');
+  for (const mode of ['system','dark']) {
+    await settings.evaluate(`document.querySelector('.mode-choices [data-mode="${mode}"]').click();true`);
+    await until(()=>settings.evaluate(`window.suira.settings.get().then(s=>s.theme==='${mode}' &&
+      document.querySelector('.mode-choices [aria-pressed=true]')?.dataset.mode===s.theme)`),'mode saved and selected: '+mode);
+  }
   await until(() => settings.evaluate('getComputedStyle(document.getElementById("page-settings")).backgroundColor === "rgb(24, 25, 27)"'), 'settings dark paper');
   await shot(settings,'settings-dark');
   await checkVoiceSelects(550,700,1);

@@ -2,8 +2,28 @@
 (() => {
   const api=window.suira,grid=document.getElementById('theme-presets'),source=document.getElementById('setting-accent-source'),status=document.getElementById('theme-status');
   if(!grid||!api?.settings)return;
+  const mode=document.getElementById('setting-theme');
+  const setMode=theme=>update({theme,themeChosen:true});
+  mode.addEventListener('change',()=>setMode(mode.value));
+  const choices=document.querySelector('.settings-window .mode-choices');
+  if (choices) {
+    for (const option of mode.options) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.mode=option.value;
+      const pane='<span><i></i><i></i><i></i><i></i></span>';
+      button.innerHTML='<span class="mode-sample" aria-hidden="true">'+pane+(option.value==='system'?pane:'')+'</span>';
+      button.append(option.textContent);
+      button.onclick=()=>setMode(option.value);
+      choices.append(button);
+    }
+  }
   let settings={},state=null,pending=0;
   function render(){
+    mode.value=settings.theme||'light';
+    if (choices) {
+      for (const button of choices.children) button.setAttribute('aria-pressed',String(button.dataset.mode===mode.value));
+    }
     for(const button of grid.querySelectorAll('[data-preset]')){
       const name=button.dataset.preset;button.setAttribute('aria-pressed',String(name===(settings.themePreset||'mist')));
       const swatch=button.querySelector('.theme-swatch'),mode=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';

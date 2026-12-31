@@ -38,6 +38,16 @@ async function run() {
   const copies=[0,1,2].map(i=>({id:'im'+i,kind:'image',meta:{hash:i?'a':'b'}}));
   assert.equal(pageOf(copies).uniqueImages,2);
   assert.equal(pageOf(copies,{view:'duplicates'}).count,2);
+  const captures=Array.from({length:61},(_,i)=>({
+    id:'shot'+i,createdAt:i+1,kind:'image',meta:{hash:'same'},
+    source:{type:'screenshot',acquisitionMethod:i?'screen-capture':'long-capture'}
+  }));
+  const history=[...captures,...copies,{kind:'image',source:{type:'clipboard'}},
+    {kind:'text',source:{type:'screenshot'}},{...captures[0],meta:{workspace:'markdown'}}];
+  assert.equal(pageOf(history,{view:'captures'}).count,61);
+  assert.deepEqual(pageOf(history,{view:'captures',page:1}).items,[captures[0]]);
+  assert.deepEqual(pageOf(history,{view:'captures',from:60,until:61}).items,[captures[59]]);
+  assert.equal(pageOf(history,{view:'captures',query:'无匹配'}).count,0);
   copies[1].pinned=true;
   copies[1].createdAt=10;
   copies[2].createdAt=20;
