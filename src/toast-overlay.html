@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="action-toast.css">
   <link rel="stylesheet" href="collection-surface.css">
   <link rel="stylesheet" href="toast-overlay.css">
+  <script defer src="icons.js"></script>
 </head>
 <body>
 
@@ -27,19 +28,19 @@
       </div>
       <div class="capture-preview-actions" role="group" aria-label="截图操作">
         <button type="button" class="preview-icon-btn preview-close-btn" data-action="close" title="关闭" aria-label="关闭">
-          <svg viewBox="0 0 24 24"><path d="m7 7 10 10M7 17 17 7"/></svg>
+          <svg data-icon="dismiss"></svg>
         </button>
         <div class="preview-top-group">
           <button type="button" class="preview-icon-btn" data-action="pin" title="钉到桌面" aria-label="钉图">
-            <svg viewBox="0 0 24 24"><path d="m14 3 7 7-4 1-4 5-5-5 5-4 1-4ZM8 16l-5 5"/></svg>
+            <svg data-icon="pin"></svg>
           </button>
           <span class="preview-group-sep" aria-hidden="true"></span>
           <button type="button" class="preview-icon-btn" data-action="save" title="下载（保存到本地）" aria-label="下载">
-            <svg viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 18.5h14"/></svg>
+            <svg data-icon="save"></svg>
           </button>
         </div>
         <button type="button" class="preview-edit-pill" data-action="edit">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.86 3.49a2.1 2.1 0 0 1 2.97 2.97L8.5 17.8 4 19l1.2-4.5L16.86 3.49Z"/></svg>
+          <svg data-icon="pen"></svg>
           <span>标注此图</span>
         </button>
       </div>

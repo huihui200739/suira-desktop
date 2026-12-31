@@ -65,6 +65,67 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
       assert.ok(await page.evaluate('document.querySelector("#library-clear").hidden && document.querySelector("#library-filters").hidden'));
       assert.equal(new Set(await heights()).size,2,'Waterfall preserves different thumbnail ratios');
       await shot(page,'capture-history');
+      const preview = async () => {
+        await click('.library-card .lib-media');
+        await until(()=>page.evaluate('document.querySelector(".in-sheet img")?.naturalWidth > 0'), 'image preview');
+        await wait(260);
+      };
+      await preview();
+      const locate = (x,y) => page.evaluate(`(()=>{
+        const r=document.querySelector('.in-sheet').getBoundingClientRect();
+        return {x:r.left+r.width*${x},y:r.top+r.height*${y}};
+      })()`);
+      async function writeNote(text, count) {
+        await page.send('Input.insertText',{text});
+        await click('.in-save');
+        await until(()=>page.evaluate(`document.querySelectorAll('.in-read').length===${count}`),'save note');
+      }
+      await click('.in-sheet');
+      await writeNote('留意这里的文字层级。',1);
+      const start = await locate(.1,.12), end = await locate(.37,.36);
+      for (const [type,position] of [['mousePressed',start],['mouseMoved',end],['mouseReleased',end]]) {
+        await page.send('Input.dispatchMouseEvent',{type,...position,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
+      }
+      await writeNote('这一块可以再留些空白，让标题更突出。',2);
+      await click('#preview-close');
+      await preview();
+      await click('.in-list article:nth-child(2) .in-read');
+      assert.ok(await page.evaluate('document.querySelector(".in-mark.is-area.is-linked") && !!document.querySelector(".in-link path").getAttribute("d")'));
+      await shot(page,'image-notes');
+      await click('.in-visibility');
+      assert.ok(await page.evaluate('document.querySelector(".in-marks").hidden && !document.querySelector(".in-link path").hasAttribute("d")'));
+      await click('.in-visibility');
+      await click('#preview-pixels');
+      assert.ok(await page.evaluate('document.querySelector("#preview-body").classList.contains("is-pixel-mode")'));
+      await page.send('Emulation.setDeviceMetricsOverride',{width:760,height:620,deviceScaleFactor:1,mobile:false});
+      await page.evaluate('window.suira.settings.update({theme:"dark"})');
+      await wait(300);
+      await click('.in-list article:nth-child(2) .in-read');
+      assert.ok(await page.evaluate(`(()=>{
+        const image=document.querySelector('.in-sheet img').getBoundingClientRect();
+        const area=document.querySelector('.in-mark.is-area').getBoundingClientRect();
+        return Math.abs(area.width/image.width-.27)<.01 && Math.abs((area.top-image.top)/image.height-.12)<.01;
+      })()`));
+      await shot(page,'image-notes-small');
+      await page.evaluate('window.suira.settings.update({theme:"light"})');
+      await click('#preview-pixels');
+      await page.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});
+      await wait(250);
+      await click('.in-mark button');
+      assert.ok(await page.evaluate('document.querySelector(".in-list article").classList.contains("is-linked")'));
+      await click('.in-list [data-icon=pen]');
+      await writeNote('对齐',2);
+      assert.ok(await page.evaluate('document.querySelector(".in-text").textContent.endsWith("对齐")'));
+      await click('.in-list [data-icon=delete]');
+      await click('.in-list .confirm');
+      await until(()=>page.evaluate('document.querySelectorAll(".in-read").length===1'),'delete single note');
+      await click('#preview-edit');
+      const editor = await windowFor('mode=image-editor');
+      await until(()=>editor.evaluate('document.body.classList.contains("editor-has-image")'),'edit original from detail');
+      await editor.evaluate('document.querySelector("[data-tool=pen]").click()');
+      await shot(editor,'edit-from-history');
+      await editor.evaluate('window.suira.imageEditor.window("close")').catch(()=>{});
+      await click('#preview-close');
       await click('.gallery-layout [data-arrange=grid]');
       assert.equal(new Set(await heights()).size,1,'Grid uses equal heights');
       await click('#library-select');

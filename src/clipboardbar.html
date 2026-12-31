@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="action-strip.css">
   <link rel="stylesheet" href="liquid-glass.css">
   <link rel="stylesheet" href="clipboardbar.css">
+  <script defer src="icons.js"></script>
 </head>
 <body>
   <script src="ui-motion.js" data-launch-surface></script>
@@ -47,7 +48,7 @@
         </span>
       </nav>
       <div class="bar-tools">
-        <button class="bar-retry" id="bar-refresh-retry" type="button" title="刷新失败，重试" aria-label="刷新失败，重试" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/></svg></button>
+        <button class="bar-retry" id="bar-refresh-retry" type="button" title="刷新失败，重试" aria-label="刷新失败，重试" hidden><svg data-icon="reset"></svg></button>
         <button id="bar-multi-image" type="button" title="多选多张图片一次发送（也可直接 Ctrl+点击图片勾选）" aria-label="多选发图" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="13" rx="2"/><path d="M7.5 19.5h11a2 2 0 0 0 2-2v-11"/><path d="m7.5 11.2 2 2 3.8-4"/></svg><span>多选发图</span></button>
         <button id="bar-send-images" type="button" title="把已选图片一次性粘贴发送到上一个窗口（Ctrl+Enter）" hidden></button>
         <button id="bar-share-images" type="button" aria-haspopup="dialog" aria-controls="bar-share" aria-expanded="false" hidden></button>
@@ -58,10 +59,10 @@
         </span>
         <button id="bar-stack-toggle" class="bar-icon-button" type="button" title="顺序粘贴（点击或按 Enter 加入队列）" aria-label="顺序粘贴" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h8M17 14l3 3-3 3"/></svg></button>
         <button id="bar-view-toggle" class="bar-icon-button" type="button" title="切换到双栏预览" aria-label="切换画廊与双栏预览" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg></button>
-        <button id="bar-shelf-pin" class="bar-icon-button" type="button" title="置顶剪贴板" aria-label="置顶剪贴板" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 7 3 4H6l3-4zM12 14v7"/></svg></button>
+        <button id="bar-shelf-pin" class="bar-icon-button" type="button" title="置顶剪贴板" aria-label="置顶剪贴板" aria-pressed="false" hidden><svg data-icon="pin"></svg></button>
         <button id="bar-lan-share" class="bar-icon-button" type="button" title="局域网扫码互传（推图/文件到手机）" aria-label="局域网扫码互传"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 17.5h6.5m-2.5-2.5 2.5 2.5-2.5 2.5"/></svg></button>
         <button id="bar-library" type="button" title="打开完整内容库" aria-label="打开完整内容库"><span>内容库</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>
-        <button id="bar-close" class="bar-icon-button" type="button" title="Esc 关闭" aria-label="关闭剪贴板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <button id="bar-close" class="bar-icon-button" type="button" title="Esc 关闭" aria-label="关闭剪贴板"><svg data-icon="dismiss"></svg></button>
         <span class="bar-notice" id="bar-notice" role="status" aria-live="polite" hidden></span>
       </div>
     </header>

@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="station.css">
   <link rel="stylesheet" href="web-collect.css">
   <link rel="stylesheet" href="folder-style.css">
+  <link rel="stylesheet" href="image-notes.css">
 </head>
 <body>
   <dialog id="panel-guide" class="panel-guide" aria-labelledby="guide-title" aria-describedby="tour-caption" hidden></dialog>
@@ -42,9 +43,9 @@
       <div class="titlebar-right">
         <button class="win-icon-btn" id="open-settings-btn" type="button" aria-label="设置" title="打开独立设置小窗"><span data-icon="settings" aria-hidden="true"></span></button>
         <div class="window-actions">
-          <button class="window-btn" id="minimize" aria-label="最小化" type="button"><svg viewBox="0 0 16 16"><path d="M3 8.5h10"/></svg></button>
-          <button class="window-btn" id="maximize" aria-label="最大化" type="button"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-          <button class="window-btn close" id="close" aria-label="关闭到托盘" type="button"><svg viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg></button>
+          <button class="window-btn" id="minimize" aria-label="最小化" type="button"><svg data-icon="subtract"></svg></button>
+          <button class="window-btn" id="maximize" aria-label="最大化" type="button"><svg data-icon="maximize"></svg></button>
+          <button class="window-btn close" id="close" aria-label="关闭到托盘" type="button"><svg data-icon="dismiss"></svg></button>
         </div>
       </div>
     </header>
@@ -58,7 +59,7 @@
               <button id="collect-open" popovertarget="collect-menu"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 14v4q0 2 2 2h12q2 0 2-2v-4"/></svg><span>随手收集</span></button>
               <button id="web-guide-open" title="将帖子正文、配图和来源一起收进任务"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>网页收集</button>
               <button id="station-all" title="查找任务或内容"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>全部任务 <kbd>Ctrl F</kbd></button>
-              <button id="station-new" title="新建任务"><svg viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7q2 0 2 2v3m-9 7H5q-2 0-2-2m15-3v8m-4-4h8"/></svg>新建任务</button>
+              <button id="station-new" title="新建任务"><svg data-icon="add"></svg>新建任务</button>
             </div>
             <section id="collect-menu" popover aria-label="随手收集">
               <strong id="collect-heading">收集前选择任务</strong>
@@ -107,15 +108,15 @@
               </div>
               <div class="shelf-overview-tools">
                 <div class="task-layout" role="group" aria-label="任务视图">
-                  <button type="button" data-task-layout="grid" aria-pressed="true" aria-label="卡片视图" title="卡片视图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg></button>
+                  <button type="button" data-task-layout="grid" aria-pressed="true" aria-label="卡片视图" title="卡片视图"><svg data-icon="grid"></svg></button>
                   <button type="button" data-task-layout="list" aria-pressed="false" aria-label="列表视图" title="列表视图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
                 </div>
                 <label class="compact-search task-search">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                  <svg data-icon="search"></svg>
                   <input id="task-search" type="search" aria-controls="task-list" placeholder="查找任务或内容" aria-label="查找任务或内容">
                   <kbd>Ctrl F</kbd>
                 </label>
-                <button class="win-btn-primary primary-btn" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建</span></button>
+                <button class="win-btn-primary primary-btn" id="shelf-new" type="button" aria-label="新建任务" title="新建任务"><svg data-icon="add"></svg><span>新建</span></button>
               </div>
             </div>
             <span id="task-count" class="visually-hidden">0 个</span>
@@ -135,7 +136,7 @@
                 <header class="d-header shelf-task-head">
                   <div class="d-title-left">
                     <button type="button" class="d-back" id="shelf-back" aria-label="返回全部任务" title="返回全部任务 (Esc)">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                      <svg data-icon="chevron_left"></svg>
                     </button>
                     <button type="button" class="d-check" id="task-done" aria-label="标记完成" aria-pressed="false" title="标记完成"></button>
                     <div class="d-title-block shelf-task-title-block">
@@ -148,7 +149,7 @@
                     <button class="d-quiet quiet-btn" id="shelf-import" type="button">＋ 收入剪贴板</button>
                     <button class="d-hero-btn primary-btn" id="task-ctx-hero" type="button" data-scene-mode="capture">保存现场 <kbd>S</kbd></button>
                     <button class="win-icon-btn icon-btn" id="task-more-toggle" type="button" aria-label="更多任务操作" aria-expanded="false" popovertarget="task-more">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>
+                      <svg data-icon="more_horizontal"></svg>
                     </button>
                   </div>
                 </header>
@@ -179,7 +180,7 @@
                   <div class="stream-tools">
                     <button id="outline-toggle" class="d-quiet" type="button" aria-controls="task-outline" aria-expanded="false">目录</button>
                     <label class="compact-search shelf-search">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                      <svg data-icon="search"></svg>
                       <input id="shelf-search" type="search" placeholder="在此任务中搜索" aria-label="在此任务中搜索" title="在此任务中搜索 (Ctrl+F)" aria-keyshortcuts="Control+f">
                     </label>
                     <label class="visually-hidden" for="shelf-sort">排序方式</label>
@@ -257,8 +258,8 @@
           <aside class="collection-strip" aria-label="素材库导航">
             <h2>素材库</h2>
             <div class="collection-views" role="group" aria-label="素材视图">
-              <button type="button" data-view="recent" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>全部素材</button>
-              <button type="button" data-view="captures" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6q0-2 2-2h4m6 0h4q2 0 2 2v3m0 6v3q0 2-2 2h-4m-6 0H5q-2 0-2-2v-3M8 12h8m-4-4v8"/></svg>截图历史</button>
+              <button type="button" data-view="recent" aria-pressed="true"><svg data-icon="grid"></svg>全部素材</button>
+              <button type="button" data-view="captures" aria-pressed="false"><svg data-icon="capture"></svg>截图历史</button>
               <button type="button" data-view="favorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5Z"/></svg>我的收藏</button>
               <button type="button" data-view="duplicates" aria-pressed="false" title="按图片内容哈希筛选完全相同的图片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h10q2 0 2 2v9q0 2-2 2H9q-2 0-2-2v-9q0-2 2-2ZM3 15V5q0-2 2-2h10M8 17l4-4 3 3 2-2 4 4"/></svg>重复图片</button>
             </div>
@@ -285,11 +286,11 @@
                 </div>
                 <div class="page-actions">
                   <div class="gallery-layout" role="group" aria-label="排列方式">
-                    <button type="button" data-arrange="flow" aria-pressed="true" aria-label="瀑布流" title="瀑布流"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v10H4zM14 4h6v5h-6zM4 18h6v2H4zM14 13h6v7h-6z"/></svg></button>
-                    <button type="button" data-arrange="grid" aria-pressed="false" aria-label="等高网格" title="等高网格"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+                    <button type="button" data-arrange="flow" aria-pressed="true" aria-label="瀑布流" title="瀑布流"><svg data-icon="flow"></svg></button>
+                    <button type="button" data-arrange="grid" aria-pressed="false" aria-label="等高网格" title="等高网格"><svg data-icon="grid"></svg></button>
                   </div>
                   <button class="quiet-btn" type="button" id="library-select" aria-pressed="false">多选</button>
-                  <button class="primary-btn" id="library-capture" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg><span>截图</span></button>
+                  <button class="primary-btn" id="library-capture" type="button"><svg data-icon="crop"></svg><span>截图</span></button>
                 </div>
               </div>
               <div class="toolbar">
@@ -301,7 +302,7 @@
                   <button class="chip suira-segmented-btn" type="button" data-filter="files" aria-pressed="false">文件</button>
                   <button class="chip suira-segmented-btn" type="button" data-filter="link" aria-pressed="false">链接</button>
                 </div>
-                <button class="quiet-btn" id="library-clear" type="button" title="清理历史记录" aria-label="清理历史记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M9 5V3h6v2M6 5l1 14q0 2 2 2h6q2 0 2-2l1-14M10 10v6m4-6v6"/></svg></button>
+                <button class="quiet-btn" id="library-clear" type="button" title="清理历史记录" aria-label="清理历史记录"><svg data-icon="delete"></svg></button>
               </div>
             </div>
             <div id="collection-batch" hidden role="group" aria-label="批量操作">
@@ -337,7 +338,7 @@
                   <div class="ar-greeting-row" id="ar-greeting-row">
                     <h1 class="ar-hero-title" id="ar-hero-title">AI 看板</h1>
                     <button class="ar-name-edit-btn" id="ar-name-edit-btn" type="button" aria-label="修改问候称呼" title="自定义问候称呼">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                      <svg data-icon="pen"></svg>
                     </button>
                   </div>
                   <form class="ar-name-form" id="ar-name-form" hidden>
@@ -412,7 +413,7 @@
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                     </button>
                     <button class="ar-icon-tool" id="ar-refresh-btn" type="button" aria-label="立即刷新" title="立即重新扫描本机 AI 会话">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                      <svg data-icon="reset"></svg>
                     </button>
                   </div>
                 </div>
@@ -420,7 +421,7 @@
                 <div class="ar-filter-bar">
                   <div class="ar-filter-pills" id="ar-filter-pills" role="group" aria-label="按工具筛选"></div>
                   <label class="ar-search-box">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                    <svg data-icon="search"></svg>
                     <input id="ar-search-input" type="search" placeholder="筛选会话、项目或模型" aria-label="筛选 AI 会话">
                   </label>
                 </div>
@@ -494,7 +495,7 @@
         <section class="page" id="page-settings" aria-label="设置">
           <div class="sw-top">
             <div class="sw-brand"><img src="../assets/suira-icon-runtime.png" width="30" height="30" alt="" draggable="false"><b>随序设置</b></div>
-            <button class="sw-find" id="settings-find" title="搜索设置 (Ctrl + F)" aria-label="搜索设置" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><span>搜索设置</span><kbd>Ctrl F</kbd></button>
+            <button class="sw-find" id="settings-find" title="搜索设置 (Ctrl + F)" aria-label="搜索设置" type="button"><svg data-icon="search"></svg><span>搜索设置</span><kbd>Ctrl F</kbd></button>
             <nav class="settings-nav sw-tabs" data-selection-group aria-label="设置分类">
               <button type="button" data-setting-tab="general" class="is-active" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m4 0h8M4 17h9m4 0h3M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>通用</button>
               <button type="button" data-setting-tab="ai" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v2m4-6v10m4-14v18m4-14v10m4-6v2"/></svg>AI 与语音</button>
@@ -503,7 +504,7 @@
             </nav>
           </div>
           <div class="sw-heading"><div class="sw-heading-drag"><h2 id="sw-title">通用</h2></div></div>
-          <button type="button" class="sw-close" id="settings-close-btn" aria-label="关闭设置窗口" title="关闭设置"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.25 4.25 7.5 7.5m0-7.5-7.5 7.5"/></svg></button>
+          <button type="button" class="sw-close" id="settings-close-btn" aria-label="关闭设置窗口" title="关闭设置"><svg data-icon="dismiss"></svg></button>
           <div class="settings-layout"><div class="settings-grid">
             <section class="setting-card">
               <div class="setting-title"><span class="setting-title-main"><span class="setting-badge" data-tone="green" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4h6v3H9z"/></svg></span><b>剪贴板记录</b></span></div>
@@ -1004,10 +1005,11 @@
             <time id="preview-time"></time>
           </div>
           <div class="preview-actions">
+            <button class="quiet-btn" type="button" id="preview-edit" hidden><span data-icon="pen"></span>编辑</button>
             <button class="quiet-btn" type="button" id="preview-pixels" hidden aria-pressed="false">原始像素</button>
             <button class="quiet-btn" type="button" id="preview-copy">复制</button>
             <button class="quiet-btn" type="button" id="preview-paste">粘贴</button>
-            <button class="preview-close" type="button" id="preview-close" aria-label="关闭预览">×</button>
+            <button class="preview-close" type="button" id="preview-close" aria-label="关闭预览" data-icon="dismiss"></button>
           </div>
         </header>
         <div class="preview-body" id="preview-body"></div>
@@ -1141,6 +1143,7 @@
   <div id="action-toast-host" class="suira-atoast-host" hidden></div>
   <script src="components/search-excerpt.js"></script>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
+  <script src="image-notes.js"></script>
   <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="folder-catalog.js"></script><script src="folder-style.js"></script><script src="task-station.js"></script><script src="app.js"></script><script src="collection.js"></script><script src="web-collect.js"></script>
   <script src="library-tools.js"></script><script src="studio.js"></script>
   <script src="liquid-glass.js"></script>

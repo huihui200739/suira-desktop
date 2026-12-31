@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="ui-motion.css">
   <link rel="stylesheet" href="clipboard-preview.css">
+  <script defer src="icons.js"></script>
 </head>
 <body>
   <main class="preview-shell" id="preview-shell" aria-label="剪贴板放大预览">
@@ -19,16 +20,16 @@
       </div>
       <div class="preview-controls">
         <div class="preview-nav" id="preview-nav" role="group" aria-label="切换记录">
-          <button type="button" id="preview-prev" title="上一条 (←)" aria-label="上一条"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button type="button" id="preview-prev" title="上一条 (←)" aria-label="上一条"><svg data-icon="chevron_left"></svg></button>
           <span class="preview-index" id="preview-index">1 / 1</span>
-          <button type="button" id="preview-next" title="下一条 (→)" aria-label="下一条"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button type="button" id="preview-next" title="下一条 (→)" aria-label="下一条"><svg data-icon="chevron_right"></svg></button>
         </div>
         <div class="preview-zoom" id="preview-zoom-group" role="group" aria-label="缩放">
-          <button type="button" id="preview-zoom-out" title="缩小 (-)" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <button type="button" id="preview-zoom-out" title="缩小 (-)" aria-label="缩小"><svg data-icon="subtract"></svg></button>
           <button type="button" id="preview-zoom-reset" class="preview-zoom-val" title="适应窗口 / 重置 (0)">100%</button>
-          <button type="button" id="preview-zoom-in" title="放大 (+)" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button type="button" id="preview-zoom-in" title="放大 (+)" aria-label="放大"><svg data-icon="add"></svg></button>
         </div>
-        <button type="button" id="preview-close" class="preview-close" title="关闭 (Esc / Space)" aria-label="关闭预览"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <button type="button" id="preview-close" class="preview-close" title="关闭 (Esc / Space)" aria-label="关闭预览"><svg data-icon="dismiss"></svg></button>
       </div>
     </header>
 
@@ -37,7 +38,7 @@
         <div class="preview-image-frame" id="preview-image-frame">
           <img id="preview-image" alt="图片放大预览" decoding="async" draggable="false">
           <button type="button" id="preview-pure-close" class="preview-pure-close" title="关闭预览 (Esc / Space)" aria-label="关闭预览" hidden>
-            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            <svg data-icon="dismiss"></svg>
           </button>
         </div>
       </div>

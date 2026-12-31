@@ -304,6 +304,43 @@ test('启动台旧布局只整理一次，手动拖动后重启仍保留顺序�
   } finally { await store.dispose(); }
 });
 
+test('旧数据库升级后按图片独立保存批注，校验越界和过期写入，落盘加密', async t => {
+  const directory = await fixture(t);
+  let store = new SqliteSuiraStore(directory, OPTIONS);
+  const handlers = {};
+  const register = () => require('../lib/content-ipc').registerContentIpc({
+    store, handle: (key, fn) => { handlers[key] = fn; }, broadcast() {}
+  });
+  const note = { x: .1, y: .2, w: .5, h: .1, text: 'PRIVATE_PIXEL_NOTE_873451' };
+  try {
+    const item = store.addItem({ kind: 'image', title: '截图' });
+    const other = store.addItem({ kind: 'image', title: '另一张图' });
+    const text = store.addItem({ kind: 'text', text: '文字' });
+    await store.save();
+    store.db.exec('ALTER TABLE items DROP COLUMN image_notes');
+    await store.dispose();
+    store = new SqliteSuiraStore(directory, OPTIONS);
+    register();
+    const write = (notes, previous = '', id = item.id) => handlers['content:set-image-notes']({}, { id, notes, previous });
+    for (const bad of [{ x: NaN }, { w: 1 }, { h: 0 }, { y: -1 }, { text: ' ' }, { text: 'a'.repeat(501) }]) {
+      assert.equal((await write([{ ...note, ...bad }])).ok, false);
+    }
+    assert.equal((await write(Array(61).fill(note))).ok, false);
+    assert.equal((await write([note], '', text.id)).ok, false);
+    const result = await write([note]);
+    assert.ok(result.ok);
+    assert.equal((await write([])).ok, false);
+    await assertNoPlaintext(store.dbPath, note.text);
+    await store.dispose();
+    store = new SqliteSuiraStore(directory, OPTIONS);
+    register();
+    assert.deepEqual(JSON.parse(store.getItem(item.id).imageNotes), [note]);
+    assert.ok(!store.getItem(other.id).imageNotes);
+    assert.ok((await write([], result.imageNotes)).ok);
+    assert.equal(store.getItem(item.id).imageNotes, '');
+  } finally { await store.dispose(); }
+});
+
 test('加密内容只进入内存 FTS，数据库、WAL 和共享内存没有明文', async t => {
   const directory = await fixture(t);
   const secret = 'TOP_SECRET_CLIPBOARD_TOKEN_98765';

@@ -312,6 +312,7 @@ contextBridge.exposeInMainWorld('suira', {
     undoRemove: token => ipcRenderer.invoke('content:undo-remove', token),
     togglePin: (id) => ipcRenderer.invoke('content:toggle-pin', id),
     setTags: (id, tags) => ipcRenderer.invoke('content:set-tags', { id, tags }),
+    setImageNotes: (id, previous, notes) => ipcRenderer.invoke('content:set-image-notes', { id, previous, notes }),
     clearClipboard: () => ipcRenderer.invoke('content:clear-clipboard'),
     openOriginal: (id) => ipcRenderer.invoke('content:open-original', id),
     onChanged: (callback) => subscribe('content:changed', callback)

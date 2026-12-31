@@ -11,6 +11,9 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   const source=path.join(tmp,'source.png'),saved=path.join(tmp,'result.png'),control=path.join(tmp,'dialog.json'),writes=path.join(tmp,'clipboard.json');
   fs.writeFileSync(control,JSON.stringify({open:source,canceled:true}));
   const entry=path.join(tmp,'app.js');
+  const profile = new (require('../lib/store').SuiraStore)(path.join(tmp,'profile','suira-data.json'));
+  await profile.updateSettings({ recordClipboard:false, globalShortcutsEnabled:false, panelGuideSeen:true });
+  await profile.dispose();
   fs.writeFileSync(entry,`const fs=require('node:fs');const {app,clipboard,globalShortcut,dialog}=require('electron');app.setPath('userData',${JSON.stringify(path.join(tmp,'profile'))});clipboard.read=async()=>[];clipboard.readText=async()=>'';clipboard.write=async items=>fs.writeFileSync(${JSON.stringify(writes)},JSON.stringify({count:items.length,types:items[0]?.types}));const keys=new Set();globalShortcut.register=k=>{keys.add(k);return true};globalShortcut.unregister=k=>keys.delete(k);globalShortcut.unregisterAll=()=>keys.clear();const config=()=>JSON.parse(fs.readFileSync(${JSON.stringify(control)},'utf8'));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[config().open]});dialog.showSaveDialog=async()=>({canceled:config().canceled,filePath:config().save});require(${JSON.stringify(path.join(root,'main.js'))});`);
   const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const log=fs.openSync(path.join(tmp,'app.log'),'w');child=spawn(exe,[entry,`--remote-debugging-port=${port}`],{env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
   const page=async predicate=>{const c=await until(()=>connect(port,predicate));sockets.push(c.ws);return c;};
@@ -23,6 +26,7 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   assert.equal(await editor.evaluate(`document.getElementById('tool-dock').hidden`),true);
   await editor.evaluate(`document.getElementById('editor-empty-open').click(),true`);
   await until(()=>editor.evaluate(`document.body.classList.contains('editor-has-image')&&!document.getElementById('tool-dock').hidden`));
+  assert.ok(await editor.evaluate(`[...document.querySelectorAll('.tool-capsule button')].every(b=>b.querySelector('svg > *'))`));
   assert.deepEqual(await editor.evaluate(`(()=>{const c=compositeSelection();return {width:c.width,height:c.height}})()`),{width:1800,height:1000});
   console.log('PASS I 键动作、空工作台、本地打开、缩小预览仍导出原始 1800×1000');
   const rect=await editor.evaluate(`(()=>{document.querySelector('[data-tool="rect"]').click();const r=root.getBoundingClientRect();return {x:r.left+r.width*.15,y:r.top+r.height*.2,x2:r.left+r.width*.4,y2:r.top+r.height*.5}})()`);

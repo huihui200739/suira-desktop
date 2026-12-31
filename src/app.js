@@ -1705,7 +1705,7 @@ document.addEventListener('keydown', event => {
 
 /* ---------- preview ---------- */
 
-/** 图片预览优先用缩略图（已内联，必定可读），没有再回落到本地文件路径。 */
+/** 优先读取原图，没有文件路径时使用内联缩略图。 */
 function previewImageSource(item) {
   const filePath = String(item?.filePath || '').trim();
   if (!filePath) return item?.thumbnail || '';
@@ -1738,7 +1738,9 @@ function previewPlaceholder(message) {
 }
 
 let previewLoadSeq = 0;
+let previewNotes;
 async function openPreview(itemId, options = {}) {
+  if (previewNotes?.keepOpen()) return;
   const seq = ++previewLoadSeq;
   let item = options?.item || state.items.find((entry) => entry.id === itemId) || null;
   if (!item && typeof window.suira?.content?.get === 'function') {
@@ -1766,9 +1768,11 @@ async function openPreview(itemId, options = {}) {
   $('#preview-time').textContent = relativeTime(item.createdAt);
 
   const body = $('#preview-body');
+  previewNotes?.dispose();
+  previewNotes = null;
   body.replaceChildren();
   body.classList.remove('is-pixel-mode');
-  if (window.SuiraSmartCard?.describeItem && window.SuiraSmartCard?.buildMetaNode) {
+  if (item.kind !== 'image' && window.SuiraSmartCard?.describeItem && window.SuiraSmartCard?.buildMetaNode) {
     const desc = window.SuiraSmartCard.describeItem(item);
     const metaNode = window.SuiraSmartCard.buildMetaNode(desc, {
       onCopy: async (val, label) => {
@@ -1786,6 +1790,8 @@ async function openPreview(itemId, options = {}) {
     if (metaNode) body.appendChild(metaNode);
   }
   const pixels=$('#preview-pixels');
+  const edit = $('#preview-edit');
+  edit.hidden = item.kind !== 'image' || !item.filePath;
   pixels.hidden=item.kind!=='image';pixels.disabled=!item.filePath;
   pixels.textContent=item.filePath?'原始像素':'缩略图';pixels.setAttribute('aria-pressed','false');
   if (item.kind === 'image') {
@@ -1794,13 +1800,28 @@ async function openPreview(itemId, options = {}) {
       const image = document.createElement('img');
       image.className = 'preview-image';
       image.alt = item.title || '图片预览';
+      image.onload = () => {
+        if (seq !== previewLoadSeq) return;
+        const summary = window.SuiraSmartCard?.describeItem?.(item)?.summary;
+        const dimensions = (item.meta?.width || image.naturalWidth) + ' × ' + (item.meta?.height || image.naturalHeight) + ' px';
+        const meta = summary?.includes('px') ? summary : [dimensions, summary].filter(Boolean).join(' · ');
+        $('#preview-time').textContent = relativeTime(item.createdAt) + '  ·  ' + meta;
+      };
       image.onerror=()=>{
+        if (seq !== previewLoadSeq) return;
+        edit.hidden = true;
         image.onerror=null;
         if(item.thumbnail&&image.src!==item.thumbnail){image.src=item.thumbnail;pixels.disabled=true;pixels.textContent='原图不可用';showGlobalToast('原图无法读取，正在显示缩略图','error');}
-        else body.replaceChildren(previewPlaceholder('原图无法读取'));
+        else {
+          previewNotes?.dispose();
+          previewNotes = null;
+          body.replaceChildren(previewPlaceholder('原图无法读取'));
+        }
       };
       image.src = source;
-      body.appendChild(image);
+      if (!item.meta?.workspace && !item.decryptFailed && window.SuiraImageNotes) {
+        previewNotes = window.SuiraImageNotes.mount(body, image, item, showGlobalToast);
+      } else body.appendChild(image);
     } else {
       body.appendChild(previewPlaceholder('这张图片没有可读取的文件'));
     }
@@ -1849,6 +1870,9 @@ async function openPreview(itemId, options = {}) {
 
 /** 关闭预览层；返回本次是否真的关闭了（供 Esc 判断要不要拦截）。 */
 function closePreview() {
+  if (previewNotes?.keepOpen()) return true;
+  previewNotes?.dispose();
+  previewNotes = null;
   previewLoadSeq += 1;
   const preview = $('#preview');
   if (!preview || preview.hidden) return false;
@@ -2985,9 +3009,7 @@ function syncMaximizeIcon(maximized) {
   button.setAttribute('aria-label', isMax ? '还原' : '最大化');
   button.title = isMax ? '还原' : '最大化';
   button.dataset.maximized = isMax ? '1' : '0';
-  button.innerHTML = isMax
-    ? '<svg viewBox="0 0 16 16"><rect x="3.5" y="5.5" width="7" height="7" rx="1"/><path d="M5.5 5.5V3.5h7v7h-2"/></svg>'
-    : '<svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>';
+  button.innerHTML = isMax ? window.suiraIcons.svg('restore') : window.suiraIcons.svg('maximize');
 }
 let modalVersion = 0;
 let modalSubmit = null;
@@ -3510,6 +3532,12 @@ function installEvents() {
 
   // 预览层：关闭按钮 / 点遮罩 / 底部的复制与粘贴
   $('#preview-close').addEventListener('click', closePreview);
+  $('#preview-edit').addEventListener('click', async () => {
+    try {
+      const result = await window.suira.imageEditor.open({ itemId: state.previewId });
+      if (!result?.ok) throw new Error(result?.error || '打开图片失败');
+    } catch (error) { showGlobalToast(error.message, 'error'); }
+  });
   $('#preview').addEventListener('click', (event) => {
     if (event.target === $('#preview')) closePreview();
   });

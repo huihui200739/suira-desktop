@@ -57,7 +57,9 @@ async function until(fn, label = 'state') {
       for (const [target, file, caption] of entries) {
         const bytes = fs.readFileSync(path.join(root, 'pay-portal/public/shots', file));
         const {width,height}=await require('sharp')(bytes).metadata();
-        const photo = store.addItem({kind:'image', title:'布局参考', thumbnail:'data:image/webp;base64,'+bytes.toString('base64'),
+        const filePath = file==='markdown.webp' && !portal ? path.join(tmp, file) : '';
+        if (filePath) fs.writeFileSync(filePath, bytes);
+        const photo = store.addItem({kind:'image', title:'布局参考', filePath, thumbnail:'data:image/webp;base64,'+bytes.toString('base64'),
           source:{type:file==='panel-light.webp'?'clipboard':'screenshot'},meta:{width,height}});
         store.addItemToTask(target.id, photo.id);
         const memo = store.createNote({text:caption});

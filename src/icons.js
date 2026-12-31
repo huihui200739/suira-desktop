@@ -1,35 +1,76 @@
 'use strict';
-// Fluent System Icons, 24px Regular (nominal 1.5px outlines), Microsoft, MIT.
-// Original path geometry; only names used by the product are included.
+// Shared 24-unit line drawings. Keep the original action names for existing windows.
 (() => {
-  const icons = {
-  "subtract": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M3.75 12.5h16.5a.75.75 0 0 0 0-1.5H3.75a.75.75 0 0 0 0 1.5\"/></svg>",
-  "add": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M12 3.25c.41 0 .75.34.75.75v7.25H20a.75.75 0 0 1 0 1.5h-7.25V20a.75.75 0 0 1-1.5 0v-7.25H4a.75.75 0 0 1 0-1.5h7.25V4c0-.41.34-.75.75-.75\"/></svg>",
-  "dark_theme": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20m0-1.5v-17a8.5 8.5 0 0 1 0 17\"/></svg>",
-  "circle_half_fill": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M3.5 12a8.5 8.5 0 0 1 17 0zM12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20\"/></svg>",
-  "copy": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M8.5 8.5H5.25c-.97 0-1.75.78-1.75 1.75v8.5c0 .97.78 1.75 1.75 1.75h6c.97 0 1.75-.78 1.75-1.75V18h1.5v.75c0 1.8-1.46 3.25-3.25 3.25h-6A3.25 3.25 0 0 " +
-    "1 2 18.75v-8.5C2 8.45 3.46 7 5.25 7H8.5zM18.75 2C20.55 2 22 3.46 22 5.25v8.5c0 1.8-1.46 3.25-3.25 3.25h-6a3.25 3.25 0 0 1-3.25-3.25v-8.5C9.5 3.45 10.96 2 12.75 2zm-6 1.5c-.97 0-1.75.78-1.75 1.75v8.5c0 .97.78 1.75 1.75 1.75h6c.97 0 1.75-.78 1.75-1.75v-8.5c0-.97-.78-1.75-1.75-1.75z\"/></svg>",
-  "more_horizontal": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M7.75 12a1.75 1.75 0 1 1-3.5 0 1.75 1.75 0 0 1 3.5 0m6 0a1.75 1.75 0 1 1-3.5 0 1.75 1.75 0 0 1 3.5 0M18 13.75a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5\"/></svg>",
-  "dismiss": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"m4.4 4.55.07-.08a.75.75 0 0 1 .98-.07l.08.07L12 10.94l6.47-6.47a.75.75 0 1 1 1.06 1.06L13.06 12l6.47 6.47c.27.27.3.68.07.98l-.07.08a.75.75 0 0 1-.98" +
-    ".07l-.08-.07L12 13.06l-6.47 6.47a.75.75 0 0 1-1.06-1.06L10.94 12 4.47 5.53a.75.75 0 0 1-.07-.98l.07-.08z\"/></svg>",
-  "arrow_expand": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M7.6 15.35a.75.75 0 0 1 1.06 1.06l-3.1 3.1h2.19c.38 0 .7.28.74.64l.01.1c0 .42-.34.75-.75.75h-4a.75.75 0 0 1-.75-.75v-4a.75.75 0 0 1 1.5 0v2.2zM16.25" +
-    " 21a.75.75 0 0 1 0-1.5h2.2l-3.1-3.09a.75.75 0 0 1-.07-.98l.07-.08c.3-.3.77-.3 1.06 0l3.1 3.1v-2.2c0-.38.28-.69.64-.74h.1c.42 0 .75.33.75.74v4c0 .42-.33.75-.75.75zM7.75 3a.75.75 0 0 1 0 1.5H5.56l3.1 3.1c.26.26.29.68.07.97l-.07.09c-.3.29-.77.29-1.07 0L4.5 5.56v2.19c0 .38-.28.7-.65.74l-.1.01A.75.75 0 0 1 3 7.75v-4c0-.41.34-.75.75-.75zm12.5 0c.42 0 .75" +
-    ".34.75.75v4a.75.75 0 0 1-1.5 0v-2.2l-3.09 3.1a.75.75 0 0 1-.98.08l-.08-.07a.75.75 0 0 1 0-1.07l3.1-3.09h-2.2a.75.75 0 0 1-.74-.65v-.1c0-.41.33-.75.74-.75z\"/></svg>",
-  "chevron_left": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M15.53 4.22c.3.3.3.77 0 1.06L8.81 12l6.72 6.72a.75.75 0 1 1-1.06 1.06l-7.25-7.25a.75.75 0 0 1 0-1.06l7.25-7.25c.3-.3.77-.3 1.06 0\"/></svg>",
-  "chevron_right": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M8.47 4.22c-.3.3-.3.77 0 1.06L15.19 12l-6.72 6.72a.75.75 0 1 0 1.06 1.06l7.25-7.25c.3-.3.3-.77 0-1.06L9.53 4.22a.75.75 0 0 0-1.06 0\"/></svg>",
-  "chevron_down": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M4.22 8.47c.3-.3.77-.3 1.06 0L12 15.19l6.72-6.72a.75.75 0 1 1 1.06 1.06l-7.25 7.25c-.3.3-.77.3-1.06 0L4.22 9.53a.75.75 0 0 1 0-1.06\"/></svg>",
-  "history": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M12 4.5a7.5 7.5 0 1 1-7.42 6.4c.07-.46-.26-.9-.72-.9-.37 0-.7.26-.76.62Q3 11.3 3 12a9 9 0 1 0 3-6.7V4.24a.75.75 0 0 0-1.5 0v3c0 .41.34.75.75.75h3a.7" +
-    "5.75 0 0 0 0-1.5H6.9a7.5 7.5 0 0 1 5.1-2m.5 3.25a.75.75 0 0 0-1.5 0v4.5c0 .41.34.75.75.75h3a.75.75 0 0 0 0-1.5H12.5z\"/></svg>",
-  "settings": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M12.01 2.25q1.11.01 2.18.25c.32.07.55.33.59.65l.17 1.53a1.38 1.38 0 0 0 1.92 1.11l1.4-.61c.3-.13.64-.06.85.17a10 10 0 0 1 2.2 3.8c.1.3 0 .63-.26.82l" +
-    "-1.25.92a1.38 1.38 0 0 0 0 2.22l1.25.92c.26.19.36.52.27.82a10 10 0 0 1-2.2 3.8.75.75 0 0 1-.85.17l-1.4-.62a1.38 1.38 0 0 0-1.93 1.12l-.17 1.52a.75.75 0 0 1-.58.65 9.5 9.5 0 0 1-4.4 0 .75.75 0 0 1-.57-.65l-.17-1.52a1.38 1.38 0 0 0-1.93-1.11l-1.4.62a.75.75 0 0 1-.85-.18 10 10 0 0 1-2.2-3.8c-.1-.3 0-.63.26-.82l1.25-.92a1.38 1.38 0 0 0 0-2.22l-1.24-.92" +
-    "a.75.75 0 0 1-.28-.82 10 10 0 0 1 2.2-3.8c.23-.23.57-.3.86-.17l1.4.62c.4.17.86.15 1.25-.08.38-.22.63-.6.68-1.04l.17-1.53a.75.75 0 0 1 .58-.65q1.08-.24 2.2-.25m0 1.5q-.67 0-1.35.12l-.11.97a2.9 2.9 0 0 1-4.03 2.33l-.9-.4A8 8 0 0 0 4.29 9.1l.8.59a2.88 2.88 0 0 1 0 4.64l-.8.59a8 8 0 0 0 1.35 2.32l.9-.4a2.88 2.88 0 0 1 4.02 2.32l.1.99q1.35.22 2.7 0l.1-." +
-    "99a2.88 2.88 0 0 1 4.02-2.32l.9.4a8 8 0 0 0 1.35-2.32l-.8-.59a2.88 2.88 0 0 1 0-4.64l.8-.59a8 8 0 0 0-1.35-2.32l-.9.4q-.55.24-1.15.24c-1.47 0-2.7-1.1-2.86-2.57l-.11-.97q-.68-.11-1.34-.12M12 8.25a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5m0 1.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5\"/></svg>",
-  "keyboard": "<svg class=\"fluent-icon\" aria-hidden=\"true\" focusable=\"false\" fill=\"currentColor\" stroke=\"none\" stroke-width=\"1.5\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M19.75 5C20.99 5 22 6 22 7.25v9.5C22 18 20.99 19 19.75 19H4.25C3.01 19 2 18 2 16.75v-9.5C2 6.01 3 5 4.25 5zm0 1.5H4.25a.75.75 0 0 0-.75.75v9.5c0 .42" +
-    ".34.75.75.75h15.5c.41 0 .75-.33.75-.75v-9.5a.75.75 0 0 0-.75-.75m-13 8h10.5a.75.75 0 0 1 .1 1.5H6.75a.75.75 0 0 1-.1-1.5zh10.5zM16.5 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2m-6 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2m-3 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2m6 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2M6 8a1 1 0 1 1 0 2 1 1 0 0 1 0-2m3 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2m3 0a1 1 0 1 1 0 2 1 1 0 " +
-    "0 1 0-2m3 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2m3 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2\"/></svg>"
-};
-  const svg = name => icons[name] || '';
-  const mount = (root = document) => root.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = svg(node.dataset.icon); });
-  window.suiraIcons = Object.freeze({svg,mount});
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded',()=>mount(),{once:true}); else mount();
+  const rect = (x, y, w, h, r = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+  const circle = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+  const path = d => `<path d="${d}"/>`;
+  const frame = path('M3 9V6q0-2 2-2h4m6 0h4q2 0 2 2v3m0 6v3q0 2-2 2h-4m-6 0H5q-2 0-2-2v-3');
+  const drawings = {
+    subtract: path('M5 12h14'),
+    add: path('M5 12h14M12 5v14'),
+    dark_theme: path('M20.5 14A8.7 8.7 0 0 1 10 3.5 8.8 8.8 0 1 0 20.5 14Z'),
+    circle_half_fill: circle(12,12,9) + path('M12 3v18m3-14v10m3-7v4'),
+    copy: rect(8,8,13,13,3) + path('M5 16q-2-.5-2-3V6q0-3 3-3h7q2.5 0 3 2'),
+    more_horizontal: [5,12,19].map(x => circle(x,12,.9)).join(''),
+    dismiss: path('M6 6l12 12M18 6 6 18'),
+    maximize: rect(5,5,14,14,2.5),
+    restore: rect(4,8,12,12) + path('M8 5q0-1 2-1h8q2 0 2 2v8q0 2-1 2'),
+    arrow_expand: path('M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6'),
+    chevron_left: path('m15 6-6 6 6 6'),
+    chevron_right: path('m9 6 6 6-6 6'),
+    chevron_down: path('m6 9 6 6 6-6'),
+    chevron_up: path('m6 15 6-6 6 6'),
+    history: path('M3 5v5h5M3.5 10A8.8 8.8 0 1 1 5 17M12 7.5V12l3 2'),
+    settings: circle(12,12,3.3) + path('M10 3Q12 2 14 3l.6 2.1 2.1 1.2 2.2-.5q1.7 1.4 2 3.5L19.3 11v2l1.6 1.7q-.3 2.1-2 3.5l-2.2-.5-2.1 1.2L14 21q-2 1-4 0l-.6-2.1-2.1-1.2-2.2.5q-1.7-1.4-2-3.5L4.7 13v-2L3.1 9.3q.3-2.1 2-3.5l2.2.5 2.1-1.2Z'),
+    keyboard: rect(2,5,20,14,3) + path('M6 9h.3m3.7 0h.3m3.7 0h.3m3.7 0h.3M6 12h.3m3.7 0h.3m3.7 0h.3m3.7 0h.3M8 15h8'),
+    comment: path('M8 4h8q5 0 5 5v5q0 5-5 5h-6l-6 3 1-4q-2-1-2-4V9q0-5 5-5ZM8 10h8m-8 4h5'),
+    eye: path('M2 12Q6 5 12 5t10 7q-4 7-10 7T2 12Z') + circle(12,12,3),
+    eye_off: path('M3 3l18 18M9 5.5Q16 3 22 12l-2.5 3.5M5 8l-3 4q6 9 15 6m-8-7a3 3 0 0 0 4 4'),
+    delete: path('M3.5 6h17M9 6V4q0-1 1-1h4q1 0 1 1v2M5.5 6l1 13q.2 2 2.5 2h6q2.3 0 2.5-2l1-13M10 10v7m4-7v7'),
+    search: circle(10.5,10.5,7) + path('m16 16 5 5'),
+    grid: [3,14].map(x => rect(x,3,7,7) + rect(x,14,7,7)).join(''),
+    flow: rect(3,3,7,10) + rect(3,17,7,4,1.5) + rect(14,3,7,6) + rect(14,13,7,8),
+    crop: path('M7 3v12q0 2 2 2h12M3 7h12q2 0 2 2v12'),
+    capture: frame + path('M8 12h8m-4-4v8'),
+    pen: path('m4 20 4.7-1.2L20 7.5a2.5 2.5 0 0 0-3.5-3.6L5.2 15.2 4 20ZM14 6.5l3.5 3.5'),
+    arrow: path('M5 19 19 5M8 5h11v11'),
+    line: path('M5 19 19 5'),
+    highlighter: path('m14 3 7 7-8 8-7-7 8-8Zm-6.5 10L4 17l3 3 4-3.5M3 21h13'),
+    text: path('M4 8V5h16v3m-8-3v14m-4 0h8'),
+    eraser: path('m4 13 9-9q1.5-1.5 3 0l5 5q1.5 1.5 0 3l-8 8H8l-4-4q-1.5-1.5 0-3Zm3-3 9 9m-5 1h10'),
+    spotlight: rect(3,4,18,16,3) + circle(12,12,4),
+    mosaic: [4,10,16].map((x,i) => rect(x,i===1?10:4,4,4,1) + (i===1?'':rect(x,16,4,4,1))).join('') + rect(4,10,4,4,1) + rect(16,10,4,4,1),
+    steps: circle(12,12,9) + path('m10 10 2-2v8m-2 0h4'),
+    undo: path('M9 5 4 10l5 5M4 10h10q6 0 6 6v3'),
+    redo: path('m15 5 5 5-5 5m5-5H10q-6 0-6 6v3'),
+    pin: path('m14 3 7 7-4 1-4 6-6-6 6-4 1-4ZM10 14l-7 7'),
+    long: path('M5 9V4h14v5M5 15v5h14v-5M12 7v10m-3-3 3 3 3-3'),
+    ocr: frame + path('M8 9h8m-4 0v7m-2 0h4'),
+    translate: path('M3 5h11M8 3v2m-3 3c1 4 4 7 8 9M12 5c-1 6-4 10-9 13m11 2 4-11 4 11m-6-4h4'),
+    folder: path('M3 7q0-3 3-3h4l3 3h5q3 0 3 3v7q0 3-3 3H6q-3 0-3-3Z'),
+    save: path('M12 3v12m-5-5 5 5 5-5M4 16v2q0 2 2 2h12q2 0 2-2v-2'),
+    check: path('m4 12 5 5L20 6'),
+    compare: rect(3,5,18,14,3) + path('M12 2v20m4-13 2-2m-2 7 5-5'),
+    reset: path('M4 5v5h5m-5 0a8.5 8.5 0 1 1 1 7')
+  };
+  const svg = name => Object.hasOwn(drawings, name)
+    ? `<svg class="fluent-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${drawings[name]}</svg>`
+    : '';
+  function mount(root = document) {
+    root.querySelectorAll('[data-icon]').forEach(node => {
+      const markup = svg(node.dataset.icon);
+      if (!markup) return;
+      if (node.localName === 'svg') {
+        node.innerHTML = drawings[node.dataset.icon];
+        node.classList.add('fluent-icon');
+        node.setAttribute('viewBox', '0 0 24 24');
+        node.setAttribute('aria-hidden', 'true');
+        node.removeAttribute('data-icon');
+      }
+      else node.innerHTML = markup;
+    });
+  }
+  window.suiraIcons = Object.freeze({ svg, mount, names: Object.freeze(Object.keys(drawings)) });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mount(), { once:true });
+  else mount();
 })();

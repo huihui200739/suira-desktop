@@ -272,15 +272,17 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .tool-capsule {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
-  height: 38px;
-  padding: 3px 5px;
-  border: 1px solid var(--overlay-capsule-edge, var(--floating-edge));
-  border-radius: 13px;
-  background: var(--overlay-capsule-bg, var(--surface));
-  box-shadow: var(--overlay-capsule-shadow, var(--shadow-float));
-  backdrop-filter: blur(20px) saturate(1.18);
+  gap: 2px;
+  height: 44px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--tier-paper-elevated) 96%, transparent);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(20px);
   max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .tool-dock.is-folded .tool-capsule > :not([data-action="expand"], [data-action="shelf"], [data-action="save"], [data-action="cancel"], [data-action="copy"]) { display: none; }
 .tool-capsule [hidden] { display: none; }
@@ -299,9 +301,9 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 29px;
-  height: 29px;
-  flex: 0 0 29px;
+  width: 31px;
+  height: 32px;
+  flex: 0 0 31px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -313,21 +315,17 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .tool-button:active:not(:disabled) { transform: scale(0.94); }
 .tool-button:disabled { opacity: 0.36; cursor: default; }
 .tool-button.is-active {
-  background: var(--overlay-tool-active-bg, var(--control-selected));
-  color: var(--overlay-tool-active-ink, var(--accent-text));
-  box-shadow: inset 0 0 0 1px var(--overlay-tool-active-edge, var(--line-strong)), var(--tier-paper-control-shadow);
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .tool-button:focus-visible { outline: 2px solid var(--overlay-focus-ring, var(--focus-ring)); outline-offset: 2px; z-index: 2; }
 .capture-mode { width: auto; min-width: 51px; flex: 0 0 auto; padding: 0 7px; gap: 5px; font-size: var(--text-1); font-weight: 500; white-space: nowrap; }
-.capture-mode i { width: 6px; height: 6px; border-radius: 50%; background: var(--overlay-frame-edge, var(--accent-9)); flex: none; }
+.tool-capsule .capture-mode { min-width: auto; width: auto; flex-basis: auto; }
 .tool-button svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 18px; height: 18px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.55;
+  stroke-linecap: round; stroke-linejoin: round;
 }
 .tool-separator {
   width: 1px;
@@ -361,29 +359,29 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   box-shadow: 0 0 0 2px var(--paper-raised), 0 0 0 3.5px var(--accent-9), 0 1px 7px var(--accent-5), inset 0 0 0 1px var(--line);
 }
 
-.tool-button[data-action="cancel"] { color: var(--overlay-tool-button-cancel-ink); }
+.tool-button[data-action="cancel"] { color: var(--ink-soft); }
 .tool-button[data-action="cancel"]:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 .tool-button[data-action="save"] { color: var(--ink); }
-.tool-button[data-action="pin"] { color: var(--jade-11); }
+.tool-button[data-action="pin"] { color: var(--ink); }
 .tool-button.complete-button {
   width: auto;
   flex: 0 0 auto;
   gap: 5px;
   padding: 0 12px 0 9px;
   margin-left: 2px;
-  border: 1px solid var(--overlay-primary-edge, transparent);
-  border-radius: 9px;
-  background: var(--overlay-primary-bg, var(--accent-9));
-  color: var(--overlay-primary-ink, var(--on-accent));
+  border: 0;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--paper-raised);
   font-size: var(--text-1);
-  font-weight: 600;
+  font-weight: 550;
   white-space: nowrap;
-  box-shadow: var(--overlay-primary-shadow, var(--shadow-lift));
+  box-shadow: var(--shadow-ambient-sm);
 }
-.tool-button.complete-button svg { width: 16px; height: 16px; stroke-width: 2.2; }
+.tool-button.complete-button svg { width: 16px; height: 16px; }
 .tool-button.complete-button:hover:not(:disabled) {
-  background: var(--overlay-primary-hover, var(--accent-10));
-  color: var(--overlay-primary-ink, var(--on-accent));
+  background: var(--ink-soft);
+  color: var(--paper-raised);
 }
 .tool-button.complete-button:focus-visible {
   outline: 2px solid var(--overlay-focus-ring, var(--focus-ring));
@@ -759,17 +757,17 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 #capture-root[data-tool="text"] { cursor: text; }
 #capture-root[data-tool="steps"] { cursor: copy; }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .tool-dock { gap: 5px; }
   .tool-capsule { padding: 3px 4px; gap: 1px; }
   .tool-button { width: 26px; height: 28px; flex-basis: 26px; }
   .tool-button.complete-button { padding: 0 9px 0 7px; }
   .capture-hint p { display: none; }
 }
-@media (max-width: 610px) {
+@media (max-width: 710px) {
   .tool-capsule { overflow-x: auto; scrollbar-width: none; }
   .capture-mode span, .complete-button span { display: none; }
-  .capture-mode { min-width: 25px; }
+  .tool-capsule .capture-mode { min-width: 25px; padding: 0 4px; }
   .tool-capsule .tool-separator { margin: 0 1px; }
 }
 
@@ -814,11 +812,10 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   max-width: calc(100vw - 24px);
   overflow-x: auto;
   scrollbar-width: none;
-  border: 1px solid var(--overlay-capsule-edge, var(--floating-edge));
-  border-radius: 12px;
-  background: var(--overlay-capsule-sub-bg, var(--surface));
-  box-shadow: var(--overlay-capsule-shadow, var(--shadow-lift));
-  backdrop-filter: blur(18px) saturate(1.16);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--tier-paper-elevated);
+  box-shadow: var(--shadow-lift);
   font-size: var(--text-1);
   color: var(--ink-soft);
   transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
@@ -847,9 +844,9 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .option-pill:hover { background: var(--control-selected); color: var(--ink); }
 .option-pill:focus-visible { outline: 2px solid var(--overlay-focus-ring, var(--focus-ring)); outline-offset: 2px; }
 .option-pill.is-active {
-  background: var(--overlay-tool-active-bg, var(--accent-3));
-  color: var(--overlay-tool-active-ink, var(--accent-11));
-  box-shadow: inset 0 0 0 1px var(--overlay-tool-active-edge, transparent);
+  background: var(--control-selected);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
   font-weight: 500;
 }
 .option-pill.option-danger { color: var(--danger); }

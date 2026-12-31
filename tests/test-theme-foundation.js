@@ -20,11 +20,13 @@ const themeTool=require('../tools/theme-css'),themeSource=fs.readFileSync(path.j
 assert.ok(themeTool.isCurrent(themeSource),'Generated theme scales match the checked-in stylesheet');
 const crlfThemeSource=themeSource.replace(/\r\n?/g,'\n').replace(/\n/g,'\r\n');
 assert.ok(themeTool.isCurrent(crlfThemeSource),'Generated theme scales remain valid after Windows CRLF checkout');
-const requested=new Set();for(const file of ['index.html','pin.html','workspace.js','app.js']){
+const requested=new Set();for(const file of ['index.html','pin.html','workspace.js','app.js','overlay.html','image-editor.js','image-notes.js',
+ 'clipboard-preview.html','ocr-window.html','clipboardbar.html','quickpanel.html','recorder.html','text-tools.html','notes.html','toast-overlay.html','lan-share.html']){
  const text=fs.readFileSync(path.join(root,'src',file),'utf8');for(const match of text.matchAll(/data-icon="([^"]+)"|suiraIcons\.svg\('([^']+)'\)/g))requested.add(match[1]||match[2]);
 }
 let exported;const sandbox={window:{},document:{readyState:'loading',addEventListener(){}}};vm.runInNewContext(fs.readFileSync(path.join(root,'src/icons.js'),'utf8'),sandbox);exported=sandbox.window.suiraIcons;
-assert.deepEqual([...requested].sort(),Object.keys(source.fluent.icons).sort(),'Icon bundle must include only used icons');
-for(const name of requested){const svg=exported.svg(name);assert.match(svg,/viewBox="0 0 24 24"/);assert.match(svg,/stroke-width="1.5"/);assert.match(svg,/aria-hidden="true"/);}
+assert.deepEqual([...requested].sort(),[...exported.names].sort(),'Icon bundle must include only used icons');
+for(const name of Object.keys(source.fluent.icons))assert.ok(requested.has(name),name);
+for(const name of requested){const svg=exported.svg(name);assert.match(svg,/stroke-linejoin="round" stroke-linecap="round"/);assert.match(svg,/viewBox="0 0 24 24"/);assert.match(svg,/stroke-width="1.5"/);assert.match(svg,/aria-hidden="true"/);}
 const exportedStyle=fs.readFileSync(path.join(root,'src/export.js'),'utf8');assert.ok(exportedStyle.includes('${exportedTheme}'),'Portable HTML must carry the computed palette');
-console.log('PASS token lint rejection/acceptance, original font hashes, used-only Fluent icons and portable export palette');
+console.log('PASS token lint rejection/acceptance, original font hashes, used-only rounded line icons and portable export palette');

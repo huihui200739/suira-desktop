@@ -16,11 +16,11 @@
   shell.innerHTML = `<header class="editor-head">
     <div class="editor-brand"><img src="../assets/suira-icon-runtime.png" alt=""><b>改图</b><span id="editor-name">图片工作台</span></div>
     <div class="editor-actions">
-      <button type="button" id="editor-compare" title="按住查看原图">按住对比</button>
-      <button type="button" id="editor-reset">恢复全图</button>
+      <button type="button" id="editor-compare" title="按住查看原图"><svg data-icon="compare"></svg>按住对比</button>
+      <button type="button" id="editor-reset"><svg data-icon="reset"></svg>恢复全图</button>
     </div>
-    <button type="button" id="editor-open" data-hint="打开图片 (Ctrl+O)">打开图片</button>
-    <div class="editor-window-controls"><button type="button" data-window="minimize" aria-label="最小化">−</button><button type="button" data-window="maximize" aria-label="最大化或还原">□</button><button type="button" data-window="close" aria-label="关闭">×</button></div>
+    <button type="button" id="editor-open" data-hint="打开图片 (Ctrl+O)"><svg data-icon="folder"></svg>打开图片</button>
+    <div class="editor-window-controls"><button type="button" data-window="minimize" aria-label="最小化"><svg data-icon="subtract"></svg></button><button type="button" data-window="maximize" aria-label="最大化或还原"><svg data-icon="maximize"></svg></button><button type="button" data-window="close" aria-label="关闭"><svg data-icon="dismiss"></svg></button></div>
     </header>
     <main class="editor-empty" id="editor-empty">
       <section class="editor-drop">

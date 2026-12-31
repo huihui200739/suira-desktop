@@ -40,12 +40,12 @@
     </div>
     <header class="panel-head">
       <div class="panel-brand" aria-label="随序 随手工作台"><span class="brand-symbol" aria-hidden="true"><img src="../assets/suira-icon-runtime.png" alt="" width="44" height="44"></span><span><b>随序</b><small>随手工作台</small></span></div>
-      <div class="search-slot"><div class="search-field" data-glass><button class="immersive-back" id="immersive-back" type="button" aria-label="切换到键位面板" title="切换应用与键位面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button class="search-toggle" id="search-toggle" type="button" aria-label="搜索" aria-expanded="false" aria-controls="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg>
+      <div class="search-slot"><div class="search-field" data-glass><button class="immersive-back" id="immersive-back" type="button" aria-label="切换到键位面板" title="切换应用与键位面板"><svg data-icon="chevron_left"></svg></button><button class="search-toggle" id="search-toggle" type="button" aria-label="搜索" aria-expanded="false" aria-controls="search">
+        <svg data-icon="search"></svg>
         </button><input id="search" type="text" autocomplete="off" spellcheck="false" placeholder="搜索工具、应用、内容" aria-label="搜索工具、应用、内容、任务、速记、文档和日程" role="combobox" aria-controls="command-list" aria-autocomplete="list" aria-expanded="false">
-        <button type="button" id="search-clear" hidden aria-label="清空搜索" title="清空搜索 (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg></button>
+        <button type="button" id="search-clear" hidden aria-label="清空搜索" title="清空搜索 (Esc)"><svg data-icon="dismiss"></svg></button>
         <kbd class="search-mode" id="mode-chip">动作</kbd>
-        <button id="panel-more" class="panel-more" type="button" aria-label="更多选项" aria-haspopup="menu" aria-expanded="false" aria-controls="panel-more-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+        <button id="panel-more" class="panel-more" type="button" aria-label="更多选项" aria-haspopup="menu" aria-expanded="false" aria-controls="panel-more-menu"><svg data-icon="more_horizontal"></svg></button>
       </div></div>
       <div class="panel-head-actions">
         <button id="recent-context-trigger" class="recent-context-trigger" type="button" aria-haspopup="dialog" aria-controls="recent-context" aria-expanded="false" title="最近 60 秒内的内容（Ctrl+K）" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7M3 5v6h6M12 7v5l3 2"/></svg><span>最近</span></button>
@@ -192,10 +192,10 @@
     <div class="binding-editor" id="binding-editor" hidden role="dialog" aria-modal="true" aria-labelledby="binding-title">
       <div class="binding-card" data-glass>
         <header class="binding-head">
-          <button type="button" id="binding-back" class="binding-icon-button" aria-label="返回绑定分类" hidden><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+          <button type="button" id="binding-back" class="binding-icon-button" aria-label="返回绑定分类" hidden><svg data-icon="chevron_left"></svg></button>
           <b id="binding-title">绑定内容</b>
           <kbd class="binding-key" id="binding-key">—</kbd>
-          <button type="button" id="binding-close" class="binding-icon-button" aria-label="关闭键位绑定"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          <button type="button" id="binding-close" class="binding-icon-button" aria-label="关闭键位绑定"><svg data-icon="dismiss"></svg></button>
         </header>
         <div class="binding-categories" id="binding-categories">
           <button type="button" id="binding-app" data-binding-kind="app"><span class="binding-kind-icon"></span><span>应用</span><span class="binding-chevron">›</span></button>
@@ -206,7 +206,7 @@
           <button type="button" id="binding-tools" data-binding-kind="tools"><span class="binding-kind-icon"></span><span>内置工具</span><span class="binding-chevron">›</span></button>
         </div>
         <div id="binding-apps-view" class="binding-apps-view" hidden>
-          <div class="binding-apps-toolbar"><input id="binding-app-search" type="search" autocomplete="off" spellcheck="false" placeholder="搜索名称、拼音或首字母" aria-label="搜索要绑定的应用"><button id="binding-app-refresh" class="binding-icon-button" type="button" title="重新扫描应用" aria-label="重新扫描应用"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg></button></div>
+          <div class="binding-apps-toolbar"><input id="binding-app-search" type="search" autocomplete="off" spellcheck="false" placeholder="搜索名称、拼音或首字母" aria-label="搜索要绑定的应用"><button id="binding-app-refresh" class="binding-icon-button" type="button" title="重新扫描应用" aria-label="重新扫描应用"><svg data-icon="reset"></svg></button></div>
           <div id="binding-app-list" class="binding-app-list" role="listbox" aria-label="可绑定的本机应用"></div>
           <p class="binding-section-title" id="binding-app-status" role="status"></p>
           <button id="binding-app-browse" class="binding-app-browse" type="button">从文件选择其他应用…</button>
@@ -265,7 +265,7 @@
             <b id="poster-title">键位名片工坊</b>
             <small id="poster-subtitle">挑一套喜欢的质感，把你的 38 键桌面变成精致桌搭海报</small>
           </div>
-          <button id="poster-close" class="binding-icon-button" type="button" aria-label="关闭键位名片"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          <button id="poster-close" class="binding-icon-button" type="button" aria-label="关闭键位名片"><svg data-icon="dismiss"></svg></button>
         </header>
         <div class="poster-stage"><canvas id="poster-canvas" width="1280" height="720"></canvas></div>
         <div class="poster-controls">
@@ -318,7 +318,7 @@
             <b id="preset-title">一键装填职业模板</b>
             <small id="preset-subtitle">安全补充空位与离线组合动作，不会覆盖你已自定义的键位</small>
           </div>
-          <button id="preset-close" class="binding-icon-button" type="button" aria-label="关闭职业模板"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          <button id="preset-close" class="binding-icon-button" type="button" aria-label="关闭职业模板"><svg data-icon="dismiss"></svg></button>
         </header>
         <div id="preset-list" class="preset-grid" role="radiogroup" aria-label="选择职业键位模板"></div>
         <footer class="poster-foot">
@@ -337,7 +337,7 @@
             <h2 id="conflict-dialog-title">热键冲突</h2>
             <p class="conflict-note" id="conflict-note">点空闲键一键换位，或改绑组合键。</p>
           </div>
-          <button id="conflict-close" class="binding-icon-button" type="button" aria-label="关闭热键冲突"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          <button id="conflict-close" class="binding-icon-button" type="button" aria-label="关闭热键冲突"><svg data-icon="dismiss"></svg></button>
         </header>
         <div id="conflict-list" class="conflict-list" role="list"></div>
         <footer class="conflict-foot">

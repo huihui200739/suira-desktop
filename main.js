@@ -4181,9 +4181,12 @@ async function openImageEditor(options = {}) {
       ? {dataUrl:options.dataUrl,size:imageEditor.validateImage(imageEditor.decodeOutput(options.dataUrl,nativeImage)),name:'粘贴图片.png'} : null;
     if (payload && options.tool === 'select') payload.tool = 'select';
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-    const compact = Boolean(sourceItem);
-    const width = Math.min(1120, area.width, compact ? Math.max(660, payload.size.width + 24) : 1120);
-    const previewHeight = compact ? Math.min(payload.size.height, (width - 24) * payload.size.height / payload.size.width) : 0;
+    // WebP/BMP 在渲染层解码。历史尺寸仅用于初始窗口布局，编辑比例以实际位图为准。
+    const size = payload?.size || sourceItem?.meta;
+    const compact = Boolean(sourceItem && Number.isFinite(size?.width) && size.width > 0 &&
+      Number.isFinite(size.height) && size.height > 0);
+    const width = Math.min(1120, area.width, compact ? Math.max(660, size.width + 24) : 1120);
+    const previewHeight = compact ? Math.min(size.height, (width - 24) * size.height / size.width) : 0;
     const height = Math.min(820, area.height, compact ? Math.max(210, Math.ceil(previewHeight) + 116) : 800);
     const win = windowIpc.create('editor', {
       width, height, minWidth:Math.min(640, area.width), minHeight:Math.min(compact ? 210 : 480, area.height),

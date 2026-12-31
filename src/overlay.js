@@ -370,6 +370,7 @@ function renderSelection() {
   }
   const s = state.selection;
   setHidden(selectionEl, false);
+  if (editorMode) setRootClass('has-crop', s.x > 0 || s.y > 0 || s.w < metrics.width || s.h < metrics.height);
   // 只在几何变化时写 style：拖动合帧后每帧最多 4 次写法，值没变就跳过
   if (lastSelectionBox.x !== s.x) { selectionEl.style.left = `${s.x}px`; lastSelectionBox.x = s.x; }
   if (lastSelectionBox.y !== s.y) { selectionEl.style.top = `${s.y}px`; lastSelectionBox.y = s.y; }
@@ -587,14 +588,16 @@ function positionSubBars() {
   if (!toolOptions.hidden) {
     const optH = toolOptions.offsetHeight;
     const optGap = 6;
-    const optTop = dockTop - optH - optGap;
-    const optLeft = clamp(dockLeft, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - toolOptions.offsetWidth));
+    const below = dockTop + dockH + optGap;
+    const optTop = editorMode && below + optH <= viewBottom ? below : dockTop - optH - optGap;
+    const preferred = editorMode ? dockLeft + (dockW - toolOptions.offsetWidth) / 2 : dockLeft;
+    const optLeft = clamp(preferred, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - toolOptions.offsetWidth));
     toolOptions.style.left = `${optLeft}px`;
     toolOptions.style.top = `${optTop}px`;
   }
   if (privacyRedactBar && !privacyRedactBar.hidden) {
     const minTop = editorMode ? (8 - metrics.top) : 8;
-    const anchorTop = toolOptions.hidden ? dockTop : (parseFloat(toolOptions.style.top) || dockTop);
+    const anchorTop = toolOptions.hidden ? dockTop : Math.min(dockTop, parseFloat(toolOptions.style.top));
     const barW = privacyRedactBar.offsetWidth || 320;
     const barH = privacyRedactBar.offsetHeight || 36;
     const optRight = toolOptions.hidden ? (dockLeft + dockW) : ((parseFloat(toolOptions.style.left) || dockLeft) + toolOptions.offsetWidth);
@@ -607,7 +610,7 @@ function positionSubBars() {
   for (const panel of [toolMenu, stickerGrid, watermarkPanel, qrPanel]) {
     if (panel.hidden) continue;
     const minTop = 8 - (editorMode ? metrics.top : 0);
-    const optionsTop = toolOptions.hidden ? dockTop : parseFloat(toolOptions.style.top);
+    const optionsTop = toolOptions.hidden ? dockTop : Math.min(dockTop, parseFloat(toolOptions.style.top));
     const trigger = moreButton.getBoundingClientRect();
     const anchorX = dockLeft + trigger.left - toolDock.getBoundingClientRect().left + trigger.width / 2;
     const menuLeft = clamp(anchorX - panel.offsetWidth / 2, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - panel.offsetWidth));
