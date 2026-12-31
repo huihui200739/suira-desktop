@@ -126,7 +126,7 @@
   $('tool-capture').onclick=async()=>{invalidate();counts();try{const result=await api.textTools.capture({mode,text:$('tool-source').value,operation:$('operation').value});if(!result?.ok)throw Error(result?.error||'无法开始截图');}catch(error){message(error.message,true);}};
   $('tool-image').onclick=async()=>{
     $('tool-image').closest('details').open=false;invalidate();const token=revision;busy=true;message('正在从最近图片提取文字…');counts();
-    try{const items=await api.content.list({limit:1,kinds:['image']});if(!items?.length)throw Error('还没有图片，先截图或将图片加入内容库');const result=await api.ocr.recognizeItem(items[0].id);if(token!==revision)return;if(!result?.ok)throw Error(result?.error||'提取文字失败');$('tool-source').value=result.output?.text||'';busy=false;await run();}catch(error){if(token===revision){busy=false;message(error.message,true);counts();}}
+    try{const items=await api.content.list({limit:1,kinds:['image']});if(!items?.length)throw Error('还没有图片，先截图或将图片加入素材库');const result=await api.ocr.recognizeItem(items[0].id);if(token!==revision)return;if(!result?.ok)throw Error(result?.error||'提取文字失败');$('tool-source').value=result.output?.text||'';busy=false;await run();}catch(error){if(token===revision){busy=false;message(error.message,true);counts();}}
   };
   $('swap-languages').onclick=()=>{if(!currentResult)return;const previous=$('tool-source').value,source=$('source-language').value,target=$('target-language').value;$('tool-source').value=$('tool-result').value;$('source-language').value=target;$('target-language').value=source==='auto'?(SuiraTranslateLanguage.detectLang(previous)==='zh'?'zh':'en'):source;targetChosen=true;invalidate();run();};
   for(const button of document.querySelectorAll('[data-tool-mode]')){
@@ -147,7 +147,7 @@
       const saved=await api.content.addText({text,title:mode==='translate'?'译文':'转换后的文字',source:mode==='translate'?'translate':'derived'});if(!saved?.ok)throw Error(saved?.error||'保存结果失败');
       if(token!==revision)return;
       edited=false;
-      const result=paste?await api.returnTo.commit({itemId:saved.item.id,intent:'return-and-paste'}):await api.actions.run(saved.item.id,'output.copy');if(!result?.ok)throw Error(result?.error||'复制失败');
+      const result=paste?await api.returnTo.commit({itemId:saved.item.id,intent:'return-and-paste'}):await api.actions.run(saved.item.id,'output.copy');if(!result?.ok)throw Error(result?.error||(paste?'未能粘贴，请复制结果后手动粘贴。':'未能复制，请重试。'));
       if(token===revision)message(result.message||(paste?'已粘回原处':'结果已复制'),false,!paste);
     } catch(error) {
       if(token===revision)message(error.message,true);

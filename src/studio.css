@@ -1,3 +1,4 @@
+@layer windows {
 /* Shared focus, elevation and interaction states for the workbench. */
 :root {
   --studio-wash: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -350,7 +351,7 @@ html.settings-window[data-theme=mist]:where(:not([data-accent-source]),[data-acc
   --primitive-switch-track-on:var(--ink);
   --primitive-switch-thumb-on:var(--workspace-canvas);
   --primitive-range-fill:var(--ink);
-  --primitive-range-track:var(--line-strong);
+  --primitive-range-track:var(--ink-muted);
   --wb-action-bg:var(--ink);
   --wb-action-ink:var(--workspace-canvas);
   --wb-action-hover:var(--nav-muted);
@@ -373,6 +374,7 @@ html.settings-window #page-settings {
     font-size:12px;font-weight:500;box-shadow:none;min-height:31px;border-radius:9px;
   }
   :is(.glass-select-trigger,.quiet-btn):not(.is-danger):enabled:hover {background:var(--nav-current)}
+  .glass-select-trigger {border-color:var(--ink-muted)}
   .glass-select-trigger:focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px}
   .setting-row .suira-switch-track {box-shadow:none}
   .setting-row .suira-switch-thumb {box-shadow:0 1px 3px var(--line)}
@@ -461,10 +463,11 @@ html.settings-window #page-settings label.setting-row {
   transition:background-color var(--dur-fast) var(--ease-out);
 }
 html.settings-window #page-settings label.setting-row:hover {background:var(--studio-wash)}
-html.settings-window #page-settings .setting-row > span {gap:3px}
-html.settings-window #page-settings .setting-row b {font-size:var(--text-2);font-weight:var(--label-weight)}
-html.settings-window #page-settings .setting-row small {
-  font-size:var(--text-1);line-height:var(--lh-description);color:var(--ink-muted);margin:0;font-weight:var(--reading-weight)
+html.settings-window #page-settings .setting-row > span {gap:5px}
+html.settings-window #page-settings .setting-row b {font-size:14px;font-weight:500;line-height:1.45}
+html.settings-window #page-settings .setting-row small,
+html.settings-window #page-settings .setting-row .theme-status {
+  font-size:13px;line-height:1.55;color:var(--ink-muted);margin:0;font-weight:var(--reading-weight);text-wrap:pretty;line-break:strict
 }
 html.settings-window #page-settings .sw-tabs {
   --selection-ink:var(--ink);--selection-fill:var(--nav-current);--selection-edge:transparent;
@@ -507,10 +510,10 @@ html.settings-window #page-settings .suira-switch-thumb {transition:transform va
   #settings-sections:not([hidden]) {
     -webkit-app-region:no-drag;position:relative;overflow:auto;scrollbar-width:thin;
     display:flex;flex-direction:column;gap:2px;min-height:0;border-top:var(--section-rule);padding-top:12px;
-    &::before {content:"本页目录";font:500 11px/2 var(--font-ui);color:var(--ink-muted);padding:0 12px 4px}
+    &::before {content:"本页目录";font:500 12px/2 var(--font-ui);color:var(--ink-muted);padding:0 12px 4px}
     button {
       display:block;text-align:left;position:relative;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-      min-height:30px;border-radius:8px;background:none;color:var(--nav-muted);font:450 12px var(--font-ui);
+      min-height:32px;border-radius:8px;background:none;color:var(--nav-muted);font:500 13px var(--font-ui);
       padding:5px 6px 5px 30px;border:0;
     }
     button::before {content:"";position:absolute;left:14px;top:50%;translate:0 -50%;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
@@ -562,4 +565,5 @@ html.settings-window #page-settings .suira-switch-thumb {transition:transform va
     justify-self:end;align-self:center;margin-right:20px;z-index:12;
   }
   html.settings-window #page-settings .settings-layout {padding:0 26px 30px 32px}
+}
 }

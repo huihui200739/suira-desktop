@@ -1,3 +1,4 @@
+@layer windows {
 /* Shared first-run desktop stage and inline dialog view.
    All colour values come strictly from theme.css (--tour-* tokens). */
 
@@ -872,4 +873,5 @@ dialog.panel-guide.is-standalone::backdrop {
     transition: none !important;
     animation: none !important;
   }
+}
 }

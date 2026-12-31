@@ -55,10 +55,12 @@
   function setStatus(message, tone = '') {
     clearTimeout(statusTimer);
     if (!statusEl) return;
-    statusEl.textContent = String(message || '');
+    const text = String(message || '');
+    statusEl.textContent = tone === 'error' && !/[\u4e00-\u9fff]/.test(text)
+      ? '未能完成操作，请重试。' : text;
     statusEl.title = statusEl.textContent;
     statusEl.dataset.tone = tone;
-    if (message) {
+    if (message && tone !== 'error') {
       statusTimer = setTimeout(() => {
         statusEl.textContent = statusEl.title = '';
         statusEl.dataset.tone = '';
@@ -80,6 +82,10 @@
     const chars = val.replace(/\s+/g, '').length;
     $('#ocr-copy-all').disabled = !val.trim();
     if (metaEl) metaEl.textContent = `${lines} 行 · ${chars} 字`;
+    $('#ocr-history').hidden = state.workspace === 'translate';
+    $('#ocr-undo').disabled = !past.length || !state.editable;
+    $('#ocr-redo').disabled = !future.length || !state.editable;
+    $('#ocr-source-kind').textContent = sourceEditedByUser ? '已校正' : beforeMerge !== null ? '已合并换行' : '识别原文';
   }
 
   function syncWorkspaceChrome() {
@@ -153,6 +159,7 @@
     const label = editToggleBtn.querySelector('span');
     if (label) label.textContent = state.editable ? '完成编辑' : '编辑';
     editToggleBtn.title = state.editable ? '结束编辑，切为只读' : '编辑校对文本';
+    updateMeta();
   }
 
   function syncMergeButton() {
@@ -247,15 +254,10 @@
 
   async function executeTranslate({ force = false, targetLang = '' } = {}) {
     if (state.translating) return false;
-    if (translationEditedByUser && !window.confirm('重新翻译会替换手动修改的译文。继续翻译吗？')) {
-      targetLangEl.value = state.targetLang;
-      return false;
-    }
     const reqSeq = state.seq;
     const opRev = ++state.translateOpRev;
     const reqEditRev = state.editRev;
     const chosenTarget = targetLang || state.targetLang || window.SuiraTranslateLanguage.defaultTarget(state.sourceText);
-    state.targetLang = chosenTarget;
 
     let missing = 0;
     const rawLineText = state.boxes.map((b) => b.text).join('\n').trim();
@@ -273,6 +275,10 @@
     const needPlain = !useBoxes && (force || !state.translatedText.trim());
 
     if (needBoxes || needPlain) {
+      if (translationEditedByUser && !window.confirm('重新翻译会替换手动修改的译文。继续翻译吗？')) {
+        targetLangEl.value = state.targetLang;
+        return false;
+      }
       setTranslateBusy(true);
       setStatus('正在翻译…');
       try {
@@ -287,7 +293,7 @@
           const packed = window.SuiraLiveText.packTranslationLines(groups);
           const res = await window.suira.translate.run({ text: packed, source: 'auto', target: chosenTarget });
           if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
-          if (!res?.ok) throw new Error(res?.error || '翻译失败');
+          if (!res?.ok) throw new Error(res?.error || '翻译失败，请检查离线翻译包后重试。');
           if (state.editRev !== reqEditRev) {
             setStatus('翻译期间检测到手动修改，已保留当前编辑内容');
             return false;
@@ -305,7 +311,7 @@
           if (!text) { setStatus('没有可翻译的文字', 'error'); return false; }
           const res = await window.suira.translate.run({ text, source: 'auto', target: chosenTarget });
           if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
-          if (!res?.ok) throw new Error(res?.error || '翻译失败');
+          if (!res?.ok) throw new Error(res?.error || '翻译失败，请检查离线翻译包后重试。');
           if (state.editRev !== reqEditRev) {
             setStatus('翻译期间检测到手动修改，已保留当前编辑内容');
             return false;
@@ -321,17 +327,19 @@
         }
       } catch (error) {
         if (reqSeq === state.seq && opRev === state.translateOpRev) {
-          setStatus(error?.message || '翻译失败', 'error');
+          setStatus(error?.message || '翻译失败，请检查离线翻译包后重试。', 'error');
         }
         return false;
       } finally {
         if (reqSeq === state.seq && opRev === state.translateOpRev) {
+          targetLangEl.value = state.targetLang;
           setTranslateBusy(false);
         }
       }
     }
 
     if (reqSeq !== state.seq || opRev !== state.translateOpRev) return false;
+    state.targetLang = chosenTarget;
     if (needBoxes || needPlain) translationEditedByUser = false;
     state.workspace = 'translate';
     state.mode = 'translate';
@@ -375,6 +383,44 @@
   let sourceEditedByUser = false, translationEditedByUser = false;
   let beforeMerge = null;
   const unsaved = () => sourceEditedByUser || translationEditedByUser;
+  // Changing tabs or merging lines resets native textarea undo. Keep the source history per result.
+  const past = [], future = [];
+  let typingUntil = 0;
+  const snapshot = () => ({ text: state.sourceText, beforeMerge, dirty: sourceEditedByUser });
+  function rememberSource(event) {
+    const typing = event?.inputType === 'insertText' || event?.isComposing;
+    const now = performance.now();
+    if (!typing || now >= typingUntil) {
+      past.push(snapshot());
+      if (past.length > 30) past.shift();
+    }
+    typingUntil = typing ? now + 600 : 0;
+    future.length = 0;
+  }
+  function restoreSource(from, to) {
+    if (!from.length || !state.editable || state.workspace !== 'ocr') return;
+    to.push(snapshot());
+    const entry = from.pop();
+    typingUntil = 0;
+    state.editRev++;
+    state.sourceText = editorEl.value = entry.text;
+    beforeMerge = entry.beforeMerge;
+    sourceEditedByUser = entry.dirty;
+    syncMergeButton();
+    updateMeta();
+    editorEl.focus();
+    setStatus(from === past ? '已撤销校正' : '已重做校正', 'ok');
+  }
+  $('#ocr-undo').onclick = () => restoreSource(past, future);
+  $('#ocr-redo').onclick = () => restoreSource(future, past);
+  editorEl.addEventListener('keydown', event => {
+    if (state.workspace !== 'ocr' || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    if (key === 'y' || event.shiftKey) restoreSource(future, past);
+    else restoreSource(past, future);
+  });
   window.addEventListener('beforeunload', event => {
     if (!unsaved()) return;
     event.preventDefault();
@@ -387,6 +433,7 @@
     if (incomingSeq && incomingSeq <= state.seq) return;
     if (unsaved() && !window.confirm('新结果会替换当前修改。仍要打开新结果吗？')) return;
     sourceEditedByUser = translationEditedByUser = false;
+    past.length = future.length = typingUntil = 0;
     beforeMerge = null;
     state.seq = incomingSeq;
     setStatus('');
@@ -400,6 +447,7 @@
     state.naturalW = state.naturalH = 0;
     liveLayerEl.replaceChildren();
     $('#ocr-win-left').hidden = !data.dataUrl;
+    sizePanes();
     state.dataUrl = String(data.dataUrl || '');
     state.boxes = Array.isArray(data.boxes) ? data.boxes.map((b) => ({ ...b })) : [];
     state.workspace = data.mode === 'translate' ? 'translate' : 'ocr';
@@ -453,7 +501,7 @@
     }
   }
 
-  editorEl?.addEventListener('input', () => {
+  editorEl?.addEventListener('input', event => {
     state.editRev += 1;
     if (state.workspace === 'translate' && state.activeTab !== 'source') {
       translationEditedByUser = true;
@@ -471,6 +519,7 @@
       syncWorkspaceChrome();
       renderLiveOverlay();
     } else {
+      rememberSource(event);
       sourceEditedByUser = true;
       state.sourceText = editorEl.value;
       // A manual correction supersedes the earlier merge snapshot.
@@ -544,6 +593,7 @@
   $('#ocr-merge-btn')?.addEventListener('click', () => {
     const text = currentPrimaryText();
     if (!text.trim()) return;
+    rememberSource();
     const restore = beforeMerge !== null;
     const next = restore ? beforeMerge : window.SuiraTextSpacing.mergeLines(text, { ocr: true });
     beforeMerge = restore ? null : text;
@@ -582,7 +632,7 @@
       res = await window.suira?.ocr?.extractTable?.(payload);
     } catch (error) {
       if (reqSeq !== state.seq) return;
-      setStatus(error?.message || '提取表格失败', 'error');
+      setStatus(error?.message || '未能提取表格，请重新框选完整表格。', 'error');
       return;
     } finally { extracting = false; }
     if (reqSeq !== state.seq) return;
@@ -605,6 +655,7 @@
         editorEl.value = res.markdown || res.tsv;
         editorEl.dispatchEvent(new Event('input'));
         sourceEditedByUser = false;
+        updateMeta();
       }
       setStatus(
         copyFormat === 'markdown'
@@ -617,6 +668,7 @@
         editorEl.value = res.code;
         editorEl.dispatchEvent(new Event('input'));
         sourceEditedByUser = false;
+        updateMeta();
       }
       setStatus('已按缩进还原代码并复制', 'ok');
     } else {
@@ -633,9 +685,9 @@
     try {
       const res = await api?.copyText?.(text);
       if (res?.ok) setStatus(`已复制原文（${text.length} 字）`, 'ok');
-      else setStatus(res?.error || '复制失败', 'error');
+      else setStatus(res?.error || '未能复制，请重试。', 'error');
     } catch (error) {
-      setStatus(error?.message || '复制失败', 'error');
+      setStatus(error?.message || '未能复制，请重试。', 'error');
     }
   });
 
@@ -672,9 +724,9 @@
       if (state.seq !== requestSeq) return;
       if (res?.canceled) { setStatus('已取消'); return; }
       if (res?.ok) setStatus(res.message || '已加入任务', 'ok');
-      else setStatus(res?.error || '加入任务失败', 'error');
+      else setStatus(res?.error || '未能加入任务，请重新选择任务。', 'error');
     } catch (error) {
-      if (state.seq === requestSeq) setStatus(error?.message || '加入任务失败', 'error');
+      if (state.seq === requestSeq) setStatus(error?.message || '未能加入任务，请重新选择任务。', 'error');
     } finally { addingToShelf = false; }
   };
   $('#ocr-shelf-btn')?.addEventListener('click', addToShelf);
@@ -687,9 +739,9 @@
       const res = await api?.copyText?.(text);
       const label = state.workspace === 'translate' ? (state.activeTab === 'source' ? '原文' : '译文') : '全文';
       if (res?.ok) setStatus(`已复制${label}`, 'ok');
-      else setStatus(res?.error || '复制失败', 'error');
+      else setStatus(res?.error || '未能复制，请重试。', 'error');
     } catch (error) {
-      setStatus(error?.message || '复制失败', 'error');
+      setStatus(error?.message || '未能复制，请重试。', 'error');
     }
   });
 
@@ -711,7 +763,42 @@
     }
   });
 
+  const divider = $('#ocr-divider');
+  const body = divider.parentElement;
+  let split = null;
+  function sizePanes(left) {
+    const width = body.clientWidth;
+    if (!width || $('#ocr-win-left').hidden) return;
+    const min = Math.min(248, width * .4);
+    const max = Math.max(min, width - 312);
+    if (left != null) split = Math.max(min, Math.min(max, left)) / width;
+    if (split == null) body.style.removeProperty('--editor-width');
+    else body.style.setProperty('--editor-width', (width - Math.round(Math.max(min, Math.min(max, split * width)))) + 'px');
+    const percent = value => Math.round(100 * value / width);
+    divider.setAttribute('aria-valuemin', percent(min));
+    divider.setAttribute('aria-valuemax', percent(max));
+    divider.setAttribute('aria-valuenow', percent($('#ocr-win-left').offsetWidth));
+  }
+  divider.onpointerdown = event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    divider.focus({preventScroll:true});
+    divider.setPointerCapture(event.pointerId);
+  };
+  divider.onpointermove = event => {
+    if (divider.hasPointerCapture(event.pointerId)) sizePanes(event.clientX - body.getBoundingClientRect().left);
+  };
+  divider.ondblclick = () => { split = null; sizePanes(); };
+  divider.onkeydown = event => {
+    const x = $('#ocr-win-left').offsetWidth;
+    const step = event.shiftKey ? 48 : 12;
+    const positions = {Home:0, End:body.clientWidth, ArrowLeft:x-step, ArrowRight:x+step};
+    if (!Object.hasOwn(positions,event.key)) return;
+    event.preventDefault();
+    sizePanes(positions[event.key]);
+  };
   if (typeof ResizeObserver === 'function' && viewportEl) {
+    new ResizeObserver(() => sizePanes()).observe(body);
     let raf = 0;
     const ro = new ResizeObserver(() => {
       if (raf) return;

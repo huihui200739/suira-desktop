@@ -7,7 +7,7 @@
  * 页面只适配这个视口，不自己改窗口尺寸。隐藏与失焦由主进程负责，页面不额外处理。
  *
  * 职责：
- * - 从 window.suira.content 拉取内容库列表，按类型渲染卡片：
+ * - 从 window.suira.content 拉取素材库列表，按类型渲染卡片：
  *   图片用 thumbnail 缩略图，文字用前 180 字摘要，files 用文件名 + 文件数，link 用域名；
  * - 单击卡片或按 Enter 粘贴到输入窗口，左上角圆圈用于多选；
  * - 置顶时粘贴后保留窗口，主进程负责窗口状态和安全的焦点交接；
@@ -107,7 +107,10 @@
 
   function errorText(error, fallback) {
     const message = error && typeof error.message === 'string' ? error.message.trim() : '';
-    return message ? `${fallback}：${message}` : fallback;
+    const reason = message && message !== fallback && !/^(?:Error|TypeError|ReferenceError|Error invoking|Cannot |ENOENT|EACCES|EPERM)/i.test(message) ? message : '';
+    if (reason) return `${fallback}：${reason}`;
+    if (fallback === '复制失败') return '未能复制，请重试。若仍失败，请关闭占用剪贴板的应用。';
+    return fallback.includes('重试') ? fallback : fallback + '，请重试。';
   }
 
   /** 与 src/app.js 的 relativeTime 保持一致，两处显示同一套相对时间。 */
@@ -267,13 +270,15 @@
 
   function cardButton(action, item) {
     const [label, icon] = CARD_ACTIONS[action];
-    const name = action === 'select' && item.kind === 'image' ? '勾选图片以分享'
+    const name = action === 'select' && item.kind === 'image' ? '多选图片'
+      : action === 'more' && item.kind === 'image' ? '更多图片操作'
+      : action === 'copy' && item.kind === 'image' ? '复制图片（Ctrl+C）'
       : action === 'favorite' && item.pinned ? '取消收藏'
       : action === 'edit' && item.kind === 'image' ? '改图 · 裁剪与标注' : label;
     const extra = action === 'favorite' ? ` aria-pressed="${item.pinned}"`
       : action === 'select' ? ' class="card-select" aria-pressed="false"'
       : action === 'tag' ? ` aria-haspopup="dialog" aria-controls="bar-tag-popover" aria-expanded="false"${item.tags?.length ? ' aria-pressed="true"' : ''}`
-      : action === 'share' ? ' aria-haspopup="dialog" aria-controls="bar-share" aria-expanded="false"' : '';
+      : action === 'more' && item.kind === 'image' ? ' aria-haspopup="dialog" aria-controls="bar-share" aria-expanded="false"' : '';
     return `<button type="button" tabindex="-1" data-card-action="${action}"${extra} aria-label="${name}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`;
   }
 
@@ -332,8 +337,7 @@
 
     const actions = ['preview'];
     if (item.kind === 'image') {
-      if (state.barApi?.saveImage) actions.push('save');
-      if (state.returnApi) actions.push('share');
+      if (state.returnApi) actions.push('copy');
       if (window.suira?.imageEditor?.open) actions.push('edit');
       if (window.suira?.actions?.run) actions.push('pin');
     } else if (item.kind === 'text' || item.kind === 'link') {
@@ -343,9 +347,9 @@
     } else if (state.returnApi) {
       actions.push('plain', 'copy');
     }
-    if (state.contentApi?.setTags) actions.push('tag');
+    if (item.kind !== 'image' && state.contentApi?.setTags) actions.push('tag');
     if (state.contentApi?.togglePin) actions.push('favorite');
-    if (window.suira?.actions) actions.push('more');
+    if (window.suira?.actions || (item.kind === 'image' && (state.barApi?.saveImage || state.contentApi?.setTags || state.returnApi))) actions.push('more');
     const appName = item.appName || SOURCE_LABELS[item.sourceType] || '本机';
     const ownSource = item.sourceType === 'screenshot' || /^(随序|suira)(?:截图|\.exe|$)/i.test(appName);
     const source = ownSource ? '<span class="card-source-icon" role="img" aria-label="随序" title="随序"><img alt="" src="../assets/suira-icon-runtime.png" draggable="false"></span>' : `<span class="card-source-icon"${item.appName ? ` data-source-app="${escapeHtml(item.appName)}"` : ''} role="img" aria-label="来源：${escapeHtml(appName)}" title="${escapeHtml(appName)}"><span>${escapeHtml(appName.slice(0, 1).toUpperCase())}</span></span>`;
@@ -528,7 +532,7 @@
     if (sendBtn) {
       sendBtn.hidden = count === 0;
       sendBtn.disabled = state.sharingImages;
-      sendBtn.textContent = `一次发送 ${count} 张图`;
+      sendBtn.textContent = `${state.barApi?.sendImages ? '粘贴' : '复制'} ${count} 张图片`;
     }
     if (count === 0 && shareAnchor === button) closeShare();
     button.hidden = count === 0;
@@ -557,7 +561,7 @@
         badge = document.createElement('span');
         badge.className = 'card-check-order';
         badge.setAttribute('aria-hidden', 'true');
-        card.prepend(badge);
+        card.querySelector('.card-select').append(badge);
       }
       badge.textContent = String(order);
     } else if (badge) {
@@ -576,10 +580,11 @@
       if (busy) button.setAttribute('aria-disabled', 'true');
       else button.removeAttribute('aria-disabled');
       if (action === 'select') {
+        if (card.dataset.kind === 'image') button.setAttribute('aria-label', checked ? '取消勾选第 ' + badge.textContent + ' 张图片' : '多选图片');
         const batchSelectable = card.dataset.kind === 'image' && state.barApi?.copyImages;
         button.setAttribute('aria-pressed', String(batchSelectable ? checked : active && !state.checkedImages.size));
       }
-      if (action === 'share') button.setAttribute('aria-expanded', String(button === shareAnchor));
+      if (action === 'more' && card.dataset.kind === 'image') button.setAttribute('aria-expanded', String(button === shareAnchor || button === tagAnchor));
       if (action === 'tag') button.setAttribute('aria-expanded', String(button === tagAnchor));
     }
     for (const fmtBtn of card.querySelectorAll('.card-color-fmt')) {
@@ -606,7 +611,10 @@
     const actionId = state.visible && !state.previewItem ? currentSelectedId() : '';
     const anchor = actionId ? selected?.querySelector('.card-more-slot') : null;
     const parent = anchor || $('.bar-body');
-    if (actionHost.parentElement !== parent) parent.append(actionHost);
+    if (actionHost.parentElement !== parent) {
+      if (actionHost.contains(shareAnchor)) closeShare();
+      parent.append(actionHost);
+    }
     if (actionHost.dataset.itemId !== actionId) {
       actionHost.dataset.itemId = actionId;
       actionHost.dispatchEvent(new Event('bar-selection-change'));
@@ -762,7 +770,7 @@
           if (card.contains(shareAnchor)) closeShare();
           card.innerHTML = next.innerHTML;
           if (hadTagAnchor) {
-            tagAnchor = card.querySelector('[data-card-action="tag"]');
+            tagAnchor = card.querySelector('[data-card-action="tag"]') || card.querySelector('[data-card-action="more"]');
             tagAnchor?.setAttribute('aria-expanded', 'true');
           }
           if (action) card.querySelector(`[data-card-action="${action}"]`)?.focus({ preventScroll: true });
@@ -1432,16 +1440,18 @@
     sharePanel.replaceChildren();
   }
 
-  function showShareMenu(button, choices) {
+  function showShareMenu(button, choices, label = '选择操作') {
     const wasOpen = shareAnchor === button && sharePanel.matches(':popover-open');
     closeShare();
     if (wasOpen) return;
     shareAnchor = button;
+    sharePanel.setAttribute('aria-label', label);
     button.setAttribute('aria-expanded', 'true');
-    for (const [label, run] of choices) {
+    for (const [label, run, action] of choices) {
       const choice = document.createElement('button');
       choice.type = 'button';
       choice.textContent = label;
+      if (action) choice.dataset.imageAction = action;
       choice.addEventListener('click', () => {
         closeShare();
         button.focus({ preventScroll: true });
@@ -1454,14 +1464,32 @@
     sharePanel.style.right = `${Math.max(8, innerWidth - rect.right)}px`;
     sharePanel.style.maxHeight = Math.max(64, innerHeight - rect.bottom - 12) + 'px';
     sharePanel.showPopover();
+    sharePanel.style.right = Math.max(8, Math.min(innerWidth - rect.right, innerWidth - sharePanel.offsetWidth - 8)) + 'px';
     sharePanel.firstElementChild.focus({ preventScroll: true });
   }
 
-  function openShare(item, button) {
-    const label = item.kind === 'image' ? '复制图片以分享' : item.kind === 'link' ? '复制链接以分享' : '复制文字以分享';
-    const choices = [[label, () => copySelected('share', item)]];
-    if (item.kind === 'image' && state.barApi?.saveImage) choices.push(['下载原图以分享', () => runImageAction(item, 'save')]);
-    showShareMenu(button, choices);
+  function openActionStrip() {
+    const summary = actionHost.querySelector('summary');
+    if (!summary) return;
+    summary.focus({ preventScroll: true });
+    const menu = actionHost.querySelector('[popover]');
+    menu?.addEventListener('toggle', () => {
+      if (menu.matches(':popover-open')) menu.querySelector('input')?.focus({ preventScroll: true });
+    }, {once:true});
+    summary.parentElement.open = true;
+  }
+
+  function openImageMenu(item, button) {
+    // The selected card replaces its placeholder button with the shared action strip.
+    const summary = actionHost.querySelector('summary');
+    if (summary?.getClientRects().length) button = summary;
+    const choices = [];
+    if (state.barApi?.saveImage) choices.push(['保存原图…', () => runImageAction(item, 'save'), 'save']);
+    if (state.returnApi) choices.push(['复制图片以分享', () => copySelected('share', item), 'share']);
+    if (state.contentApi?.setTags) choices.push(['分组标签…', () => openTagPopover(item, button), 'tag']);
+    if ($('#bar-action-strip summary')) choices.push(['全部操作（Ctrl+K）', openActionStrip, 'actions']);
+    if (choices.length) showShareMenu(button, choices, '更多图片操作');
+    else openActionStrip();
   }
 
   async function copyCheckedImages() {
@@ -1538,7 +1566,7 @@
     const morph = window.SuiraUI?.morphProgressButton?.($('#bar-send-images'), { activeText: `打包 ${ids.length} 张`, durationMs: 360, restoreOnFinish: false });
     try {
       const result = await state.barApi.sendImages(ids);
-      if (!result?.ok) throw new Error(result?.error || '批量发送失败');
+      if (!result?.ok) throw new Error(result?.error || '未能粘贴，请重试或选择复制原图');
       const count = result.count || ids.length;
       morph?.finish((result.pasted ? '已粘贴 ' : '已复制 ') + count + ' 张', 800);
       state.batchMode = false;
@@ -1547,11 +1575,11 @@
       if (result.pasted) {
         showNotice(`已粘贴 ${count} 张图片到输入框`, false, true);
       } else {
-        showNotice(`已复制 ${count} 张原图到剪贴板，按 Ctrl+V 即可一次发送`, false, true);
+        showNotice(`已复制 ${count} 张原图到剪贴板，按 Ctrl+V 粘贴`, false, true);
       }
     } catch (error) {
       morph?.cancel();
-      showNotice(errorText(error, '批量发送失败'), true);
+      showNotice(errorText(error, '未能粘贴，请重试或选择复制原图'), true);
     } finally {
       clearGather();
       state.sharingImages = false;
@@ -1608,7 +1636,7 @@
     } else {
       syncSelection();
     }
-    showNotice('已开启多选发图：点击图片勾选，完成后点「一次发送」');
+    showNotice('已开启多选，点击图片勾选后可' + (state.barApi?.sendImages ? '粘贴或复制' : '复制') + '。');
   }
 
   async function openLink(item) {
@@ -1722,6 +1750,14 @@
       return;
     }
     if (shareAnchor) {
+      if (['ArrowDown','ArrowUp','Home','End'].includes(key)) {
+        event.preventDefault();
+        const options = [...sharePanel.querySelectorAll('button')];
+        const index = options.indexOf(document.activeElement);
+        const next = key === 'Home' ? 0 : key === 'End' ? options.length - 1 :
+          (index + (key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        options[next]?.focus();
+      }
       if (key === 'Escape') {
         event.preventDefault();
         const button = shareAnchor;
@@ -2084,7 +2120,6 @@
       if (toggleBatchImage(state.items[index])) state.lastCheckedIndex = index;
       else card.focus({ preventScroll: true });
     } else if (action === 'preview') previewSelected(false);
-    else if (action === 'share') openShare(state.items[index], button);
     else if (action === 'tag') openTagPopover(state.items[index], button);
     else if (action === 'plain') submitSelected({ plainText: true });
     else if (action === 'open') openLink(state.items[index]);
@@ -2092,9 +2127,8 @@
     else if (action === 'copy') copySelected('selection');
     else if (action === 'favorite') toggleSelectedPin();
     else if (action === 'more') {
-      const summary = $('#bar-action-strip summary');
-      summary?.focus({ preventScroll: true });
-      summary?.click();
+      if (state.items[index].kind === 'image') openImageMenu(state.items[index], button);
+      else openActionStrip();
     } else if (IMAGE_ACTIONS.includes(action)) {
       runImageAction(state.items[index], action);
     }
@@ -2213,6 +2247,13 @@
   }
 
   function bindStaticEvents() {
+    actionHost.addEventListener('click', event => {
+      const summary = event.target.closest('summary');
+      const item = state.items[state.selected];
+      if (!summary || item?.kind !== 'image' || summary.parentElement.open) return;
+      event.preventDefault();
+      openImageMenu(item, summary);
+    });
     const track = $('#bar-track');
     setupDesigner();
     document.addEventListener('keydown', onKeyDown);
@@ -2290,11 +2331,11 @@
     });
     $('#bar-library')?.addEventListener('click', async () => {
       try {
-        if (typeof window.suira?.quick?.showMain !== 'function') throw new Error('内容库接口不可用');
+        if (typeof window.suira?.quick?.showMain !== 'function') throw new Error('素材库接口不可用');
         const result = await window.suira.quick.showMain('library');
         if (result?.ok === false) throw new Error(result.error || '打开失败');
         await hideBar();
-      } catch (error) { showNotice(errorText(error, '无法打开内容库'), true); }
+      } catch (error) { showNotice(errorText(error, '无法打开素材库'), true); }
     });
     if (track) {
       track.addEventListener('scroll', () => {
@@ -2332,7 +2373,7 @@
         [`复制 ${state.checkedImages.size} 张原图`, copyCheckedImages]
       ];
       if (typeof state.barApi?.sendImages === 'function') {
-        choices.push([`一次发送 ${state.checkedImages.size} 张到当前窗口`, sendCheckedImages]);
+        choices.push([`粘贴 ${state.checkedImages.size} 张图片到当前窗口`, sendCheckedImages]);
       }
       if (typeof window.suira?.lanTransfer?.open === 'function') {
         choices.push([`扫码传给手机（${state.checkedImages.size} 张）`, shareCheckedImagesToLan]);

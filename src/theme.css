@@ -1,4 +1,6 @@
 @layer tokens, reset, layout, surfaces, components, motion, overrides;
+/* Window-specific styles previously outside the layer order still take precedence. */
+@layer windows;
 
 /* Floating voice controls keep a dark surface over any desktop. */
 @layer tokens {

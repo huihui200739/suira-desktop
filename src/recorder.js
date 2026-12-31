@@ -850,7 +850,9 @@
     try {
       const result = await window.suira.recorder.directory?.(pick);
       if (result?.path) {
-        $('rec-path').textContent = result.path;
+        const folder = result.path.split(/[\\/]/).filter(Boolean).at(-1);
+        $('rec-path').textContent = folder && !folder.endsWith(':') ? folder : result.path;
+        $('rec-directory').setAttribute('aria-label', '更改录屏保存位置，当前为 ' + result.path);
         $('rec-directory').title = result.path;
       }
     } catch { setStatus('保存位置不可用，请重新选择'); }
@@ -1254,7 +1256,7 @@
     if (!reviewState || exporting || !window.confirm('丢弃本次录制并重录？未保存的视频将无法恢复。')) return;
     clearReviewState();
     void setRecorderMode('setup');
-    setStatus('已丢弃本次录制，随时可以重新开始');
+    setStatus('已丢弃录制');
   });
   $('rec-export')?.addEventListener('click', exportFromReview);
   $('rec-refresh')?.addEventListener('click', () => loadSources());
@@ -1315,7 +1317,7 @@
   }
   if(delayButton)delayButton.onclick=()=>{
     delaySeconds=delaySeconds===0?3:delaySeconds===3?5:0;
-    delayButton.textContent=delaySeconds?delaySeconds+' 秒':'立即';
+    delayButton.textContent=delaySeconds?delaySeconds+' 秒':'无倒计时';
     delayButton.setAttribute('aria-pressed',String(Boolean(delaySeconds)));
   };
   $('rec-start').onclick = ()=>{

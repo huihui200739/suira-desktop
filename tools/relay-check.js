@@ -96,7 +96,7 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const v=await fn();
  assert.deepEqual(fs.readFileSync(path.join(tmp,'fixture.png')),original);
  fs.writeFileSync(saveChoice,savedImage);
  assert.equal((await main.evaluate(`window.suira.clipboardBar.saveImage(${JSON.stringify(sourceImage.id)})`)).ok,false);
- await bar.evaluate(`document.querySelector('[data-id="${sourceImage.id}"] [data-card-action=save]').click();true`);
+ await bar.evaluate(`document.querySelector('[data-id="${sourceImage.id}"] [data-card-action=more]').click();document.querySelector('#bar-share [data-image-action=save]').click();true`);
  await until(()=>bar.evaluate(`document.getElementById('bar-notice').textContent==='图片已保存'`));
  assert.deepEqual(fs.readFileSync(savedImage),original);
  console.log('PASS 卡片更多操作、另存取消、原图保护及字节一致的图片导出');

@@ -1,3 +1,4 @@
+@layer windows {
 header.sheet {display:flex;align-items:center;gap:3px;-webkit-app-region:drag;padding:0 9px 0 5px;border-radius:28px}
 .handle {width:19px;flex:none;height:36px;display:grid;place-items:center;cursor:move;color:var(--ink-faint)}
 .handle::after {content:"";width:10px;height:15px;background:radial-gradient(circle,currentColor 1.1px,transparent 1.35px) 0 0/5px 5px}
@@ -46,3 +47,4 @@ section label .detail::before {display:inline-block;content:"";width:7px;height:
 #remove {color:var(--ink-muted)}
 #remove:disabled {color:var(--ink-faint)}
 #remove:enabled:hover,#remove.confirm {color:var(--danger)}
+}

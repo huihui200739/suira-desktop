@@ -292,7 +292,7 @@ function keyMarkup(key) {
     : key.state === 'unimplemented' ? `${key.key}：${key.label}（尚未实现）` : `${key.key}：未绑定`;
   return `<button class="${classes.join(' ')}" type="button" data-key="${escapeHtml(key.key)}" data-action="${escapeHtml(key.actionId)}" data-state="${escapeHtml(key.state)}" aria-label="${escapeHtml(aria + (special ? '，全局快捷键 ' + display : ''))}" data-hint="${escapeHtml(title)}">
     ${bound || custom ? '<span class="key-contact" aria-hidden="true"></span>' : ''}<span class="key-card"><span class="key-face">${inner}<span class="key-reflection" aria-hidden="true"></span></span></span>
-    ${bound || custom || key.state === 'unimplemented' ? `<span class="key-name">${escapeHtml(key.label)}</span>` : ''}
+    ${bound || custom || key.state === 'unimplemented' ? `<span class="key-name">${key.label === 'Markdown' ? 'Mark<wbr>down' : escapeHtml(key.label)}</span>` : ''}
   </button>`;
 }
 

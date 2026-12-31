@@ -361,7 +361,7 @@ async function until(fn, label = 'state') {
   await page.send('Input.dispatchKeyEvent', { type:'keyDown', key:'Tab', code:'Tab', windowsVirtualKeyCode:9 });
   await page.evaluate('document.activeElement?.blur();document.querySelector("[data-page=library]").focus();true');
   await until(() => page.evaluate('!document.getElementById("surface-hint").hidden'));
-  assert.equal(await page.evaluate('document.getElementById("surface-hint").textContent'), '内容库');
+  assert.equal(await page.evaluate('document.getElementById("surface-hint").textContent'), '素材库');
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: '\\', code: 'Backslash', modifiers: 2 });
   await until(async () => near((await geometry()).rail, 184));
   await page.evaluate('document.getElementById("task-search").focus();true');

@@ -1,3 +1,4 @@
+@layer windows {
 #web-guide {
   padding:20px 24px 16px;margin:auto;width:min(492px,94vw);max-height:94vh;overflow:auto;
   background:var(--paper-raised);color:var(--ink);border:1px solid var(--line);
@@ -60,3 +61,4 @@
 @keyframes web-tap {25%,42% {background:transparent} 30%,37% {background:var(--seal);color:var(--seal-on)}}
 @keyframes web-route {34% {stroke-dashoffset:0} 52%,100% {stroke-dashoffset:-64px} 41%,48% {stroke:var(--seal)}}
 @keyframes web-arrive {48%,65% {transform:none} 55% {transform:translateY(-5px) scale(1.07)}}
+}

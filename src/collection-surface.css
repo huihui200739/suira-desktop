@@ -1,3 +1,4 @@
+@layer windows {
 /* Framed by transparent window margins so floating controls keep their own silhouette. */
 :root {
   --collect-edge:color-mix(in srgb,var(--ink) 16%,transparent);
@@ -66,3 +67,4 @@ button:hover .task-folder-mark .insert {transform:translateY(-2px) rotate(5deg)}
 @media(prefers-reduced-motion:reduce){:is(.collect-window,.is-collection) *{animation:none!important;transition:none!important}}
 
 .is-collection button.suira-atoast-title .task-folder-mark {width:32px;height:22px}
+}

@@ -892,11 +892,11 @@ async function performShelfAction(type, itemId, meta = {}) {
     if (taskItem?.kind === 'image') {
       showActionToast({
         title: '图片已复制到剪贴板',
-        subtitle: taskItem.title || '可一键贴图或编辑标注',
+        subtitle: taskItem.title || '可一键钉图或编辑标注',
         type: 'copied',
         thumbnail: taskItem.thumbnail || '',
         actions: [
-          { id: 'pin', label: '贴图', primary: true, onClick: () => window.suira.actions.run(itemId, 'image.pin') },
+          { id: 'pin', label: '钉图', primary: true, onClick: () => window.suira.actions.run(itemId, 'image.pin') },
           { id: 'edit', label: '编辑', onClick: () => window.suira.imageEditor.open({ itemId }) }
         ]
       });
@@ -3317,7 +3317,7 @@ function installEvents() {
       const result = await window.suira.content.addText({ text, source: 'clipboard' });
       if (!result?.ok) throw new Error(result?.error || '读取失败');
       const added = await window.suira.tasks.addItem({ taskId, itemId: result.item.id });
-      if (!added?.ok) throw new Error(added?.error || '未能加入任务，内容已保留在内容库');
+      if (!added?.ok) throw new Error(added?.error || '未能加入任务，内容已保留在素材库');
       window.SuiraUI?.deliverPulse?.(button, { direction: 'up' });
       showGlobalToast('已加入任务', 'success');
       await refreshShelf();

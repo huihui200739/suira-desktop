@@ -57,7 +57,7 @@
           <section class="station" id="station" aria-label="任务首页">
             <div class="station-tools">
               <button id="collect-open" popovertarget="collect-menu"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 14v4q0 2 2 2h12q2 0 2-2v-4"/></svg><span>随手收集</span></button>
-              <button id="web-guide-open" title="将帖子正文、配图和来源一起收进任务"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>网页收集</button>
+              <button id="web-guide-open" title="将帖子正文、配图和来源一起加入任务"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>网页收集</button>
               <button id="station-all" title="查找任务或内容"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>全部任务 <kbd>Ctrl F</kbd></button>
               <button id="station-new" title="新建任务"><svg data-icon="add"></svg>新建任务</button>
             </div>
@@ -85,7 +85,7 @@
                   <button id="station-send" type="submit" title="收下 (Enter)" aria-label="收下" disabled><svg viewBox="0 0 24 24"><path d="M20 5v8a2 2 0 0 1-2 2H4m5-5-5 5 5 5"/></svg></button>
                 </div>
                 <div class="station-under">
-                  <label>收进 <select aria-label="收进任务" id="station-target" data-menu="task" data-return-focus="station-input"></select></label>
+                  <label>收进 <select aria-label="加入任务" id="station-target" data-menu="task" data-return-focus="station-input"></select></label>
                   <span>Ctrl + ↓ 选任务　　 Shift + 回车换行</span>
                 </div>
               </form>
@@ -554,7 +554,7 @@
               <details class="setting-disclosure">
                 <summary>截图后自动处理（Pro）</summary>
                 <div class="setting-disclosure-body">
-                  <p>截图完成后在后台自动提字、整理段落或翻译并归入「临时收集」（Pro 权益）。</p>
+                  <p>截图完成后在后台自动提取文字、整理段落或翻译并归入「临时收集」（Pro 权益）。</p>
                   <label><input type="radio" name="capture-flow" value="off"> 关闭</label>
                   <label><input type="radio" name="capture-flow" value="archive"> 本地整理并归档</label>
                   <label><input type="radio" name="capture-flow" value="translate"> 整理、翻译并归档</label>
@@ -590,7 +590,7 @@
                   </div>
                   <label class="setting-row"><span><b>强调色来源</b><small id="theme-status" class="theme-status" role="status">所有窗口即时生效，明暗模式保持当前选择。</small></span><select id="setting-accent-source"><option value="preset">主题预设</option><option value="windows">Windows 强调色</option><option value="wallpaper">桌面壁纸</option></select></label>
                   <div class="setting-title"><b>悬浮面板</b></div>
-                  <label class="setting-row"><span><b>悬浮板通透度</b><small>只影响悬浮面板，工作台保持纯色</small></span><span class="glass-density"><input id="setting-panel-material" class="suira-range" data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮板通透度"><output>实时玻璃</output></span></label>
+                  <label class="setting-row"><span><b>悬浮面板透明度</b><small>只影响悬浮面板，工作台保持纯色</small></span><span class="glass-density"><input id="setting-panel-material" class="suira-range" data-glass-setting type="range" min="0" max="3" step="1" value="1" aria-label="悬浮面板透明度"><output>实时玻璃</output></span></label>
                   <label class="setting-row"><span><b>紧凑面板</b><small>只显示已绑定键帽</small></span><span class="suira-switch"><input id="setting-panel-compact" type="checkbox"><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
                   <label class="setting-row"><span><b>面板最近内容</b><small>展示 60 秒内复制或截图的快捷操作</small></span><span class="suira-switch"><input id="setting-panel-recent" type="checkbox" checked><span class="suira-switch-track" aria-hidden="true"><span class="suira-switch-thumb"></span></span></span></label>
                 </div>
@@ -662,10 +662,10 @@
             </section>
             <section class="setting-card" id="recipe-settings">
               <details class="setting-accordion">
-                <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h8M5 12h14M5 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="19" cy="17" r="2"/></svg></span><span><b>多步骤组合动作</b><small>将提字、整理、复制等步骤串成一键动作；免费可建 2 条，Pro 无限条数</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
+                <summary class="setting-accordion-head"><span class="setting-title-main"><span class="setting-badge" data-tone="violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h8M5 12h14M5 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="19" cy="17" r="2"/></svg></span><span><b>多步骤组合动作</b><small>将提取文字、整理、复制等步骤串成一键动作；免费可建 2 条，Pro 无限条数</small></span></span><span class="setting-accordion-arrow" aria-hidden="true">展开配置</span></summary>
                 <div class="setting-accordion-body">
-                  <div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="archive">截图整理到任务</button><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提字整理</button><button type="button" class="quiet-btn" data-recipe-tpl="json">格式整理</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div>
-                  <div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>试跑预览</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="3" placeholder="粘贴一段示例文字测试效果…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「试跑」查看输出</pre></div></div>
+                  <div class="recipe-templates" id="recipe-templates"><button type="button" class="quiet-btn" data-recipe-tpl="archive">截图整理到任务</button><button type="button" class="quiet-btn" data-recipe-tpl="ocr-clean">提取并整理文字</button><button type="button" class="quiet-btn" data-recipe-tpl="json">格式整理</button><button type="button" class="quiet-btn" data-recipe-tpl="links">提取链接去重</button><button type="button" class="quiet-btn" data-recipe-tpl="simplified">去空行转简体</button></div>
+                  <div class="recipe-builder-grid"><div class="recipe-fields"><label>已保存的组合动作<select id="recipe-existing"><option value="">新建组合动作</option></select></label><label>名称<input id="recipe-name" maxlength="60" placeholder="例如：提取文字、整理并转为简体"></label><div id="recipe-steps" class="recipe-pipeline"></div><button id="recipe-add-step" class="quiet-btn" type="button">＋ 添加步骤</button><label>执行后<select id="recipe-commit"><option value="">预览结果</option><option value="output.copy">复制结果</option><option value="output.shelf">加入任务</option></select></label><div class="recipe-buttons"><button id="recipe-save" class="primary-btn" type="button">保存</button><button id="recipe-new" class="quiet-btn" type="button">新建</button><button id="recipe-delete" class="quiet-btn" type="button" disabled>删除</button></div><p id="recipe-status" role="status"></p></div><div class="recipe-sandbox"><div class="recipe-sandbox-head"><b>试跑预览</b><button id="recipe-sandbox-run" class="quiet-btn" type="button">试跑</button></div><textarea id="recipe-sandbox-input" class="text-input" rows="3" placeholder="粘贴一段示例文字测试效果…"></textarea><pre id="recipe-sandbox-output" class="recipe-sandbox-output">点击「试跑」查看输出</pre></div></div>
                 </div>
               </details>
             </section>
@@ -1109,7 +1109,7 @@
       <svg viewBox="0 0 66 24"><path d="M2 12h59m-7-6 7 6-7 6"/></svg>
       <div class="web-pocket"><img src="stickers/tulip.svg" alt=""><b>设计灵感</b></div>
     </div>
-    <h2 id="web-title">把整条帖子收进任务</h2>
+    <h2 id="web-title">把整条帖子加入任务</h2>
     <p>正文、配图和原文链接一起保存，回到任务里就能找到。</p>
     <ol>
       <li><div><b>准备扩展文件夹</b><p>请直接加载这个文件夹，保留原位置，随序升级时会自动同步扩展。</p></div><button id="web-folder">打开文件夹</button></li>

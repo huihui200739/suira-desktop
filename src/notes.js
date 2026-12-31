@@ -293,13 +293,13 @@ async function boot() {
         throw new Error('Markdown 工作台暂不可用');
       }
       const saved = await window.suira.workspace.save('markdown', { title: docTitle, text: docBody, sourceNoteId: state.id });
-      if (saved?.ok === false) throw new Error(saved.error || '升格为文档失败');
+      if (saved?.ok === false) throw new Error(saved.error || '未能转为文档，请重试。');
       const opened = saved?.item?.id ? await window.suira.workspace.open('markdown', saved.item.id) : await window.suira.workspace.open('markdown');
       if (opened?.ok === false) throw new Error(opened.error || '打开 Markdown 文档失败');
       updateRelated();
-      showNotice('已升格为 Markdown 文档');
+      showNotice('已转为 Markdown 文档');
     } catch (error) {
-      showNotice(error?.message || '升格为文档失败', true);
+      showNotice(error?.message || '未能转为文档，请重试。', true);
     } finally {
       promoteBtn.disabled = false;
     }

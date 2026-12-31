@@ -126,6 +126,9 @@ if (!process.versions.electron) {
       }
       await drag(50,100,380,310);
       await key('p',80);
+      await wait(240);
+      assert.ok(await e(`[toolDock,toolOptions].every(el=>el.getBoundingClientRect().top>=310)
+        && [...document.querySelectorAll('#color-popover button')].every(el=>el.offsetWidth>=24 && el.offsetHeight>=24)`));
       await drag(90,130,200,200);
       const original = await e('JSON.stringify([state.selection,state.annotations])');
       assert.equal(await e('state.annotations.length'),1);
@@ -171,7 +174,7 @@ if (!process.versions.electron) {
     await runWindow('recorder','recorder',()=>{
       window.suira={recorder:{
         sources:async()=>[{id:'screen:1',kind:'screen',name:'测试画面'}],
-        directory:async()=>({ok:true,path:'test'}),setMode:async()=>({ok:true}),access:async()=>({pro:true,voice:true})
+        directory:async()=>({ok:true,path:'C:/Sample/videos/Captures'}),setMode:async()=>({ok:true}),access:async()=>({pro:true,voice:true})
       }};
       navigator.mediaDevices.getUserMedia=async()=>{
         const canvas=document.createElement('canvas');
@@ -183,6 +186,8 @@ if (!process.versions.electron) {
       };
     },async(e,key,checkClose)=>{
       await until(()=>e('!!document.getElementById("rec-source").value'));
+      assert.equal(await e("document.querySelector('#rec-path').textContent"),'Captures');
+      assert.equal(await e("document.querySelector('#rec-delay').textContent"),'无倒计时');
       await e(`const quantize=SuiraGifPalette.quantizeRgbaToIndices;
         window.framesCaptured=0;
         SuiraGifPalette.quantizeRgbaToIndices=(...args)=>{ const pixels=quantize(...args); framesCaptured++; return pixels; };
@@ -201,9 +206,19 @@ if (!process.versions.electron) {
     await runWindow('ocrWindow', 'ocr-window', () => {
       window.suira = { ocrWindow: { onData: cb => window.load = cb }, window: { close: () => calls.push('close') } };
     }, async (e, key, checkClose, send) => {
-      await e(`load({mode:'ocr',seq:1,text:'原始识别\\n第二行'});const ed=document.querySelector('#ocr-win-editor');ed.focus();ed.select();true`);
+      await e(`load({mode:'ocr',seq:1,dataUrl:document.createElement('canvas').toDataURL(),text:'原始识别\\n第二行'});const ed=document.querySelector('#ocr-win-editor');ed.focus();ed.select();true`);
+      const initialWidth=await e("document.querySelector('#ocr-win-left').offsetWidth");
+      await e("const divider=document.querySelector('#ocr-divider');divider.focus()");
+      await key('ArrowLeft',37);
+      assert.equal(await e("document.querySelector('#ocr-win-left').offsetWidth"),initialWidth-12);
+      await e("ed.focus();ed.select()");
       const edited = '手动校正的第 1 行\n第二行';
       await send('Input.insertText', { text: edited });
+      assert.equal(await e("document.querySelector('#ocr-source-kind').textContent"),'已校正');
+      await key('z',90,2);
+      assert.equal(await e('ed.value'), '原始识别\n第二行');
+      await key('y',89,2);
+      assert.equal(await e('ed.value'), edited);
       await e(`const merge=document.querySelector('#ocr-merge-btn');merge.click();merge.click();true`);
       assert.equal(await e('ed.value'), edited);
       await e('load({seq:2,text:"新结果"});true');
@@ -237,7 +252,10 @@ if (!process.versions.electron) {
     });
     await runWindow('longCapture', 'long-capture', () => {
       window.suira = { longCapture: { onState: cb => window.update = cb, state: async () => ({frames:0}),
-        command: async cmd => calls.push(cmd) } };
+        command: async cmd => {
+          calls.push(cmd);
+          if (cmd==='finish') return new Promise((_resolve,reject)=>{ window.failFinish=reject; });
+        } } };
     }, async (e, key) => {
       await key('Enter',13);
       assert.deepEqual(await e('calls'), []);
@@ -245,7 +263,12 @@ if (!process.versions.electron) {
       await key('Enter',13);
       await e("document.querySelector('#long-finish').focus()");
       await key(' ',32);
+      await key('Enter',13);
       assert.deepEqual(await e('calls'), ['cancel','finish']);
+      assert.equal(await e("document.querySelector('#long-finish').getAttribute('aria-busy')"),'true');
+      await e('failFinish(Error("offline"))');
+      assert.equal(await e("document.querySelector('#long-finish').disabled"),false);
+      assert.ok(await e("document.querySelector('#long-message').textContent.includes('再次点击')"));
     });
     await runWindow('pin', 'pin', () => {
       const url=document.createElement('canvas').toDataURL();

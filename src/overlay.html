@@ -58,27 +58,28 @@
         <button class="tool-button" id="shape-tool-btn" type="button" data-tool="rect" data-shortcut="r" title="形状（矩形 / 椭圆 / 多边形）"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg></button>
         <button class="tool-button" type="button" data-tool="arrow" data-shortcut="l" title="箭头"><svg data-icon="arrow"></svg></button>
         <button class="tool-button" type="button" data-tool="line" data-shortcut="i" title="直线"><svg data-icon="line"></svg></button>
-        <button class="tool-button" type="button" data-tool="highlighter" data-shortcut="h" title="荧光笔"><svg data-icon="highlighter"></svg></button>
         <button class="tool-button" type="button" data-tool="text" data-shortcut="t" title="文字"><svg data-icon="text"></svg></button>
-        <button class="tool-button" type="button" data-tool="eraser" data-shortcut="x" title="橡皮擦，局部擦除标注"><svg data-icon="eraser"></svg></button>
+        <span class="tool-separator"></span>
+        <button class="tool-button" type="button" data-tool="highlighter" data-shortcut="h" title="荧光笔"><svg data-icon="highlighter"></svg></button>
         <button class="tool-button" type="button" data-tool="spotlight" data-shortcut="k" title="高光，框选突出区域"><svg data-icon="spotlight"></svg></button>
         <button class="tool-button" type="button" data-tool="mosaic" data-shortcut="m" title="马赛克 / 智能脱敏"><svg data-icon="mosaic"></svg></button>
         <button class="tool-button" type="button" data-tool="steps" data-shortcut="n" title="序号"><svg data-icon="steps"></svg></button>
         <span class="tool-separator"></span>
+        <button class="tool-button" type="button" data-tool="eraser" data-shortcut="x" title="橡皮擦，局部擦除标注"><svg data-icon="eraser"></svg></button>
         <button class="tool-button" type="button" data-shortcut="z" data-action="undo" title="撤销" disabled><svg data-icon="undo"></svg></button>
         <button class="tool-button" type="button" data-action="redo" data-hint="重做 (Ctrl+Y)" aria-label="重做 (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled><svg data-icon="redo"></svg></button>
         <span class="tool-separator"></span>
+        <button class="tool-button" type="button" data-action="long" data-shortcut="g" title="滚动长截图"><svg data-icon="long"></svg></button>
+        <button class="tool-button token-button" type="button" data-action="ocr" data-shortcut="o" title="提取文字"><svg data-icon="ocr"></svg></button>
+        <button class="tool-button token-button" type="button" data-action="translate" data-shortcut="y" title="翻译"><svg data-icon="translate"></svg></button>
+        <button class="tool-button" type="button" data-shortcut="q" data-action="pin" title="钉图"><svg data-icon="pin"></svg></button>
+        <button class="tool-button" type="button" data-shortcut="j" data-action="shelf" title="加入任务" aria-label="加入任务"><svg data-icon="folder"></svg></button>
         <button class="tool-button" id="tool-more" type="button" aria-expanded="false" aria-controls="tool-menu" title="更多"><svg data-icon="more_horizontal"></svg></button>
         <button class="tool-button" type="button" data-action="expand" title="展开工具栏" hidden><svg data-icon="chevron_up"></svg></button>
-        <button class="tool-button" type="button" data-shortcut="q" data-action="pin" title="贴图"><svg data-icon="pin"></svg></button>
-        <button class="tool-button" type="button" data-action="long" data-shortcut="g" title="滚动长截图"><svg data-icon="long"></svg></button>
-        <button class="tool-button token-button" type="button" data-action="ocr" data-shortcut="o" title="识别文字"><svg data-icon="ocr"></svg></button>
-        <button class="tool-button token-button" type="button" data-action="translate" data-shortcut="y" title="翻译"><svg data-icon="translate"></svg></button>
-        <button class="tool-button" type="button" data-shortcut="j" data-action="shelf" title="收进任务" aria-label="收进任务"><svg data-icon="folder"></svg></button>
-        <button class="tool-button" type="button" data-shortcut="s" data-action="save" title="保存"><svg data-icon="save"></svg></button>
         <span class="tool-separator"></span>
+        <button class="tool-button" type="button" data-shortcut="s" data-action="save" title="保存"><svg data-icon="save"></svg></button>
         <button class="tool-button" type="button" data-shortcut="escape" data-action="cancel" title="取消"><svg data-icon="dismiss"></svg></button>
-        <button class="tool-button complete-button" type="button" data-action="copy" data-shortcut="enter" title="完成并复制"><svg data-icon="check"></svg><span>完成复制</span></button>
+        <button class="tool-button complete-button" type="button" data-action="copy" data-shortcut="enter" title="复制截图"><svg data-icon="check"></svg><span>复制截图</span></button>
       </div>
       <div class="capture-popover tool-menu" id="tool-menu" role="group" aria-label="更多截图工具" hidden>
         <button type="button" id="beautify-toggle" data-shortcut="f" aria-expanded="false">美化套壳 <span class="capture-pro">Pro</span><kbd>F</kbd></button>

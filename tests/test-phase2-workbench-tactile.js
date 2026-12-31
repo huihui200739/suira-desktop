@@ -285,13 +285,16 @@ function startServer() {
         return {
           canvas: css('.glass-scene').backgroundColor, filter: css('.win-tabs').backdropFilter,
           badge: [badge.offsetWidth, badge.offsetHeight], primary: css('#library-capture').backgroundColor,
+          ink: css('#page-library').color,
           active: ['.win-tabs', '#library-filters'].map(s => css(s + ' > .shared-selection').backgroundColor)
         };
       });
       assert.equal(main.canvas, 'rgb(255, 255, 255)');
       assert.equal(main.filter, 'none');
       assert.deepEqual(main.badge, [0, 0], 'Non-urgent counts stay hidden on the bottom capsule');
-      assert.equal(main.primary, 'rgb(37, 99, 235)');
+      // Studio uses the preset's ink for the primary action and the settings switch.
+      assert.equal(main.primary, main.ink);
+      assert.ok(contrast(main.primary, main.canvas) >= 4.5);
       assert.deepEqual(main.active, ['rgb(255, 255, 255)', 'rgb(255, 255, 255)']);
 
       await settings();
@@ -301,6 +304,11 @@ function startServer() {
         const rng = document.querySelector('#setting-panel-material');
         const before = cb.checked;
         const track = getComputedStyle(cb.nextElementSibling).backgroundColor;
+        const sample = document.createElement('span');
+        sample.style.backgroundColor = 'var(--nav-current)';
+        card.append(sample);
+        const navCurrent = getComputedStyle(sample).backgroundColor;
+        sample.remove();
         const initial = rng.style.getPropertyValue('--range-pct');
         cb.closest('label').click();
         rng.value = rng.max;
@@ -308,15 +316,19 @@ function startServer() {
         return {
           before, after: cb.checked, track, initial, pct: rng.style.getPropertyValue('--range-pct'),
           radius: getComputedStyle(card).borderRadius, shadow: getComputedStyle(card).boxShadow,
-          badge: card.querySelector('.setting-badge').offsetWidth,
+          badge: card.querySelector('.setting-badge').offsetWidth, navCurrent,
+          labelSize: parseFloat(getComputedStyle(card.querySelector('.setting-row b')).fontSize),
+          hintSize: parseFloat(getComputedStyle(card.querySelector('.setting-row small')).fontSize),
           active: getComputedStyle(document.querySelector('.settings-nav > .shared-selection')).backgroundColor,
           nums: getComputedStyle(document.querySelector('#setting-days')).fontVariantNumeric
         };
       });
       assert.equal(info.radius, '0px');
       assert.equal(info.shadow, 'none');
-      assert.equal(info.badge, 17);
-      assert.equal(info.active, 'rgb(234, 241, 255)');
+      assert.equal(info.badge, 0, 'Studio hides legacy group badges');
+      assert.equal(info.active, info.navCurrent);
+      assert.notEqual(info.active, 'rgba(0, 0, 0, 0)');
+      assert.deepEqual([info.labelSize, info.hintSize], [14, 13]);
       assert.equal(info.track, main.primary);
       assert.deepEqual([info.before, info.after, info.initial, info.pct], [true, false, '33%', '100%']);
       assert.match(info.nums, /tabular-nums/);

@@ -1,3 +1,4 @@
+@layer windows {
 /* The folder is still the primary open target. Decoration has its own button. */
 #station .tray-wrap {position:relative;width:158px;min-width:0}
 #station .tray-wrap .tray {width:100%}
@@ -95,4 +96,5 @@
 @media(forced-colors:active) {
   #folder-style [aria-pressed=true] {outline:2px solid Highlight}
   #folder-style #folder-tones button {forced-color-adjust:none}
+}
 }

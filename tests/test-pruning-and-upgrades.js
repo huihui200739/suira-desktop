@@ -72,7 +72,7 @@ function httpRequest(url) {
     }
   });
 
-  console.log('\n== 2. 移除速记记账弹窗并新增「升格为文档」==');
+  console.log('\n== 2. 移除速记记账弹窗并新增「转为文档」==');
 
   await test('速记本已移除 note-ledger 与弹窗并新增 #note-promote-md', () => {
     const html = fs.readFileSync(path.join(ROOT, 'src', 'notes.html'), 'utf8');
@@ -82,7 +82,7 @@ function httpRequest(url) {
     assert.equal(/note-ledger/i.test(css), false);
     assert.equal(/note-ledger/i.test(js), false);
     assert.ok(html.includes('id="note-promote-md"'));
-    assert.ok(html.includes('升格为文档'));
+    assert.ok(html.includes('转为文档'));
     assert.ok(js.includes("workspace.save('markdown'"));
     assert.ok(js.includes("workspace.open('markdown')"));
   });

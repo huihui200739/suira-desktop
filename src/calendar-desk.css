@@ -1,3 +1,4 @@
+@layer windows {
 /* ==========================================================================
    随序 SUIRA · 路线一「活页单品日历」布局与动效（颜色变量统一由 tool-art.css / theme.css 承载）
    ========================================================================== */
@@ -1830,4 +1831,5 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 @media(min-width:740px) {
   .cd-layout .cd-row:has(.cd-agenda-date) .cd-row-main { padding-block:9px; }
   .cd-layout .cd-col-main { padding-inline:3px; }
+}
 }

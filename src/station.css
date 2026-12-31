@@ -1,3 +1,4 @@
+@layer windows {
 /* The home, manager and detail share a single native titlebar and page navigator. */
 :root {
   --station-shadow: 0 3px 5px color-mix(in srgb,var(--station-depth) 3%,transparent),0 10px 34px color-mix(in srgb,var(--station-depth) 5%,transparent);
@@ -271,3 +272,4 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 #page-shelf .post-tools button:hover {text-decoration:underline;text-underline-offset:3px}
 #page-shelf .entry-text.task-caption {padding:6px 12px;margin-top:8px;border-left:3px solid var(--seal);color:var(--ink-muted);white-space:pre-wrap}
 #page-shelf .entry-ops {flex-wrap:wrap;justify-content:flex-end}
+}

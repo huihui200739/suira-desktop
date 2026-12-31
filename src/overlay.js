@@ -530,13 +530,18 @@ function positionDock() {
   const dockHeight = measured.height || 44;
   // 留出 14px 手柄避让间距，保证小选区/贴边时浮条不压住选区拖拽手柄
   const gap = 14;
+  // Place both rows outside the crop. If only one row fits per side, split them.
+  const optionsHeight = toolOptions.hidden ? 0 : toolOptions.offsetHeight + 6;
+  const below = metrics.height - 10 - s.y - s.h - gap;
+  const above = s.y - gap - 8;
+  const stack = dockHeight + optionsHeight;
   let left = s.x + s.w - dockWidth;
   left = clamp(left, 12, Math.max(12, metrics.width - dockWidth - 12));
   let top;
-  if (s.y + s.h + gap + dockHeight <= metrics.height - 10) {
-    top = Math.max(48, s.y + s.h + gap);
+  if (below >= stack || (above < stack && below >= dockHeight)) {
+    top = s.y + s.h + gap;
     state.dockSide = 'bottom';
-  } else if (s.y - gap - dockHeight >= 52) {
+  } else if (above >= dockHeight) {
     top = s.y - gap - dockHeight;
     state.dockSide = 'top';
   } else {
@@ -595,7 +600,22 @@ function positionSubBars() {
     const optH = toolOptions.offsetHeight;
     const optGap = 6;
     const below = dockTop + dockH + optGap;
-    const optTop = editorMode && below + optH <= viewBottom ? below : dockTop - optH - optGap;
+    const above = dockTop - optH - optGap;
+    let optTop = above;
+    if (editorMode) {
+      if (below + optH <= viewBottom) optTop = below;
+    } else if (textEditor.hidden) {
+      const s = state.selection;
+      if (state.dockSide === 'bottom') {
+        optTop = below + optH <= viewBottom ? below : s.y - optH - 14;
+      } else if (state.dockSide === 'top' && above < 8) {
+        optTop = s.y + s.h + 14;
+      }
+      if (optTop < 8 || optTop + optH > viewBottom) {
+        optTop = above >= 8 ? above : below;
+      }
+      optTop = clamp(optTop, 8, Math.max(8, viewBottom - optH));
+    }
     let preferred = dockLeft;
     if (editorMode) {
       const active = toolDock.querySelector('.tool-capsule .is-active') || moreButton;
@@ -606,6 +626,14 @@ function positionSubBars() {
     toolOptions.style.left = `${optLeft}px`;
     toolOptions.style.top = `${optTop}px`;
   }
+  if (!editorMode && state.selection) {
+    // A toolbar above the crop would otherwise cover the dimensions at its top left.
+    const y = state.selection.y;
+    const firstRow = Math.min(dockTop, toolOptions.hidden ? dockTop : toolOptions.offsetTop);
+    const lift = Math.max(0, y - firstRow);
+    sizeBadge.style.setProperty('--badge-lift', lift + 'px');
+    selectionEl.classList.toggle('is-top-edge', y - lift < 34);
+  }
   if (privacyRedactBar && !privacyRedactBar.hidden) {
     const minTop = editorMode ? (8 - metrics.top) : 8;
     const anchorTop = toolOptions.hidden ? dockTop : Math.min(dockTop, parseFloat(toolOptions.style.top));
@@ -614,7 +642,9 @@ function positionSubBars() {
     const optRight = toolOptions.hidden ? (dockLeft + dockW) : ((parseFloat(toolOptions.style.left) || dockLeft) + toolOptions.offsetWidth);
     const barLeft = clamp(optRight - barW, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - barW));
     const above = anchorTop - barH - 6;
-    const barTop = above >= minTop ? above : clamp(dockTop + dockH + 8, minTop, Math.max(minTop, viewBottom - barH));
+    const below = toolOptions.hidden ? dockTop + dockH : Math.max(dockTop + dockH, toolOptions.offsetTop + toolOptions.offsetHeight);
+    const barTop = state.dockSide === 'bottom' && below + barH + 8 <= viewBottom ? below + 8 :
+      above >= minTop ? above : clamp(below + 8, minTop, Math.max(minTop, viewBottom - barH));
     privacyRedactBar.style.left = `${barLeft}px`;
     privacyRedactBar.style.top = `${barTop}px`;
   }
@@ -629,7 +659,9 @@ function positionSubBars() {
     const anchorTop = panel === toolMenu && !overlapsOptions ? dockTop : optionsTop;
     const height = panel.offsetHeight;
     const above = anchorTop - height - 7;
-    const top = above >= minTop ? above : clamp(dockTop + dockH + 7, minTop, Math.max(minTop, viewBottom - height));
+    const below = toolOptions.hidden || !overlapsOptions ? dockTop + dockH : Math.max(dockTop + dockH, toolOptions.offsetTop + toolOptions.offsetHeight);
+    const top = !editorMode && state.dockSide === 'bottom' && below + height + 7 <= viewBottom ? below + 7 :
+      above >= minTop ? above : clamp(below + 7, minTop, Math.max(minTop, viewBottom - height));
     const minLeft = viewMinLeft;
     const maxLeft = Math.max(minLeft, viewMaxRight - panel.offsetWidth);
     const left = panel === toolMenu ? menuLeft : clamp(panel === stickerGrid ? dockLeft : dockLeft + dockW - panel.offsetWidth, minLeft, maxLeft);
@@ -758,7 +790,7 @@ function syncToolOptions() {
     btn.classList.toggle('is-active', Number(btn.dataset.width) === currentWidth);
   });
   annotationDeleteBtn.hidden = !selected;
-  positionSubBars();
+  positionDock();
 }
 
 function setSelection(selection, render = true) {
@@ -857,13 +889,14 @@ function selectWholeScreen() {
 }
 
 function showAction(message, type = '') {
-  actionToast.textContent = message;
+  actionToast.textContent = type === 'error' && !/[\u4e00-\u9fff]/.test(message)
+    ? '截图操作未完成，请重试。' : message;
   if (type === 'copied') window.SuiraUI?.copyFeedback(actionToast);
   actionToast.className = `action-toast is-visible${type === 'error' ? ' is-error' : ''}`;
   clearTimeout(state.toastTimer);
   state.toastTimer = setTimeout(() => {
     actionToast.className = 'action-toast';
-  }, 1600);
+  }, type === 'error' ? 3600 : 1600);
 }
 
 function setTool(tool) {
@@ -2040,7 +2073,7 @@ async function handleOverlayLiveAction(action, event) {
     if (typeof window.suira?.ocrWindow?.copyText === 'function') {
       const res = await window.suira.ocrWindow.copyText(text);
       if (res?.ok) return;
-      throw new Error(res?.error || '复制失败');
+      throw new Error(res?.error || '未能复制，请重试。');
     }
     await navigator.clipboard.writeText(text);
   };
@@ -2051,14 +2084,14 @@ async function handleOverlayLiveAction(action, event) {
     try {
       await writeLiveClipboard(text);
       showAction(sel ? `已复制选中 ${sel.length} 字` : `已复制全文 ${text.length} 字`, 'copied');
-    } catch { showAction('复制失败', 'error'); }
+    } catch { showAction('未能复制，请重试。', 'error'); }
     return;
   }
   if (action === 'copy-all') {
     const text = liveTextString(overlayLive.mode === 'translate');
     if (!text) return;
     try { await writeLiveClipboard(text); showAction(`已复制 ${text.length} 字`, 'copied'); }
-    catch { showAction('复制失败', 'error'); }
+    catch { showAction('未能复制，请重试。', 'error'); }
     return;
   }
   if (action === 'confirm') {
@@ -2072,7 +2105,7 @@ async function handleOverlayLiveAction(action, event) {
     try {
       await writeLiveClipboard(text);
       await captureApi.cancel();
-    } catch { showAction('复制失败', 'error'); }
+    } catch { showAction('未能复制，请重试。', 'error'); }
     return;
   }
   if (action === 'copy-image') {
@@ -2713,7 +2746,7 @@ function openProExportGate({ title, desc, preview = '', action = '', reason = ''
   previewEl.hidden = !preview;
   previewEl.textContent = preview || '';
   const stripBtn = $('#pro-gate-strip');
-  const actionLabel = { copy: '复制', save: '保存', pin: '贴图', shelf: '加入任务' }[action] || '导出';
+  const actionLabel = { copy: '复制', save: '保存', pin: '钉图', shelf: '加入任务' }[action] || '导出';
   stripBtn.hidden = !action;
   stripBtn.textContent = `去除 Pro 效果并免费${actionLabel}`;
   gate.hidden = false;
@@ -2884,7 +2917,7 @@ function layoutOcrResult() {
 }
 async function startOcr({ forceDialog = false } = {}) {
   if (finishingSeq === showSeq || ocrBusy) return null;
-  if (!assertPrivacyBlurReady('提字或翻译')) return null;
+  if (!assertPrivacyBlurReady('提取文字或翻译')) return null;
   if (!textEditor.hidden) confirmText();
   const returnIntent = state.intent === 'document-text' || state.intent === 'ocr-return';
   if (!forceDialog && !returnIntent && typeof window.suira?.ocr?.redactBoxes === 'function' && window.SuiraLiveText) {
@@ -2988,9 +3021,9 @@ async function copyOcrText(translated = false, paste = false) {
     const result = paste
       ? await window.suira.returnTo.commit({ itemId: saved.item.id, intent: 'return-and-paste' })
       : await window.suira.actions.run(saved.item.id, 'output.copy');
-    if (!result?.ok) throw new Error(result?.error || '复制失败');
+    if (!result?.ok) throw new Error(result?.error || '未能复制，请重试。');
     if (seq === showSeq) showAction(result.message || (translated ? '译文已复制' : '原文已复制'), 'copied');
-  } catch (error) { if (seq === showSeq) showAction(error.message || '复制失败', 'error'); }
+  } catch (error) { if (seq === showSeq) showAction(error.message || '未能复制，请重试。', 'error'); }
   finally { if (sendingOcr === seq) sendingOcr = -1; }
 }
 
@@ -4645,7 +4678,7 @@ function applyIntent(intent, target) {
     showAction('松手收进「'+label+'」 · Esc 取消');
   } else if (intent === 'ocr' || intent === 'ocr-return' || intent === 'document-text') {
     // 提示用户这一趟是要提字的，不必再找工具栏
-    if (hintBrand) hintBrand.textContent = '截图提字';
+    if (hintBrand) hintBrand.textContent = '截图提取文字';
     showAction('框选要识别的区域，完成后自动识别');
   } else if (intent === 'document-image') {
     if(hintBrand)hintBrand.textContent='插入截图';showAction('框选后插入 Markdown 光标位置');

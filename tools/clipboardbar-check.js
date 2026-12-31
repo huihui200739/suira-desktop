@@ -681,7 +681,11 @@ async function runChecks(send) {
     const error=document.getElementById('bar-notice').textContent.includes('原图已被移动');window.__editFail=false;
     const commits=window.__calls.commit.length;document.querySelector('.bar-card[data-id="img-2"] [data-card-action="edit"]').click();await new Promise(r=>setTimeout(r,60));
     const direct=window.__calls.edit.itemId==='img-2'&&window.__calls.commit.length===commits;
-    document.querySelector('[data-id="img-1"] [data-card-action=save]').click();await new Promise(r=>setTimeout(r,60));
+    const imageActions=[...document.querySelectorAll('[data-id="img-1"] .card-actions > button')];
+    const compact=imageActions.map(b=>b.dataset.cardAction).join(',')==='preview,copy,edit,pin,favorite,more'
+      && imageActions.every(b=>b.offsetWidth>=24 && b.offsetHeight>=24);
+    imageActions.at(-1).click();
+    document.querySelector('#bar-share [data-image-action=save]').click();await new Promise(r=>setTimeout(r,60));
     const saved=window.__calls.saveImage==='img-1';
     document.querySelector('[data-id="img-2"] [data-card-action=pin]').click();await new Promise(r=>setTimeout(r,60));
     const pinned=window.__calls.action?.id==='img-2' && window.__calls.action?.actionId==='image.pin';
@@ -695,10 +699,18 @@ async function runChecks(send) {
     document.querySelector('[data-filter="all"]').click();await new Promise(r=>setTimeout(r,60));
     document.querySelector('[data-id="img-2"] .card-select').click();
     const selectOnly=document.querySelector('[data-id="img-2"] .card-select').getAttribute('aria-pressed')==='true'&&window.__calls.commit.length===commits;
-    document.querySelector('[data-id="img-1"] [data-card-action=share]').click();
-    document.querySelector('#bar-share button').click();await new Promise(r=>setTimeout(r,60));
+    const visibleMore=()=>[...document.querySelectorAll('[data-id="img-1"] :is([data-card-action=more],summary)')].find(el=>el.offsetWidth);
+    visibleMore().click();
+    document.querySelector('#bar-share [data-image-action=share]').click();await new Promise(r=>setTimeout(r,60));
     const shared=window.__calls.commit.at(-1)?.itemId==='img-1'&&window.__calls.commit.at(-1)?.intent==='copy-only';
-    return {shown,opened,error,textHidden,direct,saved,pinned,textEdited,linkOpened,selectOnly,shared};
+    const activeMore=visibleMore();
+    activeMore.click();
+    const activeMenu=activeMore.tagName==='SUMMARY' && document.querySelector('#bar-share').matches(':popover-open');
+    document.querySelector('#bar-share [data-image-action=actions]').click();
+    await new Promise(r=>setTimeout(r,80));
+    const allActions=document.querySelector('#bar-action-strip [popover]').matches(':popover-open');
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    return {activeMenu,allActions,compact,shown,opened,error,textHidden,direct,saved,pinned,textEdited,linkOpened,selectOnly,shared};
   })()`);
   check('按卡片类型操作、圆点选中和分享目标正确',Object.values(editHistory).every(Boolean),JSON.stringify(editHistory));
   const batch = await evaluate(send, `(async()=>{
@@ -708,7 +720,8 @@ async function runChecks(send) {
     document.querySelector('[data-id="link-1"]').click();
     const count=share.textContent==='分享 2 张图片';
     const circles=['img-1','img-2'].every(id=>circle(id).getAttribute('aria-pressed')==='true'&&getComputedStyle(circle(id)).opacity==='1');
-    const checked=[...document.querySelectorAll('.bar-card.is-checked')].map(card=>card.dataset.id).sort().join()==='img-1,img-2';
+    const orderVisible=[...document.querySelectorAll('.bar-card.is-checked')].every(card=>card.querySelector('.card-select .card-check-order')?.offsetWidth>0);
+    const checked=orderVisible && [...document.querySelectorAll('.bar-card.is-checked')].map(card=>card.dataset.id).sort().join()==='img-1,img-2';
     const link=document.querySelector('[data-id="link-1"]').classList.contains('is-selected');
     share.click();document.querySelector('#bar-share button').click();await new Promise(r=>setTimeout(r,60));
     const copied=window.__calls.copyImages?.slice().sort().join()==='img-1,img-2';

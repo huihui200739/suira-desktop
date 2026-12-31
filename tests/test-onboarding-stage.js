@@ -300,7 +300,7 @@ async function until(fn, timeoutMs = 6000, label = 'condition') {
           })()`);
           assert.equal(step1.phase, 'done');
           assert.match(step1.dims, /^\d+\s×\s\d+$/);
-          assert.ok(step1.ocr.includes('提字'));
+          assert.ok(step1.ocr.includes('提取文字'));
           assert.ok(step1.color.includes('取色'));
           assert.equal(step1.overflow, false);
           await snap('step1-light');

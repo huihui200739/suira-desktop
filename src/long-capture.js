@@ -18,9 +18,9 @@
     const frames=Number(current.frames)||0;
     const scrolling=Boolean(current.autoScrolling);
     sizeEl.textContent=frames>0?`${frames} 段 · ${current.width} × ${current.height}`:'正在准备';
-    if(current.message)messageEl.textContent=current.message;
+    messageEl.textContent=busy ? '正在拼接并复制长截图…' : current.message || (frames ? '滚动采集，按 Enter 完成并复制。' : '正在准备滚动采集…');
     sizeEl.title=Number.isFinite(current.overlap)?'上次拼接重叠 '+current.overlap+'% · 重新对齐 '+(current.realignments||0)+' 次':'';
-    if(current.stage==='misaligned' && !busy) messageEl.textContent='向回滚动少许，保留上一段内容，再点继续';
+    if(current.stage==='misaligned' && !busy) messageEl.textContent='画面未对齐。请往回滚动一点，让两段画面有重叠，再点「继续」。';
     // 准备阶段/暂停/对不上分别用不同颜色提示，但都不锁按钮：
     // 之前只要有命令在跑就禁用全部按钮，取消和继续一起失效，用户只能干等。
     document.body.classList.toggle('is-paused',Boolean(current.paused));
@@ -43,6 +43,8 @@
     if(pauseLabel)pauseLabel.textContent=current.paused?'继续':'暂停';
     else pauseEl.textContent=current.paused?'继续':'暂停';
     pauseEl.dataset.command=current.paused?'resume':'pause';
+    pauseEl.disabled=busy;
+    if (autoScrollEl) autoScrollEl.disabled=busy;
     finishEl.disabled=busy||frames<1;
     cancelEl.disabled=false;
   }
@@ -50,18 +52,29 @@
   async function run(command,button) {
     if (button?.hidden || button?.disabled || (busy && command !== 'cancel')) return;
     const heavy=command==='finish';
-    if(heavy)busy=true;
-    if(heavy&&button)button.disabled=true;
+    if (heavy) {
+      busy=true;
+      finishEl.setAttribute('aria-busy','true');
+      render(current);
+    }
+    let failure = '';
     try {
       const result=command==='autoscroll'&&typeof api.toggleAutoScroll==='function'
         ? await api.toggleAutoScroll()
         : await api.command(command);
       if(result?.code==='PRO_REQUIRED') { current.canAutoScroll=false; proHintUntil=performance.now()+4200; render(current); }
-      if(result&&result.ok===false&&result.error)messageEl.textContent=result.error;
-    } catch(error) {
-      messageEl.textContent=error.message||'操作未完成，请重试';
+      if (result?.ok === false && result.code !== 'PRO_REQUIRED' && !result.canceled) {
+        failure=result.error || '操作未完成，请重试。';
+      }
+    } catch {
+      failure=heavy ? '未能复制长截图，请再次点击「完成并复制」。' : '操作未完成，请重试。';
     } finally {
-      if (heavy) { busy=false; finishEl.disabled=!(current.frames > 0); }
+      if (heavy) {
+        busy=false;
+        finishEl.removeAttribute('aria-busy');
+        render(current);
+      }
+      if (failure) messageEl.textContent=failure;
     }
   }
 

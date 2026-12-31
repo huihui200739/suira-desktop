@@ -767,7 +767,7 @@ const check = (name, cond, detail) => {
         colorInsideOptions: options.contains(colorPop),
         gridHiddenWhenIdle: !document.getElementById('capture-root').classList.contains('is-selection-adjusting') && parseFloat(getComputedStyle(grid).opacity) === 0,
         sizeTabular: getComputedStyle(sizeEl).fontVariantNumeric.includes('tabular-nums'),
-        completeLabeled: completeBtn && completeBtn.textContent.trim().includes('完成复制'),
+        completeLabeled: completeBtn && completeBtn.textContent.trim().includes('复制截图'),
         undoEnabledAfterRect: undoBtn && undoBtn.disabled === false,
         redoDisabledBeforeUndo: redoBtn && redoBtn.disabled === true
       };
@@ -1182,7 +1182,8 @@ const check = (name, cond, detail) => {
       const horizontalHighlight=highlight.points.length===2&&highlight.points.every(point=>point.y===320);
       click('[data-tool="sticker"]');
       const stickerPanel=stickerGrid.children.length===20&&inViewport(stickerGrid)
-        && stickerGrid.getBoundingClientRect().bottom <= toolOptions.getBoundingClientRect().top;
+        && (stickerGrid.getBoundingClientRect().bottom <= toolOptions.getBoundingClientRect().top ||
+          stickerGrid.getBoundingClientRect().top >= toolOptions.getBoundingClientRect().bottom);
       click('#sticker-grid button:nth-child(6)'); sendPointer('pointerdown',470,395);
       const sticker=state.annotations.at(-1);
       root.dispatchEvent(new WheelEvent('wheel',{clientX:470,clientY:395,deltaY:-120,bubbles:true,cancelable:true}));

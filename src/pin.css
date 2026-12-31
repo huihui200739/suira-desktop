@@ -154,12 +154,16 @@ body.is-collapsed #pin-image,body.is-collapsed #pin-text,body.is-collapsed .pin-
 .pin-diff-canvas { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .pin-diff-canvas[hidden] { display: none; }
 .pin-split-handle {
-  position: absolute; top: 0; bottom: 0; z-index: 7; width: 18px; transform: translateX(-50%);
+  position: absolute; top: 0; bottom: 0; z-index: 7; width: 28px; transform: translateX(-50%);
   cursor: ew-resize; display: flex; align-items: center; justify-content: center;
 }
 .pin-split-handle::before {
   content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent-9);
   box-shadow: var(--shadow-card);
+}
+.pin-split-handle:focus-visible { outline:none; }
+.pin-split-handle:focus-visible span, .pin-diff-bar :is(input,button):focus-visible {
+  outline:2px solid var(--overlay-focus-ring,var(--focus-ring)); outline-offset:1px;
 }
 .pin-split-handle span {
   position: relative; width: 18px; height: 32px; border-radius: var(--radius-pill);
@@ -175,10 +179,23 @@ body.is-collapsed #pin-image,body.is-collapsed #pin-text,body.is-collapsed .pin-
 .pin-diff-stat { font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; padding: 0 4px; }
 .pin-diff-stat.is-diff { color: var(--danger); }
 .pin-diff-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--floating-key); }
-.pin-diff-modes button { height: 22px; padding: 0 8px; border-radius: var(--radius-pill); font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
+.pin-diff-modes button { height: 28px; padding: 0 8px; border-radius: var(--radius-pill); font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
 .pin-diff-modes button.is-active { background: var(--seal); color: var(--seal-on); font-weight: 600; }
 .pin-diff-bar input[type="range"] { width: 72px; accent-color: var(--accent-9); cursor: pointer; }
-.pin-diff-bar > button { height: 22px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--floating-key); color: var(--ink); font-size: 11px; }
+.pin-diff-bar > button { min-width:28px; height:28px; padding:0 8px; border-radius:var(--radius-pill); background:var(--floating-key); color:var(--ink); font-size:12px; white-space:nowrap; }
+.pin-diff-bar { width:max-content; border-radius:16px; flex-wrap:wrap; justify-content:center; }
+.pin-diff-stat { font-size:12px; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.pin-diff-bar input[type="range"] { height:28px; margin:0; }
+@media(max-width:490px) {
+  .pin-diff-bar { gap:4px; padding:4px 6px; }
+  .pin-diff-stat { flex-basis:100%; text-align:center; line-height:18px; }
+  .pin-diff-modes button { padding-inline:6px; }
+  .pin-diff-bar input[type="range"] { order:1; flex:1 1 70px; }
+}
+@media(max-width:275px) {
+  .pin-diff-modes { justify-content:center; flex-wrap:wrap; }
+  .pin-diff-modes button { padding-inline:4px; }
+}
 .pin-diff-bar > button:hover { background: var(--control-selected); }
 #live-text-btn.is-active, #in-place-translate-btn.is-active, #diff-btn.is-active { background:var(--overlay-tool-active-bg, var(--accent-3)); color:var(--overlay-tool-active-ink, var(--accent-11)); box-shadow:inset 0 0 0 1px var(--overlay-tool-active-edge, transparent); }
 .pin-ruler-canvas { position: absolute; inset: 0; z-index: 6; pointer-events: none; }

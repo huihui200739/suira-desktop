@@ -201,11 +201,9 @@ kbd {
 #bar-share-images { height: 30px; padding-inline: 8px; color: var(--accent-11); background: var(--bar-active); white-space: nowrap; }
 #bar-share-images:hover:not(:disabled) { background: var(--accent-4); }
 .card-check-order {
-  position: absolute; top: 8px; right: 8px; z-index: 3;
-  min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center;
-  border-radius: 999px; background: var(--seal); color: var(--seal-on);
-  font-size: var(--text-1); font-weight: 700; pointer-events: none;
-  box-shadow: var(--control-shadow);
+  position:absolute; inset:0; display:grid; place-items:center;
+  border-radius:inherit; background:var(--seal); color:var(--seal-on);
+  font-size:var(--text-1); font-weight:600; font-variant-numeric:tabular-nums; pointer-events:none;
 }
 .bar-card.is-gathering {
   animation: suira-card-gather 320ms var(--ease-spring, var(--ease-out)) forwards;
@@ -255,7 +253,7 @@ kbd {
 .card-head, .card-foot { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 0 20px; font-size: var(--text-1); color: var(--slate-11); }
 .card-head { position: relative; flex-basis: 24px; justify-content: flex-start; gap: 6px; }
 .card-select, .card-actions > button, .card-actions .action-strip summary {
-  display: grid; flex: none; place-items: center; width: 21px; height: 24px; padding: 0; border: 0;
+  display: grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 0; border: 0;
   border-radius: 6px; color: var(--slate-11); background: transparent;
 }
 .card-select:hover, .card-actions > button:not([aria-disabled="true"]):hover, .card-actions .action-strip summary:hover {
@@ -294,6 +292,9 @@ kbd {
 }
 .bar-card:is(:hover,:focus-visible,:has(:focus-visible),:has(.card-actions details[open], [aria-expanded="true"])) .card-type {
   opacity: 0; pointer-events: none;
+}
+.card-actions > button:focus-visible, .card-select:focus-visible, #bar-share button:focus-visible {
+  outline: 2px solid var(--focus-ring); outline-offset: -2px;
 }
 .card-actions > button[aria-disabled="true"] { opacity: .45; cursor: default; }
 .card-actions > button:is([aria-pressed="true"], [data-card-action="share"]) { color: var(--accent-11); }

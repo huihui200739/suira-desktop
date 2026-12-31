@@ -33,5 +33,17 @@ body.is-misaligned p{color:var(--amber-11,var(--ink))}
 body.is-preparing .hud-dot{animation:hud-pulse 1.1s ease-in-out infinite}
 body.is-preparing .hud-button.is-primary{opacity:.55}
 @keyframes hud-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
-@media (prefers-reduced-motion:reduce){body.is-preparing .hud-dot{animation:none}}
+@media (max-width:630px) {
+  .hud-row { gap:6px; }
+  .hud-actions { gap:4px; }
+  .hud-button { padding-inline:8px; }
+  .hud-button kbd { display:none; }
+}
+@media (max-width:510px) {
+  .hud { padding:6px 10px; gap:4px; }
+  .hud-row { flex-wrap:wrap; gap:4px; }
+  .hud-status { flex-basis:100%; }
+  .hud-button { padding-inline:6px; height:30px; }
+}
+@media (prefers-reduced-motion:reduce){body.is-preparing .hud-dot,body.is-autoscrolling .hud-dot{animation:none}}
 }

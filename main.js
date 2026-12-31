@@ -4284,7 +4284,7 @@ async function finishImageEdit(session, payload) {
       const result=await actions.execute(item.id,'ocr.local');
       return {...result,item};
     }
-    return {ok:true,item,message:action==='save'?'已另存为，并保存到内容库':action==='pin'?'已钉在桌面':'已复制，并保存到内容库'};
+    return {ok:true,item,message:action==='save'?'已另存为，并保存到素材库':action==='pin'?'已钉在桌面':'已复制，并保存到素材库'};
   } catch(error) {return {ok:false,error:error.message||'图片处理失败'};}
   finally{session.busy=false;}
 }
@@ -7342,6 +7342,9 @@ function buildTrayMenu() {
   }
   return Menu.buildFromTemplate([
     { label: '打开随序', click: () => showMain('shelf') },
+    { label: '开始截图', click: () => beginScreenCapture('tray') },
+    { label: '滚动长截图', click: () => beginScreenCapture('tray', { intent: 'long' }) },
+    { label: '剪贴板历史', click: () => toggleClipboardBar() },
     { label: '随手面板', click: () => showQuickPanel() },
     { label: '应用启动台', click: toggleLaunchpad },
     { label: '设置', click: () => showMain('settings') },
@@ -7353,14 +7356,11 @@ function buildTrayMenu() {
         ...[10,30,0].map(m=>({label:'选择任务 · '+(m?m+' 分钟':'直到手动结束'),click:()=>collectionSession('pick',m)})),
         {label:'结束连续收集',enabled:!!quickCollect?.current(),click:()=>collectionSession('',0)}
       ] },
-    { label: '截图', click: () => beginScreenCapture('tray') },
-    { label: '长截图', click: () => beginScreenCapture('tray', { intent: 'long' }) },
     { label: '录屏', click: () => recorderControllerRef?.open?.() },
     { label: desktopIcons.active ? '恢复桌面图标' : '隐藏桌面图标', click: async () => {
       const result = await desktopIcons.toggle();
       if (!result.ok) toastToUser(result.error, 'warn');
     } },
-    { label: '剪贴板', click: () => toggleClipboardBar() },
     { label: '速记', click: noteDomain.openLatest },
     { type: 'separator' },
     ...sceneEntries,

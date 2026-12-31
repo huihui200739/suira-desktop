@@ -279,10 +279,25 @@ html, body {
 
 /* Text and image tools share a baseline; labels never squeeze into a second line. */
 .ocr-win-right {
-  flex:0 0 clamp(348px,44%,580px); min-width:0; display:flex; flex-direction:column;
+  flex:0 0 var(--editor-width, clamp(348px,44%,580px)); min-width:0; display:flex; flex-direction:column;
   border-left:1px solid var(--line); background: var(--paper-sheet); container-type:inline-size;
 }
-.ocr-win-left[hidden] + .ocr-win-right { flex:1; border:0; }
+.ocr-win-left[hidden] ~ .ocr-win-right { flex:1; border:0; }
+.ocr-win-left[hidden] + #ocr-divider, .ocr-history[hidden] { display:none; }
+#ocr-divider {
+  position:relative; z-index:3; flex:none; width:24px; margin-inline:-12px;
+  cursor:col-resize; touch-action:none; outline:none;
+}
+#ocr-divider::after {
+  content:""; position:absolute; inset:calc(50% - 20px) 10px;
+  border-radius:4px; background:var(--line-strong);
+}
+#ocr-divider:is(:hover,:focus-visible,:active)::after { background:var(--accent-9); }
+#ocr-divider:focus-visible::after { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.ocr-history { display:flex; gap:2px; }
+.ocr-history button:disabled { opacity:.4; cursor:default; }
+.ocr-history button:hover:not(:disabled) { color:var(--tool-color); background:var(--tool-fill); }
+.ocr-win-right button:focus-visible { outline:2px solid var(--focus-ring); outline-offset:1px; }
 .preview-head,.ocr-right-head {
   display:flex; align-items:center; justify-content:space-between; gap:6px;
   padding:0 14px; height:54px; flex:none; background: var(--paper-sheet);
@@ -355,7 +370,10 @@ html, body {
 .ocr-copy-all-btn kbd { font:500 10.5px var(--font-mono); letter-spacing:0.03em; border-radius:5px; padding:2px 5px; background:inherit; box-shadow:var(--action-key-rim); }
 @container (max-width:370px) {
   .ocr-right-head { padding-inline:10px; }
-  .ocr-tab { padding-inline:10px; }
+  .ocr-tab { padding-inline:8px; }
+  .ocr-pill-btn { padding-inline:8px; }
+  .ocr-section-name svg { display:none; }
+  .ocr-lang-arrow { display:none; }
   .ocr-win-editor { padding:12px 15px; }
 }
 @media (max-height:500px) {

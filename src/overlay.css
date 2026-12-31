@@ -165,6 +165,9 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   box-shadow: var(--shadow-lift);
   pointer-events: none;
 }
+#capture-root:not(.is-selection-adjusting) .selection:not(.is-top-edge) .size-badge {
+  bottom: calc(100% + var(--space-2) + var(--badge-lift, 0px));
+}
 .selection.is-top-edge .size-badge {
   top: 10px;
   left: 10px;
@@ -315,9 +318,9 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .tool-button:active:not(:disabled) { transform: scale(0.94); }
 .tool-button:disabled { opacity: 0.36; cursor: default; }
 .tool-button.is-active {
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--accent-soft);
+  color: var(--accent-11);
+  box-shadow: inset 0 0 0 1px var(--accent-7);
 }
 .tool-button:focus-visible { outline: 2px solid var(--overlay-focus-ring, var(--focus-ring)); outline-offset: 2px; z-index: 2; }
 .capture-mode { width: auto; min-width: 51px; flex: 0 0 auto; padding: 0 7px; gap: 5px; font-size: var(--text-1); font-weight: 500; white-space: nowrap; }
@@ -338,11 +341,24 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .color-popover {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   padding: 0 2px;
 }
 .color-popover[hidden] { display: none; }
 .color-popover button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.color-popover button::before {
+  content: "";
   width: 17px;
   height: 17px;
   padding: 0;
@@ -353,9 +369,9 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   cursor: pointer;
   transition: transform var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out);
 }
-.color-popover button:hover { transform: scale(1.16); }
-.color-popover button:focus-visible { outline: 2px solid var(--overlay-focus-ring, var(--focus-ring)); outline-offset: 2px; }
-.color-popover button.is-active {
+.color-popover button:hover::before { transform: scale(1.1); }
+.color-popover button:focus-visible { outline: 2px solid var(--overlay-focus-ring, var(--focus-ring)); outline-offset: -1px; }
+.color-popover button.is-active::before {
   box-shadow: 0 0 0 2px var(--paper-raised), 0 0 0 3.5px var(--accent-9), 0 1px 7px var(--accent-5), inset 0 0 0 1px var(--line);
 }
 
@@ -757,20 +773,26 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 #capture-root[data-tool="text"] { cursor: text; }
 #capture-root[data-tool="steps"] { cursor: copy; }
 
-@media (max-width: 860px) {
+@media (max-width: 920px) {
   .tool-dock { gap: 5px; }
   .tool-capsule { padding: 3px 4px; gap: 1px; }
-  .tool-button { width: 26px; height: 28px; flex-basis: 26px; }
+  .tool-button { width: 28px; height: 30px; flex-basis: 28px; }
   .tool-button.complete-button { padding: 0 9px 0 7px; }
   .capture-hint p { display: none; }
 }
-@media (max-width: 710px) {
+@media (max-width: 805px) {
   .tool-capsule { overflow-x: auto; scrollbar-width: none; }
   .capture-mode span, .complete-button span { display: none; }
   .tool-capsule .capture-mode { min-width: 25px; padding: 0 4px; }
   .tool-capsule .tool-separator { margin: 0 1px; }
 }
 
+@media (max-width: 730px) {
+  .tool-capsule { flex-wrap: wrap; justify-content: center; height: auto; row-gap: 4px; border-radius: 18px; }
+  .tool-dock:not(.is-folded) .tool-capsule { max-width: min(420px, calc(100vw - 24px)); }
+  .tool-capsule .tool-separator { display: none; }
+  .tool-button.complete-button { padding-inline: 6px; }
+}
 .ocr-result { box-shadow:var(--shadow-float); }
 
 /* 智能窗口与控件吸附轮廓 */
@@ -825,7 +847,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   border-color: var(--overlay-focus-ring, var(--focus-ring));
 }
 .tool-options[hidden] { display: none; }
-.tool-option-group { display: flex; align-items: center; gap: 3px; }
+.tool-option-group { display: flex; flex: none; align-items: center; gap: 3px; }
 .tool-option-group:empty { display: none; }
 .tool-option-sep { width: 1px; height: 16px; margin: 0 3px; background: var(--line); flex: 0 0 1px; }
 .tool-option-sep[hidden] { display: none; }

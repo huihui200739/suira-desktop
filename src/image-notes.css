@@ -1,3 +1,4 @@
+@layer windows {
 /* Image details use the height of the screenshot, with room for notes and zoom. */
 #preview:has(.image-notes) {
   padding: clamp(12px, 3vw, 42px);
@@ -192,4 +193,5 @@
   .in-sidebar header { padding-block:0; }
   .in-link, #preview-discussion span { display:none; }
   .in-composer [data-intent] svg { display:none; }
+}
 }

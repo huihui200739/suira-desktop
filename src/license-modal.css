@@ -1,3 +1,4 @@
+@layer windows {
 /* Mole-inspired License Dialog & Pro Status (100% theme.css tokens, zero hardcoded literals) */
 
 .license-nav-btn {
@@ -448,4 +449,5 @@
   #setting-license-trials { grid-template-columns: 1fr; }
   .license-active-actions { align-items: stretch; flex-direction: column; }
   .license-active-actions .license-danger-link { margin-left: 0; }
+}
 }

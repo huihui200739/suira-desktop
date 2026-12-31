@@ -71,7 +71,7 @@
   }
   // Reparent the actual buttons so clicks, shortcuts and active state share one owner.
   const overflow = [
-    ['pin','贴图',Infinity],['ocr','识别文字',Infinity],['translate','翻译',Infinity],
+    ['pin','钉图',Infinity],['ocr','识别文字',Infinity],['translate','翻译',Infinity],
     ['line','直线',740],['spotlight','高光',740],['steps','序号',620],
     ['highlighter','荧光笔',560],['eraser','橡皮擦',510]
   ].map(([key,label,limit])=>{

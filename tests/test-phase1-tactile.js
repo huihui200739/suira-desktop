@@ -52,7 +52,7 @@ async function evaluate(send, expression) {
     const block = mainJs.match(/function buildTrayMenu\(\)[\s\S]*?return Menu\.buildFromTemplate\(\[([\s\S]*?)\]\);/)?.[1] || '';
     const firstGroup = block.split("{ type: 'separator' }")[0] || '';
     const idxCapture = firstGroup.indexOf('开始截图');
-    const idxLong = firstGroup.indexOf('longCaptureLabel');
+    const idxLong = firstGroup.indexOf('滚动长截图');
     const idxClip = firstGroup.indexOf('剪贴板历史');
     const idxQuick = firstGroup.indexOf('随手面板');
     assert.ok(idxCapture >= 0 && idxLong > idxCapture && idxClip > idxLong && idxQuick > idxClip,
@@ -166,6 +166,8 @@ async function evaluate(send, expression) {
 
     await check('小选区与贴底/贴顶边缘时浮条与二级属性条不遮挡手柄、不溢出视口', async () => {
       const edgeCases = [
+        { name: '中间选区', x: 220, y: 130, w: 300, h: 200 },
+        { name: '下方不足两行', x: 220, y: 322, w: 300, h: 200 },
         { name: '贴底小选区', x: 700, y: 540, w: 72, h: 46 },
         { name: '贴顶小选区', x: 16, y: 8, w: 68, h: 42 },
         { name: '近全屏选区', x: 10, y: 10, w: 780, h: 580 }
@@ -192,7 +194,9 @@ async function evaluate(send, expression) {
         assert.ok(geo.dock.l >= 0 && geo.dock.r <= 800 && geo.dock.t >= 0 && geo.dock.b <= 600, `${tc.name} dock 溢出: ${JSON.stringify(geo)}`);
         assert.ok(geo.opt.l >= 0 && geo.opt.r <= 800 && geo.opt.t >= 0 && geo.opt.b <= 600, `${tc.name} options 溢出: ${JSON.stringify(geo)}`);
         assert.ok(geo.badge.t >= 0, `${tc.name} size-badge 溢出顶边: ${JSON.stringify(geo)}`);
+        if (geo.dockSide !== 'inside') assert.ok(geo.opt.t >= geo.sel.b + 10 || geo.opt.b <= geo.sel.t - 10, `${tc.name} 属性栏遮住选区`);
         if (geo.dockSide === 'bottom') assert.ok(geo.dock.t >= geo.sel.b + 10, `${tc.name} dock 紧贴遮挡底部手柄: ${JSON.stringify(geo)}`);
+        if (geo.dockSide === 'top') assert.ok(geo.badge.b <= Math.min(geo.dock.t, geo.opt.t) || geo.badge.t >= geo.sel.t, `${tc.name} 尺寸标记被浮条遮挡`);
         if (geo.dockSide === 'top') assert.ok(geo.dock.b <= geo.sel.t - 10, `${tc.name} dock 紧贴遮挡顶部手柄: ${JSON.stringify(geo)}`);
       }
     });

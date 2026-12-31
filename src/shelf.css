@@ -1,3 +1,4 @@
+@layer windows {
 /* 随序 SUIRA · 单窗口任务总览（卡片与列表）与高可读单焦点详情流 */
 
 #page-shelf.is-active {
@@ -1365,4 +1366,5 @@
     color: MarkText;
     background: Mark;
   }
+}
 }

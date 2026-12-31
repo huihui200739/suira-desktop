@@ -11,11 +11,11 @@
   let drag = null, lastMoveX = NaN, lastMoveY = NaN, noticeTimer, suppressRestore = false, prevPressMoved = false, lastPressMoved = false;
   const notify = (message, error = false, copied = false) => {
     clearTimeout(noticeTimer);
-    $('pin-notice').textContent = message;
+    $('pin-notice').textContent = error && !/[\u4e00-\u9fff]/.test(message) ? '钉图操作未完成，请重试。' : message;
     if (!error && copied) window.SuiraUI?.copyFeedback($('pin-notice'));
     $('pin-notice').hidden = false;
     $('pin-notice').classList.toggle('is-error', error);
-    noticeTimer = setTimeout(() => { $('pin-notice').hidden = true; }, 2200);
+    noticeTimer = setTimeout(() => { $('pin-notice').hidden = true; }, error ? 3600 : 2200);
   };
   let menuAnchor;
   function syncOverflowUi() {
@@ -281,7 +281,8 @@
       }
       const result = name === 'top' ? await api.toggleTop() : await api[name]();
       if (result?.canceled) return;
-      if (!result?.ok) throw Error(result?.error || '操作失败');
+      if (!result?.ok) throw Error(result?.error || (name === 'save' ? '未能保存，请更换保存位置后重试。' :
+        name === 'copy' ? '未能复制，请重试。' : '未能切换置顶，请重试。'));
       if (name === 'top') $('top-item').setAttribute('aria-checked', String(result.alwaysOnTop));
       else notify(name === 'copy' ? (textMode ? '文字已复制' : '图片已复制') : (textMode ? '文字已保存' : '图片已保存'), false, name === 'copy');
     } catch (error) { notify(error.message, true); }
@@ -316,7 +317,7 @@
       const sel = String(window.getSelection()?.toString() || '').trim();
       if (!sel) { notify('请先在图上拖动划选文字', true); return; }
       try { await navigator.clipboard.writeText(sel); notify(`已复制选中 ${sel.length} 字`, false, true); }
-      catch { notify('复制失败', true); }
+      catch { notify('未能复制，请重试。', true); }
       return;
     }
     if (action === 'copy-all') {
@@ -325,7 +326,7 @@
         : liveBoxes.map(b => (inPlaceTranslated && b.translated) ? b.translated : b.text).join('\n').trim();
       if (!text) return;
       try { await navigator.clipboard.writeText(text); notify(`已复制全部 ${text.length} 字`, false, true); }
-      catch { notify('复制失败', true); }
+      catch { notify('未能复制，请重试。', true); }
       return;
     }
     if (action === 'copy-image' && window.SuiraLiveText && api.copyImageData) {
@@ -574,6 +575,7 @@
       handle.hidden = false;
       handle.style.left = `${Math.round(splitX)}px`;
       handle.setAttribute('aria-valuenow', String(Math.round(diffSplit * 100)));
+      handle.setAttribute('aria-valuetext', '原图占 ' + Math.round(diffSplit * 100) + '%');
       slider.hidden = true;
     } else if (diffMode === 'onion') {
       ctx.save();
@@ -588,6 +590,7 @@
     }
     document.querySelectorAll('[data-diff-mode]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.diffMode === diffMode);
+      btn.setAttribute('aria-pressed', String(btn.dataset.diffMode === diffMode));
     });
   }
   async function loadDiffFromDataUrl(dataUrl, reqSeq = ++diffSeq) {
@@ -656,6 +659,7 @@
       statEl.textContent = `差异 ${diffResult.diffPercent}% · ${diffResult.diffPixels.toLocaleString()} px`;
       statEl.classList.add('is-diff');
     }
+    statEl.title = statEl.textContent;
     renderDiffCanvas();
     return true;
   }
@@ -761,7 +765,7 @@
     const text = $('pin-ocr-text').value;
     if (!text) return;
     try { await navigator.clipboard.writeText(text); notify('文字已复制', false, true); }
-    catch { notify('复制失败', true); }
+    catch { notify('未能复制，请重试。', true); }
   };
   $('copy').onclick = () => command('copy');
   $('close').onclick = () => command('close');

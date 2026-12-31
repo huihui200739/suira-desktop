@@ -16,7 +16,7 @@
 
   const HERO_KEYS = [
     { key: 'Alt', sub: '面板', tip: '轻点 Alt 打开随手面板，按住可随时预览键位' },
-    { key: 'C', sub: '截图', tip: 'Alt + C · 随时框选截图、离线提字与精准取色' },
+    { key: 'C', sub: '截图', tip: 'Alt + C · 随时框选截图、离线提取文字与精准取色' },
     { key: 'V', sub: '剪贴', tip: 'Alt + V · 呼出底部剪贴板历史条，随手回粘' },
     { key: 'K', sub: '浮引岛', tip: 'Alt + K · 屏幕顶部暂存文件与图片，跨应用直拖' }
   ];
@@ -26,13 +26,13 @@
       '日常办公',
       '提取截图文字、整理段落、去掉空行，保留完整 38 键记忆。',
       'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0m-9 0v3',
-      [['Alt+1', '提字整理'], ['Alt+2', '去空行简体'], ['Alt+C', '截图提字'], ['Alt+V', '剪贴板'], ['Alt+K', '浮引岛']]
+      [['Alt+1', '提取并整理文字'], ['Alt+2', '去空行简体'], ['Alt+C', '截图提取文字'], ['Alt+V', '剪贴板'], ['Alt+K', '浮引岛']]
     ],
     developer: [
       '开发编程',
       '数字键直达 JSON 格式化与链接去重，搭配文本转换和 Markdown 文档。',
       'm7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
-      [['Alt+1', 'JSON 格式化'], ['Alt+2', '提取链接'], ['Alt+3', '提字整理'], ['Alt+X', '文本转换'], ['Alt+M', '文档工作台']]
+      [['Alt+1', 'JSON 格式化'], ['Alt+2', '提取链接'], ['Alt+3', '提取并整理文字'], ['Alt+X', '文本转换'], ['Alt+M', '文档工作台']]
     ],
     designer: [
       '视觉设计',
@@ -44,20 +44,20 @@
       '极简截图',
       '开启紧凑面板，隐藏空白键位，只保留最高频的核心工具。',
       'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6m5-7h8v8H8z',
-      [['Alt+C', '截图提字'], ['Alt+P', '桌面钉图'], ['Alt+V', '剪贴板'], ['紧凑', '已隐藏空键'], ['盲打', '全局有效']]
+      [['Alt+C', '截图提取文字'], ['Alt+P', '桌面钉图'], ['Alt+V', '剪贴板'], ['紧凑', '已隐藏空键'], ['盲打', '全局有效']]
     ],
     study: [
       '学习阅读',
       '一键提取课程截图文字、合并断行转简体，并汇总参考链接。',
       'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5Q16 3 12 6v14',
-      [['Alt+1', '提字整理'], ['Alt+2', '转简体'], ['Alt+3', '参考链接'], ['Alt+C', '课程截图'], ['Alt+M', '笔记文档']]
+      [['Alt+1', '提取并整理文字'], ['Alt+2', '转简体'], ['Alt+3', '参考链接'], ['Alt+C', '课程截图'], ['Alt+M', '笔记文档']]
     ]
   };
 
   const titles = ['欢迎使用随序', '试着框选卡片内容', '你最常用电脑做什么？', '确认快捷键与离线能力'];
   const captions = [
-    '截图、提字、剪贴板与浮引岛，常用工具就在指尖。',
-    '在上方卡片拖动鼠标框选，体验提字与取色反馈（不读取真实屏幕）。',
+    '截图、提取文字、剪贴板与浮引岛，常用工具就在指尖。',
+    '在上方卡片拖动鼠标框选，体验提取文字与取色反馈（不读取真实屏幕）。',
     '点击场景，看看你的随序键位会自动配成什么样。',
     '已完成智能预检，离线模型可在后台静默下载，不打断使用。'
   ];
@@ -147,7 +147,7 @@
               <div class="tour-mock-card">
                 <span class="tour-mock-tag">随序 · 模拟内容卡</span>
                 <strong>下午 3:00 评审新版设计稿</strong>
-                <span>截图后可直接离线提字、复制文本或钉在桌面。</span>
+                <span>截图后可直接离线提取文字、复制文本或钉在桌面。</span>
               </div>
               <div class="tour-mock-card">
                 <span class="tour-mock-tag">设计师色卡</span>
@@ -160,7 +160,7 @@
               </div>
             </div>
             <i id="tour-box"><b></b><b></b><b></b><b></b><span class="tour-scan"></span><em id="tour-dims"></em></i>
-            <span id="tour-result">${check}<span>已框选</span><em class="tour-result-pill" id="tour-result-ocr">提字：评审新版设计稿</em><em class="tour-result-pill" id="tour-result-color">色卡 · 随序蓝</em></span>
+            <span id="tour-result">${check}<span>已框选</span><em class="tour-result-pill" id="tour-result-ocr">提取文字：评审新版设计稿</em><em class="tour-result-pill" id="tour-result-color">色卡 · 随序蓝</em></span>
           </button>
         </div>
         <div class="tour-main">
@@ -278,11 +278,11 @@
       const colorLabel = $('tour-result-color');
       if (ocrLabel && colorLabel) {
         const rightSide = xPercent > 52;
-        ocrLabel.textContent = rightSide ? '提字：随序蓝 · 视觉主色' : '提字：评审新版设计稿';
+        ocrLabel.textContent = rightSide ? '提取文字：随序蓝 · 视觉主色' : '提取文字：评审新版设计稿';
         colorLabel.textContent = rightSide ? '取色：冰川青 · 暖琥珀' : '取色：随序蓝';
       }
       $('guide-title').textContent = '框选成功';
-      $('tour-caption').textContent = '正式截图时，框选后按 Enter 直接复制，还能一键提字、取色或钉图。再拖一次可重选。';
+      $('tour-caption').textContent = '正式截图时，框选后按 Enter 直接复制，还能一键提取文字、取色或钉图。再拖一次可重选。';
     }
     const demo = () => { position(14, 24, 52, 58); finish(14); };
     pad.onpointerdown = e => {
