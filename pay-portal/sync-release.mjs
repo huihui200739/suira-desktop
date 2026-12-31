@@ -37,7 +37,11 @@ export async function syncRelease({version,artifact,bytes,sha256,signature,publi
   assert.ok(log.includes(sha256));
   for(const file of ['index.html','feedback.html','feedback.js','privacy.html','download-fast.html']){
     const html=await read('public/'+file);
-    const next=html.replaceAll(previous,version)
+    // Screenshots are versioned independently. Keep both their URLs and capture labels intact.
+    const next=html.replaceAll(previous,(match,offset)=>{
+      if (html.slice(0,offset).endsWith('/shots/') || html.startsWith(' 实机截图',offset+match.length)) return match;
+      return version;
+    })
       .replace(/"downloadUrl":"[^"]+"/,'"downloadUrl":"'+primary+'"')
       .replace(/href="[^"]*" data-github-download/g,'href="'+github+'" data-github-download');
     if(html!==next) await write('public/'+file,next);
