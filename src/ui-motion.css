@@ -3,7 +3,7 @@
 /* 通用基线过渡下沉到 reset 层，避免覆盖 layout / components 层的组件专用过渡（如设置开关拨片滑动）。 */
 :where(button:not(.key), input[type="checkbox"]) { transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),transform var(--dur-quick) var(--ease-out); }
 :where(button:active:not(:disabled,.key)) { transform:scale(0.97); transition-duration:50ms; }
-:where([aria-busy="true"]) { animation: suira-busy-pulse 1.3s ease-in-out infinite; }
+:where(button[aria-busy="true"], [role="button"][aria-busy="true"]) { cursor: progress; }
 }
 @layer motion {
 /* 状态共享的轻量实现：不引入动画框架、不在常驻后台运行动画循环。 */
@@ -114,6 +114,16 @@
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
   @starting-style { opacity: .45; translate: 0 5px; scale: .975; }
 }
+.global-toast, .panel .toast { overflow-wrap:anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .action-toast[data-pending]::before {
+    content:""; display:inline-block; width:12px; height:12px;
+    margin-inline-end:var(--space-2); vertical-align:-1px;
+    border:2px solid var(--line-strong); border-top-color:var(--seal-ink);
+    border-radius:50%; animation:suira-spin .8s linear infinite;
+  }
+}
+@keyframes suira-spin { to { rotate:360deg; } }
 /* Exit choreography via SuiraUI.conceal: business [hidden] applies immediately, pointer-events stays none. */
 @keyframes suira-conceal {
   from { opacity: 1; translate: 0 0; scale: 1; }
@@ -202,41 +212,43 @@
 .copy-check { display:inline-block;width:var(--space-4);height:var(--space-4);margin-right:var(--space-2);vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
 .copy-check path { stroke-dasharray:24;stroke-dashoffset:0; }
 .copy-check.is-drawing path { animation:copy-stroke var(--dur-base) var(--ease-out); }
-.is-morph-progress,
-.is-morph-done {
+.is-morph-progress, .is-morph-done {
   position: relative;
   overflow: hidden;
   isolation: isolate;
+  padding-inline: var(--space-1);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.is-morph-progress::before,
-.is-morph-done::before {
+.morph-label { pointer-events:none; }
+.shelf-card-actions [data-copy]:is(.is-morph-progress, .is-morph-done) {
+  padding-inline: 0;
+  font-size: var(--text-1);
+}
+.is-morph-progress::after {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--morph-pct, 0%);
-  z-index: -1;
-  background: color-mix(in srgb, currentColor 16%, transparent);
-  transition: width 120ms linear, opacity 220ms var(--ease-out);
+  inset: auto auto 0 0;
+  width: 40%;
+  height: 2px;
+  background: currentColor;
+  border-radius: var(--radius-pill);
+  opacity: .8;
   pointer-events: none;
+  animation: suira-wait 1.1s ease-in-out infinite alternate;
 }
-.is-morph-done::before {
-  width: 100%;
-  background: color-mix(in srgb, var(--jade-9, var(--accent-9)) 22%, transparent);
-}
-.is-morph-done {
-  animation: suira-morph-settle 280ms var(--ease-spring, var(--ease-out));
-}
+@keyframes suira-wait { to { translate: 150% 0; } }
+.is-morph-done > .copy-check { margin-right: 0; flex:none; }
+.is-morph-done { animation: suira-morph-settle 180ms var(--ease-out); }
 @keyframes suira-morph-settle {
-  0% { transform: scale(0.96); }
-  55% { transform: scale(1.03); }
-  100% { transform: scale(1); }
+  from { scale: .98; }
+  to { scale: 1; }
 }
 @keyframes panel-reveal { from { opacity:.72; } to { opacity:1; } }
 @keyframes copy-stroke { from { stroke-dashoffset:24; } to { stroke-dashoffset:0; } }
-@keyframes suira-busy-pulse { 0%, 100% { opacity: .68; } 50% { opacity: .44; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation:none!important;transition:none!important;scroll-behavior:auto!important; }
+  .is-morph-progress::after { display:none; }
   [hidden].is-concealing { display: none !important; }
   :where(button):active:not(:disabled),.panel .key.is-key-pressed .key-card { transform:none!important;scale:none!important;translate:none!important; }
   [data-glass]::after { display: none; }

@@ -6,6 +6,7 @@ body { font: var(--text-2)/1.45 var(--font-ui); color: var(--slate-12); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; }
 button:disabled { opacity: .45; cursor: default; }
+.bar-tools button.is-morph-progress:disabled { opacity:1; cursor:progress; }
 [hidden]:not(.is-concealing) { display: none !important; }
 svg { fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 kbd {
@@ -206,13 +207,12 @@ kbd {
   font-size:var(--text-1); font-weight:600; font-variant-numeric:tabular-nums; pointer-events:none;
 }
 .bar-card.is-gathering {
-  animation: suira-card-gather 320ms var(--ease-spring, var(--ease-out)) forwards;
-  animation-delay: calc(var(--gather-idx, 0) * 26ms);
+  animation: suira-card-gather 220ms var(--ease-out);
+  animation-delay: calc(var(--gather-idx, 0) * 18ms);
 }
 @keyframes suira-card-gather {
-  0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
-  45% { transform: translateY(-10px) scale(0.95) rotate(-1.5deg); opacity: 0.94; }
-  100% { transform: translateY(-18px) scale(0.88) rotate(0deg); opacity: 0.55; }
+  0%, 100% { translate: 0 0; scale: 1; }
+  40% { translate: 0 -4px; scale: .98; }
 }
 .bar-body { min-height: 0; min-width: 0; position: relative; }
 .bar-track {
@@ -464,7 +464,7 @@ kbd {
   max-width: min(360px, 85vw); padding: 6px 12px; border: 1px solid var(--slate-6);
   border-radius: 10px; color: var(--slate-11); font-size: var(--text-1); background: var(--bar-popover-bg);
   box-shadow: var(--shadow-lift);
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere; line-height: var(--lh-description); pointer-events:none;
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out);
   @starting-style { opacity: 0; translate: 0 -4px; scale: 0.97; }
 }

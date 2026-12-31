@@ -519,7 +519,9 @@
     element.setAttribute('role', 'status');
     element.setAttribute('aria-live', 'polite');
     element.classList.add('is-visible');
-    const timer = setTimeout(() => element.classList.remove('is-visible'), duration);
+    element.setAttribute('aria-atomic', 'true');
+    const readingTime = Math.min(8000, String(message).length * 110);
+    const timer = setTimeout(() => element.classList.remove('is-visible'), Math.max(duration, readingTime));
     feedback.set(element, { message: String(message), error, repeats, timer });
     return timer;
   }
@@ -730,9 +732,11 @@
     container.addEventListener('pointerover', event => {
       if (event.pointerType === 'touch') return;
       const item = matchItem(event.target);
-      if (item) place(item, shown);
+      if (item && item !== activeItem) place(item, shown);
+      if (!item && shown) hide();
     });
     container.addEventListener('pointerleave', hide);
+    container.addEventListener('pointercancel', hide);
     container.addEventListener('focusin', event => {
       const item = matchItem(event.target);
       if (item && item.matches(':focus-visible')) place(item, shown);
@@ -746,8 +750,8 @@
     new MutationObserver(() => {
       if (!container.isConnected) return;
       if (pill.parentNode !== container) container.prepend(pill);
-      if (activeItem && !activeItem.isConnected) hide();
-    }).observe(container, { childList: true });
+      if (activeItem && (activeItem.parentElement !== container || !activeItem.matches(selector) || !isVisible(activeItem))) hide();
+    }).observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
   }
 
   function init() {
@@ -953,7 +957,7 @@
     const assigned = new Set();
     const clearNames = () => {
       for (const node of assigned) {
-        if (node?.style) node.style.viewTransitionName = '';
+        if (node?.style?.viewTransitionName?.startsWith(prefix + '-')) node.style.viewTransitionName = '';
       }
       assigned.clear();
     };
@@ -977,7 +981,8 @@
       const vt = document.startViewTransition(() => {
         clearNames();
         mutateFn();
-        tagVisible();
+        // A skipped transition still runs its update callback. Never retag a newer list.
+        if (activeListCleanup === clearNames) tagVisible();
       });
       activeViewTransition = vt;
       vt.ready?.catch?.(() => {});
@@ -1037,64 +1042,51 @@
   }
 
   const morphStates = new WeakMap();
-  function morphProgressButton(button, { activeText = '处理中', showPercent = true, durationMs = 460, restoreOnFinish = true } = {}) {
+  // IPC reports completion, not a percentage. Show a stable label until it settles.
+  function morphProgressButton(button, { activeText = '处理中' } = {}) {
     if (!button) return { finish() {}, cancel() {} };
-    const prev = morphStates.get(button);
-    if (prev) prev.cancel(true);
-    const originalHtml = button.innerHTML;
-    const originalMinW = button.style.minWidth;
-    const rect = typeof button.getBoundingClientRect === 'function' ? button.getBoundingClientRect() : null;
-    if (rect && rect.width > 0) button.style.minWidth = `${Math.ceil(rect.width)}px`;
-    let raf = 0;
-    let doneTimer = 0;
-    let closed = false;
-    const nowFn = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
-    const startAt = nowFn();
-    const renderLabel = (pct) => {
-      button.textContent = showPercent ? `${activeText} ${pct}%` : activeText;
-      button.style.setProperty('--morph-pct', `${pct}%`);
-    };
-    button.classList.remove('is-morph-done');
+    morphStates.get(button)?.cancel();
+    const original = Array.from(button.childNodes);
+    const busy = button.getAttribute('aria-busy');
+    const width = button.style.width;
+    const measured = getComputedStyle(button).width;
+    if (button.offsetWidth) button.style.width = measured;
+    const label = document.createElement('span');
+    label.className = 'morph-label';
+    label.textContent = activeText;
+    button.replaceChildren(label);
+    button.setAttribute('aria-busy', 'true');
     button.classList.add('is-morph-progress');
-    renderLabel(reduce.matches ? 100 : 14);
-    if (!reduce.matches && typeof requestAnimationFrame === 'function') {
-      const step = (ts) => {
-        if (closed) return;
-        const elapsed = Math.max(0, ts - startAt);
-        const t = Math.min(1, elapsed / Math.max(160, durationMs));
-        const eased = 1 - Math.pow(1 - t, 3);
-        const pct = Math.min(92, Math.max(14, Math.round(14 + eased * 78)));
-        renderLabel(pct);
-        if (pct < 92) raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
+    let timer;
+    let finished = false;
+
+    function restoreBusy() {
+      if (busy === null) button.removeAttribute('aria-busy');
+      else button.setAttribute('aria-busy', busy);
     }
-    const restore = (shouldRestoreHtml = true) => {
-      if (doneTimer) { clearTimeout(doneTimer); doneTimer = 0; }
+    function cancel() {
+      if (morphStates.get(button) !== handle) return;
+      clearTimeout(timer);
+      if (!finished) restoreBusy();
       button.classList.remove('is-morph-progress', 'is-morph-done');
-      button.style.removeProperty('--morph-pct');
-      button.style.minWidth = originalMinW;
-      if (shouldRestoreHtml && button.isConnected) button.innerHTML = originalHtml;
-      if (morphStates.get(button) === handle) morphStates.delete(button);
-    };
+      button.style.width = width;
+      // A task switch or selection change may already have rendered a new label.
+      if (label.parentNode === button) button.replaceChildren(...original);
+      morphStates.delete(button);
+    }
     const handle = {
       finish(doneText = '已完成', holdMs = 1150) {
-        if (closed) return;
-        closed = true;
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
-        button.style.setProperty('--morph-pct', '100%');
+        if (finished || morphStates.get(button) !== handle) return;
+        if (label.parentNode !== button) return cancel();
+        restoreBusy();
+        finished = true;
         button.classList.remove('is-morph-progress');
         button.classList.add('is-morph-done');
-        button.textContent = doneText;
-        copyFeedback(button);
-        doneTimer = setTimeout(() => restore(restoreOnFinish), reduce.matches ? 420 : holdMs);
+        label.textContent = doneText;
+        if (button.clientWidth >= 90) copyFeedback(button);
+        timer = setTimeout(cancel, holdMs);
       },
-      cancel(silent = false) {
-        if (closed && !silent) return;
-        closed = true;
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
-        restore(true);
-      }
+      cancel
     };
     morphStates.set(button, handle);
     return handle;

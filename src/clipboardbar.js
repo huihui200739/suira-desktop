@@ -532,12 +532,12 @@
     if (sendBtn) {
       sendBtn.hidden = count === 0;
       sendBtn.disabled = state.sharingImages;
-      sendBtn.textContent = `${state.barApi?.sendImages ? '粘贴' : '复制'} ${count} 张图片`;
+      if (!sendBtn.matches('.is-morph-progress')) sendBtn.textContent = `${state.barApi?.sendImages ? '粘贴' : '复制'} ${count} 张图片`;
     }
     if (count === 0 && shareAnchor === button) closeShare();
     button.hidden = count === 0;
     button.disabled = state.sharingImages;
-    button.textContent = `分享 ${count} 张图片`;
+    if (!button.matches('.is-morph-progress')) button.textContent = `分享 ${count} 张图片`;
   }
 
   function exitBatchMode(restoreFocus=false) {
@@ -1025,7 +1025,7 @@
       notice.hidden = true;
       notice.textContent = '';
       notice.classList.remove('is-error');
-    }, NOTICE_DURATION);
+    }, isError ? 5000 : Math.min(6000, Math.max(NOTICE_DURATION, notice.textContent.length * 110)));
   }
 
   function clearNotice() {
@@ -1497,13 +1497,15 @@
     const ids = [...state.checkedImages];
     state.sharingImages = true;
     updateShareButton();
+    const morph = window.SuiraUI?.morphProgressButton?.($('#bar-share-images'), { activeText: '正在复制' });
     try {
       const result = await state.barApi.copyImages(ids);
       if (!result?.ok) throw new Error(result?.error || '剪贴板暂时不可用');
       showNotice(`已复制 ${result.count} 张原图，按 Ctrl+V 可一次粘贴到微信 / QQ / 文件夹`, false, true);
     } catch (error) {
-      showNotice(errorText(error, '分享失败'), true);
+      showNotice(errorText(error, '复制失败'), true);
     } finally {
+      morph?.cancel();
       state.sharingImages = false;
       updateShareButton();
     }
@@ -1515,6 +1517,7 @@
     const ids=[...state.checkedImages];
     state.sharingImages=true;
     updateShareButton();
+    const morph = window.SuiraUI?.morphProgressButton?.($('#bar-share-images'), { activeText: '正在处理' });
     try {
       showNotice('按勾选顺序处理图片，原图会保留',false);
       const result=await state.barApi.batch({ids,mode,mark});
@@ -1522,7 +1525,7 @@
       if (!result?.ok) throw Error(result?.error || '处理失败');
       showNotice('已导出 '+result.count+' 项'+(result.failed?'，跳过 '+result.failed+' 项':''),!!result.failed);
     } catch (error) { showNotice(errorText(error,'处理失败'),true); }
-    finally { state.sharingImages=false;updateShareButton(); }
+    finally { morph?.cancel();state.sharingImages=false;updateShareButton(); }
   }
   function batchOptions() {
     const dialog=$('#bar-process');
@@ -1538,11 +1541,10 @@
   }
 
   function playGatherCheckedCards() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
     const cards = Array.from(document.querySelectorAll('.bar-card.is-checked'));
     cards.forEach((card, idx) => {
-      card.style.setProperty('--gather-idx', String(Math.min(idx, 8)));
-      card.classList.remove('is-gathering');
-      void card.offsetWidth;
+      card.style.setProperty('--gather-idx', String(Math.min(idx, 6)));
       card.classList.add('is-gathering');
     });
     return () => {
@@ -1563,35 +1565,39 @@
     state.sharingImages = true;
     updateShareButton();
     const clearGather = playGatherCheckedCards();
-    const morph = window.SuiraUI?.morphProgressButton?.($('#bar-send-images'), { activeText: `打包 ${ids.length} 张`, durationMs: 360, restoreOnFinish: false });
+    const morph = window.SuiraUI?.morphProgressButton?.($('#bar-send-images'), { activeText: `打包 ${ids.length} 张` });
     try {
       const result = await state.barApi.sendImages(ids);
       if (!result?.ok) throw new Error(result?.error || '未能粘贴，请重试或选择复制原图');
       const count = result.count || ids.length;
-      morph?.finish((result.pasted ? '已粘贴 ' : '已复制 ') + count + ' 张', 800);
-      state.batchMode = false;
-      state.checkedImages.clear();
-      syncSelection();
+      // Only clear the selection that was actually submitted.
+      if (ids.length === state.checkedImages.size && ids.every(id => state.checkedImages.has(id))) {
+        state.batchMode = false;
+        state.checkedImages.clear();
+        syncSelection();
+      }
       if (result.pasted) {
         showNotice(`已粘贴 ${count} 张图片到输入框`, false, true);
       } else {
         showNotice(`已复制 ${count} 张原图到剪贴板，按 Ctrl+V 粘贴`, false, true);
       }
     } catch (error) {
-      morph?.cancel();
       showNotice(errorText(error, '未能粘贴，请重试或选择复制原图'), true);
     } finally {
       clearGather();
+      morph?.cancel();
       state.sharingImages = false;
       updateShareButton();
     }
   }
 
   async function shareCheckedImagesToLan() {
-    if (!state.checkedImages.size) return;
+    if (state.sharingImages || !state.checkedImages.size) return;
     const ids = [...state.checkedImages];
+    state.sharingImages = true;
+    updateShareButton();
     const clearGather = playGatherCheckedCards();
-    const morph = window.SuiraUI?.morphProgressButton?.($('#bar-share-images'), { activeText: '打包互传', durationMs: 360, restoreOnFinish: false });
+    const morph = window.SuiraUI?.morphProgressButton?.($('#bar-share-images'), { activeText: '正在加入' });
     try {
       if (typeof window.suira?.lanTransfer?.open !== 'function') throw new Error('扫码互传暂不可用');
       const res = await window.suira.lanTransfer.open({ itemIds: ids });
@@ -1600,23 +1606,21 @@
       const truncated = Number(res?.truncatedCount || 0);
       const limit = Number(res?.batchLimit || 30);
       if (added === 0) {
-        morph?.cancel();
         showNotice('所选原图文件均不可用，未加入扫码互传', true);
       } else if (truncated > 0) {
-        morph?.finish(`已加入 ${added} 张`, 1100);
-        showNotice(`已将前 ${added} 张原图加入扫码互传（单次最多 ${limit} 张，其余 ${truncated} 张未加入）`, false, true);
+        showNotice(`已加入 ${added} 张，另有 ${ids.length - added} 张未加入。每次最多 ${limit} 张，请分批分享。`, true);
       } else if (added < ids.length) {
-        morph?.finish(`已加入 ${added} 张`, 1100);
-        showNotice(`已将 ${added} / ${ids.length} 张可用原图加入扫码互传`, false, true);
+        showNotice(`已加入 ${added} 张，另有 ${ids.length - added} 张原图不可用。请检查文件后重试。`, true);
       } else {
-        morph?.finish(`已加入 ${added} 张`, 1100);
-        showNotice(`已将 ${added} 张原图加入扫码互传列表`, false, true);
+        showNotice(`已将 ${added} 张原图加入扫码互传`, false, true);
       }
     } catch (error) {
-      morph?.cancel();
       showNotice(errorText(error, '无法推送到扫码互传'), true);
     } finally {
-      setTimeout(clearGather, 320);
+      clearGather();
+      morph?.cancel();
+      state.sharingImages = false;
+      updateShareButton();
     }
   }
 

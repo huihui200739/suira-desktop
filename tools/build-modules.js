@@ -12,7 +12,7 @@ const entryCode = [
   "require('./src/smart-paste.js');",
   "require('./src/components/command-drawer.js');",
   "require('./src/components/smart-card.js');",
-  "require('./src/components/action-toast.js');",
+  "window.SuiraActionToast = require('./src/components/action-toast.js');",
   "require('./src/components/live-text-layer.js');",
   "require('./src/components/pin-ruler-diff.js');",
   "require('./src/components/studio-camera.js');",

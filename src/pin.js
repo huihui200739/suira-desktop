@@ -9,14 +9,28 @@
   let diffActive = false, diffMode = 'diff', diffSplit = 0.5, diffOnion = 0.5, diffSeq = 0;
   let diffOtherImg = null, diffOtherPixels = null, diffOtherDims = null, diffResult = null, splitDragging = false;
   let drag = null, lastMoveX = NaN, lastMoveY = NaN, noticeTimer, suppressRestore = false, prevPressMoved = false, lastPressMoved = false;
+  let pendingNotice;
   const notify = (message, error = false, copied = false) => {
+    pendingNotice = null;
     clearTimeout(noticeTimer);
     $('pin-notice').textContent = error && !/[\u4e00-\u9fff]/.test(message) ? '钉图操作未完成，请重试。' : message;
     if (!error && copied) window.SuiraUI?.copyFeedback($('pin-notice'));
     $('pin-notice').hidden = false;
     $('pin-notice').classList.toggle('is-error', error);
-    noticeTimer = setTimeout(() => { $('pin-notice').hidden = true; }, error ? 3600 : 2200);
+    const duration = error ? 5000 : Math.min(6000, Math.max(2200, String(message).length * 110));
+    noticeTimer = setTimeout(() => { $('pin-notice').hidden = true; }, duration);
   };
+  function showPending(message) {
+    notify(message);
+    clearTimeout(noticeTimer);
+    const token = Symbol();
+    pendingNotice = token;
+    return () => {
+      if (pendingNotice !== token) return;
+      pendingNotice = null;
+      $('pin-notice').hidden = true;
+    };
+  }
   let menuAnchor;
   function syncOverflowUi() {
     const entries = [
@@ -173,7 +187,7 @@
     const seq = ++ocrSeq;
     exitOcrMode();
     $('pin-surface').classList.add('is-ocr-scanning');
-    notify('正在识别文字…');
+    const endNotice = showPending('正在识别文字…');
     try {
       const result = await api.ocrRegion(dataUrl);
       if (seq !== ocrSeq || collapsed || passthrough || result?.canceled) return;
@@ -186,6 +200,7 @@
     } catch (error) {
       if (seq === ocrSeq && !collapsed && !passthrough) notify(error.message || '识别失败', true);
     } finally {
+      endNotice();
       if (seq === ocrSeq) $('pin-surface').classList.remove('is-ocr-scanning');
     }
   }
@@ -387,7 +402,7 @@
       return;
     }
     liveBusy = true;
-    notify('正在提取原地实况文本…');
+    const endNotice = showPending('正在提取图片文字…');
     try {
       await ensureLiveBoxes();
       liveTextActive = true;
@@ -397,6 +412,7 @@
     } catch (error) {
       notify(error.message || '实况文本不可用', true);
     } finally {
+      endNotice();
       liveBusy = false;
     }
   }
@@ -410,7 +426,7 @@
       return;
     }
     liveBusy = true;
-    notify('正在识别并取色原地翻译…');
+    const endNotice = showPending('正在识别并翻译图片文字…');
     try {
       await ensureLiveBoxes();
       const needTranslate = liveBoxes.some(b => !b.translated && !b.translatedMerged);
@@ -443,6 +459,7 @@
     } catch (error) {
       notify(error.message || '原地翻译失败', true);
     } finally {
+      endNotice();
       liveBusy = false;
     }
   }
@@ -672,7 +689,7 @@
     }
     if (!api.readClipboardImage) { notify('当前不支持剪贴板对比', true); return; }
     const reqSeq = ++diffSeq;
-    notify('正在加载对比图并计算像素差异…');
+    const endNotice = showPending('正在对比两张图片…');
     try {
       const res = await api.readClipboardImage();
       if (reqSeq !== diffSeq || collapsed || passthrough || textMode) return;
@@ -684,6 +701,8 @@
       else notify(`检测到 ${diffResult.diffPercent}% 像素差异`);
     } catch (error) {
       if (reqSeq === diffSeq && !collapsed && !passthrough) notify(error.message || '无法启动叠图找茬', true);
+    } finally {
+      endNotice();
     }
   }
   $('live-text-btn')?.addEventListener('click', toggleLiveText);

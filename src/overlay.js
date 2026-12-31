@@ -889,15 +889,27 @@ function selectWholeScreen() {
   syncToolOptions();
 }
 
-function showAction(message, type = '') {
+function clearPendingAction(kind) {
+  if (actionToast.dataset.pending !== kind) return;
+  delete actionToast.dataset.pending;
+  actionToast.classList.remove('is-visible');
+}
+
+function showAction(message, type = '', pending = '') {
+  delete actionToast.dataset.pending;
   actionToast.textContent = type === 'error' && !/[\u4e00-\u9fff]/.test(message)
     ? '截图操作未完成，请重试。' : message;
   if (type === 'copied') window.SuiraUI?.copyFeedback(actionToast);
   actionToast.className = `action-toast is-visible${type === 'error' ? ' is-error' : ''}`;
   clearTimeout(state.toastTimer);
+  if (pending) {
+    actionToast.dataset.pending = pending;
+    return;
+  }
+  const duration = type === 'error' ? 5000 : Math.min(6000, Math.max(2000, message.length * 110));
   state.toastTimer = setTimeout(() => {
     actionToast.className = 'action-toast';
-  }, type === 'error' ? 3600 : 1600);
+  }, duration);
 }
 
 function setTool(tool) {
@@ -1903,6 +1915,7 @@ function syncOcrLiveDock() {
 }
 
 function clearOverlayLive() {
+  clearPendingAction('live');
   overlayLive.seq += 1;
   overlayLive.active = false;
   overlayLive.purpose = 'ocr';
@@ -2139,7 +2152,7 @@ async function startOverlayLiveText(autoTranslate = false, { fallbackToLegacy = 
   const seq = ++overlayLive.seq;
   overlayLive.busy = true;
   selectionEl?.classList.add('is-ocr-scanning');
-  showAction(autoTranslate ? '正在识别并原地翻译…' : '正在原地识别文字…');
+  showAction(autoTranslate ? '正在识别并翻译选区文字…' : '正在识别选区文字…', '', 'live');
   try {
     const res = await window.suira.ocr.redactBoxes(dataUrl);
     if (seq !== overlayLive.seq) return true;
@@ -2176,6 +2189,7 @@ async function startOverlayLiveText(autoTranslate = false, { fallbackToLegacy = 
   } finally {
     selCanvas.width = selCanvas.height = 0;
     if (seq === overlayLive.seq) {
+      clearPendingAction('live');
       overlayLive.busy = false;
       if (!privacyBlurBusy) selectionEl?.classList.remove('is-ocr-scanning');
     }
@@ -2199,7 +2213,7 @@ async function runOverlayInPlaceTranslate({ force = false, targetLang = '' } = {
   }
   syncOcrLiveDock();
   selectionEl?.classList.add('is-ocr-scanning');
-  showAction('正在自动取底色原地翻译…');
+  showAction('正在翻译选区文字…', '', 'live');
   try {
     const status = await window.suira.translate.status();
     if (seq !== overlayLive.seq) return;
@@ -2242,6 +2256,7 @@ async function runOverlayInPlaceTranslate({ force = false, targetLang = '' } = {
     if (seq === overlayLive.seq) showAction(error.message || '原地翻译失败', 'error');
   } finally {
     if (seq === overlayLive.seq) {
+      clearPendingAction('live');
       overlayLive.busy = false;
       if (!privacyBlurBusy) selectionEl?.classList.remove('is-ocr-scanning');
       syncOcrLiveDock();
@@ -2254,6 +2269,7 @@ async function runOverlayInPlaceTranslate({ force = false, targetLang = '' } = {
 
 let privacyBlurToken = 0;
 function invalidatePrivacyBlur() {
+  clearPendingAction('privacy');
   selectionRev += 1;
   privacyBlurToken += 1;
   privacyBlurBusy = false;
@@ -2371,7 +2387,7 @@ async function runPrivacyAutoBlur() {
   const token = ++privacyBlurToken;
   privacyBlurBusy = true;
   selectionEl?.classList.add('is-ocr-scanning');
-  showAction('正在离线扫描敏感信息…');
+  showAction('正在离线扫描敏感信息…', '', 'privacy');
   try {
     const res = await window.suira.ocr.redactBoxes(dataUrl);
     if (token !== privacyBlurToken || startSeq !== showSeq || startSelRev !== selectionRev || !state.selection) return;
@@ -2383,6 +2399,7 @@ async function runPrivacyAutoBlur() {
     if (token === privacyBlurToken && startSeq === showSeq) showAction(error?.message || '智能脱敏失败', 'error');
   } finally {
     if (token === privacyBlurToken) {
+      clearPendingAction('privacy');
       privacyBlurBusy = false;
       selectionEl?.classList.remove('is-ocr-scanning');
     }
@@ -2819,6 +2836,7 @@ async function finish(action = 'copy') {
     return;
   }
   const seq = showSeq;
+  let feedbackTimer;
   try {
     const draft = !editorMode && ['copy', 'save'].includes(action) ? {
       dataUrl: state.payload?.reedit ? state.payload.dataUrl : dataUrlOfSelection({ withoutAnnotations: true }),
@@ -2829,6 +2847,11 @@ async function finish(action = 'copy') {
     const proFeatures = activeCaptureProFeatures();
     finishingSeq = seq;
     toolDock.setAttribute('aria-busy', 'true');
+    feedbackTimer = setTimeout(() => {
+      if (seq !== showSeq || finishingSeq !== seq) return;
+      const progress = { copy: '正在复制截图…', save: '正在保存截图…', pin: '正在创建钉图…' };
+      showAction(progress[action] || '正在处理截图…', '', 'export');
+    }, 240);
     const result = await captureApi.finish({ dataUrl, action, draft, region:state.selection, proFeatures });
     dataUrl = null;
     // 等待期间窗口可能已被收起并释放：迟到的结果不能再往旧 DOM 上弹提示
@@ -2849,7 +2872,9 @@ async function finish(action = 'copy') {
   } catch (error) {
     if (seq === showSeq) showAction(error.message || '截图处理失败', 'error');
   } finally {
+    clearTimeout(feedbackTimer);
     if (finishingSeq === seq) {
+      clearPendingAction('export');
       finishingSeq = -1;
       toolDock.removeAttribute('aria-busy');
     }
@@ -4488,6 +4513,7 @@ function resetOverlay() {
   hint.classList.remove('is-hidden');
   if (hintBrand) hintBrand.textContent = DEFAULT_HINT_BRAND;
   sizeBadge.textContent = '0 × 0';
+  delete actionToast.dataset.pending;
   actionToast.className = 'action-toast';
   textInput.value = '';
   ocrText.value = '';

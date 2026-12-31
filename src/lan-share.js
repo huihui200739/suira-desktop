@@ -4,6 +4,7 @@
   const $ = (id) => document.getElementById(id);
   let state = { running: false, url: '', qrDataUrl: '', receivedCount: 0, sharedItems: [] };
   let noticeTimer = null;
+  const removing = new Set();
 
   function showNotice(message, isError = false) {
     clearTimeout(noticeTimer);
@@ -12,7 +13,7 @@
     el.textContent = message;
     el.classList.toggle('is-error', Boolean(isError));
     el.hidden = false;
-    noticeTimer = setTimeout(() => { el.hidden = true; }, 2200);
+    noticeTimer = setTimeout(() => { el.hidden = true; }, isError ? 5000 : 2200);
   }
 
   function formatSize(bytes) {
@@ -40,6 +41,8 @@
     $('lan-toggle').textContent = running ? '停止' : '开启';
     $('lan-qr').hidden = !running || !state.qrDataUrl;
     $('lan-qr-empty').hidden = running && Boolean(state.qrDataUrl);
+    $('lan-qr-empty').textContent = !running ? '扫码服务未开启'
+      : state.url ? '二维码暂不可用，请复制地址在手机上打开。' : '暂无可用地址，请检查局域网连接。';
     if (running && state.qrDataUrl) $('lan-qr').src = state.qrDataUrl;
     $('lan-url').textContent = running ? (state.url?.split('?')[0] || '—') : '服务未启动';
     $('lan-copy-url').disabled = !running || !state.url;
@@ -47,8 +50,11 @@
     const items = Array.isArray(state.sharedItems) ? state.sharedItems : [];
     $('lan-shared-count').textContent = String(items.length);
     const list = $('lan-shared-list');
+    const focused = document.activeElement;
+    const focusIndex = [...list.querySelectorAll('[data-remove-id]')].indexOf(focused);
     if (!items.length) {
       list.innerHTML = '<div class="lan-shared-empty">扫码后，手机可以查看这里的共享内容</div>';
+      if (focusIndex >= 0) $('lan-text').focus({ preventScroll:true });
       return;
     }
     const kindLabel = { image: '原图', file: '文件', text: '文本' };
@@ -64,12 +70,33 @@
         </button>
       </div>
     `).join('');
-    list.querySelectorAll('[data-remove-id]').forEach((btn) => {
+    const buttons = [...list.querySelectorAll('[data-remove-id]')];
+    buttons.forEach(btn => {
+      const id = btn.dataset.removeId;
+      if (removing.has(id)) btn.setAttribute('aria-busy', 'true');
       btn.addEventListener('click', async () => {
-        const res = await api?.removeShared?.(btn.dataset.removeId);
-        if (res?.ok) render(res);
+        if (removing.has(id)) return;
+        removing.add(id);
+        btn.setAttribute('aria-busy', 'true');
+        try {
+          const res = await api.removeShared(id);
+          if (!res?.ok) throw Error(res?.error);
+          render(res);
+          showNotice('已停止共享此项');
+        } catch {
+          showNotice('未能移除共享，请重试。', true);
+        } finally {
+          removing.delete(id);
+          for (const item of list.querySelectorAll('[data-remove-id]')) {
+            if (item.dataset.removeId === id) item.removeAttribute('aria-busy');
+          }
+        }
       });
     });
+    if (focusIndex >= 0) {
+      const next = buttons.find(b => b.dataset.removeId === focused.dataset.removeId);
+      (next || buttons[focusIndex] || buttons.at(-1)).focus({ preventScroll:true });
+    }
   }
 
   function closeWindow() {
@@ -87,7 +114,7 @@
     try {
       const res = state.running ? await api.stop() : await api.start();
       if (res?.ok === false) throw new Error(res.error || '操作失败');
-      render(await api.status());
+      render(res);
     } catch (error) {
       showNotice(error.message || '操作失败', true);
     } finally {
@@ -100,7 +127,7 @@
       await navigator.clipboard.writeText(state.url);
       showNotice('已复制局域网访问地址');
     } catch {
-      showNotice('复制失败', true);
+      showNotice('未能复制地址，请重试。', true);
     }
   });
   const draft=$('lan-text'),send=$('lan-send');
@@ -111,13 +138,22 @@
   $('lan-compose').onsubmit=async event=>{
     event.preventDefault();
     if(send.disabled||draft.readOnly)return;
+    if (document.activeElement === send) draft.focus({ preventScroll:true });
     send.disabled=draft.readOnly=true;
+    send.setAttribute('aria-busy','true');
+    send.textContent='发送中';
     try{
       const res=await api.shareText(draft.value);
       if(!res?.ok)throw Error(res?.error||'文字共享失败');
       render(res);draft.value='';showNotice('文字已共享，可在手机上复制');
-    }catch(error){showNotice(error.message,true);}
-    finally{draft.readOnly=false;draft.oninput();draft.focus();}
+    } catch (error) {
+      showNotice(/[\u4e00-\u9fff]/.test(error?.message) ? error.message : '发送失败，请检查局域网连接后重试。', true);
+    } finally {
+      send.textContent='发送';
+      send.removeAttribute('aria-busy');
+      draft.readOnly=false;
+      draft.oninput();
+    }
   };
   $('lan-share-clip')?.addEventListener('click', async () => {
     const btn = $('lan-share-clip');
@@ -157,5 +193,8 @@
   });
 
   api?.onStatus?.(render);
-  api?.status?.().then(render).catch(() => {});
+  api?.status?.().then(render).catch(() => {
+    $('lan-sub').textContent = '未能读取共享状态';
+    showNotice('请关闭并重新打开扫码互传。', true);
+  });
 })();

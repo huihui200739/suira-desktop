@@ -25,7 +25,7 @@
 
   const isPureImage = () => Boolean($('preview-shell')?.classList.contains('is-pure-image'));
 
-  function notify(text, error = false, duration = 1800) {
+  function notify(text, error = false, duration = error ? 5000 : 2000) {
     const el = isPureImage() ? $('preview-pure-toast') : $('preview-toast');
     const other = isPureImage() ? $('preview-toast') : $('preview-pure-toast');
     if (other) other.hidden = true;

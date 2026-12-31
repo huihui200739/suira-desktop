@@ -129,10 +129,13 @@ svg { display: block; width: var(--icon-action); height: var(--icon-action); fil
 }
 .preview-hint { color: var(--ink-muted); font-size: 12px; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-toast {
-  padding: 3px 10px; border-radius: var(--radius-pill);
-  background: var(--slate-3); color: var(--ink); font-size: 12px; white-space: nowrap;
+  position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 32px); pointer-events: none;
+  padding: 6px 12px; border-radius: var(--radius-inner); box-shadow: var(--shadow-lift);
+  background: var(--paper-raised); color: var(--ink); font-size: var(--text-1);
+  line-height: var(--lh-description); overflow-wrap: anywhere;
 }
-.preview-toast.is-error { background: var(--danger-soft); color: var(--danger); }
+.preview-toast.is-error { border:1px solid var(--danger); color:var(--danger); }
 .preview-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .preview-actions button {
   height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
@@ -245,7 +248,8 @@ svg { display: block; width: var(--icon-action); height: var(--icon-action); fil
   pointer-events: none;
 }
 .preview-pure-toast.is-error {
-  background: var(--danger-soft);
+  white-space:normal; overflow-wrap:anywhere; line-height:var(--lh-description);
+  border-radius:var(--radius-inner); background:var(--paper-raised);
   color: var(--danger);
   border-color: var(--danger);
 }

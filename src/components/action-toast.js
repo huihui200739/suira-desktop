@@ -65,11 +65,13 @@
   function mount(hostEl, { onHoverChange = () => {}, onDismiss = () => {} } = {}) {
     let activeTimer = null;
     let currentToken = 0;
+    let returnFocus = null;
 
     function hide(notify = false) {
       currentToken += 1;
       if (activeTimer) { activeTimer.cancel(); activeTimer = null; }
       if (hostEl) {
+        const restore = hostEl.contains(document.activeElement) && returnFocus?.isConnected;
         hostEl.classList.remove('is-visible');
         const hideToken = currentToken;
         if (!hostEl.hidden && root.SuiraUI?.conceal) {
@@ -84,6 +86,8 @@
           hostEl.hidden = true;
           hostEl.replaceChildren();
         }
+        if (restore) returnFocus.focus({ preventScroll: true });
+        returnFocus = null;
       }
       if (notify) onDismiss();
     }
@@ -101,10 +105,54 @@
       const actions = Array.isArray(payload.actions) ? payload.actions.slice(0, payload.destination ? 4 : 3) : [];
       const durationMs = Math.max(1200, Number(payload.durationMs) || (actions.length ? 5200 : 2800));
 
+      if (!hostEl.contains(document.activeElement)) returnFocus = document.activeElement;
       hostEl.replaceChildren();
       const card = document.createElement('div');
       card.className = `suira-atoast-card is-${type}`;
       card.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+      let hovering = false, focused = false, pending = false, paused = false;
+      function syncPause() {
+        if (token !== currentToken) return;
+        const next = hovering || focused || pending;
+        if (paused === next) return;
+        paused = next;
+        if (paused) activeTimer?.pause();
+        else activeTimer?.resume();
+        onHoverChange(paused);
+      }
+
+      async function perform(btn, act) {
+        if (pending || token !== currentToken) return;
+        pending = true;
+        syncPause();
+        btn.setAttribute('aria-busy', 'true');
+        const controls = card.querySelectorAll('[data-toast-action], button.suira-atoast-title');
+        controls.forEach(el => el.setAttribute('aria-disabled', 'true'));
+        const failure = card.querySelector('.suira-atoast-failure');
+        if (failure) failure.remove();
+        try {
+          const result = typeof act.onClick === 'function'
+            ? await act.onClick()
+            : await payload.onAction?.(act.id, act);
+          if (result?.ok === false && !result.canceled) throw new Error(result.error);
+          if (token === currentToken && act.keepOpen !== true) hide(true);
+        } catch (error) {
+          if (token !== currentToken) return;
+          const detail = document.createElement('span');
+          detail.setAttribute('role', 'alert');
+          detail.className = 'suira-atoast-failure';
+          detail.textContent = /[\u4e00-\u9fff]/.test(error?.message) ? error.message : '操作未完成，请重试。';
+          main.append(detail);
+        } finally {
+          if (token === currentToken) {
+            pending = false;
+            btn.removeAttribute('aria-busy');
+            controls.forEach(el => el.removeAttribute('aria-disabled'));
+            syncPause();
+          }
+        }
+      }
 
       if (thumbnail) {
         const thumbWrap = document.createElement('div');
@@ -136,7 +184,7 @@
         const name = document.createElement('span');
         name.textContent = titleEl.textContent;
         titleEl.replaceChildren(folder, name);
-        titleEl.addEventListener('click', () => payload.onAction('open-task'));
+        titleEl.addEventListener('click', () => perform(titleEl, { id: 'open-task', keepOpen: true }));
       }
       head.append(titleEl);
 
@@ -185,16 +233,7 @@
             countdownBtn = btn;
             countdownBase = baseLabel;
           }
-          btn.addEventListener('click', async () => {
-            if (btn.disabled) return;
-            btn.disabled = true;
-            try {
-              if (typeof act.onClick === 'function') await act.onClick();
-              else if (typeof payload.onAction === 'function') await payload.onAction(act.id, act);
-            } finally {
-              if (token === currentToken && act.keepOpen !== true) hide(true);
-            }
-          });
+          btn.addEventListener('click', () => perform(btn, act));
           row.append(btn);
         }
         main.append(row);
@@ -206,13 +245,18 @@
       bar.append(fill);
 
       card.append(main, bar);
-      card.addEventListener('pointerenter', () => {
-        activeTimer?.pause();
-        onHoverChange(true);
+      card.addEventListener('pointerenter', () => { hovering = true; syncPause(); });
+      card.addEventListener('pointerleave', () => { hovering = false; syncPause(); });
+      card.addEventListener('focusin', () => { focused = true; syncPause(); });
+      card.addEventListener('focusout', event => {
+        focused = card.contains(event.relatedTarget);
+        syncPause();
       });
-      card.addEventListener('pointerleave', () => {
-        activeTimer?.resume();
-        onHoverChange(false);
+      card.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || token !== currentToken) return;
+        event.preventDefault();
+        event.stopPropagation();
+        hide(true);
       });
 
       hostEl.append(card);
@@ -225,7 +269,10 @@
           if (token !== currentToken) return;
           const pct = Math.max(0, Math.min(100, (left / Math.max(1, total)) * 100));
           fill.style.width = `${pct.toFixed(1)}%`;
-          if (countdownBtn) countdownBtn.textContent = formatCountdownLabel(countdownBase, left);
+          if (countdownBtn) {
+            const label = formatCountdownLabel(countdownBase, left);
+            if (countdownBtn.textContent !== label) countdownBtn.textContent = label;
+          }
         },
         onExpire: () => {
           if (token === currentToken) hide(true);

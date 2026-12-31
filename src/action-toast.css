@@ -77,8 +77,8 @@
 }
 .suira-atoast-card.is-error .suira-atoast-title { color: var(--danger); }
 .suira-atoast-close {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   flex: none;
   display: grid;
   place-items: center;
@@ -93,7 +93,7 @@
 .suira-atoast-close:hover { background: var(--surface-hover); color: var(--ink); }
 .suira-atoast-sub {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--text-1);
   color: var(--ink-muted);
   line-height: 1.45;
   white-space: nowrap;
@@ -114,7 +114,7 @@
   border: 1px solid var(--line-strong);
   background: var(--paper-soft);
   color: var(--ink);
-  font: 500 11.5px/1 var(--font-ui);
+  font: 500 var(--text-1)/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   white-space: nowrap;
@@ -128,7 +128,12 @@
   font-weight: 600;
 }
 .suira-atoast-btn.is-primary:hover { background: var(--seal-hover); }
-.suira-atoast-btn:disabled { opacity: 0.55; cursor: default; }
+.suira-atoast-card [aria-disabled="true"] { cursor: progress; }
+.suira-atoast-card [aria-busy="true"] { box-shadow: inset 0 -2px currentColor; }
+.suira-atoast-card [aria-disabled="true"]:not([aria-busy="true"]),
+.suira-atoast-btn:disabled { opacity: .6; }
+.suira-atoast-failure { color:var(--danger); font-size:var(--text-1); overflow-wrap:anywhere; line-height:var(--lh-description); }
+.suira-atoast-card button:focus-visible { outline:2px solid var(--focus-ring); outline-offset:1px; }
 .suira-atoast-progress {
   position: absolute;
   left: 0;

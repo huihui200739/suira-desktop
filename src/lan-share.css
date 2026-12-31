@@ -14,7 +14,9 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(
 .lan-btn:hover { background:var(--surface-hover); border-color:var(--line-strong); }
 .lan-btn.is-primary { border-color:var(--cta-brand-edge); background:var(--cta-brand-bg); color:var(--cta-brand-ink); box-shadow:var(--cta-brand-shadow); font-weight:600; }
 .lan-btn.is-primary:hover { background:var(--cta-brand-hover); }
-.lan-btn:disabled { opacity:.55; cursor:wait; }
+.lan-btn:disabled { opacity:.55; cursor:default; }
+.lan-btn[aria-busy="true"],.lan-icon-btn[aria-busy="true"] { opacity:1; cursor:progress; box-shadow:inset 0 -2px currentColor; }
+#lan-send { min-width:calc(3em + 24px); }
 .lan-icon-btn { width:30px; height:30px; flex:none; display:grid; place-items:center; border:1px solid transparent; border-radius:var(--radius-inner); background:transparent; color:var(--ink-muted); cursor:pointer; }
 .lan-icon-btn:hover { background:var(--surface-hover); color:var(--ink); }
 #lan-close { border-color:var(--line); background:var(--paper-soft); color:var(--ink-soft); }
@@ -24,7 +26,7 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(
 .lan-qr-frame { width:188px; height:188px; display:grid; place-items:center; border-radius:var(--radius-card); border:1px solid var(--line); background:var(--paper-soft); overflow:hidden; }
 .lan-qr-frame:has(img:not([hidden])) { background:var(--qr-quiet-zone); }
 .lan-qr-frame img { width:176px; height:176px; display:block; image-rendering:pixelated; }
-.lan-qr-empty { font-size:12px; color:var(--ink-muted); }
+.lan-qr-empty { padding:var(--space-3); font-size:var(--text-1); color:var(--ink-muted); line-height:var(--lh-description); text-align:center; text-wrap:pretty; }
 .lan-url-row { width:100%; min-width:0; display:flex; align-items:center; gap:8px; }
 .lan-url-row code { flex:1 1 0; min-width:0; padding:6px 9px; border-radius:var(--radius-inner); border:1px solid var(--line); background:var(--paper-soft); color:var(--ink-soft); font:var(--text-1)/var(--lh-label) var(--font-mono); font-variant-numeric:tabular-nums; text-autospace:no-autospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; user-select:text; }
 .lan-tip { width:100%; max-width:100%; margin:0; font-size:var(--text-1); color:var(--ink-muted); text-align:center; line-height:1.58; text-wrap:pretty; overflow-wrap:anywhere; }
@@ -40,7 +42,7 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(
 .lan-shared-info b { display:block; font-size:var(--text-2); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lan-shared-info small { display:block; font-size:var(--text-1); color:var(--ink-muted); font-variant-numeric:tabular-nums; }
 .lan-shared-empty { padding:16px 8px; text-align:center; font-size:12px; line-height:1.58; text-wrap:pretty; color:var(--ink-muted); border:1px dashed var(--line); border-radius:var(--radius-card); }
-.lan-notice { position:fixed; left:16px; right:16px; bottom:14px; margin:0; padding:8px 12px; border-radius:var(--radius-chip); border:1px solid var(--line); background:var(--paper-raised); color:var(--ink); font-size:12px; line-height:1.5; text-wrap:pretty; text-align:center; box-shadow:var(--shadow-card); }
+.lan-notice { position:fixed; left:16px; right:16px; bottom:14px; margin:0; padding:8px 12px; border-radius:var(--radius-chip); border:1px solid var(--line); background:var(--paper-raised); color:var(--ink); font-size:12px; line-height:1.5; text-wrap:pretty; overflow-wrap:anywhere; pointer-events:none; text-align:center; box-shadow:var(--shadow-lift); }
 .lan-notice.is-error { border-color:var(--danger); color:var(--danger); }
 }
 

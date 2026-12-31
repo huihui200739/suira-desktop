@@ -157,7 +157,11 @@ if (!process.versions.electron) {
       await key('s',83);
       await key('s',83);
       assert.equal(await e("calls.filter(x=>x==='save').length"),1);
+      await until(()=>e("actionToast.dataset.pending==='export'"));
+      assert.equal(await e('actionToast.textContent'), '正在保存截图…');
+      assert.equal(await e('getComputedStyle(toolDock).animationName'), 'none');
       await e("complete({ok:false,error:'失败'});window.gated=true;true");
+      await until(()=>e("actionToast.textContent==='失败' && !actionToast.dataset.pending && !toolDock.hasAttribute('aria-busy')"));
       await e("document.querySelector('[data-action=save]').focus()");
       await key('s',83);
       await until(()=>e("!document.querySelector('#pro-export-gate').hidden"));
@@ -287,6 +291,34 @@ if (!process.versions.electron) {
         await key(name,code);
         assert.equal(await e("handle.getAttribute('aria-valuenow')"),position);
       }
+    });
+    await runWindow('lanShare', 'lan-share', () => {
+      const status={running:true,url:'http://example.invalid',sharedItems:[{id:'a',name:'测试图片',kind:'image'}]};
+      window.suira={lanTransfer:{
+        status:async()=>status,
+        shareText:async()=>new Promise(resolve=>{calls.push('send');window.sent=resolve;}),
+        removeShared:async()=>new Promise(resolve=>{calls.push('remove');window.removed=resolve;}),
+        onStatus:fn=>{window.refreshItems=()=>fn(status);}
+      }};
+    }, async (e,key) => {
+      assert.ok(await e("document.getElementById('lan-qr-empty').textContent.includes('复制地址')"));
+      await e(`const draftField=document.getElementById('lan-text'),submitBtn=document.getElementById('lan-send');
+        const removeBtn=()=>document.querySelector('[data-remove-id]');
+        draftField.value='保留草稿';draftField.oninput();draftField.focus();
+        window.originalWidth=submitBtn.offsetWidth;true`);
+      await key('Enter',13,2);
+      await key('Enter',13,2);
+      assert.deepEqual(await e("[calls,submitBtn.offsetWidth===originalWidth,submitBtn.textContent]"),[['send'],true,'发送中']);
+      await e("removeBtn().focus();sent({ok:false,error:'发送失败'});true");
+      await until(()=>e('!draftField.readOnly'));
+      assert.deepEqual(await e('[draftField.value,document.activeElement===removeBtn(),submitBtn.disabled]'),['保留草稿',true,false]);
+      await e('removeBtn().click();refreshItems();removeBtn().click();true');
+      assert.deepEqual(await e('calls'),['send','remove']);
+      await e('removed({ok:false});true');
+      await until(()=>e("document.getElementById('lan-notice').textContent.includes('重试')"));
+      await e('removeBtn().click();removed({ok:true,sharedItems:[]});true');
+      await until(()=>e('!removeBtn()'));
+      assert.equal(await e('document.activeElement===draftField'),true);
     });
     await runWindow('taskPicker', 'task-picker', () => {
       window.suira={ taskPicker: { list: async () => ({ tasks: [] }), select: async p => {

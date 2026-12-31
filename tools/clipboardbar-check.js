@@ -732,6 +732,25 @@ async function runChecks(send) {
     const output=await capture(send,'clipboardbar-two-images.png');
     fs.copyFileSync(output,path.join(process.env.SUIRA_QA_SHOTS,'clipboardbar-two-images.png'));
   }
+  const feedback = await evaluate(send,`(async()=>{
+    const share=document.getElementById('bar-share-images');
+    let calls=0,complete;
+    window.suira.lanTransfer={open:()=>{calls++;return new Promise(resolve=>{complete=resolve})}};
+    share.click();
+    const action=[...document.querySelectorAll('#bar-share button')].find(b=>b.textContent.includes('扫码'));
+    action.click();action.click();
+    await new Promise(r=>setTimeout(r,550));
+    const busy=calls===1 && share.disabled && share.getAttribute('aria-busy')==='true' &&
+      getComputedStyle(share).opacity==='1' && !share.textContent.includes('%');
+    const settled=[...document.querySelectorAll('.bar-card.is-checked')].every(card=>getComputedStyle(card).opacity==='1');
+    complete({ok:true,addedCount:1});
+    await new Promise(r=>setTimeout(r,80));
+    const text=document.getElementById('bar-notice').textContent;
+    delete window.suira.lanTransfer;
+    return {busy,settled,counts:text.includes('已加入 1 张') && text.includes('1 张原图不可用'),
+      restored:!share.disabled&&!share.hasAttribute('aria-busy')&&share.textContent==='分享 2 张图片'};
+  })()`);
+  check('扫码互传等待期间卡片归位，防重复提交，部分失败反馈两项计数',Object.values(feedback).every(Boolean),JSON.stringify(feedback));
   await evaluate(send,'window.__fireShown();true');
   const inspectClipboard=await evaluate(send,`(async()=>{
     const wait=()=>new Promise(r=>setTimeout(r,80)),result={};window.__fireShown();await wait();

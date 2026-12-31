@@ -1233,9 +1233,17 @@ function ensureLibraryGridDelegation(grid) {
         return;
       }
       if (button.dataset.copy) {
+        if (button.getAttribute('aria-busy') === 'true') return;
         const card = button.closest('.library-card');
-        const morph = window.SuiraUI?.morphProgressButton?.(button, { activeText: '复制中', showPercent: false, durationMs: 180 });
-        const result = await window.suira.actions.run(button.dataset.copy, 'output.copy');
+        const morph = window.SuiraUI?.morphProgressButton?.(button, { activeText: '复制中' });
+        let result;
+        try {
+          result = await window.suira.actions.run(button.dataset.copy, 'output.copy');
+        } catch {
+          morph?.cancel();
+          showGlobalToast('未能复制，请重试。', 'error');
+          return;
+        }
         if (result?.ok) {
           morph?.finish('已复制', 1150);
           if (card) {
@@ -3339,6 +3347,7 @@ function installEvents() {
     if (!capsule) return;
     clearTimeout(sceneZipTimer);
     capsule.removeAttribute('data-scene-anim');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     void capsule.offsetWidth;
     capsule.dataset.sceneAnim = mode;
     sceneZipTimer = setTimeout(() => {
@@ -3347,9 +3356,11 @@ function installEvents() {
   }
   $('#task-export').addEventListener('click', async () => {
     const task = selectedTask();
-    if (!task) return;
+    const exportBtn = $('#task-export');
+    if (!task || exportBtn.disabled) return;
+    exportBtn.disabled = true;
     const footBtn = $('#task-foot-export');
-    const morph = footBtn ? window.SuiraUI?.morphProgressButton?.(footBtn, { activeText: '打包导出', durationMs: 420 }) : null;
+    const morph = footBtn ? window.SuiraUI?.morphProgressButton?.(footBtn, { activeText: '正在导出' }) : null;
     try {
       const result = await window.suira.tasks.export(task.id);
       if (result?.ok) {
@@ -3362,6 +3373,8 @@ function installEvents() {
     } catch (error) {
       morph?.cancel();
       showGlobalToast(error.message || '导出失败', 'error');
+    } finally {
+      exportBtn.disabled = false;
     }
   });
   $('#task-ctx-capture')?.addEventListener('click', async () => {
@@ -3369,7 +3382,7 @@ function installEvents() {
     const btn = $('#task-ctx-capture');
     if (!task || !btn || btn.disabled) return;
     btn.disabled = true;
-    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '封存中', durationMs: 480, restoreOnFinish: false });
+    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '封存中' });
     playSceneZipper('zipping');
     try {
       const res = await window.suira.tasks.captureContext(task.id);
@@ -3389,7 +3402,7 @@ function installEvents() {
     const btn = $('#task-ctx-suspend');
     if (!task || !btn || btn.disabled) return;
     btn.disabled = true;
-    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '挂起封存', durationMs: 480, restoreOnFinish: false });
+    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '正在挂起' });
     playSceneZipper('zipping');
     try {
       const res = await window.suira.tasks.suspendContext(task.id);
@@ -3414,7 +3427,7 @@ function installEvents() {
     restoringContext = true;
     btn.disabled = true;
     referencesBtn.disabled = true;
-    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '展开现场', durationMs: 480, restoreOnFinish: false });
+    const heroMorph = window.SuiraUI?.morphProgressButton?.($('#task-ctx-hero'), { activeText: '正在恢复' });
     playSceneZipper('unzipping');
     try {
       const res = await window.suira.tasks.restoreContext(task.id, { openReferences });

@@ -2821,6 +2821,24 @@
           : 'general';
   });
   let lastSettingTab = '';
+  const reduceSettingsMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const tabAnimations = new Set();
+  function stopTabAnimations() {
+    for (const animation of tabAnimations) animation.cancel();
+    tabAnimations.clear();
+  }
+  reduceSettingsMotion.addEventListener('change', stopTabAnimations);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopTabAnimations(); });
+  function enterSetting(node, offset, delay) {
+    if (!node?.animate) return;
+    const animation = node.animate(
+      [{ opacity: .72, translate: '0 ' + offset + 'px' }, { opacity: 1, translate: '0 0' }],
+      { duration: 150, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+    );
+    tabAnimations.add(animation);
+    const release = () => tabAnimations.delete(animation);
+    animation.finished.then(release, release);
+  }
   function settingTab(rawValue) {
     const value = normalizeSettingTab(rawValue);
     const changed = Boolean(lastSettingTab && lastSettingTab !== value);
@@ -2842,16 +2860,12 @@
     });
     const scrollTarget = document.querySelector('#page-settings .settings-layout') || document.querySelector('.main-scroll');
     scrollTarget?.scrollTo?.(0, 0);
-    if (changed && document.documentElement.classList.contains('settings-painted') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      if (heading?.animate) {
-        heading.getAnimations().forEach(a => a.cancel());
-        heading.animate([{ opacity: 0.35, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    if (changed) {
+      stopTabAnimations();
+      if (!reduceSettingsMotion.matches && !document.hidden && document.documentElement.classList.contains('settings-painted')) {
+        enterSetting(heading, 2, 0);
+        visibleCards.slice(0, 6).forEach((card, index) => enterSetting(card, 4, index * 10));
       }
-      visibleCards.slice(0, 6).forEach((card, index) => {
-        if (!card.animate) return;
-        card.getAnimations().forEach(a => a.cancel());
-        card.animate([{ opacity: 0.25, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 190, delay: index * 24, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
-      });
     }
     if (rawValue === 'tools') {
       const details = document.querySelector('#recipe-settings details');
