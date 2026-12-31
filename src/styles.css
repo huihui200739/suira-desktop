@@ -103,7 +103,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   color: var(--ink-muted);
   transition: color var(--dur-base) var(--ease-out);
 }
-.window-btn svg { width: 14px; height: 14px; stroke-width: 1.4; }
+.window-btn svg { width:var(--icon-window); height:var(--icon-window); stroke-width:var(--icon-stroke); }
 .window-btn:hover { background: var(--paper-soft); color: var(--ink); }
 .window-btn.close:hover { background: var(--danger-solid); color:var(--styles-window-btn-close-hover-ink); }
 
@@ -1468,7 +1468,7 @@ body { background:transparent; }
   border-radius: var(--radius-card);
   border: 1px solid var(--line-strong);
   background: var(--paper-raised);
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--shadow-ambient-sm);
   color: var(--ink-muted);
   font-size: var(--text-1);
   line-height: 1.6;

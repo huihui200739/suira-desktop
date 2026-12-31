@@ -1,7 +1,7 @@
 @layer components {
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:var(--font-ui);color:var(--ink);user-select:none;-webkit-user-select:none}
-.preview-card{height:100%;display:flex;flex-direction:column;gap:7px;padding:10px;overflow:hidden;
+.preview-card{height:100%;display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);overflow:hidden;
   border:1px solid var(--floating-edge);border-radius:var(--radius-card);
   background:var(--paper-sheet);
   box-shadow:inset 0 1px 0 var(--floating-edge);
@@ -9,7 +9,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .preview-head{display:flex;align-items:center;gap:6px;flex:none}
 .preview-head b{font-size:var(--text-1,12px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .preview-dot{width:6px;height:6px;border-radius:50%;background:var(--accent-9);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-9) 15%,transparent)}
-.preview-frame{position:relative;flex:1;min-height:0;border-radius:9px;overflow:hidden;
+.preview-frame{position:relative;flex:1;min-height:0;border-radius:var(--radius-inner);overflow:hidden;
   background:color-mix(in srgb,var(--paper-raised) 70%,transparent);
   border:1px solid color-mix(in srgb,var(--floating-edge) 80%,transparent);
   display:flex;align-items:flex-end;justify-content:center}
@@ -22,7 +22,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .preview-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   font-size:var(--text-1,12px);color:var(--ink-soft)}
 .preview-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;
-  font-size:11px;color:var(--ink-soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+  font-size:var(--text-1);color:var(--ink-soft);font-variant-numeric:tabular-nums;white-space:nowrap}
 .preview-foot #preview-frames{color:var(--accent-deep);font-weight:600}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){#preview-image{transition:none}}

@@ -182,7 +182,7 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 .island[data-empty="true"] #undo { margin-left:auto; }
 .island.is-drop .drop-mark { color:var(--edge-accent); }
 .island.is-drop .sheet { border-bottom-color:var(--edge-accent); }
-.toast { position:absolute; left:50%; bottom:36px; z-index:9; transform:translate(-50%,6px) scale(.97); max-width:calc(100% - 24px); padding:6px 12px; border-radius:10px; background:var(--surface); color:var(--ink); border:1px solid var(--floating-edge); box-shadow:var(--shadow-card); font-size:var(--text-1); line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:0; pointer-events:none; transition:opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.toast { position:absolute; left:50%; bottom:36px; z-index:9; transform:translate(-50%,6px) scale(.97); max-width:calc(100% - 24px); padding:6px 12px; border-radius:var(--radius-card); background:var(--surface); color:var(--ink); border:1px solid var(--floating-edge); box-shadow:var(--shadow-lift); font-size:var(--text-1); line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:0; pointer-events:none; transition:opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .toast.is-visible { opacity:1; transform:translate(-50%,0) scale(1); }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important; }

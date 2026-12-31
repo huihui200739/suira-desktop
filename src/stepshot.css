@@ -45,7 +45,7 @@ html, body {
 .ss-title-wrap > div {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: var(--space-3);
   min-width: 0;
   flex: 1;
 }
@@ -66,8 +66,9 @@ html, body {
 
 .ss-head h1 {
   margin: 0;
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-window-title);
+  font-weight: var(--title-weight);
+  line-height: var(--lh-label);
   white-space: nowrap;
   flex: none;
 }
@@ -107,12 +108,12 @@ html, body {
 .ss-toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
   background: var(--paper-raised);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-ambient-xs);
 }
 
 .ss-doc-title {
@@ -120,7 +121,7 @@ html, body {
   min-width: 160px;
   height: 34px;
   padding: 0 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-chip);
   border: 1px solid var(--line-strong);
   background: var(--paper-soft);
   color: var(--ink);
@@ -143,7 +144,7 @@ html, body {
 .ss-btn {
   height: 34px;
   padding: 0 13px;
-  border-radius: 9px;
+  border-radius: var(--radius-chip);
   border: 1px solid var(--line);
   background: var(--paper-raised);
   color: var(--ink);
@@ -172,7 +173,7 @@ html, body {
 .ss-foot select {
   height: 34px;
   padding: 0 10px;
-  border-radius: 9px;
+  border-radius: var(--radius-chip);
   border: 1px solid var(--line);
   background: var(--paper-raised);
   color: var(--ink);
@@ -241,25 +242,25 @@ html, body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .ss-card {
   display: grid;
   grid-template-columns: 168px minmax(0, 1fr);
   gap: 12px;
-  padding: 10px;
-  border-radius: 11px;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
   border: 1px solid var(--line);
   background: var(--paper-raised);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-ambient-xs);
 }
 
 .ss-thumb {
   width: 168px;
   height: 104px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--line);
   background: var(--paper-soft);
 }
@@ -310,7 +311,7 @@ html, body {
 .ss-mini-btn {
   height: 26px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--line);
   background: var(--paper-soft);
   color: var(--ink-soft);
@@ -337,7 +338,7 @@ html, body {
   width: 100%;
   min-height: 54px;
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--line-strong);
   background: var(--paper-soft);
   color: var(--ink);
@@ -352,7 +353,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 

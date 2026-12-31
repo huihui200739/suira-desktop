@@ -73,6 +73,7 @@
         node.classList.add('fluent-icon');
         node.setAttribute('viewBox', '0 0 24 24');
         node.setAttribute('aria-hidden', 'true');
+        node.setAttribute('focusable', 'false');
         node.removeAttribute('data-icon');
       }
       else node.innerHTML = markup;

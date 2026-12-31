@@ -31,7 +31,8 @@ button { border:0; background:transparent; padding:0; color:inherit; cursor:poin
 .stop-mark { flex:none; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--voice-control); }
 .stop-mark::after { content:""; width:10px; height:10px; border-radius:3px; background:var(--voice-stop); }
 #record:hover .stop-mark { background:var(--voice-hover); }
-#close { flex:none; width:28px; height:28px; border-radius:50%; font-size:20px; color:var(--voice-muted); line-height:1; }
+#close svg { width:var(--icon-window); height:var(--icon-window); }
+#close { display:grid; place-items:center; flex:none; width:28px; height:28px; border-radius:50%; font-size:20px; color:var(--voice-muted); line-height:1; }
 #close:hover, #close:focus-visible { background:var(--voice-focus); color:var(--voice-text); }
 #notice { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; text-align:center; font-weight:500; }
 #voice-progress,.voice-capsule { position:absolute; opacity:0; pointer-events:none; transition:opacity 200ms ease,transform 230ms var(--ease-out); }

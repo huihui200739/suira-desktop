@@ -2,7 +2,7 @@
 /* Framed by transparent window margins so floating controls keep their own silhouette. */
 :root {
   --collect-edge:color-mix(in srgb,var(--ink) 16%,transparent);
-  --collect-shadow:0 1px 3px color-mix(in srgb,var(--station-depth) 9%,transparent),0 4px 11px color-mix(in srgb,var(--station-depth) 12%,transparent);
+  --collect-shadow:var(--shadow-lift);
   --collect-motion:155ms cubic-bezier(.2,.72,.24,1);
 }
 .collect-icon {display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -12,17 +12,17 @@
 .collect-window * {box-sizing:border-box}
 .collect-window [hidden] {display:none!important}
 html.collect-window, .collect-window body {margin:0;background:transparent;height:100%;overflow:hidden}
-.collect-window body {padding:10px 11px 14px;font:13px/1.5 var(--font-ui);user-select:none;color:var(--ink)}
+.collect-window body {padding:10px 11px 14px;font:var(--text-2)/1.5 var(--font-ui);user-select:none;color:var(--ink)}
 .collect-window .sheet {
   background:var(--paper-raised);border:1px solid var(--collect-edge);box-shadow:var(--collect-shadow);
-  border-radius:21px;height:100%;overflow:hidden;
+  border-radius:var(--radius-window);height:100%;overflow:hidden;
   animation:surface-in var(--collect-motion);
 }
 @keyframes surface-in {from{opacity:0;transform:translateY(3px) scale(.99)}}
 .collect-window :is(button,input,textarea,label){-webkit-app-region:no-drag;font:inherit;color:inherit}
 .collect-window button {
   outline-offset:-2px;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  background:transparent;padding:0 10px;min-height:32px;border-radius:11px;cursor:pointer;white-space:nowrap;
+  background:transparent;padding:0 10px;min-height:32px;border-radius:var(--radius-inner);cursor:pointer;white-space:nowrap;
   transition:transform 100ms;
 }
 .collect-window :is(button,label):focus-visible {outline:2px solid var(--focus-ring-color)}

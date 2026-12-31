@@ -29,6 +29,7 @@ const hintBrand = $('.hint-brand span');
 const magnifier = $('#magnifier');
 const magnifierCanvas = $('#magnifier-canvas');
 const magnifierCtx = magnifierCanvas.getContext('2d');
+const magnifierSide = magnifierCanvas.width;
 const magnifierCoords = $('#magnifier-coords');
 const colorSampleCanvas=document.createElement('canvas');colorSampleCanvas.width=colorSampleCanvas.height=1;
 const colorSampleCtx=colorSampleCanvas.getContext('2d',{willReadFrequently:true});let colorPoint=null;
@@ -1075,6 +1076,12 @@ function resizeCanvases(force = false) {
     screenCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     annotationCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+  const side = Math.round(magnifierSide * dpr);
+  if (magnifierCanvas.width !== side) {
+    magnifierCanvas.width = magnifierCanvas.height = side;
+    lastMagnifierPx.x = NaN;
+    if (!magnifier.hidden && colorPoint) drawMagnifier(colorPoint);
+  }
   if (!resized && !force) return;
   if (state.image) drawScreen();
   renderAnnotations();
@@ -1159,13 +1166,16 @@ function drawMagnifier(p) {
     const crosshair = paints.crosshair;
     const center = magnifierCanvas.width / 2, pixel = magnifierCanvas.width / sampleSize;
     magnifierCtx.strokeStyle = crosshair;
-    magnifierCtx.lineWidth = 1;
+    // Keep the reticle aligned to physical pixels even at fractional scale factors.
+    const stroke = Math.max(1, Math.round(metrics.dpr));
+    const axis = Math.floor(center) + (stroke % 2) / 2;
+    magnifierCtx.lineWidth = stroke;
     magnifierCtx.beginPath();
-    magnifierCtx.moveTo(center + .5, 0); magnifierCtx.lineTo(center + .5, magnifierCanvas.height);
-    magnifierCtx.moveTo(0, center + .5); magnifierCtx.lineTo(magnifierCanvas.width, center + .5);
+    magnifierCtx.moveTo(axis, 0); magnifierCtx.lineTo(axis, magnifierCanvas.height);
+    magnifierCtx.moveTo(0, axis); magnifierCtx.lineTo(magnifierCanvas.width, axis);
     magnifierCtx.stroke();
     magnifierCtx.strokeStyle = paints.outline;
-    magnifierCtx.strokeRect(center - pixel / 2 - 1, center - pixel / 2 - 1, pixel + 2, pixel + 2);
+    magnifierCtx.strokeRect(center - pixel / 2 - stroke, center - pixel / 2 - stroke, pixel + 2 * stroke, pixel + 2 * stroke);
     magnifierCtx.strokeStyle = crosshair;
     magnifierCtx.strokeRect(center - pixel / 2, center - pixel / 2, pixel, pixel);
     const coords = `${srcX}, ${srcY}`;
@@ -4285,6 +4295,13 @@ function setupEvents() {
       if (event.repeat && shortcutButton.dataset.action) return;
       shortcutButton.click();
     }
+  });
+
+  window.watchDisplayScale(dpr => {
+    if (dpr === metrics.dpr) return;
+    // Only rebuild display buffers. Selection, strokes and undo history stay in CSS units.
+    metrics.dpr = dpr;
+    resizeCanvases();
   });
 
   window.addEventListener('resize', () => {

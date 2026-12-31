@@ -486,6 +486,21 @@
       y: Math.max(0, Math.min(rulerDims.h - 1, Math.round(((clientY - fit.y) / fit.h) * rulerDims.h)))
     };
   }
+  function prepareDisplayCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.round(innerWidth * dpr), height = Math.round(innerHeight * dpr);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    canvas.style.width = innerWidth + 'px';
+    canvas.style.height = innerHeight + 'px';
+    canvas.hidden = false;
+    const ctx = canvas.getContext('2d');
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, width, height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+
   function drawPixelRuler(clientX, clientY) {
     const canvas = $('pin-ruler-canvas');
     if (!canvas || !window.SuiraPinRuler || textMode || collapsed || passthrough || !altHeld) { hideRuler(); return; }
@@ -493,14 +508,7 @@
     const fit = renderedImageRect();
     if (!rulerDrag && (clientX < fit.x || clientX > fit.x + fit.w || clientY < fit.y || clientY > fit.y + fit.h)) { hideRuler(); return; }
     const pt = clientToImagePx(clientX, clientY, fit);
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(innerWidth * dpr);
-    canvas.height = Math.round(innerHeight * dpr);
-    canvas.style.width = innerWidth + 'px';
-    canvas.style.height = innerHeight + 'px';
-    canvas.hidden = false;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
+    const ctx = prepareDisplayCanvas(canvas);
     const cs = getComputedStyle(document.documentElement);
     const colors = {
       accent: cs.getPropertyValue('--danger').trim() || cs.getPropertyValue('--accent-9').trim() || 'currentColor',
@@ -544,15 +552,7 @@
       return;
     }
     const fit = renderedImageRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(innerWidth * dpr);
-    canvas.height = Math.round(innerHeight * dpr);
-    canvas.style.width = innerWidth + 'px';
-    canvas.style.height = innerHeight + 'px';
-    canvas.hidden = false;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const ctx = prepareDisplayCanvas(canvas);
 
     const imgA = $('pin-image');
     if (diffMode === 'diff' && diffResult?.width && diffResult?.height) {
@@ -756,7 +756,14 @@
       if (reqSeq === diffSeq) notify(err.message || '无法加载拖入的图片', true);
     }
   });
-  window.addEventListener('resize', () => { renderLiveLayer(); renderDiffCanvas(); hideRuler(); syncOverflowUi(); });
+  function refreshDisplay() {
+    renderLiveLayer();
+    renderDiffCanvas();
+    hideRuler();
+    syncOverflowUi();
+  }
+  window.addEventListener('resize', refreshDisplay);
+  window.watchDisplayScale(refreshDisplay);
   window.addEventListener('keyup', event => { if (event.key === 'Alt') { altHeld = false; rulerDrag = null; hideRuler(); } });
   $('passthrough-btn').onclick = () => togglePassthrough();
   $('passthrough-unlock').onclick = () => togglePassthrough(false);

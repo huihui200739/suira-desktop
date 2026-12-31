@@ -60,8 +60,9 @@ select:focus-visible {
   user-select: none;
 }
 .utility-head h1 {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-window-title);
+  font-weight: var(--title-weight);
+  line-height: var(--lh-label);
   margin: 0;
   flex: 1;
 }
@@ -83,7 +84,7 @@ select:focus-visible {
 .utility-window-actions button {
   width: var(--window-control-width);
   height: var(--window-control-height);
-  border-radius: 7px;
+  border-radius: var(--radius-inner);
   color: var(--utility-utility-window-actions-ink);
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
@@ -94,13 +95,13 @@ select:focus-visible {
   background: var(--utility-utility-window-actions-hover-surface-alt);
   color: var(--utility-utility-window-actions-hover-ink);
 }
+.utility-window-actions svg { width:var(--icon-window); height:var(--icon-window); }
+.utility-icon svg { width:var(--icon-action); height:var(--icon-action); }
 .utility-window-actions svg,
 .utility-icon svg {
-  width: 17px;
-  height: 17px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: var(--icon-stroke);
 }
 .text-tool-controls label {
   display: flex;
@@ -162,7 +163,7 @@ select:focus-visible {
 .text-tool-split header #result-label { font-size:13px; }
 .text-tool-split section:last-child label svg { color:var(--state-result); }
 .text-tool-split header > span {
-  color:var(--ink-muted); margin-right:auto; font-size:11px; font-variant-numeric:tabular-nums;
+  color:var(--ink-muted); margin-right:auto; font-size:var(--text-1); font-variant-numeric:tabular-nums;
   overflow:hidden; text-overflow:ellipsis; min-width:0;
 }
 .text-tool-split header button,.text-source-menu summary {
@@ -346,7 +347,7 @@ select:focus-visible {
 }
 .text-tool-controls { display:flex; align-items:center; gap:8px; flex:1; min-width:0; justify-content:flex-end; }
 #operation-label { display:flex; align-items:center; gap:8px; flex-direction:row; color:var(--ink-muted); }
-#operation-label .glass-select-trigger { background: var(--paper-sheet); border-radius:9px; font-size:12.5px; }
+#operation-label .glass-select-trigger { background: var(--paper-sheet); border-radius:9px; font-size:var(--text-2); }
 .language-capsule {
   display: flex;
   align-items: center;

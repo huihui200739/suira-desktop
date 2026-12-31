@@ -73,7 +73,7 @@ async function evaluate(send, expression) {
       fs.copyFileSync(path.join(ROOT, 'src', file), path.join(tmp, file));
     }
     fs.mkdirSync(path.join(tmp, 'components'), { recursive: true });
-    for (const comp of ['live-text-layer.js', 'pin-ruler-diff.js']) {
+    for (const comp of ['display-scale.js', 'live-text-layer.js', 'pin-ruler-diff.js']) {
       fs.copyFileSync(path.join(ROOT, 'src', 'components', comp), path.join(tmp, 'components', comp));
     }
 

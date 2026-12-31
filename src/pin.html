@@ -17,7 +17,7 @@
     </div>
     <input id="pin-diff-slider" type="range" min="0" max="100" value="50" aria-label="对比比例" hidden>
     <button type="button" id="pin-diff-reload" title="重新从剪贴板读取对比图">换图</button>
-    <button type="button" id="pin-diff-close" aria-label="退出叠图找茬">×</button>
+    <button type="button" id="pin-diff-close" aria-label="退出叠图找茬" data-icon="dismiss"></button>
   </div>
   <div id="pin-live-layer" class="pin-live-layer" hidden aria-label="图片实况文字与译文层"></div>
   <canvas id="pin-ruler-canvas" class="pin-ruler-canvas" hidden aria-hidden="true"></canvas>
@@ -28,7 +28,7 @@
     <span class="pin-ocr-tip" id="pin-ocr-tip">拖拽框选文字 · 双击识别整图 · Esc 取消</span>
   </div>
   <div id="pin-ocr-result" class="pin-ocr-result" role="dialog" aria-label="钉图提取文字结果" hidden>
-    <header><b>提取文字结果</b><button id="pin-ocr-copy" type="button">复制</button><button id="pin-ocr-close" type="button" aria-label="关闭">×</button></header>
+    <header><b>提取文字结果</b><button id="pin-ocr-copy" type="button">复制</button><button id="pin-ocr-close" type="button" aria-label="关闭" data-icon="dismiss"></button></header>
     <textarea id="pin-ocr-text" readonly spellcheck="false"></textarea>
   </div>
   <div class="pin-bar" role="toolbar" aria-label="钉图工具">
@@ -69,4 +69,4 @@
     <button role="menuitem" class="is-danger" data-command="close"><span class="pin-menu-icon" data-tone="red" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span><span class="pin-menu-label">关闭钉图</span><kbd>Esc</kbd></button>
   </div>
   <span class="pin-notice" id="pin-notice" role="status" hidden></span>
-</main><script src="components/live-text-layer.js"></script><script src="components/pin-ruler-diff.js"></script><script src="icons.js"></script><script src="ui-motion.js"></script><script src="pin.js"></script><script src="glass-select.js"></script><script src="action-strip.js"></script><script src="relay-surfaces.js"></script></body></html>
+</main><script src="components/live-text-layer.js"></script><script src="components/pin-ruler-diff.js"></script><script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/display-scale.js"></script><script src="pin.js"></script><script src="glass-select.js"></script><script src="action-strip.js"></script><script src="relay-surfaces.js"></script></body></html>

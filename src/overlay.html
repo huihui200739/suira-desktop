@@ -155,7 +155,7 @@
         <button type="button" class="privacy-chip is-on" data-redact-cat="id" aria-pressed="true"><span>证件</span><em class="privacy-chip-count" hidden>0</em></button>
         <button type="button" class="privacy-chip is-on" data-redact-cat="secret" aria-pressed="true"><span>密钥/IP</span><em class="privacy-chip-count" hidden>0</em></button>
       </div>
-      <button type="button" class="privacy-redact-close" id="privacy-redact-close" aria-label="收起脱敏项" title="收起">×</button>
+      <button type="button" class="privacy-redact-close" id="privacy-redact-close" aria-label="收起脱敏项" title="收起" data-icon="dismiss"></button>
     </div>
 
     <div class="capture-popover sticker-grid" id="sticker-grid" role="group" aria-label="贴纸" hidden></div>
@@ -164,7 +164,7 @@
         <span class="wm-title">水印工坊</span>
         <div class="wm-head-actions">
           <label class="wm-switch-label" title="开启或关闭本张水印"><input type="checkbox" id="watermark-enabled"><span>启用</span></label>
-          <button type="button" id="watermark-close" class="wm-close" aria-label="关闭水印面板">×</button>
+          <button type="button" id="watermark-close" class="wm-close" aria-label="关闭水印面板" data-icon="dismiss"></button>
         </div>
       </div>
       <div class="wm-text-wrap">
@@ -259,7 +259,7 @@
       <header class="ocr-result-head">
         <b>识别与翻译</b><span id="ocr-languages" class="ocr-languages">自动 → 中文</span>
         <button type="button" id="ocr-result-retry" title="重新识别" aria-label="重新识别">↻</button>
-        <button type="button" id="ocr-result-close" aria-label="关闭">×</button>
+        <button type="button" id="ocr-result-close" aria-label="关闭" data-icon="dismiss"></button>
       </header>
       <div class="ocr-result-columns">
         <label>原文<textarea id="ocr-result-text" spellcheck="false" maxlength="200000" placeholder="正在识别…"></textarea></label>
@@ -282,14 +282,14 @@
       <div><button type="button" id="text-cancel">取消</button><button type="button" id="text-confirm">确定</button></div>
     </div>
     <div class="original-viewer" id="original-viewer" hidden>
-      <header><b>原图</b><small>框选区域的原始画面，不含标注</small><button type="button" id="original-close" aria-label="关闭">×</button></header>
+      <header><b>原图</b><small>框选区域的原始画面，不含标注</small><button type="button" id="original-close" aria-label="关闭" data-icon="dismiss"></button></header>
       <div class="original-stage"><img id="original-image" alt="框选区域原图"></div>
     </div>
     <div class="pro-export-gate" id="pro-export-gate" role="dialog" aria-modal="true" aria-labelledby="pro-gate-title" hidden>
       <div class="pro-gate-card">
         <header class="pro-gate-head">
           <div><span class="pro-gate-badge">随序 Pro</span><b id="pro-gate-title">解锁 Pro 导出</b></div>
-          <button type="button" id="pro-gate-close" aria-label="返回预览">×</button>
+          <button type="button" id="pro-gate-close" aria-label="返回预览" data-icon="dismiss"></button>
         </header>
         <p class="pro-gate-desc" id="pro-gate-desc"></p>
         <pre class="pro-gate-preview" id="pro-gate-preview" hidden></pre>
@@ -303,6 +303,6 @@
   </div>
   <script src="ui-motion.js"></script>
   <script src="image-editor.js"></script>
-  <script src="text-spacing.js"></script><script src="translate-language.js"></script><script src="components/live-text-layer.js"></script><script src="overlay-annotations.js"></script><script src="capture-mark.js"></script><script src="overlay.js"></script>
+  <script src="text-spacing.js"></script><script src="translate-language.js"></script><script src="components/live-text-layer.js"></script><script src="overlay-annotations.js"></script><script src="capture-mark.js"></script><script src="components/display-scale.js"></script><script src="overlay.js"></script>
 <script src="icons.js"></script><script src="glass-select.js"></script><script src="action-strip.js"></script><script src="relay-surfaces.js"></script></body>
 </html>

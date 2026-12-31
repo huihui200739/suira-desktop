@@ -208,7 +208,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .magnifier-readout > span:first-child,.magnifier-hint { color:var(--ink-soft); }
 .magnifier-value { display:flex;align-items:baseline;gap:var(--space-1);white-space:nowrap; }
 #magnifier-color { font-weight:500; }
-.magnifier-rgb { color:var(--ink-muted);font-size:10px;letter-spacing:-.2px; }
+.magnifier-rgb { color:var(--ink-muted);font-size:var(--text-1);font-variant-numeric:tabular-nums; }
 .magnifier-hint { margin-top:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--line);font-size:var(--text-1);text-align:center; }
 
 .capture-hint {
@@ -509,7 +509,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   border-radius: 12px;
   background: var(--paper);
   color: var(--ink-muted);
-  font-size: 11.5px;
+  font-size: var(--text-1);
   font-weight: 600;
   letter-spacing: 0.01em;
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
@@ -526,7 +526,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   color: var(--ink-soft);
   background: var(--slate-3);
   border: 1px solid var(--line);
-  font-size: 11.5px;
+  font-size: var(--text-1);
   font-weight: 500;
 }
 .ocr-result-status {
@@ -886,7 +886,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .mosaic-modes span {
   padding: 0 6px;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-1);
   white-space: nowrap;
 }
 .mosaic-modes .option-pill { height: 24px; border-radius: 6px; }
@@ -1159,9 +1159,9 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   border: 1px solid var(--floating-edge); background: var(--surface);
   box-shadow: var(--shadow-lift); pointer-events: auto;
 }
-.overlay-live-layer .live-text-badge { padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.overlay-live-layer .live-text-badge { padding: 0 6px; font-size: var(--text-1); font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
 .overlay-live-layer .live-text-bar button {
-  height: 24px; padding: 0 9px; border-radius: var(--radius-pill); border: 0; font-size: 11.5px; font-weight: 500;
+  height: 24px; padding: 0 9px; border-radius: var(--radius-pill); border: 0; font-size: var(--text-1); font-weight: 500;
   color: var(--ink); background: var(--floating-key); white-space: nowrap; cursor: pointer;
 }
 .overlay-live-layer .live-text-bar button:hover { background: var(--seal); color: var(--seal-on); }
@@ -1196,7 +1196,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   border-radius: var(--radius-inner);
   background: transparent;
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: var(--text-2);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -1221,7 +1221,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   background: var(--control-field);
   border: 0.5px solid var(--line);
   color: var(--ink-muted);
-  font: 500 10.5px/1.3 var(--font-ui);
+  font: 500 var(--text-1)/var(--lh-label) var(--font-ui);
 }
 .ocr-dock-btn.is-active { background: var(--accent-3); color: var(--accent-11); }
 .ocr-dock-btn.is-cancel { color: var(--overlay-tool-button-cancel-ink); }
@@ -1269,14 +1269,14 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 }
 }
 
-.capture-pro { color:var(--accent-9); font-size:11px; font-weight:600 }
+.capture-pro { color:var(--seal-ink); font-size:var(--text-1); font-weight:600 }
 #watermark-panel {
   width: min(332px, calc(100vw - 24px));
   padding: 13px 14px;
   gap: 9px;
   max-height: calc(100vh - 80px);
   overflow: auto;
-  font-size: 12.5px;
+  font-size: var(--text-2);
   border-radius: 16px;
 }
 .wm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1286,7 +1286,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 9px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--floating-key);
-  color: var(--ink-soft); font-size: 11.5px; font-weight: 600; cursor: pointer;
+  color: var(--ink-soft); font-size: var(--text-1); font-weight: 600; cursor: pointer;
 }
 .wm-switch-label input { accent-color: var(--accent-9); margin: 0; }
 .wm-close {
@@ -1307,18 +1307,18 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .wm-quick-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .wm-chip {
   padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line);
-  background: var(--floating-key); color: var(--ink-soft); font: inherit; font-size: 11px; cursor: pointer;
+  background: var(--floating-key); color: var(--ink-soft); font: inherit; font-size: var(--text-1); cursor: pointer;
   transition: border-color .14s ease, color .14s ease, background .14s ease;
 }
 .wm-chip:hover { border-color: var(--accent-9); color: var(--accent-11); background: color-mix(in srgb, var(--accent-9) 10%, transparent); }
 .wm-section { display: flex; flex-direction: column; gap: 5px; }
-.wm-label { font-size: 11px; font-weight: 600; color: var(--ink-muted); }
+.wm-label { font-size: var(--text-1); font-weight: 600; color: var(--ink-muted); }
 .wm-pills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .wm-pills button,
 .mark-layouts button,
 .wm-bold-btn {
   border: 1px solid var(--line); color: var(--ink-soft); background: var(--floating-key);
-  border-radius: 8px; font: inherit; font-size: 11.5px; font-weight: 600;
+  border-radius: 8px; font: inherit; font-size: var(--text-1); font-weight: 600;
   padding: 5px 2px; cursor: pointer;
   transition: border-color .14s ease, background .14s ease, color .14s ease;
 }
@@ -1370,7 +1370,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .wm-bold-btn { width: 28px; flex: none; font-weight: 800; }
 .mark-layouts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .wm-sliders { display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
-.wm-slider-row { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 11.5px; }
+.wm-slider-row { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: var(--text-1); }
 .wm-slider-row span { min-width: 38px; color: var(--ink-muted); font-weight: 600; }
 #watermark-panel input[type=range] { flex: 1; margin: 0; accent-color: var(--accent-9); }
 #watermark-panel output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
@@ -1381,7 +1381,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 }
 .mark-auto input { accent-color: var(--accent-9); margin: 0; }
 #mark-status:empty { display: none; }
-#mark-status { color: var(--ink-muted); font-size: 11px; line-height: 1.45; }
+#mark-status { color: var(--ink-muted); font-size: var(--text-1); line-height: 1.45; }
 #capture-root:is([data-tool="eraser"],[data-tool="mosaicBrush"]) { cursor:crosshair }
 .pro-preview-hint {
   margin: 6px 0 0;
@@ -1390,7 +1390,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   background: color-mix(in srgb, var(--amber-3) 68%, var(--paper-raised));
   border: 1px solid color-mix(in srgb, var(--amber-9) 34%, var(--line));
   color: var(--amber-11);
-  font-size: 11px;
+  font-size: var(--text-1);
   line-height: 1.4;
 }
 .pro-preview-hint[hidden] { display: none; }
@@ -1434,7 +1434,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   background: color-mix(in srgb, var(--jade-3) 76%, var(--paper-raised));
   border: 1px solid color-mix(in srgb, var(--jade-9) 32%, var(--line));
   color: var(--jade-11);
-  font-size: 10.5px;
+  font-size: var(--text-1);
   font-weight: 650;
 }
 .pro-gate-head b { font-size: 16px; font-weight: 650; letter-spacing: -.01em; color: var(--ink); }
@@ -1461,7 +1461,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   background: var(--paper-soft);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--text-1);
   line-height: 1.5;
   white-space: pre;
   user-select: none;
@@ -1526,7 +1526,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .privacy-redact-bar[hidden] { display: none; }
 .privacy-redact-title {
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: var(--text-1);
   font-weight: 600;
   white-space: nowrap;
   user-select: none;
@@ -1543,7 +1543,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   border: 1px solid var(--line);
   background: var(--control-field);
   color: var(--ink-soft);
-  font-size: 11.5px;
+  font-size: var(--text-1);
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -1576,11 +1576,11 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 }
 .privacy-chip-count {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: var(--text-1);
   font-weight: 700;
   line-height: 1;
-  min-width: 15px;
-  height: 15px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 4px;
   border-radius: var(--radius-pill);
   display: inline-flex;

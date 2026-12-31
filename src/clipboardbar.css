@@ -7,7 +7,7 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; }
 button:disabled { opacity: .45; cursor: default; }
 [hidden]:not(.is-concealing) { display: none !important; }
-svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+svg { fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 kbd {
   display: inline-block; padding: 0 4px; border: 1px solid var(--slate-6); border-radius: 4px;
   font: 500 11px/18px var(--font-mono); letter-spacing: 0.02em; white-space: nowrap; color: var(--slate-11); font-variant-numeric: tabular-nums;
@@ -27,7 +27,7 @@ kbd {
 }
 .bar-mark.tool-emblem { --art-unit: .4px; width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
 .bar-mark svg { width: 20px; height: 20px; }
-.bar-title { margin: 0 4px 0 -4px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.bar-title { margin: 0 4px 0 -4px; font-size: var(--text-3); font-weight: var(--title-weight); white-space: nowrap; }
 .bar-search {
   display: flex; align-items: center; gap: 8px; width: clamp(160px, 19vw, 300px); height: 36px;
   padding: 0 8px; border: 1px solid var(--slate-6); border-radius: 14px; background: var(--bar-field-bg);
@@ -45,7 +45,7 @@ kbd {
     content: "↑↓"; margin-right: 6px; color: var(--slate-11);
   }
 }
-.bar-search svg { width: 16px; height: 16px; color: var(--slate-11); flex: none; }
+.bar-search svg { width: var(--icon-action); height: var(--icon-action); color: var(--slate-11); flex: none; }
 .bar-search input { padding: 0; border: 0; outline: 0; min-width: 0; width: 100%; background: transparent; }
 .bar-search input::placeholder { color: var(--slate-11); }
 .bar-filters { display: flex; align-items: center; flex: 1 1 0; gap: 4px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
@@ -65,7 +65,7 @@ kbd {
   background: var(--bar-pill-active-bg); color: var(--slate-12);
 }
 .bar-tools { position: relative; display: flex; align-items: center; gap: 4px; flex: none; margin-inline-start: auto; }
-.bar-tools svg { width: 16px; height: 16px; flex: none; }
+.bar-tools svg { width: var(--icon-action); height: var(--icon-action); flex: none; }
 .bar-tools .bar-icon-button, #bar-refresh-retry { width: 32px; padding: 0; }
 #bar-shelf-pin svg { transition: transform var(--dur-fast) var(--ease-spring); }
 #bar-shelf-pin[aria-pressed="true"] { color: var(--accent-11); background: var(--bar-active); }

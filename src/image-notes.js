@@ -110,9 +110,13 @@
       const mid = (x + c.left) / 2 - r.left;
       link.setAttribute('d', `M${x-r.left} ${y-r.top} C${mid} ${y-r.top} ${mid} ${end-r.top} ${c.left-r.left} ${end-r.top}`);
     }
+    function displayScale() {
+      // Computed width retains subpixels and excludes the preview's opening transform.
+      return parseFloat(getComputedStyle(sheet).width) * window.devicePixelRatio / image.naturalWidth;
+    }
     function refresh() {
       if (!image.naturalWidth) return;
-      const scale = sheet.offsetWidth * window.devicePixelRatio / image.naturalWidth;
+      const scale = displayScale();
       find('.in-fit').textContent = Math.round(scale * 100) + '%';
       find('.in-minus').disabled = scale <= .051;
       find('.in-plus').disabled = scale >= 7.99;
@@ -128,8 +132,15 @@
       refresh();
     });
 
+    const stopWatchingScale = window.watchDisplayScale(() => {
+      if (zoom === null) refresh();
+      else layoutZoom(zoom);
+    });
     function scaleTo(scale, at) {
       if (!image.naturalWidth || draft || busy || drag) return;
+      layoutZoom(scale, at);
+    }
+    function layoutZoom(scale, at) {
       const view = viewport.getBoundingClientRect();
       const x = at?.clientX ?? view.left + view.width/2, y = at?.clientY ?? view.top + view.height/2;
       const anchor = point(x,y);
@@ -143,7 +154,7 @@
       refresh();
     }
     function step(factor, at) {
-      scaleTo((zoom || sheet.offsetWidth * window.devicePixelRatio / image.naturalWidth) * factor, at);
+      scaleTo((zoom || displayScale()) * factor, at);
     }
     pixels.textContent = '1:1';
     pixels.title = '原始像素';
@@ -415,6 +426,7 @@
       },
       dispose() {
         disposed = true;
+        stopWatchingScale();
         observer.disconnect();
         panel.disabled = false;
         panel.hidden = true;

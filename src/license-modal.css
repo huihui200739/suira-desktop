@@ -24,7 +24,7 @@
 .license-nav-btn .license-pill {
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--text-1);
   font-weight: 600;
   background: var(--slate-3);
   color: var(--slate-11);
@@ -269,7 +269,7 @@
 .license-activation { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 8px; align-items: center; }
 .license-activation .license-input { min-width: 0; box-sizing: border-box; }
 
-.license-note { margin: 10px 0 2px; color: var(--ink-muted); font-size: 11px; line-height: 1.62; text-wrap: pretty; }
+.license-note { margin: 10px 0 2px; color: var(--ink-muted); font-size: var(--text-1); line-height: 1.62; text-wrap: pretty; }
 .license-trial-row[data-empty="true"] b { color: var(--state-wait); }
 .license-danger-link {
   border: 0;
@@ -371,9 +371,9 @@
   border-radius: var(--radius-chip);
   background: color-mix(in srgb, var(--surface-soft) 72%, transparent);
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: var(--text-1);
 }
-.license-trial-row b { color: var(--ink); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.license-trial-row b { color: var(--ink); font-size: var(--text-1); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .license-setting-boundary, .license-pro-boundary {
   margin: 0;
   color: var(--state-ok);
@@ -396,7 +396,7 @@
 .license-active-heading { display: flex; align-items: center; gap: 11px; }
 .license-active-heading > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .license-active-heading strong { color: var(--ink); font-size: 14px; font-weight: 650; }
-.license-active-heading small { color: var(--ink-muted); font-size: 11px; }
+.license-active-heading small { color: var(--ink-muted); font-size: var(--text-1); }
 .license-shield {
   display: grid;
   place-items: center;
@@ -420,12 +420,12 @@
   background: var(--surface-raised);
   color: var(--ink-soft);
   cursor: pointer;
-  font-size: 11px;
+  font-size: var(--text-1);
   font-weight: 600;
 }
 .license-copy-btn:hover, .license-verify-btn:hover { border-color: var(--accent); color: var(--ink); }
 .license-seats-row { justify-content: space-between; flex-wrap: wrap; }
-.license-seats-row small { color: var(--ink-muted); font-size: 11px; }
+.license-seats-row small { color: var(--ink-muted); font-size: var(--text-1); }
 .license-seat-track { width: 86px; height: 5px; overflow: hidden; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--jade-9) 16%, var(--surface-soft)); }
 .license-seat-track span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--jade-9); transition: width var(--dur-base) var(--ease-out); }
 .license-pro-boundary { color: var(--state-ok); }

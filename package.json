@@ -45,6 +45,7 @@
     "test:render": "node tests/test-render.js",
     "test:confirm": "node tools/confirm-check.js",
     "test:interaction-safety": "node tools/interaction-safety-check.js",
+    "test:display-scale": "node tools/display-scale-check.js",
     "test:overlay": "node tools/overlay-check.js",
     "test:shortcut": "node tools/shortcut-check.js",
     "test:diagnostics": "node tests/test-diagnostics.js",

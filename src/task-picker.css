@@ -4,11 +4,11 @@ main.sheet {display:flex;flex-direction:column;padding:0 18px}
 #duration:not(:empty) {background:var(--workspace-track);border-radius:14px;padding:3px 9px}
 #duration svg {width:13px}
 #field {flex:none;display:flex;align-items:center;gap:9px;background:var(--paper-raised);border:1px solid var(--collect-edge);
-  color:var(--ink-muted);padding:0 13px;border-radius:14px;transition:box-shadow var(--collect-motion),border-color var(--collect-motion)}
-#field:focus-within {border-color:color-mix(in srgb,var(--accent-9) 55%,var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-9) 8%,transparent)}
-#field :is(input,textarea) {padding:0;min-width:0;width:100%;background:transparent;outline:none;border:0;font-size:14px;color:var(--ink)}
+  color:var(--ink-muted);padding:0 var(--space-3);border-radius:var(--radius-card);transition:box-shadow var(--collect-motion),border-color var(--collect-motion)}
+#field:focus-within {border-color:var(--focus-ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-9) 8%,transparent)}
+#field :is(input,textarea) {padding:0;min-width:0;width:100%;background:inherit;outline:none;border:0;font-size:var(--text-body);color:var(--ink)}
 #field input {height:40px}
-#field :is(input,textarea)::placeholder {color:var(--ink-faint)}
+#field :is(input,textarea)::placeholder {color:var(--ink-muted);opacity:1}
 #choices {margin:12px -5px 0;padding:0 4px}
 #choices>small {display:block;padding:2px 9px;font-weight:500}
 #choices button {content-visibility:auto;contain-intrinsic-height:56px;width:100%;height:56px;padding-inline:10px;gap:12px;text-align:left}
