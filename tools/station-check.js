@@ -66,6 +66,13 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
       assert.ok(await page.evaluate('document.querySelector("#library-clear").hidden && document.querySelector("#library-filters").hidden'));
       assert.equal(new Set(await heights()).size,2,'Waterfall preserves different thumbnail ratios');
       await shot(page,'capture-history');
+      const tileWidth=()=>page.evaluate('document.querySelector(".library-card").offsetWidth');
+      const originalWidth=await tileWidth();
+      await click('.gallery-size [data-size="1"]');
+      assert.ok(await tileWidth()>originalWidth,'Larger history previews');
+      await click('.gallery-size [data-size="0"]');
+      assert.equal(await tileWidth(),originalWidth);
+      assert.ok(await page.evaluate('!!document.querySelector(".shelf-card-actions > button[data-edit-image]")'),'Edit original without opening a menu');
       const preview = async () => {
         await click('.library-card .lib-media');
         await until(()=>page.evaluate('document.querySelector(".in-sheet img")?.naturalWidth > 0'), 'image preview');
@@ -154,8 +161,27 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
       await until(()=>page.evaluate('!document.querySelector("#preview-edit").disabled'),'editor window loaded');
       await editor.evaluate('document.querySelector("[data-tool=pen]").click()');
       await shot(editor,'edit-from-history');
+      await editor.send('Emulation.setDeviceMetricsOverride',{width:720,height:540,deviceScaleFactor:1,mobile:false});
+      await wait(180);
+      const toolbarFit=await editor.evaluate(`(() => {
+        const bar=document.querySelector('.tool-capsule');
+        return [innerWidth,bar.scrollWidth,bar.clientWidth,Boolean(document.querySelector('#tool-menu [data-tool=line]'))];
+      })()`);
+      assert.ok(toolbarFit[1]<=toolbarFit[2]+1 && toolbarFit[3], 'Keep copy visible while secondary tools move to More '+JSON.stringify(toolbarFit));
+      await editor.evaluate('document.querySelector("#tool-more").click();true');
+      await shot(editor,'editor-tools');
+      await editor.evaluate('document.querySelector("#tool-menu [data-tool=line]").click();true');
+      assert.ok(await editor.evaluate('state.tool==="line" && toolMenu.hidden'));
       await editor.evaluate('window.suira.imageEditor.window("close")').catch(()=>{});
       await click('#preview-close');
+      await hover('.library-card .lib-media');
+      assert.ok(await page.evaluate(`(() => {
+        const badge = document.querySelector('.library-card .lib-noted');
+        if (!badge) return false;
+        const r=badge.getBoundingClientRect();
+        return badge.contains(document.elementFromPoint(r.left+12,r.top+12));
+      })()`),'History badge visible after saving an annotation');
+      await shot(page,'history-quick');
       // A shallow text capture at 150% scaling must not leave a tall, empty viewer.
       await page.send('Emulation.setDeviceMetricsOverride',{width:1706,height:1035,deviceScaleFactor:1.5,mobile:false});
       await page.evaluate(`(() => {
@@ -187,7 +213,11 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
       await click('#library-select');
       await click('.library-card .collection-check');
       assert.equal(await page.evaluate('document.querySelectorAll(".library-card.chosen").length'),1);
-      await click('#library-select');
+      await page.evaluate('document.querySelectorAll(".collection-check")[1].dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:true}))');
+      assert.equal(await page.evaluate('document.querySelectorAll(".library-card.chosen").length'),2);
+      await page.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+      await page.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
+      assert.ok(await page.evaluate('document.querySelector("#collection-batch").hidden && !document.querySelector(".library-card.chosen")'));
       await click('.gallery-layout [data-arrange=flow]');
       await click('#dates-custom');
       assert.ok(await page.evaluate('document.querySelector("#dates-from").offsetWidth>0 && document.querySelector(".collection-strip").scrollWidth<=document.querySelector(".collection-strip").clientWidth'));
@@ -211,10 +241,16 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
     return button.offsetHeight > 0 && button.querySelector('svg').getBoundingClientRect().width <= 18 && button.offsetHeight <= 40;
   })()`), 'Compact onboarding action');
   await shot(settings,'settings');
+  await until(()=>settings.evaluate('document.querySelectorAll("#settings-sections button").length>2'),'settings outline');
+  await settings.evaluate('document.querySelectorAll("#settings-sections button")[1].click();true');
+  await until(()=>settings.evaluate('document.querySelector("#settings-sections [aria-current]")?.textContent==="悬浮面板"'),'outline tracks current section');
+  assert.equal(await settings.evaluate('document.querySelector(".main-scroll").scrollTop'),0);
+  await settings.evaluate('document.querySelector("#settings-sections button").click();true');
   async function checkVoiceSelects(width,height,deviceScaleFactor){
     await settings.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false});
     await settings.evaluate("document.querySelector('[data-setting-tab=ai]').click();true");
     await until(()=>settings.evaluate('document.querySelector("#setting-voice-language + .glass-select").offsetHeight>0'),'voice settings');
+    if(width<740) assert.equal(await settings.evaluate('document.querySelector("#settings-sections").offsetHeight'),0);
     // A deep search result must scroll the pane, never the entire settings window.
     assert.ok(await settings.evaluate(`(() => {
       document.getElementById('settings-find').click();

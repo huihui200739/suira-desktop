@@ -12,6 +12,61 @@
   field.setAttribute('aria-expanded','true');
   field.setAttribute('aria-controls',list.id='settings-results');
   const categories={general:'通用',data:'数据',shortcuts:'快捷键',ai:'AI 与语音'};
+  // Build the outline from the same visible sections used by the settings search.
+  if (document.documentElement.classList.contains('settings-window')) {
+    const outline=el('settings-sections'), pane=document.querySelector('#page-settings .settings-layout');
+    const desktop=matchMedia('(min-width:740px)');
+    let sections=[], frame=0, current, destination;
+    function track() {
+      frame=0;
+      if (outline.hidden || !sections.length) return;
+      const limit=pane.getBoundingClientRect().top+40;
+      const atEnd=pane.scrollTop>0 && pane.scrollTop+pane.clientHeight>=pane.scrollHeight-2;
+      if (!atEnd) destination=null;
+      const section=atEnd ? destination || sections.at(-1) : sections.findLast(s=>s.title.getBoundingClientRect().top<=limit) || sections[0];
+      if (current===section) return;
+      current?.button.removeAttribute('aria-current');
+      current=section;
+      section.button.setAttribute('aria-current','location');
+      const y=section.button.offsetTop;
+      if (y<outline.scrollTop) outline.scrollTop=y;
+      else if (y+section.button.offsetHeight>outline.scrollTop+outline.clientHeight)
+        outline.scrollTop=y+section.button.offsetHeight-outline.clientHeight;
+    }
+    function rebuild() {
+      outline.hidden=true;
+      outline.replaceChildren();
+      sections=[];
+      current=destination=null;
+      if (!desktop.matches) return;
+      for (const title of pane.querySelectorAll('.setting-card:not([hidden]) :is(.setting-title,.setting-accordion-head)')) {
+        const name=title.querySelector('b')?.textContent.trim();
+        if (!name || !title.getClientRects().length) continue;
+        const button=document.createElement('button');
+        button.type='button';
+        button.title=name;
+        button.textContent=title.closest('.setting-card').dataset.outline || name;
+        const section={title,button};
+        button.onclick=()=>{
+          if (title.matches('summary')) title.parentElement.open=true;
+          destination=section;
+          pane.scrollTop+=title.getBoundingClientRect().top-pane.getBoundingClientRect().top-12;
+          track();
+          title.classList.add('section-hit');
+          clearTimeout(title.hitTimer);
+          title.hitTimer=setTimeout(()=>title.classList.remove('section-hit'),1000);
+        };
+        outline.append(button);
+        sections.push(section);
+      }
+      outline.hidden=sections.length<2;
+      track();
+    }
+    pane.addEventListener('scroll',()=>{if (!frame) frame=requestAnimationFrame(track);});
+    document.addEventListener('suira:settings-tab',()=>requestAnimationFrame(rebuild));
+    desktop.addEventListener('change',rebuild);
+    requestAnimationFrame(rebuild);
+  }
   let index=[],results=[],active=0;
   const searchable = [
     '.setting-title b', '.setting-row b', '.shortcut-edit-copy b', 'label > b',
@@ -106,7 +161,7 @@
   const el=id=>document.getElementById(id);
   const grid=el('library-grid'),bar=el('collection-batch'),select=el('library-select'),pager=el('collection-pager');
   const selected=new Map();
-  let rows=[],busy=false,stop=false;
+  let rows=[],busy=false,stop=false,anchor='';
   function paint() {
     const enabled=!bar.hidden;
     const updateCards = enabled || grid.classList.contains('selecting');
@@ -158,16 +213,66 @@
     event.preventDefault(); event.stopImmediatePropagation();
     if(busy) return;
     const row=rows.find(item=>item.id===card.dataset.id);
-    if(row) toggle(row,!selected.has(row.id));
+    if(!row) return;
+    const start=event.shiftKey ? rows.findIndex(item=>item.id===anchor) : -1;
+    const end=rows.indexOf(row);
+    if(start>=0 && start!==end) {
+      const on=selected.has(anchor);
+      for (const item of rows.slice(Math.min(start,end),Math.max(start,end)+1)) toggle(item,on);
+    } else {
+      anchor=row.id;
+      toggle(row,!selected.has(row.id));
+    }
     paint();
   },true);
   select.onclick=()=>{
     bar.hidden=!bar.hidden;
-    select.textContent=bar.hidden?'多选':'完成';
+    anchor='';
+    select.querySelector('span').textContent=bar.hidden?'多选':'完成';
     select.setAttribute('aria-pressed',String(!bar.hidden));
     if(bar.hidden) selected.clear();
     paint();
   };
+  document.addEventListener('keydown',event=>{
+    if (bar.hidden || busy || event.key!=='Escape' || event.isComposing || event.defaultPrevented ||
+        !el('page-library').classList.contains('is-active') || !el('preview').hidden ||
+        event.target.closest?.('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open],:popover-open')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    select.click();
+    select.focus({preventScroll:true});
+  },true);
+  const size=document.querySelector('.gallery-size');
+  const smaller=size.firstElementChild, reset=smaller.nextElementSibling, larger=size.lastElementChild;
+  let preferred=0;
+  function resizeTiles(step,card) {
+    const before=card?.getBoundingClientRect().top;
+    const automatic=Number(getComputedStyle(grid).getPropertyValue('--columns'));
+    const max=Math.max(1,Math.min(7,Math.floor((grid.clientWidth+14)/174)));
+    if (step) preferred=Math.max(1,Math.min(max,(preferred ? Math.min(max,preferred) : automatic)-step));
+    const count=preferred ? Math.min(preferred,max) : automatic;
+    grid.style.setProperty('--gallery-columns',String(count));
+    reset.textContent=count+' 列';
+    reset.setAttribute('aria-label','当前每行 '+count+' 张，恢复自动布局');
+    larger.disabled=count<=1;
+    smaller.disabled=count>=max;
+    if (card) el('main-scroll').scrollTop+=card.getBoundingClientRect().top-before;
+  }
+  size.onclick=event=>{
+    const button=event.target.closest('button');
+    if (!button) return;
+    if (button===reset) preferred=0;
+    resizeTiles(Number(button.dataset.size));
+  };
+  let lastWheel=0;
+  grid.addEventListener('wheel',event=>{
+    if (size.hidden || !event.ctrlKey || !event.deltaY) return;
+    event.preventDefault();
+    if (lastWheel && event.timeStamp-lastWheel<100) return;
+    lastWheel=event.timeStamp;
+    resizeTiles(-Math.sign(event.deltaY),event.target.closest('.library-card'));
+  },{passive:false});
+  new ResizeObserver(()=>{if (!size.hidden && grid.clientWidth) resizeTiles(0);}).observe(grid.parentElement);
   const layouts=document.querySelectorAll('.gallery-layout button');
   const search=el('library-search');
   const allPlaceholder=search.placeholder;
@@ -177,6 +282,10 @@
   };
   for (const button of document.querySelectorAll('.collection-views button')) button.onclick=()=>{
     collectionView=button.dataset.view;
+    anchor='';
+    size.hidden=collectionView!=='captures';
+    if (size.hidden) grid.style.removeProperty('--gallery-columns');
+    else resizeTiles(0);
     el('library-heading').textContent=button.textContent.trim();
     for(const node of button.parentElement.children) node.setAttribute('aria-pressed',String(node===button));
     const filters=el('library-filters');

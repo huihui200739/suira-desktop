@@ -55,6 +55,10 @@
     save: path('M12 3v12m-5-5 5 5 5-5M4 16v2q0 2 2 2h12q2 0 2-2v-2'),
     check: path('m4 12 5 5L20 6'),
     compare: rect(3,5,18,14,3) + path('M12 2v20m4-13 2-2m-2 7 5-5'),
+    sparkle: path('M10 3q0 9 9 9-9 0-9 9 0-9-8-9 8 0 8-9ZM19 2v6m-3-3h6'),
+    stamp: path('M5 17v-2q0-3 4-3h1L9 6a3 3 0 1 1 6 0l-1 6h1q4 0 4 3v2ZM4 21h16'),
+    qr: rect(3,3,7,7) + rect(14,3,7,7) + rect(3,14,7,7) + path('M14 14h3v3h4v4m-7 0h2m5-7h.1'),
+    sticker: path('M5 4q2-1 7-1 9 0 9 7v4l-7 7h-4Q3 21 3 14V9q0-4 2-5Zm9 17v-4q0-3 3-3h4M8 9h.1m5 0h.1M8 13q2 2 4 0'),
     reset: path('M4 5v5h5m-5 0a8.5 8.5 0 1 1 1 7')
   };
   const svg = name => Object.hasOwn(drawings, name)

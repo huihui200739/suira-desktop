@@ -370,14 +370,18 @@ function renderSelection() {
   }
   const s = state.selection;
   setHidden(selectionEl, false);
-  if (editorMode) setRootClass('has-crop', s.x > 0 || s.y > 0 || s.w < metrics.width || s.h < metrics.height);
+  const cropped = editorMode && (s.x > 0 || s.y > 0 || s.w < metrics.width || s.h < metrics.height);
+  if (editorMode) setRootClass('has-crop', cropped);
+  if (cropped && lastSelectionBox.x !== s.x) {
+    sizeBadge.style.setProperty('--crop-left', (metrics.left + s.x) + 'px');
+  }
   // 只在几何变化时写 style：拖动合帧后每帧最多 4 次写法，值没变就跳过
   if (lastSelectionBox.x !== s.x) { selectionEl.style.left = `${s.x}px`; lastSelectionBox.x = s.x; }
   if (lastSelectionBox.y !== s.y) { selectionEl.style.top = `${s.y}px`; lastSelectionBox.y = s.y; }
   if (lastSelectionBox.w !== s.w) { selectionEl.style.width = `${s.w}px`; lastSelectionBox.w = s.w; }
   if (lastSelectionBox.h !== s.h) { selectionEl.style.height = `${s.h}px`; lastSelectionBox.h = s.h; }
-  selectionEl.classList.toggle('is-top-edge', !editorMode && s.y < 32);
-  const dim = !editorMode;
+  selectionEl.classList.toggle('is-top-edge', s.y + (editorMode ? metrics.top : 0) < 32);
+  const dim = !editorMode || cropped;
   const softDim = dim && Boolean(state.selectionSnapped);
   if (dim) renderDimming(s);
   const physicalW = Math.max(1, Math.round(s.w * state.scaleX));
@@ -396,7 +400,7 @@ function renderSelection() {
   const isDraggingOverlay = state.selecting
     || state.drawing?.type === 'select'
     || state.drawing?.type === 'move';
-  setRootClass('is-selection-adjusting', !editorMode && isDraggingOverlay);
+  setRootClass('is-selection-adjusting', isDraggingOverlay);
   const showDock = state.selectionReady && !isDraggingOverlay;
   setHintHidden(showDock);
   if (!showDock) {
@@ -590,7 +594,12 @@ function positionSubBars() {
     const optGap = 6;
     const below = dockTop + dockH + optGap;
     const optTop = editorMode && below + optH <= viewBottom ? below : dockTop - optH - optGap;
-    const preferred = editorMode ? dockLeft + (dockW - toolOptions.offsetWidth) / 2 : dockLeft;
+    let preferred = dockLeft;
+    if (editorMode) {
+      const active = toolDock.querySelector('.tool-capsule .is-active') || moreButton;
+      const center = active.getBoundingClientRect().left - metrics.left + active.offsetWidth / 2;
+      preferred = center - toolOptions.offsetWidth / 2;
+    }
     const optLeft = clamp(preferred, viewMinLeft, Math.max(viewMinLeft, viewMaxRight - toolOptions.offsetWidth));
     toolOptions.style.left = `${optLeft}px`;
     toolOptions.style.top = `${optTop}px`;
@@ -855,8 +864,10 @@ function setTool(tool) {
   }[tool] || tool;
   const shapeBtn = $('#shape-tool-btn');
   if (shapeBtn && SHAPE_ICONS[tool]) shapeBtn.innerHTML = SHAPE_ICONS[tool];
-  $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => button.classList.toggle('is-active', button.dataset.tool === dockGroup));
-  toolDock.querySelector('[data-tool="select"]').classList.toggle('is-active', tool === 'select');
+  $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => {
+    button.classList.toggle('is-active', button.dataset.tool === dockGroup);
+    button.setAttribute('aria-pressed',String(button.dataset.tool === dockGroup));
+  });
   state.colorPickActive = false;
   if (tool !== 'sticker') setStickerGrid(false);
   if (tool === 'highlighter' && state.color === themePaint('drawing-red')) state.color = themePaint('drawing-orange');
@@ -3636,6 +3647,20 @@ function setupEvents() {
     closeCapturePopovers();
     setMoreMenu(opening);
   });
+  const capsule = toolDock.querySelector('.tool-capsule');
+  capsule.addEventListener('keydown', event=>{
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    if (state.selectedAnnotationId && !event.target.matches(':focus-visible')) return;
+    const buttons=[...capsule.querySelectorAll('button:enabled')].filter(b=>b.getClientRects().length);
+    const index=buttons.indexOf(event.target);
+    if (index<0) return;
+    const next={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:buttons.length-1}[event.key];
+    if (!Number.isInteger(next)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    buttons[(next+buttons.length)%buttons.length].focus();
+  });
   moreButton.addEventListener('keydown', event => {
     if (event.key !== 'ArrowDown') return;
     event.preventDefault();
@@ -4360,6 +4385,7 @@ function resetOverlay() {
   root.style.cursor = '';
   $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => {
     button.classList.toggle('is-active', button.dataset.tool === 'select');
+    button.setAttribute('aria-pressed',String(button.dataset.tool === 'select'));
   });
 
   refreshMetrics();

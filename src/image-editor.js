@@ -16,7 +16,7 @@
   shell.innerHTML = `<header class="editor-head">
     <div class="editor-brand"><img src="../assets/suira-icon-runtime.png" alt=""><b>改图</b><span id="editor-name">图片工作台</span></div>
     <div class="editor-actions">
-      <button type="button" id="editor-compare" title="按住查看原图"><svg data-icon="compare"></svg>按住对比</button>
+      <button type="button" id="editor-compare" aria-label="按住对比原图" aria-keyshortcuts="Space" data-hint="按住对比原图 (空格)"><svg data-icon="compare"></svg><span>按住对比</span></button>
       <button type="button" id="editor-reset"><svg data-icon="reset"></svg>恢复全图</button>
     </div>
     <button type="button" id="editor-open" data-hint="打开图片 (Ctrl+O)"><svg data-icon="folder"></svg>打开图片</button>
@@ -57,16 +57,73 @@
     report('已恢复完整画面，标注已保留');
   };
   const compare = document.getElementById('editor-compare');
-  const endCompare = () => document.body.classList.remove('editor-comparing');
+  const capsule = document.querySelector('.tool-capsule');
+  const more = document.getElementById('tool-more');
+  const menu = document.getElementById('tool-menu');
+  menu.querySelector('#beautify-toggle').insertAdjacentHTML('afterbegin','<svg data-icon="sparkle"></svg>');
+  menu.querySelector('[data-action=watermark]').insertAdjacentHTML('afterbegin','<svg data-icon="stamp"></svg>');
+  menu.querySelector('[data-action=qr]').insertAdjacentHTML('afterbegin','<svg data-icon="qr"></svg>');
+  menu.querySelector('[data-tool=sticker]').insertAdjacentHTML('afterbegin','<svg data-icon="sticker"></svg>');
+  menu.querySelector('[data-action=fold]').insertAdjacentHTML('afterbegin','<svg data-icon="chevron_down"></svg>');
+  if (compact) {
+    compare.classList.add('tool-button');
+    more.before(compare);
+  }
+  // Reparent the actual buttons so clicks, shortcuts and active state share one owner.
+  const overflow = [
+    ['pin','贴图',Infinity],['ocr','识别文字',Infinity],['translate','翻译',Infinity],
+    ['line','直线',740],['spotlight','高光',740],['steps','序号',620],
+    ['highlighter','荧光笔',560],['eraser','橡皮擦',510]
+  ].map(([key,label,limit])=>{
+    const button=capsule.querySelector('[data-action="'+key+'"],[data-tool="'+key+'"]');
+    const marker=document.createComment(key);
+    button.before(marker);
+    const caption=document.createElement('span'), shortcut=document.createElement('kbd');
+    caption.textContent=label;
+    shortcut.textContent=button.dataset.shortcut.toUpperCase();
+    button.append(caption,shortcut);
+    button.classList.add('editor-secondary');
+    return {button,marker,limit};
+  });
+  function arrangeTools() {
+    const first=menu.querySelector(':scope > :not(.editor-secondary)');
+    for (const {button,marker,limit} of overflow) {
+      const secondary=innerWidth<limit;
+      if (secondary===(button.parentElement===menu)) continue;
+      if (secondary) menu.insertBefore(button,first);
+      else marker.after(button);
+    }
+  }
+  arrangeTools();
+  // Return keyboard input to the canvas after a mouse tool change.
+  capsule.addEventListener('click',event=>{
+    if (event.detail>0) event.target.closest('button[data-tool]')?.blur();
+  });
+
+  function comparing(active) {
+    document.body.classList.toggle('editor-comparing',active);
+    compare.setAttribute('aria-pressed',String(active));
+  }
+  const endCompare = () => comparing(false);
   compare.onpointerdown = event => {
     if (event.button !== 0) return;
     compare.setPointerCapture(event.pointerId);
-    document.body.classList.add('editor-comparing');
+    comparing(true);
   };
-  compare.onlostpointercapture = compare.onblur = compare.onkeyup = endCompare;
-  compare.onkeydown = event => {
-    if (event.key === ' ' || event.key === 'Enter') document.body.classList.add('editor-comparing');
-  };
+  compare.onlostpointercapture = compare.onblur = endCompare;
+  document.addEventListener('keydown', event=>{
+    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+        !document.body.classList.contains('editor-has-image') || state.drawing) return;
+    if (event.key!==' ' && !(event.key==='Enter' && event.target===compare)) return;
+    if (event.target!==compare && event.target.closest?.('input,textarea,select,[contenteditable],button:focus-visible,[role=dialog],.capture-popover')) return;
+    if (!menu.hidden || !document.getElementById('text-editor').hidden) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    comparing(true);
+  },true);
+  document.addEventListener('keyup',event=>{
+    if (event.key===' ' || event.key==='Enter') endCompare();
+  },true);
   window.addEventListener('blur',endCompare);
   document.getElementById('editor-empty-open').onclick = pick;
   shell.querySelectorAll('[data-window]').forEach(button => { button.onclick = () => api.window(button.dataset.window); });
@@ -98,6 +155,7 @@
   window.SuiraEditorUI = {
     report,
     layout(image) {
+      arrangeTools();
       const top = compact ? 14 : 62;
       const bottomReserve = compact ? 102 : 112;
       const availableHeight = Math.max(1, innerHeight - top - bottomReserve);
@@ -129,7 +187,7 @@
       document.body.classList.toggle('editor-has-image',Boolean(image));
       document.getElementById('editor-empty').hidden = Boolean(image);
       document.getElementById('editor-name').textContent = payload?.name || '图片工作台';
-      if (image) { this.layout(image); report('A 裁剪　P 画笔　T 文字　M 马赛克　Ctrl + Z 撤销'); }
+      if (image) { this.layout(image); report('空格 对比原图　A 裁剪　P 画笔　T 文字　M 马赛克'); }
     }
   };
 })();

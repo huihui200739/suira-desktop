@@ -50,6 +50,20 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   await editor.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:crop.x2,y:crop.y2,button:'left',buttons:0,clickCount:1});
   const cropped=await editor.evaluate(`(()=>{const c=compositeSelection();return {width:c.width,height:c.height,count:state.annotations.length}})()`);
   assert.ok(Math.abs(cropped.width-900)<=1&&Math.abs(cropped.height-500)<=1,JSON.stringify(cropped));assert.equal(cropped.count,1);
+  assert.ok(await editor.evaluate('sizeBadge.checkVisibility() && root.classList.contains("is-dimming") && document.querySelector(".dim").checkVisibility()'));
+  if(process.env.SUIRA_REVIEW_SHOTS){
+    const shot=await editor.send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(path.join(process.env.SUIRA_REVIEW_SHOTS,'editor-crop.png'),Buffer.from(shot.data,'base64'));
+  }
+  const space=type=>editor.send('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+  await space('keyDown');
+  assert.ok(await editor.evaluate('document.body.classList.contains("editor-comparing") && getComputedStyle(annotationCanvas).visibility==="hidden" && getComputedStyle(sizeBadge).visibility==="hidden"'));
+  await space('keyUp');
+  assert.ok(await editor.evaluate('!document.body.classList.contains("editor-comparing") && state.annotations.length===1 && getComputedStyle(annotationCanvas).visibility==="visible"'));
+  await editor.evaluate('document.querySelector(".tool-capsule [data-tool=pen]").focus();true');
+  await editor.send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});
+  assert.equal(await editor.evaluate('document.activeElement.dataset.tool'),'rect');
+  await editor.evaluate('document.activeElement.blur();true');
   await editor.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'a',ctrlKey:true,bubbles:true})),true`);assert.equal(await editor.evaluate('state.annotations.length'),1);
   const copied=await editor.evaluate(`captureApi.finish({action:'copy',dataUrl:compositeSelection().toDataURL('image/png')})`);assert.equal(copied.ok,true);assert.ok(fs.existsSync(writes));
   console.log('PASS 缩放窗口保留标注位置与输出分辨率、工具栏完整可见、真实复制 IPC');

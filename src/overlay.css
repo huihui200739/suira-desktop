@@ -276,7 +276,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   height: 44px;
   padding: 5px 6px;
   border: 1px solid var(--line);
-  border-radius: 17px;
+  border-radius: 22px;
   background: color-mix(in srgb, var(--tier-paper-elevated) 96%, transparent);
   box-shadow: var(--shadow-card);
   backdrop-filter: blur(20px);
@@ -305,7 +305,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   height: 32px;
   flex: 0 0 31px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 999px;
   background: transparent;
   color: var(--ink);
   cursor: pointer;
@@ -370,7 +370,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   padding: 0 12px 0 9px;
   margin-left: 2px;
   border: 0;
-  border-radius: 11px;
+  border-radius: 999px;
   background: var(--ink);
   color: var(--paper-raised);
   font-size: var(--text-1);
@@ -813,7 +813,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   overflow-x: auto;
   scrollbar-width: none;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 20px;
   background: var(--tier-paper-elevated);
   box-shadow: var(--shadow-lift);
   font-size: var(--text-1);
