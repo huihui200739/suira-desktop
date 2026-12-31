@@ -432,9 +432,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   text-align: center;
 }
 
-/* ---------- trail ---------- */
-
-.trail-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
 .summary-card {
   padding: 14px 15px;
   border: 0.5px solid var(--line);
@@ -444,52 +441,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .summary-card b { display: block; font-size: var(--text-4); font-weight:600; letter-spacing: -0.01em; }
 .summary-card span { color: var(--ink-muted); font-size: var(--text-1); }
 .summary-card.is-warn b { color: var(--danger); }
-
-.trail-list { display: flex; flex-direction: column; gap: 6px; }
-.trail-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
-  border: 0.5px solid var(--line);
-  border-radius: var(--radius-inner);
-  background: var(--paper-raised);
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 46px;
-  contain: layout style;
-}
-.trail-row.is-failed { border-color:var(--styles-trail-row-is-failed-edge); background: var(--danger-soft); }
-.trail-status {
-  flex: 0 0 auto;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--paper-soft);
-  color: var(--ink-muted);
-  font-size: var(--text-1);
-  font-weight:600;
-}
-.trail-status.done { background: var(--success-soft); color: var(--success); }
-.trail-status.failed { background: var(--danger-soft); color: var(--danger); }
-.trail-status.running { background: var(--accent-soft); color: var(--accent-deep); }
-.trail-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.trail-main b { font-size: var(--text-2); font-weight:600; }
-.trail-main small { color: var(--ink-muted); font-size: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trail-row time { flex: 0 0 auto; color: var(--ink-faint); font-size: var(--text-1); }
-
-/* 失败步骤的重试入口：只有失败行才出现 */
-.trail-retry {
-  flex: 0 0 auto;
-  padding: 5px 10px;
-  border:var(--styles-trail-retry-border);
-  border-radius: var(--radius-sm);
-  background: var(--danger-soft);
-  color: var(--danger);
-  font-size: var(--text-1);
-  font-weight:600;
-  transition: border-color var(--dur-base) var(--ease-out);
-}
-.trail-retry:hover { border-color: var(--danger); }
-.trail-retry:disabled { opacity: 0.55; cursor: default; }
 
 /* ---------- settings ---------- */
 
@@ -1248,46 +1199,6 @@ body { background:transparent; }
 .tool-window .brand b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:clamp(96px,20vw,270px); }
 :root[data-window-maximized="true"] .app-shell { border-radius:0; }
 @media(max-width:1050px) { .tool-window .brand::after { display:none; } }
-
-/* 处理轨迹横向版本快速切换条 */
-.trace-versions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 14px 8px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper-soft) 65%, transparent);
-}
-.trace-ver-chip {
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  background: var(--paper-raised);
-  color: var(--ink-soft);
-  font-size: var(--text-1);
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
-}
-.trace-ver-chip:hover { border-color: var(--accent); color: var(--ink); }
-.trace-ver-chip.is-current {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-deep);
-  font-weight: 600;
-}
-.trace-ver-sep { color: var(--ink-faint); font-size: var(--text-1); }
-.trace-ver-retry {
-  margin-left: auto;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in srgb, var(--action-amber) 55%, var(--line));
-  background: color-mix(in srgb, var(--action-amber) 14%, var(--paper-raised));
-  color: var(--ink);
-  font-size: var(--text-1);
-  font-weight: 600;
-  cursor: pointer;
-}
 
 /* 设置页外观双栏工作台与实时迷你预览卡 */
 .appearance-studio {

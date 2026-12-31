@@ -5,18 +5,6 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 
 const KIND_LABELS = { text: '文字', link: '链接', image: '图片', files: '文件', collection: '集合' };
 const SOURCE_LABELS = { screenshot: '截图', clipboard: '剪贴板', ocr: '识别', user: '手动', derived: '整理', shelf: '任务' };
-const ACTION_LABELS = {
-  'output.copy': '复制',
-  'ai.summarize':'AI 总结','ai.rewrite':'AI 改写','ai.explain':'AI 解释','ai.reply':'AI 写回复','qr.open':'打开二维码链接',
-  'text.merge-lines': '合并换行',
-  'text.clean': '清理文字',
-  'text.translate': '翻译',
-  'ocr.local': '提取文字',
-  'image.pin': '钉在桌面',
-  'files.reveal': '定位文件',
-  'output.open': '打开',
-  'output.shelf': '加入任务'
-};
 
 const state = {
   page: 'shelf',
@@ -27,7 +15,6 @@ const state = {
   taskQuery: '',
   taskFilter: 'all',
   items: [],
-  executions: [],
   filter: 'all',
   query: '',
   settings: null,
@@ -292,7 +279,7 @@ function navigate(page) {
 let shelfRefreshVersion = 0;
 let contentRefreshVersion = 0;
 let shelfFrame = 0;
-// One store mutation can notify tasks, content and executions together.
+// One store mutation can notify tasks and content together.
 function scheduleShelfRefresh() {
   if (state.page !== 'shelf' || shelfFrame) return;
   shelfFrame = requestAnimationFrame(() => {
@@ -305,10 +292,9 @@ async function refreshShelf() {
   shelfFrame = 0;
   const version = ++shelfRefreshVersion;
   const contentVersion = ++contentRefreshVersion;
-  const [tasks, items, executions, library] = await Promise.all([
+  const [tasks, items, library] = await Promise.all([
     window.suira.tasks.list(),
     window.suira.content.list({ limit: 300 }),
-    window.suira.executions.list(200),
     window.suira.content.page?.({ countOnly: true })
   ]);
   if (version !== shelfRefreshVersion) return;
@@ -318,7 +304,6 @@ async function refreshShelf() {
     syncLibraryCount(library, state.items);
     if (state.page === 'library') await refreshLibrary();
   }
-  state.executions = executions || [];
   if (!state.tasks.find((task) => task.id === state.selectedTaskId)) {
     state.selectedTaskId = state.tasks[0]?.id || '';
     if (state.shelfViewMode === 'detail' && !state.selectedTaskId) syncShelfViewMode('overview');
@@ -1739,6 +1724,12 @@ function previewPlaceholder(message) {
 
 let previewLoadSeq = 0;
 let previewNotes;
+let previewImages = [];
+function browseImage(delta) {
+  const index = previewImages.indexOf(state.previewId);
+  const next = previewImages[index + delta];
+  if (index >= 0 && next && !$('#preview').hidden) openPreview(next);
+}
 async function openPreview(itemId, options = {}) {
   if (previewNotes?.keepOpen()) return;
   const seq = ++previewLoadSeq;
@@ -1791,6 +1782,7 @@ async function openPreview(itemId, options = {}) {
   }
   const pixels=$('#preview-pixels');
   const edit = $('#preview-edit');
+  $('#preview-discussion').hidden = true;
   edit.hidden = item.kind !== 'image' || !item.filePath;
   pixels.hidden=item.kind!=='image';pixels.disabled=!item.filePath;
   pixels.textContent=item.filePath?'原始像素':'缩略图';pixels.setAttribute('aria-pressed','false');
@@ -1857,13 +1849,18 @@ async function openPreview(itemId, options = {}) {
   cleanupRow.hidden = Boolean(shelfView) || !['text', 'link'].includes(item.kind);
   $('#preview-copy').textContent = shelfView ? '复制' : (cleanupRow.hidden ? '复制' : '复制原文');
   cleanup.onclick=async()=>{try{const result=await window.suira.textTools.transform(String(item.text||''),'compact');if(!result?.ok)throw Error(result?.error||'整理失败');const saved=await window.suira.content.addText({text:result.text,title:'整理间距后的文字',source:'derived'});if(!saved?.ok)throw Error(saved?.error||'保存失败');const copied=await window.suira.actions.run(saved.item.id,'output.copy');if(!copied?.ok)throw Error(copied?.error||'复制失败');const content=$('.preview-text');if(content)content.textContent=result.text;showGlobalToast('已清理间距并复制，原文保持不变','copied');}catch(error){showGlobalToast(error.message,'error');}};
-  $('#preview-trail').open=false;
   const fromTask = $('#page-shelf').classList.contains('is-active');
-  $('#preview-trail').hidden = fromTask;
   $('#preview-paste').hidden = fromTask;
-  if (!fromTask) renderTrail();
+  previewImages = item.kind === 'image' && state.page === 'library'
+    ? $$('#library-grid .library-card[data-kind=image]').map(node => node.dataset.id) : [];
+  const current = previewImages.indexOf(item.id);
+  $('#preview-browse').hidden = current < 0 || previewImages.length < 2;
+  $('#preview-prev').disabled = current <= 0;
+  $('#preview-next').disabled = current >= previewImages.length - 1;
+  $('#preview-browse span').textContent = (current+1) + ' / ' + previewImages.length;
+  const opening = preview.hidden;
   preview.hidden = false;
-  if (window.SuiraUI) window.SuiraUI.openDialog(preview, { close: closePreview });
+  if (opening && window.SuiraUI) window.SuiraUI.openDialog(preview, { close: closePreview });
   const closeButton = $('#preview-close');
   if (closeButton) closeButton.focus({ preventScroll: true });
 }
@@ -1878,6 +1875,7 @@ function closePreview() {
   if (!preview || preview.hidden) return false;
   preview.hidden = true;
   preview._dialogCleanup?.();
+  previewImages = [];
   state.previewId = '';
   const body = $('#preview-body');
   if (body) body.replaceChildren();
@@ -1885,6 +1883,7 @@ function closePreview() {
 }
 
 function togglePreviewPixels() {
+  if (previewNotes) return previewNotes.togglePixels();
   const image=$('#preview-body .preview-image'),button=$('#preview-pixels');
   if(!image?.naturalWidth)return;
   const enabled=button.getAttribute('aria-pressed')!=='true';
@@ -1904,28 +1903,6 @@ async function pasteItemToTarget(itemId) {
   } catch (error) {
     showGlobalToast(error.message || '粘贴失败', 'error');
   }
-}
-
-/* ---------- trail ---------- */
-
-let trailView,trailRevision=0;
-async function refreshTrail() {
-  const revision=++trailRevision,itemId=state.previewId;
-  try {
-    const [executions,items]=await Promise.all([window.suira.executions.list(500),window.suira.content.list({limit:500})]);
-    if(revision!==trailRevision||itemId!==state.previewId)return;
-    state.executions=executions||[];state.items=items||[];renderTrail();
-  } catch(error){showGlobalToast(error.message||'处理轨迹暂时无法加载','error');}
-}
-function renderTrail() {
-  if(!trailView)trailView=window.SuiraTrailView.create({
-    element:$('#content-trail'),escapeHtml,labels:ACTION_LABELS,relativeTime,compactText:window.SuiraTextSpacing.compactCapture,
-    onPreview:openPreview,notify:showGlobalToast,
-    onConfigure:()=>{closePreview();openStandaloneSettings('translation');},
-    onTranslate:async item=>{const result=await window.suira.textTools.open({mode:'translate',text:item.text});if(!result?.ok)throw Error(result?.error||'无法打开翻译');},
-    onRetry:async id=>{const result=await window.suira.executions.retry(id);await refreshTrail();if(!result?.ok)throw Error(result?.error||'重试失败');showGlobalToast('这一步已重新处理','success');}
-  });
-  trailView.render(state.executions,state.items,state.previewId);
 }
 
 /* ---------- settings ---------- */
@@ -3505,7 +3482,6 @@ function installEvents() {
     });
   });
 
-  $('#preview-trail').addEventListener('toggle',()=>{if($('#preview-trail').open)refreshTrail();});
 
   $('#open-data').addEventListener('click', () => window.suira.app.openDataDir());
   $('#open-font-license').addEventListener('click', event => { event.preventDefault(); window.suira.app.openFontLicense(); });
@@ -3532,11 +3508,23 @@ function installEvents() {
 
   // 预览层：关闭按钮 / 点遮罩 / 底部的复制与粘贴
   $('#preview-close').addEventListener('click', closePreview);
-  $('#preview-edit').addEventListener('click', async () => {
+  $('#preview-prev').onclick = () => browseImage(-1);
+  $('#preview-next').onclick = () => browseImage(1);
+  $('#preview').addEventListener('keydown', event => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        event.target.closest('textarea,input,[contenteditable=true],.in-composer') || $('#preview-browse').hidden) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    browseImage(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+  $('#preview-edit').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
     try {
       const result = await window.suira.imageEditor.open({ itemId: state.previewId });
       if (!result?.ok) throw new Error(result?.error || '打开图片失败');
     } catch (error) { showGlobalToast(error.message, 'error'); }
+    finally { button.disabled = false; }
   });
   $('#preview').addEventListener('click', (event) => {
     if (event.target === $('#preview')) closePreview();
@@ -3549,6 +3537,7 @@ function installEvents() {
     else showGlobalToast(result?.error || '复制失败', 'error');
   });
   $('#preview-paste').addEventListener('click', () => pasteItemToTarget(state.previewId));
+  $('#preview-discussion').addEventListener('click', () => previewNotes?.toggleSidebar());
   $('#preview-pixels').addEventListener('click',togglePreviewPixels);
 
   function openWorkbenchCommandDrawer() {
@@ -3702,13 +3691,8 @@ function installEvents() {
   window.suira.content.onChanged(() => {
     scheduleShelfRefresh();
     if (state.page === 'library') refreshLibrary();
-    if (!$('#preview').hidden && $('#preview-trail').open) refreshTrail();
   });
   window.suira.tasks.onChanged(() => {
-    scheduleShelfRefresh();
-  });
-  window.suira.executions.onChanged(() => {
-    if (!$('#preview').hidden && $('#preview-trail').open) refreshTrail();
     scheduleShelfRefresh();
   });
   window.suira.app.onToast((payload) => showGlobalToast(payload.message || '', payload.type || ''));

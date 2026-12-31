@@ -27,11 +27,11 @@ t('app.js 引用的所有 ID 都存在于 HTML', () => {
 });
 
 const pageIds = [...htmlIds].filter((id) => id.startsWith('page-'));
-t('主工作台页面齐备，轨迹移入内容详情', () => {
+t('主工作台页面齐备，内容详情不再展示处理轨迹', () => {
   const want = ['page-shelf', 'page-library', 'page-settings'];
   const miss = want.filter((p) => !pageIds.includes(p));
   if (miss.length) throw new Error('缺失: ' + miss.join(', '));
-  if(html.includes('data-page="trail"')||!htmlIds.has('preview-trail'))throw Error('轨迹应只在内容详情展开');
+  if(html.includes('data-page="trail"')||htmlIds.has('preview-trail')||html.includes('trail-view.js'))throw Error('请移除处理轨迹入口');
 });
 t('nav 的 data-page 与页面 ID 对应', () => {
   const navs = [...html.matchAll(/data-page="([^"]+)"/g)].map((m) => m[1]);
@@ -128,7 +128,7 @@ const css = read('src/styles.css');
 const shelfCss = read('src/shelf.css');
 const combinedCss = css + '\n' + shelfCss;
 t('所有主要结构类都有样式', () => {
-  const need = ['app-shell','titlebar','nav-item','main-scroll','page','page-head','shelf-overview','jewel-grid','task-jewel','task-detail','shelf-row','scene-deck','shelf-batch-bar','library-grid','trail-summary','trail-row','settings-grid','setting-card','modal','global-toast'];
+  const need = ['app-shell','titlebar','nav-item','main-scroll','page','page-head','shelf-overview','jewel-grid','task-jewel','task-detail','shelf-row','scene-deck','shelf-batch-bar','library-grid','preview-card','preview-body','settings-grid','setting-card','modal','global-toast'];
   const miss = need.filter((c) => !new RegExp('\\.' + c + '\\b').test(combinedCss));
   if (miss.length) throw new Error('缺少: ' + miss.join(', '));
 });

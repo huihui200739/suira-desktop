@@ -10,7 +10,7 @@
 | 最近内容与划词 | [普通面板](selection-panel.png) · [全屏面板](selection-fullscreen.png) |
 | 全屏键位与菜单 | [同一套玻璃控件](keyboard-menu.png) |
 | 应用启动台 | [本机应用搜索与原生图标](apps.png) |
-| 处理轨迹 | [内容详情中的步骤与失败恢复](trace.png) |
+| 截图详情 | [批注与图片位置联动](detail-linked.png) |
 | 文字工具 | [翻译与文本转换合并窗口](text-tools.png) |
 | 任务匣 | [任务索引与内容整理](workbench.png) |
 | 工作台侧边栏（0.2.44） | [展开导航](sidebar-expanded.png) · [收起为图标栏](sidebar-collapsed.png) |

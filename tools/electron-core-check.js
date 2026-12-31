@@ -475,16 +475,9 @@ async function pinFlowCheck({main,startOverlay,input}) {
     check('重试会产生新的执行记录', afterExecutions.length > executions.length, executions.length + ' -> ' + afterExecutions.length);
   }
 
-  console.log('\n== 主体：内容预览中的轨迹重试按钮 ==');
+  console.log('\n== 主体：预览内容无处理轨迹 ==');
   await evaluate(main.send, `document.querySelector(${JSON.stringify(`[data-preview="${retryTarget?.id}"]`)}).click()`);
-  await evaluate(main.send, 'document.querySelector("#preview-trail > summary").click()');
-  const retryVisible = await waitFor(() => evaluate(main.send, 'Boolean(document.querySelector("#preview-trail[open] [data-trace-retry]"))'));
-  check('内容预览中的失败记录可重试', Boolean(retryVisible));
-  if (retryVisible) {
-    const beforeClick = JSON.parse(await evaluate(main.send, `JSON.stringify(await window.suira.executions.list(50))`)).length;
-    await evaluate(main.send, `document.querySelector('[data-trace-retry]').click()`);
-    check('点「重试」真实触发一次新的执行', Boolean(await waitFor(() => evaluate(main.send, `(async () => (await window.suira.executions.list(50)).length > ${beforeClick})()`))));
-  }
+  check('预览不加载历史步骤', await evaluate(main.send, '!document.querySelector("#preview-trail,[data-trace-retry]")'));
   await evaluate(main.send, `document.querySelector('#preview-close').click()`);
 
   console.log('\n== 主体：窗口状态记忆 ==');

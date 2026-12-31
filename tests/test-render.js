@@ -100,7 +100,6 @@ window.addEventListener('load', function () {
       })(),
       trailRows: document.querySelectorAll('.trace-group').length,
       summaryCards: document.querySelectorAll('.trace-metric').length,
-      failedRows: document.querySelectorAll('.trace-group.is-failed').length,
       navActive: document.querySelectorAll('.nav-item.is-active').length,
       bodyOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       visiblePageCount: document.querySelectorAll('.page.is-active').length,
@@ -110,7 +109,6 @@ window.addEventListener('load', function () {
       pasteButtonTexts: Array.from(document.querySelectorAll('[data-paste]')).map((b) => b.textContent.trim()),
       revealButtons: document.querySelectorAll('[data-reveal]').length,
       retryButtons: document.querySelectorAll('[data-trace-retry]').length,
-      retryButtonTexts: Array.from(document.querySelectorAll('[data-trace-retry]')).map((b) => b.textContent.trim()),
       previewOverlay: !!document.getElementById('preview'),
       previewHidden: !!(document.getElementById('preview') || {}).hidden,
       previewBody: !!document.getElementById('preview-body'),
@@ -254,17 +252,6 @@ window.addEventListener('load', function () {
         }, 200);
       }, 200);
     }, 1200);
-  } else if (page === 'trail') {
-    setTimeout(function () {
-      var group=document.querySelector('.trace-group.is-failed .trace-group-toggle');if(group&&group.getAttribute('aria-expanded')!=='true')group.click();var failedStep=document.querySelector('.trace-group.is-failed .trace-step:has([data-trace-retry])');if(failedStep)failedStep.open=true;var retry = document.querySelector('[data-trace-retry]');
-      if (retry) retry.click();
-      setTimeout(function () {
-        out.retryToast = (document.getElementById('global-toast') || {}).textContent || '';
-        out.retriedId = window.__lastRetry || '';
-        out.rowsAfterRetry = document.querySelectorAll('.trace-group').length;
-        emit();
-      }, 300);
-    }, 1200);
   } else if (page === 'newui') {
     setTimeout(function () {
       // 1. Settings ? popover: standalone settings window, switch to AI tab, verify height > 0 & unchanged on open, Esc closes & restores focus
@@ -394,7 +381,6 @@ window.addEventListener('DOMContentLoaded', function () {
         if (first) first.click();
       }, 180);
     }
-    if(target==='trail'){navigate('library');setTimeout(()=>{openPreview('i2');document.getElementById('preview-trail').open=true;},180);}
   }, 120);
 });
 </script>` + PROBE_MAIN + PROBE_FLOW + '</body>');
@@ -618,7 +604,6 @@ try {
   const jobs = [
     ['__fx_main.html', [], '?page=shelf'],
     ['__fx_main.html', [], '?page=library'],
-    ['__fx_main.html', [], '?page=trail'],
     ['__fx_main.html', [], '?tool=settings&tab=shortcuts&page=settings'],
     ['__fx_main.html', [], '?tool=settings&tab=shortcuts&page=settings&momentary=off'],
     ['__fx_main.html', [], '?tool=settings&page=newui'],
@@ -668,16 +653,8 @@ try {
     assert.strictEqual(lib.previewBody, true);
   });
 
-  const trail = probe(await runChrome('__fx_main.html', [], '?page=trail'), 'P');
-  t('内容详情：只显示本条内容及派生结果的处理链', () => assert.strictEqual(trail.trailRows, 1));
-  t('内容详情：不再显示独立页面的统计区', () => assert.strictEqual(trail.summaryCards, 0));
-  t('处理轨迹：失败记录有独立样式', () => assert.strictEqual(trail.failedRows, 1));
-  t('处理轨迹：只有失败行带「重试」按钮', () => {
-    assert.strictEqual(trail.retryButtons, 1);
-    assert.deepStrictEqual(trail.retryButtonTexts, ['重试这一步']);
-  });
+  t('详情没有处理轨迹、统计区或重试按钮', () => assert.deepEqual([lib.trailRows,lib.summaryCards,lib.retryButtons],[0,0,0]));
 
-  console.log('\n== 内容库预览 / 粘贴 / 轨迹重试交互断言 ==');
   const libFlow = probe(await runChrome('__fx_main.html', [], '?page=library'), 'L');
   t('内容库：点卡片主体打开预览并显示全文', () => {
     assert.strictEqual(libFlow.preview.opened, true);
@@ -715,13 +692,6 @@ try {
   });
   t('内容库：粘贴失败 toast 显示主进程 error', () => {
     assert.strictEqual(libFlow.pasteErrorToast, '目标窗口已关闭');
-  });
-
-  const trailFlow = probe(await runChrome('__fx_main.html', [], '?page=trail'), 'L');
-  t('处理轨迹：展开步骤后重试调用 executions.retry 并反馈结果', () => {
-    assert.strictEqual(trailFlow.retriedId, 'e4');
-    assert.strictEqual(trailFlow.retryToast, '这一步已重新处理');
-    assert.strictEqual(trailFlow.rowsAfterRetry, 1);
   });
 
   const set = probe(await runChrome('__fx_main.html', [], '?tool=settings&tab=shortcuts&page=settings'), 'P');

@@ -322,19 +322,20 @@ test('旧数据库升级后按图片独立保存批注，校验越界和过期�
     store = new SqliteSuiraStore(directory, OPTIONS);
     register();
     const write = (notes, previous = '', id = item.id) => handlers['content:set-image-notes']({}, { id, notes, previous });
-    for (const bad of [{ x: NaN }, { w: 1 }, { h: 0 }, { y: -1 }, { text: ' ' }, { text: 'a'.repeat(501) }]) {
+    for (const bad of [{ intent: 'unknown' }, { x: NaN }, { w: 1 }, { h: 0 }, { y: -1 }, { text: ' ' }, { text: 'a'.repeat(501) }]) {
       assert.equal((await write([{ ...note, ...bad }])).ok, false);
     }
     assert.equal((await write(Array(61).fill(note))).ok, false);
     assert.equal((await write([note], '', text.id)).ok, false);
-    const result = await write([note]);
+    const entries = [note, { ...note, intent: 'question' }];
+    const result = await write(entries);
     assert.ok(result.ok);
     assert.equal((await write([])).ok, false);
     await assertNoPlaintext(store.dbPath, note.text);
     await store.dispose();
     store = new SqliteSuiraStore(directory, OPTIONS);
     register();
-    assert.deepEqual(JSON.parse(store.getItem(item.id).imageNotes), [note]);
+    assert.deepEqual(JSON.parse(store.getItem(item.id).imageNotes), entries);
     assert.ok(!store.getItem(other.id).imageNotes);
     assert.ok((await write([], result.imageNotes)).ok);
     assert.equal(store.getItem(item.id).imageNotes, '');

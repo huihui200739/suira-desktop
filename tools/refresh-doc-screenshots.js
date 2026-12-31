@@ -27,34 +27,14 @@ let child,client;
   }
   await client.send('Emulation.setDeviceMetricsOverride',{width:1264,height:868,deviceScaleFactor:1,mobile:false});
   await client.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
-  for(const [page,name] of [['shelf','08-live-task-shelf.png'],['library','09-live-content-library.png'],['trail','10-live-process-trail.png'],['settings','11-live-settings.png']]){
-    const current=page==='trail'?'library':page;
-    await client.evaluate(`document.querySelector('.nav-item[data-page="${current}"]').click()`);
+  for(const [page,name] of [['shelf','08-live-task-shelf.png'],['library','09-live-content-library.png'],['settings','11-live-settings.png']]){
+    await client.evaluate(`document.querySelector('.nav-item[data-page="${page}"]').click()`);
     assert.equal((await client.evaluate('window.suira.content.list({limit:2})')).length,0,'文档截图仅允许空资料库或测试内容');
-    if(page==='trail'){
-      const {item}=await client.evaluate('window.suira.content.addText({text:"这是一段用于展示处理轨迹的示例内容。"})');
-      await client.evaluate(`window.suira.actions.run(${JSON.stringify(item.id)}, 'ocr.local')`);
-      const selector=JSON.stringify(`[data-preview="${item.id}"]`);
-      for(let attempt=0;attempt<100;attempt++){
-        if(await client.evaluate(`Boolean(document.querySelector(${selector}))`))break;
-        await wait(100);
-      }
-      await client.evaluate(`document.querySelector(${selector}).click(); document.querySelector('#preview-trail > summary').click()`);
-      for(let attempt=0;attempt<100;attempt++){
-        if(await client.evaluate('Boolean(document.querySelector("#preview-trail[open] .trace-group"))'))break;
-        await wait(100);
-      }
-      assert.ok(await client.evaluate('Boolean(document.querySelector("#preview-trail[open] .trace-group"))'));
-      const image=await client.send('Page.captureScreenshot',{format:'png'});
-      fs.writeFileSync(path.join(output,name),Buffer.from(image.data,'base64'));
-      await client.evaluate(`document.querySelector('#preview-close').click(); window.suira.content.remove(${JSON.stringify(item.id)})`);
-      continue;
-    }
     await wait(250);
     const image=await client.send('Page.captureScreenshot',{format:'png'});
     fs.writeFileSync(path.join(output,name),Buffer.from(image.data,'base64'));
   }
-  console.log('PASS 四张主窗口文档截图已从独立测试实例生成');
+  console.log('PASS 三张主窗口文档截图已从独立测试实例生成');
 })().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(async()=>{
   client?.ws.close();
   if(child?.pid&&child.exitCode===null&&child.signalCode===null){const exited=new Promise(resolve=>child.once('exit',resolve));child.kill();await exited;}

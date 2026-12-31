@@ -920,10 +920,6 @@
     max-width: 640px; width: min(640px, calc(100vw - 32px));
     border-radius: 16px;
   }
-  html:is(.workbench, .tool-window) .preview-card .content-trail {
-    padding: 11px 16px;
-    background: var(--paper-raised);
-  }
   html:is(.workbench, .tool-window) .preview-actions #preview-copy {
     background: var(--wb-action-bg); color: var(--wb-action-ink); border-color: transparent;
   }

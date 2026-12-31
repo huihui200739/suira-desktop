@@ -259,7 +259,7 @@
             <h2>素材库</h2>
             <div class="collection-views" role="group" aria-label="素材视图">
               <button type="button" data-view="recent" aria-pressed="true"><svg data-icon="grid"></svg>全部素材</button>
-              <button type="button" data-view="captures" aria-pressed="false"><svg data-icon="capture"></svg>截图历史</button>
+              <button type="button" data-view="captures" aria-pressed="false"><svg data-icon="history"></svg>截图历史</button>
               <button type="button" data-view="favorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5Z"/></svg>我的收藏</button>
               <button type="button" data-view="duplicates" aria-pressed="false" title="按图片内容哈希筛选完全相同的图片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h10q2 0 2 2v9q0 2-2 2H9q-2 0-2-2v-9q0-2 2-2ZM3 15V5q0-2 2-2h10M8 17l4-4 3 3 2-2 4 4"/></svg>重复图片</button>
             </div>
@@ -999,16 +999,22 @@
     <div class="preview" id="preview" hidden>
       <div class="preview-card" role="dialog" aria-modal="true" aria-labelledby="preview-title">
         <header class="preview-head">
+          <div id="preview-browse" role="group" aria-label="本页图片" hidden>
+            <button id="preview-prev" aria-label="上一张" title="上一张 (←)" data-icon="chevron_left"></button>
+            <span aria-live="polite"></span>
+            <button id="preview-next" aria-label="下一张" title="下一张 (→)" data-icon="chevron_right"></button>
+          </div>
           <div class="preview-heading">
             <span class="kind-tag" id="preview-kind">内容</span>
             <b id="preview-title">预览</b>
             <time id="preview-time"></time>
           </div>
           <div class="preview-actions">
+            <button class="quiet-btn" id="preview-discussion" type="button" hidden aria-controls="image-discussion" aria-expanded="false"><svg data-icon="comment"></svg><span>批注</span></button>
             <button class="quiet-btn" type="button" id="preview-edit" hidden><span data-icon="pen"></span>编辑</button>
             <button class="quiet-btn" type="button" id="preview-pixels" hidden aria-pressed="false">原始像素</button>
             <button class="quiet-btn" type="button" id="preview-copy">复制</button>
-            <button class="quiet-btn" type="button" id="preview-paste">粘贴</button>
+            <button class="quiet-btn" type="button" id="preview-paste" aria-label="粘贴" title="粘贴到原窗口"><svg data-icon="paste"></svg><span>粘贴</span></button>
             <button class="preview-close" type="button" id="preview-close" aria-label="关闭预览" data-icon="dismiss"></button>
           </div>
         </header>
@@ -1016,7 +1022,6 @@
         <div class="pv-compact-row" id="preview-clean-row" hidden>
           <button class="quiet-btn" type="button" id="preview-clean-spacing">整理并复制</button>
         </div>
-        <details id="preview-trail" class="content-trail"><summary><span data-icon="history" aria-hidden="true"></span>处理轨迹</summary><div id="content-trail"><div class="trail-list"></div></div></details>
       </div>
     </div>
   </div>
@@ -1144,7 +1149,7 @@
   <script src="components/search-excerpt.js"></script>
   <script src="icons.js"></script><script src="ui-motion.js"></script><script src="components/filename-format.js"></script><script src="vendor/suira-components.js"></script>
   <script src="image-notes.js"></script>
-  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="trail-model.js"></script><script src="trail-view.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="folder-catalog.js"></script><script src="folder-style.js"></script><script src="task-station.js"></script><script src="app.js"></script><script src="collection.js"></script><script src="web-collect.js"></script>
+  <script src="vendor/marked.js"></script><script src="vendor/purify.js"></script><script src="markdown-format.js"></script><script src="text-spacing.js"></script><script src="markdown-slides.js"></script><script src="vendor/document-source-editor.js"></script><script src="calendar-data.js"></script><script src="calendar-desk.js"></script><script src="tool-art.js"></script><script src="workspace.js"></script><script src="shelf-view.js"></script><script src="agent-radar.js"></script><script src="folder-catalog.js"></script><script src="folder-style.js"></script><script src="task-station.js"></script><script src="app.js"></script><script src="collection.js"></script><script src="web-collect.js"></script>
   <script src="library-tools.js"></script><script src="studio.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="theme-settings.js"></script><script src="stage-tools.js"></script>

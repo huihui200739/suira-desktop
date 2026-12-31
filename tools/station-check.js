@@ -6,10 +6,11 @@ const { connect } = require('./runtime-client');
 
 module.exports = async function check({ page, port, sockets, until, wait, click, task }) {
   async function shot(target, name) {
-    if (!process.env.SUIRA_STATION_SHOTS) return;
+    const directory = name.startsWith('detail-') ? process.env.SUIRA_DETAIL_SHOTS || process.env.SUIRA_STATION_SHOTS : process.env.SUIRA_STATION_SHOTS;
+    if (!directory) return;
     await wait(450);
     const {data} = await target.send('Page.captureScreenshot',{format:'png'});
-    fs.writeFileSync(path.join(process.env.SUIRA_STATION_SHOTS,name+'.png'),Buffer.from(data,'base64'));
+    fs.writeFileSync(path.join(directory,name+'.png'),Buffer.from(data,'base64'));
   }
   async function checkBrandPosition() {
     const offset = await page.evaluate(`(() => {
@@ -71,6 +72,23 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
         await wait(260);
       };
       await preview();
+      assert.ok(await page.evaluate('!document.querySelector("#preview-trail,#content-trail") && document.querySelector(".in-sidebar").hidden'));
+      await shot(page,'detail-view');
+      const initial = await page.evaluate('state.previewId');
+      await click('#preview-next');
+      assert.notEqual(await page.evaluate('state.previewId'),initial);
+      await page.send('Input.dispatchKeyEvent',{type:'keyDown',code:'ArrowLeft',key:'ArrowLeft'});
+      await page.send('Input.dispatchKeyEvent',{type:'keyUp',code:'ArrowLeft',key:'ArrowLeft'});
+      await until(()=>page.evaluate(`state.previewId===${JSON.stringify(initial)} && document.querySelector(".in-sheet img")?.naturalWidth>0`),'previous screenshot');
+      await click('.in-plus');
+      assert.ok(await page.evaluate('document.querySelector(".in-sheet img").width > document.querySelector(".in-viewport").clientWidth'));
+      await click('.in-fit');
+      await click('.in-add');
+      assert.ok(await page.evaluate('document.querySelector(".in-viewport.is-placing") && document.querySelector(".in-composer").hidden'));
+      const hover = async selector => {
+        const pos = await page.evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+        await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', ...pos });
+      };
       const locate = (x,y) => page.evaluate(`(()=>{
         const r=document.querySelector('.in-sheet').getBoundingClientRect();
         return {x:r.left+r.width*${x},y:r.top+r.height*${y}};
@@ -81,17 +99,23 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
         await until(()=>page.evaluate(`document.querySelectorAll('.in-read').length===${count}`),'save note');
       }
       await click('.in-sheet');
+      await click('.in-composer [data-intent=key]');
       await writeNote('留意这里的文字层级。',1);
       const start = await locate(.1,.12), end = await locate(.37,.36);
       for (const [type,position] of [['mousePressed',start],['mouseMoved',end],['mouseReleased',end]]) {
         await page.send('Input.dispatchMouseEvent',{type,...position,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
       }
-      await writeNote('这一块可以再留些空白，让标题更突出。',2);
+      await click('.in-composer [data-intent=todo]');
+      await page.send('Input.insertText',{text:'标题上方再留一点空白，让它和工具栏分开。'});
+      await shot(page,'detail-writing');
+      for (const type of ['keyDown','keyUp']) await page.send('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      await until(()=>page.evaluate('document.querySelectorAll(".in-read").length===2'),'save region by keyboard');
       await click('#preview-close');
       await preview();
-      await click('.in-list article:nth-child(2) .in-read');
+      await hover('.in-list .in-read:nth-child(2)');
       assert.ok(await page.evaluate('document.querySelector(".in-mark.is-area.is-linked") && !!document.querySelector(".in-link path").getAttribute("d")'));
-      await shot(page,'image-notes');
+      assert.ok(await page.evaluate('document.querySelector(".in-read:nth-child(2)").dataset.intent==="todo"'));
+      await shot(page,'detail-linked');
       await click('.in-visibility');
       assert.ok(await page.evaluate('document.querySelector(".in-marks").hidden && !document.querySelector(".in-link path").hasAttribute("d")'));
       await click('.in-visibility');
@@ -100,32 +124,64 @@ module.exports = async function check({ page, port, sockets, until, wait, click,
       await page.send('Emulation.setDeviceMetricsOverride',{width:760,height:620,deviceScaleFactor:1,mobile:false});
       await page.evaluate('window.suira.settings.update({theme:"dark"})');
       await wait(300);
-      await click('.in-list article:nth-child(2) .in-read');
+      await hover('.in-list .in-read:nth-child(2)');
       assert.ok(await page.evaluate(`(()=>{
         const image=document.querySelector('.in-sheet img').getBoundingClientRect();
         const area=document.querySelector('.in-mark.is-area').getBoundingClientRect();
-        return Math.abs(area.width/image.width-.27)<.01 && Math.abs((area.top-image.top)/image.height-.12)<.01;
+        const view=document.querySelector('.in-viewport').getBoundingClientRect();
+        const tools=document.querySelector('.in-tools').getBoundingClientRect();
+        return Math.abs(area.width/image.width-.27)<.01 && Math.abs((area.top-image.top)/image.height-.12)<.01 &&
+          area.left>=view.left && area.top>=view.top && area.bottom<=view.bottom && view.bottom<=tools.top;
       })()`));
-      await shot(page,'image-notes-small');
+      await shot(page,'detail-dark');
       await page.evaluate('window.suira.settings.update({theme:"light"})');
       await click('#preview-pixels');
       await page.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});
       await wait(250);
+      await hover('.in-mark button');
+      assert.ok(await page.evaluate('document.querySelector(".in-list .in-read").classList.contains("is-linked")'));
       await click('.in-mark button');
-      assert.ok(await page.evaluate('document.querySelector(".in-list article").classList.contains("is-linked")'));
-      await click('.in-list [data-icon=pen]');
+      assert.ok(await page.evaluate('document.activeElement.matches(".in-composer textarea")'));
       await writeNote('对齐',2);
       assert.ok(await page.evaluate('document.querySelector(".in-text").textContent.endsWith("对齐")'));
-      await click('.in-list [data-icon=delete]');
-      await click('.in-list .confirm');
+      await click('.in-read');
+      await click('.in-remove');
+      await click('.in-remove.confirm');
       await until(()=>page.evaluate('document.querySelectorAll(".in-read").length===1'),'delete single note');
       await click('#preview-edit');
       const editor = await windowFor('mode=image-editor');
       await until(()=>editor.evaluate('document.body.classList.contains("editor-has-image")'),'edit original from detail');
+      await until(()=>page.evaluate('!document.querySelector("#preview-edit").disabled'),'editor window loaded');
       await editor.evaluate('document.querySelector("[data-tool=pen]").click()');
       await shot(editor,'edit-from-history');
       await editor.evaluate('window.suira.imageEditor.window("close")').catch(()=>{});
       await click('#preview-close');
+      // A shallow text capture at 150% scaling must not leave a tall, empty viewer.
+      await page.send('Emulation.setDeviceMetricsOverride',{width:1706,height:1035,deviceScaleFactor:1.5,mobile:false});
+      await page.evaluate(`(() => {
+        const canvas=document.createElement('canvas');
+        canvas.width=903;canvas.height=259;
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='white'; ctx.fillRect(0,0,903,259); ctx.fillStyle='#252833';
+        ctx.font='600 25px "MiSans",sans-serif';
+        ctx.fillText('周六的山间拍摄计划',36,48);
+        ctx.font='22px "MiSans",sans-serif';
+        ctx.fillText('清晨六点从北门出发，沿着溪流往上走。',36,111);
+        ctx.fillText('日出后先拍林间的薄雾，等光线穿过枝叶，再拍一组逆光。',36,166);
+        ctx.fillText('返程前核对器材，把当天的照片备份到移动硬盘。',36,221);
+        return openPreview('wide',{item:{id:'wide',kind:'image',title:'屏幕截图',createdAt:Date.now(),thumbnail:canvas.toDataURL(),
+          meta:{width:903,height:259},
+          imageNotes:JSON.stringify([{x:.035,y:.3,w:.245,h:.18,text:'北门集合，提前十分钟到。'},
+            {x:.297,y:.52,w:.375,h:.17,text:'这里要等太阳升到树梢上方。'}])}});
+      })()`);
+      await until(()=>page.evaluate('document.querySelector(".in-sheet img")?.naturalWidth===903 && document.querySelector(".preview-card").offsetHeight < 540'),'wide screenshot height');
+      await wait(220);
+      assert.ok(!await page.evaluate('document.querySelector("#global-toast").textContent.includes("ERR_FAILED")'));
+      await shot(page,'detail-wide');
+      await hover('.in-read:nth-child(2)');
+      await shot(page,'detail-wide-focus');
+      await click('#preview-close');
+      await page.send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});
       await click('.gallery-layout [data-arrange=grid]');
       assert.equal(new Set(await heights()).size,1,'Grid uses equal heights');
       await click('#library-select');
