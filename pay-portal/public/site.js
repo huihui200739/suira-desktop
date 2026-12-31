@@ -41,19 +41,20 @@
 
   let activeKey = "";
   let available = false;
+  let loadingProduct = false;
   let currentPriceLabel = "¥9.90";
   let consultSeq = 0;
 
   // Keep the product preview operable with both pointer and keyboard input.
   const stageTabs = [...document.querySelectorAll(".stage-tab")];
-  let stageTransitionTimer = null;
+  let previewRequest = 0;
   const darkPreview = matchMedia("(prefers-color-scheme:dark)");
   darkPreview.addEventListener("change", () => {
     const active = document.querySelector(".stage-tab.is-active[data-dark-shot]");
     if (active) activateStageTab(active);
   });
 
-  function activateStageTab(tab, { moveFocus = false } = {}) {
+  async function activateStageTab(tab, { moveFocus = false } = {}) {
     if (!tab) return;
     stageTabs.forEach((candidate) => {
       const selected = candidate === tab;
@@ -62,7 +63,7 @@
       candidate.setAttribute("tabindex", selected ? "0" : "-1");
     });
 
-    const nextSrc = darkPreview.matches && tab.dataset.darkShot || tab.dataset.shot;
+    const nextSrc = darkPreview.matches && tab.dataset.darkShot ? tab.dataset.darkShot : tab.dataset.shot;
     const nextAlt = tab.getAttribute("data-alt") || tab.textContent.trim();
     const nextCaption = tab.getAttribute("data-caption") || "";
     stageFrame.setAttribute("aria-labelledby", tab.id);
@@ -70,18 +71,34 @@
       "is-dark-shot",
       tab.getAttribute("data-dark") === "1",
     );
-    stageImg.classList.add("is-fading");
-    window.clearTimeout(stageTransitionTimer);
-    stageTransitionTimer = window.setTimeout(() => {
-      stageImg.src = nextSrc;
-      stageImg.alt = nextAlt;
-      stageCaption.textContent = nextCaption;
-      $("tour-description").textContent = tab.querySelector("span").textContent;
-      stageImg.classList.remove("is-fading");
-      syncShotDialog();
-    }, 120);
-
-    if (moveFocus) tab.focus();
+    const request = ++previewRequest;
+    if (moveFocus) tab.focus({ preventScroll:true });
+    $("tour-description").textContent = tab.querySelector("span").textContent;
+    const preview = new Image();
+    preview.src = nextSrc;
+    stageFrame.setAttribute("aria-busy", "true");
+    stageCaption.textContent = nextCaption + " · 加载中…";
+    stageZoom.disabled = true;
+    try {
+      await preview.decode();
+    } catch {
+      if (request !== previewRequest) return;
+      stageFrame.removeAttribute("aria-busy");
+      stageCaption.textContent = "图片未加载，点页签重试";
+      stageImg.style.visibility = "hidden";
+      return;
+    }
+    if (request !== previewRequest) return;
+    stageFrame.removeAttribute("aria-busy");
+    stageImg.style.visibility = "";
+    stageImg.src = nextSrc;
+    stageImg.alt = nextAlt;
+    stageCaption.textContent = nextCaption;
+    stageZoom.disabled = false;
+    if (shotDialog.open) syncShotDialog();
+    if (matchMedia("(prefers-reduced-motion:no-preference)").matches) {
+      stageImg.animate([{opacity:.65, transform:"translateY(4px)"}, {opacity:1, transform:"none"}], {duration:190, easing:"ease-out"});
+    }
   }
 
   function syncShotDialog() {
@@ -96,6 +113,7 @@
     if (typeof shotDialog?.showModal === "function") shotDialog.showModal();
   });
   stageImg?.addEventListener("click", () => {
+    if (stageZoom.disabled) return;
     syncShotDialog();
     if (typeof shotDialog?.showModal === "function") shotDialog.showModal();
   });
@@ -324,7 +342,7 @@
       setNotice("err", "网络连接失败，请稍后重试。");
     } finally {
       if (seq === consultSeq) {
-        btnGenerateQr.disabled = !available;
+        btnGenerateQr.disabled = loadingProduct;
         btnRecover.disabled = false;
         btnVerify.disabled = false;
         btnRefreshQr.disabled = false;
@@ -333,8 +351,9 @@
   }
 
   async function loadProduct() {
+    loadingProduct = true;
     try {
-      const res = await fetch("/api/product");
+      const res = await fetch("/api/product", { signal: AbortSignal.timeout(10000) });
       const data = await res.json();
       if (data.ok && data.enabled) {
         productDot.className = "dot";
@@ -366,6 +385,12 @@
       productDot.className = "dot dot--amber";
       productStatusText.textContent = "网络暂不可用";
     }
+    loadingProduct = false;
+    if (!available) {
+      verifyBadge.textContent = "仍可查询已有订单";
+      btnGenerateQr.disabled = false;
+      btnGenerateQr.textContent = "未获取到价格，点此重试";
+    }
   }
 
   const free = $("plan-free");
@@ -376,6 +401,8 @@
     $("plan-basic").hidden = isPro;
     $("plan-plus").hidden = !isPro;
   }
+  // A repeated link to the current fragment does not fire hashchange.
+  document.querySelector('header a[href="#checkout"]').addEventListener("click", () => selectPlan(true));
   free.onclick = () => selectPlan(false);
   pro.onclick = () => selectPlan(true);
   function followPlanAnchor() {
@@ -403,11 +430,18 @@
     unpaidActions.hidden = startActions.hidden = statusNotice.hidden = recoverMsg.hidden = true;
     $("recover").open = false;
     recoverInput.value = "";
-    btnGenerateQr.disabled = !available;
+    btnGenerateQr.disabled = loadingProduct;
     btnRecover.disabled = false;
     if (location.hash === "#recover") history.replaceState(null, "", location.pathname + location.search);
   });
   btnGenerateQr.addEventListener("click", () => {
+    if (loadingProduct) return;
+    if (!available) {
+      btnGenerateQr.disabled = true;
+      btnGenerateQr.textContent = "正在查询价格…";
+      loadProduct();
+      return;
+    }
     sheet.showModal();
     sheet.scrollTop = 0;
     consultKey(normalizeKey(localStorage.getItem(STORAGE_KEY) || "") || generateLicenseKey());
@@ -513,12 +547,7 @@
     if (event.key === "Enter" && !event.isComposing) btnRecover.click();
   });
   openRecovery();
-  loadProduct().then(() => {
-    if (btnGenerateQr.disabled && !activeKey) {
-      btnGenerateQr.textContent = "暂时无法购买，请刷新重试";
-      verifyBadge.textContent = "仍可查询已有订单";
-    }
-  });
+  loadProduct();
   if (urlKey) {
     if (!sheet.open) sheet.showModal();
     consultKey(urlKey, false);
@@ -533,29 +562,11 @@
   const selection = byId("capture-selection");
   const controls = surface.querySelector(".crop-actions");
   const archive = byId("print-photo").closest("a");
-  const motion = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
-  let tiltFrame = 0;
-  function resetTilt() {
-    cancelAnimationFrame(tiltFrame);
-    archive.style.removeProperty("--tilt");
-    archive.style.removeProperty("--lift");
-  }
-  archive.addEventListener("pointermove", event => {
-    if (!motion.matches || event.pointerType !== "mouse") return;
-    cancelAnimationFrame(tiltFrame);
-    tiltFrame = requestAnimationFrame(() => {
-      const bounds = archive.getBoundingClientRect();
-      archive.style.setProperty("--tilt", ((event.clientX - bounds.left) / bounds.width - .5) * 5 + "deg");
-      archive.style.setProperty("--lift", ((event.clientY - bounds.top) / bounds.height - .5) * 10 + "px");
-    });
-  });
-  archive.addEventListener("pointerleave", resetTilt);
-  motion.addEventListener("change", resetTilt);
   const measure = byId("selection-measure");
   const live = byId("capture-live-label");
   const hint = live.textContent;
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
-  let width, height, box, gesture, timer;
+  let width, height, box, gesture, timer, imageWidth, imageHeight, imageX, imageY, controlsWidth, controlsHeight;
 
   function announce(text) {
     live.textContent = text;
@@ -564,35 +575,50 @@
   }
 
   function pixels() {
-    const image = photo.getBoundingClientRect();
-    const rect = selection.getBoundingClientRect();
-    const sx = photo.naturalWidth / image.width;
-    const sy = photo.naturalHeight / image.height;
-    return [Math.round((rect.left-image.left)*sx), Math.round((rect.top-image.top)*sy),
-      Math.round(rect.width*sx), Math.round(rect.height*sy)];
+    // Read dimensions only on resize, before writing selection styles.
+    const sx = photo.naturalWidth / imageWidth;
+    const sy = photo.naturalHeight / imageHeight;
+    return [Math.round((box.x + imageX) * sx),
+      Math.round((box.y + imageY) * sy),
+      Math.round(box.w * sx), Math.round(box.h * sy)];
   }
 
   function paint({x,y,w,h}) {
     w = clamp(w, 82, width-24);
     h = clamp(h, 55, height-132);
     x = clamp(x, 12, width-w-12);
-    y = clamp(y, 42, height-h-90);
+    y = clamp(y, 42, height-h-12);
     box = {x,y,w,h};
     Object.assign(selection.style, {left:x+"px", top:y+"px", width:w+"px", height:h+"px"});
-    controls.style.left = clamp(x+w-controls.offsetWidth, 8, width-controls.offsetWidth-8)+"px";
-    controls.style.top = y+h+12+"px";
+    controls.style.left = clamp(x+w-controlsWidth, 8, width-controlsWidth-8)+"px";
+    const above = y + h + controlsHeight + 20 > height;
+    controls.style.top = (above ? y - controlsHeight - 12 : y + h + 12) + "px";
+    selection.classList.toggle("above", above);
+    selection.classList.toggle("inset", above && y < 106);
+    measure.style.left = Math.min(above && y < 106 ? 6 : 0, width-x-110) + "px";
     const [, , pw, ph] = pixels();
-    measure.textContent = pw ? pw+" × "+ph : "";
+    const size = pw ? pw+" × "+ph : "";
+    if (measure.textContent !== size) measure.textContent = size;
   }
 
   function reset() {
     width = surface.clientWidth;
     height = surface.clientHeight;
-    const w = Math.min(width * .68, photo.clientWidth * .24, 425);
-    const h = Math.min(w * .47, height * .38);
-    paint({x:(width-w)/2, y:height*.71-h/2, w, h});
+    const image = photo.getBoundingClientRect();
+    imageWidth = image.width;
+    imageHeight = image.height;
+    const bounds = surface.getBoundingClientRect();
+    imageX = bounds.left - image.left;
+    imageY = bounds.top - image.top;
+    controlsWidth = controls.offsetWidth;
+    controlsHeight = controls.offsetHeight;
+    const w = Math.min(width * .68, imageWidth * .24, 425);
+    const h = Math.min(w * .5, height * .29);
+    paint({x:(width-w)/2, y:height-h-32, w, h});
   }
-  new ResizeObserver(reset).observe(surface);
+  const observer = new ResizeObserver(reset);
+  observer.observe(surface);
+  observer.observe(controls);
   photo.addEventListener("load", reset);
   byId("reset").addEventListener("click", reset);
   reset();
@@ -606,7 +632,7 @@
     const bounds = surface.getBoundingClientRect();
     gesture = {id:e.pointerId, startX:e.clientX, startY:e.clientY,
       action:e.target.dataset.corner || (inside ? "move" : "draw"),
-      origin:inside ? box : {x:clamp(e.clientX-bounds.left,12,width-12), y:clamp(e.clientY-bounds.top,42,height-90),w:0,h:0}};
+      origin:inside ? box : {x:clamp(e.clientX-bounds.left,12,width-12), y:clamp(e.clientY-bounds.top,42,height-12),w:0,h:0}};
   });
   surface.addEventListener("pointermove", e => {
     if (e.pointerId !== gesture?.id) return;
@@ -614,13 +640,13 @@
     const dx=e.clientX-startX, dy=e.clientY-startY;
     if (action === "move") return paint({x:x+dx,y:y+dy,w,h});
     if (action === "draw") {
-      const right=clamp(x+dx,12,width-12), bottom=clamp(y+dy,42,height-90);
+      const right=clamp(x+dx,12,width-12), bottom=clamp(y+dy,42,height-12);
       return paint({x:Math.min(x,right),y:Math.min(y,bottom),w:Math.abs(right-x),h:Math.abs(bottom-y)});
     }
     const left = action.endsWith("w") ? clamp(x+dx,12,x+w-82) : x;
     const top = action.startsWith("n") ? clamp(y+dy,42,y+h-55) : y;
     const right = action.endsWith("e") ? clamp(x+w+dx,x+82,width-12) : x+w;
-    const bottom = action.startsWith("s") ? clamp(y+h+dy,y+55,height-90) : y+h;
+    const bottom = action.startsWith("s") ? clamp(y+h+dy,y+55,height-12) : y+h;
     paint({x:left,y:top,w:right-left,h:bottom-top});
   });
   surface.addEventListener("lostpointercapture", () => { gesture=null; });
@@ -655,6 +681,7 @@
           setTimeout(() => archive.classList.remove("filed"), 750);
         });
         observer.observe(archive);
+        if (location.hash === "#play") history.replaceState(null, "", location.pathname + location.search);
         byId("top").scrollIntoView();
         return;
       }

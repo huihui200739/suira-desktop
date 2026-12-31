@@ -108,12 +108,7 @@
   function syncNavigation() {
     frame = 0;
     const edge = header.getBoundingClientRect().bottom + 16;
-    header.classList.toggle("scrolled", scrollY > 12);
-    if (quick && heroActions) {
-      const show = heroActions.getBoundingClientRect().bottom <= edge || quick.matches(":focus-within");
-      header.classList.toggle("has-actions", show);
-      quick.inert = !show;
-    }
+    const show = quick && heroActions && (heroActions.getBoundingClientRect().bottom <= edge || quick.matches(":focus-within"));
     let current = sections.findLastIndex(el => el && el.getBoundingClientRect().top <= edge + 52);
     if (!heroActions) {
       current = Math.max(0,current);
@@ -122,9 +117,14 @@
         current = target < 0 ? sections.length - 1 : target;
       }
     }
+    header.classList.toggle("scrolled", scrollY > 12);
+    if (quick && heroActions && quick.inert === show) {
+      header.classList.toggle("has-actions", show);
+      quick.inert = !show;
+    }
     links.forEach((link,i) => {
-      if (i === current) link.setAttribute("aria-current","location");
-      else link.removeAttribute("aria-current");
+      if (i === current && !link.hasAttribute("aria-current")) link.setAttribute("aria-current","location");
+      else if (i !== current && link.hasAttribute("aria-current")) link.removeAttribute("aria-current");
     });
   }
   const schedule = () => { if (!frame) frame = requestAnimationFrame(syncNavigation); };

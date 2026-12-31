@@ -55,7 +55,7 @@ header .actions { justify-content:flex-end }
   .button { transition:transform .2s,box-shadow .2s,color .2s,background .2s }
   .button:hover { transform:translateY(-2px) }
   .button:active { transform:translateY(1px) }
-  .folder { rotate:var(--tilt,0deg); translate:0 var(--lift,0px); transition:rotate .32s ease-out,translate .32s ease-out; animation:unpack .72s cubic-bezier(.18,.78,.19,1) both }
+  .folder { transition:rotate .18s ease-out,translate .18s ease-out; animation:unpack .72s cubic-bezier(.18,.78,.19,1) both }
   .stage-tab svg,.more svg { transition:transform .28s }
   .stage-tab:hover svg { transform:translateY(-2px) rotate(-7deg) }
   .more:hover svg { transform:translateY(3px) }
@@ -87,9 +87,9 @@ h1 { display:flex; gap:.21em; align-items:baseline; font-weight:760; line-height
 
 /* The file, print, and field notes scale together with the available column. */
 .archive { display:block; position:relative; aspect-ratio:1.18; container-type:inline-size; isolation:isolate; border-radius:34px }
-.folder { position:absolute; inset:4% 15% 12% 12%; transform:rotate(-6deg); filter:drop-shadow(0 3.5cqw 2.6cqw #243f782f) }
+.folder { position:absolute; inset:4% 15% 12% 12%; transform:rotate(-6deg) }
 .folder>span { position:absolute }
-.folder-back { inset:31% 0 0; background:linear-gradient(145deg,#2669f8,#0a39a7); border-radius:0 4cqw 4cqw 4cqw; box-shadow:inset 0 2px 1px #ffffff8f }
+.folder-back { inset:31% 0 0; background:linear-gradient(145deg,#2669f8,#0a39a7); border-radius:0 4cqw 4cqw 4cqw; box-shadow:inset 0 2px 1px #ffffff8f,0 3.5cqw 2.6cqw #243f782f }
 .folder-back::before { content:""; position:absolute; bottom:99%; width:45%; height:13%; border-radius:2.8cqw 2.6cqw 0 0; transform:skew(26deg); transform-origin:bottom left; background:#2669f8 }
 .leaf,.memo,.print,.folder-pocket { transition:transform .42s cubic-bezier(.19,1,.28,1) }
 .leaf,.print,.memo { border-radius:1.6cqw; background:white; box-shadow:0 0 0 1px #11295012,0 1cqw 2cqw #142c5b38,0 2px 3px #233f7521 }
@@ -116,13 +116,15 @@ h1 { display:flex; gap:.21em; align-items:baseline; font-weight:760; line-height
 #play { padding-top:clamp(42px,4vw,65px); border-top:1px solid var(--edge) }
 #play h2 { margin-bottom:16px }
 #play p,#capture-hint { color:var(--muted) }
-.scene { position:relative; height:clamp(420px,43vw,560px); overflow:hidden; border-radius:24px; margin-top:32px; background:var(--hover) }
-#lake { position:absolute; bottom:0; left:50%; width:auto; min-width:100%; height:100%; transform:translateX(-50%); pointer-events:none }
+.scene { position:relative; height:clamp(315px,100svh - 350px,560px); container-type:size; overflow:hidden; border-radius:24px; margin-top:32px; background:var(--hover) }
+#lake { position:absolute; top:71%; left:50%; width:max(100%, 100cqh * 2021 / 778); height:auto; transform:translate(-50%,-71%); pointer-events:none }
 .capture-surface { position:absolute; inset:0; cursor:crosshair; user-select:none }
 .capture-surface:focus-visible { outline:none }
 .capture-surface:focus-visible #capture-selection { box-shadow:0 0 0 5px #ffffffba }
 #capture-selection { position:absolute; cursor:move; touch-action:none; border:2px solid var(--blue); box-shadow:0 0 0 1px #ffffff73,inset 0 0 0 1px #ffffff73 }
-#selection-measure { position:absolute; bottom:calc(100% + 10px); left:-3px; padding:2px 9px; border-radius:6px; color:white; background:var(--blue); font:600 12px/1.7 "Segoe UI",sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap }
+#selection-measure { position:absolute; pointer-events:none; bottom:calc(100% + 10px); left:-3px; padding:2px 9px; border-radius:6px; color:white; background:var(--blue); font:600 12px/1.7 "Segoe UI",sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap }
+#capture-selection.above #selection-measure { bottom:calc(100% + 74px) }
+#capture-selection.inset #selection-measure { bottom:auto; top:6px; left:6px }
 [data-corner] { position:absolute; width:24px; height:24px; display:grid; place-items:center }
 [data-corner]::before { content:""; width:9px; height:9px; background:white; border:2px solid var(--blue); border-radius:50% }
 [data-corner^=n] { top:-13px }
@@ -131,7 +133,7 @@ h1 { display:flex; gap:.21em; align-items:baseline; font-weight:760; line-height
 [data-corner$=e] { right:-13px }
 [data-corner=nw],[data-corner=se] { cursor:nwse-resize }
 [data-corner=ne],[data-corner=sw] { cursor:nesw-resize }
-.crop-actions { position:absolute; gap:3px; padding:5px; cursor:default; background:var(--card); border-radius:14px; box-shadow:0 6px 28px #001c3945,0 1px 3px #001c3926 }
+.crop-actions { position:absolute; width:max-content; white-space:nowrap; gap:3px; padding:5px; cursor:default; background:var(--card); border-radius:14px; box-shadow:0 6px 28px #001c3945,0 1px 3px #001c3926 }
 .crop-actions button { border-radius:9px; height:34px; padding:0 9px; gap:6px; font-size:14px; font-weight:600 }
 .crop-actions button:hover { background:var(--hover) }
 .crop-actions svg { width:18px }
@@ -145,7 +147,7 @@ h2 { font-size:clamp(32px,3.3vw,54px); letter-spacing:-.04em; line-height:1.26; 
 .stage-tab.is-active { background:var(--wash); color:var(--link); border-color:currentColor }
 #stage-frame { border-radius:24px; padding:5%; padding-bottom:18px; background:var(--surface) }
 #stage-img { width:100%; height:auto; aspect-ratio:1.58; display:block; object-fit:contain; cursor:zoom-in; transition:opacity .12s; filter:drop-shadow(0 10px 14px #14396720) }
-#stage-img.is-fading { opacity:.35 }
+#stage-frame[aria-busy] #stage-img { opacity:.58; cursor:progress }
 #stage-frame>div { margin-top:18px; display:flex; justify-content:space-between; font-size:14px; color:var(--body-ink) }
 #stage-zoom { gap:5px }
 #stage-zoom svg { width:16px }
@@ -284,16 +286,14 @@ body:has(dialog[open]) { overflow:hidden }
   .intro .button { height:48px; padding:0 16px; font-size:15px; gap:7px }
   .intro small,.folder-label { font-size:12px }
   .archive { max-width:475px; margin:32px auto 0 }
-  .scene { border-radius:16px; margin-top:22px }
+  .scene { border-radius:16px; margin-top:22px; height:clamp(300px,100svh - 326px,465px) }
   .crop-actions button,#collect { padding:0 7px; font-size:13px }
   #collect svg { display:none }
   .crop-actions button { height:40px }
   #play h2 { text-wrap:balance }
   #capture-hint,#play p { font-size:14px }
   .tour { display:block }
-  .tabs { display:flex; justify-content:space-between }
-  .stage-tab { display:block; border:0; width:auto; padding:9px 5px; font-size:clamp(12px,3.5vw,16px); border-bottom:2px solid transparent }
-  .stage-tab.is-active { background:none; border-bottom-color:currentColor }
+  .tabs { display:flex; justify-content:space-between; gap:2px; background:var(--surface); padding:4px; border-radius:15px }
   .stage-tab span,.stage-tab svg { display:none }
   #stage-frame { margin:18px 0; border-radius:16px }
   #stage-frame>div { font-size:12px }
@@ -393,6 +393,8 @@ h2 { font-size:clamp(30px,3vw,44px); font-weight:670; letter-spacing:-.035em; ma
   h2 { font-size:clamp(25px,6.7vw,34px); margin-bottom:24px }
   .block,#pricing,#faq { padding:48px 0 }
   .summary { font-size:15px; margin-bottom:22px }
+  .tabs .stage-tab { display:block; flex:auto; border:0; text-align:center; width:auto; white-space:nowrap; padding:10px 3px; font-size:clamp(12px,3.55vw,16px); border-radius:11px; color:var(--muted) }
+  .tabs .stage-tab.is-active { color:var(--link); background:var(--card); box-shadow:0 1px 5px #10285820 }
   .studio { display:block; margin-top:48px; padding-top:36px }
   .model-list { margin-top:34px }
   .model-list>div { padding-left:46px }
@@ -416,6 +418,6 @@ h2 { font-size:clamp(30px,3vw,44px); font-weight:670; letter-spacing:-.035em; ma
 @media (max-width:370px) {
   .intro .button { padding-inline:12px; font-size:14px }
   .crop-actions button,#collect { padding-inline:6px }
-  .crop-actions { gap:1px }
+  .crop-actions { gap:1px; padding:4px }
   #copy svg { display:none }
 }

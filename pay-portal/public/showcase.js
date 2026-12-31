@@ -1,5 +1,14 @@
 // Homepage demos are local illustrations. They never use the extension or clipboard.
 (() => {
+  const routes = document.getElementById('other-downloads');
+  document.addEventListener('click', event => {
+    if (routes.open && (!routes.contains(event.target) || event.target.closest('a'))) routes.open = false;
+  });
+  routes.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !routes.open) return;
+    routes.open = false;
+    routes.querySelector('summary').focus();
+  });
   const guide = document.getElementById('extension-guide');
   function showGuide() {
     if (location.hash === '#extension-guide') guide.open = true;
@@ -44,11 +53,15 @@
   // while the pointer is moving or easing back to rest.
   const interactive = matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
   for (const card of document.querySelectorAll('.sample')) {
+    let update = 0;
     card.addEventListener('pointermove', event => {
       if (!interactive.matches || event.pointerType !== 'mouse') return;
-      const bounds = card.getBoundingClientRect();
-      card.style.setProperty('--x', event.clientX - bounds.left + 'px');
-      card.style.setProperty('--y', event.clientY - bounds.top + 'px');
+      cancelAnimationFrame(update);
+      update = requestAnimationFrame(() => {
+        const bounds = card.getBoundingClientRect();
+        card.style.setProperty('--x', event.clientX - bounds.left + 'px');
+        card.style.setProperty('--y', event.clientY - bounds.top + 'px');
+      });
     });
   }
 
@@ -56,64 +69,65 @@
   const hero = canvas.parentElement;
   const context = canvas.getContext('2d');
   if (!context) return;
-  let frame = 0, offset = 0, target = 0;
-  let width, height, ink;
-  function draw() {
-    frame = 0;
-    offset += (target - offset) * .12;
-    if (Math.abs(offset - target) < .4) offset = target;
-    else frame = requestAnimationFrame(draw);
-    const mobile = width <= 800;
-    const y = height * (mobile ? .8 : .69);
-    const size = Math.min(width / 1.8, height);
-    context.clearRect(0, 0, width, height);
-    context.strokeStyle = ink;
-    context.lineWidth = .85;
-    for (let n = 0; n < 36; n++) {
-      const t = n / 35;
-      const lift = offset * Math.sin(Math.PI * t);
-      context.beginPath();
-      context.moveTo(-1, y - size * (.18 - .42*t));
-      context.bezierCurveTo(width * .32, y + size * (.56 - .54*t),
-        width * .56, y + size * (.04 + .4*t) + lift,
-        width * .76, y - size * (.09 + .16*t) + lift);
-      context.bezierCurveTo(width * .86, y - size * (.16 + .39*t) + lift,
-        width * .91, y - size * (.19 + .52*t) + lift,
-        width + 1, y - size * (.1 + .5*t));
-      context.stroke();
-    }
-  }
+  // Rasterize the line work once per size. The pointer moves the composited
+  // layer, so high-DPI screens don't redraw millions of pixels on every frame.
   function resize() {
-    width = hero.clientWidth;
-    height = hero.clientHeight;
+    const width = hero.clientWidth;
+    const height = hero.clientHeight;
+    if (!width || !height) return;
     const scale = Math.min(devicePixelRatio, 2, 2400 / width);
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     context.setTransform(scale, 0, 0, scale, 0, 0);
-    ink = context.createLinearGradient(0, 0, width, 0);
+    const ink = context.createLinearGradient(0, 0, width, 0);
     ink.addColorStop(0, '#417bff38');
     ink.addColorStop(.09, '#69aaff08');
     ink.addColorStop(.32, '#69aaff03');
     ink.addColorStop(.58, '#48c3ff5c');
     ink.addColorStop(.82, '#4787ff80');
     ink.addColorStop(1, '#9268ff52');
-    cancelAnimationFrame(frame);
-    draw();
+    const mobile = width <= 800;
+    const y = height * (mobile ? .8 : .69);
+    const size = Math.min(width / 1.8, height);
+    context.strokeStyle = ink;
+    context.lineWidth = .85;
+    for (let n = 0; n < 36; n++) {
+      const t = n / 35;
+      context.beginPath();
+      context.moveTo(-1, y - size * (.18 - .42*t));
+      context.bezierCurveTo(width * .32, y + size * (.56 - .54*t),
+        width * .56, y + size * (.04 + .4*t),
+        width * .76, y - size * (.09 + .16*t));
+      context.bezierCurveTo(width * .86, y - size * (.16 + .39*t),
+        width * .91, y - size * (.19 + .52*t),
+        width + 1, y - size * (.1 + .5*t));
+      context.stroke();
+    }
   }
-  function move(value) {
-    target = value;
-    if (!frame) frame = requestAnimationFrame(draw);
+  new ResizeObserver(resize).observe(hero);
+
+  const archive = hero.querySelector('.archive');
+  const folder = archive.querySelector('.folder');
+  let frame = 0;
+  function reset() {
+    cancelAnimationFrame(frame);
+    canvas.style.removeProperty('transform');
+    folder.style.removeProperty('rotate');
+    folder.style.removeProperty('translate');
   }
   hero.addEventListener('pointermove', event => {
-    if (interactive.matches && event.pointerType === 'mouse') {
-      move((event.clientY - hero.getBoundingClientRect().top - height / 2) * .36);
-    }
-  });
-  hero.addEventListener('pointerleave', () => move(0));
-  interactive.addEventListener('change', () => {
+    if (!interactive.matches || event.pointerType !== 'mouse') return;
     cancelAnimationFrame(frame);
-    offset = target = 0;
-    draw();
+    frame = requestAnimationFrame(() => {
+      const area = hero.getBoundingClientRect();
+      const bounds = archive.getBoundingClientRect();
+      const y = (event.clientY - area.y) / area.height - .5;
+      canvas.style.transform = 'skewY(' + y * 3 + 'deg)';
+      const inside = archive.contains(event.target);
+      folder.style.rotate = inside ? ((event.clientX - bounds.x) / bounds.width - .5) * 5 + 'deg' : '';
+      folder.style.translate = inside ? '0 ' + ((event.clientY - bounds.y) / bounds.height - .5) * 12 + 'px' : '';
+    });
   });
-  new ResizeObserver(resize).observe(hero);
+  hero.addEventListener('pointerleave', reset);
+  interactive.addEventListener('change', reset);
 })();

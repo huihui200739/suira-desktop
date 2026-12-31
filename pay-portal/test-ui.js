@@ -88,6 +88,10 @@ async function verify() {
           if (payload.id !== window.retryId || payload.category !== 'idea') throw Error('retry');
           return Response.json({ok:true,id:payload.id},{status:201});
         }
+        if (url === '/api/product' && location.hash === '#retry' && !window.tried) {
+          window.tried = true;
+          return Response.json({ok:false}, {status:503});
+        }
         if (url === '/api/product') return Response.json({ok:true,enabled:true,verified:true,product:{charging_options:[{price:'9.90'}]}});
         if (!['/api/consult','/api/purchase'].includes(url)) throw Error('Unexpected request');
         window.consult = JSON.parse(options.body);
@@ -139,6 +143,10 @@ async function verify() {
     assert.ok(await evaluate('document.querySelectorAll(".key-deck [open]").length===1 && document.querySelector(".key-deck details:last-child").open'));
     await evaluate('document.querySelector(".key-deck summary").click();true');
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:colorScheme}]});
+    await evaluate('document.querySelector("#other-downloads summary").click();true');
+    assert.ok(await evaluate('findId("other-downloads").open && document.querySelectorAll("#other-downloads a").length===3'));
+    await evaluate('findId("other-downloads").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));true');
+    assert.ok(await evaluate('!findId("other-downloads").open'));
     await evaluate('findId("menu-toggle").click();true');
     assert.equal(await evaluate('findId("menu-toggle").getAttribute("aria-expanded")'),'true');
     await evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));true');
@@ -166,6 +174,20 @@ async function verify() {
     await evaluate('document.querySelector("#extension-guide summary").click();true');
     assert.ok(await evaluate('findId("extension-guide").open'));
     await evaluate('document.querySelector("#extension-guide summary").click();true');
+    for (const [width,height] of [[1366,768],[375,812],[320,720]]) {
+      await resize(width,height);
+      await scroll('play');
+      assert.ok(await evaluate(`(() => {
+        const toolbar = document.querySelector('.crop-actions').getBoundingClientRect();
+        const demo = findId("demo").getBoundingClientRect();
+        const selection = findId("capture-selection").getBoundingClientRect();
+        return toolbar.left>=demo.left && toolbar.right<=demo.right && toolbar.bottom<innerHeight &&
+          (toolbar.bottom<=selection.top || toolbar.top>=selection.bottom) &&
+          [...document.querySelectorAll('.stage-tab b,#collect,#copy')].every(el =>
+            el.getBoundingClientRect().height<=Math.max(40,parseFloat(getComputedStyle(el).lineHeight)*1.5));
+      })()`),'reachable screenshot actions and single-line labels at '+width);
+    }
+    await resize(1440,900);
     await scroll('play');
     await shot('crop');
     assert.ok(await evaluate('document.querySelector("header.has-actions") && !document.querySelector(".quick-actions").inert'));
@@ -204,6 +226,7 @@ async function verify() {
     await key('stage-tab-panel','ArrowRight');
     await until(`findId("stage-img").src.endsWith("task-${colorScheme}.png") && findId("stage-img").naturalWidth`);
     await shot('workbench');
+    await evaluate('findId("stage-tab-clipboard").click();findId("stage-tab-workbench").click();true');
     await key('stage-tab-panel','End');
     await until('findId("stage-img").src.endsWith("markdown.webp") && findId("stage-img").naturalWidth');
     await evaluate('findId("stage-zoom").click();true');
@@ -234,6 +257,10 @@ async function verify() {
     await resize(1440,900);
     await evaluate('document.querySelector(".brand").click();true');
     await until('findId("lake")?.naturalWidth && !findId("btn-generate-qr").disabled');
+    await evaluate('document.querySelector(\'header a[href="#checkout"]\').click();true');
+    await until('location.hash==="#checkout"');
+    await evaluate('findId("plan-free").click();document.querySelector(\'header a[href="#checkout"]\').click();true');
+    assert.ok(await evaluate('!findId("plan-plus").hidden && !window.consult'), 'repeat purchase link selects Pro without placing an order');
     await scroll('pricing');
     await shot('pricing');
     const quotas = await evaluate(`Object.fromEntries([...document.querySelectorAll('#allowances [data-quota]')].map(row =>
@@ -292,6 +319,11 @@ async function verify() {
     await evaluate('window.paid=true;findId("btn-check-now").click();true');
     await until('!findId("paid-view").hidden');
     await shot('paid');
+    await send('Page.navigate',{url:origin+'/#retry'});
+    await until('window.tried && !findId("btn-generate-qr").disabled');
+    await evaluate('findId("btn-generate-qr").click();true');
+    await until('findId("btn-generate-qr").textContent==="购买随序 Pro"');
+    assert.ok(await evaluate('!findId("pay-sheet").open && !window.consult'));
     await send('Page.navigate',{url:origin+'/#recover'});
     await wait(350);
     await until('findId("recover")?.open');
