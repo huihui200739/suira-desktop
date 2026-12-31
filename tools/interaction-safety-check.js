@@ -18,7 +18,7 @@ if (!process.versions.electron) {
     const exe = [process.env.SUIRA_ELECTRON, 'C:\\suira-electron\\electron.exe', path.join(os.homedir(), 'suira-electron-dist', 'electron.exe')]
       .find(file => file && fs.existsSync(file)) || require('electron');
     const result = require('node:child_process').spawnSync(exe,
-      ['--user-data-dir=' + path.join(profile, 'data'), entry], { cwd: profile, env, windowsHide: true, encoding:'utf8', timeout: 36000 });
+      ['--user-data-dir=' + path.join(profile, 'data'), entry], { cwd: profile, env, windowsHide: true, encoding:'utf8', timeout: 60000 });
     if (fs.existsSync(env.SUIRA_TEST_LOG)) console.log(fs.readFileSync(env.SUIRA_TEST_LOG,'utf8'));
     if (result.error) throw result.error;
     if (result.status !== 0) throw Error('Electron exited ' + result.status + ': ' + result.stderr.slice(-1200));
@@ -64,13 +64,14 @@ if (!process.versions.electron) {
       for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode, modifiers,
         text: type === 'keyDown' && key === 'Enter' ? '\r' : '' });
     }
-    async function checkClose() {
+    async function checkClose(afterVeto) {
       const count = prompts.length;
       discard = false;
       win.close();
       await until(() => prompts.length > count);
       assert.equal(prompts.at(-1), role);
       assert.ok(!win.isDestroyed());
+      if (afterVeto) await afterVeto();
       discard = true;
       win.close();
       await until(() => win.isDestroyed());
@@ -98,7 +99,50 @@ if (!process.versions.electron) {
     }
   }
 
+  async function checkCapturePicker() {
+    // Exercise the production main-process path without booting the app or touching the store.
+    const main = fs.readFileSync(path.join(srcDir, '../main.js'), 'utf8');
+    const body = main.slice(main.indexOf('async function completeCapture('), main.indexOf('function createLongPickerWindow('));
+    const session = { collectionTarget: { ask:true } };
+    const events = [];
+    const context = {
+      isQuitting:false, capturePayload:session,
+      overlayWindow: {
+        hide:()=>events.push('hide'), show:()=>events.push('show'), focus:()=>events.push('focus'),
+        isDestroyed:()=>false, setAlwaysOnTop:()=>{}
+      },
+      hideOverlayWindow() { events.push('release'); context.capturePayload = null; },
+      nativeImage:{createFromDataURL:()=>({isEmpty:()=>false})},
+      quickCollect:{
+        resolveGesture:async()=>context.task,
+        collect:async()=>{
+          events.push('collect');
+          if (context.fail) throw Error('disk');
+          return {ok:true,ids:['item']};
+        }
+      },
+      captureWorkflow:null, collectionFailure:()=>({ok:false})
+    };
+    const complete = require('node:vm').runInNewContext(body + '\ncompleteCapture',context);
+    const run = () => complete('test','shelf',session);
+    assert.ok((await run()).canceled);
+    assert.deepEqual(events.splice(0),['hide','show','focus']);
+    context.task='task';
+    context.fail=true;
+    assert.equal((await run()).ok,false);
+    assert.deepEqual(events.splice(0),['hide','collect','show','focus']);
+    context.fail=false;
+    assert.ok((await run()).ok);
+    assert.deepEqual(events.splice(0),['hide','collect','release']);
+    context.capturePayload=session;
+    context.quickCollect.resolveGesture=async()=>{ context.capturePayload={}; return 'stale'; };
+    assert.ok((await run()).canceled);
+    assert.deepEqual(events,['hide']);
+    log('PASS capture picker cancellation, failure, success and stale session');
+  }
+
   async function check() {
+    await checkCapturePicker();
     await runWindow('overlay', 'overlay', () => {
       const screen = document.createElement('canvas');
       screen.width=980;
@@ -111,6 +155,8 @@ if (!process.versions.electron) {
           finish:async p => {
             calls.push(p.action);
             if (window.gated) return {ok:false,proRequired:true,features:['水印']};
+            if (p.action === 'shelf') return {ok:false,canceled:true};
+            if (window.holdCopy && p.action === 'copy') return new Promise(resolve=>{ window.complete=resolve; });
             if (p.action === 'save') return new Promise(resolve => { window.complete=resolve; });
             return {ok:true};
           }
@@ -154,10 +200,28 @@ if (!process.versions.electron) {
       assert.equal(await e('state.tool'),'sticker');
       await key('j',74);
       assert.equal(await e('calls.at(-1)'),'shelf');
+      assert.ok(await e("actionToast.textContent.includes('取消加入任务')"));
+      assert.equal(await e('JSON.stringify([state.selection,state.annotations])'),original);
+      await e('window.holdCopy=true;setTool("pen");true');
+      const before = await e('JSON.stringify([state.selection,state.annotations,state.undoStack])');
+      await key('c',67,2);
+      await until(()=>e('typeof window.complete==="function"'));
+      await drag(130,180,230,210);
+      await key('z',90,2);
+      await key('Delete',46);
+      await key('c',67,2);
+      assert.equal(await e('JSON.stringify([state.selection,state.annotations,state.undoStack])'),before);
+      assert.equal(await e('calls.filter(x=>x==="copy").length'),2);
+      await e('complete({ok:false,error:"复制失败"});true');
+      await until(()=>e('!toolDock.hasAttribute("aria-busy")'));
+      await drag(130,180,230,210);
+      assert.equal(await e('state.annotations.length'),2);
       await key('s',83);
       await key('s',83);
       assert.equal(await e("calls.filter(x=>x==='save').length"),1);
       await until(()=>e("actionToast.dataset.pending==='export'"));
+      await drag(100,150,180,200);
+      assert.equal(await e('state.annotations.length'),2);
       assert.equal(await e('actionToast.textContent'), '正在保存截图…');
       assert.equal(await e('getComputedStyle(toolDock).animationName'), 'none');
       await e("complete({ok:false,error:'失败'});window.gated=true;true");
@@ -254,6 +318,29 @@ if (!process.versions.electron) {
       await e("out.value+='2';out.oninput();true");
       await checkClose();
     });
+    await runWindow('text', 'text-tools', () => {
+      window.suira = {
+        textTools:{ onInput:fn=>{window.replace=fn;}, initial:async()=>({text:'原文',mode:'convert'}),transform:async text=>({ok:true,text}) },
+        workspace:{clipboard:async()=>({ok:true,text:'粘贴内容'})},
+        content:{list:async()=>[{id:'img'}]}, ocr:{recognizeItem:async()=>({ok:true,output:{text:'图片文字'}})}
+      };
+    }, async(e,key,checkClose)=>{
+      await until(()=>e("document.getElementById('tool-source').value==='原文'"));
+      await e(`const el=id=>document.getElementById('tool-'+id), field=el('source');
+        field.value='原文草稿';field.oninput();true`);
+      for(const action of ['clipboard','image']) {
+        await e('el("'+action+'").onclick()');
+        assert.equal(await e('field.value'),'原文草稿');
+      }
+      await e("replace({mode:'convert',text:'截图输入'})");
+      assert.equal(await e('field.value'),'原文草稿');
+      await e("el('clear').click();el('restore').click();window.accept=true;el('clipboard').onclick()");
+      assert.equal(await e('field.value'),'粘贴内容');
+      await e("field.value='再次修改';field.oninput();el('image').onclick()");
+      assert.equal(await e('field.value'),'图片文字');
+      await e("field.value+='！';field.oninput();true");
+      await checkClose();
+    });
     await runWindow('longCapture', 'long-capture', () => {
       window.suira = { longCapture: { onState: cb => window.update = cb, state: async () => ({frames:0}),
         command: async cmd => {
@@ -294,13 +381,13 @@ if (!process.versions.electron) {
     });
     await runWindow('lanShare', 'lan-share', () => {
       const status={running:true,url:'http://example.invalid',sharedItems:[{id:'a',name:'测试图片',kind:'image'}]};
-      window.suira={lanTransfer:{
+      window.suira={window:{close:()=>{window.closing=true;}},lanTransfer:{
         status:async()=>status,
         shareText:async()=>new Promise(resolve=>{calls.push('send');window.sent=resolve;}),
         removeShared:async()=>new Promise(resolve=>{calls.push('remove');window.removed=resolve;}),
         onStatus:fn=>{window.refreshItems=()=>fn(status);}
       }};
-    }, async (e,key) => {
+    }, async (e,key,checkClose) => {
       assert.ok(await e("document.getElementById('lan-qr-empty').textContent.includes('复制地址')"));
       await e(`const draftField=document.getElementById('lan-text'),submitBtn=document.getElementById('lan-send');
         const removeBtn=()=>document.querySelector('[data-remove-id]');
@@ -319,6 +406,12 @@ if (!process.versions.electron) {
       await e('removeBtn().click();removed({ok:true,sharedItems:[]});true');
       await until(()=>e('!removeBtn()'));
       assert.equal(await e('document.activeElement===draftField'),true);
+      await e(`for (const props of [{isComposing:true},{keyCode:229}])
+        draftField.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,...props}));true`);
+      assert.equal(await e('!!window.closing'),false);
+      await key('Escape',27);
+      assert.ok(await e('window.closing'));
+      await checkClose();
     });
     await runWindow('taskPicker', 'task-picker', () => {
       window.suira={ taskPicker: { list: async () => ({ tasks: [] }), select: async p => {
@@ -330,6 +423,99 @@ if (!process.versions.electron) {
       assert.equal(await e("document.querySelector('#picker-error').hidden"),false);
       await key('Enter',13);
       assert.deepEqual(await e('calls'), [{title:'演示'}, {title:'演示'}]);
+    });
+    await runWindow('taskPicker','task-picker',()=>{
+      window.suira={taskPicker:{list:async()=>({note:'原备注',title:'任务',art:{tone:'blue'}}),
+        select:async choice=>{calls.push(choice);return false;}}};
+    },async(e,key,checkClose,send)=>{
+      await until(()=>e('!!document.querySelector("textarea")'));
+      await send('Input.insertText',{text:'修改'});
+      await key('Escape',27);
+      await e("document.getElementById('cancel').click()");
+      assert.deepEqual(await e('[calls,document.activeElement.value]'),[[],'原备注修改']);
+      await e("window.accept=true;document.getElementById('cancel').click()");
+      assert.deepEqual(await e('calls'),[null]);
+      await key('Enter',13);
+      assert.deepEqual(await e('calls.at(-1)'),{note:'原备注修改'});
+      await checkClose();
+    });
+    await runWindow('clipboard','clipboardbar',()=>{
+      const item={id:'text-1',kind:'text',text:'原文',createdAt:Date.now()};
+      window.flags=[];
+      window.suira={
+        clipboardBar:{onShown:fn=>{window.showBar=fn;return ()=>{window.showBar=null;};},setDraftState:async value=>flags.push(value)},
+        content:{list:async()=>[item],get:async()=>item,addText:async p=>{
+          calls.push(p.text);
+          return new Promise(resolve=>{window.finishSave=resolve;});
+        }}
+      };
+    },async(e,key,checkClose,send)=>{
+      await e("showBar({});true");
+      await until(()=>e("!!document.querySelector('[data-card-action=edit]')"));
+      await e(`const edit=()=>document.querySelector('[data-card-action=edit]').click(),
+        field=()=>document.querySelector('.bar-text-editor'),save=document.getElementById('bar-edit-save'),
+        back=document.getElementById('bar-preview-close');edit()`);
+      await until(()=>e('!!field()'));
+      await send('Input.insertText',{text:'草稿'});
+      await key('Escape',27);
+      assert.equal(await e('document.activeElement.value'),'keep');
+      await key('Enter',13);
+      await until(()=>e('document.activeElement===field()'));
+      await e('back.click()');
+      await key('Escape',27);
+      await until(()=>e('document.activeElement===field()'));
+      await e(`
+        Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.visibilityState;
+        showBar({});true`);
+      assert.deepEqual(await e('[field().value,flags]'),['原文草稿',[true]]);
+      await e('save.click();save.click();true');
+      await send('Input.insertText',{text:'不应写入'});
+      await key('Escape',27);
+      assert.deepEqual(await e('[calls,field().value,field().readOnly,back.disabled]'),[['原文草稿'],'原文草稿',true,true]);
+      await e("finishSave({ok:false,error:'保存失败'});true");
+      await until(()=>e('!field().readOnly && !save.disabled && !back.disabled'));
+      await send('Input.insertText',{text:'重试'});
+      await e("save.click();finishSave({ok:true,item:{id:'copy'}});true");
+      await until(()=>e('!field()'));
+      assert.deepEqual(await e('[calls,flags]'),[['原文草稿','原文草稿重试'],[true,false]]);
+      await e('edit()');
+      await until(()=>e('!!field()'));
+      await send('Input.insertText',{text:'放弃'});
+      await e('back.click();document.querySelector("#bar-discard [value=discard]").click();true');
+      await until(()=>e('!field()'));
+      assert.deepEqual(await e('[!!field(),flags.at(-1)]'),[false,false]);
+      await e('edit()');
+      await until(()=>e('!!field()'));
+      await send('Input.insertText',{text:'关闭前确认'});
+      await checkClose(async()=>{
+        assert.equal(await e('showBar({});field().value'),'原文关闭前确认');
+      });
+    });
+    await runWindow('clipboardPreview','clipboard-preview',()=>{
+      window.pending=[];
+      const request = id => new Promise((resolve,reject)=>{calls.push(id);pending.push({resolve,reject});});
+      window.suira={
+        clipboardPreview:{onShown:fn=>{window.showItem=id=>fn({ok:true,session:id,seq:2,item:{id,kind:'text',text:id}});showItem('a');},
+          close:expected=>{window.closeTarget=expected;calls.push('close');}},
+        actions:{run:request},returnTo:{commit:p=>request('copy-'+p.itemId)}
+      };
+    },async(e)=>{
+      await e(`const pin=document.getElementById('act-pin'),copy=document.getElementById('act-copy');
+        pin.click();pin.click();copy.click();true`);
+      assert.deepEqual(await e('[calls,pin.disabled,copy.disabled]'),[['a'],true,true]);
+      await e("showItem('b');pin.click();pending[0].resolve({ok:true});true");
+      await wait(60);
+      assert.deepEqual(await e('[calls,pin.disabled]'),[['a','b'],true]);
+      await e("pending[1].reject(Error('offline'));true");
+      await until(()=>e('!pin.disabled'));
+      await e('copy.click();copy.click();pending[2].resolve({ok:true});true');
+      await until(()=>e('!copy.disabled'));
+      await e('pin.click();pending[3].resolve({ok:true});true');
+      await until(()=>e('calls.at(-1)==="close"'));
+      assert.deepEqual(await e('calls'),['a','b','copy-b','b','close']);
+      assert.deepEqual(await e('window.closeTarget'),{session:'b',seq:2,itemId:'b'});
     });
     await runWindow('settings', 'index', () => {
       window.suira={settings:{
@@ -384,7 +570,7 @@ if (!process.versions.electron) {
       assert.deepEqual(await e('calls'),['copy','clear']);
     });
   }
-  setTimeout(() => { log('test timed out'); app.exit(1); }, 25000);
+  setTimeout(() => { log('test timed out'); app.exit(1); }, 50000);
   app.on('window-all-closed', () => {});
   app.whenReady().then(check).then(() => app.exit(0), error => { log(error.stack); app.exit(1); });
 }

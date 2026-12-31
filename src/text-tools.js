@@ -6,9 +6,25 @@
   const history=[];
   let cleared=null;
   let edited=false, delivering=false;
-  const allowReplace = () => !edited || window.confirm('继续操作会替换手动修改的结果。要替换吗？');
+  const sourceField = $('tool-source');
+  let sourceBaseline = sourceField.value;
+  const sourceChanged = () => sourceField.value !== sourceBaseline;
+  function setSource(value) {
+    sourceField.value = value;
+    sourceBaseline = sourceField.value;
+  }
+  const historyChanged = () => history.some(step => step.edited || step.source !== step.sourceBaseline);
+  function allowReplace(includeSource = false, resetHistory = false) {
+    if (resetHistory && historyChanged()) {
+      return window.confirm('载入新内容并清空处理历史？当前和之前步骤中未保存的修改将丢失。');
+    }
+    const dirtySource = includeSource && sourceChanged();
+    if (!edited && !dirtySource) return true;
+    const what = dirtySource ? (edited ? '原文和结果' : '原文') : '结果';
+    return window.confirm('替换手动修改的' + what + '？未保存的修改将丢失。');
+  }
   window.addEventListener('beforeunload', event => {
-    if (!edited) return;
+    if (!edited && !sourceChanged() && !historyChanged()) return;
     event.preventDefault();
     event.returnValue=false;
   });
@@ -89,12 +105,12 @@
     counts();if(process&&generation===modeRevision){if(token===revision)await run();else schedule();}
   }
   async function load(payload){
-    if (!allowReplace()) return;
+    if (!allowReplace(!payload.switchOnly, !payload.switchOnly)) return;
     edited=false;
     selectionPaste=payload.selectionPaste===true;
     requestedTarget=typeof payload.target==='string'?payload.target.trim():'';
     if(payload.switchOnly){if(requestedTarget)targetChosen=true;await setMode(payload.mode);return;}
-    invalidate();history.length=0;targetChosen=Boolean(requestedTarget);$('tool-source').value=payload.text||'';$('operation').value=payload.operation||'compact';const job=setMode(payload.mode);$('tool-source').focus();await job;
+    invalidate();history.length=0;targetChosen=Boolean(requestedTarget);setSource(payload.text||'');$('operation').value=payload.operation||'compact';const job=setMode(payload.mode);$('tool-source').focus();await job;
   }
   document.addEventListener('pointerdown', event => {
     for(const menu of document.querySelectorAll('.text-source-menu[open]')) {
@@ -108,37 +124,61 @@
   $('tool-result').oninput=()=>{edited=Boolean($('tool-result').value);invalidate();cleared=null;currentResult=true;counts();};
   const sourceMenu=$('tool-image').closest('details');
   $('tool-clear').onclick=()=>{
-    cleared={source:$('tool-source').value,result:$('tool-result').value,currentResult,edited};
+    cleared={source:sourceField.value,sourceBaseline,result:$('tool-result').value,currentResult,edited};
     edited=false;
-    invalidate();sourceMenu.open=false;$('tool-source').value=$('tool-result').value='';message('已清空');counts();$('tool-source').focus();
+    invalidate();sourceMenu.open=false;setSource('');$('tool-result').value='';message('已清空');counts();sourceField.focus();
   };
   $('tool-restore').onclick=()=>{
     if(!cleared)return;
     const snapshot=cleared;cleared=null;invalidate();
-    $('tool-source').value=snapshot.source;$('tool-result').value=snapshot.result;currentResult=snapshot.currentResult;edited=snapshot.edited;
+    sourceField.value=snapshot.source;sourceBaseline=snapshot.sourceBaseline;$('tool-result').value=snapshot.result;currentResult=snapshot.currentResult;edited=snapshot.edited;
     message('已恢复原文和结果');counts();$('tool-source').focus();
   };
+  function replaceInput(text) {
+    if (!allowReplace(true)) {
+      message('已保留当前内容');
+      sourceField.focus();
+      return false;
+    }
+    edited=false;
+    setSource(text);
+    sourceField.oninput();
+    return true;
+  }
   $('tool-clipboard').onclick=async()=>{
     const token=revision;
-    try{const clip=await api.workspace.clipboard();if(token!==revision)return;if(!clip?.ok)throw Error(clip?.error||'无法读取剪贴板');if(!clip.text?.trim()){message('剪贴板里没有文字');return;}$('tool-source').value=clip.text;$('tool-source').oninput();if(mode==='convert')run();}
+    try{const clip=await api.workspace.clipboard();if(token!==revision)return;if(!clip?.ok)throw Error(clip?.error||'无法读取剪贴板');if(!clip.text?.trim()){message('剪贴板里没有文字');return;}if(replaceInput(clip.text)&&mode==='convert')run();}
     catch(error){if(token===revision)message(error.message,true);}
   };
   $('tool-capture').onclick=async()=>{invalidate();counts();try{const result=await api.textTools.capture({mode,text:$('tool-source').value,operation:$('operation').value});if(!result?.ok)throw Error(result?.error||'无法开始截图');}catch(error){message(error.message,true);}};
   $('tool-image').onclick=async()=>{
-    $('tool-image').closest('details').open=false;invalidate();const token=revision;busy=true;message('正在从最近图片提取文字…');counts();
-    try{const items=await api.content.list({limit:1,kinds:['image']});if(!items?.length)throw Error('还没有图片，先截图或将图片加入素材库');const result=await api.ocr.recognizeItem(items[0].id);if(token!==revision)return;if(!result?.ok)throw Error(result?.error||'提取文字失败');$('tool-source').value=result.output?.text||'';busy=false;await run();}catch(error){if(token===revision){busy=false;message(error.message,true);counts();}}
+    sourceMenu.open=false;clearTimeout(autoTimer);const token=++revision;busy=true;message('正在从最近图片提取文字…');counts();
+    try {
+      const items=await api.content.list({limit:1,kinds:['image']});
+      if(token!==revision)return;
+      if(!items?.length)throw Error('还没有图片，先截图或将图片加入素材库');
+      const result=await api.ocr.recognizeItem(items[0].id);
+      if(token!==revision)return;
+      if(!result?.ok || !result.output?.text?.trim())throw Error(result?.error||'未识别到文字，已保留当前内容');
+      busy=false;
+      if(replaceInput(result.output.text))await run();
+    } catch(error) {
+      if(token===revision)message(error.message,true);
+    } finally {
+      if(token===revision){busy=false;counts();}
+    }
   };
-  $('swap-languages').onclick=()=>{if(!currentResult)return;const previous=$('tool-source').value,source=$('source-language').value,target=$('target-language').value;$('tool-source').value=$('tool-result').value;$('source-language').value=target;$('target-language').value=source==='auto'?(SuiraTranslateLanguage.detectLang(previous)==='zh'?'zh':'en'):source;targetChosen=true;invalidate();run();};
+  $('swap-languages').onclick=()=>{if(!currentResult||!allowReplace(true))return;const previous=sourceField.value,source=$('source-language').value,target=$('target-language').value;edited=false;setSource($('tool-result').value);$('source-language').value=target;$('target-language').value=source==='auto'?(SuiraTranslateLanguage.detectLang(previous)==='zh'?'zh':'en'):source;targetChosen=true;invalidate();run();};
   for(const button of document.querySelectorAll('[data-tool-mode]')){
     button.onclick=()=>{if(button.dataset.toolMode!==mode)setMode(button.dataset.toolMode);};
     button.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?'translate':event.key==='End'?'convert':mode==='translate'?'convert':'translate';$('tab-'+next).focus();setMode(next);};
   }
   for(const button of document.querySelectorAll('[data-next-mode]'))button.onclick=async()=>{
-    if(!currentResult||!$('tool-result').value.trim())return;history.push({mode,edited,source:$('tool-source').value,result:$('tool-result').value,operation:$('operation').value,sourceLang:$('source-language').value,targetLang:$('target-language').value});
+    if(!currentResult||!$('tool-result').value.trim())return;history.push({mode,edited,source:sourceField.value,sourceBaseline,result:$('tool-result').value,operation:$('operation').value,sourceLang:$('source-language').value,targetLang:$('target-language').value});
     edited=false;
-    $('tool-next').open=false;$('tool-source').value=$('tool-result').value;await setMode(button.dataset.nextMode);
+    $('tool-next').open=false;setSource($('tool-result').value);await setMode(button.dataset.nextMode);
   };
-  $('tool-back').onclick=async()=>{if(!history.length||!allowReplace())return;edited=false;const previous=history.pop();$('tool-source').value=previous.source;$('operation').value=previous.operation;const job=setMode(previous.mode,false),token=revision;await job;if(token!==revision)return;$('source-language').value=previous.sourceLang;$('target-language').value=previous.targetLang;$('tool-result').value=previous.result;edited=previous.edited;currentResult=true;counts();message('已回到上一步');};
+  $('tool-back').onclick=async()=>{if(!history.length||!allowReplace(true))return;edited=false;const previous=history.pop();sourceField.value=previous.source;sourceBaseline=previous.sourceBaseline;$('operation').value=previous.operation;const job=setMode(previous.mode,false),token=revision;await job;if(token!==revision)return;$('source-language').value=previous.sourceLang;$('target-language').value=previous.targetLang;$('tool-result').value=previous.result;edited=previous.edited;currentResult=true;counts();message('已回到上一步');};
   async function copy(paste=false){const text=$('tool-result').value;if(!currentResult||!text.trim()||delivering||busy)return;
     const token=revision;
     delivering=true;

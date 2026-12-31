@@ -104,6 +104,13 @@
   </form>
   <div id="bar-tag-popover" class="bar-tag-popover" role="dialog" aria-label="管理分组标签" popover></div>
   <script src="liquid-glass.js"></script>
+  <dialog id="bar-discard" aria-labelledby="bar-discard-title">
+    <form method="dialog">
+      <strong id="bar-discard-title">放弃未保存的文字修改？</strong>
+      <button value="keep" autofocus>继续编辑</button>
+      <button value="discard">放弃修改</button>
+    </form>
+  </dialog>
   <dialog id="bar-process" aria-label="批量导出">
     <form method="dialog">
       <strong>批量导出 (Pro)</strong>

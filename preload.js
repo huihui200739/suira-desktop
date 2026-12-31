@@ -274,6 +274,7 @@ contextBridge.exposeInMainWorld('suira', {
     sourceIcons: names => ipcRenderer.invoke('clipboardbar:source-icons', names),
     show: () => ipcRenderer.invoke('clipboard-bar:show'),
     hide: () => ipcRenderer.invoke('clipboard-bar:hide'),
+    setDraftState: dirty => ipcRenderer.invoke('clipboard-bar:draft-state', dirty),
     toggle: () => ipcRenderer.invoke('clipboard-bar:toggle'),
     setPinned: pinned => ipcRenderer.invoke('clipboard-bar:set-pinned', pinned),
     copyImages: ids => ipcRenderer.invoke('clipboard-bar:copy-images', ids),
@@ -286,7 +287,7 @@ contextBridge.exposeInMainWorld('suira', {
   clipboardPreview: {
     getData: () => ipcRenderer.invoke('clipboard-preview:data'),
     navigate: delta => ipcRenderer.invoke('clipboard-preview:navigate', delta),
-    close: () => ipcRenderer.invoke('clipboard-preview:close'),
+    close: expected => ipcRenderer.invoke('clipboard-preview:close', expected),
     move: point => ipcRenderer.send('clipboard-preview:move', point),
     startDrag: () => ipcRenderer.sendSync('clipboard-preview:drag-start'),
     endDrag: () => ipcRenderer.sendSync('clipboard-preview:drag-end'),

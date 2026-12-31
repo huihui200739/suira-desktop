@@ -2826,8 +2826,18 @@ function cropHistory(stack) {
   return stack.slice(stack.findLastIndex(edit => Object.hasOwn(edit, 'selection')) + 1);
 }
 let finishingSeq = -1;
+// The exported bitmap and the re-edit history must describe the same frame.
+// Capture input before it reaches canvas handlers or document shortcuts.
+function guardExportInput(event) {
+  if (finishingSeq !== showSeq) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+for (const type of ['pointerdown','mousedown','click','dblclick','contextmenu','wheel','keydown','beforeinput','paste','drop']) {
+  window.addEventListener(type, guardExportInput, { capture:true, passive:false });
+}
 async function finish(action = 'copy') {
-  if (finishingSeq === showSeq || ocrBusy) return;
+  if (finishingSeq === showSeq || ocrBusy || state.drawing) return;
   if (!assertPrivacyBlurReady('导出')) return;
   if (!textEditor.hidden) confirmText();
   let dataUrl = dataUrlOfSelection();
@@ -2866,7 +2876,7 @@ async function finish(action = 'copy') {
       });
       return;
     }
-    if (result?.canceled) showAction('已取消保存，可继续编辑或按 Esc 退出');
+    if (result?.canceled) showAction(action === 'shelf' ? '已取消加入任务，可继续编辑' : '已取消保存，可继续编辑或按 Esc 退出');
     else if (result && !result.ok) showAction(result.error || '截图处理失败', 'error');
     if (editorMode && result?.ok) window.SuiraEditorUI.report(result.message || '图片已处理');
   } catch (error) {

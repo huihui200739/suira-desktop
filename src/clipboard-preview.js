@@ -231,6 +231,7 @@
   }
 
   function renderEmpty(message = '该记录已不存在或无可预览内容') {
+    resetActions();
     current = null;
     imgZoom = 0;
     resetPureResizeState();
@@ -263,6 +264,7 @@
       renderEmpty(data?.error || '该记录已不存在或无可预览内容');
       return;
     }
+    resetActions();
     current = data;
     imgZoom = 0;
     resetPureResizeState();
@@ -429,43 +431,53 @@
     };
   }
 
-  $('act-copy').onclick = async () => {
-    if (!current?.item) return;
-    const reqSession = current.session;
-    const res = await window.suira?.returnTo?.commit({
-      itemId: current.item.id,
-      intent: 'copy-only',
-      previewSession: reqSession
-    });
-    if (!current || current.session !== reqSession) return;
-    if (res?.ok) notify('已复制到剪贴板');
-    else notify(res?.error || '复制失败', true);
-  };
-  $('act-edit').onclick = async () => {
-    if (!current?.item) return;
-    const res = await window.suira?.imageEditor?.open({ itemId: current.item.id });
-    if (res?.ok) api?.close();
-    else notify(res?.error || '打开改图失败', true);
-  };
-  $('act-pin').onclick = async () => {
-    if (!current?.item) return;
-    const actionId = current.item.kind === 'image' ? 'image.pin' : 'text.pin';
-    const res = await window.suira?.actions?.run(current.item.id, actionId);
-    if (res?.ok) { notify('已钉在桌面'); api?.close(); }
-    else notify(res?.error || '钉图失败', true);
-  };
-  $('act-save').onclick = async () => {
-    if (!current?.item) return;
-    const res = await window.suira?.clipboardBar?.saveImage(current.item.id);
-    if (res?.ok) notify('图片已保存');
-    else if (!res?.canceled) notify(res?.error || '保存失败', true);
-  };
-  $('act-open').onclick = async () => {
-    if (!current?.item) return;
-    const res = await window.suira?.actions?.run(current.item.id, 'output.open');
-    if (res?.ok) api?.close();
-    else notify(res?.error || '打开链接失败', true);
-  };
+  const actionButtons = ['copy','edit','pin','save','open'].map(id => $('act-' + id));
+  let pendingAction = null;
+  function resetActions() {
+    pendingAction = null;
+    for (const button of actionButtons) {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+    }
+  }
+
+  function bindAction(name, request, success, failure, close = false) {
+    const button = $('act-' + name);
+    button.onclick = async () => {
+      if (!current?.item || pendingAction) return;
+      const view = current;
+      const seq = loadSeq;
+      const focused = document.activeElement === button;
+      pendingAction = view;
+      for (const control of actionButtons) control.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      try {
+        const res = await request(view.item, view.session);
+        if (current !== view || seq !== loadSeq || res?.canceled) return;
+        if (!res?.ok) { notify(res?.error || failure, true); return; }
+        if (success) notify(success);
+        if (close) await api?.close({ session:view.session, seq:view.seq, itemId:view.item.id });
+      } catch {
+        if (current === view && seq === loadSeq) notify(failure, true);
+      } finally {
+        if (pendingAction === view) {
+          resetActions();
+          if (focused && document.activeElement === document.body) button.focus({ preventScroll:true });
+        }
+      }
+    };
+  }
+  bindAction('copy', (item, session) => window.suira?.returnTo?.commit({
+    itemId: item.id, intent: 'copy-only', previewSession: session
+  }), '已复制到剪贴板', '复制失败，请重试。');
+  bindAction('edit', item => window.suira?.imageEditor?.open({ itemId:item.id }),
+    '', '打开改图失败，请重试。', true);
+  bindAction('pin', item => window.suira?.actions?.run(item.id, item.kind === 'image' ? 'image.pin' : 'text.pin'),
+    '已钉在桌面', '钉图失败，请重试。', true);
+  bindAction('save', item => window.suira?.clipboardBar?.saveImage(item.id),
+    '图片已保存', '保存失败，请重试。');
+  bindAction('open', item => window.suira?.actions?.run(item.id, 'output.open'),
+    '', '打开链接失败，请重试。', true);
 
   const imgWrap = $('preview-image-wrap');
   imgWrap.addEventListener('click', event => {

@@ -1264,7 +1264,10 @@ const check = (name, cond, detail) => {
       const gated=!gate.hidden && window.__finish?.proFeatures?.watermark &&
         document.querySelector('#pro-gate-title').textContent.includes('水印');
       click('#pro-gate-strip');
-      const freeGate=previewOpen && gated && gate.hidden && !state.watermark.enabled &&
+      // Removing Pro effects starts a second export. Finish its async mock before the next drawing.
+      await new Promise(resolve=>setTimeout(resolve,0));
+      const exportUnlocked=!toolDock.hasAttribute('aria-busy');
+      const freeGate=previewOpen && gated && exportUnlocked && gate.hidden && !state.watermark.enabled &&
         window.__finish?.action==='copy' && window.__finish?.proFeatures?.watermark===false;
       window.__freePreview=false;
       click('[data-tool="rect"]'); drag(440,242,665,466);

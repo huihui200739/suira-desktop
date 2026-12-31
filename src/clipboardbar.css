@@ -659,8 +659,11 @@ kbd {
 .smart-card-chip.is-primary { background: var(--cta-brand-bg); border-color: var(--cta-brand-edge); color: var(--cta-brand-ink); }
 }
 
-#bar-process{border:1px solid var(--slate-6);border-radius:16px;color:var(--slate-12);background:var(--bar-popover-bg);padding:18px}
-#bar-process form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#bar-process :is(strong,input,select){grid-column:1/-1}
-#bar-process :is(button,select,input){background:var(--slate-3);border:0;border-radius:8px;color:inherit;font:inherit;padding:9px}
+:is(#bar-process,#bar-discard){border:1px solid var(--slate-6);border-radius:16px;color:var(--slate-12);background:var(--bar-popover-bg);padding:18px}
+:is(#bar-process,#bar-discard) form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+:is(#bar-process,#bar-discard) :is(strong,input,select){grid-column:1/-1}
+:is(#bar-process,#bar-discard) :is(button,select,input){background:var(--slate-3);border:0;border-radius:8px;color:inherit;font:inherit;padding:9px}
+#bar-discard strong{font-size:var(--text-3);line-height:1.5}
+#bar-discard button:hover{background:var(--slate-5)}
+#bar-discard button[value="discard"]{color:var(--red-11)}
 #bar-process button:last-child{color:var(--seal-ink);background:var(--seal-wash)}

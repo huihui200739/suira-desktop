@@ -397,6 +397,7 @@ async function main() {
     prevWin.webContents.mainFrame = { url: pathToFileURL(path.join(srcDir, 'clipboard-preview.html')).href };
 
     let activeState = { session: 4, seq: 10, itemId: 'old-img' };
+    let closeCount = 0;
     let expectedSize = { width: 424, height: 224 };
     const workArea = { x: 0, y: 0, width: 1920, height: 1032 };
     registerClipboardPreviewIpc({
@@ -419,7 +420,7 @@ async function main() {
         expectedSize = { width: next.width, height: next.height };
         prevWin.setBounds(next);
       },
-      closePreview: () => {},
+      closePreview: () => { closeCount++; },
       getExpectedSize: () => expectedSize,
       setExpectedSize: (sz) => { expectedSize = sz; }
     });
@@ -438,6 +439,14 @@ async function main() {
     assert.equal(navRes.ok, true);
     assert.equal(prevWin.setBoundsCalls.length, 1);
     const boundsAfterNav = prevWin.getBounds();
+    const close = handlers.get('clipboard-preview:close');
+    for (const stale of [{session:3},{seq:10},{itemId:'old-img'}]) {
+      assert.equal((await close(prevEvent, {...activeState,...stale})).stale,true);
+    }
+    assert.equal(closeCount,0);
+    assert.ok((await close(prevEvent,activeState)).ok);
+    assert.ok((await close(prevEvent)).ok);
+    assert.equal(closeCount,2);
 
     // 3) 过期 session / 过期 seq / 过期 itemId 全部拒绝，绝不触发 setBounds
     for (const badPayload of [

@@ -1653,7 +1653,37 @@
   }
 
   let previewRevision=0;
-  function closePreview(focus = true) {
+  let draftReported = false;
+  function hasTextDraft() {
+    const field = $('.bar-text-editor');
+    return !!field && field.value !== field.defaultValue;
+  }
+  function reportDraft() {
+    const dirty = hasTextDraft();
+    if (draftReported === dirty) return;
+    draftReported = dirty;
+    state.barApi?.setDraftState?.(dirty)?.catch(() => { draftReported = !dirty; });
+  }
+  window.addEventListener('beforeunload', event => {
+    if (!hasTextDraft()) return;
+    event.preventDefault();
+    event.returnValue = false;
+  });
+  function closePreview(focus = true, confirmed = false) {
+    if (!confirmed && hasTextDraft()) {
+      // Passive refreshes and window hides must never dismiss an active editor.
+      if (!focus || $('#bar-edit-save').disabled) return;
+      const dialog = $('#bar-discard');
+      const revision = previewRevision;
+      dialog.returnValue = 'keep';
+      dialog.onclose = () => {
+        if (revision !== previewRevision) return;
+        if (dialog.returnValue === 'discard') closePreview(true, true);
+        else $('.bar-text-editor')?.focus();
+      };
+      dialog.showModal();
+      return;
+    }
     previewRevision++;
     if (!state.previewItem) return;
     state.previewItem = null;
@@ -1661,10 +1691,12 @@
     $('#bar-preview-label').textContent = '内容预览';
     $('#bar-edit-save').hidden = true;
     $('#bar-preview-content').replaceChildren();
+    reportDraft();
     syncSelection();
     if (focus) cardAt(state.selected)?.focus({ preventScroll: true });
   }
   async function previewSelected(edit = false){
+    if (hasTextDraft()) { $('.bar-text-editor').focus(); return; }
     const selected=state.items[state.selected];if(!selected)return;
     if (!edit && typeof state.barApi?.openPreview === 'function') {
       try {
@@ -1691,7 +1723,9 @@
         textarea.className = 'bar-text-editor';
         textarea.setAttribute('aria-label', '编辑剪贴板文字');
         textarea.maxLength = 200000;
-        textarea.value = item.text;
+        textarea.defaultValue = item.text.replace(/\r\n?/g, '\n');
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        textarea.addEventListener('input', reportDraft);
         body.append(textarea);
         $('#bar-preview-label').textContent = '编辑内容';
         $('#bar-edit-save').hidden = false;
@@ -1706,6 +1740,7 @@
   }
   async function saveEditedText() {
     const button = $('#bar-edit-save');
+    if (button.disabled) return;
     const field = $('.bar-text-editor');
     const text = field?.value;
     if (!text?.trim()) {
@@ -1713,20 +1748,28 @@
       field?.focus();
       return;
     }
-    if (text === state.previewItem?.text) { closePreview(); return; }
+    if (!hasTextDraft()) { closePreview(); return; }
     const revision = previewRevision;
+    field.readOnly = true;
+    reportDraft();
     button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    $('#bar-preview-close').disabled = true;
     try {
       const result = await state.contentApi.addText({ text, source: 'clipboard' });
       if (!result?.ok) throw new Error(result?.error || '无法保存');
       if (revision !== previewRevision) return;
-      closePreview();
+      closePreview(true, true);
       showNotice('已保存为新的历史记录', false);
-      await load({ keepItemId: result.item?.id });
+      void load({ keepItemId: result.item?.id });
     } catch (error) {
       if (revision === previewRevision) showNotice(errorText(error, '保存失败'), true);
     } finally {
+      field.readOnly = false;
       button.disabled = false;
+      button.removeAttribute('aria-busy');
+      $('#bar-preview-close').disabled = false;
+      if (revision === previewRevision) field.focus();
     }
   }
 
@@ -2214,7 +2257,10 @@
             } else if (canReuse) applyFilters('', { reset: true });
             else load({ resetSelection: true, targetRevision: revision });
           }
-          if (document.activeElement !== document.body) document.activeElement.blur();
+          if (hasTextDraft()) {
+            $('.bar-text-editor').focus({ preventScroll: true });
+            showNotice($('#bar-edit-save').disabled ? '正在保存副本…' : '已恢复未保存的修改', false);
+          } else if (document.activeElement !== document.body) document.activeElement.blur();
         });
         if (typeof off === 'function') state.offShown = off;
         // 主进程每次 show 都会发 clipboard-bar:shown，可见性变化不再重复拉取
@@ -2405,6 +2451,7 @@
       const wasVisible = state.visible;
       state.visible = document.visibilityState === 'visible';
       if (!state.visible) {
+        $('#bar-discard').close('keep');
         cancelAnimationFrame(changeFrame);
         changeFrame = 0;
         closeShare();
@@ -2422,7 +2469,7 @@
       }
     });
 
-    window.addEventListener('beforeunload', () => {
+    window.addEventListener('pagehide', () => {
       clearTimeout(state.noticeTimer);
       if (typeof state.offShown === 'function') state.offShown();
       if (typeof state.offChanged === 'function') state.offChanged();

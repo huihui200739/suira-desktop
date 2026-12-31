@@ -6,9 +6,20 @@ const choices = document.getElementById('choices');
 const create = document.getElementById('create');
 let tasks = [], continuous = false;
 let busy = false, currentId, editor, automatic;
+const noteChanged = () => editor && editor.value !== editor.defaultValue;
+window.addEventListener('beforeunload', event => {
+  if (!noteChanged()) return;
+  event.preventDefault();
+  event.returnValue = false;
+});
 async function choose(choice) {
   if (busy) return;
+  if (!choice && noteChanged() && !window.confirm('放弃修改任务备注？未保存的文字将丢失。')) {
+    editor.focus();
+    return;
+  }
   busy = true;
+  if (editor) editor.readOnly = true;
   const error = document.getElementById('picker-error');
   error.hidden = true;
   if (choice && automatic) choice.auto = automatic.checked;
@@ -20,6 +31,7 @@ async function choose(choice) {
     error.textContent = '操作失败，请重试或取消。';
   }
   busy = false;
+  if (editor) editor.readOnly = false;
   error.hidden = false;
   (editor || search).focus();
 }
@@ -77,7 +89,8 @@ async function refresh() {
     duration.replaceChildren(mark,name);
     editor=document.createElement('textarea');
     editor.maxLength=20000;
-    editor.value=data.note;
+    editor.defaultValue=data.note.replace(/\r\n?/g,'\n');
+    editor.setSelectionRange(editor.value.length, editor.value.length);
     editor.placeholder='记下这条内容值得保留的原因…';
     editor.setAttribute('aria-label','任务备注');
     search.replaceWith(editor);

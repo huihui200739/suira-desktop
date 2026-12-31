@@ -48,7 +48,8 @@ const { recordDiagnostic } = require('./lib/diagnostic-log');
 const windowIpc = createWindowBoundary({
   report: (...args)=>reportDiagnostic(...args),
   confirmDiscard(win, role) {
-    const content = { recorder: '本次录制', ocrWindow: '文字修改', text: '结果修改', stepshot: '步骤说明' }[role];
+    const content = { recorder: '本次录制', ocrWindow: '文字修改', text: '原文或结果修改', stepshot: '步骤说明',
+      clipboard: '剪贴板修改', lanShare: '互传草稿', taskPicker: '任务备注' }[role];
     const discard = dialog.showMessageBoxSync(win, {
       type: 'warning', message: '丢弃未保存的' + content + '？',
       detail: '关闭后将无法恢复。', buttons: ['返回', '丢弃并关闭'], defaultId: 0, cancelId: 0
@@ -1629,6 +1630,7 @@ function scheduleIdleTeardown(win, label, delay = HOT_WINDOW_IDLE_MS) {
   win.__teardownTimer = setTimeout(async () => {
     win.__teardownTimer = null;
     if (win.isDestroyed() || win.isVisible()) return;
+    if (win === clipboardBarWindow && win.__hasDraft) return;
     if (win === mainWindow) {
       try {
         await flushRendererDrafts(win);
@@ -3664,18 +3666,27 @@ async function completeCapture(dataUrl, action, session, draft, region) {
   const target = action === 'shelf' && (session.collectionTarget || quickCollect.gesture());
   if(target?.ask){
     if(session!==capturePayload)return {ok:false,canceled:true};
-    // Release the full-screen window before the picker. No file is written on Esc.
-    hideOverlayWindow();
+    // Temporarily hide the screen-saver level window without releasing its canvas or undo history.
+    const win = overlayWindow;
+    win.hide();
     try{
       const taskId=await quickCollect.resolveGesture(target,'框选收集');
-      if(!taskId)return {ok:false,canceled:true};
+      if(!taskId || session!==capturePayload)return {ok:false,canceled:true};
       const image=nativeImage.createFromDataURL(dataUrl);
       if(image.isEmpty())throw Error('截图无法读取，请重新框选');
       const saved=await quickCollect.collect([{image,title:'屏幕截图',
         source:{type:'screenshot',acquisitionMethod:'screen-capture',confidence:'certain'}}],{taskId});
-      if(!session.reedit&&saved.ids.length)captureWorkflow?.enqueue(saved.ids[0],{attached:true});
+      if (saved.ok && session === capturePayload) hideOverlayWindow();
+      if(saved.ok && !session.reedit&&saved.ids.length)captureWorkflow?.enqueue(saved.ids[0],{attached:true});
       return saved;
     }catch(error){return collectionFailure(error);}
+    finally {
+      if (session === capturePayload && win === overlayWindow && !win.isDestroyed() && !isQuitting) {
+        win.setAlwaysOnTop(true, 'screen-saver', 1);
+        win.show();
+        win.focus();
+      }
+    }
   }
   const { image, filePath: writtenPath, png } = await saveDataUrlImage(dataUrl);
   let savedFilePath = '';
@@ -5487,6 +5498,14 @@ function registerIpc() {
     fromPanel: Boolean(quickWindow && !quickWindow.isDestroyed() && event.sender === quickWindow.webContents)
   }));
   windowIpc.handle('clipboard-bar:hide', () => hideClipboardBar());
+  windowIpc.handle('clipboard-bar:draft-state', (event, dirty) => {
+    const win = clipboardBarWindow;
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || typeof dirty !== 'boolean') return false;
+    win.__hasDraft = dirty;
+    if (dirty) cancelIdleTeardown(win);
+    else if (!win.isVisible()) scheduleIdleTeardown(win, '剪贴板', HOT_LAUNCHER_IDLE_MS);
+    return true;
+  });
   windowIpc.handle('clipboard-bar:toggle', () => toggleClipboardBar());
   windowIpc.handle('clipboard-bar:set-pinned', (event, pinned) => {
     const win = clipboardBarWindow;
