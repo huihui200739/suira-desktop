@@ -12,9 +12,11 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   assert.ok(exe,'需要 Electron');
   const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));
   const entry=path.join(tmp,'app.js');
-  fs.writeFileSync(entry,`const {app,clipboard,globalShortcut}=require('electron');app.setPath('userData',${JSON.stringify(path.join(tmp,'profile'))});clipboard.read=async()=>[];clipboard.readText=async()=>'';const keys=new Set();globalShortcut.register=key=>{keys.add(key);return true;};globalShortcut.unregister=key=>keys.delete(key);globalShortcut.unregisterAll=()=>keys.clear();const fs=require('node:fs'),Module=require('node:module'),filename=${JSON.stringify(path.join(root,'main.js'))};const loaded=new Module(filename,module);loaded.filename=filename;loaded.paths=Module._nodeModulePaths(${JSON.stringify(root)});loaded._compile(fs.readFileSync(filename,'utf8')+'\\n'+${JSON.stringify(`let fixtureOpened=false;setInterval(()=>{if(fixtureOpened||!app.isReady())return;const file=${JSON.stringify(path.join(tmp,'pin.json'))};if(!fs.existsSync(file))return;const data=JSON.parse(fs.readFileSync(file,'utf8'));fixtureOpened=true;createPinWindow(data.url,data);},60).unref();`)},filename);`);
+  // Bypass first-run onboarding in this isolated profile. CDP synthesizes window-local
+  // pointer events, so native drag must not poll the physical cursor during this test.
+  fs.writeFileSync(entry,`const {app,clipboard,globalShortcut}=require('electron');app.setPath('userData',${JSON.stringify(path.join(tmp,'profile'))});clipboard.read=async()=>[];clipboard.readText=async()=>'';const keys=new Set();globalShortcut.register=key=>{keys.add(key);return true;};globalShortcut.unregister=key=>keys.delete(key);globalShortcut.unregisterAll=()=>keys.clear();const fs=require('node:fs'),Module=require('node:module'),filename=${JSON.stringify(path.join(root,'main.js'))};const loaded=new Module(filename,module);loaded.filename=filename;loaded.paths=Module._nodeModulePaths(${JSON.stringify(root)});loaded._compile(fs.readFileSync(filename,'utf8')+'\\n'+${JSON.stringify(`let fixtureOpened=false;setInterval(()=>{if(fixtureOpened||!app.isReady())return;if(onboardingWindow.isOpen()){onboardingWindow.close();createMainWindow();}const file=${JSON.stringify(path.join(tmp,'pin.json'))};if(!fs.existsSync(file))return;const data=JSON.parse(fs.readFileSync(file,'utf8'));fixtureOpened=true;panelNative.startNativeDrag=()=>null;const testPin=createPinWindow(data.url,data);testPin.setIgnoreMouseEvents(true);},60).unref();`)},filename);`);
   const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const log=fs.openSync(path.join(tmp,'app.log'),'w');
-  child=spawn(exe,[entry,`--remote-debugging-port=${port}`,`--force-device-scale-factor=${process.env.SUIRA_TEST_DPI||1}`],{env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
+  child=spawn(exe,[entry,'--disable-backgrounding-occluded-windows','--disable-features=CalculateNativeWinOcclusion',`--remote-debugging-port=${port}`,`--force-device-scale-factor=${process.env.SUIRA_TEST_DPI||1}`],{env,windowsHide:true,stdio:['ignore',log,log]});fs.closeSync(log);
   async function page(suffix){const c=await until(()=>connect(port,t=>t.url.endsWith(suffix)));sockets.push(c.ws);return c;}
   const main=await page('/index.html');await until(()=>main.evaluate('Boolean(window.suira?.capture)'));
   const png=await main.evaluate(`(()=>{const c=document.createElement('canvas');c.width=360;c.height=240;const x=c.getContext('2d');x.fillStyle='#0d74ce';x.fillRect(0,0,360,240);x.fillStyle='#fff';x.font='28px sans-serif';x.fillText('SUIRA test',50,125);return c.toDataURL();})()`);
@@ -36,6 +38,7 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   await pin.evaluate('window.pinApi.resize(110,150)');await until(()=>pin.evaluate('innerWidth<=145'));
   const narrow=await checkLayout();assert.deepEqual(narrow.buttons,['more','close']);assert.ok(narrow.aligned&&!narrow.clipped,JSON.stringify(narrow));
   await pin.evaluate('document.getElementById("more").click();true');
+  await until(()=>pin.evaluate('innerWidth>=255 && innerHeight>=419'));
   const geometry=await pin.evaluate(`(() => {const p=document.getElementById('pin-menu');return {hidden:p.hidden,rect:p.getBoundingClientRect().toJSON(),w:innerWidth,h:innerHeight,left:p.style.left,top:p.style.top}})()`);
   assert.ok(!geometry.hidden&&geometry.rect.left>=0&&geometry.rect.top>=0&&geometry.rect.right<=geometry.w&&geometry.rect.bottom<=geometry.h,JSON.stringify(geometry));
   assert.equal(await pin.evaluate('document.querySelector("[data-adjust=opacity-up]").disabled'),true);
@@ -46,19 +49,40 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   console.log('PASS 钉图工具栏对齐、窄屏菜单、透明度边界，DPI '+wide.dpr);
   // Exercise the main-process clamp directly rather than relying on the renderer controls.
   await pin.evaluate('window.pinApi.resize(1, 1); window.pinApi.setOpacity(0.01)');
-  await until(async () => (await pin.evaluate('window.pinApi.bounds()')).width === 80);
-  assert.equal((await pin.evaluate('window.pinApi.bounds()')).height, 60);
+  await until(()=>pin.evaluate('innerWidth===80 && innerHeight===60'));
+  assert.ok(await pin.evaluate('Math.abs(window.pinApi.bounds().height-60)<=1'));
+  const tiny = await pin.evaluate('window.pinApi.bounds()');
+  for (const trigger of ['more', 'contextmenu']) {
+    await pin.evaluate(trigger === 'more' ? 'document.getElementById("more").click()' :
+      'document.dispatchEvent(new MouseEvent("contextmenu",{clientX:70,clientY:55}))');
+    await until(()=>pin.evaluate('innerWidth>=255 && innerHeight>=419'));
+    const details = await pin.evaluate(`(() => {
+      const menu = document.getElementById('pin-menu'), rect = menu.getBoundingClientRect();
+      const labels = [...menu.querySelectorAll('.pin-menu-label')].filter(n=>n.offsetWidth);
+      return { count:labels.length, clipped:labels.filter(n=>n.scrollWidth>n.clientWidth).map(n=>n.textContent),
+        fits:menu.scrollWidth<=menu.clientWidth && rect.left>=0 && rect.top>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight,
+        imageWidth:document.getElementById('pin-surface').offsetWidth };
+    })()`);
+    assert.ok(details.count>=15 && !details.clipped.length && details.fits && details.imageWidth===80,JSON.stringify(details));
+    await pin.send('Input.dispatchKeyEvent',{type:'keyDown',key:'End',code:'End',windowsVirtualKeyCode:35});
+    assert.equal(await pin.evaluate('document.activeElement.dataset.command'), 'close');
+    await pin.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await until(()=>pin.evaluate('innerWidth===80 && innerHeight===60 && document.activeElement.id==="more"'));
+    assert.deepEqual(await pin.evaluate('window.pinApi.bounds()'),tiny);
+  }
+  console.log('PASS 80×60 钉图两种菜单入口、完整标签、键盘导航和原位恢复');
   await pin.evaluate('window.pinApi.resize(360, 240); window.pinApi.setOpacity(1)');
-  await until(async () => (await pin.evaluate('window.pinApi.bounds()')).width === 360);
+  await until(()=>pin.evaluate('innerWidth===360'));
   const bounds=()=>pin.evaluate('window.pinApi.bounds()');const original=await bounds();
   await pin.evaluate(`document.getElementById('collapse').click(),true`);await until(async()=>Math.abs((await bounds()).height-60)<=1);
+  await until(()=>pin.evaluate('innerHeight<=61 && document.elementFromPoint(60,30)?.closest("#restore")!=null'));
   const small=await bounds();const start={x:small.width/2,y:small.height/2};
   await pin.send('Input.dispatchMouseEvent',{type:'mouseMoved',...start});
   await pin.send('Input.dispatchMouseEvent',{type:'mousePressed',...start,button:'left',buttons:1,clickCount:1});
   await pin.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:start.x+28,y:27,button:'left',buttons:1});await wait(140);
   await pin.send('Input.dispatchMouseEvent',{type:'mouseReleased',...start,button:'left',buttons:0,clickCount:1});await wait(100);
   const moved=await bounds();
-  assert.ok(moved.x>small.x+10,JSON.stringify({small,moved}));assert.ok(Math.abs(moved.height-small.height)<=1);assert.ok(Math.abs(moved.width-small.width)<=1);
+  assert.ok(moved.x>small.x+10,JSON.stringify({small,moved}));assert.ok(Math.abs(moved.height-small.height)<=1,JSON.stringify({small,moved}));assert.ok(Math.abs(moved.width-small.width)<=1);
   assert.equal(await pin.evaluate(`document.body.classList.contains('is-collapsed')`),true,'拖动松手不能误展开');
   await pin.evaluate(`document.getElementById('restore').click(),true`);await until(async()=>Math.abs((await bounds()).height-original.height)<=1);
   const expanded=await bounds();assert.ok(Math.abs(expanded.x-moved.x)<=1);assert.ok(Math.abs(expanded.y-moved.y)<=1);assert.ok(Math.abs(expanded.width-original.width)<=1);
@@ -71,7 +95,7 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
     await pin.evaluate(`document.getElementById('restore').click(),true`);await until(async()=>Math.abs((await bounds()).height-original.height)<=1);
     const size=await bounds();assert.ok(Math.abs(size.width-original.width)<=1);assert.ok(Math.abs(size.height-original.height)<=1);
   }
-  console.log('PASS 收起钉图真实鼠标拖动、松手不误展开、原尺寸与新位置保留、单击仍可展开');
+  console.log('PASS 收起钉图窗口内鼠标拖动、松手不误展开、原尺寸与新位置保留、单击仍可展开');
   await pin.evaluate('window.pinApi.close()');
   const targets=[path.join(process.env.SystemRoot||'C:\\Windows','System32','shell32.dll'),path.join(process.env.SystemRoot||'C:\\Windows','System32','imageres.dll')];
   const icons=await main.evaluate(`window.suira.apps.icons(${JSON.stringify(targets)})`);

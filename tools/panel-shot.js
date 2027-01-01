@@ -14,7 +14,8 @@ const { pathToFileURL } = require('node:url');
 const { spawn } = require('child_process');
 const assert = require('node:assert/strict');
 const { QUICK_PANEL_SIZE } = require('../lib/display-geometry');
-const { keyLayout, TOOLBOX_TOOLS } = require('../lib/keybindings');
+const { keyLayout, TOOLBOX_TOOLS, implementedPanelActions } = require('../lib/keybindings');
+const { COMMANDS } = require('../lib/search');
 const { bindingFixture, checkBindings } = require('./panel-bindings-check');
 const { checkKeycapMaterial } = require('./keycap-material-check');
 const CHECK_ONLY = process.argv.includes('--check');
@@ -196,6 +197,39 @@ async function capture(send, name) {
     assert.equal(initial.keys, 38, '固定键位必须完整');
     assert.equal(initial.rows, 4);
     assert.deepEqual(initial.errs, [], '面板初始化不应报错');
+
+    const coverage = await evaluate(send, `(() => {
+      const { actions, commandResults } = state;
+      const glyph = el => el.querySelector('svg')?.outerHTML;
+      try {
+        state.actions = ${JSON.stringify(implementedPanelActions())};
+        state.commandResults = ${JSON.stringify(COMMANDS)};
+        renderBindingActions();
+        renderCommands();
+        const bindings = [...document.querySelectorAll('#binding-action-list .binding-tool-icon')];
+        const commands = [...document.querySelectorAll('#command-list .command-icon')];
+        const parsed = markup => { const el = document.createElement('div'); el.innerHTML = markup; return glyph(el); };
+        const app = parsed(BINDING_GLYPHS.app);
+        const byAction = Object.fromEntries(bindings.map(el=>[el.dataset.action,glyph(el)]));
+        const byId = Object.fromEntries(commands.map(el=>[el.closest('[data-id]').dataset.id,glyph(el)]));
+        return {
+          bindings:bindings.length, commands:commands.length, unique:new Set(bindings.map(glyph)).size,
+          missing:[...bindings,...commands].filter(el=>!glyph(el)||glyph(el)===app||el.getAttribute('aria-hidden')!=='true').map(el=>el.parentElement.textContent),
+          notes:Object.keys(byId).filter(id=>byId[id]===byAction.note),
+          matched:byId['cmd.ocr']===byAction.ocr && byId['cmd.merge']===byAction['text-clean'] &&
+            byId['cmd.stepshot']===byAction.stepshot && byId['cmd.quick']===parsed(suiraIcons.svg('keyboard')) &&
+            byId['cmd.trail']===parsed(suiraIcons.svg('history'))
+        };
+      } finally {
+        Object.assign(state,{actions, commandResults});
+        renderBindingActions();
+        renderCommands();
+        document.getElementById('search').removeAttribute('aria-activedescendant');
+      }
+    })()`);
+    assert.deepEqual(coverage, {bindings:implementedPanelActions().length,commands:COMMANDS.length,
+      unique:implementedPanelActions().length, missing:[],notes:['cmd.note'],matched:true});
+    console.log('PASS 内置动作及搜索命令图标覆盖', coverage);
 
     // Check pixels, not just fillText calls. Unsupported CSS colours can
     // silently leave the foreground equal to the previous canvas fill.

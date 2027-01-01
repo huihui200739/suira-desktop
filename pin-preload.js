@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('pinApi', {
     return () => ipcRenderer.removeListener('pin:drag-ended', handler);
   },
   resize: (width, height) => ipcRenderer.send('pin:resize', { width, height }),
+  setMenuSpace: open => ipcRenderer.send('pin:menu-space', Boolean(open)),
   setOpacity: (value) => ipcRenderer.send('pin:opacity', value),
   collapse: (collapsed) => ipcRenderer.send('pin:collapse', Boolean(collapsed)),
   setPassthrough: (enabled, options) => ipcRenderer.invoke('pin:passthrough', { enabled: Boolean(enabled), hoverUnlock: Boolean(options?.hoverUnlock) }),

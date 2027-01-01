@@ -17,6 +17,15 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let keyMotion = null;
 
 const GLYPHS = {
+  'capture-translate': window.suiraIcons.svg('capture_translate'),
+  collect: window.suiraIcons.svg('collect'),
+  'collect-capture': window.suiraIcons.svg('collect_capture'),
+  'collect-session': window.suiraIcons.svg('collect_session'),
+  'desktop-icons': window.suiraIcons.svg('grid'),
+  stepshot: window.suiraIcons.svg('steps'),
+  agents: window.suiraIcons.svg('sparkle'),
+  quick: window.suiraIcons.svg('keyboard'),
+  trail: window.suiraIcons.svg('history'),
   calendar: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-12 4h2m4 0h2"/></svg>',
   markdown: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 16V8l3 4 3-4v8m6-8v8m-3-3 3 3 3-3"/></svg>',
   'long-capture': '<svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 7h8M8 10h8M12 13v6m-3-3 3 3 3-3"/></svg>',
@@ -39,6 +48,16 @@ const GLYPHS = {
   recorder: '<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="13" height="11" rx="2.5"/><path d="m16 10.2 5-3v9.6l-5-3z"/><circle cx="9.5" cy="12" r="2.2"/></svg>',
   'lan-share': '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 17.5h6.5m-2.5-2.5 2.5 2.5-2.5 2.5"/></svg>'
 };
+
+// Search recipes dispatch through a different action ID from the matching key.
+function commandGlyph(entry) {
+  if (entry.kind === 'task') return GLYPHS.shelf;
+  if (entry.kind === 'content') return entry.contentKind === 'image' ? GLYPHS['edit-image'] : GLYPHS.note;
+  const action = String(entry.action || '').replace(/^navigate:/, '');
+  if (action === 'recipe:clean-text') return GLYPHS['text-clean'];
+  if (action === 'recipe:capture-to-clean-text') return GLYPHS.ocr;
+  return Object.hasOwn(GLYPHS, action) ? GLYPHS[action] : BINDING_GLYPHS.app;
+}
 
 const PRO_TOOL_IDS = new Set([
   'stepshot', 'lan-share', 'voice'
@@ -633,7 +652,7 @@ function renderBindingActions() {
     const home = state.keys.find(key => key.actionId === action.id && key.state === 'bound');
     const current = home?.key === bindingState.key;
     return `<button type="button" data-binding-action="${escapeHtml(action.id)}" data-current="${current}" aria-pressed="${current}" ${current ? 'disabled' : ''} data-hint="${escapeHtml(action.hint || action.label)}">
-      <span class="binding-tool-icon" data-action="${escapeHtml(action.id)}">${GLYPHS[action.id] || BINDING_GLYPHS.app}</span>
+      <span class="binding-tool-icon" aria-hidden="true" data-action="${escapeHtml(action.id)}">${GLYPHS[action.id] || BINDING_GLYPHS.app}</span>
       <span>${escapeHtml(action.label)}</span><kbd>${escapeHtml(home?.key || '+')}</kbd>
     </button>`;
   }).join('');
@@ -1361,10 +1380,9 @@ function renderCommands() {
   }
   list.innerHTML = results.map((entry, index) => {
     const appPath=entry.kind==='app'?(entry.appPath||String(entry.id).replace(/^app:/,'')):'';
-    const action=String(entry.action||'').replace('navigate:','');
-    const glyph=appPath?appIconMarkup(appPath,'',entry.title):GLYPHS[action]||GLYPHS[entry.kind==='task'?'shelf':entry.contentKind==='image'?'edit-image':'note']||BINDING_GLYPHS.file;
+    const glyph=appPath?appIconMarkup(appPath,'',entry.title):commandGlyph(entry);
     return `<button id="result-${index}" class="command-item ${index === state.commandIndex ? 'is-selected' : ''}" type="button" role="option" tabindex="-1" title="${escapeHtml(entry.title)}" aria-selected="${index===state.commandIndex}" data-index="${index}" data-kind="${escapeHtml(entry.kind)}" data-id="${escapeHtml(entry.id)}">
-      <span class="command-icon" ${appPath?`data-icon-path="${escapeHtml(appPath)}"`:''}>${glyph}</span>
+      <span class="command-icon" aria-hidden="true" ${appPath?`data-icon-path="${escapeHtml(appPath)}"`:''}>${glyph}</span>
       <span class="command-copy"><b>${highlightQuery(entry.title, state.query)}</b><small>${escapeHtml(entry.subtitle || '')}</small></span>
       <span class="command-type">${({app:'应用',command:'工具',task:'任务',content:'内容'})[entry.kind]||'内容'}</span>${index < 9 ? `<kbd class="command-hotkey" aria-hidden="true">Alt+${index + 1}</kbd>` : ''}<kbd class="command-enter">↵</kbd>
     </button>`;

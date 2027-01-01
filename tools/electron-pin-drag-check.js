@@ -44,6 +44,60 @@ function windowsMouse() {
   };
 }
 
+async function checkPinModes(pin) {
+  const modes = {
+    'ocr-btn':'menu-ocr', 'live-text-btn':'menu-live', 'in-place-translate-btn':'menu-translate',
+    'diff-btn':'menu-diff', 'passthrough-btn':'passthrough-item'
+  };
+  const click = id => pin.evaluate(`document.getElementById('${id}').click()`);
+  const check = async active => {
+    await waitFor(() => pin.evaluate(`Object.entries(${JSON.stringify(modes)}).every(([id, item]) => {
+      const button = document.getElementById(id), option = document.getElementById(item);
+      const enabled = id === ${JSON.stringify(active)};
+      return button.getAttribute('aria-pressed') === String(enabled) &&
+        option.getAttribute('role') === 'menuitemcheckbox' && option.getAttribute('aria-checked') === String(enabled) &&
+        button.classList.contains('is-active') === enabled && option.classList.contains('is-active') === enabled;
+    })`), '钉图模式与菜单状态不一致 ' + active);
+  };
+  await check(null);
+  await click('ocr-btn');
+  await check('ocr-btn');
+  await click('more');
+  await click('menu-ocr');
+  await check(null);
+  for (const id of ['live-text-btn', 'in-place-translate-btn', 'diff-btn']) {
+    await click('more');
+    await click(modes[id]);
+    await check(id);
+  }
+  await click('more');
+  await pin.send('Input.dispatchKeyEvent', {type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  assert.equal(await pin.evaluate('document.getElementById("more").getAttribute("aria-expanded")'), 'false');
+  await check('diff-btn');
+  await click('passthrough-btn');
+  await check('passthrough-btn');
+  await click('passthrough-unlock');
+  await check(null);
+  console.log('PASS 钉图五个模式的按钮、菜单、互斥切换和 Esc 退出菜单');
+
+  await pin.evaluate('pinApi.resize(80,60)');
+  await waitFor(() => pin.evaluate('innerWidth===80 && innerHeight===60'), '最小钉图尺寸未就绪');
+  await click('more');
+  await waitFor(() => pin.evaluate(`(() => {
+    const menu = document.getElementById('pin-menu');
+    const labels = [...menu.querySelectorAll('.pin-menu-label')].filter(el => el.offsetWidth);
+    return innerWidth>=255 && innerHeight>=200 && !menu.hidden && menu.scrollWidth<=menu.clientWidth &&
+      labels.length>=15 && labels.every(el=>el.scrollWidth<=el.clientWidth);
+  })()`), '最小钉图菜单被裁切');
+  await click('menu-ocr');
+  await check('ocr-btn');
+  await waitFor(() => pin.evaluate('innerWidth===80 && innerHeight===60'), '执行菜单操作后未还原尺寸');
+  await click('ocr-btn');
+  await pin.evaluate('pinApi.resize(320,200)');
+  await waitFor(() => pin.evaluate('innerWidth===320 && innerHeight===200'), '未恢复拖动测试尺寸');
+  console.log('PASS 最小钉图菜单完整显示，执行提字操作后恢复原尺寸');
+}
+
 async function run() {
   const exe = [process.env.SUIRA_ELECTRON, 'C:\\suira-electron\\electron.exe', path.join(os.homedir(), 'suira-electron-dist', 'electron.exe'), require('electron')].find(file => file && fs.existsSync(file));
   assert.ok(exe, '需要 Electron');
@@ -71,7 +125,10 @@ async function run() {
         if (!${nativeMouse}) panelNative.startNativeDrag = () => null;
         const pins = createPinWindows({ windowIpc, BrowserWindow, screen, nativeImage, app, panelNative,
           findImage: () => null, onClosed: () => {}, prepareFloatingSurface: () => {}, toastToUser: () => {},
-          writeClipboardText: async () => {}, recognizePinImage: async () => ({ text: 'OCR-OK', boxes: [] }) });
+          writeClipboardText: async () => {},
+          recognizePinImage: async () => ({ text: 'OCR-OK', boxes: [{text:'OCR-OK',x:.1,y:.2,w:.4,h:.1}] }),
+          translatePinText: async () => ({ text:'译文' }),
+          readClipboardImage: async () => ({ok:true,dataUrl:png.toDataURL()}) });
         pins.registerIpc();
         windowIpc.handle('actions:list', () => []);
         const { x, y } = screen.getPrimaryDisplay().workArea;
@@ -162,6 +219,7 @@ async function run() {
     await pin.evaluate('window.pinApi.resize(320, 200)');
     await waitFor(async () => Math.abs((await bounds()).width - 320) <= 1, '钉图初始尺寸未就绪');
     const original = await bounds();
+    if (!nativeMouse) await checkPinModes(pin);
     let physical;
     if (nativeMouse) {
       physical = JSON.parse(await waitFor(() => fs.existsSync(origin) && fs.readFileSync(origin, 'utf8'), '没拿到测试窗口的物理坐标'));

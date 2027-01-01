@@ -19,6 +19,7 @@ body.is-dragging .pin-bar { opacity:0 !important;pointer-events:none !important;
 .pin-bar button:hover:not(:disabled) { background:var(--control-selected);color:var(--ink); }
 .pin-bar button:focus-visible { outline:2px solid var(--overlay-focus-ring, var(--focus-ring));outline-offset:2px;z-index:2; }
 .pin-bar #more.has-active-overflow::after { content:'';position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:var(--overlay-frame-edge, var(--accent-9));pointer-events:none; }
+.pin-bar button[aria-pressed="true"]::after { content:'';position:absolute;bottom:1px;width:10px;height:2px;border-radius:2px;background:currentColor; }
 .pin-bar button [data-icon] { display:grid;place-items:center; }
 .pin-bar button svg { display:block;width:18px;height:18px; }
 .pin-bar button:disabled,.pin-compact-adjust button:disabled { opacity:.45;cursor:default; }
@@ -65,7 +66,7 @@ body.is-passthrough.is-passthrough-ghost #pin-diff-canvas {
 .pin-ocr-result textarea { width:100%;height:78px;resize:vertical;padding:6px 8px;border:0.5px solid var(--line);border-radius:var(--radius-sm);background:var(--control-field);color:var(--ink);font:400 12.5px/1.65 var(--font-ui);text-autospace:normal;line-break:strict;user-select:text;outline:none; }
 #ocr-btn.is-active,#passthrough-btn.is-active { background:var(--overlay-tool-active-bg, var(--accent-3));color:var(--overlay-tool-active-ink, var(--accent-11));box-shadow:inset 0 0 0 1px var(--overlay-tool-active-edge, transparent); }
 .pin-menu {
-  position: fixed; z-index: 10;
+  position: fixed; z-index: 21;
   width: min(244px, calc(100% - 12px)); max-height: calc(100% - 12px);
   overflow: auto; padding: 6px; border-radius: 14px;
   border: 1px solid var(--overlay-capsule-edge, var(--line-strong));
@@ -101,6 +102,7 @@ body.is-passthrough.is-passthrough-ghost #pin-diff-canvas {
 .pin-menu-val { font-size: var(--text-1); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .pin-menu-check { font-size: 12px; font-weight: 700; color: var(--accent-11); padding: 0 3px; }
 .pin-menu > button.is-active { background: var(--overlay-tool-active-bg, var(--accent-3)); color: var(--overlay-tool-active-ink, var(--accent-11)); font-weight: 600; }
+.pin-menu > button.is-active::after { content:'';width:8px;height:4px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none; }
 .pin-menu > button:hover, .pin-menu > button:focus-visible, .pin-compact-adjust > button:hover:not(:disabled), .pin-compact-adjust > button:focus-visible { background: var(--control-selected); }
 .pin-menu > button.is-danger:hover, .pin-menu > button.is-danger:focus-visible { background: var(--red-3); color: var(--red-11); }
 .pin-menu > button:focus-visible, .pin-compact-adjust > button:focus-visible { outline: 2px solid var(--overlay-focus-ring, var(--focus-ring)); outline-offset: -2px; }

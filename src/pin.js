@@ -31,7 +31,7 @@
       $('pin-notice').hidden = true;
     };
   }
-  let menuAnchor;
+  let menuAnchor, menuOrigin;
   function syncOverflowUi() {
     const entries = [
       ['ocr-btn', 'menu-ocr', ocrMode],
@@ -45,10 +45,11 @@
     for (const [btnId, menuId, active] of entries) {
       const btn = $(btnId);
       const menuItem = $(menuId);
-      if (menuItem && menuItem.getAttribute('role') !== 'menuitemcheckbox') {
-        menuItem.classList.toggle('is-active', Boolean(active));
-      }
-      if (btn && !btn.hidden) {
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      menuItem.classList.toggle('is-active', active);
+      menuItem.setAttribute('aria-checked', String(active));
+      if (!btn.hidden) {
         const hiddenByLayout = getComputedStyle(btn).display === 'none';
         if (hiddenByLayout) {
           hiddenCount += 1;
@@ -101,8 +102,6 @@
     setPassthroughGhost(false);
     document.body.classList.toggle('is-passthrough', passthrough);
     $('passthrough-unlock').hidden = !passthrough;
-    $('passthrough-btn').classList.toggle('is-active', passthrough);
-    $('passthrough-item').setAttribute('aria-checked', String(passthrough));
     syncOverflowUi();
     if (passthrough) {
       ocrSeq += 1;
@@ -123,7 +122,9 @@
     try {
       const result = await api.setPassthrough(target);
       if (!result?.ok) throw Error(result?.error || '鼠标穿透切换失败');
-      applyPassthroughState(result.passthrough);
+      // The main process also broadcasts external changes. Use only that ordered
+      // stream so a late reply cannot turn the mode back on and close a new menu.
+      if (!api.onPassthrough) applyPassthroughState(result.passthrough);
     } catch (error) { notify(error.message, true); }
   }
   function exitOcrMode(invalidate = false) {
@@ -132,7 +133,6 @@
     ocrDrag = null;
     $('pin-ocr-overlay').hidden = true;
     $('pin-ocr-box').hidden = true;
-    $('ocr-btn').classList.remove('is-active');
     syncOverflowUi();
   }
   function enterOcrMode() {
@@ -147,7 +147,6 @@
     ocrDrag = null;
     $('pin-ocr-box').hidden = true;
     $('pin-ocr-overlay').hidden = false;
-    $('ocr-btn').classList.add('is-active');
     syncOverflowUi();
   }
   function renderedImageRect() {
@@ -219,10 +218,22 @@
   function hideMenu(restore = false) {
     menu.hidden = true;
     $('more').setAttribute('aria-expanded', 'false');
+    if (menuOrigin) {
+      menuOrigin = null;
+      api.setMenuSpace(false);
+      const surface = $('pin-surface');
+      for (const key of ['width', 'height', 'left', 'top']) surface.style.removeProperty(key);
+    }
     if (restore) $(collapsed ? 'restore' : 'more').focus({ preventScroll: true });
   }
   function positionMenu() {
     if (menu.hidden) return;
+    if (menuOrigin) {
+      // Keep the image at its original screen coordinates near work-area edges.
+      const surface = $('pin-surface');
+      surface.style.left = (menuOrigin.x - window.screenX) + 'px';
+      surface.style.top = (menuOrigin.y - window.screenY) + 'px';
+    }
     const anchor = $(collapsed ? 'restore' : 'more').getBoundingClientRect();
     const width = menu.offsetWidth;
     const height = menu.offsetHeight;
@@ -232,14 +243,23 @@
     menu.style.top = Math.max(6, Math.min(innerHeight - height - 6, y)) + 'px';
   }
   function openMenu(anchor, focus = true) {
+    if (!menuOrigin && api.setMenuSpace && (innerWidth < 256 || innerHeight < 200)) {
+      menuOrigin = { x: window.screenX, y: window.screenY };
+      const surface = $('pin-surface');
+      surface.style.width = innerWidth + 'px';
+      surface.style.height = innerHeight + 'px';
+      api.setMenuSpace(true);
+    }
     menuAnchor = anchor;
     menu.hidden = false;
+    menu.scrollTop = 0;
     $('more').setAttribute('aria-expanded', 'true');
     positionMenu();
     if (focus) menu.querySelector('[data-command=copy]').focus({ preventScroll: true });
   }
   new ResizeObserver(positionMenu).observe(menu);
   window.addEventListener('resize', positionMenu);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hideMenu(); });
   window.PinUI = { revealMenu: () => openMenu(undefined, false) };
   updateControls();
   api.onPassthrough?.(applyPassthroughState);
@@ -266,7 +286,7 @@
     hideMenu();
     if (name === 'close') { api.close(); return; }
     if (name === 'collapse') { collapse(); return; }
-    if (name === 'ocr') { enterOcrMode(); return; }
+    if (name === 'ocr') { toggleOcrMode(); return; }
     if (name === 'live') { toggleLiveText(); return; }
     if (name === 'in-place-translate') { toggleInPlaceTranslate(); return; }
     if (name === 'diff') { toggleDiffMode(); return; }
@@ -307,7 +327,8 @@
   $('zoom-out').onclick = () => zoom(scale - .1);
   $('opacity-up').onclick = () => fade(opacity + .1);
   $('opacity-down').onclick = () => fade(opacity - .1);
-  $('ocr-btn').onclick = () => { if (ocrMode) exitOcrMode(true); else enterOcrMode(); };
+  function toggleOcrMode() { if (ocrMode) exitOcrMode(true); else enterOcrMode(); }
+  $('ocr-btn').onclick = toggleOcrMode;
   function fullImagePng() {
     const img = $('pin-image');
     if (!img.naturalWidth || !img.naturalHeight) return '';
@@ -356,8 +377,6 @@
     const layer = $('pin-live-layer');
     if (!layer) return;
     const show = (liveTextActive || inPlaceTranslated) && liveBoxes.length > 0 && !collapsed && !textMode && !diffActive;
-    $('live-text-btn')?.classList.toggle('is-active', liveTextActive);
-    $('in-place-translate-btn')?.classList.toggle('is-active', inPlaceTranslated);
     syncOverflowUi();
     if (!show) {
       layer.hidden = true;
@@ -556,7 +575,6 @@
     $('pin-diff-canvas').hidden = true;
     $('pin-diff-bar').hidden = true;
     $('pin-split-handle').hidden = true;
-    $('diff-btn')?.classList.remove('is-active');
     syncOverflowUi();
   }
   function renderDiffCanvas() {
@@ -663,7 +681,6 @@
     renderLiveLayer();
     diffActive = true;
     $('pin-diff-bar').hidden = false;
-    $('diff-btn')?.classList.add('is-active');
     syncOverflowUi();
     const statEl = $('pin-diff-stat');
     if (diffResult.exactMatch) {
@@ -802,7 +819,7 @@
     const item = event.target.closest('[data-command],[data-adjust]');
     if (!item) return;
     if (item.dataset.command) command(item.dataset.command);
-    else { $(item.dataset.adjust).click(); hideMenu(true); }
+    else { hideMenu(true); $(item.dataset.adjust).click(); }
   });
   document.addEventListener('contextmenu', event => {
     event.preventDefault();
@@ -867,7 +884,11 @@
 
   document.addEventListener('pointerdown', event => {
     if (passthrough) return;
-    if (!menu.hidden && !menu.contains(event.target) && !event.target?.closest?.('#more')) hideMenu();
+    if (!menu.hidden && !menu.contains(event.target) && !event.target?.closest?.('#more')) {
+      const expanded = Boolean(menuOrigin);
+      hideMenu();
+      if (expanded) return;
+    }
     if (ocrMode) {
       if (event.button !== 0 || event.target?.closest?.('button,.pin-menu,.pin-bar,.pin-ocr-result')) return;
       prevPressMoved = lastPressMoved;
@@ -970,7 +991,7 @@
   });
 
   document.addEventListener('wheel', event => {
-    if (passthrough || collapsed) return;
+    if (passthrough || collapsed || menuOrigin) return;
     if (event.target?.closest?.('.pin-ocr-result,.pin-menu')) return;
     if (event.ctrlKey || event.shiftKey || event.altKey) {
       event.preventDefault();
@@ -991,11 +1012,11 @@
     if ([' ', 'Enter'].includes(event.key) && event.target?.closest?.('button,input,select,textarea,[role=slider]')) return;
     if (event.key === 'Escape') {
       event.preventDefault();
+      if (!menu.hidden) { hideMenu(true); return; }
       if (ocrMode) { exitOcrMode(true); return; }
       if (diffActive) { exitDiffMode(); return; }
       if (liveTextActive || inPlaceTranslated) { liveTextActive = false; inPlaceTranslated = false; renderLiveLayer(); return; }
       if (!$('pin-ocr-result').hidden) { $('pin-ocr-result').hidden = true; return; }
-      if (!menu.hidden) { hideMenu(true); return; }
       api.close();
       return;
     }
@@ -1007,7 +1028,7 @@
     if ((event.ctrlKey || event.metaKey) && event.key === '0') { event.preventDefault(); command('reset'); return; }
     if (menu.hidden && !event.ctrlKey && !event.altKey && !event.metaKey) {
       const k = event.key.toLowerCase();
-      if (k === 'o' && !textMode) { event.preventDefault(); if (ocrMode) exitOcrMode(true); else enterOcrMode(); return; }
+      if (k === 'o' && !textMode) { event.preventDefault(); toggleOcrMode(); return; }
       if (k === 'l' && !textMode) { event.preventDefault(); toggleLiveText(); return; }
       if (k === 'y' && !textMode) { event.preventDefault(); toggleInPlaceTranslate(); return; }
       if (k === 'd' && !textMode) { event.preventDefault(); toggleDiffMode(false); return; }

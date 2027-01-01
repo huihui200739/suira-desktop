@@ -5,6 +5,7 @@
   const circle = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
   const path = d => `<path d="${d}"/>`;
   const frame = path('M3 9V6q0-2 2-2h4m6 0h4q2 0 2 2v3m0 6v3q0 2-2 2h-4m-6 0H5q-2 0-2-2v-3');
+  const squareFrame = path('M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4');
   const drawings = {
     subtract: path('M5 12h14'),
     add: path('M5 12h14M12 5v14'),
@@ -36,6 +37,10 @@
     flow: rect(3,3,7,10) + rect(3,17,7,4,1.5) + rect(14,3,7,6) + rect(14,13,7,8),
     crop: path('M7 3v12q0 2 2 2h12M3 7h12q2 0 2 2v12'),
     capture: frame + path('M8 12h8m-4-4v8'),
+    capture_translate: squareFrame + path('m8 16 4-9 4 9m-6.5-3h5'),
+    collect: path('M12 3v12m-4-4 4 4 4-4M6 3q-3 0-3 3v12q0 3 3 3h12q3 0 3-3V6q0-3-3-3'),
+    collect_capture: squareFrame + path('M12 7v10m-4-4 4 4 4-4'),
+    collect_session: path('m3 7.5 9-4.5 9 4.5-9 4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5'),
     pen: path('m4 20 4.7-1.2L20 7.5a2.5 2.5 0 0 0-3.5-3.6L5.2 15.2 4 20ZM14 6.5l3.5 3.5'),
     arrow: path('M5 19 19 5M8 5h11v11'),
     line: path('M5 19 19 5'),

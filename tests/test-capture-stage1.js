@@ -324,6 +324,7 @@ function makeValidPngBuffer(w = 4, h = 4) {
     windowIpc: fakeWindowIpc,
     BrowserWindow: { fromWebContents: () => fakeWin },
     screen: {
+      getDisplayMatching: () => ({ workArea: { x: -1280, y: -200, width: 1280, height: 900 } }),
       getCursorScreenPoint: () => ({ x: 100, y: 100 }),
       getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } })
     },
@@ -345,6 +346,25 @@ function makeValidPngBuffer(w = 4, h = 4) {
   pins.registerIpc();
   pins.create(validDataUrl, { width: 320, height: 240 });
   const ev = { sender: fakeWin.webContents };
+
+  const normal = fakeWin.getBounds();
+  const tiny = { x: -80, y: 640, width: 80, height: 60 };
+  listeners.get('pin:resize')(ev, tiny);
+  fakeWin.setBounds(tiny);
+  const menuSpace = open => listeners.get('pin:menu-space')(ev, open);
+  menuSpace(true);
+  menuSpace(true);
+  assert.deepEqual(fakeWin.getBounds(), { x: -256, y: 280, width: 256, height: 420 });
+  assert.deepEqual(pins.getSnapshots()[0].bounds, tiny, '菜单临时尺寸不能写入工作区');
+  menuSpace(false);
+  menuSpace(false);
+  assert.deepEqual(fakeWin.getBounds(), tiny);
+  menuSpace(true);
+  listeners.get('pin:resize')(ev, { width: 120, height: 90 });
+  menuSpace(false);
+  assert.deepEqual(fakeWin.getBounds(), { ...tiny, width: 120, height: 90 }, '缩放应以原窗口为锚点');
+  listeners.get('pin:resize')(ev, normal);
+  fakeWin.setBounds(normal);
 
   for (const expected of [true, false, true]) {
     pins.toggleVisibility();
