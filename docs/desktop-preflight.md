@@ -4,7 +4,7 @@
 
 | 验收包 | 值 |
 | --- | --- |
-| 文件 | `dist/Suira-0.2.128-x64.exe` |
+| 本地验收包归档 | `dist/preflight-0.2.128/Suira-0.2.128-x64.exe` |
 | 字节数 | 142034121 |
 | SHA-256 | `34E9851A5C651921788CFEEE7241C4852BA2711AA95B55E57162CA6D086DB738` |
 
@@ -38,6 +38,8 @@
 
 运行 `npm run verify:displays` 可复测显示器几何、原生逻辑、Chromium 虚拟双屏和 Electron 窗口。虚拟双屏测试需本地 Chromium 支持 `Emulation.addScreen`。单独运行 `tools/electron-pin-drag-check.js` 时可通过 `SUIRA_TEST_DPI` 指定缩放倍数。
 
-## 正式发布前仍需验证
+## 0.2.129 发布记录与待补实测
 
-本机仅连接一台物理显示器。需在两台以上物理显示器上复测混合 DPI 跨屏框选、钉图跨屏拖动、主副屏切换和热插拔，再确认保存图像与选区一致、窗口仍可找回。正式构建需使用新版本号，并根据发布要求核实签名与更新路径。
+上述修复已随 [0.2.129](https://github.com/huihui200739/suira-updates/releases/tag/v0.2.129) 发布。正式包未签名，已通过隔离安装、覆盖升级、卸载及从线上 0.2.128 增量下载的校验。详见[发布清单](release-0.2.129.json)和[更新验证](updater-public-0.2.129-verification.json)。
+
+本机仅连接一台物理显示器。仍需在两台以上物理显示器上复测混合 DPI 跨屏框选、钉图跨屏拖动、主副屏切换和热插拔，再确认保存图像与选区一致、窗口仍可找回。
