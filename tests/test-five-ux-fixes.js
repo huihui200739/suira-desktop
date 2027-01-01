@@ -1121,6 +1121,7 @@ async function main() {
     let beginCalls = 0;
     let endCalls = 0;
     let setPosFlags = 0;
+    let physical = { x:100, y:100, width:320, height:200 };
     const mockKoffi = {
       struct: (spec) => spec,
       sizeof: () => 48,
@@ -1137,8 +1138,16 @@ async function main() {
           if (name === 'GetSystemMetrics') return () => 0;
           if (name === 'GetAsyncKeyState') return () => (buttonDown ? -32768 : 0);
           if (name === 'GetCursorPos') return (pt) => { pt.x = cursor.x; pt.y = cursor.y; return 1; };
-          if (name === 'GetWindowRect') return (_hwnd, rect) => { rect.left = 100; rect.top = 100; rect.right = 420; rect.bottom = 300; return 1; };
-          if (name === 'SetWindowPos') return (_h, _a, _x, _y, _w, _hh, flags) => { setPosFlags = flags; return 1; };
+          if (name === 'GetWindowRect') return (_hwnd, rect) => {
+            const {x,y,width,height}=physical;
+            Object.assign(rect,{left:x,top:y,right:x+width,bottom:y+height});
+            return 1;
+          };
+          if (name === 'SetWindowPos') return (_h, _a, x, y, _w, _hh, flags) => {
+            setPosFlags = flags;
+            Object.assign(physical,{x,y});
+            return 1;
+          };
           return () => 0;
         }
       })
@@ -1176,6 +1185,31 @@ async function main() {
     assert.equal(endCalls, 1, '结束拖拽必须调用 timeEndPeriod(1) 避免泄漏');
     assert.deepEqual(currentBounds, { x: 140, y: 130, width: 352, height: 220 }, '松手后必须保留并校准到拖拽期间的新尺寸 352x220，绝不回退到 320x200');
     assert.equal(setBoundsCalls.length, 1);
+
+    // Simulate Windows resizing the HWND after a 100% -> 150% crossing
+    // while the pointer is held still, then moving back to the left screen.
+    physical = {x:-500, y:200, width:320, height:200};
+    cursor = {x:-260,y:250};
+    buttonDown = true;
+    const screen = {getAllDisplays:()=>[
+      {scaleFactor:1, workArea:{x:-1280,y:0,width:1280,height:960}},
+      {scaleFactor:1.5,workArea:{x:0,y:0,width:1707,height:1067}}
+    ],dipToScreenRect:(_,area)=>area.x<0?area:{x:0,y:0,width:2560,height:1600}};
+    const crossing=panelNative.startNativeDrag(fakeWin,{screen});
+    try {
+      cursor = {x:800,y:500};
+      await new Promise(r=>setTimeout(r,35));
+      physical.width=480; physical.height=300;
+      await new Promise(r=>setTimeout(r,35));
+      assert.equal(physical.x,440,'75% horizontal grab point should follow the cursor after DPI change');
+      assert.equal(physical.y,425,'25% vertical grab point should follow the cursor after DPI change');
+      cursor = {x:-260,y:250};
+      await new Promise(r=>setTimeout(r,35));
+      physical.width=320; physical.height=200;
+      await new Promise(r=>setTimeout(r,35));
+      assert.deepEqual(physical,{x:-500,y:200,width:320,height:200});
+    } finally { crossing.stop(); }
+    assert.equal(endCalls,2);
 
     const pinWinSrc = fs.readFileSync(path.join(ROOT, 'lib', 'pin-windows.js'), 'utf8');
     const previewIpcSrc = fs.readFileSync(path.join(ROOT, 'lib', 'clipboard-preview-ipc.js'), 'utf8');

@@ -78,6 +78,40 @@ async function run() {
         const png = nativeImage.createFromBitmap(Buffer.alloc(320 * 200 * 4, 255), { width: 320, height: 200 });
         const win = pins.create(png.toDataURL(), { width: 320, height: 200 }, null,
           { bounds: { x: x + 80, y: y + 80, width: 320, height: 200 } });
+        // Exercise a real hidden BrowserWindow with simulated display events.
+        // Keep the synthetic remaining area inside the physical work area.
+        if (!${nativeMouse}) {
+          const { EventEmitter } = require('node:events');
+          const { watchEnvironment } = require(${JSON.stringify(path.join(root,'lib/desktop-lifecycle.js'))});
+          const fs = require('node:fs');
+          const trigger = ${JSON.stringify(path.join(temp,'disconnect'))};
+          const output = ${JSON.stringify(path.join(temp,'recovered.json'))};
+          const layout = new EventEmitter();
+          const watch = setInterval(() => {
+            if (!fs.existsSync(trigger)) return;
+            clearInterval(watch);
+            const area = screen.getPrimaryDisplay().workArea;
+            const remaining = {x:area.x+area.width-380, y:area.y, width:380, height:area.height};
+            win.hide();
+            win.setBounds({x:area.x+8,y:area.y+12,width:320,height:200});
+            const before = win.getBounds();
+            const stop = watchEnvironment({
+              screen:layout,powerMonitor:new EventEmitter(),positionPanel:()=>{},positionIsland:()=>{},
+              report:(_level,_name,error)=>{throw error;},
+              positionPins:()=>{
+                pins.recoverDisplays([{workArea:remaining}]);
+                const hidden = !win.isVisible();
+                win.showInactive();
+                setTimeout(()=>{
+                  fs.writeFileSync(output,JSON.stringify({before,remaining,hidden,after:win.getBounds()}));
+                  stop();
+                },100);
+              }
+            });
+            layout.emit('display-removed');
+            layout.emit('display-metrics-changed');
+          },50);
+        }
         // Local CDP input goes directly to the web view. Keep physical mouse
         // moves from releasing pointer capture between simulated drag steps.
         if (!${nativeMouse}) win.setIgnoreMouseEvents(true);
@@ -288,6 +322,16 @@ async function run() {
       await waitFor(() => pin.evaluate('!document.getElementById("pin-ocr-result").hidden && document.getElementById("pin-ocr-text").value === "OCR-OK"'), '拖动后进入提字模式原地双击未触发整图识别');
     }
     console.log(`PASS 钉图连续拖动、尺寸不变、收起拖动不误展开、点击恢复（${mouse ? 'Windows 鼠标' : 'Electron 鼠标事件'}，DPI ${dpi}）`);
+    if (!nativeMouse) {
+      fs.writeFileSync(path.join(temp,'disconnect'),'');
+      const output = path.join(temp,'recovered.json');
+      await waitFor(()=>fs.existsSync(output),'模拟拔屏后未处理钉图位置');
+      const {before,after,remaining,hidden}=JSON.parse(fs.readFileSync(output,'utf8'));
+      assert.ok(hidden && before.x+before.width<remaining.x,'确认测试窗隐藏并且原位置已离屏');
+      assert.ok(Math.abs(after.x-remaining.x)<=1 && Math.abs(after.y-before.y)<=1 &&
+        Math.abs(after.width-before.width)<=1 && Math.abs(after.height-before.height)<=1,JSON.stringify({after,before,remaining}));
+      console.log('PASS 模拟拔屏后真实钉图保持隐藏，恢复时位置可见且尺寸稳定');
+    }
   } finally {
     try { mouse?.close(); } finally { pin?.ws.close(); }
     if (child?.pid && child.exitCode === null && child.signalCode === null) {

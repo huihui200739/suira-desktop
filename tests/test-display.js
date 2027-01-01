@@ -10,6 +10,16 @@ const t = (n, f) => { try { f(); console.log('  PASS  ' + n); pass++; } catch (e
 const mk = (id, x, y, width, height, scaleFactor = 1) => ({ id, bounds: { x, y, width, height }, scaleFactor });
 
 console.log('\n== 虚拟桌面并集 ==');
+t('截图采集期间允许枚举顺序变化，拒绝拔屏、换屏、移动、旋转和 DPI 变化', () => {
+  const { sameCaptureLayout } = require('../lib/display-geometry');
+  const left = mk(0,-1280,0,1280,720), primary = mk(1,0,0,1707,1067,1.5);
+  const before = [primary,left];
+  assert.ok(sameCaptureLayout(before,[left,primary]));
+  assert.ok(!sameCaptureLayout(before,[primary]));
+  for (const change of [{id:2},{rotation:180},{scaleFactor:1.25},{bounds:{...left.bounds,y:-80}}]) {
+    assert.ok(!sameCaptureLayout(before,[primary,{...left,...change}]));
+  }
+});
 t('单屏：并集即自身', () => {
   const r = unionBounds([mk(1, 0, 0, 1920, 1080)]);
   assert.deepStrictEqual(r, { x: 0, y: 0, width: 1920, height: 1080 });

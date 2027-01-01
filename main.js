@@ -145,7 +145,7 @@ const { ForegroundProbe } = require('./lib/foreground-probe');
 const { DEFAULT_BINDINGS, DEFAULT_MOMENTARY_BINDINGS, ShortcutManager, normalizeAccelerator, validateMomentaryAccelerator, momentaryConflict } = require('./lib/shortcuts');
 const { DEDICATED_LABELS, diagnoseShortcutConflicts } = require('./lib/shortcut-conflicts');
 const { KeyVault, decryptItem } = require('./lib/crypto-store');
-const { unionBounds, maxScaleFactor, tileLayout, sanitizeWindowBounds, QUICK_PANEL_SIZE, quickPanelBounds,
+const { unionBounds, maxScaleFactor, tileLayout, sameCaptureLayout, sanitizeWindowBounds, QUICK_PANEL_SIZE, quickPanelBounds,
   clampQuickPosition, clipboardShelfBounds, computeClipboardPreviewBounds, roundedWindowShape } = require('./lib/display-geometry');
 const { InputInjector } = require('./lib/input-injector');
 const {clipboardTarget,currentPasteTarget}=require('./lib/clipboard-session');
@@ -3363,6 +3363,8 @@ function applyOverlayBounds(win, bounds) {
   }
 }
 
+class DisplayCaptureError extends Error {}
+
 async function showOverlayWindow(payload, revision = regionCaptureRevision) {
   // Freeze the destination shown for this gesture, even if the session expires while selecting.
   if (payload.intent === 'shelf') payload.collectionTarget = quickCollect.gesture();
@@ -3382,6 +3384,11 @@ async function showOverlayWindow(payload, revision = regionCaptureRevision) {
   }
   if (revision !== regionCaptureRevision) return false;
   if (!overlayWindow || overlayWindow.isDestroyed()) throw new Error('截图覆盖层创建失败');
+  // A display can be reconfigured while capture or the renderer is loading.
+  // Never stretch an old desktop over the new layout, or discard an open edit.
+  if (!payload.reedit && payload.captureBackend && !sameCaptureLayout(payload.displays, screen.getAllDisplays())) {
+    throw new DisplayCaptureError('显示器布局已变化，请重新截图。');
+  }
   // 先通知渲染层 reset + 取新画面，再显示窗口：
   // 反过来做会有一帧左右先露出上一轮的旧截图（预热窗口的副作用）。
   overlayWindow.webContents.send('capture:shown', { reedit: Boolean(payload.reedit) });
@@ -3494,7 +3501,7 @@ async function beginScreenCapture(source = 'panel', options = {}) {
     tiles = collectDesktopTiles(displays, sources, virtualBounds, maxScale);
     }
     if (revision !== regionCaptureRevision) return cancelled;
-    if (!tiles) throw new Error('未能读取完整的屏幕画面，请检查显示器连接后重新截图。');
+    if (!tiles) throw new DisplayCaptureError('未能读取完整画面，请检查显示器连接后重新截图。');
 
     const primaryDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     capturePayload = {
@@ -3512,6 +3519,7 @@ async function beginScreenCapture(source = 'panel', options = {}) {
       displays: displays.map((d) => ({
         id: d.id,
         bounds: d.bounds,
+        rotation: d.rotation || 0,
         scaleFactor: d.scaleFactor || 1
       })),
       snapRects,
@@ -3526,8 +3534,13 @@ async function beginScreenCapture(source = 'panel', options = {}) {
     if (revision !== regionCaptureRevision) return cancelled;
     capturePayload = null;
     captureBusy = false;
+    scheduleIdleTeardown(overlayWindow, '截图', HOT_WINDOW_IDLE_MS);
     restoreMainAfterCapture();
-    if (mainWindow) {
+    const hasMain = mainWindow && !mainWindow.isDestroyed();
+    if (error instanceof DisplayCaptureError && !(hasMain && mainWindow.isVisible())) {
+      desktopToast.show({title:'截图未完成',subtitle:error.message,type:'error'})
+        .catch(err=>reportDiagnostic('warn','capture-display-toast',err));
+    } else if (hasMain) {
       mainWindow.webContents.send('app:toast', { message: error.message || '截图失败', type: 'error' });
     }
     return { ok: false, error: error.message };
@@ -7777,7 +7790,8 @@ async function initialize() {
   };
   stopEnvironment=require('./lib/desktop-lifecycle').watchEnvironment({
     screen,powerMonitor:require('electron').powerMonitor,positionPanel:reclampQuickCustomPosition,
-    positionIsland:repositionIsland,save:flushNotes,resume:()=>recoveryCenter.tick(),report:reportDiagnostic
+    positionIsland:repositionIsland,positionPins:pins.recoverDisplays,
+    save:flushNotes,resume:()=>recoveryCenter.tick(),report:reportDiagnostic
   });
   // 原生助手保持热启动；系统缺少编译器时使用 PowerShell 兼容路径。
   scheduleForegroundStop();

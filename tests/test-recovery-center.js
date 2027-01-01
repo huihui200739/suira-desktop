@@ -84,12 +84,13 @@ async function test(){
     const powerMonitor=new EventEmitter(),screen=new EventEmitter(),events=[];
     const stop=watchEnvironment({screen,powerMonitor,report,delay:1,
       positionPanel:()=>events.push('panel'),positionIsland:()=>events.push('island'),
+      positionPins:()=>events.push('pins'),
       save:()=>events.push('save'),resume:()=>events.push('resume')});
     powerMonitor.emit('suspend');
     screen.emit('display-removed');screen.emit('display-added');screen.emit('display-metrics-changed');
     powerMonitor.emit('resume');
     await wait(15);stop();
-    assert.deepEqual(events,['save','resume','panel','island']);
+    assert.deepEqual(events,['save','resume','panel','island','pins']);
     assert.equal(screen.listenerCount('display-added'),0);
     const app=new EventEmitter(),proc=new EventEmitter();
     observeFailures({app,process:proc,report});

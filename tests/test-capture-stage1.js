@@ -395,6 +395,33 @@ function makeValidPngBuffer(w = 4, h = 4) {
   assert.equal(staleRes.canceled, true);
   assert.equal(copiedText, 'keep-me', 'Canceled pin OCR must not overwrite clipboard');
 
+  // A minimized pin can move after it was collapsed. The expanded snapshot
+  // must use the new position even when the old display has disappeared.
+  const mainArea = { x:0, y:0, width:1920, height:1040 };
+  const leftArea = { x:-1280, y:-100, width:1280, height:720 };
+  const collapsed = fakeWin.getBounds();
+  fakeWin.setBounds({ ...collapsed, x:-1090, y:-60 });
+  assert.equal(pins.getSnapshots()[0].bounds.x, -1090);
+  pins.recoverDisplays([{workArea:leftArea},{workArea:mainArea}]);
+  assert.equal(fakeWin.getBounds().x,-1090);
+  fakeWin.hide();
+  pins.recoverDisplays([]);
+  assert.equal(fakeWin.getBounds().x,-1090);
+  pins.recoverDisplays([{workArea:mainArea}]);
+  assert.equal(fakeWin.isVisible(),false);
+  assert.equal(fakeWin.getBounds().width,collapsed.width);
+  assert.equal(fakeWin.getBounds().x,0);
+  assert.equal(pins.getSnapshots()[0].bounds.x,0);
+  fakeWin.showInactive();
+  listeners.get('pin:collapse')(ev,false);
+  assert.equal(fakeWin.getBounds().width,320);
+  fakeWin.setBounds({ x:-125, y:10, width:320, height:240 });
+  pins.recoverDisplays([{workArea:mainArea}]);
+  assert.equal(fakeWin.getBounds().x,-125,'Keep a reachable pin straddling the edge in place');
+  fakeWin.setBounds({ x:1910, y:1050, width:320, height:240 });
+  pins.recoverDisplays([{workArea:mainArea}]);
+  assert.deepEqual(fakeWin.getBounds(),{x:1600,y:800,width:320,height:240});
+
   const bounds = { x:0, y:0, width:1920, height:1080 };
   const anchored = region => pins.create(validDataUrl, {width:420,height:240}, null, {anchor:{bounds,region}}).getBounds();
   assert.deepEqual(anchored({x:100,y:200,w:280,h:160}), {x:112,y:212,width:280,height:160});

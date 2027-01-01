@@ -88,6 +88,7 @@
     "verify:utilities": "node tools/utility-tools-check.js",
     "test:utility-tools": "node tests/test-panel-native.js && node tests/test-text-tools.js",
     "verify:windows": "node tools/window-stability-check.js",
+    "verify:displays": "node tests/test-display.js && node tests/test-native-capture.js && node tests/test-capture-stage1.js && node tests/test-five-ux-fixes.js && node tests/test-recovery-center.js && node tools/virtual-displays-check.js && node tools/electron-pin-drag-check.js",
     "verify:launcher": "node tools/launcher-workflows-check.js",
     "verify:release": "node tools/release-workflows-check.js",
     "verify:installer": "node tools/installer-lifecycle-check.js",
