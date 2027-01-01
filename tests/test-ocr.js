@@ -912,6 +912,21 @@ async function paddleWorkerTests() {
   const cancelledThread = cancelled.worker.thread;
   await cancelled.dispose();
   await rejected;
+  t('大写字母的底部笔画不应形成词内空格，仍应恢复漏识别的词间空格', () => {
+    const width = 66, height = 32;
+    const data = Buffer.alloc(width * height * 4, 255);
+    for (const x of [4, 16, 39, 51]) {
+      for (let y = 5; y < 27; y++) {
+        const start = (y * width + x) * 4;
+        data.fill(0, start, start + (y >= 24 ? 10 : 3) * 4);
+      }
+    }
+    const chars = [8, 20, 43, 55].map(t => ({ ch: 'L', t }));
+    const result = restoreSpacesFromPixels({ width, height, data }, chars, width);
+    assert.strictEqual(result.text, 'LL LL');
+    assert.deepEqual(result.wordSpans.map(span => [span.start, span.end]), [[0, 2], [3, 5]]);
+  });
+
   t('restoreSpacesFromPixels 依据真实像素留白与 CTC 时序恢复英文词间距并生成词框', () => {
     const w = 180;
     const h = 24;

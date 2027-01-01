@@ -3494,7 +3494,7 @@ async function beginScreenCapture(source = 'panel', options = {}) {
     tiles = collectDesktopTiles(displays, sources, virtualBounds, maxScale);
     }
     if (revision !== regionCaptureRevision) return cancelled;
-    if (!tiles) throw new Error('无法读取屏幕画面');
+    if (!tiles) throw new Error('未能读取完整的屏幕画面，请检查显示器连接后重新截图。');
 
     const primaryDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     capturePayload = {
@@ -3545,7 +3545,7 @@ async function beginScreenCapture(source = 'panel', options = {}) {
 function collectDesktopTiles(displays, sources, virtualBounds, targetScale) {
   const byDisplayId = new Map();
   for (const source of sources) {
-    if (source.display_id) byDisplayId.set(String(source.display_id), source);
+    if (source.display_id != null && source.display_id !== '') byDisplayId.set(String(source.display_id), source);
   }
 
   const width = Math.max(1, Math.round(virtualBounds.width * targetScale));
@@ -3554,7 +3554,8 @@ function collectDesktopTiles(displays, sources, virtualBounds, targetScale) {
 
   for (const tile of tileLayout(displays, virtualBounds, targetScale)) {
     const source = byDisplayId.get(String(tile.id));
-    if (!source || source.thumbnail.isEmpty()) continue;
+    // Never stretch one remaining screen over a multi-monitor desktop.
+    if (!source?.thumbnail || source.thumbnail.isEmpty()) return null;
     const scaled = source.thumbnail.resize({ width: tile.width, height: tile.height, quality: 'best' });
     tiles.push({
       dataUrl: scaled.toDataURL(),

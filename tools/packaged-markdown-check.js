@@ -42,6 +42,17 @@ async function until(fn){let last;for(let n=0;n<160;n++){try{const value=await f
   await workbench.evaluate('window.suira.quick.show()');
   const panel=await until(()=>connect(port,t=>t.url.endsWith('/quickpanel.html')));sockets.push(panel.ws);
   await until(()=>panel.evaluate('document.visibilityState==="visible"&&document.querySelectorAll(".key").length===38'));await wait(200);
+  const pressEscape=async()=>{
+    for(const type of ['keyDown','keyUp']) await panel.send('Input.dispatchKeyEvent',{key:'Escape',code:'Escape',windowsVirtualKeyCode:27,type});
+  };
+  // A fresh profile opens onboarding. Its Escape belongs to the modal, not the launchpad.
+  await panel.send('Page.bringToFront');
+  await until(()=>panel.evaluate('document.getElementById("panel-guide").open && document.hasFocus()'));
+  await pressEscape();
+  await until(()=>panel.evaluate('!document.getElementById("panel-guide").open'));
+  assert.equal(await panel.evaluate('document.visibilityState'), 'visible');
+  assert.equal((await panel.evaluate('window.suira.settings.get()')).panelGuideSeen,true);
+  console.log('PASS first Escape dismisses onboarding without hiding the launchpad');
   assert.equal((await panel.evaluate(`window.suira.quick.setPresentation('fullscreen')`)).ok,true);
   await until(()=>panel.evaluate('document.getElementById("panel").dataset.presentation==="fullscreen"&&outerWidth>=screen.width&&outerHeight>=screen.height'));
   assert.equal((await panel.evaluate('window.suira.settings.get()')).panelPresentation,'fullscreen');
@@ -52,21 +63,30 @@ async function until(fn){let last;for(let n=0;n<160;n++){try{const value=await f
   assert.equal((await panel.evaluate(`window.suira.search.query('Edge',{scope:'apps'})`)).every(item=>item.kind==='app'),true);
   await panel.send('Page.bringToFront');
   await until(()=>panel.evaluate('document.hasFocus() && document.getElementById("panel").getAnimations().every(animation=>animation.playState!=="running")'));
-  const escape={key:'Escape',code:'Escape',windowsVirtualKeyCode:27};
-  await panel.send('Input.dispatchKeyEvent',{...escape,type:'keyDown'});
-  await panel.send('Input.dispatchKeyEvent',{...escape,type:'keyUp'});
+  await pressEscape();
   await until(()=>panel.evaluate('document.getElementById("panel").dataset.presentation==="window"&&outerHeight<=screen.availHeight+1')).catch(async error=>{
-    const state=await panel.evaluate('({presentation:document.getElementById("panel").dataset.presentation,height:outerHeight,available:screen.availHeight,query:document.getElementById("search").value,focus:document.activeElement?.id})');
+    const state=await panel.evaluate(`({presentation:document.getElementById("panel").dataset.presentation,height:outerHeight,
+      available:screen.availHeight,query:document.getElementById("search").value,focus:document.activeElement?.id,
+      visible:document.visibilityState,overlays:[...document.querySelectorAll('dialog[open],:popover-open,[role=dialog],.cmd-overlay-backdrop')]
+        .filter(el=>el.getClientRects().length).map(el=>el.id||el.className)})`);
     throw Error(error.message+': '+JSON.stringify(state));
   });
-  await panel.evaluate(`document.getElementById('mode-actions').click();document.querySelector('.key[data-key="Q"]').click();document.getElementById('binding-app').click();true`);
+  await panel.evaluate(`document.getElementById('mode-actions').click();true`);
+  const key=await until(()=>panel.evaluate(`(()=>{const rect=document.querySelector('.key[data-key="Q"]')?.getBoundingClientRect();
+    return rect?.width && {x:rect.x+rect.width/2,y:rect.y+rect.height/2};})()`));
+  for(const type of ['mousePressed','mouseReleased'])await panel.send('Input.dispatchMouseEvent',{type,...key,button:'right',clickCount:1});
+  await until(()=>panel.evaluate('!document.getElementById("binding-editor").hidden && document.getElementById("binding-key").textContent==="Q"'));
+  await panel.evaluate(`document.getElementById('binding-app').click();true`);
   await until(()=>panel.evaluate('document.getElementById("binding-app-status").textContent!=="正在查找本机应用…"'));
   assert.equal(await panel.evaluate('!document.getElementById("binding-apps-view").hidden&&document.getElementById("binding-app-search").getAttribute("placeholder").includes("拼音")'),true);
   console.log('PASS actual packaged launchpad: full-display geometry, Escape returns window, apps-only search and searchable binding picker');
-  await panel.evaluate(`document.getElementById('binding-close').click();document.getElementById('panel-more').click();true`);
+  await panel.evaluate(`document.getElementById('binding-close').click();true`);
+  await until(()=>panel.evaluate('document.getElementById("binding-editor").hidden'));
+  await panel.evaluate(`document.getElementById('panel-more').click();true`);
   assert.equal(await panel.evaluate('document.getElementById("panel-more-menu").hidden'),false);
   await panel.evaluate(`document.querySelector('[data-menu-action="shortcuts"]').click();true`);
-  await until(()=>workbench.evaluate('document.querySelector("[data-setting-tab=shortcuts]").classList.contains("is-active")'));
+  const settings=await until(()=>connect(port,t=>t.url.includes('tool=settings')));sockets.push(settings.ws);
+  await until(()=>settings.evaluate('document.querySelector("[data-setting-tab=shortcuts]").classList.contains("is-active")'));
   console.log('PASS actual packaged shared menu opens the shortcut settings section');
   const recognized = await workbench.evaluate(`window.suira.ocr.recognizeItem(${JSON.stringify(image.id)})`);
   assert.equal(recognized.ok, true, JSON.stringify(recognized));

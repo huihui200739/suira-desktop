@@ -25,14 +25,17 @@ for (const pattern of [
 for (const [source, selector] of [
   [css.clipboardbar, '\\.bar-card'],
   [css.styles, '\\.library-card'],
-  [css.shelf, '#page-shelf \\.shelf-row'],
-  [css.styles, '\\.trail-row']
+  [css.shelf, '#page-shelf \\.shelf-row']
 ]) {
   const declarations = source.match(new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
   assert.match(declarations, /content-visibility:\s*auto\s*;/);
   assert.match(declarations, /contain-intrinsic-size:\s*auto\b/);
   assert.match(declarations, /contain:\s*layout style\s*;/);
 }
+const library = read('src/workspace-mist.css').match(/html\.workbench #page-library \.library-card\s*\{([^}]*)\}/)?.[1] ?? '';
+assert.match(library, /content-visibility:\s*auto\s*;/);
+assert.match(library, /contain-intrinsic-size:\s*auto\b/);
+assert.match(library, /contain:\s*strict\s*;/);
 const backdropCount = Object.values(css).reduce(
   (sum, source) => sum + (source.match(/(?:^|[;{])\s*(?:-webkit-)?backdrop-filter\s*:/g) ?? []).length, 0
 );

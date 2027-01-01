@@ -88,7 +88,9 @@ async function main() {
   assert.ok(languages.length && languages.every((tag) => /^[a-z][a-z0-9-]*$/i.test(tag)), JSON.stringify(languages));
   const tag = languages.find((language) => /^en(?:-|$)/i.test(language)) || languages[0];
   const [light, dark] = await renderCrops();
-  const fixturePath = path.join(root, 'docs', 'screenshots', '15-panel-ocr-result.png');
+  const fixtureFile = 'docs/screenshots/15-panel-ocr-result.png';
+  require('../tools/check-pack-icons').checkImageFiles([fixtureFile]);
+  const fixturePath = path.join(root, fixtureFile);
   const fixture = fs.readFileSync(fixturePath);
 
   // Exercise the default worker and record actual calls through its process and temp-file entry points.

@@ -976,23 +976,54 @@ const check = (name, cond, detail) => {
       const NativeImage=window.Image, originalGetData=window.suira.capture.getData;
       let decoded=0;
       window.Image=function(){decoded++;return new NativeImage();};
-      const color=value=>{const c=document.createElement('canvas');c.width=100;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle=value;ctx.fillRect(0,0,100,80);return c.toDataURL();};
-      const red=color('#ff0000'),blue=color('#0000ff');
+      const color=(value,scale=1)=>{const c=document.createElement('canvas');c.width=100*scale;c.height=80*scale;const ctx=c.getContext('2d');ctx.fillStyle=value;ctx.fillRect(0,0,c.width,c.height);return c.toDataURL();};
+      const red=color('#ff0000'),blue=color('#0000ff',1.5);
       try {
         const single={dataUrl:red,size:{width:100,height:80},scaleFactor:1,rawTiles:[{x:0,y:0,width:100,height:80,tileIndex:0}]};
         window.suira.capture.getData=async()=>single;resetOverlay();await loadCapture(showSeq);
         const singleDecoded=decoded;decoded=0;
-        const tiles=[{x:0,y:0,width:100,height:80,dataUrl:red},{x:100,y:0,width:100,height:80,dataUrl:blue}];
-        window.suira.capture.getData=async()=>({tiles,tileSize:{width:200,height:80},size:{width:200,height:80},scaleFactor:1,rawTiles:tiles.map((t,i)=>({...t,dataUrl:undefined,tileIndex:i}))});
+        const tiles=[red,blue].map((dataUrl,i)=>({x:i*150,y:0,width:150,height:120,dataUrl}));
+        const rawTiles=tiles.map((_,i)=>({x:i*100,y:0,width:100,height:80,tileIndex:i}));
+        window.suira.capture.getData=async()=>({tiles,tileSize:{width:300,height:120},bounds:{x:-100,y:0,width:200,height:80},size:{width:200,height:80},scaleFactor:1.5,rawTiles});
         resetOverlay();await loadCapture(showSeq);
         const composed=state.image instanceof HTMLCanvasElement;
         const pixels=state.image.getContext('2d');
-        return {singleDecoded,multiDecoded:decoded,composed,left:[...pixels.getImageData(10,10,1,1).data],right:[...pixels.getImageData(110,10,1,1).data]};
+        const crop=x=>{
+          state.selection={x:x*metrics.width/200,y:metrics.height/4,w:metrics.width/10,h:metrics.height/4};
+          return compositeSelection({withoutAnnotations:true});
+        };
+        const low=crop(10),high=crop(110),across=crop(90);
+        state.selection=null;
+        const seam=across.getContext('2d').getImageData(14,10,2,1).data;
+        return {singleDecoded,multiDecoded:decoded,composed,left:[...pixels.getImageData(10,10,1,1).data],right:[...pixels.getImageData(160,10,1,1).data],
+          dimensions:[low.width,low.height,high.width,high.height,across.width,across.height],seam:[...seam]};
       }finally{window.Image=NativeImage;window.suira.capture.getData=originalGetData;}
     })()`);
     check('单屏原图与裁剪共用一次解码',decoding.singleDecoded===1,JSON.stringify(decoding));
     check('双屏各解码一次，并直接使用合成画布',decoding.multiDecoded===2&&decoding.composed,JSON.stringify(decoding));
     check('多屏拼接保持左右屏原始颜色',decoding.left.join(',')==='255,0,0,255'&&decoding.right.join(',')==='0,0,255,255',JSON.stringify(decoding));
+    check('混合 DPI 单屏裁剪保留各屏原始像素，跨屏裁剪边缘连续',decoding.dimensions.join(',')==='20,20,30,30,30,30'&&decoding.seam.join(',')==='255,0,0,255,0,0,255,255',JSON.stringify(decoding));
+    // Exercise production geometry and the actual overlay compositor together.
+    const { tileLayout, unionBounds } = require('../lib/display-geometry');
+    for (const [size,scale] of [[1365,1.25],[1707,1.5]]) {
+      const screens = [-1,0,1].map((n,id)=>({id,bounds:{x:n*size,y:0,width:size,height:8}}));
+      const bounds = unionBounds(screens);
+      const layout = tileLayout(screens,bounds,scale).map(t=>({...t,dataUrl:['red','lime','blue'][t.id]}));
+      const solid = await evaluate(send,`(async()=>{
+        const width=${Math.round(bounds.width*scale)};
+        const canvas=await composeTiles(${JSON.stringify(layout)},width,${Math.round(bounds.height*scale)},async color=>{
+          const image=document.createElement('canvas'); image.width=image.height=10;
+          const ctx=image.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,10,10);return image;
+        });
+        const pixels=canvas.getContext('2d').getImageData(0,4,width,1).data;
+        for(let x=0;x<width;x++) {
+          const channel=x<${Math.round(size*scale)}?0:x<${Math.round(2*size*scale)}?1:2;
+          if(pixels[4*x+3]!==255||pixels[4*x+channel]!==255)return false;
+        }
+        return true;
+      })()`);
+      check('负坐标三屏 '+scale+'x 合成逐像素无空列或错色',solid);
+    }
 
     console.log('\n== 阶段 1：智能吸附、新标注工具、二次编辑与一键美化套壳 ==');
     const stage1 = await evaluate(send, `(async()=>{

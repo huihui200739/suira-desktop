@@ -101,6 +101,34 @@ t('尺寸至少为 1（防止零宽高）', () => {
   assert.ok(r[0].width >= 1 && r[0].height >= 1);
 });
 t('非数组返回空', () => assert.deepStrictEqual(tileLayout(null, { x: 0, y: 0 }, 1), []));
+t('Electron 回退拒绝缺失、空白副屏，按显示器 ID 而非枚举顺序匹配', () => {
+  const main = require('node:fs').readFileSync(require.resolve('../main.js'),'utf8');
+  const body = main.slice(main.indexOf('function collectDesktopTiles('),main.indexOf('function restoreMainAfterCapture('));
+  const collect = require('node:vm').runInNewContext(body+'\ncollectDesktopTiles',{tileLayout});
+  const displays=[mk(0,0,0,1365,768),mk(2,-1707,0,1707,1067,1.5)];
+  const capture = sources => collect(displays,sources,unionBounds(displays),1.5);
+  const frame = (id,empty=false)=>({display_id:id,thumbnail:{isEmpty:()=>empty,resize:()=>({toDataURL:()=>String(id)})}});
+  assert.equal(capture([frame(0)]),null);
+  assert.equal(capture([frame(2,true),frame(0)]),null);
+  const result=capture([frame('2'),frame(0)]);
+  assert.equal(result.tiles.length,2);
+  assert.equal(result.tiles[0].dataUrl,'0');
+  assert.equal(result.tiles[1].x,0);
+  assert.equal(result.tiles[0].x+result.tiles[0].width,result.width);
+});
+t('横排、竖排三屏在分数缩放下无接缝、无重叠且完整覆盖画布', () => {
+  for (const [size, scale] of [[1365,1.25],[1707,1.5],[1097,1.75]]) {
+    for (const vertical of [false,true]) {
+      const screens = [-1,0,1].map((n,i)=>mk(i,vertical?0:n*size,vertical?n*size:0,size,size,i===1?scale:1));
+      const origin = unionBounds(screens);
+      const tiles = tileLayout(screens,origin,maxScaleFactor(screens));
+      const [pos,extent] = vertical ? ['y','height'] : ['x','width'];
+      assert.equal(tiles[0][pos],0);
+      for (let i=1;i<tiles.length;i++) assert.equal(tiles[i-1][pos]+tiles[i-1][extent],tiles[i][pos]);
+      assert.equal(tiles.at(-1)[pos]+tiles.at(-1)[extent], Math.round(origin[extent]*scale));
+    }
+  }
+});
 
 console.log('\n== 主窗口状态恢复（sanitizeWindowBounds）==');
 const mainScreen = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };

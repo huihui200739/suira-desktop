@@ -2,6 +2,21 @@
 // Exercise the real NSIS macros against files created only by this test.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'suira-workspace-'));
+const {checkIcons}=require('./check-pack-icons');
+function checkIconInputs() {
+  const assets=path.join(tmp,'assets');
+  fs.mkdirSync(assets);
+  const icon=path.join(assets,'icon.ico');
+  fs.copyFileSync(path.join(root,'assets','suira-icon-runtime.png'),path.join(assets,'suira-icon-runtime.png'));
+  fs.writeFileSync(icon,'version https://git-lfs.github.com/spec/v1\n');
+  assert.throws(()=>checkIcons(tmp,()=>{}),/git lfs pull/);
+  checkIcons(tmp,files=>{
+    assert.deepEqual(files,['assets/icon.ico']);
+    fs.copyFileSync(path.join(root,files[0]),icon);
+  });
+  checkIcons(tmp,()=>assert.fail('A real icon must not be replaced'));
+}
+checkIconInputs();
 const cache=path.join(process.env.LOCALAPPDATA,'electron-builder/Cache/nsis-3.0.4.1');
 const compiler=process.env.SUIRA_MAKENSIS||fs.readdirSync(cache).map(n=>path.join(cache,n,'Bin/makensis.exe')).find(fs.existsSync);
 assert.ok(compiler,'Build an installer first to prepare NSIS');
