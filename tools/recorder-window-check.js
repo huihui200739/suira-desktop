@@ -43,7 +43,9 @@ app.whenReady().then(async () => {
     desktopCapturer:{async getSources(options) {
       sourceTypes=options.types;
       await wait(500);
-      return [{id:'screen:1:0',name:'显示器 1'}];
+      const sources = [{id:'screen:1:0',name:'显示器 1'}];
+      if (options.types.includes('window')) sources.push({id:'window:42:0',name:'测试窗口'});
+      return sources;
     }}
   });
   assert.ok((await controller.open()).ok);
@@ -56,6 +58,33 @@ app.whenReady().then(async () => {
   assert.equal(await run('document.getElementById("rec-source").value'),'');
   await until(()=>run('document.getElementById("rec-source").value'));
   assert.deepEqual(sourceTypes,['screen']);
+  const setupBounds = win.getBounds();
+  win.setSize(480,setupBounds.height);
+  await until(()=>run('Math.abs(innerWidth-480)<=1'));
+  assert.ok(await run(`(() => {
+    const caption = document.querySelector('.rec-source-group .glass-select-value');
+    const row = document.querySelector('.rec-setup-row');
+    return caption.clientWidth>0 && caption.scrollWidth<=caption.clientWidth && row.scrollWidth<=row.clientWidth;
+  })()`),'最小窗口应完整显示屏幕名称和选择录制来源按钮');
+  win.setBounds(setupBounds);
+  await until(()=>run('innerWidth>550'));
+  const sourceButton = await run(`(() => {
+    const b = document.getElementById('rec-refresh'), icon = b.querySelector('svg');
+    const result = {
+      label:b.textContent.trim(), accessible:b.getAttribute('aria-label'), hint:b.dataset.hint || b.title,
+      icon:icon.innerHTML === new DOMParser().parseFromString(suiraIcons.svg('source_select'),'text/html').querySelector('svg').innerHTML,
+      fits:b.scrollWidth<=b.clientWidth && b.getBoundingClientRect().right<=innerWidth
+    };
+    b.click();
+    return {...result,busy:b.disabled && b.getAttribute('aria-busy')==='true'};
+  })()`);
+  assert.deepEqual(sourceButton,{label:'选择录制来源',accessible:'选择录制来源',hint:'选择录制来源',icon:true,fits:true,busy:true});
+  await until(()=>run('document.getElementById("rec-refresh").getAttribute("aria-busy")==="false"'));
+  assert.deepEqual(sourceTypes,['screen','window']);
+  assert.ok(await run(`document.querySelector('.rec-source-group .glass-select-trigger').getAttribute('aria-expanded')==='true'
+    && document.getElementById('rec-source').options.length===2 && !document.getElementById('rec-refresh').disabled`));
+  await run('document.querySelector(".rec-source-group .glass-select-trigger").click()');
+  console.log('PASS 录制来源图标、可访问名称、忙碌状态和屏幕/窗口列表');
   await run('window.suira.recorder.directory(true)');
   assert.equal((await run('window.suira.recorder.directory()')).path,root);
   if(process.env.SUIRA_REVIEW_SHOTS) {

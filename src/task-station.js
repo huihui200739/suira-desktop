@@ -144,7 +144,9 @@ window.SuiraStation = (() => {
       const img = document.createElement('img');
       img.alt = entry.file?.name || '剪贴板图片';
       if (entry.preview) img.src = entry.preview;
-      button.append(img, '×');
+      button.setAttribute('aria-label', '移除图片 ' + img.alt);
+      button.innerHTML = window.suiraIcons.svg('dismiss');
+      button.prepend(img);
       button.onclick = () => {
         if (saving) return;
         attachments.splice(attachments.indexOf(entry), 1);

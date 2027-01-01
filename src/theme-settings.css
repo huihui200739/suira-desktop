@@ -26,7 +26,7 @@
 /* Mineral-crystal micro-badges for settings group titles */
 .setting-title-main { display:inline-flex;align-items:center;gap:9px;min-width:0; }
 .setting-badge { display:inline-grid;place-items:center;width:24px;height:24px;flex:none;border-radius:7px;border:1px solid var(--mineral-slate-edge);background:var(--mineral-slate-bg);color:var(--mineral-slate-ink);box-shadow:var(--tier-paper-highlight); }
-.setting-badge svg { width:14px;height:14px;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round; }
+.setting-badge svg { width:var(--icon-window); height:var(--icon-window);stroke:currentColor;stroke-width:var(--icon-stroke);fill:none;stroke-linecap:round;stroke-linejoin:round; }
 .setting-badge[data-tone="blue"] { background:var(--mineral-blue-bg);border-color:var(--mineral-blue-edge);color:var(--mineral-blue-ink); }
 .setting-badge[data-tone="green"] { background:var(--mineral-green-bg);border-color:var(--mineral-green-edge);color:var(--mineral-green-ink); }
 .setting-badge[data-tone="orange"] { background:var(--mineral-orange-bg);border-color:var(--mineral-orange-edge);color:var(--mineral-orange-ink); }

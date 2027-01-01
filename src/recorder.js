@@ -862,7 +862,11 @@
 
   async function loadSources(screensOnly = false) {
     const btn = $('rec-refresh');
-    if (btn) btn.disabled = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+    }
+    if (!screensOnly) setStatus('正在查找可录制的屏幕和窗口…');
     try {
       const res = await window.suira.recorder.sources(screensOnly);
       const list = Array.isArray(res) ? res : (res?.sources || []);
@@ -886,18 +890,21 @@
       refreshGlassSelect(sel);
       if (!Array.isArray(res) && res?.ok === false) {
         const detail = res.error ? `${res.error}，` : '';
-        setStatus(`读取屏幕源失败：${detail}请点击「选择窗口」重试`);
+        setStatus(`无法读取录制来源。${detail}请点击「选择录制来源」重试`);
       } else if (!list.length) {
-        setStatus('未检测到可用屏幕源，请点击「选择窗口」重试');
+        setStatus('未找到可录制的屏幕或窗口，请点击「选择录制来源」重试');
       } else {
         if (!screensOnly && !countdown && !sessionActive && !reviewState) sel.click();
-        setStatus(screensOnly ? '默认录制屏幕，也可以选择单个窗口' : '已刷新来源，请在左侧列表选择屏幕或窗口');
+        setStatus(screensOnly ? '默认录制屏幕，也可以选择单个窗口' : '请选择要录制的屏幕或窗口');
       }
     } catch (error) {
       const detail = error?.message ? `${error.message}，` : '';
-      setStatus(`读取屏幕源失败：${detail}请点击「选择窗口」重试`);
+      setStatus(`无法读取录制来源。${detail}请点击「选择录制来源」重试`);
     } finally {
-      if (btn) btn.disabled = false;
+      if (btn) {
+        btn.setAttribute('aria-busy', 'false');
+        btn.disabled = Boolean(countdown);
+      }
     }
   }
 

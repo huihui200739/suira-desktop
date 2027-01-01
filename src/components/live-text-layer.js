@@ -1128,7 +1128,11 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.dataset.liveAction = id;
-        btn.textContent = label;
+        if (id === 'close') {
+          btn.setAttribute('aria-label', label);
+          btn.dataset.icon = 'dismiss';
+          btn.innerHTML = root.suiraIcons.svg('dismiss');
+        } else btn.textContent = label;
         if (title) btn.title = title;
         if (id === 'compare') {
           btn.addEventListener('pointerdown', (e) => {
@@ -1164,7 +1168,7 @@
         addBtn('copy-all', '复制全部', '复制全部识别文字');
         addBtn('mode-translate', '原地翻译', '自动取底色原位覆盖译文');
       }
-      addBtn('close', '×', '关闭实况层 (Esc)');
+      addBtn('close', '关闭实况层', '关闭实况层 (Esc)');
 
       frag.append(bar);
     }

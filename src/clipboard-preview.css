@@ -211,9 +211,8 @@ svg { display: block; width: var(--icon-action); height: var(--icon-action); fil
   transition: background-color var(--dur-quick) var(--ease-out), transform var(--dur-quick) var(--ease-out);
 }
 .preview-pure-close svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2.1;
+  width:var(--icon-window); height:var(--icon-window);
+  stroke-width:var(--icon-stroke);
 }
 .preview-pure-close:hover {
   background: var(--danger);

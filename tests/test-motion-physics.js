@@ -21,6 +21,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const uiMotionJs = read('src/ui-motion.js');
 const uiMotionCss = read('src/ui-motion.css');
 const islandJs = read('src/island.js');
+const iconsJs = read('src/icons.js');
 const islandCss = read('src/island.css');
 const islandHtml = read('src/island.html');
 const themeCss = read('src/theme.css');
@@ -1136,6 +1137,7 @@ async function runAll() {
   await test('Actionable Toast 退场接入 conceal 且快速重开不清空新消息', () => {
     const env = createDomEnv();
     env.runScript(uiMotionJs, 'src/ui-motion.js');
+    env.runScript(iconsJs, 'src/icons.js');
     env.runScript(actionToastJs, 'src/components/action-toast.js');
     const host = env.document.createElement('div');
     host.hidden = true;
@@ -1277,6 +1279,7 @@ async function runAll() {
     };
 
     env.runScript(uiMotionJs, 'src/ui-motion.js');
+    env.runScript(iconsJs, 'src/icons.js');
     env.runScript(islandJs, 'src/island.js');
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -1370,6 +1373,7 @@ async function runAll() {
     };
 
     env.runScript(uiMotionJs, 'src/ui-motion.js');
+    env.runScript(iconsJs, 'src/icons.js');
     env.runScript(islandJs, 'src/island.js');
     await new Promise((resolve) => setTimeout(resolve, 0));
 

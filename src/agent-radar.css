@@ -104,11 +104,10 @@
   }
 
   .ar-name-edit-btn svg {
-    width: 13px;
-    height: 13px;
+    width:var(--icon-window); height:var(--icon-window);
     stroke: currentColor;
     fill: none;
-    stroke-width: 1.8;
+    stroke-width:var(--icon-stroke);
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -351,11 +350,10 @@
   }
 
   .ar-icon-tool svg {
-    width: 14px;
-    height: 14px;
+    width:var(--icon-window); height:var(--icon-window);
     stroke: currentColor;
     fill: none;
-    stroke-width: 1.8;
+    stroke-width:var(--icon-stroke);
     stroke-linecap: round;
     stroke-linejoin: round;
   }

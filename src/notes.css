@@ -68,7 +68,7 @@ html.notes-window {
 .note-sidebar-toggle:hover, .note-sidebar-toggle[aria-expanded="true"] { background:var(--note-tint); color:var(--note-ink); }
 .note-mark { display:grid; place-items:center; color:var(--note-tone); flex:none; }
 .note.with-index .note-mark { display:none; }
-.note svg { display:block; width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.note svg { display:block; width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); stroke-linecap:round; stroke-linejoin:round; }
 .note .note-title { flex:1; min-width:0; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:var(--text-window-title); font-weight:var(--title-weight); }
 .note-tools { display:flex; align-items:center; gap:2px; -webkit-app-region:no-drag; }
 .note-tools-sep { width:1px; height:16px; margin:0 4px; background:var(--note-line); }

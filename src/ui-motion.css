@@ -209,7 +209,7 @@
 ::view-transition, ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { pointer-events: none; }
 ::view-transition-group(*) { animation-duration: 185ms; animation-timing-function: var(--ease-out); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 145ms; animation-timing-function: var(--ease-out); }
-.copy-check { display:inline-block;width:var(--space-4);height:var(--space-4);margin-right:var(--space-2);vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
+.copy-check { display:inline-block;width:var(--space-4);height:var(--space-4);margin-right:var(--space-2);vertical-align:middle;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round; }
 .copy-check path { stroke-dasharray:24;stroke-dashoffset:0; }
 .copy-check.is-drawing path { animation:copy-stroke var(--dur-base) var(--ease-out); }
 .is-morph-progress, .is-morph-done {

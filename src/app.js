@@ -2739,7 +2739,7 @@ function renderSelectionExclusions(list) {
     return;
   }
   host.innerHTML = apps.map((name) => (
-    `<span class="selection-exclusion-chip" role="listitem"><span>${escapeHtml(name)}</span><button type="button" data-remove-exclusion="${escapeHtml(name)}" aria-label="移除 ${escapeHtml(name)}">×</button></span>`
+    `<span class="selection-exclusion-chip" role="listitem"><span>${escapeHtml(name)}</span><button type="button" data-remove-exclusion="${escapeHtml(name)}" aria-label="移除 ${escapeHtml(name)}" data-icon="dismiss">${window.suiraIcons.svg('dismiss')}</button></span>`
   )).join('');
 }
 

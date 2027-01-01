@@ -5,7 +5,7 @@
   --collect-shadow:var(--shadow-lift);
   --collect-motion:155ms cubic-bezier(.2,.72,.24,1);
 }
-.collect-icon {display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.collect-icon {display:block;width:var(--icon-action);height:var(--icon-action);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;flex:none}
 .collect-icon:is(.icon-stop,.icon-play) {fill:currentColor}
 .collect-icon.icon-pause {stroke-width:3}
 .collect-icon.icon-down {width:13px;color:var(--ink-muted)}

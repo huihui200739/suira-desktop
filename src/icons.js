@@ -6,11 +6,19 @@
   const path = d => `<path d="${d}"/>`;
   const frame = path('M3 9V6q0-2 2-2h4m6 0h4q2 0 2 2v3m0 6v3q0 2-2 2h-4m-6 0H5q-2 0-2-2v-3');
   const squareFrame = path('M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4');
+  const lens = path('M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5ZM16 16L21 21');
+  const drop = path('M12 2.3C10 5 4 10 4 13.7A8 8 0 0 0 20 13.7C20 10 14 5 12 2.3Z');
   const drawings = {
     subtract: path('M5 12h14'),
     add: path('M5 12h14M12 5v14'),
-    dark_theme: path('M20.5 14A8.7 8.7 0 0 1 10 3.5 8.8 8.8 0 1 0 20.5 14Z'),
-    circle_half_fill: circle(12,12,9) + path('M12 3v18m3-14v10m3-7v4'),
+    zoom_out: lens + path('M7 10H13'),
+    zoom_in: lens + path('M7 10H13M10 7V13'),
+    opacity_down: drop + path('M9 14H15'),
+    opacity_up: drop + path('M9 14H15M12 11V17'),
+    collapse: path('M3 3L12 13L21 3') + path('M6 21H18'),
+    task_add: path('M2 7Q2 4 5 4H9L12 6H19Q22 6 22 9V17Q22 20 19 20H5Q2 20 2 17Z') + path('M9 13H15M12 10V16'),
+    source_select: path('M9 20H6Q3 20 3 17V6Q3 3 6 3H18Q21 3 21 6V10') + path('M12 12L21 15L17 17L15 21Z'),
+    retry: path('M21 11A9 9 0 1 0 20 16') + path('M15 11H21V5'),
     copy: rect(8,8,13,13,3) + path('M5 16q-2-.5-2-3V6q0-3 3-3h7q2.5 0 3 2'),
     more_horizontal: [5,12,19].map(x => circle(x,12,.9)).join(''),
     dismiss: path('M6 6l12 12M18 6 6 18'),
@@ -67,7 +75,7 @@
     reset: path('M4 5v5h5m-5 0a8.5 8.5 0 1 1 1 7')
   };
   const svg = name => Object.hasOwn(drawings, name)
-    ? `<svg class="fluent-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${drawings[name]}</svg>`
+    ? `<svg class="fluent-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">${drawings[name]}</svg>`
     : '';
   function mount(root = document) {
     root.querySelectorAll('[data-icon]').forEach(node => {

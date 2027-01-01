@@ -66,7 +66,7 @@ html.tool-window[data-tool="markdown"] #md-format-bar {
   }
   button:hover { background:var(--md-hover); color:var(--md-text); }
   [data-rich-format] { font-size:15px; }
-  [data-rich-format] svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+  [data-rich-format] svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); stroke-linecap:round; stroke-linejoin:round; }
   .fluent-icon { width:13px; height:13px; }
 }
 .tool-window[data-tool="markdown"] .document-foot { background:var(--md-page); border-color:var(--md-rule); color:var(--md-muted); padding-inline:var(--mia-copy-inset); }
@@ -717,7 +717,7 @@ html.tool-window[data-tool="markdown"] .md-source-pane #md-editor:focus-visible 
 .md-list-item:is(:hover,:focus-within) > .md-row-delete { opacity:1; pointer-events:auto; }
 @media (hover:none) { .md-list-item > .md-row-delete { opacity:1; pointer-events:auto; } }
 .md-list-item > .md-row-delete:hover { background:var(--writing-selected); color:var(--writing-ink); }
-.md-row-delete svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.md-row-delete svg { width:var(--icon-action);height:var(--icon-action); fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); stroke-linecap:round; stroke-linejoin:round; }
 #md-delete-dialog {
   color-scheme:light dark; width:min(360px,calc(100% - 32px)); padding:20px;
   border:1px solid var(--writing-line); border-radius:12px;
@@ -833,7 +833,7 @@ html.tool-window[data-tool="markdown"] .md-source-pane #md-editor:focus-visible 
 }
 .tool-window[data-tool="markdown"] #md-file-menu>button::after { font:inherit; margin:0; }
 .tool-window[data-tool="markdown"] #md-file-menu>button:is(:hover,:focus-visible,[aria-pressed=true]) { background:var(--md-hover); color:var(--seal-ink); }
-.tool-window[data-tool="markdown"] #md-file-menu>button svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.tool-window[data-tool="markdown"] #md-file-menu>button svg { width:var(--icon-action);height:var(--icon-action); fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); stroke-linecap:round; stroke-linejoin:round; }
 .tool-window[data-tool="markdown"] #md-file-menu>button kbd { margin-left:auto; font:11px/1.2 var(--font-mono); letter-spacing:0.02em; color:var(--md-muted); }
 .tool-window[data-tool="markdown"] #md-file-menu>#md-delete { color:var(--danger); }
 .tool-window[data-tool="markdown"] #md-file-menu .glass-select { margin:2px 5px; width:calc(100% - 10px); }
@@ -921,7 +921,7 @@ html.tool-window[data-tool="markdown"] {
     background:transparent; box-shadow:none; border:none; color:var(--paper-muted);
   }
   .md-window-tools button:hover { background:var(--paper-tint); color:var(--paper-ink); }
-  .md-window-tools svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.65; }
+  .md-window-tools svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); }
   &:has(.mia-start:not(.mia-browsing)) #md-start, &:not(:has(.mia-start)) .md-window-tools button:not(#md-start) { display:none; }
   &:has(.mia-start) .titlebar { border-color:transparent; background:var(--workspace-canvas); }
   .mia-shell.mia-start:not(.mia-browsing) {

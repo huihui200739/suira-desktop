@@ -498,6 +498,7 @@
   --window-control-height: 28px;
   --icon-window: 14px;
   --icon-action: 16px;
+  --icon-toolbar: 18px;
   --icon-stroke: 1.65;
   --radius-window: 16px;
   --gap: var(--space-2);
@@ -909,7 +910,7 @@ b,strong { font-weight:500; }
 body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabular-nums; }
 :where(input,textarea,select,button) { font-family:inherit; font-variant-numeric:tabular-nums; }
 @layer reset {
-  .fluent-icon { width:24px; height:24px; display:inline-block; vertical-align:middle; flex:none; }
+  .fluent-icon { width:var(--icon-action); height:var(--icon-action); display:inline-block; vertical-align:middle; flex:none; pointer-events:none; }
 }
 :is(button, [role="button"], [data-icon]) svg:is(.fluent-icon, [viewBox="0 0 24 24"]:not([fill]):not([class]), [fill="none"][stroke="currentColor"]) {
   stroke-linejoin:round; stroke-linecap:round; stroke-width:var(--icon-stroke);
@@ -921,6 +922,10 @@ button[data-icon="dismiss"] > svg.fluent-icon {
   height: var(--icon-window);
   vertical-align: middle;
   pointer-events: none;
+}
+button[data-icon="retry"] > svg.fluent-icon {
+  width: var(--icon-action);
+  height: var(--icon-action);
 }
 
 /* Scoped semantic paint. Component files own structure, never literal colour. */

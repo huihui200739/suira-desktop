@@ -33,7 +33,7 @@ kbd {
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
-svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+svg { fill: none; stroke: currentColor; stroke-width:var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background-clip: content-box; background-color: var(--line-strong); }
@@ -1099,7 +1099,7 @@ body { background:transparent; }
 .tool-window .document-row { padding:12px 8px; gap:8px; border-radius:8px; }
 .tool-window .document-row b { font-weight:500; }
 .tool-window .document-row .recent-icon { width:28px; height:32px; border-radius:6px; color:var(--ink-soft); background:transparent; }
-.recent-icon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.5; }
+.recent-icon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); }
 .tool-window .document-main { background:var(--tool-content); }
 .tool-window .document-heading { display:none; }
 .tool-window #md-title { width:clamp(96px,18vw,260px); min-width:0; padding:4px 0; border:0; border-radius:4px; background:transparent; color:var(--ink); font:500 15px/24px var(--font-ui);font-variant-numeric:tabular-nums; text-overflow:ellipsis; -webkit-app-region:no-drag; }
@@ -1166,7 +1166,7 @@ body { background:transparent; }
 .agenda-notes summary { cursor:pointer; width:fit-content; padding:2px 0; }
 .agenda-notes p { margin:8px 0 0; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
 .tool-window .countdown-row strong { font-size:24px; font-weight:500; font-variant-numeric:tabular-nums; }
-.agenda-tabs svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; vertical-align:-3px; margin-right:4px; }
+.agenda-tabs svg { width:var(--icon-action);height:var(--icon-action); fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); vertical-align:-3px; margin-right:4px; }
 @media(prefers-color-scheme:dark) { .tool-window .primary-btn { color:var(--workspace-tools-tool-window-primary-btn-ink); } }
 @media(max-width:1000px) { .tool-window .markdown-preview { padding:20px; }.tool-window .calendar-month h2 { font-size:18px; } }
 @media(prefers-reduced-transparency:reduce) { .tool-window .app-shell { background:var(--paper); } }

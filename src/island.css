@@ -117,7 +117,7 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 .file-card[data-kind=folder], .file-card[data-kind=archive] { --file-tone:var(--amber-11); }
 .file-card[data-kind=video] { --file-tone:var(--violet-11); }
 .file-mark { width:32px; height:34px; flex:0 0 auto; display:grid; place-items:center; overflow:hidden; border-radius:8px; color:var(--file-tone); background:color-mix(in srgb,var(--file-tone) 11%,transparent); }
-.file-mark svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.file-mark svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); stroke-linecap:round; stroke-linejoin:round; }
 .file-mark.is-thumb { background:var(--edge-item); }
 .file-thumb { display:block; width:100%; height:100%; object-fit:contain; }
 .file-meta { flex:1; min-width:0; display:flex; flex-direction:column; }
@@ -128,7 +128,7 @@ button { font:inherit;font-variant-numeric:tabular-nums; color:inherit; border:0
 .file-card-actions { flex:none; display:flex; flex-direction:column; margin-left:4px; gap:1px; opacity:0; transition:opacity var(--dur-fast); }
 .file-card:hover .file-card-actions, .file-card:focus-within .file-card-actions { opacity:1; }
 .file-reveal, .file-remove { width:22px; height:22px; display:grid; place-items:center; border-radius:5px; color:var(--edge-faint); font-size:13px; }
-.file-reveal svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.file-reveal svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); }
 .file-reveal:hover { background:var(--edge-item-hover); color:var(--edge-ink); }
 .file-remove:hover { background:var(--edge-item-hover); color:var(--edge-danger); }
 .empty { position:absolute; inset:0; display:flex; flex-direction:row; gap:14px; align-items:center; justify-content:center; padding:0 12px; overflow:hidden; text-align:left; border:0; border-radius:0; background:transparent; }

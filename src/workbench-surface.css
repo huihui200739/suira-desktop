@@ -65,7 +65,7 @@ html.tool-window #open-settings-btn { display:none; }
 .liquid-ui.workbench .sidebar .nav-item[data-page="calendar"] > [data-icon] { background:var(--mineral-orange-bg); border-color:var(--mineral-orange-edge); color:var(--mineral-orange-ink); }
 .liquid-ui.workbench .sidebar .nav-item[data-page="markdown"] > [data-icon] { background:var(--mineral-violet-bg); border-color:var(--mineral-violet-edge); color:var(--mineral-violet-ink); }
 .liquid-ui.workbench .sidebar .nav-item[data-page="settings"] > [data-icon] { background:var(--mineral-slate-bg); border-color:var(--mineral-slate-edge); color:var(--mineral-slate-ink); }
-.liquid-ui.workbench .sidebar .nav-item svg { width:15px; height:15px; stroke-width:1.65; color:currentColor; }
+.liquid-ui.workbench .sidebar .nav-item svg { width:var(--icon-action); height:var(--icon-action); stroke-width:var(--icon-stroke); color:currentColor; }
 .liquid-ui.workbench .sidebar .nav-item b { font-weight:500; }
 .liquid-ui.workbench .sidebar .nav-item:hover { background:var(--wb-rail-hover); color:var(--ink); border-color:transparent; }
 .liquid-ui.workbench .sidebar .nav-item:hover > [data-icon], .liquid-ui.workbench .sidebar .nav-item.is-active > [data-icon] { opacity:1; }
@@ -76,7 +76,7 @@ html.tool-window #open-settings-btn { display:none; }
 .liquid-ui.workbench .sidebar .nav-item:focus-visible { outline-color:var(--focus-ring-color, var(--focus-ring)); }
 .liquid-ui.workbench .sidebar-foot { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:var(--space-2); padding:var(--space-3) 0 0; border-top:1px solid var(--wb-rail-line); color:var(--wb-rail-muted); }
 .liquid-ui.workbench #setup-shortcuts { display:flex; align-items:center; gap:var(--space-3); order:0; flex:none; width:100%; margin:0; padding:var(--space-2) var(--space-3); border-radius:8px; color:var(--wb-rail-ink); font:12px/1.5 var(--font-ui);font-variant-numeric:tabular-nums; text-align:left; }
-.liquid-ui.workbench #setup-shortcuts svg { width:18px; height:18px; flex:none; stroke-width:1.5; color:var(--wb-rail-muted); }
+.liquid-ui.workbench #setup-shortcuts svg { width:var(--icon-toolbar); height:var(--icon-toolbar); flex:none; stroke-width:var(--icon-stroke); color:var(--wb-rail-muted); }
 .liquid-ui.workbench #setup-shortcuts:hover { background:var(--wb-rail-hover); color:var(--wb-workbench-setup-shortcuts-hover-ink); }
 .liquid-ui.workbench #setup-shortcuts:focus-visible { outline-color:var(--focus-ring-color, var(--focus-ring)); }
 .side-status { display:flex; align-items:center; gap:var(--space-2); padding:0 var(--space-3); font-size:12px; }
@@ -88,7 +88,7 @@ html.tool-window #open-settings-btn { display:none; }
 .sidebar-toggle { display:none; }
 .liquid-ui.workbench .sidebar-toggle { display:grid; place-items:center; position:relative; flex:none; width:32px; height:32px; margin-left:var(--space-2); border-radius:6px; color:var(--ink-muted); -webkit-app-region:no-drag; }
 .liquid-ui.workbench .sidebar-toggle:hover { background:var(--wb-soft); color:var(--ink); }
-.sidebar-toggle svg { width:20px; height:20px; stroke-width:1.5; }
+.sidebar-toggle svg { width:20px; height:20px; stroke-width:var(--icon-stroke); }
 .liquid-ui.workbench .sidebar { width:auto; overflow-x:hidden; overflow-y:auto; }
 .liquid-ui.workbench .sidebar .nav { flex:none; }
 .liquid-ui.workbench .sidebar .nav-item { min-width:0; transform:none; }
@@ -142,7 +142,7 @@ html.tool-window #open-settings-btn { display:none; }
 .liquid-ui.workbench .column-head small { font:400 13px/1 var(--wb-num);font-variant-numeric:tabular-nums; color:var(--ink-muted); }
 .task-add { align-self:center; margin-left:auto; display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--tier-paper-border-strong, var(--line-strong)); background:var(--tier-paper-elevated, var(--wb-surface)); border-radius:8px; color:var(--ink); box-shadow:var(--tier-paper-control-shadow); }
 .task-add:hover { background:var(--tier-paper-sunk, var(--wb-sunk)); }
-.task-add svg,.task-search svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.task-add svg,.task-search svg { width:var(--icon-action); height:var(--icon-action); fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); }
 /* Tabs scope the view above; search toolbar belongs directly to the task list below. */
 .task-filters { display:flex; gap:var(--space-4); margin:0 0 var(--space-3); padding:0 calc(var(--space-3) + 1px); border-bottom:1px solid var(--line); }
 .task-filters button { position:relative; padding:var(--space-2) 0 calc(var(--space-1) * 2.5); font:13px/1.5 var(--font-ui);font-variant-numeric:tabular-nums; color:var(--ink-muted); }

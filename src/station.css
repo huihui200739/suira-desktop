@@ -36,7 +36,7 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
     gap:6px;font-family:inherit;padding:0;cursor:pointer;min-height:0;box-shadow:none }
   button:hover {color:var(--accent-deep)}
   button:focus-visible { outline:2px solid var(--focus-ring-color);outline-offset:4px }
-  svg {display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+  svg {display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
   .station-tools {position:absolute;right:28px;top:11px;display:flex;gap:20px;color:var(--ink-muted)}
   .station-tools button {font-size:12px;height:28px}
   kbd {font:500 11px/1.4 var(--font-mono);border:1px solid var(--line);padding:1px 5px;border-radius:5px}
@@ -55,9 +55,9 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
   #station-preview:not([hidden]) {display:flex;gap:8px;flex:0 0 100%;min-width:0;overflow-x:auto;padding:3px;scrollbar-width:thin}
   #station-preview button {position:relative;flex:none;display:grid;place-items:end start;padding:0;border-radius:8px;overflow:hidden;
     background:var(--surface-inset);font-size:0}
-  #station-preview button::after {content:"×";position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;
-    background:var(--ink);color:var(--paper-raised);font-size:15px;line-height:17px;text-align:center}
-  #station-preview button:hover::after {background:var(--seal);color:var(--seal-on)}
+  #station-preview button > .fluent-icon {position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;
+    background:var(--ink);color:var(--paper-raised);padding:2px}
+  #station-preview button:hover > .fluent-icon {background:var(--seal);color:var(--seal-on)}
   #station-preview img {display:block;width:72px;height:54px;object-fit:cover;font-size:var(--text-1)}
   #station-send {background:var(--seal);color:var(--seal-on);width:32px;height:32px;border-radius:50%;flex:none}
   #station-send:disabled {cursor:default;opacity:1;background:var(--surface-inset);color:var(--ink-faint)}
@@ -110,7 +110,7 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
 #page-shelf #gallery-list .gallery-more {grid-column:1/-1;aspect-ratio:auto;height:32px;color:var(--ink-soft)}
 #page-shelf .reader-jumps {display:flex;gap:4px}
 #page-shelf .reader-jumps button {display:grid;place-items:center;width:30px;height:30px;color:var(--ink-soft)}
-#page-shelf .reader-jumps svg {width:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#page-shelf .reader-jumps svg {width:17px;stroke:currentColor;stroke-width:var(--icon-stroke);fill:none;stroke-linecap:round;stroke-linejoin:round}
 #page-shelf .reader-jumps button:disabled {opacity:.35;cursor:default}
 #page-shelf #task-content-count {
   min-width:0;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -171,7 +171,7 @@ html.workbench:not(.tool-window,.settings-window) .app-body {padding-bottom:70px
   border:1px solid var(--line);background:var(--paper-raised);color:var(--ink-muted);
   box-shadow:0 2px 4px color-mix(in srgb,var(--station-depth) 4%,transparent);
   &.note {color:var(--accent-deep);border-color:var(--accent-soft)}
-  svg {width:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+  svg {width:22px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
 }
 #page-shelf .shelf-row > .entry-thumb-btn {width:106px;height:65px;box-shadow:var(--station-shadow)}
 @media (max-width:700px) {

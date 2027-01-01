@@ -499,6 +499,27 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     const formatSel = elements.get('rec-format');
     const statusEl = elements.get('rec-status');
 
+    const pick = elements.get('rec-refresh');
+    const listSources = sandbox.suira.recorder.sources;
+    let scans = 0;
+    sandbox.suira.recorder.sources = async screensOnly => {
+      assert.equal(screensOnly, false);
+      scans++;
+      return { ok:false, error:'暂时不可用' };
+    };
+    pick.click();
+    pick.click();
+    assert.equal(pick.getAttribute('aria-busy'), 'true');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(scans, 1);
+    assert.match(statusEl.textContent, /选择录制来源/);
+    assert.equal(pick.disabled, false);
+    assert.equal(pick.getAttribute('aria-busy'), 'false');
+    sandbox.suira.recorder.sources = listSources;
+    pick.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(elements.get('rec-source').value, 'screen:1:0');
+
     // 1) Start video recording and verify #rec-pause click toggles pause & resume
     const delayBtn=elements.get('rec-delay');
     const selectProfile = index => elements.get('rec-profiles').onclick({target:{closest:()=>profiles[index]}});

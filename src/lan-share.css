@@ -21,7 +21,7 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(
 .lan-icon-btn:hover { background:var(--surface-hover); color:var(--ink); }
 #lan-close { border-color:var(--line); background:var(--paper-soft); color:var(--ink-soft); }
 #lan-close:hover { background:var(--danger-solid); border-color:var(--danger-solid); color:var(--on-danger); }
-.lan-icon-btn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.lan-icon-btn svg { width:var(--icon-action);height:var(--icon-action); fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); stroke-linecap:round; }
 .lan-qr-card { width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:var(--space-3); padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-card); background:var(--paper-raised); overflow:hidden; }
 .lan-qr-frame { width:188px; height:188px; display:grid; place-items:center; border-radius:var(--radius-card); border:1px solid var(--line); background:var(--paper-soft); overflow:hidden; }
 .lan-qr-frame:has(img:not([hidden])) { background:var(--qr-quiet-zone); }

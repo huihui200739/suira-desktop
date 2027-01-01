@@ -520,7 +520,7 @@ const PROBE = `
 function buildFixtures() {
   fs.writeFileSync(path.join(TMP, '__island_mock.js'), MOCK, 'utf8');
   fs.writeFileSync(path.join(TMP, '__island_probe.js'), PROBE, 'utf8');
-  for (const file of ['theme.css', 'island.css', 'ui-motion.css', 'glass-select.css', 'island.js']) {
+  for (const file of ['theme.css', 'island.css', 'ui-motion.css', 'glass-select.css', 'icons.js', 'island.js']) {
     fs.copyFileSync(path.join(ROOT, 'src', file), path.join(TMP, file));
   }
   const page = islandHtml

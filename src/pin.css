@@ -21,7 +21,7 @@ body.is-dragging .pin-bar { opacity:0 !important;pointer-events:none !important;
 .pin-bar #more.has-active-overflow::after { content:'';position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:var(--overlay-frame-edge, var(--accent-9));pointer-events:none; }
 .pin-bar button[aria-pressed="true"]::after { content:'';position:absolute;bottom:1px;width:10px;height:2px;border-radius:2px;background:currentColor; }
 .pin-bar button [data-icon] { display:grid;place-items:center; }
-.pin-bar button svg { display:block;width:18px;height:18px; }
+.pin-bar button svg { display:block;width:var(--icon-toolbar); height:var(--icon-toolbar); }
 .pin-bar button:disabled,.pin-compact-adjust button:disabled { opacity:.45;cursor:default; }
 .pin-adjust { display:flex;align-items:center;padding-right:3px;border-right:1px solid var(--line); }
 .pin-value { width:36px;text-align:center;color:var(--ink-soft);font-variant-numeric:tabular-nums;font-size:12px; }

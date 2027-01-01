@@ -27,6 +27,44 @@ const requested=new Set();for(const file of ['index.html','pin.html','workspace.
 let exported;const sandbox={window:{},document:{readyState:'loading',addEventListener(){}}};vm.runInNewContext(fs.readFileSync(path.join(root,'src/icons.js'),'utf8'),sandbox);exported=sandbox.window.suiraIcons;
 assert.deepEqual([...requested].sort(),[...exported.names].sort(),'Icon bundle must include only used icons');
 for(const name of Object.keys(source.fluent.icons))assert.ok(requested.has(name),name);
-for(const name of requested){const svg=exported.svg(name);assert.match(svg,/stroke-linejoin="round" stroke-linecap="round"/);assert.match(svg,/viewBox="0 0 24 24"/);assert.match(svg,/stroke-width="1.5"/);assert.match(svg,/aria-hidden="true"/);}
+const stroke=themeSource.match(/--icon-stroke:\s*([\d.]+);/)[1];
+for(const name of requested){
+  const svg=exported.svg(name);
+  assert.match(svg,/stroke-linejoin="round" stroke-linecap="round"/);
+  assert.match(svg,/viewBox="0 0 24 24"/);
+  assert.ok(svg.includes(`stroke-width="${stroke}"`),name);
+  assert.match(svg,/aria-hidden="true"/);
+}
+const readUI = file => fs.readFileSync(path.join(root,'src',file),'utf8');
+const iconButton = (file, attr, name) => {
+  const button = readUI(file).match(new RegExp('<button [^>]*'+attr+'[^>]*>[\\s\\S]*?</button>'))?.[0];
+  assert.ok(button?.includes('data-icon="'+name+'"'),file+' '+attr+' expected '+name);
+};
+for (const [id, name] of Object.entries({'zoom-in':'zoom_in','zoom-out':'zoom_out','opacity-down':'opacity_down','opacity-up':'opacity_up',collapse:'collapse'})) {
+  iconButton('pin.html', 'id="'+id+'"', name);
+  iconButton('pin.html', (id==='collapse'?'data-command':'data-adjust')+'="'+id+'"', name);
+}
+const controls=['zoom_in','zoom_out','collapse','opacity_down','opacity_up','subtract','copy','check','task_add','folder','source_select','reset','retry'];
+assert.equal(new Set(controls.map(name=>exported.svg(name))).size, controls.length);
+iconButton('overlay.html','data-action="copy"','copy');
+for(const mode of ['ocr','translate']) iconButton('overlay.html','data-ocr-dock="copy-text" data-dock-only="'+mode+'"','copy');
+iconButton('overlay.html','data-action="shelf"','task_add');
+iconButton('overlay.html','id="ocr-result-retry"','retry');
+iconButton('recorder.html','id="rec-refresh"','source_select');
+for(const id of ['ocr-shelf-btn','ocr-trans-shelf-btn']) iconButton('ocr-window.html','id="'+id+'"','task_add');
+for(const [file, ids] of Object.entries({
+  'index.html':['ar-detail-close','modal-close','license-close','web-close','station-dismiss'],
+  'quickpanel.html':['ocr-close','quick-table-close','translate-close','update-close','quicklink-cancel','license-close'],
+  'ocr-window.html':['ocr-table-preview-close']
+})){
+  for(const id of ids){
+    iconButton(file,'id="'+id+'"','dismiss');
+    assert.match(readUI(file).match(new RegExp('<button [^>]*id="'+id+'"[^>]*>'))[0], /aria-label="[^"]+"/);
+  }
+}
+for(const file of ['index.html','quickpanel.html','ocr-window.html','overlay.html','island.js','app.js','workspace.js','calendar-desk.js',
+  'task-station.js','station.css','components/action-toast.js','components/live-text-layer.js']){
+  assert.doesNotMatch(readUI(file),/>\s*[×↻↺]\s*<\/button>|['"](?:×|↻|↺)['"]/,file);
+}
 const exportedStyle=fs.readFileSync(path.join(root,'src/export.js'),'utf8');assert.ok(exportedStyle.includes('${exportedTheme}'),'Portable HTML must carry the computed palette');
 console.log('PASS token lint rejection/acceptance, original font hashes, used-only rounded line icons and portable export palette');

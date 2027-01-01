@@ -249,10 +249,9 @@ html, body {
   transition: background var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out);
 }
 .ocr-zoom-btn svg {
-  width: 15px;
-  height: 15px;
+  width:var(--icon-action); height:var(--icon-action);
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width:var(--icon-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
@@ -348,7 +347,7 @@ html, body {
   border:0; border-radius:var(--radius-inner); font-size:12px; font-weight:500; color:var(--ink-soft);
   background:transparent; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; min-height:49px;
 }
-.ocr-tool-chip .tool-glyph { width:17px; height:17px; }
+.ocr-tool-chip .tool-glyph { width:var(--icon-action); height:var(--icon-action); }
 .ocr-tool-chip:hover:not(:disabled) { color:var(--tool-color); background:var(--tool-fill); }
 #ocr-table-btn[aria-busy="true"] { cursor:progress; opacity:1; color:var(--tool-color); background:var(--tool-fill); }
 .ocr-right-foot { flex:none; padding:10px 16px 16px; position:relative; }

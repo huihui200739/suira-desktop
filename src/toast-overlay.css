@@ -214,7 +214,7 @@ button.suira-atoast-title:hover {color:var(--seal-ink)}
   width: 14px;
   height: 14px;
   stroke: currentColor;
-  stroke-width: 1.9;
+  stroke-width:var(--icon-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;

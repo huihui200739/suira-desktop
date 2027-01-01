@@ -396,7 +396,7 @@
       </button>
       <span class="file-card-actions">
         <button class="file-reveal" type="button" data-reveal="${escapeHtml(item.id)}" aria-label="定位 ${escapeHtml(name)}" title="在文件夹中显示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h7.5a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg></button>
-        <button class="file-remove" type="button" data-remove="${escapeHtml(item.id)}" aria-label="移除 ${escapeHtml(name)}" title="移除">×</button>
+        <button class="file-remove" type="button" data-remove="${escapeHtml(item.id)}" aria-label="移除 ${escapeHtml(name)}" title="移除" data-icon="dismiss">${window.suiraIcons.svg('dismiss')}</button>
       </span>
     </div>`;
   }

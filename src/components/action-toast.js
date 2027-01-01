@@ -192,7 +192,8 @@
       closeBtn.type = 'button';
       closeBtn.className = 'suira-atoast-close';
       closeBtn.setAttribute('aria-label', '关闭提示');
-      closeBtn.textContent = '×';
+      closeBtn.dataset.icon = 'dismiss';
+      closeBtn.innerHTML = root.suiraIcons.svg('dismiss');
       closeBtn.addEventListener('click', () => hide(true));
       head.append(closeBtn);
       main.append(head);

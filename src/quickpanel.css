@@ -74,7 +74,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
   border-color: var(--panel-search-hover-edge, var(--line-strong));
   box-shadow: var(--panel-search-shadow, inset 0 1px 1px var(--control-shade), 0 1px 0 var(--floating-edge));
 }
-.search-field svg { width: 18px; height: 18px; fill: none; stroke: var(--ink-muted); stroke-width: 1.7; flex: 0 0 auto; }
+.search-field svg { width: 18px; height: 18px; fill: none; stroke: var(--ink-muted); stroke-width:var(--icon-stroke); flex: 0 0 auto; }
 .search-field input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; font-size: var(--text-2); }
 .search-field input::placeholder { color: var(--ink-muted); }
 .search-slot .search-field { flex:0 0 auto; box-shadow:var(--panel-search-slot-search-field-shadow); }
@@ -105,7 +105,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 }
 .toolbox-btn:hover { color: var(--ink); }
 .toolbox-btn[aria-pressed="true"] { color: var(--ink); }
-.toolbox-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; flex: none; }
+.toolbox-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width:var(--icon-stroke); flex: none; }
 
 /* ---------- 主体 ---------- */
 
@@ -182,7 +182,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
   background: color-mix(in srgb, var(--key-tint) 13%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--key-tint) 18%, transparent);
 }
-.key-glyph svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.key-glyph svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width:var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .key-glyph .glyph-text { font-size: 12px; font-weight:600; line-height: 1; color: inherit; }
 .key-name {
   max-width: 100%;
@@ -309,7 +309,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 .capture-chip kbd, .clipboard-chip kbd { color: var(--ink-faint); font-weight:400; }
 .clipboard-chip { display: flex; align-items: center; gap: calc(var(--space-1) * 1.5); margin-left: auto; padding: calc(var(--space-1) * 1.75) var(--space-3); border: 0.5px solid var(--floating-edge); border-radius: var(--radius-pill); background: linear-gradient(165deg,var(--control-top),var(--control-bottom)); box-shadow: var(--control-shadow); font-size: var(--text-1); font-weight:600; }
 .clipboard-chip:hover { border-color: var(--accent); color: var(--accent-deep); }
-.clipboard-chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.clipboard-chip svg { width:var(--icon-action);height:var(--icon-action); fill: none; stroke: currentColor; stroke-width:var(--icon-stroke); }
 .clipboard-chip + .capture-chip { margin-left: 0; }
 
 /* ---------- 覆盖层与提示 ---------- */
@@ -473,7 +473,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 }
 .binding-icon-button { width: 28px; height: 28px; display: grid; place-items: center; flex-shrink: 0; border-radius: 8px; color: var(--ink-soft); cursor: pointer; }
 .binding-icon-button svg,
-.binding-card svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.binding-card svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width:var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .binding-icon-button:hover { background: var(--control-selected); color: var(--ink); }
 .binding-categories { display: grid; gap: calc(var(--space-1) * 0.5); }
 .binding-categories button { min-height: 34px; display: flex; align-items: center; gap: calc(var(--space-1) * 2.5); text-align: left; padding: calc(var(--space-1) * 1.5) calc(var(--space-1) * 2.25); border-radius: 8px; font-weight:500; transition: background var(--dur-fast); }
@@ -545,12 +545,12 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 .app-monogram[data-tone="5"] { background: var(--slate-4); color: var(--slate-12); border-color: var(--slate-6); }
 .picker-app-icon .app-monogram, .command-icon .app-monogram { border-radius: 8px; font-size: 12px; }
 .key-app-icon .app-monogram { border-radius: 10px; font-size: 13px; }
-.app-icon svg,.picker-app-icon svg,.key-app-icon svg { width:70%; height:70%; fill:none; stroke:currentColor; stroke-width:1.5; }
+.app-icon svg,.picker-app-icon svg,.key-app-icon svg { width:70%; height:70%; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); }
 .apps-grid { grid-template-rows:repeat(3,minmax(0,1fr)); row-gap:var(--space-1); align-content:stretch; }
 .app-name { color:var(--ink); font-weight:500; line-height:1.35; }
 .presentation-toggle { height:36px; flex:0 0 auto; display:flex; align-items:center; gap:calc(var(--space-1) * 1.5); padding:0 calc(var(--space-1) * 2.5); color:var(--ink-soft); border:1px solid var(--line); border-radius:12px; }
 .presentation-toggle:hover { background:var(--surface-hover); color:var(--accent-deep); }
-.presentation-toggle svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.presentation-toggle svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); }
 .key-app-icon { display:grid; place-items:center; width:100%; height:100%; }
 .key-app-icon img {
   width: 92%;
@@ -613,7 +613,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 .tool-grid { --tool-size:clamp(92px,calc((100vh - 190px) / 3 - 12px),128px); grid-template-columns:repeat(5,minmax(0,var(--tool-size))); justify-content:center; gap:var(--space-3); margin:auto; }
 .tool-item { aspect-ratio:1; padding:var(--space-3) calc(var(--space-1) * 1.75); flex-direction:column; justify-content:center; gap:calc(var(--space-1) * 2.5); text-align:center; border-radius:20px; background:linear-gradient(145deg,color-mix(in srgb,var(--control-top) 52%,transparent),color-mix(in srgb,var(--control-bottom) 20%,transparent)); box-shadow:var(--panel-tool-item-shadow); }
 .tool-mark { width:46px; height:46px; border-radius:14px; background:color-mix(in srgb,var(--accent) 10%,transparent); }
-.tool-mark svg { width:29px; height:29px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.tool-mark svg { width:29px; height:29px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); stroke-linecap:round; stroke-linejoin:round; }
 .tool-copy { align-items:center; gap:calc(var(--space-1) * 0.75); max-width:100%; }
 .tool-copy b { max-width:100%; font-size:13px; }
 .tool-copy small { max-width:100%; font-size:12px; }
@@ -627,7 +627,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 .command-item { min-height:58px; padding:var(--space-2) var(--space-3); border-radius:12px; gap:var(--space-3); }
 .command-item:hover,.command-item.is-selected { background:var(--accent-soft); border-color:var(--accent-glow); box-shadow:none; }
 .command-icon { width:38px; height:38px; background:transparent; border-radius:9px; }
-.command-icon svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.command-icon svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:var(--icon-stroke); stroke-linecap:round; stroke-linejoin:round; }
 .command-copy b { font-size:15px; }
 .command-copy small { font-size:12px; }
 .command-item[data-kind="app"] .command-copy small { display:none; }
@@ -835,7 +835,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 .panel .key:hover .key-card { transform:none; background:var(--tool-hover); border-color:var(--line-strong); box-shadow:none; }
 .panel .key:active .key-card { transform:scale(.98); }
 .panel .key-glyph { width:40px; height:40px; border-radius:12px; color:var(--accent-deep); background:color-mix(in srgb,var(--accent) 9%,transparent); box-shadow:none; }
-.panel .key-glyph svg { width:26px; height:26px; stroke-width:1.5; }
+.panel .key-glyph svg { width:26px; height:26px; stroke-width:var(--icon-stroke); }
 .panel .key[data-action="calendar"] .key-glyph,
 .panel .key[data-action="markdown"] .key-glyph,
 .panel .key[data-action="notes"] .key-glyph { color:var(--action-amber); background:color-mix(in srgb,var(--action-amber) 9%,transparent); }
@@ -870,7 +870,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
 .panel .binding-card { padding:var(--space-2); gap:var(--space-1); border-radius:12px; border-color:var(--tool-edge); background:var(--tool-surface); box-shadow:var(--shadow-lift); }
 .panel .binding-categories button,.panel .binding-action-grid button { min-height:36px; padding:var(--space-2); gap:var(--space-2); border-radius:8px; }
 .panel .binding-head b { font-weight:500; }
-.panel .binding-card svg { width:18px; height:18px; stroke-width:1.5; }
+.panel .binding-card svg { width:var(--icon-toolbar); height:var(--icon-toolbar); stroke-width:var(--icon-stroke); }
 .panel .binding-key { border-radius:4px; border-color:var(--tool-edge); background:var(--paper-soft); box-shadow:none; }
 .panel .binding-tool-icon { width:20px; height:20px; color:var(--ink-soft); }
 .panel .panel-foot kbd { padding:calc(var(--space-1) * 0.5) var(--space-1); border:1px solid var(--tool-edge); border-radius:4px; font-weight:400; }
@@ -1203,7 +1203,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
   font-size: var(--text-1);
   transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.panel-foot .foot-action-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.panel-foot .foot-action-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width:var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .panel-foot .foot-action-btn:is(:hover,:focus-visible,[aria-pressed="true"]) { color: var(--ink); border-color: var(--tool-edge); background: var(--floating-key); }
 .panel-foot .foot-action-btn.is-poster:is(:hover,:focus-visible) { color: var(--accent-deep); border-color: color-mix(in srgb, var(--accent) 36%, var(--tool-edge)); background: var(--accent-soft); }
 .panel-foot .foot-action-btn:active { transform: scale(0.97); }
@@ -1537,7 +1537,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
   position:static; display:grid; place-items:center; width:30px; height:30px; flex:0 0 30px; color:var(--ink-soft); border-radius:50%;
 }
 #panel[data-mode="apps"] :is(.immersive-back,.panel-more):hover {background:var(--control-selected)}
-#panel[data-mode="apps"] .immersive-back svg {width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+#panel[data-mode="apps"] .immersive-back svg {width:var(--icon-action);height:var(--icon-action);stroke:currentColor;fill:none;stroke-width:var(--icon-stroke)}
 #panel[data-mode="apps"] .panel-body {
   position:absolute; inset:var(--pad-top) 4% 0; padding:0; overflow:hidden;
 }
@@ -1546,7 +1546,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
   background:var(--control-selected); color:var(--ink-muted);
 }
 #search-clear:hover { color:var(--ink); background:var(--surface-hover) }
-#search-clear svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+#search-clear svg {width:var(--icon-action);height:var(--icon-action);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round}
 
 /* Filter the launchpad in place, keeping large icons on the same backdrop. */
 #panel[data-mode="apps"] #command-section {

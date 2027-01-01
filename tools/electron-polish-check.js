@@ -34,6 +34,20 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
     })};
   })()`);
   const wide=await checkLayout();assert.deepEqual(wide.buttons,['zoom-out','zoom-in','opacity-down','opacity-up','copy','more','collapse','close']);assert.ok(wide.aligned&&!wide.clipped,JSON.stringify(wide));
+  const symbols = await pin.evaluate(`(() => {
+    const ids = ['zoom-out','zoom-in','opacity-down','opacity-up','collapse','copy'];
+    return ids.map(id=>{
+      const bar = document.querySelector('#'+id+' svg');
+      const item = document.querySelector('#pin-menu [data-adjust="'+id+'"] svg, #pin-menu [data-command="'+id+'"] svg');
+      const expected = new DOMParser().parseFromString(suiraIcons.svg(id.replace('-','_')), 'text/html').querySelector('svg');
+      const ok = bar.innerHTML === item.innerHTML && bar.innerHTML === expected.innerHTML &&
+        getComputedStyle(bar).width==='18px' && getComputedStyle(item).width==='16px' &&
+        [bar,item].every(svg=>svg.getAttribute('aria-hidden')==='true' &&
+          parseFloat(getComputedStyle(svg).strokeWidth)===Number(getComputedStyle(svg).getPropertyValue('--icon-stroke')));
+      return ok ? null : id;
+    }).filter(Boolean);
+  })()`);
+  assert.deepEqual(symbols,[], '钉图的工具栏、菜单图形与共享尺寸规范不一致');
   assert.equal(wide.dpr,Number(process.env.SUIRA_TEST_DPI||1));
   await pin.evaluate('window.pinApi.resize(110,150)');await until(()=>pin.evaluate('innerWidth<=145'));
   const narrow=await checkLayout();assert.deepEqual(narrow.buttons,['more','close']);assert.ok(narrow.aligned&&!narrow.clipped,JSON.stringify(narrow));
@@ -76,10 +90,14 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   const bounds=()=>pin.evaluate('window.pinApi.bounds()');const original=await bounds();
   await pin.evaluate(`document.getElementById('collapse').click(),true`);await until(async()=>Math.abs((await bounds()).height-60)<=1);
   await until(()=>pin.evaluate('innerHeight<=61 && document.elementFromPoint(60,30)?.closest("#restore")!=null'));
-  const small=await bounds();const start={x:small.width/2,y:small.height/2};
+  const small=await bounds();const start=await pin.evaluate('({x:Math.floor(innerWidth/2),y:Math.floor(innerHeight/2)})');
+  const frame = () => pin.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+  await frame();
   await pin.send('Input.dispatchMouseEvent',{type:'mouseMoved',...start});
   await pin.send('Input.dispatchMouseEvent',{type:'mousePressed',...start,button:'left',buttons:1,clickCount:1});
-  await pin.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:start.x+28,y:27,button:'left',buttons:1});await wait(140);
+  await frame();
+  await pin.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:start.x+28,y:27,button:'left',buttons:1});
+  await until(async()=> (await bounds()).x > small.x+10);
   await pin.send('Input.dispatchMouseEvent',{type:'mouseReleased',...start,button:'left',buttons:0,clickCount:1});await wait(100);
   const moved=await bounds();
   assert.ok(moved.x>small.x+10,JSON.stringify({small,moved}));assert.ok(Math.abs(moved.height-small.height)<=1,JSON.stringify({small,moved}));assert.ok(Math.abs(moved.width-small.width)<=1);

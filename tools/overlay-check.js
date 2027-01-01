@@ -249,6 +249,18 @@ const check = (name, cond, detail) => {
     check('框选后停留在截图模式', await evaluate(send,
       'document.querySelector(".capture-mode").classList.contains("is-active") && !document.querySelector("[data-tool=pen]").classList.contains("is-active")'), released);
     check('松开后 #tool-dock 出现', rl.dockHidden === false, released);
+    const icons = await evaluate(send, `(() => {
+      const matches = (selector, name, size) => {
+        const svg = document.querySelector(selector + ' svg');
+        const css = getComputedStyle(svg);
+        return svg.innerHTML === new DOMParser().parseFromString(suiraIcons.svg(name),'text/html').querySelector('svg').innerHTML
+          && svg.getAttribute('aria-hidden') === 'true' && css.width === size+'px' && css.height === size+'px'
+          && parseFloat(css.strokeWidth) === Number(css.getPropertyValue('--icon-stroke'));
+      };
+      return matches('[data-action=copy]','copy',16) && matches('[data-action=shelf]','task_add',18)
+        && matches('#ocr-result-retry','retry',16) && matches('#ocr-result-close','dismiss',14);
+    })()`);
+    check('截图复制、加入任务、OCR 重试和关闭使用对应的共享图标及统一线宽', icons === true, icons);
     check('合帧后选区尺寸取最后一帧坐标', rl.selW === 300 && rl.selH === 150, released);
     check('工具栏定位在选区下方（有 left/top，且在视口内）',
       Number.isFinite(rl.dockLeft) && Number.isFinite(rl.dockTop) && rl.dockTop > 250 && rl.dockTop < 600 && rl.dockLeft >= 0,

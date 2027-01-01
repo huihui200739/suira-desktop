@@ -396,7 +396,7 @@
                 `<button class="agenda-check" data-done="${esc(e.id)}" aria-label="${e.meta.done ? '重新打开' : '标记完成'}">${e.meta.done ? '✓' : '○'}</button>` +
                 `<div class="agenda-entry"><button class="agenda-content" data-event="${esc(e.id)}"><small>${esc(e.meta.time || '全天')} ${e.meta.priority === 'high' ? ' · 重要' : ''}</small>` +
                 `<b>${esc(e.title)}</b><small>${esc(e.meta.location || '')}</small></button>${linkBtn}${e.text ? `<details class="agenda-notes"><summary>备注</summary><p>${esc(e.text)}</p></details>` : ''}</div>` +
-                `<button class="agenda-remove" data-remove="${esc(e.id)}" aria-label="删除日程">×</button></div>`
+                `<button class="agenda-remove" data-remove="${esc(e.id)}" aria-label="删除日程" data-icon="dismiss">${window.suiraIcons.svg('dismiss')}</button></div>`
               );
             })
             .join('')
@@ -1986,7 +1986,11 @@
   findBar.id = 'md-find';
   findBar.hidden = true;
   findBar.innerHTML =
-    '<input id="md-find-query" type="search" maxlength="200" placeholder="查找正文" aria-label="查找当前 Markdown 正文"><span id="md-find-count" role="status" aria-live="polite">0 / 0</span><button id="md-find-prev" title="上一个 · Shift+Enter" aria-label="上一个匹配">↑</button><button id="md-find-next" title="下一个 · Enter" aria-label="下一个匹配">↓</button><button id="md-find-close" title="关闭查找 · Esc" aria-label="关闭文内查找">×</button>';
+    '<input id="md-find-query" type="search" maxlength="200" placeholder="查找正文" aria-label="查找当前 Markdown 正文"><span id="md-find-count" role="status" aria-live="polite">0 / 0</span>' +
+    '<button id="md-find-prev" title="上一个 · Shift+Enter" aria-label="上一个匹配" data-icon="chevron_up"></button>' +
+    '<button id="md-find-next" title="下一个 · Enter" aria-label="下一个匹配" data-icon="chevron_down"></button>' +
+    '<button id="md-find-close" title="关闭查找 · Esc" aria-label="关闭文内查找" data-icon="dismiss"></button>';
+  window.suiraIcons.mount(findBar);
   document.querySelector('.markdown-toolbar').after(findBar);
   const findToggle = document.createElement('button');
   findToggle.id = 'md-find-toggle';

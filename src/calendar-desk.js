@@ -1243,10 +1243,10 @@
           sub.textContent = `${month1}月暂无待扣订阅`;
         } else if (state.heroAnnual) {
           rollNumber(numEl, displayTotal, { decimals: 2 });
-          sub.textContent = `${year} 年预计 · ${shown.length} 笔 · 切回月度 ↻`;
+          sub.textContent = `${year} 年预计 · ${shown.length} 笔 · 切回月度`;
         } else {
           rollNumber(numEl, displayTotal, { decimals: 2 });
-          sub.textContent = `${month1}月共 ${monthBills.length} 笔 · 待扣 ${displaySym}${displayUnpaid.toFixed(2)} ↻`;
+          sub.textContent = `${month1}月共 ${monthBills.length} 笔 · 待扣 ${displaySym}${displayUnpaid.toFixed(2)} · 查看全年`;
         }
       } else if (state.tab === 'quotas') {
         prefix.textContent = '';
@@ -1352,8 +1352,10 @@
           : null;
         filterChip.hidden = false;
         filterChip.textContent = state.showLunar && selInfo
-          ? `${month1}月${state.selectedDay}日 ${selInfo.month}${selInfo.lunar} ×`
-          : `${month1}月${state.selectedDay}日 ×`;
+          ? `${month1}月${state.selectedDay}日 ${selInfo.month}${selInfo.lunar}`
+          : `${month1}月${state.selectedDay}日`;
+        filterChip.setAttribute('aria-label', '清除日期筛选，' + filterChip.textContent);
+        filterChip.insertAdjacentHTML('beforeend', window.suiraIcons.svg('dismiss'));
         filterChip.onclick = () => { state.selectedDay = null; render(); };
       } else {
         filterChip.hidden = true;
@@ -1661,7 +1663,7 @@
                   </div>
                   <div class="cd-qwin-actions">
                     ${cooling
-                      ? `<button type="button" class="cd-qwin-btn" data-qwin-act="clear" data-wid="${esc(w.id)}">↺ 恢复</button>`
+                      ? `<button type="button" class="cd-qwin-btn" data-qwin-act="clear" data-wid="${esc(w.id)}">${window.suiraIcons.svg('reset')} 恢复</button>`
                       : `<button type="button" class="cd-qwin-btn" data-qwin-act="trigger" data-wid="${esc(w.id)}">${esc(defaultTriggerLabel)}</button>`}
                     <button type="button" class="cd-qwin-btn" data-qwin-act="cal" data-wid="${esc(w.id)}" title="手动校准具体恢复时间">🕒</button>
                   </div>

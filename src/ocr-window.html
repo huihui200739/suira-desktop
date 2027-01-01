@@ -52,11 +52,11 @@
         <div class="ocr-preview-controls">
         <div class="ocr-win-zoom-bar" role="group" aria-label="缩放控制">
           <button type="button" class="ocr-zoom-btn" id="ocr-zoom-out" title="缩小" aria-label="缩小">
-            <svg data-icon="subtract"></svg>
+            <svg data-icon="zoom_out"></svg>
           </button>
           <button type="button" class="ocr-zoom-readout" id="ocr-zoom-reset" title="重置为 100%">100%</button>
           <button type="button" class="ocr-zoom-btn" id="ocr-zoom-in" title="放大" aria-label="放大">
-            <svg data-icon="add"></svg>
+            <svg data-icon="zoom_in"></svg>
           </button>
           <span class="ocr-zoom-sep" aria-hidden="true"></span>
           <button type="button" class="ocr-zoom-btn" id="ocr-zoom-fit" title="适配窗口" aria-label="适配窗口">
@@ -112,7 +112,7 @@
         <section class="ocr-table-preview" id="ocr-table-preview" hidden aria-label="提取表格预览">
           <div class="ocr-table-preview-head">
             <b id="ocr-table-preview-title">已识别表格（预览）</b>
-            <button type="button" id="ocr-table-preview-close" aria-label="收起表格预览">×</button>
+            <button type="button" id="ocr-table-preview-close" aria-label="收起表格预览" data-icon="dismiss"></button>
           </div>
           <pre id="ocr-table-preview-body"></pre>
           <div class="ocr-table-preview-foot">
@@ -125,14 +125,14 @@
           <button type="button" class="ocr-tool-chip" id="ocr-merge-btn" title="智能合并断行并规范中英文空格"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h17M3 10h8M3 19h9m8-9v5h-6m3-3-3 3 3 3"/></svg><span id="ocr-merge-label">合并换行</span></button>
           <button type="button" class="ocr-tool-chip" id="ocr-table-btn" title="提取为 Excel 真表格（Shift 复制 Markdown）"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 10h18M9 10v10"/></svg><span>提取表格</span></button>
           <button type="button" class="ocr-tool-chip" id="ocr-translate-btn" title="切换到截图翻译并原地对照"><svg class="tool-glyph" data-icon="translate"></svg>翻译</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-shelf-btn" title="将当前文本加入任务"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3zM9 14h6m-3-3v6"/></svg>加入任务</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-shelf-btn" title="将当前文本加入任务"><svg class="tool-glyph" data-icon="task_add"></svg>加入任务</button>
         </div>
 
         <div class="ocr-right-tools" id="ocr-tools-translate" hidden>
           <button type="button" class="ocr-tool-chip" id="ocr-retranslate-btn" title="按当前原文与目标语言重新翻译"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v6h-6M4 20v-6h6M4 10a8 8 0 0 1 15-2l1 2M4 14l1 2a8 8 0 0 0 15-2"/></svg>重新翻译</button>
           <button type="button" class="ocr-tool-chip" id="ocr-copy-source-btn" title="复制识别原文"><svg class="tool-glyph" data-icon="copy"></svg>复制原文</button>
           <button type="button" class="ocr-tool-chip" id="ocr-copy-image-btn" title="复制带原地译文的图片到剪贴板"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M8 8h1"/></svg>复制译图</button>
-          <button type="button" class="ocr-tool-chip" id="ocr-trans-shelf-btn" title="将当前译文加入任务"><svg class="tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3zM9 14h6m-3-3v6"/></svg>加入任务</button>
+          <button type="button" class="ocr-tool-chip" id="ocr-trans-shelf-btn" title="将当前译文加入任务"><svg class="tool-glyph" data-icon="task_add"></svg>加入任务</button>
         </div>
 
         <footer class="ocr-right-foot">

@@ -286,9 +286,9 @@
                 </div>
                 <div class="page-actions">
                   <div class="gallery-size" role="group" aria-label="截图缩略图大小" hidden>
-                    <button type="button" data-size="-1" aria-label="缩小缩略图" title="缩小缩略图 (Ctrl + 滚轮)"><svg data-icon="subtract"></svg></button>
+                    <button type="button" data-size="-1" aria-label="缩小缩略图" title="缩小缩略图 (Ctrl + 滚轮)"><svg data-icon="zoom_out"></svg></button>
                     <button type="button" data-size="0" aria-label="恢复默认大小" title="恢复默认大小">自动</button>
-                    <button type="button" data-size="1" aria-label="放大缩略图" title="放大缩略图 (Ctrl + 滚轮)"><svg data-icon="add"></svg></button>
+                    <button type="button" data-size="1" aria-label="放大缩略图" title="放大缩略图 (Ctrl + 滚轮)"><svg data-icon="zoom_in"></svg></button>
                   </div>
                   <div class="gallery-layout" role="group" aria-label="排列方式">
                     <button type="button" data-arrange="flow" aria-pressed="true" aria-label="瀑布流" title="瀑布流"><svg data-icon="flow"></svg></button>
@@ -460,7 +460,7 @@
                   <h2 id="ar-detail-title">会话详情</h2>
                   <div class="ar-detail-badges" id="ar-detail-badges"></div>
                 </div>
-                <button class="ar-detail-close" id="ar-detail-close" type="button" aria-label="关闭详情">×</button>
+                <button class="ar-detail-close" id="ar-detail-close" type="button" aria-label="关闭详情" data-icon="dismiss"></button>
               </header>
               <div class="ar-detail-body">
                 <div class="ar-detail-block" id="ar-detail-prompt-block" hidden>
@@ -997,7 +997,7 @@
     </div>
     <div class="modal" id="modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="modal-head"><div><h2 id="modal-title">新建任务</h2></div><button type="button" id="modal-close">×</button></div>
+        <div class="modal-head"><div><h2 id="modal-title">新建任务</h2></div><button type="button" id="modal-close" aria-label="关闭任务对话框" data-icon="dismiss"></button></div>
         <p class="modal-hint" id="modal-impact" hidden></p>
         <input class="modal-input" id="modal-input" type="text" aria-describedby="modal-impact modal-hint" placeholder="例如：竞品研究">
         <p class="modal-hint" id="modal-hint" hidden></p>
@@ -1070,7 +1070,7 @@
     <div class="license-sheet" role="dialog" aria-modal="true" aria-labelledby="license-dialog-title">
       <div class="license-head">
         <div><span class="license-eyebrow">随序 SUIRA</span><h2 id="license-dialog-title">免费版与 Pro</h2></div>
-        <button id="license-close" class="license-close" type="button" aria-label="关闭许可证窗口">×</button>
+        <button id="license-close" class="license-close" type="button" aria-label="关闭许可证窗口" data-icon="dismiss"></button>
       </div>
       <p id="license-reason" class="license-reason" hidden></p>
       <div id="license-form-box" class="license-form-box">
@@ -1103,7 +1103,7 @@
     </div>
   </div>
   <dialog id="web-guide" aria-labelledby="web-title">
-    <header><strong>网页收集</strong><button id="web-close" aria-label="关闭" autofocus>×</button></header>
+    <header><strong>网页收集</strong><button id="web-close" aria-label="关闭" autofocus data-icon="dismiss"></button></header>
     <div class="web-demo" aria-hidden="true">
       <div class="web-post"><b>界面配色笔记</b><div><i></i><i></i><i></i></div><em>↓ 随序</em></div>
       <svg viewBox="0 0 66 24"><path d="M2 12h59m-7-6 7 6-7 6"/></svg>
@@ -1145,7 +1145,7 @@
     </footer>
   </dialog>
   <dialog id="station-picker" aria-labelledby="station-picker-heading">
-    <header><b id="station-picker-heading">速记与文档</b><button id="station-dismiss" aria-label="关闭">×</button></header>
+    <header><b id="station-picker-heading">速记与文档</b><button id="station-dismiss" aria-label="关闭" data-icon="dismiss"></button></header>
     <div id="station-kinds" role="group" aria-label="内容类型">
       <button type="button" aria-pressed="true" aria-controls="station-matches">速记 <small></small></button>
       <button type="button" aria-pressed="false" aria-controls="station-matches">文档 <small></small></button>

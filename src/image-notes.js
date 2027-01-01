@@ -27,9 +27,9 @@
           </div>
         </div>
         <div class="in-tools" role="group" aria-label="查看图片">
-          <button class="in-minus" title="缩小" aria-label="缩小" data-icon="subtract"></button>
+          <button class="in-minus" title="缩小" aria-label="缩小" data-icon="zoom_out"></button>
           <button class="in-fit" title="适应窗口" aria-label="适应窗口"></button>
-          <button class="in-plus" title="放大" aria-label="放大" data-icon="add"></button>
+          <button class="in-plus" title="放大" aria-label="放大" data-icon="zoom_in"></button>
           <button class="in-add" title="直接单击图片或拖动框选区域"><svg data-icon="comment"></svg>写批注</button>
         </div>
       </div>

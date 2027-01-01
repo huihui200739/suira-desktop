@@ -823,6 +823,12 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   white-space: nowrap;
 }
 
+:is(.cd-filter-chip,.cd-qwin-btn) > svg.fluent-icon {
+  width: var(--icon-window);
+  height: var(--icon-window);
+  vertical-align: middle;
+}
+.cd-filter-chip > svg.fluent-icon { margin-inline-start: 4px; }
 .cd-filter-chip {
   border: 0;
   border-radius: 999px;

@@ -326,8 +326,8 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
 .capture-mode { width: auto; min-width: 51px; flex: 0 0 auto; padding: 0 7px; gap: 5px; font-size: var(--text-1); font-weight: 500; white-space: nowrap; }
 .tool-capsule .capture-mode { min-width: auto; width: auto; flex-basis: auto; }
 .tool-button svg {
-  width: 18px; height: 18px; flex: none;
-  fill: none; stroke: currentColor; stroke-width: 1.55;
+  width:var(--icon-toolbar); height:var(--icon-toolbar); flex: none;
+  fill: none; stroke: currentColor; stroke-width:var(--icon-stroke);
   stroke-linecap: round; stroke-linejoin: round;
 }
 .tool-separator {
@@ -394,7 +394,7 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   white-space: nowrap;
   box-shadow: var(--shadow-ambient-sm);
 }
-.tool-button.complete-button svg { width: 16px; height: 16px; }
+.tool-button.complete-button svg { width:var(--icon-action); height:var(--icon-action); }
 .tool-button.complete-button:hover:not(:disabled) {
   background: var(--ink-soft);
   color: var(--paper-raised);
@@ -1122,10 +1122,9 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   transition: transform var(--dur-quick) var(--ease-out), background var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out);
 }
 .overlay-live-layer .live-translate-fab svg {
-  width: 17px;
-  height: 17px;
+  width:var(--icon-action); height:var(--icon-action);
   stroke: currentColor;
-  stroke-width: 1.9;
+  stroke-width:var(--icon-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
@@ -1208,10 +1207,9 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   transition: background var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), transform var(--dur-quick) var(--ease-out);
 }
 .ocr-dock-btn svg {
-  width: 17px;
-  height: 17px;
+  width:var(--icon-action); height:var(--icon-action);
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width:var(--icon-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
