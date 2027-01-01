@@ -350,6 +350,7 @@ html, body {
 }
 .ocr-tool-chip .tool-glyph { width:17px; height:17px; }
 .ocr-tool-chip:hover:not(:disabled) { color:var(--tool-color); background:var(--tool-fill); }
+#ocr-table-btn[aria-busy="true"] { cursor:progress; opacity:1; color:var(--tool-color); background:var(--tool-fill); }
 .ocr-right-foot { flex:none; padding:10px 16px 16px; position:relative; }
 .ocr-win-status {
   color:var(--ink-muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;

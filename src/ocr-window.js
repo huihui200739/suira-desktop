@@ -26,6 +26,7 @@
   const translateBtn = $('#ocr-translate-btn');
   const retranslateBtn = $('#ocr-retranslate-btn');
   const copyImageBtn = $('#ocr-copy-image-btn');
+  const tableBtn = $('#ocr-table-btn');
   const copyAllLabelEl = $('#ocr-copy-all-label');
 
   const state = {
@@ -52,18 +53,29 @@
   };
 
   let statusTimer = null;
-  function setStatus(message, tone = '') {
-    clearTimeout(statusTimer);
+  let statusRevision = 0;
+  let copyFeedback = null;
+  let extracting = null;
+  const tableProgress = '正在分析表格结构…';
+  function renderStatus(message, tone = '') {
     if (!statusEl) return;
     const text = String(message || '');
     statusEl.textContent = tone === 'error' && !/[\u4e00-\u9fff]/.test(text)
       ? '未能完成操作，请重试。' : text;
     statusEl.title = statusEl.textContent;
     statusEl.dataset.tone = tone;
-    if (message && tone !== 'error') {
+  }
+
+  function setStatus(message, tone = '') {
+    statusRevision++;
+    copyFeedback = null;
+    clearTimeout(statusTimer);
+    renderStatus(message, tone);
+    if (message && tone !== 'error' && tone !== 'pending') {
       statusTimer = setTimeout(() => {
-        statusEl.textContent = statusEl.title = '';
-        statusEl.dataset.tone = '';
+        copyFeedback = null;
+        if (extracting) renderStatus(tableProgress, 'pending');
+        else renderStatus('');
       }, 2600);
     }
   }
@@ -77,6 +89,10 @@
   }
 
   function updateMeta() {
+    if (copyFeedback && !sameCopyView(copyFeedback)) {
+      if (extracting) setStatus(tableProgress, 'pending');
+      else setStatus('');
+    }
     const val = currentPrimaryText();
     const lines = val ? val.split(/\r?\n/).filter((l) => l.trim()).length : 0;
     const chars = val.replace(/\s+/g, '').length;
@@ -436,6 +452,8 @@
     past.length = future.length = typingUntil = 0;
     beforeMerge = null;
     state.seq = incomingSeq;
+    setExtraction(null);
+    hideTablePreview();
     setStatus('');
     state.translateOpRev += 1;
     state.editRev += 1;
@@ -543,6 +561,7 @@
     if (!btn) return;
     const next = btn.dataset.tab;
     if (!['source', 'translated', 'bilingual'].includes(next)) return;
+    if (next !== state.activeTab) setStatus('');
     state.activeTab = next;
     syncEditorViews();
   });
@@ -615,27 +634,35 @@
     void window.suira?.license?.promptPro?.(tableUnlockReason || '「提取表格」复制到 Excel / Markdown 属于随序 Pro 权益。');
   });
 
-  let extracting = false;
-  $('#ocr-table-btn')?.addEventListener('click', async (event) => {
+  function setExtraction(request) {
+    extracting = request;
+    if (!tableBtn) return;
+    tableBtn.disabled = !!request;
+    if (request) tableBtn.setAttribute('aria-busy', 'true');
+    else tableBtn.removeAttribute('aria-busy');
+    tableBtn.querySelector('span').textContent = request ? '分析中…' : '提取表格';
+  }
+  tableBtn?.addEventListener('click', async (event) => {
     if (extracting) return;
-    const reqSeq = state.seq;
     const reqTab = state.activeTab;
     const reqEditRev = state.editRev;
     const copyFormat = event.shiftKey ? 'markdown' : 'excel';
     const payload = state.boxes.length
       ? { boxes: state.boxes, copyFormat }
       : { dataUrl: state.dataUrl, copyFormat };
-    setStatus('正在分析表格结构…');
+    setExtraction(payload);
+    setStatus(tableProgress, 'pending');
     let res;
     try {
-      extracting = true;
       res = await window.suira?.ocr?.extractTable?.(payload);
+      if (extracting !== payload) return;
     } catch (error) {
-      if (reqSeq !== state.seq) return;
+      if (extracting !== payload) return;
       setStatus(error?.message || '未能提取表格，请重新框选完整表格。', 'error');
       return;
-    } finally { extracting = false; }
-    if (reqSeq !== state.seq) return;
+    } finally {
+      if (extracting === payload) setExtraction(null);
+    }
     if (!res?.ok) { setStatus(res?.error || '未检测到表格结构', 'error'); return; }
     const canWriteEditor = !unsaved() && reqTab === state.activeTab && reqEditRev === state.editRev;
     if (res.isTable && res.proPreviewOnly) {
@@ -679,32 +706,40 @@
   translateBtn?.addEventListener('click', () => { void executeTranslate({ force: false }); });
   retranslateBtn?.addEventListener('click', () => { void executeTranslate({ force: true, targetLang: state.targetLang }); });
 
-  $('#ocr-copy-source-btn')?.addEventListener('click', async () => {
+  function sameCopyView(view) {
+    return view.seq === state.seq && view.editRev === state.editRev && view.activeTab === state.activeTab;
+  }
+
+  async function copyWithFeedback(write, success, failure = '未能复制，请重试。') {
+    const view = { seq:state.seq, editRev:state.editRev, activeTab:state.activeTab };
+    const request = ++statusRevision;
+    let result;
+    try {
+      result = await write();
+    } catch (error) {
+      result = { ok:false, error:error?.message };
+    }
+    if (request !== statusRevision || !sameCopyView(view)) return;
+    setStatus(result?.ok ? success : result?.error || failure, result?.ok ? 'ok' : 'error');
+    copyFeedback = view;
+  }
+
+  $('#ocr-copy-source-btn')?.addEventListener('click', () => {
     const text = state.sourceText;
     if (!text.trim()) { setStatus('没有可复制的原文', 'error'); return; }
-    try {
-      const res = await api?.copyText?.(text);
-      if (res?.ok) setStatus(`已复制原文（${text.length} 字）`, 'ok');
-      else setStatus(res?.error || '未能复制，请重试。', 'error');
-    } catch (error) {
-      setStatus(error?.message || '未能复制，请重试。', 'error');
-    }
+    return copyWithFeedback(() => api?.copyText?.(text), `已复制原文（${text.length} 字）`);
   });
 
-  copyImageBtn?.addEventListener('click', async () => {
+  copyImageBtn?.addEventListener('click', () => {
     if (!imgEl?.naturalWidth || !state.boxes.some((b) => b.translated) || !window.SuiraLiveText) {
       setStatus('暂无可复制的译图', 'error');
       return;
     }
-    try {
+    return copyWithFeedback(() => {
       const baked = window.SuiraLiveText.bakeTranslatedImage(imgEl, state.boxes);
       if (!baked) throw new Error('生成译图失败');
-      const res = await api?.copyImage?.(baked);
-      if (res?.ok) setStatus('已复制原地译文图片', 'ok');
-      else setStatus(res?.error || '复制译图失败', 'error');
-    } catch (error) {
-      setStatus(error?.message || '复制译图失败', 'error');
-    }
+      return api?.copyImage?.(baked);
+    }, '已复制原地译文图片', '复制译图失败，请重试。');
   });
 
   let addingToShelf = false;
@@ -732,17 +767,11 @@
   $('#ocr-shelf-btn')?.addEventListener('click', addToShelf);
   $('#ocr-trans-shelf-btn')?.addEventListener('click', addToShelf);
 
-  $('#ocr-copy-all')?.addEventListener('click', async () => {
+  $('#ocr-copy-all')?.addEventListener('click', () => {
     const text = currentPrimaryText();
     if (!text.trim()) { setStatus('没有可复制的文字', 'error'); return; }
-    try {
-      const res = await api?.copyText?.(text);
-      const label = state.workspace === 'translate' ? (state.activeTab === 'source' ? '原文' : '译文') : '全文';
-      if (res?.ok) setStatus(`已复制${label}`, 'ok');
-      else setStatus(res?.error || '未能复制，请重试。', 'error');
-    } catch (error) {
-      setStatus(error?.message || '未能复制，请重试。', 'error');
-    }
+    const label = state.workspace === 'translate' ? (state.activeTab === 'source' ? '原文' : '译文') : '全文';
+    return copyWithFeedback(() => api?.copyText?.(text), `已复制${label}`);
   });
 
   $('#ocr-win-min')?.addEventListener('click', () => window.suira?.window?.minimize?.());

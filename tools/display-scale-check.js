@@ -101,6 +101,69 @@ async function main() {
         assert.equal(left, '30%');
       });
 
+    await check(browser, 'index?tool=settings', 940, 680,
+      `const stub=new Proxy({}, {get:(o,p)=>p==='list'?async()=>[]:String(p).startsWith("on")?()=>()=>{}:
+        async()=>({ok:true,items:[],tasks:[],entries:[],settings:{},version:"0.0.0"})});
+        window.suira=new Proxy({},{get:()=>stub});`,
+      async p => {
+        const [x,y] = await p.evaluate(`const help = document.querySelector('.setting-help-inline summary');
+          const r=help.getBoundingClientRect();[r.x+5,r.y+5]`);
+        for (const type of ['mousePressed','mouseReleased']) {
+          await p.send('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
+        }
+        assert.equal(await p.evaluate('help.parentElement.open'),true);
+        await p.evaluate('help.parentElement.open=false');
+      },
+      () => {
+        const summary = document.querySelector('.setting-help-inline summary');
+        const r = summary.getBoundingClientRect();
+        return [r.width,r.height,document.elementFromPoint(r.x+5,r.y+5)===summary];
+      }, result=>assert.deepEqual(result,[32,32,true]));
+
+    for (const width of [480,530,560,580,581]) {
+      await check(browser,'recorder',width,310,
+        `window.suira={recorder:{sources:async()=>({ok:true,sources:[{id:'screen:0',name:'主显示器',kind:'screen',primary:true}]}),
+          directory:async()=>({ok:true,path:'C:/demo/很长的录屏保存目录名称'})}}`,
+        async p=>{
+          await p.evaluate("document.querySelector('.rec-output .glass-select-trigger').focus()");
+          for(const [key,windowsVirtualKeyCode] of [['Enter',13],['End',35],['Enter',13]]) {
+            for(const type of ['keyDown','keyUp']) await p.send('Input.dispatchKeyEvent',{type,key,windowsVirtualKeyCode});
+          }
+          assert.equal(await p.evaluate("document.getElementById('rec-format').value"),'mp4');
+          await p.evaluate("document.querySelector('.rec-settings summary').focus()");
+          for(const type of ['keyDown','keyUp']) await p.send('Input.dispatchKeyEvent',{
+            type,key:'Enter',windowsVirtualKeyCode:13,text:type==='keyDown'?'\r':''
+          });
+          assert.ok(await p.evaluate("document.querySelector('.rec-settings').open"));
+          for(const type of ['keyDown','keyUp']) await p.send('Input.dispatchKeyEvent',{type,key:' ',windowsVirtualKeyCode:32});
+          assert.ok(await p.evaluate("document.querySelector('.rec-shell').scrollTop=0;!document.querySelector('.rec-settings').open"));
+        },
+        ()=>{
+          const shell=document.querySelector('.rec-shell'), format=document.querySelector('.rec-output .glass-select-trigger');
+          const summary=document.querySelector('.rec-settings summary'), r=summary.getBoundingClientRect();
+          return [format.offsetWidth>=120,format.offsetHeight>=32,format.innerText.includes('MP4'),
+            shell.scrollWidth<=shell.clientWidth,r.height>=32,r.bottom<=shell.getBoundingClientRect().bottom,
+            document.elementFromPoint(r.x+6,r.y+4)===summary];
+        },result=>assert.ok(result.every(Boolean),JSON.stringify(result)));
+    }
+
+    await check(browser,'stepshot',520,420,
+      `window.suira={stepshot:{state:async()=>({ok:true,status:{recording:false},steps:[]}),
+        onStatus:cb=>window.change=cb,onStep:cb=>window.add=cb}}`,
+      async p=>{
+        assert.ok(await p.evaluate(`const sub=document.getElementById('ss-subtitle');
+          sub.title && sub.scrollWidth<=sub.clientWidth && sub.textContent.includes('截图')`));
+        assert.ok(await p.evaluate(`change({recording:true});
+          sub.scrollWidth<=sub.clientWidth && sub.textContent.includes('停止记录') &&
+            document.getElementById('ss-empty').innerText.includes('等待第一次点击')`));
+        await p.evaluate(`add({status:{recording:false},step:{id:'1',index:1,caption:'说明',x:1,y:2}});true`);
+      },
+      ()=>{
+        const sub=document.getElementById('ss-subtitle');
+        return [sub.scrollWidth<=sub.clientWidth,sub.textContent.includes('导出'),!!sub.title,
+          document.getElementById('ss-start').innerText,document.getElementById('ss-stop').innerText];
+      },result=>assert.deepEqual(result,[true,true,true,'开始记录','停止记录']));
+
     await check(browser, 'recorder', 620, 382,
       `window.suira={recorder:{sources:async()=>({ok:true,sources:[{id:"screen:0",name:"主显示器",kind:"screen",primary:true}]}),
         directory:async()=>({ok:true,path:"C:/demo"})}}`,

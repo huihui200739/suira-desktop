@@ -3,6 +3,8 @@
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const api = window.suira?.stepshot;
+  const idleHeading = $('#ss-empty b').textContent;
+  const idleDescription = $('#ss-empty p').textContent;
 
   const state = {
     status: { state: 'idle', recording: false, stepCount: 0 },
@@ -86,12 +88,13 @@
     const rec = Boolean(state.status.recording);
     const hasSteps = state.steps.length > 0;
     shell.dataset.state = rec ? 'recording' : hasSteps ? 'review' : 'idle';
-    $('#ss-counter').innerHTML = `已捕获 <b>${state.steps.length}</b> 步`;
-    $('#ss-subtitle').textContent = rec
-      ? '正在后台捕获全局左键点击… 请直接去目标软件中点击操作，完成后点「停止录制」'
-      : hasSteps
-        ? '可编辑每步文字说明、删除误点或调换顺序，一键生成图文 SOP 或步骤长图'
-        : '点击「开始记录」后正常操作鼠标，左键操作会截取当前屏幕并加上步骤序号';
+    $('#ss-counter').innerHTML = `已记录 <b>${state.steps.length}</b> 步`;
+    const subtitle = $('#ss-subtitle');
+    subtitle.textContent = rec ? '完成操作后，点「停止记录」'
+      : hasSteps ? '编辑步骤，导出教程或长图' : '开始后，左键点击自动截图';
+    subtitle.title = rec ? '正在记录其他应用中的左键点击。停止后可以编辑每个步骤。'
+      : hasSteps ? '可修改步骤说明、删除多余步骤或调整顺序，再导出图文教程或步骤长图。'
+      : '点击「开始记录」后，在目标应用中用鼠标左键操作。每一步都会自动截图并编号。';
 
     $('#ss-undo').hidden = rec || !state.status.canRestore;
     $('#ss-start').disabled = rec;
@@ -109,6 +112,10 @@
     const list = $('#ss-list');
     const empty = $('#ss-empty');
     if (!state.steps.length) {
+      empty.querySelector('b').textContent = state.status.recording ? '正在等待第一次点击' : idleHeading;
+      empty.querySelector('p').textContent = state.status.recording
+        ? '请在目标应用中点击鼠标左键。步骤捕手窗口内的点击不会被记录。'
+        : idleDescription;
       empty.hidden = false;
       list.hidden = true;
       list.replaceChildren();
@@ -240,16 +247,16 @@
       showToast('已恢复步骤', 'ok');
     });
     bind('#ss-start', async () => {
-      showToast('正在启动全局点击捕获…');
+      showToast('正在准备记录…');
       const res = await api.start();
       if (!res?.ok) {
-        showToast(res?.error || '启动录制失败', 'error');
+        showToast(res?.error || '无法开始记录，请重试。', 'error');
         return;
       }
       state.status = { state: res.state, recording: res.recording, stepCount: res.stepCount };
       if (Array.isArray(res.steps)) state.steps = res.steps;
       renderSteps();
-      showToast('步骤捕手已开始：直接点击目标应用即可自动截帧', 'ok');
+      showToast('已开始记录，请在目标应用中操作', 'ok');
     });
 
     bind('#ss-stop', async () => {
@@ -258,8 +265,8 @@
         state.status = { state: res.state, recording: res.recording, stepCount: res.stepCount };
         if (Array.isArray(res.steps)) state.steps = res.steps;
         renderSteps();
-        showToast(`录制已停止，共捕获 ${state.steps.length} 步`, 'ok');
-      }
+        showToast(`已停止记录，共 ${state.steps.length} 步`, 'ok');
+      } else showToast(res?.error || '无法停止记录，请重试。', 'error');
     });
 
     bind('#ss-clear', async () => {
@@ -314,7 +321,7 @@
 
     bind('#ss-export-md', async () => {
       const res = await api.exportMarkdown({ title: currentTitle() });
-      if (res?.ok) showToast(`已导出 ${res.stepCount} 步图文 SOP 到 ${res.filePath}`, 'ok');
+      if (res?.ok) showToast(`已导出 ${res.stepCount} 步图文教程到 ${res.filePath}`, 'ok');
       else if (!res?.canceled) showToast(res?.error || '导出 Markdown 失败', 'error');
     });
 
@@ -330,7 +337,7 @@
       if (payload?.step) {
         state.steps.push(payload.step);
         renderSteps();
-        showToast(`已自动捕获第 ${payload.step.index} 步`, 'ok');
+        showToast(`已记录第 ${payload.step.index} 步`, 'ok');
       }
     });
     api.onStatus?.((status) => {

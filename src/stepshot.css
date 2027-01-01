@@ -74,6 +74,8 @@ html, body {
 }
 
 .ss-head small {
+  -webkit-app-region: no-drag;
+  cursor: help;
   display: block;
   min-width: 0;
   color: var(--ink-muted);

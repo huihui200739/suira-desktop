@@ -604,8 +604,12 @@
   }, { passive: false });
 
   document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
     const key = event.key.toLowerCase();
-    if (event.key === 'Escape' || (event.key === ' ' && !window.getSelection()?.toString())) {
+    const spaceCloses = key === ' ' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+      && !event.target.closest?.('button, a, input, textarea, select, summary, [role="button"], [contenteditable]')
+      && !window.getSelection()?.toString();
+    if (event.key === 'Escape' || spaceCloses) {
       event.preventDefault();
       api?.close();
     } else if (event.key === 'ArrowLeft') {

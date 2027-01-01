@@ -16,25 +16,25 @@
         <span class="ss-dot" id="ss-dot" aria-hidden="true"></span>
         <div>
           <h1>StepShot · 步骤捕手</h1>
-          <small id="ss-subtitle" role="status">点击「开始记录」后正常操作鼠标，左键操作会截取当前屏幕并加上步骤序号</small>
+          <small id="ss-subtitle" role="status">开始后，左键点击自动截图</small>
         </div>
       </div>
-      <div class="ss-counter" id="ss-counter">已捕获 <b>0</b> 步</div>
+      <div class="ss-counter" id="ss-counter">已记录 <b>0</b> 步</div>
     </header>
 
-    <section class="ss-toolbar" aria-label="录制控制">
-      <input id="ss-doc-title" class="ss-doc-title" type="text" maxlength="120" value="操作步骤指南" placeholder="输入 SOP 教程标题" aria-label="教程标题">
+    <section class="ss-toolbar" aria-label="步骤记录控制">
+      <input id="ss-doc-title" class="ss-doc-title" type="text" maxlength="120" value="操作步骤指南" placeholder="输入教程标题" aria-label="教程标题">
       <div class="ss-controls">
         <button id="ss-start" class="ss-btn ss-primary" type="button">开始记录</button>
-        <button id="ss-stop" class="ss-btn ss-danger" type="button" disabled>停止录制</button>
+        <button id="ss-stop" class="ss-btn ss-danger" type="button" disabled>停止记录</button>
         <button id="ss-clear" class="ss-btn" type="button" disabled>清空</button>
       </div>
     </section>
 
-    <section class="ss-list-wrap" aria-label="捕获的步骤列表">
+    <section class="ss-list-wrap" aria-label="已记录的步骤">
       <div id="ss-empty" class="ss-empty">
         <b>把点击操作整理成图文教程</b>
-        <p>开始后窗口会自动置顶并自动忽略自身点击。录完可编辑每步文字、删除误点或调换顺序，一键成片。</p>
+        <p>点击「开始记录」，再到目标应用中操作。停止后可编辑步骤说明、删除多余步骤或调整顺序。</p>
       </div>
       <ol id="ss-list" class="ss-list" hidden></ol>
     </section>

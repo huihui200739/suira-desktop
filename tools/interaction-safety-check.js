@@ -300,6 +300,55 @@ if (!process.versions.electron) {
       assert.deepEqual(await e('calls'), ['close']);
       await checkClose();
     });
+    await runWindow('ocrWindow', 'ocr-window', () => {
+      window.pending=[];
+      const delay = name => new Promise((resolve,reject)=>{
+        calls.push(name);
+        pending.push({resolve,reject});
+      });
+      window.suira={
+        ocrWindow:{onData:cb=>window.load=cb,copyText:delay,copyImage:()=>delay('image')},
+        ocr:{extractTable:payload=>delay(payload.copyFormat)}
+      };
+    },async e=>{
+      await e(`const el=id=>document.getElementById('ocr-'+id), statusEl=el('win-status'),
+        copy=el('copy-all'), table=el('table-btn'), editor=el('win-editor'),
+        done=(i,result={ok:true})=>pending[i].resolve(result);
+        load({seq:1,text:'旧结果'});copy.click();load({seq:2,text:'新结果'});done(0);true`);
+      assert.deepEqual(await e('[calls,statusEl.textContent]'),[['旧结果'],'']);
+      await e(`copy.click();editor.value='手动编辑';editor.dispatchEvent(new Event('input'));
+        pending[1].reject(Error('旧错误'));true`);
+      assert.equal(await e('statusEl.textContent'),'');
+      await e("copy.click();done(2);true");
+      assert.equal(await e('statusEl.textContent'),'已复制全文');
+      await e(`window.accept=true;
+        load({seq:3,mode:'translate',text:'原文',translatedText:'Translated'});
+        copy.click();document.querySelector('[data-tab=source]').click();done(3);true`);
+      assert.equal(await e('statusEl.textContent'),'');
+      await e(`el('copy-source-btn').click();load({seq:4,text:'表格一'});table.click();table.click();done(4);true`);
+      await wait(2850);
+      const busy = '[statusEl.textContent,table.disabled,table.getAttribute("aria-busy"),table.innerText.trim()]';
+      const expected = ['正在分析表格结构…',true,'true','分析中…'];
+      assert.deepEqual(await e(busy),expected);
+      assert.deepEqual(await e('calls.slice(3)'),['Translated','原文','excel']);
+      await e(`load({seq:5,text:'表格二'});
+        table.dispatchEvent(new MouseEvent('click',{shiftKey:true}));
+        done(5,{ok:true,isTable:true,markdown:'旧表格'});true`);
+      assert.deepEqual(await e(busy),expected);
+      assert.deepEqual(await e('[editor.value,calls.at(-1)]'),['表格二','markdown']);
+      await e("pending[6].reject(Error('未能提取表格'));true");
+      assert.deepEqual(await e(busy),['未能提取表格',false,null,'提取表格']);
+      await e(`table.click();done(7,{ok:true,isTable:true,rowCount:2,colCount:3,tsv:'当前表格'});true`);
+      assert.deepEqual(await e('[editor.value,table.disabled,statusEl.dataset.tone]'),['当前表格',false,'ok']);
+      await e(`load({seq:6,mode:'translate',text:'原文',translatedText:'Example',
+        dataUrl:document.createElement('canvas').toDataURL(),
+        boxes:[{x:8,y:8,w:100,h:25,text:'原文',translated:'Example'}]});true`);
+      await until(()=>e("el('win-img').naturalWidth>0"));
+      await e("el('copy-image-btn').click();load({seq:7,text:'第七份'});copy.click();done(9);true");
+      assert.deepEqual(await e('[calls.slice(8),statusEl.textContent]'),[['image','第七份'],'已复制全文']);
+      await e("done(8,{ok:false,error:'旧译图复制失败'});true");
+      assert.equal(await e('statusEl.textContent'),'已复制全文');
+    });
     await runWindow('text', 'text-tools', () => {
       window.suira = {
         textTools: { onInput() {}, initial: async () => ({mode:'convert',text:'原文'}), transform: async text => ({ok:true,text}) },
@@ -516,6 +565,28 @@ if (!process.versions.electron) {
       await until(()=>e('calls.at(-1)==="close"'));
       assert.deepEqual(await e('calls'),['a','b','copy-b','b','close']);
       assert.deepEqual(await e('window.closeTarget'),{session:'b',seq:2,itemId:'b'});
+    });
+    await runWindow('clipboardPreview','clipboard-preview',()=>{
+      window.suira={
+        clipboardPreview:{
+          onShown:fn=>fn({ok:true,item:{id:'k',kind:'text',text:'键盘测试'}}),
+          close:()=>calls.push('close')
+        },
+        returnTo:{commit:async()=>{calls.push('copy');return {ok:true};}}
+      };
+    },async(e,key)=>{
+      await e("const copy=document.getElementById('act-copy');copy.focus()");
+      await key(' ',32);
+      assert.deepEqual(await e('calls'),['copy']);
+      await e(`copy.blur();const range=document.createRange();range.selectNodeContents(document.getElementById('preview-text-wrap'));
+        getSelection().removeAllRanges();getSelection().addRange(range);true`);
+      await key(' ',32);
+      assert.deepEqual(await e('calls'),['copy']);
+      await e('getSelection().removeAllRanges()');
+      await key(' ',32);
+      await e('copy.focus()');
+      await key('Escape',27);
+      assert.deepEqual(await e('calls'),['copy','close','close']);
     });
     await runWindow('settings', 'index', () => {
       window.suira={settings:{
