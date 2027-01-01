@@ -2,8 +2,9 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process'),asar=require('@electron/asar');
 const { windowsLocales } = require('../build/after-pack');
 const root=path.resolve(__dirname,'..'),version=require('../package.json').version;
-const stage=path.join(root,'dist','win-unpacked');
-const payload=path.join(stage,'resources','app.asar'),installer=path.join(root,'dist',`Suira-${version}-x64.exe`);
+const output=path.resolve(process.env.SUIRA_CHECK_DIST || path.join(root,'dist'));
+const stage=path.join(output,'win-unpacked');
+const payload=path.join(stage,'resources','app.asar'),installer=path.join(output,`Suira-${version}-x64.exe`);
 const unpacked=path.join(path.dirname(payload),'app.asar.unpacked');
 for(const name of ['udata','debug.log'])assert.equal(fs.existsSync(path.join(stage,name)),false,'Runtime-owner cache must not ship: '+name);
 assert.deepEqual(fs.readdirSync(path.join(stage, 'locales')).sort(), windowsLocales, 'Unexpected packaged Electron locales');
@@ -40,6 +41,8 @@ for (const file of nativeDlls) {
 }
 
 const packagedPaths = new Set(files);
+const { checkPackagedIcons } = require('./check-pack-icons');
+checkPackagedIcons(root, payload, [installer, path.join(stage, '随序.exe')]);
 const checkedPackages = new Set();
 function checkProductionDependencies(manifestPath) {
   if (checkedPackages.has(manifestPath)) return;
@@ -131,11 +134,11 @@ try{
 }
 const sha256=crypto.createHash('sha256').update(fs.readFileSync(installer)).digest('hex').toUpperCase();
 const fileHash=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').toUpperCase();
-const yaml=require('js-yaml'),feed=yaml.load(fs.readFileSync(path.join(root,'dist','latest.yml'),'utf8')),config=yaml.load(fs.readFileSync(path.join(root,'dist','win-unpacked','resources','app-update.yml'),'utf8'));
+const yaml=require('js-yaml'),feed=yaml.load(fs.readFileSync(path.join(output,'latest.yml'),'utf8')),config=yaml.load(fs.readFileSync(path.join(stage,'resources','app-update.yml'),'utf8'));
 const publish=require('../package.json').build.publish[0],sha512=crypto.createHash('sha512').update(fs.readFileSync(installer)).digest('base64');
 assert.equal(config.provider,publish.provider);assert.equal(config.owner,publish.owner);assert.equal(config.repo,publish.repo);assert.equal(feed.version,version);
 const updateFile=feed.files.find(file=>file.url===path.basename(installer));assert.ok(updateFile);assert.equal(updateFile.sha512,sha512);assert.equal(updateFile.size,fs.statSync(installer).size);assert.ok(fs.existsSync(installer+'.blockmap'));assert.ok(files.includes('node_modules/electron-updater/out/main.js'));
-const executable = path.join(root, 'dist', 'win-unpacked', '随序.exe');
+const executable = path.join(stage, '随序.exe');
 // Run outside the build checkout, as an installed application would. Keep
 // Chromium profile files and runtime-generated caches out of the staged bundle.
 const startup = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'suira-package-startup-'));
@@ -208,7 +211,7 @@ console.log(`PASS Authenticode: installer and application = ${installerStatus}`)
 const manifest = {
   version, artifact: path.basename(installer), bytes: fs.statSync(installer).size, sha256, sha512,
   platform: 'win32', arch: 'x64', electron: '45.0.0', checkedSourceFiles: checked,
-  checks: ['source-payload-byte-match', 'no-test-profile-or-obsolete-key-hook', 'installer-archive-crc',
+  checks: ['windows-icon-groups-and-renderer-assets', 'source-payload-byte-match', 'no-test-profile-or-obsolete-key-hook', 'installer-archive-crc',
     'updater-feed-and-sha512-match', 'original-font-and-license-sha256-in-nsis-payload',
     'required-production-dependency-closure', 'windows-locales-and-offline-ocr-payload', 'native-dll-nsis-byte-match',
     'non-solid-64m-nsis', 'isolated-cpu-ocr-and-dictionaries', 'isolated-packaged-startup', 'authenticode-verified-status'],

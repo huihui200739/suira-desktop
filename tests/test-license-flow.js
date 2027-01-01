@@ -150,6 +150,26 @@ test('Electron surfaces use the same modal and only their IPC roles can manage l
   assert.ok(host.includes("webContents.send('license:updated'") && preload.includes("subscribe('license:updated'"));
 });
 
+test('only a normal launch can register the Windows license protocol', () => {
+  const host = fs.readFileSync(path.resolve(__dirname, '../main.js'), 'utf8');
+  const source = host.match(/function registerLicenseProtocol\(\) \{[\s\S]*?\n\}/)[0];
+  for (const [packaged, isolated, diag, preview, wrapper, expected] of [
+    [true,false,false,false,false,1], [true,true,false,false,false,0],
+    [true,false,true,false,false,0], [false,false,false,true,false,0],
+    [false,false,false,false,true,0], [false,false,false,false,false,1]
+  ]) {
+    const calls = [], main = {};
+    const app = {isPackaged:packaged, commandLine:{hasSwitch:name=>name==='user-data-dir' && isolated},
+      setAsDefaultProtocolClient:(...args)=>calls.push(args)};
+    require('node:vm').runInNewContext(source+';registerLicenseProtocol()', {
+      app, path, require:{main}, module:wrapper?{}:main, IS_PREVIEW_MODE:preview,
+      __dirname, __filename, process:{defaultApp:true, argv:['electron', __dirname, diag?'--diag':'']}
+    });
+    assert.equal(calls.length,expected);
+    if (expected) assert.equal(calls[0][0],'suira');
+  }
+});
+
 test('migrates a legacy library when SQLite already contains the license', async t => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'suira-license-migration-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));

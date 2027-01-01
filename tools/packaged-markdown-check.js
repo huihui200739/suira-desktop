@@ -6,7 +6,7 @@ const version=require('../package.json').version;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),children=[],sockets=[];
 async function until(fn){let last;for(let n=0;n<160;n++){try{const value=await fn();if(value)return value;}catch(error){last=error;}await wait(100);}throw last||Error('Packaged Markdown timed out');}
 (async()=>{
-  try{execFileSync('robocopy.exe',[path.join(root,'dist','win-unpacked'),appDir,'/E','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/NP'],{stdio:'ignore',windowsHide:true});}catch(e){if(e.status===null||e.status>=8)throw e;}
+  try{execFileSync('robocopy.exe',[path.resolve(process.env.SUIRA_CHECK_DIST || path.join(root,'dist'),'win-unpacked'),appDir,'/E','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/NP'],{stdio:'ignore',windowsHide:true});}catch(e){if(e.status===null||e.status>=8)throw e;}
   const store=new SuiraStore(path.join(profile,'suira-data.json'));await store.updateSettings({recordClipboard:false,shortcutQuick:'',shortcutCapture:'',shortcutLongCapture:'',shortcutPanelCycle:'',shortcutPinnedToggle:'',shortcutClipboardBar:'',shortcutMomentary:''});await store.setPanelBindings(Object.fromEntries(KEY_ROWS.flat().map(key=>[key,{type:'none'}])));
   const sample = path.join(tmp, 'ocr-fixture.png');
   execFileSync('powershell.exe', ['-NoProfile', '-Command', [

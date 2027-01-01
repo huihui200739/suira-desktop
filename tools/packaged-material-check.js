@@ -40,6 +40,19 @@ async function until(fn){let last;for(let i=0;i<180;i++){try{const value=await f
   await checkNativeGlass(panel, 'panel');
   await until(()=>panel.evaluate('document.querySelectorAll(".key").length===38'));
   await companion(panel);
+  const iconState = await panel.evaluate(`(() => {
+    const categories=[...document.querySelectorAll('[data-binding-kind] .binding-kind-icon svg')];
+    return {
+      registry:!!window.SuiraPanelIcons,
+      brand:document.querySelector('.brand-symbol img').naturalWidth>0,
+      categories:new Set(categories.map(svg=>svg.innerHTML)).size,
+      tool:document.querySelector('#toolbox svg')?.innerHTML===document.querySelector('#binding-tools .binding-kind-icon svg')?.innerHTML,
+      fallback:window.SuiraPanelIcons?.line('missing')===window.SuiraPanelIcons?.bindings.app,
+      missing:[...document.querySelectorAll('.key.is-bound')].filter(key=>!key.querySelector('.key-glyph svg')).length
+    };
+  })()`);
+  assert.deepEqual(iconState,{registry:true,brand:true,categories:6,tool:true,fallback:true,missing:0});
+  console.log('PASS packaged brand, binding categories, toolbar, action keycaps and icon fallback');
   if(process.argv.includes('--preview')){
     await panel.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});await wait(250);
     const shot=await panel.send('Page.captureScreenshot',{format:'png'});

@@ -40,17 +40,24 @@
   !include "${BUILD_RESOURCES_DIR}\markdown-associations.nsh"
 !macroend
 
+; Separately named acceptance builds must not replace the installed URL handler.
+!if "${APP_ID}" == "com.suira.desktop"
+  !define SUIRA_PROTOCOL "suira"
+!else
+  !define SUIRA_PROTOCOL "${APP_ID}"
+!endif
+
 !macro customInstall
   !insertmacro suiraPrepareLaunch
-  WriteRegStr HKCU "Software\Classes\suira" "" "URL:Suira"
-  WriteRegStr HKCU "Software\Classes\suira" "URL Protocol" ""
-  WriteRegStr HKCU "Software\Classes\suira\shell\open\command" "" '$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" $\"%1$\"'
+  WriteRegStr HKCU "Software\Classes\${SUIRA_PROTOCOL}" "" "URL:Suira"
+  WriteRegStr HKCU "Software\Classes\${SUIRA_PROTOCOL}" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\${SUIRA_PROTOCOL}\shell\open\command" "" '$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" $\"%1$\"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 !macroend
 
 !macro customUnInstall
-  ReadRegStr $0 HKCU "Software\Classes\suira\shell\open\command" ""
+  ReadRegStr $0 HKCU "Software\Classes\${SUIRA_PROTOCOL}\shell\open\command" ""
   ${If} $0 == '$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" $\"%1$\"'
-    DeleteRegKey HKCU "Software\Classes\suira"
+    DeleteRegKey HKCU "Software\Classes\${SUIRA_PROTOCOL}"
   ${EndIf}
 !macroend

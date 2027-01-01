@@ -12,7 +12,9 @@ async function run(file,args,timeout=120000){return new Promise((resolve,reject)
 async function until(fn){for(let n=0;n<200;n++){if(fn())return;await wait(100);}throw Error('Installer files did not reach expected state');}
 (async()=>{
   const before=JSON.parse(defaults());
-  try{execFileSync('robocopy.exe',[path.join(root,'dist','win-unpacked'),appDir,'/E','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/NP'],{windowsHide:true,stdio:'ignore'});}catch(e){if(e.status===null||e.status>=8)throw e;}
+  const protocol=(name='suira')=>ps(`$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(${quote('Software\\Classes\\'+name+'\\shell\\open\\command')});if($k){$k.GetValue('');$k.Dispose()}`);
+  const oldProtocol=protocol();
+  try{execFileSync('robocopy.exe',[path.resolve(process.env.SUIRA_CHECK_DIST || path.join(root,'dist'),'win-unpacked'),appDir,'/E','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/NP'],{windowsHide:true,stdio:'ignore'});}catch(e){if(e.status===null||e.status>=8)throw e;}
   fs.renameSync(path.join(appDir,'随序.exe'),path.join(appDir,product+'.exe'));
   const log=await run(process.execPath,[path.join(root,'node_modules','electron-builder','out','cli','cli.js'),'--win','nsis','--prepackaged',appDir,'--publish','never','--config.appId='+appId,'--config.productName='+product,'--config.nsis.shortcutName='+product,'--config.nsis.createDesktopShortcut=false','--config.nsis.createStartMenuShortcut=false','--config.directories.output='+output],240000);
   fs.writeFileSync(path.join(tmp,'build.log'),log);assert.ok(fs.existsSync(installer));
@@ -39,6 +41,8 @@ async function until(fn){for(let n=0;n<200;n++){if(fn())return;await wait(100);}
     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(target,'resources','app.asar'))).digest('hex'),expectedHash);
     uninstall=fs.readdirSync(target).find(name=>/^Uninstall.*\.exe$/.test(name));assert.ok(uninstall);
     const command=ps(`$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(${quote('Software\\Classes\\'+appId+'.Markdown\\shell\\open\\command')});if($k){$k.GetValue('');$k.Dispose()}`);
+    assert.equal(protocol(appId), '"'+exe+'" "%1"');
+    assert.equal(protocol(),oldProtocol,'Test installation replaced the production protocol');
     assert.equal(command,'"'+exe+'" "%1"');
     for(const ext of ['md','markdown'])assert.equal(ps(`$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(${quote('Software\\Classes\\.'+ext+'\\OpenWithProgids')});if($k){$k.GetValueNames() -contains ${quote(appId+'.Markdown')};$k.Dispose()}`),'True');
     assert.deepEqual(JSON.parse(defaults()),before,'Existing default associations changed');
@@ -65,6 +69,8 @@ async function until(fn){for(let n=0;n<200;n++){if(fn())return;await wait(100);}
   assert.equal(ps(`Test-Path -LiteralPath ${quote('Registry::HKEY_CURRENT_USER\\Software\\Classes\\'+appId+'.Markdown')}`),'False');
   assert.deepEqual(JSON.parse(defaults()),before);
   checkRetainedFiles();
+  assert.equal(protocol(appId),'','Uninstall must remove the test URL handler');
+  assert.equal(protocol(),oldProtocol,'Isolated app launch must not replace the installed suira:// handler');
   console.log('PASS NSIS uninstall: test product and own file association removed; existing defaults unchanged');
   fs.writeFileSync(path.join(root,'.workbuddy','installer-lifecycle-result.json'),JSON.stringify({version,appId,passed:[process.argv.includes('--legacy-upgrade')?'legacy-process-macro-upgrade':'fresh-install','reinstall-upgrade','updated-waits-for-exiting-process','uninstall','unicode-space-path','payload-hash','open-with-both-extensions','defaults-preserved','legacy-user-data-and-extra-documents-preserved','installed-native-blur-and-toggles'],date:new Date().toISOString()},null,2));
 })().catch(error=>{console.error(error);console.error('Test artifacts:',tmp);process.exitCode=1;}).finally(async()=>{

@@ -957,9 +957,12 @@ function revealPendingLicense() {
 }
 
 function registerLicenseProtocol() {
+  // Registration is per Windows user, even when Chromium uses a separate profile.
+  if (app.commandLine.hasSwitch('user-data-dir') || process.argv.includes('--diag') || IS_PREVIEW_MODE) return;
   try {
     if (app.isPackaged) app.setAsDefaultProtocolClient('suira');
-    else if (process.defaultApp && process.argv[1] && !app.commandLine.hasSwitch('user-data-dir')) {
+    else if (process.defaultApp && process.argv[1] && require.main === module &&
+      [__dirname, __filename].includes(path.resolve(process.argv[1]))) {
       app.setAsDefaultProtocolClient('suira', process.execPath, [path.resolve(process.argv[1])]);
     }
   } catch (error) {
