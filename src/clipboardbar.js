@@ -701,12 +701,7 @@
       track.replaceChildren();
     }
     track.setAttribute('aria-busy', String(state.refreshing || state.loading));
-    const refresh = $('#bar-refresh-retry');
-    if (refresh) {
-      refresh.hidden = !state.refreshError;
-      refresh.disabled = state.refreshing;
-      refresh.title = state.refreshError;
-    }
+    renderRefresh();
     renderTagFilters();
     $$('[data-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === state.filter)));
     const more = $('#bar-more-filters');
@@ -716,6 +711,16 @@
     configureEmpty();
     syncSelection();
     syncTrackFades();
+  }
+
+  function renderRefresh() {
+    const retry = $('#bar-refresh-retry');
+    if (!retry) return;
+    retry.hidden = !state.refreshError;
+    retry.disabled = state.refreshing;
+    retry.title = state.refreshing ? '正在刷新' : state.refreshError;
+    retry.setAttribute('aria-busy', String(state.refreshing));
+    retry.setAttribute('aria-label', state.refreshing ? '正在刷新' : '刷新失败，重试');
   }
 
   function renderCardWindow(track, refresh = true) {
@@ -1126,7 +1131,8 @@
     state.loading = !cached;
     state.refreshing = cached;
     state.error = '';
-    state.refreshError = '';
+    if (!cached) state.refreshError = '';
+    renderRefresh();
     if (cached && options.resetSelection) applyFilters();
     else if (cached) $('#bar-track').setAttribute('aria-busy', 'true');
     else render();

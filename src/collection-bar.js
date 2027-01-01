@@ -17,6 +17,7 @@ const observer=new IntersectionObserver(entries=>{
     observer.unobserve(target);
     if(!target.isConnected||!state?.summary)continue;
     api.control('thumbnail',{batch:state.summary.started,id:target.dataset.id}).then(src=>{
+      target.onerror=()=>target.remove();
       if(typeof src==='string'&&/^data:image\/(?:png|jpeg|webp);base64,/i.test(src))target.src=src;
       else target.remove();
     }).catch(()=>target.remove());
@@ -73,11 +74,12 @@ function review(batch){
     view.className='round';
     view.title='查看任务「'+e.task+'」';
     view.setAttribute('aria-label',view.title);
-    view.append(icon('right'));
+    view.append(icon('chevron_right'));
     view.onclick=()=>control('view',e.taskId);
     const media=document.createElement('span');
     media.className='media';
-    media.append(icon(e.kind==='post'?'link':e.kind));
+    const type=Object.hasOwn(kind,e.kind)?e.kind:'inbox';
+    media.append(icon(type==='post'?'link':type==='text'?'text_lines':type));
     row.append(box,media);
     if(['image','post'].includes(e.kind)){
       const img=document.createElement('img');
@@ -123,8 +125,11 @@ async function refresh(){
   document.body.classList.toggle('small',small);
   const size=el('size'),count=el('count'),pause=el('pause');
   if(size.dataset.mode!==state.mode){
+    const changed=Boolean(size.dataset.mode);
     size.dataset.mode=state.mode;
+    size.setAttribute('aria-expanded', String(!small));
     size.replaceChildren(icon(small?'expand':'fold'));
+    if(changed)size.firstElementChild.classList.add('icon-reveal');
     size.title=small?'展开':'收起';
     size.setAttribute('aria-label',size.title);
   }
@@ -145,6 +150,7 @@ async function refresh(){
   const tick=()=>{
     const s=Math.max(0,Math.ceil((a.until-Date.now())/1000));
     el('extend').disabled=!a.until;
+    el('extend').setAttribute('aria-label',a.until?'延长收集时间 10 分钟':'直到手动结束');
     el('extend').title=a.until?'延长 10 分钟，最多剩余 60 分钟':'直到手动结束';
     el('extend').querySelector('span').textContent=a.until?String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'手动';
   };

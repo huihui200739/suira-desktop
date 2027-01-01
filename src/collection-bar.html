@@ -15,27 +15,28 @@
   <span class="handle" title="拖动收集条" aria-hidden="true"></span>
   <button id="switch" title="更换后续收集任务">
     <i class="task-folder-mark" aria-hidden="true"></i>
-    <b class="name"></b><span data-icon="down"></span>
+    <b class="name"></b><span data-collect-icon="chevron_down"></span>
   </button>
   <span id="count" aria-live="polite"></span>
   <div class="tools">
-    <button id="extend" data-icon="clock"><span></span><i data-icon="plus"></i></button>
+    <button id="extend" data-collect-icon="clock"><span></span><i data-collect-icon="add"></i></button>
     <button class="round" id="pause" hidden></button>
-    <button id="stop" data-icon="stop">结束</button>
+    <button id="stop" data-collect-icon="stop">结束</button>
   </div>
   <button class="round" id="size"></button>
 </header>
 <main class="sheet" hidden>
-  <div class="heading"><strong>本次收集</strong><small id="total"></small><button id="close" class="round" data-icon="close" title="关闭 (Esc)" aria-label="关闭"></button></div>
+  <div class="heading"><strong>本次收集</strong><small id="total"></small><button id="close" class="round" data-collect-icon="dismiss" title="关闭 (Esc)" aria-label="关闭"></button></div>
   <p id="stats"></p>
   <section aria-label="本批收集内容"></section>
   <footer>
     <button id="remove" disabled>移出所选</button>
-    <button id="continue" class="primary" data-icon="play">继续 10 分钟</button>
+    <button id="continue" class="primary" data-collect-icon="play">继续 10 分钟</button>
   </footer>
 </main>
 <script src="folder-catalog.js"></script>
 <script src="folder-style.js"></script>
+<script src="icons.js"></script>
 <script src="collection-surface.js"></script>
 <script src="collection-bar.js"></script>
 </body></html>

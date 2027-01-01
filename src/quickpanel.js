@@ -16,63 +16,11 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let keyMotion = null;
 
-const GLYPHS = {
-  'capture-translate': window.suiraIcons.svg('capture_translate'),
-  collect: window.suiraIcons.svg('collect'),
-  'collect-capture': window.suiraIcons.svg('collect_capture'),
-  'collect-session': window.suiraIcons.svg('collect_session'),
-  'desktop-icons': window.suiraIcons.svg('grid'),
-  stepshot: window.suiraIcons.svg('steps'),
-  agents: window.suiraIcons.svg('sparkle'),
-  quick: window.suiraIcons.svg('keyboard'),
-  trail: window.suiraIcons.svg('history'),
-  calendar: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-12 4h2m4 0h2"/></svg>',
-  markdown: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 16V8l3 4 3-4v8m6-8v8m-3-3 3 3 3-3"/></svg>',
-  'long-capture': '<svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 7h8M8 10h8M12 13v6m-3-3 3 3 3-3"/></svg>',
-  'edit-image': '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 4-7 4 8"/></svg>',
-  capture: '<svg viewBox="0 0 24 24"><rect x="4" y="5.8" width="16" height="12.4" rx="2.6" stroke-dasharray="3.5 2.7"/><circle cx="12" cy="12" r="2.5"/></svg>',
-  annotate: '<svg viewBox="0 0 24 24"><path d="M4 20.5 5.2 16 16.4 4.8a2 2 0 0 1 2.8 2.8L8 18.8z"/><path d="m14 7.2 2.8 2.8"/></svg>',
-  ocr: '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8.2 9.2h7.6"/><path d="M8.2 12.5h5.6"/><path d="M8.2 15.8h3.6"/></svg>',
-  translate: '<svg viewBox="0 0 24 24"><path d="M3.5 5.5h8"/><path d="M7.5 3.5v2c0 3.6-1.8 6.3-4.5 7.9"/><path d="M5 11.3c1.3 1.9 3.1 3.3 5.4 4"/><path d="m12.5 20.5 4.4-11h.2l4.4 11"/><path d="M14.2 16.5h5.6"/></svg>',
-  voice: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3.5m-4 0h8"/></svg>',
-  pin: '<svg viewBox="0 0 24 24"><path d="M9.4 3.5h5.2l-.6 5 3 3c.4.4.1 1-.5 1H7.5c-.6 0-.9-.6-.5-1l3-3z"/><path d="M12 12.5v8"/></svg>',
-  clipboard: '<svg viewBox="0 0 24 24"><rect x="5" y="4.8" width="14" height="16.4" rx="2.6"/><path d="M9 4.8V4a1.6 1.6 0 0 1 1.6-1.6h2.8A1.6 1.6 0 0 1 15 4v.8"/><path d="M9 10.5h6"/><path d="M9 14h4.5"/></svg>',
-  'text-clean': '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 11h11M4 16h8m3-2 5 5m0-5-5 5"/></svg>',
-  island: '<svg viewBox="0 0 24 24"><path d="M4 15h16l1 5H3zM12 3v10m-4-4 4 4 4-4"/></svg>',
-  shelf: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 13h5l2 3h4l2-3h5M8 5V3h8v2"/></svg>',
-  library: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><path d="m17 5 4 14M4 8h3m4 0h3"/></svg>',
-  settings: '<svg viewBox="0 0 24 24"><path d="m9 3-1 3-3 1 1 3-2 2 2 2-1 3 3 1 1 3h6l1-3 3-1-1-3 2-2-2-2 1-3-3-1-1-3z"/><circle cx="12" cy="12" r="3"/></svg>',
-  desktop: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2.2"/><path d="M9.5 20.5h5"/><path d="M12 16.5v4"/></svg>',
-  lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.8"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/><path d="M12 14.2v2"/></svg>',
-  note: '<svg viewBox="0 0 24 24"><path d="M5 5.8A1.8 1.8 0 0 1 6.8 4h10.4A1.8 1.8 0 0 1 19 5.8v7.2L13.2 19H6.8A1.8 1.8 0 0 1 5 17.2z"/><path d="M18.8 13.4h-3.9a1.7 1.7 0 0 0-1.7 1.7v3.7"/><path d="M8.6 9h6.8"/></svg>',
-  recorder: '<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="13" height="11" rx="2.5"/><path d="m16 10.2 5-3v9.6l-5-3z"/><circle cx="9.5" cy="12" r="2.2"/></svg>',
-  'lan-share': '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 17.5h6.5m-2.5-2.5 2.5 2.5-2.5 2.5"/></svg>'
-};
-
-// Search recipes dispatch through a different action ID from the matching key.
-function commandGlyph(entry) {
-  if (entry.kind === 'task') return GLYPHS.shelf;
-  if (entry.kind === 'content') return entry.contentKind === 'image' ? GLYPHS['edit-image'] : GLYPHS.note;
-  const action = String(entry.action || '').replace(/^navigate:/, '');
-  if (action === 'recipe:clean-text') return GLYPHS['text-clean'];
-  if (action === 'recipe:capture-to-clean-text') return GLYPHS.ocr;
-  return Object.hasOwn(GLYPHS, action) ? GLYPHS[action] : BINDING_GLYPHS.app;
-}
+const { bindings: BINDING_GLYPHS, line: panelLine, artwork: panelArt, commandGlyph } = window.SuiraPanelIcons;
 
 const PRO_TOOL_IDS = new Set([
   'stepshot', 'lan-share', 'voice'
 ]);
-
-// 自定义绑定（应用/文件夹/网页/文件）的键帽图标
-const BINDING_GLYPHS = {
-  app: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>',
-  folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7A1.8 1.8 0 0 1 5.3 5.2h4l2 2.3h7.4A1.8 1.8 0 0 1 20.5 9.3v8A1.8 1.8 0 0 1 18.7 19H5.3A1.8 1.8 0 0 1 3.5 17.3z"/></svg>',
-  url: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4a12.4 12.4 0 0 1 0 16M12 4a12.4 12.4 0 0 0 0 16"/></svg>',
-  file: '<svg viewBox="0 0 24 24"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h6L19 8.2v10A1.8 1.8 0 0 1 17.2 20H7.8A1.8 1.8 0 0 1 6 18.2z"/><path d="M13.5 3v5.5H19"/></svg>'
-};
-
-BINDING_GLYPHS.recipe=GLYPHS.shelf;
-const PLANNED_GLYPH = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 3"/><path d="M12 8.5v4M12 15.2v.6"/></svg>';
 
 let appGestures;
 let panelSettingsReady=Promise.resolve();
@@ -278,10 +226,10 @@ function keyMarkup(key) {
   const classes = ['key', bound ? 'is-bound' : custom ? 'is-custom' : key.state === 'unimplemented' ? 'is-unimplemented' : 'is-unbound'];
   if (hasConflict) classes.push('is-conflict');
   let glyph = '';
-  if (bound) glyph = window.SuiraToolArt?.render(key.actionId) || GLYPHS[key.actionId] || `<span class="glyph-text">${escapeHtml(key.label.slice(0, 1))}</span>`;
+  if (bound) glyph = panelArt(key.actionId);
   else if (custom) {
     const kind = key.customType || (key.hint === '执行组合动作' ? 'recipe' : key.hint === '打开网页' ? 'url' : key.hint === '打开文件夹' ? 'folder' : key.hint === '打开应用' ? 'app' : 'file');
-    glyph = kind === 'url' ? urlSiteVisual(key) : (window.SuiraToolArt?.render(kind) || BINDING_GLYPHS[kind] || '');
+    glyph = kind === 'url' ? urlSiteVisual(key) : panelArt(kind, true);
   }
   // 功能名放在键面下，键面只承载图标与直达键。
   const conflictDot = hasConflict ? '<span class="key-conflict-dot" aria-hidden="true"></span>' : '';
@@ -652,7 +600,7 @@ function renderBindingActions() {
     const home = state.keys.find(key => key.actionId === action.id && key.state === 'bound');
     const current = home?.key === bindingState.key;
     return `<button type="button" data-binding-action="${escapeHtml(action.id)}" data-current="${current}" aria-pressed="${current}" ${current ? 'disabled' : ''} data-hint="${escapeHtml(action.hint || action.label)}">
-      <span class="binding-tool-icon" aria-hidden="true" data-action="${escapeHtml(action.id)}">${GLYPHS[action.id] || BINDING_GLYPHS.app}</span>
+      <span class="binding-tool-icon" aria-hidden="true" data-action="${escapeHtml(action.id)}">${panelLine(action.id)}</span>
       <span>${escapeHtml(action.label)}</span><kbd>${escapeHtml(home?.key || '+')}</kbd>
     </button>`;
   }).join('');
@@ -1002,11 +950,24 @@ function appToneIndex(label) {
 }
 function appIconMarkup(filePath, icon = '', name = '') {
   const image = appIconCache.get(filePath) || icon;
-  if (image) return `<img src="${escapeHtml(image)}" alt="" decoding="${state.mode === 'actions' ? 'sync' : 'async'}">`;
+  if (image) return `<img src="${escapeHtml(image)}" data-app-name="${escapeHtml(name)}" alt="" decoding="${state.mode === 'actions' ? 'sync' : 'async'}">`;
+  return appFallback(filePath, name);
+}
+function appFallback(filePath, name) {
   const mono = appMonogram(name, filePath);
   const tone = appToneIndex(name || filePath);
   return `<span class="app-monogram" data-tone="${tone}" aria-hidden="true">${escapeHtml(mono)}</span>`;
 }
+// Both preloaded icons and asynchronous shell thumbnails can fail to decode.
+document.addEventListener('error', event => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement)) return;
+  const slot = image.parentElement;
+  if (!slot?.hasAttribute('data-icon-path')) return;
+  const path = slot.dataset.iconPath;
+  if (appIconCache.get(path) === image.getAttribute('src')) appIconCache.delete(path);
+  slot.innerHTML = appFallback(path, image.dataset.appName);
+}, true);
 function pumpIcons() {
   while(iconWorkers<2&&iconJobs.size) {
     const start=state.appPage*appPageSize(),apps=filteredApps();
@@ -1039,7 +1000,11 @@ function pumpIcons() {
         appIconCache.set(p,data);
         // 原地补图标，不重建整页或抢走键盘焦点。
         for(const slot of $$('[data-icon-path]'))if(slot.dataset.iconPath===p){
-          const image=new Image();image.src=data;image.alt='';image.decoding='async';slot.replaceChildren(image);
+          const image=new Image();
+          image.alt='';image.decoding='async';
+          image.dataset.appName=slot.querySelector('.app-monogram')?.textContent || '';
+          slot.replaceChildren(image);
+          image.src=data;
         }
       }
     }).catch(()=>{}).finally(()=>{
@@ -1239,7 +1204,7 @@ function renderTools() {
   const isPro = document.documentElement.dataset.licensePlan === 'pro';
   $('#tool-grid').innerHTML = state.tools.map((tool) => `
     <button class="tool-item ${tool.implemented ? '' : 'is-todo'}" type="button" data-id="${escapeHtml(tool.id)}" ${tool.implemented ? '' : 'aria-disabled="true"'}>
-      <span class="tool-mark" data-tool="${escapeHtml(tool.id)}">${window.SuiraToolArt?.render(tool.id)||GLYPHS[tool.id]||BINDING_GLYPHS.app}</span>
+      <span class="tool-mark" data-tool="${escapeHtml(tool.id)}">${panelArt(tool.id)}</span>
       <span class="tool-copy"><b>${escapeHtml(tool.label)}${PRO_TOOL_IDS.has(tool.id) && !isPro ? '<span class="tool-pro-badge" aria-label="每日有免费额度，Pro 不限次数" title="每日有免费额度，Pro 不限次数">Pro</span>' : ''}</b><small>${escapeHtml(tool.implemented ? tool.hint : '尚未实现')}</small></span>
     </button>
   `).join('');
@@ -2960,7 +2925,7 @@ function installEvents() {
   });
   $('#binding-file').addEventListener('click', () => pickAndBind('file'));
   $$('#binding-categories [data-binding-kind]').forEach(button => {
-    $('.binding-kind-icon', button).innerHTML = BINDING_GLYPHS[button.dataset.bindingKind] || GLYPHS.capture;
+    $('.binding-kind-icon', button).innerHTML = panelLine(button.dataset.bindingKind, true);
   });
   $('#binding-tools').addEventListener('click', () => showBindingView('tools'));
   $('#binding-recipes').addEventListener('click',async()=>{showBindingView('recipes');const host=$('#binding-recipe-list');host.textContent='正在读取…';try{const recipes=await window.suira.recipes.list();if(bindingState.view!=='recipes')return;host.replaceChildren(...recipes.map(recipe=>{const button=document.createElement('button');button.type='button';button.textContent=recipe.title;button.title=recipe.description;button.onclick=()=>setKeyBinding({type:'recipe',id:recipe.id,name:recipe.title});return button;}));}catch(error){host.textContent=error.message;}});

@@ -53,7 +53,7 @@ function render() {
     if(task.id===currentId){
       row.setAttribute('aria-current','true');
       row.lastChild.append(icon('check'),'当前');
-    }else row.lastChild.append(icon('right'));
+    }else row.lastChild.append(icon('chevron_right'));
     row.onclick = () => choose(task.id?{id:task.id}:{title:task.title});
     rowCache.set(task,row);
     return row;

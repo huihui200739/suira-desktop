@@ -524,9 +524,13 @@
 
     async function refresh(force = false) {
       if (!window.suira?.agents?.snapshot) return null;
-      const seq = ++ui.requestSeq;
       const refreshBtn = $('#ar-refresh-btn');
-      if (force && refreshBtn) refreshBtn.classList.add('is-spinning');
+      if (force && refreshBtn?.getAttribute('aria-busy') === 'true') return null;
+      const seq = ++ui.requestSeq;
+      if (force && refreshBtn) {
+        refreshBtn.setAttribute('aria-busy', 'true');
+        refreshBtn.setAttribute('aria-label', '正在刷新');
+      }
       try {
         const snap = await window.suira.agents.snapshot({ force: Boolean(force) });
         if (seq !== ui.requestSeq) return snap;
@@ -536,7 +540,10 @@
         onToast(error?.message || '扫描本机 AI 会话失败', 'error');
         return null;
       } finally {
-        if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+        if (force && refreshBtn) {
+          refreshBtn.setAttribute('aria-busy', 'false');
+          refreshBtn.setAttribute('aria-label', '立即刷新');
+        }
       }
     }
 

@@ -68,6 +68,7 @@
 
   function setStatus(message, tone = '') {
     statusRevision++;
+    if (copyFeedback?.button) window.suiraIcons?.copied(copyFeedback.button, false);
     copyFeedback = null;
     clearTimeout(statusTimer);
     renderStatus(message, tone);
@@ -710,7 +711,7 @@
     return view.seq === state.seq && view.editRev === state.editRev && view.activeTab === state.activeTab;
   }
 
-  async function copyWithFeedback(write, success, failure = '未能复制，请重试。') {
+  async function copyWithFeedback(button, write, success, failure = '未能复制，请重试。') {
     const view = { seq:state.seq, editRev:state.editRev, activeTab:state.activeTab };
     const request = ++statusRevision;
     let result;
@@ -721,13 +722,14 @@
     }
     if (request !== statusRevision || !sameCopyView(view)) return;
     setStatus(result?.ok ? success : result?.error || failure, result?.ok ? 'ok' : 'error');
-    copyFeedback = view;
+    if (result?.ok && button) window.suiraIcons?.copied(button);
+    copyFeedback = { ...view, button };
   }
 
   $('#ocr-copy-source-btn')?.addEventListener('click', () => {
     const text = state.sourceText;
     if (!text.trim()) { setStatus('没有可复制的原文', 'error'); return; }
-    return copyWithFeedback(() => api?.copyText?.(text), `已复制原文（${text.length} 字）`);
+    return copyWithFeedback($('#ocr-copy-source-btn'), () => api?.copyText?.(text), `已复制原文（${text.length} 字）`);
   });
 
   copyImageBtn?.addEventListener('click', () => {
@@ -735,7 +737,7 @@
       setStatus('暂无可复制的译图', 'error');
       return;
     }
-    return copyWithFeedback(() => {
+    return copyWithFeedback(copyImageBtn, () => {
       const baked = window.SuiraLiveText.bakeTranslatedImage(imgEl, state.boxes);
       if (!baked) throw new Error('生成译图失败');
       return api?.copyImage?.(baked);
@@ -771,7 +773,7 @@
     const text = currentPrimaryText();
     if (!text.trim()) { setStatus('没有可复制的文字', 'error'); return; }
     const label = state.workspace === 'translate' ? (state.activeTab === 'source' ? '原文' : '译文') : '全文';
-    return copyWithFeedback(() => api?.copyText?.(text), `已复制${label}`);
+    return copyWithFeedback($('#ocr-copy-all'), () => api?.copyText?.(text), `已复制${label}`);
   });
 
   $('#ocr-win-min')?.addEventListener('click', () => window.suira?.window?.minimize?.());

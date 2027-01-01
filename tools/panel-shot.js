@@ -107,7 +107,7 @@ function buildPage(tmp) {
   fs.writeFileSync(path.join(tmp, '__mock.js'), MOCK + bindingFixture, 'utf8');
   require('./browser-fixture').writeFixture(path.join(tmp, 'panel.html'), html);
   fs.copyFileSync(path.join(ROOT, 'assets', 'suira-icon-runtime.png'), path.join(tmp, 'suira-icon-runtime.png'));
-  for (const asset of ['vendor/suira-components.js', 'theme.css', 'quickpanel.css', 'launchpad.js', 'quickpanel.js', 'first-run.js','first-run.css', 'ui-motion.css', 'ui-motion.js', 'tool-art.css', 'tool-art.js', 'icons.js','glass-select.js','glass-select.css','liquid-glass.js','liquid-glass.css', 'keycap-material.css', 'keycap-motion.js','action-strip.js','action-strip.css','panel-context.css','panel-context.js','relay-surfaces.js','stage-tools.css']) {
+  for (const asset of ['vendor/suira-components.js', 'theme.css', 'quickpanel.css', 'launchpad.js', 'panel-icons.js', 'quickpanel.js', 'first-run.js','first-run.css', 'ui-motion.css', 'ui-motion.js', 'tool-art.css', 'tool-art.js', 'icons.js','glass-select.js','glass-select.css','liquid-glass.js','liquid-glass.css', 'keycap-material.css', 'keycap-motion.js','action-strip.js','action-strip.css','panel-context.css','panel-context.js','relay-surfaces.js','stage-tools.css']) {
     fs.mkdirSync(path.dirname(path.join(tmp, asset)), { recursive: true });
     fs.copyFileSync(path.join(ROOT, 'src', asset), path.join(tmp, asset));
   }
@@ -230,6 +230,42 @@ async function capture(send, name) {
     assert.deepEqual(coverage, {bindings:implementedPanelActions().length,commands:COMMANDS.length,
       unique:implementedPanelActions().length, missing:[],notes:['cmd.note'],matched:true});
     console.log('PASS 内置动作及搜索命令图标覆盖', coverage);
+
+    assert.equal(await evaluate(send, `(() => {
+      const art = window.SuiraToolArt;
+      try {
+        const ids = ${JSON.stringify(implementedPanelActions().map(a=>a.id))};
+        window.SuiraToolArt = undefined;
+        if (!ids.every(id=>panelArt(id)===panelLine(id) && panelLine(id)!==BINDING_GLYPHS.app)) return false;
+        window.SuiraToolArt = {render(){throw Error('broken artwork')}};
+        return panelArt('capture')===suiraIcons.svg('capture') &&
+          panelArt('folder', true)===suiraIcons.svg('folder') &&
+          ['__proto__','constructor','<img>','missing'].every(id=>
+            panelLine(id)===BINDING_GLYPHS.app && commandGlyph({action:id})===BINDING_GLYPHS.app);
+      } finally { window.SuiraToolArt = art; }
+    })()`), true, 'safe line fallback when artwork fails or action is unknown');
+
+    assert.equal(await evaluate(send, `(() => {
+      const categories = [...document.querySelectorAll('[data-binding-kind]')];
+      const icons = categories.map(b=>b.querySelector('.binding-kind-icon svg')?.innerHTML);
+      return categories.length===6 && icons.every(Boolean) && new Set(icons).size===6 &&
+        document.querySelector('#binding-tools .binding-kind-icon svg').innerHTML===document.querySelector('#toolbox svg').innerHTML &&
+        categories.every(b=>b.querySelector('.binding-chevron svg[aria-hidden=true]'));
+    })()`), true, 'all six binding categories have distinct icons');
+
+    const fallback = await evaluate(send, `(async () => {
+      const slot=document.createElement('span');
+      const path=slot.dataset.iconPath='broken-test.exe';
+      document.body.append(slot);
+      try {
+        appIconCache.set(path,'data:image/png;base64,AA==');
+        slot.innerHTML=appIconMarkup(path,'','Test Editor');
+        await slot.querySelector('img').decode().catch(()=>{});
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        return !appIconCache.has(path) && slot.querySelector('.app-monogram')?.textContent==='TE';
+      } finally { slot.remove(); appIconCache.delete(path); }
+    })()`);
+    assert.ok(fallback, 'invalid application image falls back to its name');
 
     // Check pixels, not just fillText calls. Unsupported CSS colours can
     // silently leave the foreground equal to the previous canvas fill.
@@ -581,6 +617,13 @@ async function capture(send, name) {
           searchCenterOffset: headerDefault.centerOffset,
           searchClearOfSides: headerDefault.clearOfSides,
           headerWithRecent,
+          clipped:keys.flatMap(key=>{
+            const icon=key.querySelector('.key-glyph svg, .key-glyph img');
+            if(!icon)return [];
+            const r=icon.getBoundingClientRect(), c=key.getBoundingClientRect();
+            return r.width<10 || r.height<10 || r.left<c.left-1 || r.right>c.right+1 ||
+              r.top<c.top-1 || r.bottom>c.bottom+1 ? [key.closest('.key').dataset.action || key.textContent] : [];
+          }),
           within:keys.every(k=>{const r=k.getBoundingClientRect(); return r.left>=b.left && r.right<=b.right+1;}),
           horizontalOverflow:body.scrollWidth>body.clientWidth+1,
           verticalOverflow:body.scrollHeight>body.clientHeight+1,
@@ -595,6 +638,7 @@ async function capture(send, name) {
         };
       })()`);
       assert.equal(layout.keys,38);
+      assert.deepEqual(layout.clipped,[], 'icons fit their keycaps at '+width+'px '+JSON.stringify(layout.clipped));
       if (width >= 440) {
         assert.ok(layout.searchCenterOffset <= 1, '搜索框应在面板水平居中 ' + width + ' ' + JSON.stringify(layout));
         assert.ok(layout.headerWithRecent.centerOffset <= 1, '显示最近内容时搜索框仍应居中 ' + width + ' ' + JSON.stringify(layout.headerWithRecent));

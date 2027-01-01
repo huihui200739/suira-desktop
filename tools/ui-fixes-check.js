@@ -237,6 +237,13 @@ global.__ui40Show=showQuickPanel;global.__ui40Overlay=showOverlayWindow;global._
  await until(()=>notice.evaluate('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes("撤销"))'));
  const showsTarget=()=>notice.evaluate('!!document.querySelector("button.suira-atoast-title .task-folder-mark") && document.querySelector(".suira-atoast-title").textContent.includes("任务按钮验收")');
  await until(showsTarget);
+ assert.ok(await notice.evaluate(`(() => {
+   const close=document.querySelector('.suira-atoast-close .icon-dismiss');
+   const undo=document.querySelector('[data-toast-action="undo"] .icon-undo');
+   const matches=(node,name)=>node && node.getAttribute('aria-hidden')==='true' &&
+     node.innerHTML===new DOMParser().parseFromString(suiraIcons.svg(name),'text/html').querySelector('svg').innerHTML;
+   return matches(close,'dismiss') && matches(undo,'undo') && !document.querySelector('svg svg.collect-icon');
+ })()`),'collection toast uses shared line drawings once');
  await until(()=>strip.evaluate('document.querySelector("#count").innerText==="1 项"'));
  assert.ok(await notice.evaluate('document.querySelector(".collection-preview").innerText.includes("fixture.invalid")'));
  await notice.evaluate('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("撤销")).click()');

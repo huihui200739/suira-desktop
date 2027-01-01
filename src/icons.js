@@ -9,6 +9,7 @@
   const lens = path('M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5ZM16 16L21 21');
   const drop = path('M12 2.3C10 5 4 10 4 13.7A8 8 0 0 0 20 13.7C20 10 14 5 12 2.3Z');
   const drawings = {
+    image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 4-7 4 8"/>',
     subtract: path('M5 12h14'),
     add: path('M5 12h14M12 5v14'),
     zoom_out: lens + path('M7 10H13'),
@@ -74,9 +75,36 @@
     sticker: path('M5 4q2-1 7-1 9 0 9 7v4l-7 7h-4Q3 21 3 14V9q0-4 2-5Zm9 17v-4q0-3 3-3h4M8 9h.1m5 0h.1M8 13q2 2 4 0'),
     reset: path('M4 5v5h5m-5 0a8.5 8.5 0 1 1 1 7')
   };
-  const svg = name => Object.hasOwn(drawings, name)
-    ? `<svg class="fluent-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">${drawings[name]}</svg>`
+  const markup = body => body
+    ? `<svg class="fluent-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`
     : '';
+  // Each surface owns only its extra paths. Never interpolate external IDs into SVG.
+  function createSet(extra, fallback) {
+    const lookup = name => Object.hasOwn(drawings, name) ? drawings[name] :
+      Object.hasOwn(extra, name) ? extra[name] : '';
+    const missing = fallback ? lookup(fallback) : '';
+    return name => markup(lookup(name) || missing);
+  }
+  const svg = createSet({});
+  // Keep the target and its accessible name stable during repeated copies.
+  const pending = new WeakMap();
+  function copied(button, success = true) {
+    const icon = button?.querySelector?.('svg.fluent-icon');
+    if (!icon) return;
+    pending.get(icon)?.();
+    if (!success) return;
+    const original = [...icon.childNodes];
+    icon.innerHTML = drawings.check;
+    icon.classList.add('icon-copied');
+    const timer = setTimeout(restore, 1200);
+    function restore() {
+      clearTimeout(timer);
+      pending.delete(icon);
+      icon.classList.remove('icon-copied');
+      icon.replaceChildren(...original);
+    }
+    pending.set(icon, restore);
+  }
   function mount(root = document) {
     root.querySelectorAll('[data-icon]').forEach(node => {
       const markup = svg(node.dataset.icon);
@@ -92,7 +120,7 @@
       else node.innerHTML = markup;
     });
   }
-  window.suiraIcons = Object.freeze({ svg, mount, names: Object.freeze(Object.keys(drawings)) });
+  window.suiraIcons = Object.freeze({ svg, mount, copied, createSet, names: Object.freeze(Object.keys(drawings)) });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mount(), { once:true });
   else mount();
 })();

@@ -181,6 +181,7 @@
   $('tool-back').onclick=async()=>{if(!history.length||!allowReplace(true))return;edited=false;const previous=history.pop();sourceField.value=previous.source;sourceBaseline=previous.sourceBaseline;$('operation').value=previous.operation;const job=setMode(previous.mode,false),token=revision;await job;if(token!==revision)return;$('source-language').value=previous.sourceLang;$('target-language').value=previous.targetLang;$('tool-result').value=previous.result;edited=previous.edited;currentResult=true;counts();message('已回到上一步');};
   async function copy(paste=false){const text=$('tool-result').value;if(!currentResult||!text.trim()||delivering||busy)return;
     const token=revision;
+    window.suiraIcons?.copied($('tool-copy'),false);
     delivering=true;
     counts();
     try {
@@ -188,6 +189,7 @@
       if(token!==revision)return;
       edited=false;
       const result=paste?await api.returnTo.commit({itemId:saved.item.id,intent:'return-and-paste'}):await api.actions.run(saved.item.id,'output.copy');if(!result?.ok)throw Error(result?.error||(paste?'未能粘贴，请复制结果后手动粘贴。':'未能复制，请重试。'));
+      if(token===revision&&!paste)window.suiraIcons?.copied($('tool-copy'));
       if(token===revision)message(result.message||(paste?'已粘回原处':'结果已复制'),false,!paste);
     } catch(error) {
       if(token===revision)message(error.message,true);

@@ -516,6 +516,20 @@ function startServer(mockScript) {
     }
 
     // Include an actual result row so this checks both inclusion and exclusion.
+    const refreshing = await session.evaluate(`(async () => {
+      const agents = window.suira.agents, snapshot = agents.snapshot;
+      const button = document.getElementById('ar-refresh-btn');
+      let done, calls = 0;
+      try {
+        agents.snapshot = () => { calls++; return new Promise(r => {done=r}); };
+        button.click(); button.click();
+        const busy = button.getAttribute('aria-busy')==='true' && button.getAttribute('aria-label')==='正在刷新';
+        done({ok:false});
+        await new Promise(resolve=>setTimeout(resolve,0));
+        return { busy, calls, idle:button.getAttribute('aria-busy')==='false' && button.getAttribute('aria-label')==='立即刷新' };
+      } finally { agents.snapshot = snapshot; }
+    })()`);
+    assert.deepEqual(refreshing, { busy:true, calls:1, idle:true });
     const stream = await session.evaluate(`(() => {
       const provider = window.__radarSnap.providers[0];
       const result = {...provider.allItems[0], id:'claude:result-test', status:'result', statusLabel:'有结果'};

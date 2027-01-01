@@ -982,10 +982,14 @@ async function runChecks(send) {
     const samePosition=Math.abs(anchor.getBoundingClientRect().left-oldLeft)<2;
     window.__listThrow=true;window.__fireChanged();await wait(100);
     const retainedOnError=track.hidden===false && track.contains(anchor) && !document.getElementById('bar-refresh-retry').hidden;
-    window.__listThrow=false;window.__listDelay=0;window.__addFirst();window.__fireChanged();await wait(100);
+    const retry=document.getElementById('bar-refresh-retry');
+    window.__listThrow=false;window.__listDelay=150;window.__addFirst();retry.click();
+    const retryBusy=retry.disabled && !retry.hidden && retry.getAttribute('aria-busy')==='true' &&
+      retry.getAttribute('aria-label')==='正在刷新' && retry.querySelector('svg').getAnimations().length===Number(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+    await wait(240);window.__listDelay=0;
     const appendKeepsAnchor=document.querySelector('[data-id="img-2"]')===anchor && Math.abs(anchor.getBoundingClientRect().left-oldLeft)<2;
     const recovered=document.getElementById('bar-refresh-retry').hidden;
-    return {pending,sameNode,focus,samePosition,retainedOnError,appendKeepsAnchor,recovered};
+    return {pending,sameNode,focus,samePosition,retainedOnError,retryBusy,appendKeepsAnchor,recovered};
   })()`);
   for (const [name, passed] of Object.entries(stable)) check(name, passed);
   const lateRefresh = await evaluate(send, `(async function(){

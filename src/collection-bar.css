@@ -15,7 +15,7 @@ header.sheet {display:flex;align-items:center;gap:3px;-webkit-app-region:drag;pa
 .tools {display:flex;gap:3px;align-items:center;padding-left:4px;margin-left:3px;border-left:1px solid var(--line)}
 #extend {font-size:12px;font-weight:500;padding-inline:4px;gap:3px;font-variant-numeric:tabular-nums;color:var(--ink-muted)}
 #extend span {min-width:36px}
-#extend .icon-plus {width:13px;height:13px}
+#extend .icon-add {width:13px;height:13px}
 #extend:disabled i {display:none}
 #extend:enabled:hover {color:var(--seal-ink)}
 #stop {gap:3px;background:var(--workspace-track);color:var(--ink);padding-inline:9px 12px;border-radius:18px;font-size:12px;font-weight:550}

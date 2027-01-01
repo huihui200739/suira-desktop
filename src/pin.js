@@ -213,6 +213,9 @@
     api.collapse(collapsed);
     document.body.classList.toggle('is-collapsed', collapsed);
     $('restore').hidden = !collapsed;
+    for (const id of ['restore', 'collapse']) {
+      $(id).querySelector('svg')?.classList.toggle('icon-reveal', collapsed === (id === 'restore'));
+    }
     hideMenu();
   }
   function hideMenu(restore = false) {
@@ -283,6 +286,7 @@
   });
 
   async function command(name) {
+    if (name === 'copy') window.suiraIcons.copied($('copy'), false);
     hideMenu();
     if (name === 'close') { api.close(); return; }
     if (name === 'collapse') { collapse(); return; }
@@ -299,6 +303,7 @@
           if (baked) {
             const r = await api.copyImageData(baked);
             if (!r?.ok) throw Error(r?.error || '复制译图失败');
+            window.suiraIcons.copied($('copy'));
             notify('已复制原地译文图片', false, true);
             return;
           }
@@ -318,6 +323,7 @@
       if (result?.canceled) return;
       if (!result?.ok) throw Error(result?.error || (name === 'save' ? '未能保存，请更换保存位置后重试。' :
         name === 'copy' ? '未能复制，请重试。' : '未能切换置顶，请重试。'));
+      if (name === 'copy') window.suiraIcons.copied($('copy'));
       if (name === 'top') $('top-item').setAttribute('aria-checked', String(result.alwaysOnTop));
       else notify(name === 'copy' ? (textMode ? '文字已复制' : '图片已复制') : (textMode ? '文字已保存' : '图片已保存'), false, name === 'copy');
     } catch (error) { notify(error.message, true); }

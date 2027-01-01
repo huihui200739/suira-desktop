@@ -321,10 +321,12 @@ if (!process.versions.electron) {
       assert.equal(await e('statusEl.textContent'),'');
       await e("copy.click();done(2);true");
       assert.equal(await e('statusEl.textContent'),'已复制全文');
+      assert.ok(await e("!!copy.querySelector('svg.icon-copied')"));
       await e(`window.accept=true;
         load({seq:3,mode:'translate',text:'原文',translatedText:'Translated'});
         copy.click();document.querySelector('[data-tab=source]').click();done(3);true`);
       assert.equal(await e('statusEl.textContent'),'');
+      assert.equal(await e("!!copy.querySelector('svg.icon-copied')"),false,'switching views clears copy success');
       await e(`el('copy-source-btn').click();load({seq:4,text:'表格一'});table.click();table.click();done(4);true`);
       await wait(2850);
       const busy = '[statusEl.textContent,table.disabled,table.getAttribute("aria-busy"),table.innerText.trim()]';

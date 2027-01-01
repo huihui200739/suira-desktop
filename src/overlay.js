@@ -1848,6 +1848,7 @@ const ocrLiveDock = $('#ocr-live-dock');
 const ocrDockTranslateBtn = $('#ocr-dock-translate');
 const ocrDockLangEl = $('#ocr-dock-lang');
 const ocrDockConfigureBtn = $('#ocr-dock-configure');
+let liveCopyRevision = 0;
 const overlayLive = {
   active: false,
   purpose: 'ocr', // 'ocr' | 'translate'
@@ -1917,6 +1918,8 @@ function syncOcrLiveDock() {
 function clearOverlayLive() {
   clearPendingAction('live');
   overlayLive.seq += 1;
+  liveCopyRevision++;
+  ocrLiveDock?.querySelectorAll('[data-ocr-dock="copy-text"]').forEach(button=>window.suiraIcons.copied(button, false));
   overlayLive.active = false;
   overlayLive.purpose = 'ocr';
   overlayLive.busy = false;
@@ -2104,10 +2107,18 @@ async function handleOverlayLiveAction(action, event) {
     const sel = String(window.getSelection()?.toString() || '').trim();
     const text = sel || liveTextString(overlayLive.mode === 'translate');
     if (!text) { showAction('没有可复制的文字', 'error'); return; }
+    const button = ocrLiveDock?.querySelector('[data-ocr-dock="copy-text"]:not([hidden])');
+    const request = ++liveCopyRevision;
+    const { seq, mode, purpose } = overlayLive;
+    const current = () => request === liveCopyRevision && seq === overlayLive.seq &&
+      mode === overlayLive.mode && purpose === overlayLive.purpose;
+    window.suiraIcons.copied(button, false);
     try {
       await writeLiveClipboard(text);
+      if (!current()) return;
+      window.suiraIcons.copied(button);
       showAction(sel ? `已复制选中 ${sel.length} 字` : `已复制全文 ${text.length} 字`, 'copied');
-    } catch { showAction('未能复制，请重试。', 'error'); }
+    } catch { if (current()) showAction('未能复制，请重试。', 'error'); }
     return;
   }
   if (action === 'copy-all') {

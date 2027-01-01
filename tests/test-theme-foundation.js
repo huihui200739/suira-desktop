@@ -21,7 +21,7 @@ assert.ok(themeTool.isCurrent(themeSource),'Generated theme scales match the che
 const crlfThemeSource=themeSource.replace(/\r\n?/g,'\n').replace(/\n/g,'\r\n');
 assert.ok(themeTool.isCurrent(crlfThemeSource),'Generated theme scales remain valid after Windows CRLF checkout');
 const requested=new Set();for(const file of ['index.html','pin.html','workspace.js','app.js','overlay.html','image-editor.js','image-notes.js',
- 'clipboard-preview.html','ocr-window.html','clipboardbar.html','quickpanel.html','quickpanel.js','recorder.html','text-tools.html','notes.html','toast-overlay.html','lan-share.html']){
+ 'clipboard-preview.html','ocr-window.html','clipboardbar.html','quickpanel.html','quickpanel.js','panel-icons.js','recorder.html','text-tools.html','notes.html','toast-overlay.html','lan-share.html']){
  const text=fs.readFileSync(path.join(root,'src',file),'utf8');for(const match of text.matchAll(/data-icon="([^"]+)"|suiraIcons\.svg\('([^']+)'\)/g))requested.add(match[1]||match[2]);
 }
 let exported;const sandbox={window:{},document:{readyState:'loading',addEventListener(){}}};vm.runInNewContext(fs.readFileSync(path.join(root,'src/icons.js'),'utf8'),sandbox);exported=sandbox.window.suiraIcons;

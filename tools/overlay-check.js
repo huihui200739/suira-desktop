@@ -261,6 +261,35 @@ const check = (name, cond, detail) => {
         && matches('#ocr-result-retry','retry',16) && matches('#ocr-result-close','dismiss',14);
     })()`);
     check('截图复制、加入任务、OCR 重试和关闭使用对应的共享图标及统一线宽', icons === true, icons);
+    const copied = await evaluate(send, `(async () => {
+      const before = window.suira.ocrWindow;
+      const success = purpose => !!ocrLiveDock.querySelector('[data-dock-only='+purpose+'] .icon-copied');
+      try {
+        window.suira.ocrWindow = {copyText:async()=>({ok:true})};
+        for(const purpose of ['ocr','translate']){
+          Object.assign(overlayLive,{active:true,purpose,mode:purpose==='ocr'?'live':'translate',
+            boxes:[{text:'original',translated:'translated'}]});
+          syncOcrLiveDock();
+          await handleOverlayLiveAction('copy-text');
+          if(!success(purpose) || success(purpose==='ocr'?'translate':'ocr')) return false;
+          clearOverlayLive();
+        }
+        Object.assign(overlayLive,{active:true,boxes:[{text:'test'}]});
+        syncOcrLiveDock();
+        let finish;
+        window.suira.ocrWindow.copyText=()=>new Promise(r=>{finish=r;});
+        const earlier=handleOverlayLiveAction('copy-text');
+        window.suira.ocrWindow.copyText=async()=>({ok:false});
+        await handleOverlayLiveAction('copy-text');
+        finish({ok:true});
+        await earlier;
+        return !success('ocr') && !success('translate');
+      } finally {
+        clearOverlayLive();
+        window.suira.ocrWindow=before;
+      }
+    })()`);
+    check('原文与译文复制反馈仅出现在当前按钮，失败后忽略旧成功',copied===true,copied);
     check('合帧后选区尺寸取最后一帧坐标', rl.selW === 300 && rl.selH === 150, released);
     check('工具栏定位在选区下方（有 left/top，且在视口内）',
       Number.isFinite(rl.dockLeft) && Number.isFinite(rl.dockTop) && rl.dockTop > 250 && rl.dockTop < 600 && rl.dockLeft >= 0,
