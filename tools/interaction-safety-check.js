@@ -252,7 +252,7 @@ if (!process.versions.electron) {
         setInterval(()=>ctx.fillRect(0,0,320,180),40);
         return canvas.captureStream(25);
       };
-    },async(e,key,checkClose)=>{
+    },async(e,key,checkClose,send)=>{
       await until(()=>e('!!document.getElementById("rec-source").value'));
       assert.equal(await e("document.querySelector('#rec-path').textContent"),'Captures');
       assert.equal(await e("document.querySelector('#rec-delay').textContent"),'无倒计时');
@@ -263,6 +263,37 @@ if (!process.versions.electron) {
         document.getElementById('rec-start').click();true`);
       await until(()=>e('!document.getElementById("rec-stop").disabled'));
       await until(()=>e('framesCaptured >= 2'));
+      const pill = () => e(`(() => {
+        const dot = getComputedStyle(document.querySelector('#rec-recording-controls .rec-live-dot'));
+        const label = document.querySelector('#rec-pill-label');
+        return [document.querySelector('#rec-shell').dataset.phase, label.textContent, label.role,
+          document.querySelector('#rec-pill-timer').getBoundingClientRect().x,
+          dot.borderLeftWidth === dot.borderRightWidth && parseFloat(dot.borderLeftWidth) >= 2 &&
+            parseFloat(dot.width) - 2 * parseFloat(dot.borderLeftWidth) >= 1.5,
+          dot.animationName, dot.animationIterationCount,
+          document.querySelector('#rec-stop').getBoundingClientRect().right <= innerWidth];
+      })()`);
+      for (const [width,deviceScaleFactor,scheme,motion] of [
+        [460,1,'light','no-preference'], [400,1.5,'dark','no-preference'], [400,2,'light','reduce']
+      ]) {
+        await send('Emulation.setDeviceMetricsOverride',{width,height:92,deviceScaleFactor,mobile:false});
+        await send('Emulation.setEmulatedMedia',{features:[
+          {name:'prefers-color-scheme',value:scheme},{name:'prefers-reduced-motion',value:motion}
+        ]});
+        const live = await pill();
+        assert.deepEqual(live.slice(0,3), ['recording','正在录制','status']);
+        assert.deepEqual(live.slice(5), [motion === 'reduce' ? 'none' : 'rec-dot-pulse','1',true]);
+        const frameCount = await e("document.querySelector('#rec-pause').click(), framesCaptured");
+        const paused = await pill();
+        assert.deepEqual(paused.slice(0,6), ['paused','已暂停','status',live[3],true,'none']);
+        await e('new Promise(resolve => setTimeout(resolve, 250))');
+        assert.equal(await e('framesCaptured'), frameCount);
+        await e("document.querySelector('#rec-pause').click()");
+        assert.deepEqual(await pill(), live);
+        await until(()=>e('framesCaptured > ' + frameCount));
+      }
+      await send('Emulation.clearDeviceMetricsOverride');
+      await send('Emulation.setEmulatedMedia',{features:[]});
       await e("document.getElementById('rec-cancel').click()");
       assert.equal(await e("document.getElementById('rec-shell').dataset.stage"),'recording');
       await e("document.getElementById('rec-stop').click()");

@@ -214,7 +214,7 @@
     document.addEventListener('pointerup', release);
     document.addEventListener('pointercancel', clear);
     root.addEventListener('keydown', event => {
-      if (![' ', 'Enter'].includes(event.key) || reduce.matches || suspended()) return;
+      if (![' ', 'Enter'].includes(event.key) || event.repeat || reduce.matches || suspended()) return;
       const key = keyFrom(event.target);
       if (key) {
         release();

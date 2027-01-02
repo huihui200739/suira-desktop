@@ -45,9 +45,11 @@ body { padding: 10px; }
 .rec-head-right { gap: 8px; flex: none; -webkit-app-region: no-drag; }
 .rec-timer-pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 1px solid var(--tier-paper-border-strong); border-radius: var(--radius-pill); background: var(--tier-float-control); box-shadow: var(--tier-float-highlight); }
 .rec-live-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--rec-idle-dot); }
-.rec-shell[data-recording="true"] .rec-live-dot { background: var(--rec-live-dot); box-shadow: 0 0 0 4px var(--rec-live-glow); animation: rec-dot-pulse 1.3s ease-in-out infinite; }
+.rec-shell[data-phase="recording"] .rec-live-dot { background: var(--rec-live-dot); box-shadow: 0 0 0 4px var(--rec-live-glow); animation: rec-dot-pulse 240ms ease-out; }
+.rec-shell[data-phase="paused"] .rec-live-dot { box-sizing: border-box; border-radius: 1px; background: none; border-inline: 3px solid var(--ink); }
+.rec-shell[data-phase="stopping"] .rec-live-dot { border-radius: 2px; background: var(--ink-soft); }
 .rec-shell[data-stage="review"] .rec-live-dot { background: var(--rec-review-dot); }
-@keyframes rec-dot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.84); } }
+@keyframes rec-dot-pulse { from { opacity: .65; transform: scale(.75); } }
 .rec-timer { color: var(--ink); font-family: var(--font-mono); font-size: var(--text-2); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: .03em; }
 .rec-win-controls { gap: 2px; }
 .rec-pill-actions { gap: var(--space-1); }
@@ -87,7 +89,7 @@ body { padding: 10px; }
 .rec-check input { accent-color: var(--accent-9); }
 .rec-recording-pill { display: flex; align-items: center; justify-content: space-between; gap: 15px; width: 100%; height: 100%; min-height: 0; padding: 0 12px; -webkit-app-region: drag; }
 .rec-pill-state, .rec-pill-actions { display: flex; align-items: center; gap: 10px; }
-.rec-pill-label { color: var(--ink-soft); font-size: var(--text-1); font-weight: 650; white-space: nowrap; }
+.rec-pill-label { min-width: 4em; color: var(--ink-soft); font-size: var(--text-1); font-weight: 650; white-space: nowrap; }
 .rec-pill-actions { -webkit-app-region: no-drag; }
 .rec-pill-actions .rec-quiet, .rec-pill-actions .rec-danger { height: 34px; }
 .rec-pill-actions .rec-danger { background: var(--danger-btn-bg); border-color: transparent; color: var(--on-danger); }

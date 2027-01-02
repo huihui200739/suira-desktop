@@ -287,20 +287,13 @@ function keyByChar(char) {
   return state.keys.find((key) => key.key === target) || null;
 }
 
-function pressKey(char) {
+function pressKey(char, fromButton = false) {
   if (bindingState.busy || dragState.active) return;
   const key = keyByChar(char);
   if (!key) return;
-  const keyEl = $$('.key', $('#key-grid')).find(button => button.dataset.key === key.key);
-  if (!reducedMotion.matches) {
-    keyMotion?.pulse(keyEl);
-    if (keyEl) {
-      clearTimeout(keyEl._triggerTimer);
-      keyEl.classList.remove('is-key-triggered');
-      void keyEl.offsetWidth;
-      keyEl.classList.add('is-key-triggered');
-      keyEl._triggerTimer = setTimeout(() => keyEl.classList.remove('is-key-triggered'), 160);
-    }
+  // Pointer and Space/Enter presses already animate on down in keycap-motion.
+  if (!fromButton && !reducedMotion.matches) {
+    keyMotion?.pulse($$('.key', $('#key-grid')).find(button => button.dataset.key === key.key));
   }
   if (key.state === 'bound') {
     runAction(key.actionId);
@@ -359,7 +352,7 @@ function closeBindingEditor(restore = true) {
   $('#panel')?.classList.remove('is-binding-open');
   bindingState.key = '';
   if (panelDirty) setTimeout(syncPanelKeys, 100);
-  bindingAppRevision++;clearTimeout(bindingAppTimer);
+  cancelAppSearch();
   bindingFolderRevision++;clearTimeout(bindingFolderTimer);
   if (restore) $$('.key').find(button => button.dataset.key === key)?.focus({ preventScroll: true });
 }
@@ -396,7 +389,7 @@ function showBindingView(view) {
   const focus = view === 'apps' ? $('#binding-app-search') : view === 'folders' ? $('#binding-folder-search') : view === 'url' ? $('#binding-url-input') : view === 'tools'
     ? $('#binding-action-list button:not(:disabled)') : $('#binding-app');
   focus?.focus({ preventScroll: true });
-  if(view==='apps')refreshBindingApps();else{bindingAppRevision++;clearTimeout(bindingAppTimer);}
+  if(view==='apps')refreshBindingApps();else cancelAppSearch();
   if(view==='folders')refreshBindingFolders(bindingFolderState.dir);else{bindingFolderRevision++;clearTimeout(bindingFolderTimer);}
 }
 
@@ -565,15 +558,42 @@ async function bindFolderFromInput(){
   const selected=bindingFolderState.folders[bindingFolderState.index];
   if(selected){await setKeyBinding({type:'folder',target:selected.path,name:selected.name},key);}
 }
+function setAppRefreshBusy(busy) {
+  const button = $('#binding-app-refresh');
+  if (busy) {
+    button.setAttribute('aria-busy', 'true');
+    button.setAttribute('aria-disabled', 'true');
+  } else {
+    button.removeAttribute('aria-busy');
+    button.removeAttribute('aria-disabled');
+  }
+  button.title = busy ? '正在重新扫描应用…' : '重新扫描应用';
+  button.setAttribute('aria-label', button.title);
+}
+function cancelAppSearch() {
+  bindingAppRevision++;
+  clearTimeout(bindingAppTimer);
+  setAppRefreshBusy(false);
+}
 async function refreshBindingApps(refresh=false){
+  if (refresh && $('#binding-app-refresh').getAttribute('aria-busy') === 'true') return;
+  clearTimeout(bindingAppTimer);
   const revision=++bindingAppRevision,query=$('#binding-app-search').value;
-  $('#binding-app-status').textContent='正在查找本机应用…';
+  setAppRefreshBusy(refresh);
+  $('#binding-app-status').textContent=refresh?'正在重新扫描应用…':'正在查找本机应用…';
   try{
     const apps=await window.suira.apps.search(query,refresh);
     if(revision!==bindingAppRevision||!bindingEditorOpen()||bindingState.view!=='apps')return;
     bindingApps=Array.isArray(apps)?apps:[];bindingAppIndex=0;renderBindingApps();
-    $('#binding-app-status').textContent=bindingApps.length?`${bindingApps.length} 个匹配应用`:'没有匹配的应用，可重新扫描或从文件选择';
-  }catch(error){if(revision!==bindingAppRevision)return;bindingApps=[];renderBindingApps();$('#binding-app-status').textContent=error?.message||'读取失败，请重新扫描';}
+    const matches = bindingApps.length ? `${bindingApps.length} 个匹配应用` : '没有匹配的应用，可重新扫描或从文件选择';
+    $('#binding-app-status').textContent = refresh ? `扫描完成 · ${matches}` : matches;
+  }catch(error){
+    if(revision!==bindingAppRevision)return;
+    if (!refresh) { bindingApps=[];renderBindingApps(); }
+    $('#binding-app-status').textContent=refresh?'重新扫描失败，请重试。':error?.message||'读取失败，请重新扫描';
+  }finally{
+    if(revision===bindingAppRevision)setAppRefreshBusy(false);
+  }
   positionBindingEditor();
 }
 function renderBindingApps(){
@@ -1148,9 +1168,12 @@ function enterFolder(folder) {
 }
 function leaveFolder() {
   if (!appFolder) return;
-  state.appPage = Math.floor(state.apps.indexOf(appFolder) / appPageSize());
+  const folder = appFolder;
+  state.appPage = Math.floor(state.apps.indexOf(folder) / appPageSize());
   appFolder = null;
   renderApps();
+  const slot = currentPageApps().indexOf(folder);
+  $(`#apps-grid [data-slot="${slot}"] .folder-icon`)?.classList.add('is-folder-return');
   loadAppIcons();
   focusSearch();
 }
@@ -1200,29 +1223,54 @@ async function openApp(filePath) {
 
 /* ---------- 工具箱 ---------- */
 
+const pendingTools = new Set();
+
+function syncToolButton(button, tool) {
+  const busy = pendingTools.has(tool.id);
+  if (busy) {
+    button.setAttribute('aria-busy', 'true');
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-label', `${tool.label}，正在处理`);
+  } else {
+    button.removeAttribute('aria-busy');
+    button.removeAttribute('aria-disabled');
+    button.removeAttribute('aria-label');
+  }
+}
+
 function renderTools() {
   const isPro = document.documentElement.dataset.licensePlan === 'pro';
   $('#tool-grid').innerHTML = state.tools.map((tool) => `
     <button class="tool-item ${tool.implemented ? '' : 'is-todo'}" type="button" data-id="${escapeHtml(tool.id)}" ${tool.implemented ? '' : 'aria-disabled="true"'}>
-      <span class="tool-mark" data-tool="${escapeHtml(tool.id)}">${panelArt(tool.id)}</span>
+      <span class="tool-mark" aria-hidden="true" data-tool="${escapeHtml(tool.id)}">${panelArt(tool.id)}</span>
       <span class="tool-copy"><b>${escapeHtml(tool.label)}${PRO_TOOL_IDS.has(tool.id) && !isPro ? '<span class="tool-pro-badge" aria-label="每日有免费额度，Pro 不限次数" title="每日有免费额度，Pro 不限次数">Pro</span>' : ''}</b><small>${escapeHtml(tool.implemented ? tool.hint : '尚未实现')}</small></span>
     </button>
   `).join('');
   $$('.tool-item').forEach((button) => {
+    const tool = state.tools.find((entry) => entry.id === button.dataset.id);
+    if (tool?.implemented && pendingTools.has(tool.id)) syncToolButton(button, tool);
     listen(button, 'click', async () => {
-      const tool = state.tools.find((entry) => entry.id === button.dataset.id);
-      if (!tool) return;
+      if (!tool || pendingTools.has(tool.id)) return;
       if (!tool.implemented) { toast(`「${tool.label}」尚未实现`); return; }
-      // 浮引岛是浮层，不是主窗口页面：显示/收起后回到原来的工作面
-      if (tool.toggleIsland) {
-        window.SuiraUI?.deliverPulse?.(button, { direction: 'up' });
-        const result = await window.suira.island.toggle();
-        if (result && result.ok === false) { toast(result.error || '浮引岛不可用', 'error'); return; }
-        window.suira.quick.hide();
-        return;
+      pendingTools.add(tool.id);
+      syncToolButton(button, tool);
+      try {
+        if (tool.toggleIsland) {
+          const result = await window.suira.island.toggle();
+          if (result?.ok === false) { toast(result.error || '浮引岛不可用', 'error'); return; }
+          await window.suira.quick.hide();
+        } else if (tool.open) {
+          await window.suira.quick.showMain(tool.open);
+        } else {
+          await runAction(tool.id);
+        }
+      } catch (error) {
+        toast(error?.message || '操作失败，请重试', 'error');
+      } finally {
+        pendingTools.delete(tool.id);
+        const current = $$('.tool-item').find(item => item.dataset.id === tool.id);
+        if (current) syncToolButton(current, tool);
       }
-      if (tool.open) { window.suira.quick.showMain(tool.open); return; }
-      runAction(tool.id);
     });
   });
 }
@@ -1932,7 +1980,7 @@ function installEvents() {
   });
   onKey('click', (_, button) => {
     if (performance.now() < dragState.suppressClickUntil || bindingState.busy) return;
-    pressKey(button.dataset.key);
+    pressKey(button.dataset.key, true);
   });
   onKey('pointerdown', beginKeyDrag);
   onKey('dragstart', event => event.preventDefault());
@@ -2473,6 +2521,11 @@ function installEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || state.composing) return;
+    // Native buttons repeat click on held Enter, even after a fast action finishes.
+    if (event.repeat && event.key === 'Enter' && event.target.closest?.('#key-grid .key, #tool-grid .tool-item, #binding-app-refresh')) {
+      event.preventDefault();
+      return;
+    }
     if ($('#license-backdrop')?.hidden === false) return;
     if (quicklinkDialog.open) return;
     if (document.querySelector('.cmd-overlay-backdrop')) return;
@@ -2852,7 +2905,7 @@ function installEvents() {
   $('#binding-app-browse').addEventListener('click',()=>pickAndBind('app'));
   $('#binding-app-refresh').addEventListener('click',()=>refreshBindingApps(true));
   $('#binding-app-search').addEventListener('input',()=>{
-    bindingAppRevision++;clearTimeout(bindingAppTimer);bindingApps=[];renderBindingApps();
+    cancelAppSearch();bindingApps=[];renderBindingApps();
     bindingAppTimer=setTimeout(()=>refreshBindingApps(),90);
   });
   $('#binding-app-search').addEventListener('keydown',event=>{

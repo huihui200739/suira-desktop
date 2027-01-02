@@ -279,8 +279,31 @@ async function checkBindings({ send, evaluate, capture }) {
   await open('=');await ev(`document.getElementById('binding-clear').click(),true`);await wait(60);
   await open('=');await ev(`window.__appSearchError='扫描失败';document.getElementById('binding-app').click();true`);await wait(80);
   assert.equal(await ev(`document.getElementById('binding-app-status').textContent`),'扫描失败');
-  await ev(`window.__appSearchError='';document.getElementById('binding-app-refresh').click();true`);await wait(120);
+  const scan = await ev(`(() => {
+    window.__appSearchError=''; window.__appSearchDelay=100;
+    const button=document.getElementById('binding-app-refresh'), count=__appQueries.length;
+    button.focus(); button.click(); button.click();
+    const svg=button.querySelector('svg');
+    const motion=matchMedia('(prefers-reduced-motion:reduce)').matches?'none':'icon-refresh';
+    const icon=document.createElement('span');
+    icon.innerHTML=window.suiraIcons.svg('retry');
+    return [__appQueries.length-count,button.ariaBusy,button.ariaDisabled,button===document.activeElement,
+      svg.innerHTML===icon.firstElementChild.innerHTML,getComputedStyle(svg).animationName===motion];
+  })()`);
+  assert.deepEqual(scan,[1,'true','true',true,true,true]);
+  await wait(170);
+  assert.equal(await ev(`document.getElementById('binding-app-status').textContent`),'扫描完成 · 14 个匹配应用');
+  await ev(`window.__appSearchError='扫描失败';document.getElementById('binding-app-refresh').click();true`);
+  await wait(60);
+  assert.equal(await ev(`document.getElementById('binding-app-status').textContent`),'重新扫描失败，请重试。');
+  assert.equal(await ev(`document.getElementById('binding-app-refresh').ariaBusy`),null);
   assert.equal(await ev(`document.querySelectorAll('.binding-app-option').length`),14);
+  await ev(`window.__appSearchError='';document.getElementById('binding-app-refresh').click();true`);
+  await ev(`window.__appSearchDelay=0;document.getElementById('binding-app-search').value='wx';
+    document.getElementById('binding-app-search').dispatchEvent(new Event('input'));true`);
+  await wait(200);
+  assert.equal(await ev(`document.querySelectorAll('.binding-app-option').length`),1);
+  assert.equal(await ev(`document.getElementById('binding-app-refresh').ariaBusy`),null);
   await close();await open('=');await ev(`window.__appSearchDelay=180;document.getElementById('binding-app').click();document.getElementById('binding-back').click();true`);await wait(250);
   assert.equal(await ev(`document.getElementById('binding-apps-view').hidden`),true);
   assert.equal(await ev(`document.getElementById('binding-categories').hidden`),false);await ev('window.__appSearchDelay=0;true');await close();

@@ -217,7 +217,7 @@ t('按键与鼠标点击走同一执行通道', () => {
   const delegation = qpJs.slice(qpJs.indexOf('const keyGrid ='), qpJs.indexOf("onKey('pointerdown'"));
   if (!delegation.includes('keyGrid.addEventListener(type') || !delegation.includes("event.target.closest('.key')") ||
       !delegation.includes('keyGrid.contains(button)')) throw new Error('键位点击须委托给当前网格');
-  const clickBinding = delegation.match(/onKey\('click', [^{}]*\{[^{}]*pressKey\(button\.dataset\.key\)/);
+  const clickBinding = delegation.match(/onKey\('click', [^{}]*\{[^{}]*pressKey\(button\.dataset\.key,\s*true\)/);
   if (!clickBinding) throw new Error('键位点击未走 pressKey');
   if (!/keyByChar\(event\.key\)/.test(qpJs)) throw new Error('键盘直达未走 keyByChar');
 });

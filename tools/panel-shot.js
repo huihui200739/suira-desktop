@@ -344,11 +344,48 @@ async function capture(send, name) {
     await sleep(30);
     assert.equal(await evaluate(send, `window.__barOpened`),2);
     console.log('  PASS  剪贴板按钮和 V 键均打开底部历史横栏');
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    const press = await evaluate(send, `(() => {
+      const key = document.querySelector('.key.is-bound');
+      const glyph = key.querySelector('.key-glyph');
+      const animation = () => glyph.getAnimations().find(a => a.animationName === 'key-glyph-tap');
+      const run = window.suira.panel.run;
+      let calls = 0;
+      window.suira.panel.run = async () => { calls++; };
+      key.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+      const initial = animation();
+      const repeat = new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true});
+      key.dispatchEvent(repeat);
+      key.click();
+      const same = initial && initial === animation();
+      key.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',bubbles:true}));
+      window.suira.panel.run = run;
+      return [Boolean(same),calls,repeat.defaultPrevented];
+    })()`);
+    assert.deepEqual(press,[true,1,true]);
 
     await evaluate(send, `document.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true})), 'ok'`);
     await sleep(900);
     const appCount = await evaluate(send, `document.querySelectorAll('.app-item').length`);
     console.log('13-panel-apps.png     ' + await capture(send, '13-panel-apps.png') + ' bytes  apps=' + appCount);
+    for (const motion of ['reduce','no-preference']) {
+      await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:motion}]});
+      const folder = await evaluate(send, `(() => {
+        const original = state.apps;
+        const test = {name:'测试文件夹',children:original.slice(0,4)};
+        state.apps = [test,...original.slice(4)];
+        enterFolder(test);
+        const opened = getComputedStyle(document.querySelector('#apps-viewport')).animationName;
+        leaveFolder();
+        const target = document.querySelector('#apps-grid .is-folder-return');
+        const returned = getComputedStyle(target).animationName;
+        state.apps = original;
+        renderApps();
+        document.activeElement.blur();
+        return [opened,returned,document.querySelectorAll('.is-folder-return').length];
+      })()`);
+      assert.deepEqual(folder,motion==='reduce'?['none','none',0]:['folder-open','folder-return',0]);
+    }
 
     await evaluate(send, `document.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true})), 'ok'`);
     await sleep(300);
@@ -366,6 +403,28 @@ async function capture(send, name) {
     })()`);
     if (!glass) throw Error('工具箱卡片没有使用半透明玻璃底色');
     console.log('14-panel-toolbox.png  ' + await capture(send, '14-panel-toolbox.png') + ' bytes');
+    const toggle = await evaluate(send, `(async () => {
+      const tile = () => document.querySelector('.tool-item[data-id="island"]');
+      const toggle = window.suira.island.toggle;
+      const hint = tile().querySelector('small').textContent;
+      let calls = 0, finish;
+      window.suira.island.toggle = () => new Promise(resolve => { calls++; finish=resolve; });
+      tile().click(); tile().click();
+      renderTools();
+      tile().click();
+      const indicator = getComputedStyle(tile().querySelector('.tool-mark'),'::after');
+      const busy = [calls,tile().ariaBusy,tile().ariaDisabled,tile().ariaLabel,indicator.animationName];
+      finish({ok:false});
+      await Promise.resolve();
+      window.suira.island.toggle = toggle;
+      return [...busy,tile().ariaBusy,tile().ariaDisabled,tile().querySelector('small').textContent === hint,
+        getComputedStyle(document.querySelector('#toolbox rect')).animationName];
+    })()`);
+    assert.deepEqual(toggle,[1,'true','true','浮引岛，正在处理','icon-refresh',null,null,true,'tool-grid-open']);
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    assert.equal(await evaluate(send,`getComputedStyle(document.querySelector('#toolbox rect')).animationName`),'none');
+    await send('Emulation.setEmulatedMedia',{features:[]});
+    console.log('  PASS  键帽单次反馈、文件夹往返、工具箱重复提交保护与减少动态效果');
 
     // ---- 第二批：从面板按键进入工具，验证真的走通到结果 ----
     await evaluate(send, `document.getElementById('toolbox').click(), 'ok'`);
@@ -638,6 +697,12 @@ async function capture(send, name) {
         };
       })()`);
       assert.equal(layout.keys,38);
+      const toolboxVisible = await evaluate(send, `(() => {
+        const button = document.querySelector('#toolbox');
+        const label = button.querySelector(innerWidth <= 460 ? 'svg' : 'span').getBoundingClientRect();
+        return label.width >= 12 && label.height >= 12 && label.left >= 0 && label.right <= innerWidth;
+      })()`);
+      assert.ok(toolboxVisible,'窗口模式下工具箱入口可见 ' + width);
       assert.deepEqual(layout.clipped,[], 'icons fit their keycaps at '+width+'px '+JSON.stringify(layout.clipped));
       if (width >= 440) {
         assert.ok(layout.searchCenterOffset <= 1, '搜索框应在面板水平居中 ' + width + ' ' + JSON.stringify(layout));

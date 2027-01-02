@@ -283,6 +283,7 @@ function createMockElement(id, initial = {}) {
 
 async function verifyRecorderRendererInteractions(rendererSource) {
   const modeCalls = [];
+  const preparing = [];
   const recorderInstances = [];
   const constraints = [];
   const profiles = ['light','normal','gif'].map(profile => createMockElement(profile,{dataset:{profile}}));
@@ -471,6 +472,10 @@ async function verifyRecorderRendererInteractions(rendererSource) {
       },
       async setMode(mode) {
         modeCalls.push(mode);
+        if (mode === 'recording') preparing.push([
+          elements.get('rec-shell').dataset.phase, elements.get('rec-pill-label').textContent,
+          elements.get('rec-pause').disabled, elements.get('rec-stop').disabled
+        ]);
         return { ok: true, mode };
       },
       async access(){return {pro:true,voice:true};},
@@ -544,14 +549,18 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     assert.equal(constraints[0].maxHeight,720);
     assert.equal(constraints[0].maxFrameRate,15);
     assert.equal(firstRec.state, 'recording');
+    assert.deepEqual(preparing[0], ['preparing','准备录制',true,true]);
+    assert.equal(shell.dataset.phase, 'recording');
 
     pauseBtn.click();
     assert.equal(firstRec.pauseCalls, 1, '#rec-pause click must invoke MediaRecorder.pause()');
     assert.equal(pauseBtn.textContent, '继续');
     assert.equal(pillLabel.textContent, '已暂停');
+    assert.equal(shell.dataset.phase, 'paused');
 
     pauseBtn.click();
     assert.equal(firstRec.resumeCalls, 1, 'second #rec-pause click must invoke MediaRecorder.resume()');
+    assert.equal(shell.dataset.phase, 'recording');
     assert.equal(pauseBtn.textContent, '暂停');
     assert.equal(pillLabel.textContent, '正在录制');
 
@@ -565,6 +574,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     cancelBtn.click();
     assert.equal(firstRec.stopCalls, 1, '#rec-cancel click must attempt MediaRecorder.stop()');
     assert.equal(shell.dataset.stage, 'setup', 'cancel after stop-race error must return stage to setup');
+    assert.equal(shell.dataset.phase, 'idle');
     assert.equal(recControls.hidden, true);
     assert.equal(liveControls.hidden, false);
     assert.equal(startBtn.disabled, false);
@@ -617,10 +627,14 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     const blobsBefore = createdBlobs.length;
     stopBtn.click();
     assert.equal(shell.dataset.stage, 'recording', 'stop during inactive-before-onstop must wait for queued stop instead of discarding');
+    assert.equal(shell.dataset.phase, 'stopping');
+    assert.equal(pillLabel.textContent, '正在整理');
+    assert.ok(stopBtn.disabled && pauseBtn.disabled);
     assert.equal(statusEl.textContent, '正在整理成片预览…');
     raceRec.ondataavailable?.({ data: { size: 256, tag: 'chunk-2' } });
     raceRec.onstop?.();
     assert.equal(shell.dataset.stage, 'review', 'queued onstop must enter review mode with recorded video');
+    assert.equal(shell.dataset.phase, 'idle');
     assert.equal(createdBlobs.length, blobsBefore + 1);
     assert.equal(createdBlobs.at(-1).parts.length, 2, 'both earlier and final queued chunks must be preserved');
 

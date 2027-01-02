@@ -60,7 +60,24 @@
   let reviewState = null;
   const rangeBindings = [];
 
+  const phaseLabels = {
+    idle: '', preparing: '准备录制', recording: '正在录制', paused: '已暂停', stopping: '正在整理'
+  };
+
+  function setRecordingPhase(phase) {
+    $('rec-shell').dataset.phase = phase;
+    const paused = phase === 'paused';
+    const canControl = paused || phase === 'recording';
+    $('rec-pause').disabled = phase === 'preparing' || phase === 'stopping';
+    $('rec-stop').disabled = !canControl;
+    $('rec-pause').textContent = paused ? '继续' : '暂停';
+    $('rec-pause').setAttribute('aria-label', paused ? '继续录制' : '暂停录制');
+    $('rec-pill-label').textContent = phaseLabels[phase];
+    if (phase === 'stopping') clearInterval(timerId);
+  }
+
   function setRecordingVisual(active) {
+    setRecordingPhase(active ? 'recording' : 'idle');
     const shell = $('rec-shell');
     if (shell) shell.dataset.recording = active ? 'true' : 'false';
     const badge = $('rec-stage-badge');
@@ -124,6 +141,7 @@
   async function setRecorderMode(mode) {
     const shell = $('rec-shell');
     if (shell) shell.dataset.stage = mode;
+    if (mode === 'recording') setRecordingPhase('preparing');
     $('rec-stage').hidden = mode !== 'review';
     canvas.hidden = mode !== 'review';
     $('rec-live-controls').hidden = mode !== 'setup';
@@ -333,8 +351,6 @@
     setRecordingVisual(false);
     canvas.hidden = true;
     $('rec-start').disabled = false;
-    $('rec-stop').disabled = true;
-    $('rec-pause').disabled = false;
     stopping = false;
     discardingRecording = false;
   }
@@ -356,11 +372,6 @@
     canvas.hidden = true;
     $('rec-shell').dataset.stage = 'setup';
     $('rec-start').disabled = false;
-    $('rec-stop').disabled = true;
-    $('rec-pause').disabled = false;
-    $('rec-pause').textContent = '\u6682\u505c';
-    $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
-    $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
     void setRecorderMode('setup');
     if (statusText) setStatus(statusText);
   }
@@ -1040,11 +1051,6 @@
         gifFrames = [];
         recordingLive = true;
         setRecordingVisual(true);
-        $('rec-stop').disabled = false;
-        $('rec-pause').disabled = false;
-        $('rec-pause').textContent = '\u6682\u505c';
-        $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
-        $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
         $('rec-recording-controls').hidden = false;
         setStatus(`GIF 动图录制中（${captureFps}fps，最长 ${maxSecs} 秒）… 停止后可裁剪帧区间`);
         return;
@@ -1099,8 +1105,7 @@
           recordedBytes += e.data.size;
           if (recordedBytes >= SAFE_RECORD_LIMIT && currentRecorder.state === 'recording' && !stopping) {
             stopping = true;
-            $('rec-stop').disabled = true;
-            $('rec-pause').disabled = true;
+            setRecordingPhase('stopping');
             setStatus('已达到 100MB 体积上限，正在进入微调页…');
             scheduleVideoStopFallback(mySession);
             try { currentRecorder.stop(); } catch {}
@@ -1108,14 +1113,9 @@
         }
       };
       currentRecorder.onstop = finalizeVideo;
+      recorder.start(500);
       recordingLive = true;
       setRecordingVisual(true);
-      recorder.start(500);
-      $('rec-stop').disabled = false;
-      $('rec-pause').disabled = false;
-      $('rec-pause').textContent = '\u6682\u505c';
-      $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
-      $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
       $('rec-recording-controls').hidden = false;
       const zooming = activeSourceMeta.kind !== 'window' && $('rec-cursor-zoom')?.checked;
       setStatus('正在录制 ' + activeFormat.toUpperCase() + (zooming ? ' · 点击自动缩放' : '') + ' · 停止后可裁剪');
@@ -1152,9 +1152,7 @@
       }
       recordingPaused = true;
       pausedAt = now;
-      $('rec-pause').textContent = '\u7ee7\u7eed';
-      $('rec-pause').setAttribute('aria-label', '\u7ee7\u7eed\u5f55\u5236');
-      $('rec-pill-label').textContent = '\u5df2\u6682\u505c';
+      setRecordingPhase('paused');
       setStatus('\u5f55\u5236\u5df2\u6682\u505c');
       updateRecordingTimer();
       return;
@@ -1168,9 +1166,7 @@
     nextFrameAt = lastFrameAt = 0;
     pausedAt = 0;
     recordingPaused = false;
-    $('rec-pause').textContent = '\u6682\u505c';
-    $('rec-pause').setAttribute('aria-label', '\u6682\u505c\u5f55\u5236');
-    $('rec-pill-label').textContent = '\u6b63\u5728\u5f55\u5236';
+    setRecordingPhase('recording');
     setStatus('\u5df2\u7ee7\u7eed\u5f55\u5236');
     updateRecordingTimer();
   }
@@ -1190,8 +1186,7 @@
   function stopRecording() {
     if (stopping) return;
     stopping = true;
-    $('rec-stop').disabled = true;
-    $('rec-pause').disabled = true;
+    setRecordingPhase('stopping');
     if (activeFormat === 'gif') {
       const captured = gifFrames.slice();
       gifFrames = [];
@@ -1202,7 +1197,6 @@
       }
       const initialBgKey = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
       stopping = false;
-      $('rec-pause').disabled = false;
       enterReviewMode({
         kind: 'gif',
         frames: captured,

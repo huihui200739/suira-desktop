@@ -935,13 +935,13 @@ svg.fluent-icon { fill:none !important; stroke:currentColor !important; stroke-l
     transform-origin:center;
     animation: icon-reveal 155ms ease-out;
   }
-  :is(.ar-icon-tool, .bar-retry)[aria-busy="true"] svg { animation: icon-refresh 800ms linear infinite; }
+  :is(.ar-icon-tool, .bar-retry, #binding-app-refresh)[aria-busy="true"] svg { animation: icon-refresh 800ms linear infinite; }
   @keyframes icon-check { from {stroke-dasharray:0 32} to {stroke-dasharray:24 32} }
   @keyframes icon-reveal { from {transform:scale(.76);opacity:.5} to {transform:scale(1);opacity:1} }
   @keyframes icon-refresh { to {transform:rotate(360deg)} }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.ar-icon-tool, .bar-retry)[aria-busy="true"] svg { stroke-dasharray:3 3; }
+  :is(.ar-icon-tool, .bar-retry, #binding-app-refresh)[aria-busy="true"] svg { stroke-dasharray:3 3; }
 }
 
 button[data-icon="dismiss"] > svg.fluent-icon {
