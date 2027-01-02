@@ -3477,7 +3477,17 @@ async function beginScreenCapture(source = 'panel', options = {}) {
     let tiles=null, captureBackend='native', snapRects=[];
     if(process.platform==='win32') {
       try {
-        const executable=await readyCaptureHost();
+        if (displays.length === 1 && nativeCaptureV2.isAvailable()) {
+          try {
+            const frame = await nativeCaptureV2.captureSingleDisplay(displays[0]);
+            if (frame) {
+              try { snapRects = normalizeSnapRects(nativeCaptureV2.enumerateWindowsFast(0),virtualBounds,pt=>screen.screenToDipPoint(pt)); } catch {}
+              captureBackend = frame.backend;
+              tiles = {...frame, tiles:[]};
+            }
+          } catch (error) { console.warn('单屏原始画面回退:',error.message); }
+        }
+        const executable=tiles ? null : await readyCaptureHost();
         if(executable){
           // overlayWindow 此时尚未显示，传 0 让智能窗口吸附同样可命中随序自身窗口。
           const fastWindows = () => {
@@ -3508,7 +3518,8 @@ async function beginScreenCapture(source = 'panel', options = {}) {
 
     const primaryDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     capturePayload = {
-      // 单屏：直接给 dataUrl；多屏：给 tiles 由 overlay 合成
+      // Single-screen DXGI uses one raw buffer. Keep PNG tiles for mixed DPI and fallback.
+      bgra: tiles.bgra,
       dataUrl: tiles.tiles.length === 1 ? tiles.tiles[0].dataUrl : '',
       tiles: tiles.tiles.length > 1 ? tiles.tiles : null,
       tileSize: { width: tiles.width, height: tiles.height },

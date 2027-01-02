@@ -4723,7 +4723,18 @@ async function loadCapture(seq) {
 
   // 多屏时需要先把分块拼成一整幅，再交给后续的选区与标注逻辑
   let image;
-  if (Array.isArray(payload.tiles) && payload.tiles.length > 0) {
+  if (payload.bgra) {
+    const {width,height} = payload.tileSize;
+    const bytes = payload.bgra;
+    if (!ArrayBuffer.isView(bytes) || bytes.byteLength !== width*height*4) throw Error('屏幕画面不完整，请重新截图');
+    const rgba = new Uint8ClampedArray(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    for (let i=0;i<rgba.length;i+=4) {
+      const blue=rgba[i]; rgba[i]=rgba[i+2]; rgba[i+2]=blue;
+    }
+    image = await createImageBitmap(new ImageData(rgba,width,height));
+    if (seq !== showSeq) { image.close(); return; }
+    delete payload.bgra;
+  } else if (Array.isArray(payload.tiles) && payload.tiles.length > 0) {
     image = await composeTiles(payload.tiles, payload.tileSize.width, payload.tileSize.height, loadImage);
   } else image = await loadImage(payload.dataUrl);
   if (seq !== showSeq) return;

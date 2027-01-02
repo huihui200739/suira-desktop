@@ -45,7 +45,14 @@ async function run() {
     require(${JSON.stringify(path.resolve(__dirname,'../main.js'))});`);
   const env = {...process.env};
   delete env.ELECTRON_RUN_AS_NODE;
-  child = spawn(electronForTests(),[entry,'--remote-debugging-port='+port],{env,windowsHide:true,stdio:'ignore'});
+  const exe = process.argv.find(arg=>arg.startsWith('--exe='))?.slice(6);
+  if (exe) {
+    env.APPDATA=path.join(tmp,'roaming');
+    env.LOCALAPPDATA=path.join(tmp,'local');
+    fs.mkdirSync(env.APPDATA);
+    fs.mkdirSync(env.LOCALAPPDATA);
+  }
+  child = spawn(exe || electronForTests(),[exe ? '--user-data-dir='+profile : entry,'--remote-debugging-port='+port],{env,windowsHide:true,stdio:'ignore'});
   async function page(suffix) {
     const client = await until(suffix,()=>connect(port,t=>t.url.includes(suffix)));
     clients.push(client);
@@ -93,6 +100,55 @@ async function run() {
     fs.writeFileSync(path.join(process.env.SUIRA_REVIEW_SHOTS,name+'.png'),Buffer.from(data,'base64'));
   }
   const main = await page('/index.html');
+  if (exe) {
+    const info=await main.evaluate('window.suira.app.info()');
+    assert.equal(path.resolve(info.userData),path.resolve(profile));
+    console.log('packaged',info.version);
+  }
+  if (process.argv.includes('--capture')) {
+    await until('主窗口',()=>main.evaluate('!document.hidden && document.readyState==="complete"'));
+    let overlay;
+    for (let attempt=0;attempt<4;attempt++) {
+      const start=performance.now();
+      const result=await main.evaluate('window.suira.capture.start()');
+      assert.ok(result?.ok, JSON.stringify(result));
+      const shown=Math.round(performance.now()-start);
+      overlay ||= await page('/overlay.html');
+      await overlay.evaluate(`new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('未收到屏幕画面')),10000);
+        function check() {
+          if (!state.image || document.hidden || !loadingState.hidden) return requestAnimationFrame(check);
+          clearTimeout(timer);
+          resolve(true);
+        }
+        check();
+      })`);
+      const ready=Math.round(performance.now()-start);
+      if (process.argv.includes('--settle')) await wait(200);
+      const stats=await overlay.evaluate(`(async()=>{
+        const gaps=[];
+        const tick=()=>new Promise(requestAnimationFrame);
+        let last=await tick();
+        const pointer=(type,x,y)=>root.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:y,buttons:type==='pointerup'?0:1,pointerId:1,bubbles:true}));
+        pointer('pointerdown',50,80);
+        for(let i=0;i<60;i++) {
+          const now=await tick();
+          gaps.push(now-last);last=now;
+          pointer('pointermove',100+i*9,130+i*5);
+        }
+        pointer('pointerup',631,425);
+        await tick();
+        gaps.sort((a,b)=>a-b);
+        return {backend:state.payload.captureBackend, pixels:[state.image.width,state.image.height],
+          selection:[state.selection?.w,state.selection?.h],frameMedian:gaps[30],frameP95:gaps[56],max:gaps[59]};
+      })()`);
+      console.log(JSON.stringify({shown,ready,...stats}));
+      await overlay.evaluate('window.suira.capture.cancel()');
+      await until('释放画面',()=>overlay.evaluate('!state.image'));
+      assert.deepEqual(stats.selection,[581,345]);
+    }
+    return;
+  }
   await until('任务列表',()=>main.evaluate('!!document.querySelector(".task-card-done")'));
   await click(main,'.nav-item[data-page=shelf]');
   await click(main,'#station-all');

@@ -165,6 +165,16 @@ if (!process.versions.electron) {
       };
     }, async (e,key,_close,send) => {
       await until(()=>e('!!state.image'));
+      assert.deepEqual(await e(`(async()=>{
+        const original=window.suira.capture.getData;
+        const bgra=new Uint8Array(980*640*4);
+        for(let p=0;p<bgra.length;p+=4) bgra.set([31,68,211,255],p);
+        window.suira.capture.getData=async()=>({bgra,tileSize:{width:980,height:640},size:{width:980,height:640},scaleFactor:1});
+        try {
+          await handleShown();
+          return [state.image.width,state.image.height,sampleColor({x:12,y:10}).hex,!!state.payload.bgra];
+        } finally {window.suira.capture.getData=original;await handleShown();}
+      })()`),[980,640,'#D3441F',false]);
       const mouse=(type,x,y,buttons=1)=>send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons,clickCount:1});
       async function drag(x,y,x2,y2) {
         await mouse('mousePressed',x,y);
@@ -307,9 +317,12 @@ if (!process.versions.electron) {
       await until(()=>e('!!document.getElementById("rec-source").value'));
       assert.equal(await e("document.querySelector('#rec-path').textContent"),'Captures');
       assert.equal(await e("document.querySelector('#rec-delay').textContent"),'无倒计时');
-      await e(`const quantize=SuiraGifPalette.quantizeRgbaToIndices;
+      await e(`const createPalette=SuiraGifPalette.desktopPalette;
         window.framesCaptured=0;
-        SuiraGifPalette.quantizeRgbaToIndices=(...args)=>{ const pixels=quantize(...args); framesCaptured++; return pixels; };
+        SuiraGifPalette.desktopPalette=(rgba)=>{
+          const palette=createPalette(rgba);
+          return {...palette,quantize(data){ const pixels=palette.quantize(data); framesCaptured++; return pixels; }};
+        };
         document.getElementById('rec-format').value='gif';
         document.getElementById('rec-start').click();true`);
       await until(()=>e('!document.getElementById("rec-stop").disabled'));

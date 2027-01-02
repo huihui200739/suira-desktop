@@ -246,6 +246,9 @@ function createMockElement(id, initial = {}) {
       const idx = list.indexOf(fn);
       if (idx >= 0) list.splice(idx, 1);
     },
+    dispatchEvent(event) {
+      for (const fn of [...(listeners.get(event.type) || [])]) fn({ ...event, target: this, currentTarget: this });
+    },
     click() {
       if (this.disabled) return;
       if (typeof this.onclick === 'function') this.onclick();
@@ -716,6 +719,24 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     await exportGif();
     assert.equal(savedGif.delayCs,2);
     assert.equal(savedGif.framesBase64.length,50);
+    assert.equal(savedGif.width,1280);
+    assert.equal(savedGif.height,720);
+    assert.equal(savedGif.changes,true);
+    assert.equal(Buffer.from(savedGif.paletteBase64,'base64').length,768);
+    assert.equal(Buffer.from(savedGif.framesBase64[0],'base64').length,1280*720);
+    assert.equal(Buffer.from(savedGif.framesBase64[1],'base64').length,1);
+    startBtn.click();
+    await new Promise(resolve=>setTimeout(resolve,25));
+    for(let i=0;i<10;i++) advance(20);
+    advance(120);
+    for(let i=0;i<10;i++) advance(20);
+    stopBtn.click();
+    const trim=elements.get('rec-trim-start');
+    trim.value='0.10';
+    trim.dispatchEvent({type:'change'});
+    await exportGif();
+    assert.equal(savedGif.framesBase64.length,21);
+    assert.equal(Buffer.from(savedGif.framesBase64[0],'base64').length,1280*720,'裁剪后第一帧必须是完整画面');
     formatSel.value='gif-detail';
     startBtn.click();
     await new Promise(resolve => setTimeout(resolve,25));

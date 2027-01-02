@@ -27,12 +27,14 @@
   let gifFrames = [];
   const gifProfiles = {
     gif: { fps:25, width:640, height:480, name:'流畅' },
-    'gif-fast': { fps:50, width:640, height:480, name:'高帧' },
+    'gif-fast': { fps:50, width:1280, height:800, name:'高清' },
     'gif-fast-small': { fps:50, width:448, height:312, name:'高帧小巧' },
     'gif-detail': { fps:20, width:960, height:720, name:'清晰' },
     'gif-small': { fps:10, width:448, height:336, name:'小巧' }
   };
-  let gifMaxFrames = 0;
+  let gifMaxFrames = 0, zoomAnimating = false;
+  let gifColors, gifPrevious, gifScratchBytes, gifStoredBytes = 0;
+  let gifReadIndex = -1, gifReadPixels = null, sampledVideoFrame = -1;
   let nextFrameAt = 0;
   let rafId = 0;
   let reviewRafId = 0;
@@ -324,6 +326,16 @@
     }
   }
 
+  function resetGifBuffers() {
+    gifFrames = [];
+    zoomAnimating = false;
+    gifPixels = null;
+    gifColors = gifPrevious = gifScratchBytes = gifReadPixels = null;
+    gifReadIndex = -1;
+    sampledVideoFrame = -1;
+    gifStoredBytes = 0;
+  }
+
   function clearReviewState() {
     reviewState?.speech?.fill(0);
     cancelAnimationFrame(reviewRafId);
@@ -339,7 +351,7 @@
       try { URL.revokeObjectURL(reviewState.objectUrl); } catch {}
     }
     reviewState = null;
-    gifPixels = null;
+    resetGifBuffers();
     $('rec-studio-review').hidden = true;
     $('rec-live-controls').hidden = false;
     $('rec-recording-controls').hidden = true;
@@ -359,7 +371,7 @@
     discardingRecording = false;
     stopping = false;
     chunks = [];
-    gifFrames = [];
+    resetGifBuffers();
     recorder = null;
     cleanupStreams();
     resetRecordingClock();
@@ -388,7 +400,8 @@
       const nx = Math.max(0.04, Math.min(0.96, (ev.x - b.x) / Math.max(1, b.width)));
       const ny = Math.max(0.04, Math.min(0.96, (ev.y - b.y) / Math.max(1, b.height)));
       camera?.setZoomFactor(Number($('rec-zoom-level')?.value) || 1.22);
-      camera?.onClick(nx, ny, now, { autoZoom: Boolean($('rec-cursor-zoom')?.checked) });
+      zoomAnimating = Boolean(camera && $('rec-cursor-zoom')?.checked);
+      camera?.onClick(nx, ny, now, { autoZoom: zoomAnimating });
     } else if (ev.type === 'key' && ev.label) {
       if (!$('rec-key-hud')?.checked) return;
       hud.keys.push({ label: String(ev.label).slice(0, 28), start: now, duration: 1650 });
@@ -465,15 +478,43 @@
     }
     const dtSec = lastFrameAt ? (now - lastFrameAt) / 1000 : 0.016;
     const interval = 1000 / captureFps;
+    // Give a late desktop frame one sampling interval to arrive. While the
+    // desktop is still, reuse the previous pixels without re-reading the GPU.
+    if (gifScratchBytes && recordingLive && video.getVideoPlaybackQuality) {
+      const frame = video.getVideoPlaybackQuality().totalVideoFrames;
+      if (gifPrevious && nextFrameAt && !hud.keys.length && !zoomAnimating && frame>0 && frame===sampledVideoFrame) {
+        if (now >= nextFrameAt+interval) {
+          gifFrames.push(new Uint8Array(1));
+          gifStoredBytes++;
+          nextFrameAt += interval;
+          if (gifFrames.length>=gifMaxFrames) { stopRecording(); return; }
+        }
+        rafId=requestAnimationFrame(drawFrame);
+        return;
+      }
+      sampledVideoFrame = frame;
+    }
+    // Preserve elapsed time through dropped callbacks instead of speeding up
+    // the remaining frames. The resume path resets the clock after a pause.
+    if (gifPrevious && gifScratchBytes && nextFrameAt) {
+      while (nextFrameAt+interval<=now && gifFrames.length<gifMaxFrames) {
+        gifFrames.push(new Uint8Array(1));
+        gifStoredBytes++;
+        nextFrameAt+=interval;
+      }
+      if (gifFrames.length>=gifMaxFrames) { stopRecording(); return; }
+    }
     nextFrameAt = (!nextFrameAt || now - nextFrameAt >= interval ? now : nextFrameAt) + interval;
     lastFrameAt = now;
     const isWindowSource = activeSourceMeta?.kind === 'window';
     const zoomOn = !isWindowSource && Boolean($('rec-cursor-zoom')?.checked);
-    if (camera && zoomOn) camera.step(dtSec, now, { autoZoom: zoomOn });
-    // 1. Render un-framed camera/zoom/cursor/HUD onto offscreen stageCanvas (recorded source — avoids double framing!)
-    paintCompositeFrame(stageCtx, video, {
-      w: stageCanvas.width,
-      h: stageCanvas.height,
+    zoomAnimating = Boolean(camera && zoomOn && camera.step(dtSec, now, { autoZoom: true })?.zoom > 1.0001);
+    // Scale the original video once. Avoid reading back an intermediate 1080p canvas.
+    const gif = gifMaxFrames && recordingLive;
+    const target = gif ? gifScratch : stageCanvas;
+    paintCompositeFrame(gif ? gifCtx : stageCtx, video, {
+      w: target.width,
+      h: target.height,
       bgKey: 'none',
       beautify: false,
       radius: 0,
@@ -482,20 +523,26 @@
       keyHudOn: Boolean($('rec-key-hud')?.checked),
       now
     });
-    // Sample the just-rendered frame. Retain pixels directly until export.
-    if (gifMaxFrames && recordingLive) {
-      gifCtx.imageSmoothingQuality = 'high';
-      gifCtx.drawImage(stageCanvas, 0, 0, gifScratch.width, gifScratch.height);
-      const pixels = gifScratch.width * gifScratch.height;
+    if (gif) {
       const rgba = gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height).data;
-      gifFrames.push(palette.quantizeRgbaToIndices(rgba, pixels));
+      gifColors ||= palette.desktopPalette(rgba);
+      const pixels = gifColors.quantize(rgba);
+      const packet = gifScratchBytes ? palette.packChanges(gifPrevious,pixels,gifScratchBytes) : pixels;
+      if (gifStoredBytes + packet.length + (gifScratchBytes ? gifMaxFrames-gifFrames.length : 0) > MAX_GIF_RAW_BYTES) {
+        stopRecording();
+        setStatus('已达到 GIF 容量上限，可裁剪并导出。较长录制建议使用视频格式');
+        return;
+      }
+      gifStoredBytes += packet.length;
+      gifPrevious = pixels;
+      gifFrames.push(packet);
       if (gifFrames.length >= gifMaxFrames) { stopRecording(); return; }
     }
     rafId = requestAnimationFrame(drawFrame);
     if (canvas.hidden) return;
     // 2. Preview single-layer Studio card onto visible stage canvas
     const liveBg = $('rec-beautify')?.checked ? ($('rec-bg-preset')?.value || 'mist') : 'none';
-    paintCompositeFrame(ctx, stageCanvas, {
+    paintCompositeFrame(ctx, target, {
       w: canvas.width,
       h: canvas.height,
       bgKey: liveBg,
@@ -515,13 +562,30 @@
     reviewRafId = 0;
   }
 
-  function decodeGifFrameToCanvas(indices, width, height) {
+  // Rebuild from the nearest preceding full frame on a seek or a trim.
+  // Sequential preview and export only apply the changes since the last frame.
+  function readGifFrame(packet) {
+    if (!reviewState.changes) return packet;
+    const {frames,width,height} = reviewState;
+    const index = frames.indexOf(packet);
+    if (!gifReadPixels) gifReadPixels = new Uint8Array(width*height);
+    if (index<gifReadIndex || gifReadIndex<0) {
+      let start=index;
+      while(start>0 && frames[start].length!==gifReadPixels.length) start--;
+      gifReadIndex=start-1;
+    }
+    while (gifReadIndex<index) palette.applyChanges(gifReadPixels,frames[++gifReadIndex]);
+    return gifReadPixels;
+  }
+
+  function decodeGifFrameToCanvas(packet, width, height) {
+    const indices=readGifFrame(packet);
     if (gifFrameCanvas.width !== width || gifFrameCanvas.height !== height) {
       gifFrameCanvas.width = width;
       gifFrameCanvas.height = height;
     }
     if (gifPixels?.width !== width || gifPixels.height !== height) gifPixels = gifFrameCtx.createImageData(width, height);
-    palette.expand(indices, gifPixels.data);
+    palette.expand(indices, gifPixels.data, gifColors.table);
     gifFrameCtx.putImageData(gifPixels, 0, 0);
     return gifFrameCanvas;
   }
@@ -781,10 +845,17 @@
         gifScratch.width = reviewState.width;
         gifScratch.height = reviewState.height;
         const styledFrames = [];
+        let styledPrevious, totalBytes=0;
+        const append = packet => {
+          totalBytes+=packet.length;
+          if (totalBytes>MAX_GIF_RAW_BYTES) throw Error('美化后的 GIF 超出容量上限，请缩短片段或关闭背景');
+          styledFrames.push(bytesToBase64(packet));
+        };
         for (let i = 0; i < sliced.length; i += 1) {
           if (i && i % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
           if (bgKey === 'none') {
-            styledFrames.push(bytesToBase64(sliced[i]));
+            // A trimmed clip must never depend on pixels before the cut.
+            append(i===0 ? readGifFrame(sliced[i]) : sliced[i]);
             continue;
           }
           const frameSrc = decodeGifFrameToCanvas(sliced[i], reviewState.width, reviewState.height);
@@ -800,12 +871,15 @@
             now: performance.now()
           });
           const data = gifCtx.getImageData(0, 0, gifScratch.width, gifScratch.height).data;
-          styledFrames.push(bytesToBase64(palette.quantizeRgbaToIndices(data, data.length / 4)));
+          const pixels=gifColors.quantize(data);
+          append(reviewState.changes ? palette.packChanges(styledPrevious,pixels,gifScratchBytes) : pixels);
+          styledPrevious=pixels;
         }
         setStatus(`正在编码 ${styledFrames.length} 帧 GIF 动图…`);
         const saved = await window.suira.recorder.save({
           format: 'gif',
-          gif: { width: gifScratch.width, height: gifScratch.height, delayCs: 100 / reviewState.fps, indexed:true, framesBase64: styledFrames }
+          gif: { width: gifScratch.width, height: gifScratch.height, delayCs: 100 / reviewState.fps, indexed:true,
+            changes:reviewState.changes, paletteBase64:bytesToBase64(gifColors.table), framesBase64: styledFrames }
         });
         if (saved?.ok) {
           setStatus(`已保存并加入浮引岛：${saved.name}`);
@@ -979,9 +1053,9 @@
           mandatory: {
             chromeMediaSource: 'desktop',
             chromeMediaSourceId: sourceId,
-            maxWidth: light?1280:1920,
-            maxHeight: light?720:1080,
-            maxFrameRate: captureFps
+            maxWidth: preset?.width || (light?1280:1920),
+            maxHeight: preset?.height || (light?720:1080),
+            maxFrameRate: preset?.fps===50 ? 60 : captureFps
           }
         }
       });
@@ -1017,8 +1091,8 @@
         myStream.getTracks().forEach(t => t.stop());
         return;
       }
-      canvas.width = Math.min(1920, Math.max(640, video.videoWidth || 1280));
-      canvas.height = Math.min(1080, Math.max(360, video.videoHeight || 720));
+      canvas.width = Math.min(1920, Math.max(preset ? 16 : 640, video.videoWidth || 1280));
+      canvas.height = Math.min(1080, Math.max(preset ? 16 : 360, video.videoHeight || 720));
       stageCanvas.width = canvas.width;
       stageCanvas.height = canvas.height;
 
@@ -1055,7 +1129,9 @@
         gifScratch.width = Math.max(16, Math.round(canvas.width * scale));
         gifScratch.height = Math.max(16, Math.round(canvas.height * scale));
         const frameBytes = gifScratch.width * gifScratch.height;
-        gifMaxFrames = Math.min(captureFps===50?480:MAX_GIF_FRAMES, Math.max(1, Math.floor(MAX_GIF_RAW_BYTES / frameBytes)));
+        gifCtx.imageSmoothingQuality = 'high';
+        gifScratchBytes = preset.width>960 ? new Uint8Array(frameBytes) : null;
+        gifMaxFrames = gifScratchBytes ? 480 : Math.min(captureFps===50?480:MAX_GIF_FRAMES, Math.max(1, Math.floor(MAX_GIF_RAW_BYTES / frameBytes)));
         const maxSecs = (gifMaxFrames / captureFps).toFixed(1).replace(/\.0$/, '');
         gifFrames = [];
         recordingLive = true;
@@ -1200,7 +1276,8 @@
     stopping = true;
     setRecordingPhase('stopping');
     if (activeFormat === 'gif') {
-      const captured = gifFrames.slice();
+      const captured = gifFrames;
+      gifPrevious = null;
       gifFrames = [];
       cleanupStreams();
       if (!captured.length) {
@@ -1211,6 +1288,7 @@
       stopping = false;
       enterReviewMode({
         kind: 'gif',
+        changes: Boolean(gifScratchBytes),
         frames: captured,
         width: gifScratch.width,
         height: gifScratch.height,
@@ -1281,7 +1359,11 @@
       window.close();
     }
   });
+  // GIF text benefits from the whole frame. Respect a deliberate framing choice.
+  let framingChosen=false;
+  $('rec-beautify')?.addEventListener('change',()=>{framingChosen=true;});
   function showProfile(value){
+    if (!framingChosen && $('rec-beautify')) $('rec-beautify').checked=value!=='gif';
     profile=value;
     const label = $('rec-gif-label');
     const preset = gifProfiles[$('rec-format').value] || gifProfiles.gif;
@@ -1304,7 +1386,7 @@
       const format = $('rec-format').value;
       showProfile(format.startsWith('gif') ? 'gif' : profile === 'light' ? 'light' : 'normal');
       const preset = gifProfiles[format];
-      if (preset) setStatus('GIF · 每秒 ' + preset.fps + ' 帧，最高 ' + preset.width + ' × ' + preset.height + '，适合短片段');
+      if (preset) setStatus('GIF · 每秒 ' + preset.fps + ' 帧，最高 ' + preset.width + ' × ' + preset.height + (preset.fps===50 ? '，画面变化大时可录时长会缩短' : '，适合短片段'));
     });
   }
   $('rec-srt')?.addEventListener('change',()=>{

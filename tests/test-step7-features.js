@@ -155,6 +155,46 @@ function makePng(filePath, w, h, rgb) {
       assert.equal(validateRecordingBuffer(Buffer.from('not-a-video-data'), 'webm').ok, false);
     });
 
+    await t('高清 GIF 调色、增量帧、静止帧与越界保护', async () => {
+      const {encodeGifAsync,validateGifFrames}=require('../lib/recorder-export');
+      const {desktopPalette,expand,packChanges,applyChanges,quantizeRgbaToIndices}=require('../src/gif-palette');
+      const width=160,height=100,count=width*height;
+      const original=new Uint8Array(4*count);
+      for (let p=0;p<count;p++) original.set([23+p%120,18+p%56,46+p%150,255],p*4);
+      const colors=desktopPalette(original);
+      const first=colors.quantize(original);
+      function error(indices,table) {
+        const rgb=new Uint8Array(original.length);
+        expand(indices,rgb,table);
+        return rgb.reduce((s,v,i)=>s+Math.abs(original[i]-v),0)/(count*3);
+      }
+      assert.ok(error(first,colors.table)<error(quantizeRgbaToIndices(original,count))*0.65);
+      const next=first.slice();
+      next.fill(0,100,140);next.fill(31,15985);
+      const scratch=new Uint8Array(count);
+      const update=packChanges(first,next,scratch), hold=packChanges(next,next,scratch);
+      assert.equal(hold.length,1);
+      const result=first.slice();
+      applyChanges(result,update);applyChanges(result,hold);
+      assert.deepEqual(result,next);
+      const framesBase64=[first,update,hold].map(x=>Buffer.from(x).toString('base64'));
+      const options={width,height,framesBase64,indexed:true,changes:true,delayCs:2,paletteBase64:Buffer.from(colors.table).toString('base64')};
+      const gif=await encodeGifAsync(options);
+      const decoded=await require('sharp')(gif,{animated:true}).removeAlpha().raw().toBuffer();
+      assert.equal(decoded.length,count*3*3);
+      for (const [i,frame] of [first,next,next].entries()) {
+        const rgb=new Uint8Array(count*4);
+        expand(frame,rgb,colors.table);
+        assert.deepEqual(decoded.subarray(i*count*3,(i+1)*count*3),Buffer.from(rgb.filter((_,j)=>j%4!==3)));
+      }
+      assert.equal(validateGifFrames({...options,paletteBase64:'bad'}).ok,false);
+      assert.equal(validateGifFrames({...options,framesBase64:framesBase64.slice(1)}).ok,false);
+      assert.equal(validateGifFrames({...options,width:1281}).ok,false);
+      const invalid=Buffer.alloc(9,255);
+      assert.throws(()=>applyChanges(result,invalid),/区域无效/);
+      await assert.rejects(()=>encodeGifAsync({...options,framesBase64:[framesBase64[0],invalid.toString('base64')]}));
+    });
+
     await t('WebCal 远程订阅拦截 IPv4/IPv6 保留段、去重长 UID 并保留本地分类/优先级', () => {
       const { normalizeSubscriptionUrl, mergeSyncedEvents, applySyncedEventsToWorkspace, isPrivateIp, normalizeIcsUidKey } = require('../lib/calendar-sync');
       assert.equal(normalizeSubscriptionUrl('webcal://calendar.example.com/team.ics').url, 'https://calendar.example.com/team.ics');

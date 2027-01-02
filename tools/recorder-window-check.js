@@ -12,6 +12,8 @@ const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
 app.whenReady().then(async () => {
   const start = Date.now();
   const fullHD = process.argv.includes('--1080p');
+  const windowSource = process.argv.includes('--gif-window');
+  const quality = windowSource || process.argv.includes('--gif-quality');
   const width = fullHD ? 1920 : 1280;
   const height = fullHD ? 1080 : 720;
   const seconds = fullHD ? 12 : 4;
@@ -20,6 +22,7 @@ app.whenReady().then(async () => {
   const boundary = require('../lib/window-ipc').createWindowBoundary({ipcMain, BrowserWindow, srcDir});
   let worker, jobs = 0;
   const controller = registerRecorderIpc({
+    isPro:()=>quality,
     windowIpc:{
       ...boundary,
       create(role, options) {
@@ -107,6 +110,7 @@ app.whenReady().then(async () => {
       if (['drawFrame','renderGifPreview','renderVideoReview'].includes(callback.name)) window.recFrames++;
       return raf(callback);
     };
+    window.openTestSource=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia=async()=>canvas.captureStream(25);
     document.getElementById('rec-cursor-zoom').checked=false;
     document.querySelector('[data-profile=gif]').click();
@@ -135,6 +139,78 @@ app.whenReady().then(async () => {
   assert.equal(data.readUInt16LE(6),640);
   assert.equal(data.at(-1),59);
   console.log('PASS recorder setup shown after',shown,'ms with delayed source, stored directory, simulated video, GIF worker and save',data.length);
+  if (quality) {
+    saved=null;
+    await until(()=>run('document.getElementById("rec-shell").dataset.stage==="setup"'));
+    let fixture;
+    if (windowSource) {
+      const scale=require('electron').screen.getPrimaryDisplay().scaleFactor;
+      fixture=new BrowserWindow({width:Math.ceil(1600/scale),height:Math.ceil(1000/scale),frame:false,
+        show:false,roundedCorners:false,webPreferences:{backgroundThrottling:false}});
+      await fixture.loadURL('about:blank');
+      fixture.showInactive();
+    }
+    const drawSource=fixture ? code=>fixture.webContents.executeJavaScript(code) : run;
+    await drawSource(`(()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=1280; canvas.height=800;
+      canvas.style.cssText='position:fixed;inset:0;width:100vw;height:100vh';
+      if (${windowSource}) document.body.append(canvas);
+      const ctx=canvas.getContext('2d');
+      const gradient=ctx.createLinearGradient(0,0,1280,0);
+      gradient.addColorStop(0,'#223752');gradient.addColorStop(.45,'#875072');gradient.addColorStop(1,'#E99F82');
+      const start=performance.now();
+      function draw() {
+        ctx.fillStyle=gradient;ctx.fillRect(0,0,1280,800);
+        ctx.fillStyle='#fafbfd';ctx.beginPath();ctx.roundRect(85,88,1110,624,22);ctx.fill();
+        ctx.fillStyle='#193554';ctx.font='bold 33px "Microsoft YaHei"';
+        ctx.fillText('随序    /    截图清晰度测试',140,170);
+        ctx.font='21px "Microsoft YaHei"';ctx.fillText('移动选区     ·     1280 × 800     ·     GIF 50 帧',140,215);
+        for(let i=0;i<8;i++){
+          ctx.fillStyle=['#203c61','#586b84','#ac5862','#bf8d63'][i%4];
+          ctx.font=(14+2*i)+'px "Microsoft YaHei"';
+          ctx.fillText('屏幕录制   /   清晰的中文与英文   Suira Desktop    0123456789',140,280+i*52);
+        }
+        const x=120+165*(1-Math.cos((performance.now()-start)/540));
+        ctx.strokeStyle='#2374ed';ctx.lineWidth=3;ctx.strokeRect(Math.round(x),247,610,312);
+        requestAnimationFrame(draw);
+      }
+      draw();
+      if (!${windowSource}) navigator.mediaDevices.getUserMedia=async()=>canvas.captureStream(60);
+    })()`);
+    if (fixture) await run(`navigator.mediaDevices.getUserMedia=options=>{
+      options.video.mandatory.chromeMediaSourceId=${JSON.stringify(fixture.getMediaSourceId())};
+      return window.openTestSource(options);
+    };true`);
+    await run(`(()=>{
+      const format=document.getElementById('rec-format');
+      format.value='gif-fast';format.dispatchEvent(new Event('change'));
+      if(document.getElementById('rec-beautify').checked)throw Error('GIF 默认不应缩小画面');
+      document.getElementById('rec-start').click();return true;
+    })()`);
+    await until(()=>run('document.getElementById("rec-shell").dataset.phase==="recording"'));
+    const start=Date.now();
+    await wait(5240);
+    await run('document.getElementById("rec-stop").click();true');
+    await until(()=>run('document.getElementById("rec-shell").dataset.stage==="review"'));
+    fixture?.destroy();
+    const duration=await run('Number(document.getElementById("rec-trim-end").value)');
+    console.log('50fps elapsed',Date.now()-start,'ms, duration',duration);
+    await run('document.getElementById("rec-export").click();true');
+    await until(()=>saved);
+    const output=fs.readFileSync(saved);
+    console.log('captured',output.readUInt16LE(6),output.readUInt16LE(8));
+    assert.equal(output.readUInt16LE(6),1280);
+    assert.equal(output.readUInt16LE(8),800);
+    assert.equal(output.at(-1),59);
+    const {pages,delay}=await require('sharp')(output,{animated:true,limitInputPixels:1280*800*480}).metadata();
+    assert.ok(pages>=250 && pages<283);
+    assert.ok(delay.length===pages && delay.every(ms=>ms===20),'50 fps 应为每帧 20 ms');
+    if (process.env.SUIRA_REVIEW_SHOTS) fs.writeFileSync(path.join(process.env.SUIRA_REVIEW_SHOTS,windowSource?'Suira-Window.gif':'Suira-HD.gif'),output);
+    console.log('PASS GIF HD 50 fps',output.length);
+    assert.ok(duration>=5 && duration<5.65,'录制时长异常');
+    return;
+  }
   const { Input, BufferSource, WEBM, MP4, EncodedPacketSink } = require('mediabunny');
   const formats = ['webm'];
   if (await run("VideoEncoder.isConfigSupported({codec:'avc1.42001f',width:1280,height:720}).then(r=>r.supported)")) formats.push('mp4');
