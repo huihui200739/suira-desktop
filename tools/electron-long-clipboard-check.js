@@ -6,6 +6,10 @@ const {PNG}=require('pngjs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),sockets=[];let child;
 async function until(fn){for(let n=0;n<200;n++){try{const v=await fn();if(v)return v;}catch{}await wait(80);}throw Error('测试状态未就绪');}
 (async()=>{
+  const profile=new (require('../lib/store').SuiraStore)(path.join(tmp,'profile','suira-data.json'));
+  await profile.updateSettings({recordClipboard:false, panelGuideSeen:true});
+  await profile.dispose();
+  const shots=process.env.SUIRA_REVIEW_SHOTS||path.join(root,'docs','screenshots');
   const exe=[process.env.SUIRA_ELECTRON,'C:\\suira-electron\\electron.exe',path.join(root,'node_modules/electron/dist/electron.exe')].filter(Boolean).find(fs.existsSync);assert.ok(exe);
   const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));
   const control=path.join(tmp,'control.json'),trace=path.join(tmp,'trace.jsonl'),entry=path.join(tmp,'app.js');let config={current:'A',offset:0};const update=patch=>{Object.assign(config,patch);fs.writeFileSync(control,JSON.stringify(config));};update({});
@@ -99,7 +103,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   // 用脚本 .click() 依然"成功"，但用户点不动。这里至少保证渲染层没有遮挡/穿透。
   const hit=await hud.evaluate(`(()=>['cancel','pause','finish'].map(command=>{const button=document.querySelector('[data-command="'+command+'"]');if(!button||button.hidden||button.disabled)return {command,ok:false,why:'不可用'};const rect=button.getBoundingClientRect();const top=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);return {command,ok:top===button||button.contains(top),why:top?top.className:'none'};}))()`);
   assert.ok(hit.every(item=>item.ok),'工具条按钮必须命中自身：'+JSON.stringify(hit));
-  const shot=await hud.send('Page.captureScreenshot',{format:'png',fromSurface:true});fs.writeFileSync(path.join(root,'docs','screenshots','29-long-capture-hud.png'),Buffer.from(shot.data,'base64'));
+  const shot=await hud.send('Page.captureScreenshot',{format:'png',fromSurface:true});fs.writeFileSync(path.join(shots,'29-long-capture-hud.png'),Buffer.from(shot.data,'base64'));
   // 右下角预览窗：确认它拿到的就是同一份拼接结果（3 段），并留一张文档截图。
   const preview=await page(t=>t.url.endsWith('/long-preview.html')).catch(()=>null);
   if(preview){
@@ -109,7 +113,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
       await preview.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value}]});
       assert.equal(await preview.evaluate(`(()=>{const image=document.getElementById('preview-image');return getComputedStyle(image).opacity==='1'&&image.getAnimations().length===0;})()`),true,'An already visible preview must not replay its entrance: '+value);
     }
-    const previewShot=await preview.send('Page.captureScreenshot',{format:'png',fromSurface:true});fs.writeFileSync(path.join(root,'docs','screenshots','31-long-capture-preview.png'),Buffer.from(previewShot.data,'base64'));
+    const previewShot=await preview.send('Page.captureScreenshot',{format:'png',fromSurface:true});fs.writeFileSync(path.join(shots,'31-long-capture-preview.png'),Buffer.from(previewShot.data,'base64'));
     console.log('PASS 右下角预览窗按段数刷新缩略图',previewState.width+'×'+previewState.height);
   }else console.log('WARN 未找到长图预览窗');
   assert.ok(records().some(r=>r.type==='show'&&r.title==='随序 · 采集区域'),'采集期间必须有独立区域边框');
@@ -121,7 +125,7 @@ require(${JSON.stringify(path.join(root,'main.js'))});`);
   assert.deepEqual(stitched.data.subarray(0,24*stride),initial.data.subarray(0,24*stride),'固定页眉保留一次且像素不变');
   assert.deepEqual(stitched.data.subarray((stitched.height-10)*stride),last.data.subarray((last.height-10)*stride),'固定页脚保留在完整长图末尾');
   for(let y=first.height+20;y<final.height-40;y+=20)assert.deepEqual(stitched.data.subarray(y*stride,y*stride+(first.width-24)*4),last.data.subarray((y-120)*stride,(y-120)*stride+(first.width-24)*4),'正文拼接没有重复或断层');
-  fs.copyFileSync(item.filePath,path.join(root,'docs','screenshots','30-long-capture-result.png'));
+  fs.copyFileSync(item.filePath,path.join(shots,'30-long-capture-result.png'));
   await until(()=>records().filter(r=>r.type==='clipboard'&&r.kind==='image').length>clipboardBefore);
   assert.equal((await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).some(t=>t.url.includes('mode=image-editor')),false,'完成直接复制，不弹编辑预览');
   assert.equal((await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).some(t=>t.url.endsWith('/long-capture.html')),false,'完成后长截图窗口应关闭');

@@ -37,9 +37,22 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   const before=await editor.evaluate(`(()=>{const c=compositeSelection(),p=c.getContext('2d').getImageData(270,300,1,1).data;return [...p]})()`);assert.ok(before[0]>150&&before[1]<130,JSON.stringify(before));
   const save=()=>editor.evaluate(`captureApi.finish({action:'save',dataUrl:compositeSelection().toDataURL('image/png')})`);
   assert.equal((await save()).canceled,true);assert.equal((await main.evaluate(`window.suira.content.list({kinds:['image']})`)).length,0);
+  const saveViaToolbar = async () => {
+    await editor.evaluate(`toolDock.querySelector('[data-action=save]').click(); true`);
+    await until(()=>editor.evaluate(`!toolDock.hasAttribute('aria-busy')`));
+    return editor.evaluate(`!!toolDock.querySelector('[data-action=save] .icon-copied')`);
+  };
+  assert.equal(await saveViaToolbar(),false);
+  assert.ok(await editor.evaluate("actionToast.textContent.includes('已取消保存')"));
   fs.writeFileSync(control,JSON.stringify({save:source,canceled:false}));assert.equal((await save()).ok,false);assert.deepEqual(fs.readFileSync(source),original);
   fs.writeFileSync(control,JSON.stringify({save:source.slice(0,-4),canceled:false}));assert.equal((await save()).ok,false);assert.deepEqual(fs.readFileSync(source),original);
   fs.writeFileSync(control,JSON.stringify({save:saved,canceled:false}));const output=await save();assert.equal(output.ok,true);assert.equal(fs.readFileSync(saved).readUInt32BE(16),1800);assert.equal(output.item.meta.derivedBy,'image.edit');
+  const toolbarOutput=path.join(tmp,'toolbar.png');
+  fs.writeFileSync(control,JSON.stringify({save:toolbarOutput,canceled:false}));
+  assert.equal(await saveViaToolbar(),true);
+  assert.deepEqual(fs.readFileSync(toolbarOutput),fs.readFileSync(saved));
+  assert.deepEqual(fs.readFileSync(source),original);
+  await until(()=>editor.evaluate("!toolDock.querySelector('.icon-copied')"));
   console.log('PASS 真实鼠标标注、另存为取消无残留、拒绝覆盖原图、PNG 新文件与内容库输出');
   await editor.send('Emulation.setDeviceMetricsOverride',{width:640,height:480,deviceScaleFactor:1,mobile:false});await wait(200);
   const after=await editor.evaluate(`(()=>{const c=compositeSelection(),p=c.getContext('2d').getImageData(270,300,1,1).data;return {width:c.width,height:c.height,p:[...p],dock:(()=>{const r=toolDock.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()}})()`);

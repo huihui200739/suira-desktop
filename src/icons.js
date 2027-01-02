@@ -108,7 +108,7 @@
     }
     pending.set(icon, restore);
   }
-  const copied = (button, success = true) => confirmIcon(button, success, drawings.check, 'icon-copied');
+  const confirmed = (button, success = true) => confirmIcon(button, success, drawings.check, 'icon-copied');
   const taskAdded = (button, success = true) => confirmIcon(button, success, drawings.task_added, 'icon-task-added');
   function scanning(button, busy) {
     if (!button) return;
@@ -131,7 +131,7 @@
       else node.innerHTML = markup;
     });
   }
-  window.suiraIcons = Object.freeze({ svg, mount, copied, taskAdded, scanning, createSet, names: Object.freeze(Object.keys(drawings)) });
+  window.suiraIcons = Object.freeze({ svg, mount, confirmed, copied: confirmed, taskAdded, scanning, createSet, names: Object.freeze(Object.keys(drawings)) });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mount(), { once:true });
   else mount();
 })();

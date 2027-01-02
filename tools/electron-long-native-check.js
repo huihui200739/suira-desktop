@@ -13,6 +13,9 @@ async function page(p,select){const client=await until(()=>connect(p,select));so
 (async()=>{
   const ap=await port(),fp=await port(),entry=path.join(tmp,'app.js'),fixture=path.join(tmp,'fixture.js');
   const trace=path.join(tmp,'trace.jsonl');
+  const profile=new (require('../lib/store').SuiraStore)(path.join(tmp,'profile','suira-data.json'));
+  await profile.updateSettings({recordClipboard:false, panelGuideSeen:true});
+  await profile.dispose();
   fs.writeFileSync(entry,`const fs=require('node:fs');const {app,clipboard,globalShortcut}=require('electron');app.setPath('userData',${JSON.stringify(path.join(tmp,'profile'))});clipboard.read=async()=>[];clipboard.readText=async()=>'';const register=globalShortcut.register.bind(globalShortcut),unregister=globalShortcut.unregister.bind(globalShortcut);globalShortcut.register=(key,callback)=>{if(key!=='Return')return true;const ok=register(key,callback);log('enter',{ok});return ok;};globalShortcut.unregister=key=>{if(key==='Return')unregister(key)};globalShortcut.unregisterAll=()=>{};
   const log=(type,data={})=>fs.appendFileSync(${JSON.stringify(trace)},JSON.stringify({type,...data})+'\\n');
   const probe=require(${JSON.stringify(path.join(root,'lib/foreground-probe'))});probe.ForegroundProbe.prototype.focusTo=async()=>{throw Error('长截图不应强制激活窗口')};
@@ -41,6 +44,14 @@ async function page(p,select){const client=await until(()=>connect(p,select));so
     await until(()=>hud.evaluate('document.getElementById("long-autoscroll").classList.contains("is-pro-only")'));
     assert.equal(await hud.evaluate('document.querySelector(".hud-row").scrollWidth<=document.querySelector(".hud-row").clientWidth'),true);
     assert.equal((await hud.evaluate('window.suira.longCapture.state()')).autoScrolling,false);
+    await hud.evaluate("document.querySelector('#long-pause').click();true");
+    await until(()=>hud.evaluate(`document.body.classList.contains('is-paused') &&
+      document.getElementById('long-pause-label').textContent==='继续' && !document.querySelector('#long-pause').ariaBusy`));
+    assert.ok((await hud.evaluate('window.suira.longCapture.state()')).paused);
+    await hud.evaluate("document.querySelector('#long-pause').click();true");
+    await until(()=>hud.evaluate(`!document.body.classList.contains('is-paused') &&
+      document.getElementById('long-pause-label').textContent==='暂停' && !document.querySelector('#long-pause').ariaBusy`));
+    assert.equal((await hud.evaluate('window.suira.longCapture.state()')).paused,false);
     await wait(650);await source.evaluate('scrollTo(0,100)');let last;const stitched=await until(async()=>{const s=last=await hud.evaluate('window.suira.longCapture.state()');return s.frames>1?s:null;},'原生采集应在滚动后产生第二段').catch(e=>{console.log('Last state:',JSON.stringify(last));throw e;});assert.ok(stitched.height>initial.height);
     await source.evaluate('scrollTo(0,200)');await wait(900);assert.equal((await hud.evaluate('window.suira.longCapture.state()')).height,stitched.height,'回到已截内容不重复追加');
     await source.evaluate('scrollTo(0,300)');await until(async()=>(await hud.evaluate('window.suira.longCapture.state()')).height>stitched.height,'转向下滚动应继续追加');

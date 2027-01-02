@@ -322,6 +322,20 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   color: var(--accent-11);
   box-shadow: inset 0 0 0 1px var(--accent-7);
 }
+.tool-capsule .tool-button[data-tool][aria-pressed="true"]::before {
+  content:""; position:absolute; bottom:2px; width:9px; height:2px;
+  background:currentColor; border-radius:2px; pointer-events:none;
+}
+.tool-capsule .tool-button[aria-busy="true"] { cursor:progress; }
+.tool-capsule .tool-button.is-processing svg {
+  box-sizing:border-box; border:2px solid currentColor; border-right-color:transparent;
+  border-radius:50%; stroke:none; fill:none;
+}
+.tool-capsule .tool-button.is-processing svg > * { visibility:hidden; }
+#capture-root:has(.tool-capsule .is-processing) .action-toast[data-pending="export"]::before { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .tool-capsule .tool-button.is-processing svg { animation:icon-refresh 800ms linear infinite; }
+}
 .tool-button:focus-visible { outline: 2px solid var(--overlay-focus-ring, var(--focus-ring)); outline-offset: 2px; z-index: 2; }
 .capture-mode { width: auto; min-width: 51px; flex: 0 0 auto; padding: 0 7px; gap: 5px; font-size: var(--text-1); font-weight: 500; white-space: nowrap; }
 .tool-capsule .capture-mode { min-width: auto; width: auto; flex-basis: auto; }
@@ -845,8 +859,8 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   box-shadow: var(--shadow-lift);
   font-size: var(--text-1);
   color: var(--ink-soft);
-  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-  @starting-style { opacity: 0; transform: translateY(4px); }
+  transition: opacity var(--dur-fast) var(--ease-out);
+  @starting-style { opacity: 0; }
 }
 .tool-options.is-color-picking {
   border-color: var(--overlay-focus-ring, var(--focus-ring));

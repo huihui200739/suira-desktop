@@ -912,7 +912,38 @@ function showAction(message, type = '', pending = '') {
   }, duration);
 }
 
+// Only the glyph moves. Keep hit targets, selection geometry and focus stationary.
+const dockMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const dockEffects = new Map();
+function clearDockEffects() {
+  for (const effect of dockEffects.values()) effect.cancel();
+  dockEffects.clear();
+}
+dockMotion.addEventListener('change', clearDockEffects);
+function cueDockButton(button, direction = 0) {
+  if (dockMotion.matches || toolDock.hidden) return;
+  const icon = button?.querySelector('svg');
+  if (!icon) return;
+  dockEffects.get(button)?.cancel();
+  const middle = direction ? `translateX(${direction * 2}px) rotate(${direction * 9}deg)` : 'scale(.84)';
+  const effect = icon.animate([{transform:'none'}, {transform:middle,offset:.38}, {transform:'none'}],
+    {duration:160, easing:'ease-out', id:'dock-action'});
+  dockEffects.set(button, effect);
+  effect.onfinish = effect.oncancel = () => {
+    if (dockEffects.get(button) === effect) dockEffects.delete(button);
+  };
+}
+
+function syncShapeIcon(type) {
+  const button = $('#shape-tool-btn');
+  if (!button || !SHAPE_ICONS[type] || button.dataset.shape === type) return;
+  button.dataset.shape = type;
+  button.innerHTML = SHAPE_ICONS[type];
+  button.querySelector('svg').setAttribute('aria-hidden', 'true');
+}
+
 function setTool(tool) {
+  const changed = root.dataset.tool !== tool;
   if (!textEditor.hidden) confirmText();
   if (tool === 'select') {
     state.mode = 'select';
@@ -927,8 +958,7 @@ function setTool(tool) {
     mosaicBrush: 'mosaic', blur: 'mosaic',
     roundRect: 'rect', ellipse: 'rect', triangle: 'rect', diamond: 'rect', star: 'rect'
   }[tool] || tool;
-  const shapeBtn = $('#shape-tool-btn');
-  if (shapeBtn && SHAPE_ICONS[tool]) shapeBtn.innerHTML = SHAPE_ICONS[tool];
+  syncShapeIcon(tool);
   $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => {
     button.classList.toggle('is-active', button.dataset.tool === dockGroup);
     button.setAttribute('aria-pressed',String(button.dataset.tool === dockGroup));
@@ -949,6 +979,7 @@ function setTool(tool) {
   }
   // 工具栏按钮的高亮 / 提示切换后重新贴合选区（尺寸用的是缓存值，不会触发布局）
   if (!toolDock.hidden) { syncToolOptions(); positionDock(); }
+  if (changed) cueDockButton(toolDock.querySelector('.tool-capsule [data-tool].is-active'));
   renderAnnotations();
 }
 
@@ -2422,7 +2453,7 @@ async function runPrivacyAutoBlur() {
   }
 }
 
-function restoreEdit(from, to, message) {
+function restoreEdit(from, to, action) {
   if (state.drawing) return;
   const edit = from.pop();
   if (!edit) return;
@@ -2442,15 +2473,23 @@ function restoreEdit(from, to, message) {
     renderSelection();
   }
   if (state.selectedAnnotationId && !selectedAnnotation()) state.selectedAnnotationId = null;
+  const selected = selectedAnnotation();
+  if (SHAPE_TYPES.includes(selected?.type)) {
+    syncShapeIcon(selected.type);
+    if (state.mode === 'annotate' && SHAPE_TYPES.includes(state.tool)) {
+      state.tool = root.dataset.tool = selected.type;
+    }
+  }
   syncHistoryButtons();
   renderAnnotations();
   syncToolOptions();
   updateBeautifyPreview();
-  showAction(message);
+  cueDockButton(toolDock.querySelector(`[data-action="${action}"]`), action === 'undo' ? -1 : 1);
+  showAction(action === 'undo' ? '已撤销一步' : '已重做一步');
 }
 
-function undo() { restoreEdit(state.undoStack, state.redoStack, '已撤销一步'); }
-function redo() { restoreEdit(state.redoStack, state.undoStack, '已恢复一步'); }
+function undo() { restoreEdit(state.undoStack, state.redoStack, 'undo'); }
+function redo() { restoreEdit(state.redoStack, state.undoStack, 'redo'); }
 
 let beautifyGrainTile = null;
 
@@ -2842,6 +2881,43 @@ function cropHistory(stack) {
   return stack.slice(stack.findLastIndex(edit => Object.hasOwn(edit, 'selection')) + 1);
 }
 let finishingSeq = -1;
+let dockProgressTimer;
+let dockActionButton;
+function clearDockProgress() {
+  clearTimeout(dockProgressTimer);
+  clearPendingAction('export');
+  toolDock.removeAttribute('aria-busy');
+  dockActionButton?.removeAttribute('aria-busy');
+  dockActionButton?.removeAttribute('aria-disabled');
+  dockActionButton?.classList.remove('is-processing');
+  finishingSeq = -1;
+}
+
+function resetDockFeedback() {
+  clearDockEffects();
+  clearDockProgress();
+  window.suiraIcons.confirmed(dockActionButton, false);
+  dockActionButton = null;
+}
+
+function beginDockProgress(action) {
+  resetDockFeedback();
+  const seq = finishingSeq = showSeq;
+  dockActionButton = toolDock.querySelector(`[data-action="${action}"]`);
+  toolDock.setAttribute('aria-busy', 'true');
+  dockActionButton?.setAttribute('aria-busy', 'true');
+  dockActionButton?.setAttribute('aria-disabled', 'true');
+  dockProgressTimer = setTimeout(() => {
+    if (seq !== showSeq || finishingSeq !== seq) return;
+    const image = editorMode ? '图片' : '截图';
+    const progress = {
+      copy: `正在复制${image}…`, save: `正在保存${image}…`, pin: '正在创建钉图…',
+      long: '正在准备长截图…', shelf: '正在加入任务…', insert: '正在插入截图…'
+    };
+    dockActionButton?.classList.add('is-processing');
+    showAction(progress[action] || '正在处理截图…', '', 'export');
+  }, 240);
+}
 // The exported bitmap and the re-edit history must describe the same frame.
 // Capture input before it reaches canvas handlers or document shortcuts.
 function guardExportInput(event) {
@@ -2862,7 +2938,6 @@ async function finish(action = 'copy') {
     return;
   }
   const seq = showSeq;
-  let feedbackTimer;
   try {
     const draft = !editorMode && ['copy', 'save'].includes(action) ? {
       dataUrl: state.payload?.reedit ? state.payload.dataUrl : dataUrlOfSelection({ withoutAnnotations: true }),
@@ -2871,13 +2946,7 @@ async function finish(action = 'copy') {
       beautify: state.beautify, watermark: state.watermark, translation: translatedCaptureSnapshot()
     } : undefined;
     const proFeatures = activeCaptureProFeatures();
-    finishingSeq = seq;
-    toolDock.setAttribute('aria-busy', 'true');
-    feedbackTimer = setTimeout(() => {
-      if (seq !== showSeq || finishingSeq !== seq) return;
-      const progress = { copy: '正在复制截图…', save: '正在保存截图…', pin: '正在创建钉图…' };
-      showAction(progress[action] || '正在处理截图…', '', 'export');
-    }, 240);
+    beginDockProgress(action);
     const result = await captureApi.finish({ dataUrl, action, draft, region:state.selection, proFeatures });
     dataUrl = null;
     // 等待期间窗口可能已被收起并释放：迟到的结果不能再往旧 DOM 上弹提示
@@ -2894,16 +2963,15 @@ async function finish(action = 'copy') {
     }
     if (result?.canceled) showAction(action === 'shelf' ? '已取消加入任务，可继续编辑' : '已取消保存，可继续编辑或按 Esc 退出');
     else if (result && !result.ok) showAction(result.error || '截图处理失败', 'error');
-    if (editorMode && result?.ok) window.SuiraEditorUI.report(result.message || '图片已处理');
+    else if (result?.ok) {
+      if (action === 'shelf') window.suiraIcons.taskAdded(dockActionButton);
+      else window.suiraIcons.confirmed(dockActionButton);
+      if (editorMode) window.SuiraEditorUI.report(result.message || '图片已处理');
+    }
   } catch (error) {
     if (seq === showSeq) showAction(error.message || '截图处理失败', 'error');
   } finally {
-    clearTimeout(feedbackTimer);
-    if (finishingSeq === seq) {
-      clearPendingAction('export');
-      finishingSeq = -1;
-      toolDock.removeAttribute('aria-busy');
-    }
+    if (finishingSeq === seq) clearDockProgress();
   }
 }
 
@@ -2911,7 +2979,6 @@ function cancel() {
   captureApi.cancel();
 }
 
-let longStarting=false;
 
 async function scanSelectionQr() {
   if (!hasSelection() || !assertPrivacyBlurReady('识别二维码')) return;
@@ -2931,16 +2998,16 @@ async function scanSelectionQr() {
   }
 }
 async function startLongSelection() {
-  if(editorMode||longStarting)return;
+  if(editorMode || finishingSeq === showSeq || ocrBusy || state.drawing)return;
   if(!hasSelection()){showAction('请先框选滚动区域','error');return;}
-  longStarting=true;
   const seq=showSeq;
+  beginDockProgress('long');
   try {
     const s=state.selection;
     const result=await window.suira.longCapture.start({x:s.x,y:s.y,width:s.w,height:s.h});
     if(seq===showSeq&&!result?.ok)showAction(result?.error||'无法开始长截图','error');
   }catch(error){if(seq===showSeq)showAction(error.message||'无法开始长截图','error');}
-  finally{longStarting=false;}
+  finally{if (finishingSeq === seq) clearDockProgress();}
 }
 
 /* ---------- OCR ---------- */
@@ -3767,9 +3834,9 @@ function setupEvents() {
       else if (action === 'reselect') clearSelection();
       else if (action === 'cancel') cancel();
       else if (action === 'shelf' && !editorMode) finish('shelf');
-      else if (action === 'save') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('save'); }
-      else if (action === 'pin') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('pin'); }
-      else if (action === 'copy') { window.SuiraUI?.deliverPulse?.(button, { direction: 'up' }); finish('copy'); }
+      else if (action === 'save') finish('save');
+      else if (action === 'pin') finish('pin');
+      else if (action === 'copy') finish('copy');
       else if (action === 'ocr') startOcr();
       else if (action === 'privacy-blur') runPrivacyAutoBlur();
       else if (action === 'translate') startTranslate();
@@ -4080,9 +4147,9 @@ function setupEvents() {
         pushUndoSnapshot();
         selected.type = variant;
         if (SHAPE_TYPES.includes(variant)) {
-          state.tool = variant;
-          const shapeBtn = $('#shape-tool-btn');
-          if (shapeBtn && SHAPE_ICONS[variant]) shapeBtn.innerHTML = SHAPE_ICONS[variant];
+          if (state.mode === 'annotate') state.tool = root.dataset.tool = variant;
+          syncShapeIcon(variant);
+          cueDockButton($('#shape-tool-btn'));
         }
         renderAnnotations();
         syncToolOptions();
@@ -4454,7 +4521,7 @@ function resetOverlay() {
   delete root.dataset.intent;
   root.classList.remove('is-reedit');
   dockMetrics.width = dockMetrics.height = 0;
-  toolDock.removeAttribute('aria-busy');
+  resetDockFeedback();
   showSeq += 1;
   releaseImage();
   state.payload = null;
@@ -4553,6 +4620,7 @@ function resetOverlay() {
   resetTranslation();
   root.dataset.tool = 'select';
   root.style.cursor = '';
+  syncShapeIcon('rect');
   $$(':is(.tool-button, #tool-menu button)[data-tool]').forEach((button) => {
     button.classList.toggle('is-active', button.dataset.tool === 'select');
     button.setAttribute('aria-pressed',String(button.dataset.tool === 'select'));
@@ -4585,7 +4653,7 @@ function releaseOverlay() {
   setMagnifierVisible(false);
   magnifierBox = null;
   invalidatePrivacyBlur();
-  toolDock.removeAttribute('aria-busy');
+  resetDockFeedback();
   showSeq += 1; // 作废还在进行中的 loadCapture
   state.payload = null;
   state.rawTiles = null;

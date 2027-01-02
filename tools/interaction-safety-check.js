@@ -150,6 +150,7 @@ if (!process.versions.electron) {
       screen.getContext('2d').fillRect(0,0,980,640);
       window.suira = {
         colors:{pick:async () => { calls.push('color');return {ok:true}; }},
+        longCapture:{start:async () => { calls.push('long');return new Promise(resolve=>{window.complete=resolve;}); }},
         capture:{
           getData:async () => ({dataUrl:screen.toDataURL(),size:{width:980,height:640},scaleFactor:1}),
           finish:async p => {
@@ -171,6 +172,24 @@ if (!process.versions.electron) {
         await mouse('mouseReleased',x2,y2,0);
       }
       await drag(50,100,380,310);
+      await until(()=>e('!toolDock.hidden'));
+      const motion = value => send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value}]});
+      await motion('no-preference');
+      await e(`window.cue = selector => toolDock.querySelector(selector).querySelector('svg').getAnimations()
+        .find(a=>a.id==='dock-action'); true`);
+      assert.deepEqual(await e(`(() => {
+        const pen = toolDock.querySelector('[data-tool=pen]');
+        setTool('select');
+        pen.click();
+        const animation = cue('[data-tool=pen]');
+        pen.click();
+        return [pen.ariaPressed,!!animation,animation===cue('[data-tool=pen]'),
+          getComputedStyle(pen,'::before').height];
+      })()`),['true',true,true,'2px']);
+      await motion('reduce');
+      assert.ok(await e(`setTool('ellipse'); !cue('#shape-tool-btn') &&
+        document.querySelector('#shape-tool-btn svg').getAttribute('aria-hidden')==='true'`));
+      await motion('no-preference');
       await key('p',80);
       await wait(240);
       assert.ok(await e(`[toolDock,toolOptions].every(el=>el.getBoundingClientRect().top>=310)
@@ -178,6 +197,17 @@ if (!process.versions.electron) {
       await drag(90,130,200,200);
       const original = await e('JSON.stringify([state.selection,state.annotations])');
       assert.equal(await e('state.annotations.length'),1);
+      const history = await e(`(() => {
+        undo();
+        const back=cue('[data-action=undo]');
+        undo();
+        const unchanged=back===cue('[data-action=undo]');
+        redo();
+        const forward=cue('[data-action=redo]');
+        return [unchanged,back?.effect.getKeyframes()[1].transform,forward?.effect.getKeyframes()[1].transform,
+          actionToast.textContent,JSON.stringify([state.selection,state.annotations])];
+      })()`);
+      assert.deepEqual(history,[true,'translateX(-2px) rotate(-9deg)','translateX(2px) rotate(9deg)','已重做一步',original]);
       await key('a',65,2);
       assert.equal(await e('state.annotations.length'),1);
       assert.equal(await e('state.selection.w'),await e('innerWidth'));
@@ -223,9 +253,15 @@ if (!process.versions.electron) {
       await drag(100,150,180,200);
       assert.equal(await e('state.annotations.length'),2);
       assert.equal(await e('actionToast.textContent'), '正在保存截图…');
+      assert.deepEqual(await e(`(() => {
+        const save=toolDock.querySelector('[data-action=save]');
+        return [save.ariaBusy,save.ariaDisabled,getComputedStyle(save.querySelector('svg')).animationName,
+          !!save.querySelector('.icon-copied')];
+      })()`),['true','true','icon-refresh',false]);
       assert.equal(await e('getComputedStyle(toolDock).animationName'), 'none');
       await e("complete({ok:false,error:'失败'});window.gated=true;true");
       await until(()=>e("actionToast.textContent==='失败' && !actionToast.dataset.pending && !toolDock.hasAttribute('aria-busy')"));
+      assert.ok(await e("!toolDock.querySelector('.is-processing, .icon-copied, [aria-busy=true]')"));
       await e("document.querySelector('[data-action=save]').focus()");
       await key('s',83);
       await until(()=>e("!document.querySelector('#pro-export-gate').hidden"));
@@ -238,6 +274,20 @@ if (!process.versions.electron) {
       await key('Escape',27);
       assert.ok(await e("document.querySelector('#pro-export-gate').hidden"));
       assert.equal(await e("document.activeElement.dataset.action"),'save');
+      await e("window.gated=false; document.activeElement.click(); complete({ok:false,canceled:true});true");
+      await until(()=>e("actionToast.textContent.includes('已取消保存')"));
+      assert.ok(await e("!toolDock.querySelector('.is-processing,.icon-copied')"));
+      await e("document.activeElement.click(); complete({ok:true});true");
+      await until(()=>e("!!document.querySelector('[data-action=save] .icon-copied')"));
+      await e("for(let i=0;i<2;i++)toolDock.querySelector('[data-action=long]').click();true");
+      await until(()=>e("actionToast.textContent==='正在准备长截图…'"));
+      assert.equal(await e("calls.filter(x=>x==='long').length"),1);
+      assert.ok(await e("!toolDock.querySelector('.icon-copied')"));
+      await e("complete({ok:false,error:'选区太小'});true");
+      await until(()=>e("actionToast.textContent==='选区太小' && !toolDock.ariaBusy"));
+      assert.equal(await e('state.annotations.length'),2);
+      await e("toolDock.querySelector('[data-action=save]').click(); releaseOverlay(); complete({ok:true});true");
+      assert.ok(await e("!toolDock.ariaBusy && !toolDock.querySelector('.is-processing, .icon-copied, [aria-busy=true]')"));
     });
     await runWindow('recorder','recorder',()=>{
       window.suira={recorder:{
@@ -445,15 +495,53 @@ if (!process.versions.electron) {
       await checkClose();
     });
     await runWindow('longCapture', 'long-capture', () => {
-      window.suira = { longCapture: { onState: cb => window.update = cb, state: async () => ({frames:0}),
+      window.suira = { longCapture: { onState: cb => window.update = cb,
+        state: () => new Promise(resolve => {window.initial=resolve;}),
         command: async cmd => {
           calls.push(cmd);
           if (cmd==='finish') return new Promise((_resolve,reject)=>{ window.failFinish=reject; });
+          if (cmd==='pause'||cmd==='autoscroll') return new Promise(resolve=>{window.complete=resolve;});
         } } };
-    }, async (e, key) => {
+    }, async (e, key, _close, send) => {
       await key('Enter',13);
       assert.deepEqual(await e('calls'), []);
-      await e("update({frames:3,stage:'capturing'});document.querySelector('[data-command=cancel]').focus()");
+      for (const [width,deviceScaleFactor,scheme,motion] of [
+        [648,1,'light','no-preference'],[480,1.5,'dark','no-preference'],[375,2,'light','reduce']
+      ]) {
+        await send('Emulation.setDeviceMetricsOverride',{width,height:104,deviceScaleFactor,mobile:false});
+        await send('Emulation.setEmulatedMedia',{features:[
+          {name:'prefers-color-scheme',value:scheme},{name:'prefers-reduced-motion',value:motion}
+        ]});
+        const frame = await e(`(() => {
+          update({frames:${deviceScaleFactor*2},width:1024,height:3024,stage:'capturing',canAutoScroll:false});
+          const dot=document.querySelector('.hud-dot');
+          const cue=dot.getAnimations().find(a=>a.id==='long-frame');
+          update({message:'继续向下滚动'});
+          const fits=[...document.querySelectorAll('.hud-button,#long-message')].every(el=>{
+            const box=el.getBoundingClientRect();
+            return box.width>0 && box.left>=0 && box.right<=innerWidth && box.bottom<=innerHeight;
+          });
+          return [!!cue,cue===dot.getAnimations().find(a=>a.id==='long-frame'),fits];
+        })()`);
+        assert.deepEqual(frame,[motion!=='reduce',true,true],'long HUD '+width);
+      }
+      await e("initial({frames:0,stage:'preparing'});true");
+      assert.ok(await e("document.getElementById('long-size').textContent.includes('4 段')"));
+      await key(' ',32);
+      await key(' ',32);
+      assert.equal(await e("document.querySelector('#long-pause').ariaBusy"),'true');
+      await e("update({paused:true,stage:'misaligned'});complete({ok:true});true");
+      assert.equal(await e("document.querySelector('#long-pause-label').textContent"),'继续');
+      assert.ok(await e("document.body.classList.contains('is-paused') && !document.querySelector('.hud-dot').getAnimations().length"));
+      await key(' ',32);
+      await e(`update({paused:false,stage:'capturing',canAutoScroll:true});
+        document.querySelector('#long-autoscroll').click();document.querySelector('#long-autoscroll').click();true`);
+      assert.deepEqual(await e('calls'),['pause','resume','autoscroll']);
+      await e("update({autoScrolling:true});complete({ok:true});true");
+      assert.equal(await e("document.querySelector('#long-autoscroll').ariaPressed"),'true');
+      await e("update({stage:'finishing',autoScrolling:false,paused:true});true");
+      assert.ok(await e("document.querySelector('#long-finish').disabled && !document.querySelector('[data-command=cancel]').disabled"));
+      await e("update({stage:'paused'});calls.length=0;document.querySelector('[data-command=cancel]').focus()");
       await key('Enter',13);
       await e("document.querySelector('#long-finish').focus()");
       await key(' ',32);
@@ -463,6 +551,9 @@ if (!process.versions.electron) {
       await e('failFinish(Error("offline"))');
       assert.equal(await e("document.querySelector('#long-finish').disabled"),false);
       assert.ok(await e("document.querySelector('#long-message').textContent.includes('再次点击')"));
+      await e("document.querySelector('#long-finish').click()");
+      await key('Escape',27);
+      assert.equal(await e('calls.at(-1)'),'cancel');
     });
     await runWindow('pin', 'pin', () => {
       const url=document.createElement('canvas').toDataURL();
