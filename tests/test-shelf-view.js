@@ -298,6 +298,32 @@ async function runUiTests() {
         await until(() => session.evaluate('document.querySelectorAll(".task-card").length===2'),4000,'restore tasks');
       });
 
+      await test('任务完成与恢复只提示已确认的状态，刷新和换焦点期间不重复提交', async () => {
+        const result = await session.evaluate(`(async () => {
+          const api=window.suira.tasks, original=api.status;
+          const tasks=await api.list(), task=tasks.find(t=>t.id==='task-main');
+          const button=()=>document.querySelector('.task-row[data-id="task-main"]').parentElement.querySelector('.task-card-done');
+          let finish,calls=0;
+          api.status=({done})=>new Promise(resolve=>{
+            calls++;
+            finish=ok=>{if(ok)task.progress=done?'done':'idle';resolve({ok,error:'测试失败'});};
+          });
+          const idle=async()=>{for(let i=0;i<40 && button().ariaBusy;i++)await new Promise(r=>setTimeout(r,10));};
+          const snapshot=()=>[button().ariaPressed,button().ariaBusy,button().classList.contains('task-status-changed')];
+          const results=[];
+          try {
+            button().focus();button().click();button().click();
+            results.push(snapshot());
+            finish(false);await idle();results.push(snapshot());
+            button().click();document.getElementById('task-search').focus();
+            finish(true);await idle();results.push(snapshot(),document.activeElement.id);
+            button().click();finish(true);await idle();results.push(snapshot(),calls);
+          } finally {api.status=original;}
+          return results;
+        })()`);
+        assert.deepEqual(result,[['false','true',false],['false',null,false],['true',null,true],'task-search',['false',null,true],3]);
+      });
+
       await test('UI: overview jewel grid, suspended filter, and open task detail with single hero primary button', async () => {
         const overview = await session.evaluate(`(() => {
           const shelf = document.getElementById('page-shelf');
@@ -558,6 +584,16 @@ async function runSettingsIpcBoundaryTests() {
     boundary.handle('actions:run', () => ({ ok: true }));
 
     const upd = await handlers.get('settings:update')(event, { recordClipboard: true, encryptContent: true });
+    const updateFrom = (role, patch) => {
+      const sender = boundary.create(role, {}).webContents;
+      sender.mainFrame = { url: pathToFileURL(path.join(SRC,'index.html')).href + '?tool=' + role };
+      return handlers.get('settings:update')({sender,senderFrame:sender.mainFrame},patch);
+    };
+    assert.ok((await updateFrom('calendar',{calendarShowLunar:true})).ok);
+    assert.ok((await updateFrom('calendar',{calendarShowLunar:false})).ok);
+    assert.equal((await updateFrom('calendar',{calendarShowLunar:'true'})).code,'IPC_FORBIDDEN');
+    assert.equal((await updateFrom('calendar',{calendarShowLunar:true,recordClipboard:true})).code,'IPC_FORBIDDEN');
+    assert.equal((await updateFrom('markdown',{calendarShowLunar:true})).code,'IPC_FORBIDDEN');
     assert.equal(upd.ok, true, 'settings role must be allowed full settings:update');
     const sc = await handlers.get('shortcuts:get')(event);
     assert.equal(sc.ok, true, 'settings role must be allowed shortcuts:get');

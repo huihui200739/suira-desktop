@@ -102,6 +102,10 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
 .cal-mode-pill[hidden] {
   display: none !important;
 }
+.cal-mode-pill svg, .cd-nav-btn svg { width:14px; height:14px; flex:none; }
+.cal-mode-pill[aria-busy="true"] { border-style:dashed; border-color:currentColor; cursor:progress; }
+.cal-mode-pill[aria-pressed="true"] { text-decoration:underline; text-underline-offset:3px; }
+.cal-mode-pill:focus-visible, .cd-nav-btn:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
 .cal-mode-pill:hover {
   background: var(--cd-accent-soft);
   border-color: var(--cd-accent-border);
@@ -491,20 +495,16 @@ html.tool-window[data-tool="calendar"][data-cal-mode="desk"] #page-calendar {
   transform-origin: top center;
 }
 
-@keyframes cdFlipNext {
-  0% { opacity: 0.35; transform: rotateX(-22deg) translateY(-5px) scale(0.985); }
-  65% { opacity: 1; transform: rotateX(2.5deg) translateY(1px) scale(1.003); }
-  100% { opacity: 1; transform: rotateX(0deg) translateY(0) scale(1); }
+@media (prefers-reduced-motion:no-preference) {
+  .cd-paper.is-flip-next { --cd-step:1; }
+  .cd-paper.is-flip-prev { --cd-step:-1; }
+  .cd-paper:is(.is-flip-next,.is-flip-prev) .cd-grid { animation:cd-month-in 165ms var(--cd-ease); }
+  .cd-paper.is-flip-next #cd-next svg, .cd-paper.is-flip-prev #cd-prev svg {
+    animation:cd-direction 165ms ease-out;
+  }
+  @keyframes cd-month-in { from { opacity:.8; translate:calc(5px * var(--cd-step)) 0; } }
+  @keyframes cd-direction { 45% { translate:calc(2px * var(--cd-step)) 0; } }
 }
-
-@keyframes cdFlipPrev {
-  0% { opacity: 0.35; transform: rotateX(20deg) translateY(5px) scale(0.985); }
-  65% { opacity: 1; transform: rotateX(-2deg) translateY(-1px) scale(1.003); }
-  100% { opacity: 1; transform: rotateX(0deg) translateY(0) scale(1); }
-}
-
-.cd-paper.is-flip-next { animation: cdFlipNext 420ms var(--cd-ease); }
-.cd-paper.is-flip-prev { animation: cdFlipPrev 420ms var(--cd-ease); }
 
 .cd-month-head {
   display: flex;

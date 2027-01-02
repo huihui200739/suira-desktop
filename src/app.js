@@ -62,6 +62,7 @@ function showActionToast(payload) {
 }
 
 const toastIcons = {
+  saved: () => [window.suiraIcons.svg('check'), 'icon-copied'],
   task: () => [window.suiraIcons.svg('task_added'), 'icon-task-added'],
   pin: () => [window.suiraIcons.svg('pin'), 'icon-pinned'],
   favorite: () => [window.suiraIcons.svg('favorite'), 'icon-favorited'],
@@ -423,24 +424,51 @@ function taskStateLabel(task) {
   return task.snapshot?.capturedAt ? '已保存现场' : '进行中';
 }
 
+const taskStatusPending = new Set();
+
+function syncTaskPending(button, id) {
+  const pending = taskStatusPending.has(id);
+  for (const attr of ['aria-busy', 'aria-disabled']) {
+    if (pending) button.setAttribute(attr, 'true');
+    else button.removeAttribute(attr);
+  }
+}
+
+function syncTaskStatusControls(id) {
+  const row = $$('#task-list .task-row').find(node => node.dataset.id === id);
+  const check = row?.parentElement.querySelector('.task-card-done');
+  if (check) syncTaskPending(check, id);
+  if (state.selectedTaskId === id) syncTaskPending($('#task-done'), id);
+  return check;
+}
+
 async function toggleTaskDone(task, button) {
-  if (!task || button.disabled) return;
-  button.disabled = true;
+  if (!task || button.disabled || taskStatusPending.has(task.id)) return;
+  const fromOverview = state.shelfViewMode === 'overview';
+  const done = task.progress !== 'done';
+  taskStatusPending.add(task.id);
+  syncTaskStatusControls(task.id);
   try {
-    const done = task.progress !== 'done';
     const result = await window.suira.tasks.status({id: task.id, done});
     if (!result?.ok) throw new Error(result?.error || '更新任务状态失败');
-    const fromOverview = state.shelfViewMode === 'overview';
+    const hadFocus = document.activeElement === button;
     await refreshShelf();
-    if (fromOverview && state.shelfViewMode === 'overview') {
-      const row = $$('#task-list .task-row').find(node => node.dataset.id === task.id);
-      (row?.parentElement.querySelector('.task-card-done') || $('#task-search')).focus({ preventScroll:true });
-      showGlobalToast(done ? '任务已完成' : '任务已恢复', 'success');
+    const overview = state.shelfViewMode === 'overview';
+    if (state.page !== 'shelf' || (!overview && state.selectedTaskId !== task.id)) return;
+    const target = overview ? syncTaskStatusControls(task.id) : $('#task-done');
+    if (fromOverview && overview && hadFocus && document.activeElement === document.body) {
+      (target || $('#task-search')).focus({preventScroll:true});
     }
+    if (target && target.getAttribute('aria-pressed') === String(done)) {
+      target.classList.remove('task-status-changed');
+      target.classList.add('task-status-changed');
+    }
+    showGlobalToast(done ? '任务已完成' : '任务已恢复', 'success');
   } catch (error) {
     showGlobalToast(error.message || '更新任务状态失败', 'error');
   } finally {
-    button.disabled = false;
+    taskStatusPending.delete(task.id);
+    syncTaskStatusControls(task.id);
   }
 }
 
@@ -647,12 +675,15 @@ function renderTaskList() {
       card._preview = previewHtml;
     }
     if (card._state !== stateLabel || card._title !== task.title) {
+      check.classList.remove('task-status-changed');
+      check.setAttribute('aria-pressed', String(done));
       check.title = done ? '恢复任务' : '标记完成';
       check.setAttribute('aria-label', check.title + '「' + task.title + '」');
       card.dataset.status = done ? 'done' : task.snapshot?.suspended ? 'suspended' : 'active';
       card._state = stateLabel;
       card._title = task.title;
     }
+    syncTaskPending(check, task.id);
     const meta = btn.querySelector('.task-meta').children;
     [stateLabel, task.items.length + ' 项', time].forEach((value, i) => {
       if (meta[i].textContent !== value) meta[i].textContent = value;
@@ -813,6 +844,8 @@ function renderTaskDetail() {
   $('#task-title').title = task.title;
   const doneBtn = $('#task-done');
   if (doneBtn) {
+    doneBtn.classList.remove('task-status-changed');
+    syncTaskPending(doneBtn, task.id);
     doneBtn.classList.toggle('is-done', isDone);
     doneBtn.setAttribute('aria-pressed', String(isDone));
     doneBtn.setAttribute('aria-label', isDone ? '重新打开任务' : '标记完成');
@@ -1979,31 +2012,92 @@ function syncAutoLaunchUi(settings) {
   }
 }
 
+// Controls with no secondary effects share the settings IPC acknowledgement.
+const simpleSettings = {
+  record: 'recordClipboard', sensitive: 'pauseSensitive', paste: 'pasteAfterCopy',
+  encrypt: 'encryptContent', days: 'retentionDays', max: 'maxItems', langs: 'ocrLangs',
+  'panel-compact': 'panelCompact', 'panel-recent': 'panelRecent',
+  'collect-selection': 'collectSelection', 'collect-private': 'collectPrivate',
+  'collect-suggest': 'collectSuggest', selection: 'selectionEnabled'
+};
+const pendingSettings = new Map();
+const defaultOn = new Set(['encryptContent', 'panelRecent', 'collectSelection', 'collectSuggest']);
+
+function reflectSetting(input, key, value) {
+  if (input.type === 'checkbox') input.checked = defaultOn.has(key) ? value !== false : Boolean(value);
+  else {
+    input.value = value ?? '';
+    if (input.tagName === 'SELECT') window.SuiraGlassSelect?.refresh(input);
+  }
+  if (key === 'panelCompact') {
+    const tag = $('#preview-mode-tag');
+    const emptyKey = $('#preview-mini-keys .is-empty');
+    if (tag) tag.textContent = input.checked ? '紧凑面板（仅已绑定）' : '完整 38 键';
+    if (emptyKey) emptyKey.hidden = input.checked;
+  }
+}
+
+function syncSimpleSettings(settings, initial = false) {
+  for (const [id, key] of Object.entries(simpleSettings)) {
+    const input = $('#setting-' + id);
+    if (!input || pendingSettings.has(key) || (!initial && !Object.hasOwn(settings,key))) continue;
+    if (input === document.activeElement && input.type === 'number' && !initial) continue;
+    reflectSetting(input, key, settings[key]);
+  }
+}
+
+async function saveSimpleSetting(input, key) {
+  if (pendingSettings.has(key)) {
+    reflectSetting(input, key, pendingSettings.get(key));
+    return;
+  }
+  const previous = state.settings?.[key];
+  const number = input.type === 'number';
+  const name = input.closest('.setting-row')?.querySelector('b')?.textContent || '设置';
+  if (number && (!input.value || !input.validity.valid)) {
+    reflectSetting(input, key, previous);
+    showGlobalToast(name + '未保存，请输入 ' + input.min + ' 到 ' + input.max + ' 之间的整数', 'error');
+    return;
+  }
+  const value = number ? input.valueAsNumber : input.type === 'checkbox' ? input.checked : input.value;
+  pendingSettings.set(key, value);
+  input.setAttribute('aria-busy','true');
+  input.setAttribute('aria-disabled','true');
+  if (number) input.readOnly = true;
+  if (input.tagName === 'SELECT') {
+    input.disabled = true;
+    window.SuiraGlassSelect?.refresh(input);
+  }
+  try {
+    const result = await window.suira.settings.update({[key]:value});
+    if (!result?.ok) throw Error(result?.error || name + '未保存，请重试');
+    const confirmed = result.settings?.[key] ?? value;
+    state.settings = {...state.settings, [key]:confirmed};
+    reflectSetting(input, key, confirmed);
+    if (input.getClientRects().length) showGlobalToast(name + '已保存', 'success', 'saved');
+  } catch (error) {
+    reflectSetting(input, key, state.settings?.[key] ?? previous);
+    showGlobalToast(error.message || name + '未保存，请重试', 'error');
+  } finally {
+    pendingSettings.delete(key);
+    input.removeAttribute('aria-busy');
+    input.removeAttribute('aria-disabled');
+    if (number) input.readOnly = false;
+    if (input.tagName === 'SELECT') {
+      input.disabled = false;
+      window.SuiraGlassSelect?.refresh(input);
+    }
+  }
+}
+
 let settingsRefreshVersion = 0;
 async function refreshSettings() {
   const version = ++settingsRefreshVersion;
   const settings = await window.suira.settings.get();
   if (version !== settingsRefreshVersion) return;
   state.settings = settings;
-  $('#setting-record').checked = Boolean(settings.recordClipboard);
-  $('#setting-sensitive').checked = Boolean(settings.pauseSensitive);
-  $('#setting-paste').checked = Boolean(settings.pasteAfterCopy);
-  $('#setting-encrypt').checked = settings.encryptContent !== false;
-  $('#setting-days').value = settings.retentionDays;
-  $('#setting-max').value = settings.maxItems;
-  $('#setting-langs').value = settings.ocrLangs;
-  $('#setting-panel-compact').checked=settings.panelCompact===true;
-  const syncLivePreview = (compact) => {
-    const tag = $('#preview-mode-tag');
-    const emptyKey = $('#preview-mini-keys .is-empty');
-    if (tag) tag.textContent = compact ? '紧凑面板（仅已绑定）' : '完整 38 键';
-    if (emptyKey) emptyKey.hidden = Boolean(compact);
-  };
-  syncLivePreview(settings.panelCompact===true);
-  $('#setting-collect-selection').checked=settings.collectSelection!==false;
-  $('#setting-collect-private').checked=settings.collectPrivate===true;
-  $('#setting-collect-suggest').checked=settings.collectSuggest!==false;
-  $('#setting-panel-recent').checked=settings.panelRecent!==false;$('#setting-selection').checked=settings.selectionEnabled===true;renderSelectionExclusions(settings.selectionExcludedApps||[]);
+  syncSimpleSettings(settings, true);
+  renderSelectionExclusions(settings.selectionExcludedApps||[]);
   $('#setting-global-shortcuts').checked=settings.globalShortcutsEnabled===true;
   syncAutoLaunchUi(settings);
   if ($('#setting-launchpad-mouse')) $('#setting-launchpad-mouse').value = settings.launchpadMouse || 'off';
@@ -2045,11 +2139,13 @@ function bindSettings() {
     if (event.detail === 'ai') void refreshModelPacks();
     if (event.detail === 'shortcuts' || event.detail === 'ai') refreshShortcuts().catch(() => {});
   });
-  $('#setting-panel-recent').onchange=event=>window.suira.settings.update({panelRecent:event.target.checked});
-  $('#setting-collect-selection').onchange=event=>window.suira.settings.update({collectSelection:event.target.checked});
-  $('#setting-collect-private').onchange=event=>window.suira.settings.update({collectPrivate:event.target.checked});
-  $('#setting-collect-suggest').onchange=event=>window.suira.settings.update({collectSuggest:event.target.checked});
-  $('#setting-selection').onchange=event=>window.suira.settings.update({selectionEnabled:event.target.checked});
+  for (const [id,key] of Object.entries(simpleSettings)) {
+    const input = $('#setting-' + id);
+    input.addEventListener('click', event => {
+      if (pendingSettings.has(key)) event.preventDefault();
+    });
+    input.addEventListener('change', () => saveSimpleSetting(input, key));
+  }
   $('#save-selection-exclusions').onclick=async()=>{await saveSelectionExclusions($('#setting-selection-exclusions').value.split(/[\n,;，；]+/));};
   const addSelectionExclusion = async () => {
     const input = $('#selection-exclusion-input');
@@ -2076,35 +2172,14 @@ function bindSettings() {
     await saveSelectionExclusions(current.filter((item) => item !== targetName));
   });
   $('#reset-window-size')?.addEventListener('click',async()=>{try{const result=await window.suira.window.reset();if(!result.ok)throw Error('无法调整当前窗口');}catch(error){showGlobalToast(error.message,'error');}});
-  $('#setting-panel-compact').addEventListener('change', event => {
-    const checked = event.target.checked;
-    const tag = $('#preview-mode-tag');
-    const emptyKey = $('#preview-mini-keys .is-empty');
-    if (tag) tag.textContent = checked ? '紧凑面板（仅已绑定）' : '完整 38 键';
-    if (emptyKey) emptyKey.hidden = Boolean(checked);
-    window.suira.settings.update({panelCompact:checked});
-  });
   window.suira.settings.onChanged?.((updated) => {
     if (!updated) return;
+    syncSimpleSettings(updated);
+    state.settings = { ...(state.settings || {}), ...updated };
     if (typeof updated.launchAtLogin === 'boolean' || typeof updated.launchAtLoginSilent === 'boolean' || updated.autoLaunchStatus) {
-      state.settings = { ...(state.settings || {}), ...updated };
       syncAutoLaunchUi(state.settings);
     }
-    if (typeof updated.panelCompact === 'boolean') {
-      if ($('#setting-panel-compact')) $('#setting-panel-compact').checked = updated.panelCompact;
-      const tag = $('#preview-mode-tag');
-      const emptyKey = $('#preview-mini-keys .is-empty');
-      if (tag) tag.textContent = updated.panelCompact ? '紧凑面板（仅已绑定）' : '完整 38 键';
-      if (emptyKey) emptyKey.hidden = updated.panelCompact;
-    }
   });
-  $('#setting-record').addEventListener('change', (event) => window.suira.settings.update({ recordClipboard: event.target.checked }));
-  $('#setting-sensitive').addEventListener('change', (event) => window.suira.settings.update({ pauseSensitive: event.target.checked }));
-  $('#setting-paste').addEventListener('change', (event) => window.suira.settings.update({ pasteAfterCopy: event.target.checked }));
-  $('#setting-encrypt').addEventListener('change', (event) => window.suira.settings.update({ encryptContent: event.target.checked }));
-  $('#setting-days').addEventListener('change', (event) => window.suira.settings.update({ retentionDays: Number(event.target.value) }));
-  $('#setting-max').addEventListener('change', (event) => window.suira.settings.update({ maxItems: Number(event.target.value) }));
-  $('#setting-langs').addEventListener('change', (event) => window.suira.settings.update({ ocrLangs: event.target.value }));
   $('#setting-auto-launch')?.addEventListener('change', async (event) => {
     const input = event.target;
     const enabled = input.checked;

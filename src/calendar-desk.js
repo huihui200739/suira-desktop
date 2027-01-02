@@ -295,9 +295,9 @@
                       <span class="cd-month-lunar" id="cd-month-lunar"></span>
                     </div>
                     <div class="cd-month-nav">
-                      <button type="button" class="cd-nav-btn" id="cd-prev" aria-label="上个月">‹</button>
+                      <button type="button" class="cd-nav-btn" id="cd-prev" aria-label="上个月">${window.suiraIcons.svg('chevron_left')}</button>
                       <button type="button" class="cd-nav-btn" id="cd-today" aria-label="回到今天">今</button>
-                      <button type="button" class="cd-nav-btn" id="cd-next" aria-label="下个月">›</button>
+                      <button type="button" class="cd-nav-btn" id="cd-next" aria-label="下个月">${window.suiraIcons.svg('chevron_right')}</button>
                     </div>
                   </div>
                   <div class="cd-weekdays" aria-hidden="true">
@@ -425,7 +425,9 @@
 
     function jump(date) {
       if (!Number.isFinite(date.getTime())) return;
+      const previous = state.month.getTime();
       state.month = new Date(date.getFullYear(), date.getMonth(), 1);
+      if (previous !== state.month.getTime()) flipPaper(previous < state.month ? 'next' : 'prev');
       state.selectedDay = date.getDate();
       state.expandedId = null;
       render();
@@ -485,6 +487,7 @@
       const paper = $r('cd-paper');
       if (!paper) return;
       paper.classList.remove('is-flip-next', 'is-flip-prev');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       void paper.offsetWidth;
       paper.classList.add(dir === 'prev' ? 'is-flip-prev' : 'is-flip-next');
     }
@@ -623,6 +626,7 @@
         target.title = label;
         target.tabIndex = 0;
         target.onclick = async () => {
+          if (changingMode) return;
           if (!state.composer && !busy()) {
             state.tab = tab;
             clearFilters();
@@ -1975,6 +1979,9 @@
       }
     };
 
+    $r('cd-grid').addEventListener('animationend', event => {
+      if (event.animationName === 'cd-month-in') $r('cd-paper').classList.remove('is-flip-prev', 'is-flip-next');
+    });
     $r('cd-prev').onclick = () => stepMonth(-1);
     $r('cd-next').onclick = () => stepMonth(1);
     $r('cd-today').onclick = () => {
@@ -1988,27 +1995,69 @@
       render();
     };
 
+    let changingMode = false;
+    let savingLunar = false;
+    function markPending(button, pending) {
+      if (!button) return;
+      for (const attr of ['aria-busy','aria-disabled']) {
+        if (pending) button.setAttribute(attr,'true');
+        else button.removeAttribute(attr);
+      }
+    }
+
     async function setMode(nextMode, { resizeWindow = true } = {}) {
       const safeMode = nextMode === 'pin' ? 'pin' : 'desk';
+      if (changingMode || (resizeWindow && state.mode === safeMode)) return;
       if (safeMode === 'pin' && (state.composer || busy())) return notify('请先保存或取消编辑，再钉到桌面');
-      state.mode = safeMode;
-      page.dataset.calMode = safeMode;
-      document.documentElement.dataset.calMode = safeMode;
-      if (resizeWindow && typeof api.calendarSetWindowMode === 'function') {
-        await api.calendarSetWindowMode(safeMode);
+      const toPin = safeMode === 'pin';
+      const button = document.getElementById(toPin ? 'calendar-mode-pin-btn' : 'calendar-mode-expand-btn');
+      changingMode = true;
+      if (resizeWindow) markPending(button, true);
+      try {
+        if (resizeWindow && typeof api.calendarSetWindowMode === 'function') {
+          const result = await api.calendarSetWindowMode(safeMode);
+          if (!result?.ok) throw Error(result?.error || '切换日历窗口失败，请重试');
+        }
+        // A draft sent to the pinned calendar has no visible form until the window expands.
+        const focusDraft = state.mode === 'pin' && !toPin && state.composer?.kind === 'event';
+        const restoreFocus = resizeWindow && (document.activeElement === button ||
+          $r('cd-pin-view').contains(document.activeElement));
+        state.mode = safeMode;
+        page.dataset.calMode = safeMode;
+        document.documentElement.dataset.calMode = safeMode;
+        opts.onModeChange?.(safeMode, state.showLunar);
+        if (restoreFocus) document.getElementById(toPin ? 'calendar-mode-expand-btn' : 'calendar-mode-pin-btn')?.focus({preventScroll:true});
+        await loadBillingAndQuotas();
+        render();
+        if (focusDraft) $r('cd-ev-title')?.focus();
+      } catch (error) {
+        notify(error.message || '切换日历窗口失败，请重试', 'error');
+      } finally {
+        changingMode = false;
+        markPending(button, false);
       }
-      await loadBillingAndQuotas();
-      render();
-      opts.onModeChange?.(safeMode, state.showLunar);
     }
 
     async function setShowLunar(next, { persist = true } = {}) {
-      state.showLunar = Boolean(next);
-      if (persist && typeof window.suira?.settings?.update === 'function') {
-        window.suira.settings.update({ calendarShowLunar: state.showLunar }).catch(() => {});
+      if (savingLunar) return;
+      const button = document.getElementById('calendar-mode-lunar-btn');
+      savingLunar = true;
+      markPending(button, true);
+      try {
+        if (persist && typeof window.suira?.settings?.update === 'function') {
+          const result = await window.suira.settings.update({ calendarShowLunar: Boolean(next) });
+          if (!result?.ok) throw Error(result?.error || '农历显示设置未保存，请重试');
+          next = result.settings?.calendarShowLunar ?? next;
+        }
+        state.showLunar = Boolean(next);
+        render();
+        opts.onModeChange?.(state.mode, state.showLunar);
+      } catch (error) {
+        notify(error.message || '农历显示设置未保存，请重试', 'error');
+      } finally {
+        savingLunar = false;
+        markPending(button, false);
       }
-      render();
-      opts.onModeChange?.(state.mode, state.showLunar);
     }
 
     return {

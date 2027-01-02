@@ -1293,6 +1293,16 @@
     }
   }
 
+  let shelfPinRevision = 0;
+  function setShelfPinBusy(busy) {
+    state.shelfPinBusy = busy;
+    const button = $('#bar-shelf-pin');
+    for (const attr of ['aria-busy', 'aria-disabled']) {
+      if (busy) button.setAttribute(attr, 'true');
+      else button.removeAttribute(attr);
+    }
+  }
+
   function syncShelfPin(pinned) {
     const button = $('#bar-shelf-pin');
     button.setAttribute('aria-pressed', String(pinned));
@@ -1302,15 +1312,18 @@
   async function toggleShelfPin() {
     if (state.shelfPinBusy || typeof state.barApi?.setPinned !== 'function') return;
     const pinned = $('#bar-shelf-pin').getAttribute('aria-pressed') === 'true';
-    state.shelfPinBusy = true;
+    const revision = ++shelfPinRevision;
+    setShelfPinBusy(true);
     try {
       const result = await state.barApi.setPinned(!pinned);
+      if (revision !== shelfPinRevision) return;
       if (!result?.ok) throw Error(result?.error || '无法切换剪贴板置顶');
       syncShelfPin(result.pinned === true);
+      showNotice(result.pinned ? '剪贴板已置顶' : '已取消置顶');
     } catch (error) {
-      showNotice(errorText(error, '无法切换剪贴板置顶'), true);
+      if (revision === shelfPinRevision) showNotice(errorText(error, '无法切换剪贴板置顶'), true);
     } finally {
-      state.shelfPinBusy = false;
+      if (revision === shelfPinRevision) setShelfPinBusy(false);
     }
   }
 
@@ -2261,6 +2274,8 @@
           }
           state.interactionRevision++;
           const wasSelecting = state.batchMode || state.checkedImages.size > 0;
+          shelfPinRevision++;
+          setShelfPinBusy(false);
           syncShelfPin(pinned);
           closeShare();
           closeTagPopover();
@@ -2486,6 +2501,8 @@
       const wasVisible = state.visible;
       state.visible = document.visibilityState === 'visible';
       if (!state.visible) {
+        shelfPinRevision++;
+        setShelfPinBusy(false);
         $('#bar-discard').close('keep');
         cancelAnimationFrame(changeFrame);
         changeFrame = 0;
@@ -2513,6 +2530,10 @@
 
   function init() {
     detectApis();
+    try {
+      if (localStorage.getItem('suira.clipboardView') === 'split') state.viewMode = 'split';
+    } catch { /* Storage may be unavailable in a temporary window. */ }
+    renderSplitPreview();
     // 窗口可能先隐藏着预热（主进程 show:false 预创建），按真实可见性初始化
     state.visible = document.visibilityState === 'visible';
     bindStaticEvents();

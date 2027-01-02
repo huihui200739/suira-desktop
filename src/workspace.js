@@ -3537,14 +3537,14 @@
       pinTearOffBtn.id = 'calendar-mode-pin-btn';
       pinTearOffBtn.type = 'button';
       pinTearOffBtn.className = 'cal-mode-pill';
-      pinTearOffBtn.textContent = '钉住';
-      pinTearOffBtn.title = '收折为桌面迷你撕页挂件 (292×184)';
+      pinTearOffBtn.innerHTML = window.suiraIcons.svg('pin') + '钉住';
+      pinTearOffBtn.title = '将日历钉在桌面';
 
       const expandFromPinBtn = document.createElement('button');
       expandFromPinBtn.id = 'calendar-mode-expand-btn';
       expandFromPinBtn.type = 'button';
       expandFromPinBtn.className = 'cal-mode-pill';
-      expandFromPinBtn.textContent = '↗ 展开';
+      expandFromPinBtn.innerHTML = window.suiraIcons.svg('arrow_expand') + '展开';
       expandFromPinBtn.title = '展开回完整活页日历';
       expandFromPinBtn.hidden = true;
 

@@ -340,7 +340,7 @@ const INDEX_MOCK = `
       openedFile: async () => '',
       openLink: noop,
       calendarDraft: async () => [],
-      onCalendarDraft: on,
+      onCalendarDraft: cb => { window.sendCalendarDraft = cb; },
       onChanged: on
     },
     panel: { state: async () => ({ keys: [], tools: [], actions: [] }), onChanged: on },
@@ -930,6 +930,31 @@ const { openPageSession } = require('../tools/cdp-browser');
       assert.equal(await client.evaluate('document.getElementById("quick-license-btn").textContent'), '免费版 · 升级 Pro');
     });
 
+    await test('设置开关失败回退、重复触发、数字范围和确认反馈', async () => {
+      await loadPage('index.html?tool=settings', 540, 680);
+      await until(()=>client.evaluate("document.getElementById('setting-record').checked"),6000,'settings ready');
+      await client.evaluate(`document.querySelector('[data-setting-tab="data"]').click();true`);
+      await until(()=>client.evaluate("document.getElementById('setting-record').getClientRects().length>0"),3000,'clipboard setting visible');
+      const result=await client.evaluate(`(async()=>{
+        const api=window.suira.settings,record=document.getElementById('setting-record');
+        const days=document.getElementById('setting-days'),out=[];
+        let calls=0,finish;
+        api.update=()=>new Promise(resolve=>{calls++;finish=resolve;});
+        const tick=()=>new Promise(r=>setTimeout(r,25));
+        record.focus();record.click();record.click();
+        out.push(calls,record.ariaBusy,record.checked);
+        finish({ok:false,error:'无法保存设置'});await tick();
+        out.push(record.checked,record.ariaBusy,document.activeElement===record);
+        record.click();finish({ok:true,settings:{recordClipboard:false}});await tick();
+        out.push(record.checked,record.ariaBusy,!!document.querySelector('#global-toast .icon-copied'));
+        days.value='0';days.dispatchEvent(new Event('change'));out.push(calls);
+        days.value='100';days.dispatchEvent(new Event('change'));finish({ok:true,settings:{retentionDays:90}});await tick();
+        out.push(days.value,days.readOnly,calls);
+        return out;
+      })()`);
+      assert.deepEqual(result,[1,'true',false,true,null,true,false,null,true,2,'90',false,3]);
+    });
+
     await test('独立设置小窗中许可证卡片完整显示且可打开激活弹层', async () => {
       await loadPage('index.html?tool=settings', 540, 680);
       await until(() => client.evaluate('document.documentElement.classList.contains("settings-window") && document.getElementById("page-settings").classList.contains("is-active")'), 4000, 'standalone settings window');
@@ -1026,6 +1051,46 @@ const { openPageSession } = require('../tools/cdp-browser');
       }
       assert.equal(transfer.progress,25);
       assert.ok(transfer.fits && transfer.hidden);
+    });
+
+    await test('日历翻月方向、农历和钉住失败后保持原视图并可重试', async () => {
+      await loadPage('index.html?tool=calendar',460,714);
+      await until(()=>client.evaluate('!!document.querySelector("#cd-grid .cd-cell")'),6000,'calendar ready');
+      const result=await client.evaluate(`(async()=>{
+        const el=id=>document.getElementById(id),out=[];
+        const lunar=el('calendar-mode-lunar-btn'),pin=el('calendar-mode-pin-btn');
+        const tick=()=>new Promise(r=>setTimeout(r,35));
+        const animations=()=>getComputedStyle(el('cd-grid')).animationName;
+        el('cd-next').click();
+        out.push(animations(),el('cd-next').querySelector('svg').getAttribute('aria-hidden'));
+        el('cd-prev').click();
+        out.push(el('cd-paper').classList.contains('is-flip-prev'));
+        let finish,changes=0;
+        const wait=()=>new Promise(resolve=>{finish=resolve;changes++;});
+        window.suira.settings.update=wait;
+        window.suira.workspace.calendarSetWindowMode=wait;
+        lunar.click();lunar.click();await tick();
+        out.push(changes,lunar.ariaBusy,lunar.ariaPressed);
+        finish({ok:false,error:'保存失败'});await tick();
+        out.push(lunar.ariaBusy,lunar.ariaPressed);
+        lunar.click();await tick();finish({ok:true});await tick();out.push(lunar.ariaPressed);
+        pin.focus();pin.click();pin.click();await tick();
+        out.push(changes,pin.ariaBusy,document.documentElement.dataset.calMode);
+        finish({ok:false,error:'无法钉住'});await tick();
+        out.push(pin.ariaBusy,document.documentElement.dataset.calMode);
+        pin.click();await tick();finish({ok:true});await tick();
+        out.push(document.documentElement.dataset.calMode,document.activeElement.id);
+        window.suira.workspace.calendarDraft=async()=>[{date:'2027-01-04',title:'确认截图'}];
+        window.sendCalendarDraft();await tick();
+        finish({ok:false,error:'展开失败'});await tick();
+        out.push(document.documentElement.dataset.calMode);
+        el('calendar-mode-expand-btn').click();await tick();finish({ok:true});await tick();
+        out.push(document.activeElement.id,el('cd-ev-title').value);
+        return out;
+      })()`);
+      const reduce = await client.evaluate("matchMedia('(prefers-reduced-motion:reduce)').matches");
+      assert.deepEqual(result,[reduce?'none':'cd-month-in','true',!reduce,1,'true','false',null,'false','true',
+        3,'true','desk',null,'desk','pin','calendar-mode-expand-btn','pin','cd-ev-title','确认截图']);
     });
 
     await test('日历选日、保存、检索、切换保护、扣费月份和双周期额度', async () => {

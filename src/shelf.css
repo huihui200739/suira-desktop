@@ -537,6 +537,21 @@
   inset: 0;
   background: var(--checkbox-check) center / 11px 11px no-repeat;
 }
+#page-shelf .d-check::before {
+  content:""; position:absolute; inset:-5px; border-radius:50%;
+}
+#page-shelf .task-card-done[aria-pressed="false"]:is([aria-busy="true"],:not(:hover,:focus-visible)) path { opacity:0; }
+#page-shelf :is(.task-card-done,.d-check)[aria-busy="true"] {
+  opacity:1; cursor:progress; outline:1px dashed currentColor; outline-offset:1px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #page-shelf .task-card-done.task-status-changed[aria-pressed="true"] path {
+    animation:icon-check 190ms ease-out;
+  }
+  #page-shelf .task-card-done.task-status-changed[aria-pressed="false"] svg,
+  #page-shelf .d-check.task-status-changed { animation:task-mark 160ms ease-out; }
+  @keyframes task-mark { from { scale:.8; } }
+}
 
 #page-shelf .d-title-block {
   min-width: 0;

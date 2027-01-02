@@ -72,6 +72,15 @@ kbd {
 #bar-shelf-pin[aria-pressed="true"] { color: var(--accent-11); background: var(--bar-active); }
 #bar-shelf-pin[aria-pressed="true"] svg { transform: rotate(-24deg); }
 #bar-stack-toggle[aria-pressed="true"], #bar-view-toggle[aria-pressed="true"] { color: var(--accent-11); background: var(--bar-active); }
+#bar-shelf-pin[aria-busy="true"] { outline:1px dashed currentColor; outline-offset:-3px; }
+#bar-view-toggle[aria-pressed="true"] svg rect:last-child { fill:currentColor; }
+#bar-stack-toggle[aria-pressed="true"] svg { translate:0 -1px; }
+#bar-stack-toggle[aria-pressed="true"] { box-shadow:inset 0 -2px currentColor; }
+@media (prefers-reduced-motion:no-preference) {
+  #bar-view-toggle[aria-pressed="true"] svg rect:last-child { animation:bar-split-reveal 160ms ease-out; }
+  #bar-stack-toggle svg { transition:translate 140ms ease-out; }
+  @keyframes bar-split-reveal { from { translate:-3px 0; opacity:.5; } }
+}
 .bar-stack-group {
   display: inline-flex; align-items: center; height: 30px; border-radius: 9px; overflow: hidden;
   background: var(--seal); color: var(--seal-on); flex: none;

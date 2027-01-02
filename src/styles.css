@@ -463,6 +463,22 @@ svg { fill: none; stroke: currentColor; stroke-width:var(--icon-stroke); stroke-
 }
 .setting-row:last-child { border-bottom: 0; }
 label.setting-row:has(input[type="checkbox"]) { cursor: pointer; user-select: none; }
+#page-settings .setting-row:has([aria-busy="true"]) { cursor:progress; }
+#page-settings :is(.number-input[aria-busy="true"], select[aria-busy="true"] + .glass-select .glass-select-trigger) {
+  outline:1px dashed var(--ink-soft); outline-offset:-4px;
+}
+#page-settings .suira-switch input[aria-busy="true"] + .suira-switch-track .suira-switch-thumb {
+  display:grid; place-items:center;
+}
+#page-settings .suira-switch input[aria-busy="true"] + .suira-switch-track .suira-switch-thumb::after {
+  content:""; width:8px; height:8px; box-sizing:border-box; border:1.5px solid var(--accent-11);
+  border-right-color:transparent; border-radius:50%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #page-settings .suira-switch input[aria-busy="true"] + .suira-switch-track .suira-switch-thumb::after {
+    animation:icon-refresh 800ms linear infinite;
+  }
+}
 .setting-row > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .setting-row b { font-size: var(--text-2); font-weight:550; }
 .setting-row small { color: var(--ink-muted); font-size: var(--text-1); line-height: 1.6; text-wrap: pretty; }
