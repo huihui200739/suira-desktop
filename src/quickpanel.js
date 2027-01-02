@@ -164,7 +164,7 @@ function toggleApps(event) {
 /* ---------- 动作面板 ---------- */
 
 function renderKeys() {
-  keyMotion?.clear();
+  keyMotion?.clear(true);
   const grid = $('#key-grid');
   const rows = new Map();
   for (const key of state.keys) {

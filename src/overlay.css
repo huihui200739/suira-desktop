@@ -332,7 +332,6 @@ html:has(#capture-root.is-reedit), body:has(#capture-root.is-reedit) { backgroun
   border-radius:50%; stroke:none; fill:none;
 }
 .tool-capsule .tool-button.is-processing svg > * { visibility:hidden; }
-#capture-root:has(.tool-capsule .is-processing) .action-toast[data-pending="export"]::before { display:none; }
 @media (prefers-reduced-motion:no-preference) {
   .tool-capsule .tool-button.is-processing svg { animation:icon-refresh 800ms linear infinite; }
 }

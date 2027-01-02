@@ -1098,10 +1098,6 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
   background: var(--jade-9);
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--jade-9) 26%, transparent);
 }
-@keyframes suira-update-beacon {
-  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber-9) 28%, transparent); }
-  50% { box-shadow: 0 0 0 4.5px color-mix(in srgb, var(--amber-9) 12%, transparent); }
-}
 .quick-status [inert] { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   .quick-status .quick-license-chip {
@@ -1109,7 +1105,6 @@ kbd { font-family: var(--font-mono); font-size: var(--text-1); font-weight: 600;
   }
   .quick-status [inert] { transform: translateY(7px) scale(.97); }
   .quick-status [inert].is-exiting { transform: translateY(-7px) scale(.97); }
-  #quick-update:not([hidden]):not([inert])::before { animation: suira-update-beacon 2.4s ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
   .quick-status { display: flex; gap: var(--space-2); overflow: visible; }

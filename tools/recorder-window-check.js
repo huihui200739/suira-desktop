@@ -101,6 +101,12 @@ app.whenReady().then(async () => {
       for(let i=0;i<12;i++)ctx.fillText('Suira Desktop    '+String(i)+'    '+Math.round(performance.now()),20,80+i*43);
       ctx.fillRect((performance.now()/5)%canvas.width,canvas.height-95,50,50);
     },30);
+    const raf = window.requestAnimationFrame.bind(window);
+    window.recFrames = 0;
+    window.requestAnimationFrame = callback => {
+      if (['drawFrame','renderGifPreview','renderVideoReview'].includes(callback.name)) window.recFrames++;
+      return raf(callback);
+    };
     navigator.mediaDevices.getUserMedia=async()=>canvas.captureStream(25);
     document.getElementById('rec-cursor-zoom').checked=false;
     document.querySelector('[data-profile=gif]').click();
@@ -108,9 +114,19 @@ app.whenReady().then(async () => {
     return true;
   })()`);
   await until(()=>run('document.getElementById("rec-shell").dataset.stage==="recording"'));
+  async function checkPause(id) {
+    const count = await run(`document.getElementById('${id}').click(); window.recFrames`);
+    await wait(320);
+    assert.equal(await run('window.recFrames'),count,id+' 暂停时不应继续申请绘制帧');
+    await run(`document.getElementById('${id}').click(); true`);
+    await until(()=>run('window.recFrames > '+(count+1)));
+  }
+  await until(()=>run('document.getElementById("rec-shell").dataset.phase==="recording"'));
+  await checkPause('rec-pause');
   await wait(1200);
   await run('document.getElementById("rec-stop").click();true');
   await until(()=>run('document.getElementById("rec-shell").dataset.stage==="review"'));
+  await checkPause('rec-play-toggle');
   await run('document.getElementById("rec-export").click();true');
   await until(()=>saved);
   assert.equal(path.dirname(saved),root);
@@ -132,6 +148,7 @@ app.whenReady().then(async () => {
     await wait(seconds * 1000 + 1100);
     await run('document.getElementById("rec-stop").click();true');
     await until(()=>run('document.getElementById("rec-shell").dataset.stage==="review"'));
+    await checkPause('rec-play-toggle');
     const before = Date.now();
     await run(`(() => {
       for(const [id,value] of [['rec-trim-start',0.5],['rec-trim-end',${seconds + 0.5}],['rec-review-format','${format}']]) {

@@ -156,7 +156,7 @@ async function main() {
   assert.ok(html.includes('id="rec-recording-controls"') && html.includes('id="rec-pause"') && html.includes('id="rec-cancel"'));
   assert.ok(html.includes('id="rec-canvas" width="960" height="540" hidden'), 'compositor canvas is hidden outside review');
   assert.ok(renderer.includes('function toggleRecordingPause') && renderer.includes('recorder.pause()') && renderer.includes('recorder.resume()'));
-  assert.ok(renderer.includes('if(recordingPaused || now + 1 < nextFrameAt)') && !renderer.includes('gifTimerId'), 'GIF frame sampling pauses along with the elapsed timer');
+  assert.ok(renderer.includes('if (recordingPaused) return;') && renderer.includes('now + 1 < nextFrameAt') && !renderer.includes('gifTimerId'), 'GIF frame sampling pauses along with the elapsed timer');
   assert.ok(renderer.includes("await setRecorderMode('recording')") && renderer.includes("void setRecorderMode('review')") && renderer.includes("void setRecorderMode('setup')"));
   assert.ok(renderer.includes("$('rec-discard')?.addEventListener('click'") && renderer.includes('clearReviewState()'));
   assert.ok(styles.includes('.rec-shell[data-stage="recording"]') && styles.includes('-webkit-app-region: no-drag'));
@@ -388,7 +388,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
   }
 
   let nextFrame, savedGif, animationClock = 1000;
-  const advance = ms => { animationClock += ms; nextFrame(animationClock); };
+  const advance = ms => { animationClock += ms; const callback = nextFrame; nextFrame = null; callback?.(animationClock); };
   const createdBlobs = [];
   const sandbox = {
     console,
@@ -417,7 +417,7 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     performance: { now: () => animationClock },
     MediaRecorder: FakeMediaRecorder,
     requestAnimationFrame: callback => { nextFrame = callback; return 1; },
-    cancelAnimationFrame: () => {},
+    cancelAnimationFrame: id => { if (id === 1) nextFrame = null; },
     setInterval: (fn, ms) => {
       const id = setInterval(fn, Math.max(200, ms));
       id.unref?.();
@@ -553,12 +553,16 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     assert.equal(shell.dataset.phase, 'recording');
 
     pauseBtn.click();
+    assert.equal(nextFrame, null, '暂停录制后停止逐帧回调');
+    assert.equal(timers.size, 0, '暂停录制后停止计时刷新');
     assert.equal(firstRec.pauseCalls, 1, '#rec-pause click must invoke MediaRecorder.pause()');
     assert.equal(pauseBtn.textContent, '继续');
     assert.equal(pillLabel.textContent, '已暂停');
     assert.equal(shell.dataset.phase, 'paused');
 
     pauseBtn.click();
+    assert.equal(typeof nextFrame, 'function');
+    assert.equal(timers.size, 1);
     assert.equal(firstRec.resumeCalls, 1, 'second #rec-pause click must invoke MediaRecorder.resume()');
     assert.equal(shell.dataset.phase, 'recording');
     assert.equal(pauseBtn.textContent, '暂停');
@@ -686,6 +690,13 @@ async function verifyRecorderRendererInteractions(rendererSource) {
     stopBtn.click();
     assert.equal(shell.dataset.stage,'review');
     assert.equal(elements.get('rec-trim-end').value,'1.00');
+    const play = elements.get('rec-play-toggle');
+    play.click();
+    assert.equal(nextFrame, null, '暂停 GIF 预览后没有空转的帧回调');
+    assert.equal(play.textContent, '播放');
+    play.click();
+    assert.equal(typeof nextFrame, 'function');
+    assert.equal(play.textContent, '暂停');
     const exportGif = async () => {
       savedGif = null;
       elements.get('rec-export').click();

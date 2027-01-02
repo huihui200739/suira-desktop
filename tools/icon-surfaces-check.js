@@ -82,7 +82,55 @@ async function inspect(page, selectors, scale) {
   }
 }
 
-async function run(browser, name, width, height, scale, theme) {
+// Profile actual pin rendering with a deferred OCR response. Report machine-dependent
+// timings instead of failing on a particular refresh rate or background workload.
+async function profileScan(page) {
+  const read = expression => page.evaluate(expression);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  await page.send('Performance.enable');
+  const snapshot = async () => {
+    const {metrics} = await page.send('Performance.getMetrics');
+    return Object.fromEntries(metrics.map(m => [m.name, m.value]));
+  };
+  async function measure(name, duration, action) {
+    const before = await snapshot();
+    if (action) await action();
+    await wait(duration);
+    const after = await snapshot();
+    console.log(name, {
+      layouts:after.LayoutCount-before.LayoutCount,
+      styleUpdates:after.RecalcStyleCount-before.RecalcStyleCount,
+      mainThreadMs:Math.round(1000*(after.TaskDuration-before.TaskDuration)),
+      jsHeapMiB:Math.round(after.JSHeapUsedSize/1048576*10)/10
+    });
+  }
+  await wait(450);
+  await measure('OCR 1280×720', 1450, async () => {
+    const latency = await read(`(async()=>{
+      const button=document.querySelector('#ocr-btn');
+      const start=performance.now();
+      button.click();
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+      const busy=button.ariaBusy;
+      await new Promise(requestAnimationFrame);
+      return {busy, nextFrameMs:Math.round(performance.now()-start)};
+    })()`);
+    assert.equal(latency.busy,'true');
+    console.log('OCR',latency);
+  });
+  console.log('Scan end',await read(`(()=>{
+    const host=document.querySelector('#pin-surface');
+    const style=getComputedStyle(host.querySelector('.ocr-sweep'),'::after');
+    return [style.backgroundPosition,style.opacity,style.transform];
+  })()`));
+  assert.equal(await read("getComputedStyle(document.querySelector('.ocr-sweep'),'::after').opacity"),'0');
+  await read('finishScan({canceled:true});true');
+  await wait(500);
+  await measure('Idle', 1000);
+  assert.deepEqual(await read('document.getAnimations().filter(a=>a.playState==="running").map(a=>a.animationName)'),[]);
+}
+
+async function run(browser, name, width, height, scale, theme, profile = false) {
   const page=await openPageSession({port:browser.port,width,height,deviceScaleFactor:scale,colorScheme:theme});
   const errors=[];
   const read=expr=>page.evaluate(expr);
@@ -95,6 +143,7 @@ async function run(browser, name, width, height, scale, theme) {
     await ready;
     await frames();
     assert.equal(await read("matchMedia('(prefers-color-scheme:dark)').matches"),theme==='dark');
+    if (profile) return await profileScan(page);
     if (name==='collection-bar') {
       await inspect(page,['#extend .icon-add','#pause .icon-pause','#stop .icon-stop','#size .icon-fold'],scale);
       await read("document.querySelector('#pause').click();document.querySelector('#size').click()");
@@ -148,6 +197,15 @@ async function run(browser, name, width, height, scale, theme) {
       const scanMotion=`getComputedStyle(document.querySelector('#ocr-btn svg path:last-child')).animationName`;
       await read(startScan);
       assert.equal(await read(scanMotion),'icon-scan');
+      assert.ok(await read(`(() => {
+        const sweep = document.querySelector('#pin-surface > .ocr-sweep');
+        const style = getComputedStyle(sweep,'::after');
+        const line = document.querySelector('#ocr-btn svg path:last-child');
+        return style.animationIterationCount==='1' && style.animationName==='suira-ocr-scan' &&
+          style.animationFillMode==='none' && getComputedStyle(sweep).overflow==='clip' &&
+          line.getAnimations().some(a=>a.animationName==='icon-scan' &&
+            a.effect.getKeyframes().every(frame=>!frame.transform));
+      })()`),'扫描光带只扫一次，忙碌图标不应逐帧触发布局');
       await inspect(page,['#ocr-btn svg'],scale);
       await read("document.querySelector('#collapse').click();true");
       assert.deepEqual(await read(`Array.from(document.querySelectorAll('#restore svg path'),p=>getComputedStyle(p).animationName)`),
@@ -159,7 +217,7 @@ async function run(browser, name, width, height, scale, theme) {
       ]});
       await read(startScan);
       assert.equal(await read(scanMotion),'none');
-      assert.ok(await read("document.querySelector('#ocr-btn').ariaBusy==='true' && getComputedStyle(document.querySelector('#pin-surface'),'::after').display==='none'"));
+      assert.ok(await read("document.querySelector('#ocr-btn').ariaBusy==='true' && getComputedStyle(document.querySelector('#pin-surface > .ocr-sweep')).display==='none'"));
       await read('finishScan({canceled:true});true');
       await read("window.failCopy=false;"+click);
       await frames();
@@ -203,6 +261,7 @@ async function run(browser, name, width, height, scale, theme) {
 (async()=>{
   const browser=await startSharedBrowser();
   try {
+    if (process.argv.includes('--profile')) return await run(browser,'pin',1280,720,1,'light',true);
     for(const theme of ['light','dark']) for(const scale of [1,1.25,1.5,2]) {
       await run(browser,'collection-bar',498,80,scale,theme);
       await run(browser,'task-picker',360,350,scale,theme);

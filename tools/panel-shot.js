@@ -345,6 +345,31 @@ async function capture(send, name) {
     assert.equal(await evaluate(send, `window.__barOpened`),2);
     console.log('  PASS  剪贴板按钮和 V 键均打开底部历史横栏');
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    const keyFeedback = await evaluate(send, `(async () => {
+      const hit = () => document.querySelector('.key.is-bound');
+      const previous = hit();
+      const hover = async node => {
+        const rect = node.getBoundingClientRect();
+        node.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,clientX:rect.x+rect.width/2,clientY:rect.y+rect.height/2}));
+        await new Promise(resolve => setTimeout(resolve,100));
+      };
+      await hover(previous);
+      renderKeys();
+      const target = hit();
+      await hover(target);
+      const prox = !!document.querySelector('#key-grid .is-key-prox');
+      let reads=0;
+      Object.defineProperty(target,'offsetWidth',{configurable:true,get(){ reads++; return 70; }});
+      keyMotion.pulse(target);
+      keyMotion.pulse(target);
+      delete target.offsetWidth;
+      keyMotion.clear(true);
+      renderUpdate({phase:'ready',version:'1.0.1'});
+      const beacon = getComputedStyle(document.querySelector('#quick-update'),'::before').animationName;
+      renderUpdate({phase:'current'});
+      return [prox, reads, beacon,document.querySelectorAll('.is-key-prox,.is-key-triggered').length];
+    })()`);
+    assert.deepEqual(keyFeedback,[true,0,'none',0]);
     const press = await evaluate(send, `(() => {
       const key = document.querySelector('.key.is-bound');
       const glyph = key.querySelector('.key-glyph');

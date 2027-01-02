@@ -540,7 +540,7 @@
 #page-shelf .d-check::before {
   content:""; position:absolute; inset:-5px; border-radius:50%;
 }
-#page-shelf .task-card-done[aria-pressed="false"]:is([aria-busy="true"],:not(:hover,:focus-visible)) path { opacity:0; }
+#page-shelf .task-card-done[aria-pressed="false"] path { opacity:0; }
 #page-shelf :is(.task-card-done,.d-check)[aria-busy="true"] {
   opacity:1; cursor:progress; outline:1px dashed currentColor; outline-offset:1px;
 }

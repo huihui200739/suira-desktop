@@ -123,6 +123,9 @@
     border-radius:50%; animation:suira-spin .8s linear infinite;
   }
 }
+/* A toolbar progress glyph already identifies the pending operation. */
+#capture-root:has(.tool-capsule .is-processing) .action-toast[data-pending="export"]::before,
+#capture-root:has(.tool-capsule .icon-scanning) .action-toast[data-pending="live"]::before { display:none; }
 @keyframes suira-spin { to { rotate:360deg; } }
 /* Exit choreography via SuiraUI.conceal: business [hidden] applies immediately, pointer-events stays none. */
 @keyframes suira-conceal {
@@ -170,29 +173,22 @@
   @starting-style { opacity: .6; translate: 0 7px; scale: .975; }
 }
 .global-toast > .fluent-icon { width:16px;height:16px;margin-right:6px;vertical-align:middle; }
-/* OCR 原图光束扫描动画：青白色细光带平滑扫过选区/钉图 */
-.is-ocr-scanning::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 9;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    transparent 36%,
-    color-mix(in srgb, var(--cyan-9, var(--accent)) 18%, transparent) 44%,
-    color-mix(in srgb, var(--on-accent) 78%, var(--cyan-9, var(--accent))) 50%,
-    color-mix(in srgb, var(--cyan-9, var(--accent)) 20%, transparent) 56%,
-    transparent 64%,
-    transparent 100%
-  );
-  background-size: 260% 100%;
-  animation: suira-ocr-scan 1.25s var(--ease-out) 1 forwards;
-}
-@keyframes suira-ocr-scan {
-  0% { background-position: 140% 0; }
-  100% { background-position: -140% 0; }
+/* Clip the moving strip without clipping the selection handles or resizing the image. */
+.ocr-sweep { display:none; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-ocr-scanning > .ocr-sweep {
+    display:block; position:absolute; inset:0; z-index:9;
+    overflow:clip; pointer-events:none;
+  }
+  .ocr-sweep::after {
+    content:""; position:absolute; inset:0 auto 0 0; width:20%; opacity:0;
+    background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--cyan-9, var(--accent)) 24%, transparent), transparent);
+    animation:suira-ocr-scan 900ms ease-in-out;
+  }
+  @keyframes suira-ocr-scan {
+    from { transform:translateX(-100%); opacity:1; }
+    to { transform:translateX(500%); opacity:1; }
+  }
 }
 /* 可交互灵动反馈条（Actionable Toast） */
 .action-toast-btn {
@@ -248,7 +244,6 @@
 @keyframes panel-reveal { from { opacity:.72; } to { opacity:1; } }
 @keyframes copy-stroke { from { stroke-dashoffset:24; } to { stroke-dashoffset:0; } }
 @media (prefers-reduced-motion: reduce) {
-  .is-ocr-scanning::after { display:none; }
   *, *::before, *::after { animation:none!important;transition:none!important;scroll-behavior:auto!important; }
   .is-morph-progress::after { display:none; }
   [hidden].is-concealing { display: none !important; }

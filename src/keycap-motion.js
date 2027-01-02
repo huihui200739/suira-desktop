@@ -42,11 +42,9 @@
 
     function triggerRipple(key) {
       if (!key || reduce.matches || suspended()) return;
+      // Consecutive hits share the same short ripple without forcing layout.
+      if (ripples.has(key)) return;
       touched.add(key);
-      clearTimeout(ripples.get(key));
-      key.classList.remove('is-key-triggered');
-      // Force restart only on discrete press, never during pointermove
-      void key.offsetWidth;
       key.classList.add('is-key-triggered');
       ripples.set(key, setTimeout(() => {
         key.classList.remove('is-key-triggered');
@@ -173,7 +171,10 @@
       dwell = setTimeout(() => {
         dwell = 0;
         if (active !== key || reduce.matches || suspended()) return;
-        if (!gridCache || gridCacheWidth !== innerWidth) cacheGrid();
+        if (!gridCache || gridCacheWidth !== innerWidth) {
+          cacheGrid();
+          if (!frame) frame = requestAnimationFrame(update);
+        }
         if (!box) {
           const refreshed = gridCache?.find(entry => entry.el === key);
           if (refreshed) box = { left: refreshed.left, top: refreshed.top, width: refreshed.width, height: refreshed.height };

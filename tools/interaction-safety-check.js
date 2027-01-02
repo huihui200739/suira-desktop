@@ -253,6 +253,7 @@ if (!process.versions.electron) {
       await drag(100,150,180,200);
       assert.equal(await e('state.annotations.length'),2);
       assert.equal(await e('actionToast.textContent'), '正在保存截图…');
+      assert.equal(await e("getComputedStyle(actionToast,'::before').display"),'none','导出时只显示一个进度圈');
       assert.deepEqual(await e(`(() => {
         const save=toolDock.querySelector('[data-action=save]');
         return [save.ariaBusy,save.ariaDisabled,getComputedStyle(save.querySelector('svg')).animationName,

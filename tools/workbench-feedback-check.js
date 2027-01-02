@@ -52,7 +52,40 @@ async function run() {
     await until('preload',()=>client.evaluate('!!window.suira'));
     return client;
   }
-  const click = (client,selector)=>client.evaluate(`document.querySelector(${JSON.stringify(selector)}).click();true`);
+  const measureMotion = process.argv.includes('--profile');
+  const click = async (client, selector) => {
+    const target = JSON.stringify(selector);
+    if (!measureMotion) return client.evaluate(`document.querySelector(${target}).click();true`);
+    // A prewarmed, hidden window can run scripts before its first presentation.
+    // Only sample input after the requested control is actually visible.
+    await until(selector, () => client.evaluate(`!document.hidden && !!document.querySelector(${target})?.getClientRects().length`));
+    const elapsed = await client.evaluate(`(async()=>{
+      await new Promise(requestAnimationFrame);
+      const button=document.querySelector(${target});
+      const start=performance.now();
+      button.click();
+      const dispatched=performance.now();
+      await new Promise(requestAnimationFrame);
+      return [Math.round(dispatched-start),Math.round(performance.now()-start)];
+    })()`);
+    console.log(selector, 'handler / next frame (ms)', ...elapsed);
+  };
+  async function idle(client, name) {
+    if (!measureMotion) return;
+    await wait(600);
+    await client.send('Performance.enable');
+    const metrics = async () => Object.fromEntries((await client.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
+    const before = await metrics();
+    await wait(1000);
+    const after = await metrics();
+    const loops = await client.evaluate(`document.getAnimations().filter(a=>a.playState==='running' &&
+      a.effect.getTiming().iterations===Infinity).map(a=>a.animationName || a.id)`);
+    console.log(name, 'idle 1s', {loops, layouts:after.LayoutCount-before.LayoutCount,
+      mainThreadMs:Math.round(1000*(after.TaskDuration-before.TaskDuration)),
+      jsHeapMiB:Math.round(after.JSHeapUsedSize/1048576*10)/10});
+    assert.deepEqual(loops, [],name+' 空闲时存在循环动画');
+    await client.send('Performance.disable');
+  }
   async function shot(client,name) {
     if (!process.env.SUIRA_REVIEW_SHOTS) return;
     await wait(240);
@@ -74,10 +107,13 @@ async function run() {
       !document.querySelector(".task-card-done").ariaBusy`));
     assert.equal((await main.evaluate('window.suira.tasks.list()'))[0].progress==='done',done);
     assert.equal(await main.evaluate('document.activeElement.matches("#task-list .task-card-done")'),true);
-    if (done) await shot(main,'tasks');
+    const marked = await main.evaluate('getComputedStyle(document.activeElement.querySelector("path")).opacity');
+    assert.equal(marked,done?'1':'0','只有确认完成的任务才显示对勾，获得键盘焦点也一样');
+    await shot(main,done?'tasks':'restored');
   }
   console.log('PASS 任务完成与恢复，列表状态与实际存储一致');
 
+  await idle(main,'tasks');
   await click(main,'#open-settings-btn');
   const settings = await page('tool=settings');
   await until('设置就绪',()=>settings.evaluate(`document.documentElement.classList.contains("settings-painted") &&
@@ -86,6 +122,7 @@ async function run() {
   await until('紧凑面板保存',()=>settings.evaluate('document.querySelector("#setting-panel-compact").checked && !!document.querySelector("#global-toast .icon-copied")'));
   assert.equal((await main.evaluate('window.suira.settings.get()')).panelCompact,true);
   await shot(settings,'settings');
+  await idle(settings,'settings');
   console.log('PASS 独立设置窗口更改紧凑面板，主窗口读取到保存值');
 
   await main.evaluate('window.suira.workspace.open("calendar")');
@@ -96,6 +133,7 @@ async function run() {
   await until('农历保存',()=>calendar.evaluate('document.querySelector("#calendar-mode-lunar-btn").ariaPressed==="true"'));
   assert.equal((await calendar.evaluate('window.suira.workspace.calendarGetWindowMode()')).showLunar,true);
   await shot(calendar,'calendar');
+  await idle(calendar,'calendar');
   await calendar.send('Emulation.setEmulatedMedia',{features:[
     {name:'prefers-color-scheme',value:'dark'}, {name:'prefers-reduced-motion',value:'reduce'}
   ]});
@@ -129,6 +167,7 @@ async function run() {
   await until('置顶',()=>bar.evaluate('document.getElementById("bar-shelf-pin").ariaPressed==="true"'));
   await click(bar,'#bar-view-toggle');
   await shot(bar,'clipboard');
+  await idle(bar,'clipboard');
   await bar.evaluate('window.beforeReload=true');
   await bar.send('Page.reload',{ignoreCache:true});
   await until('恢复双栏视图',()=>bar.evaluate('!window.beforeReload && !!document.querySelector("#bar.is-split-view") && !document.querySelector("#bar-split-preview").hidden'));

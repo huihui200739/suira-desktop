@@ -600,6 +600,9 @@ const check = (name, cond, detail) => {
         window.suira.ocr = {redactBoxes:()=>new Promise(resolve=>{complete=resolve;})};
         const pending=startOverlayLiveText();
         if (!scanning() || !complete) return false;
+        if (getComputedStyle(actionToast, '::before').display !== 'none') return false;
+        const sweep = selectionEl.querySelector('.ocr-sweep');
+        if (!sweep || getComputedStyle(sweep).pointerEvents !== 'none') return false;
         clearOverlayLive();
         if (scanning() || selectionEl.classList.contains('is-ocr-scanning')) return false;
         complete({ok:true,boxes:[]});

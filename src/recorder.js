@@ -126,7 +126,7 @@
     const value = formatTime(elapsedRecordingMs());
     for (const id of ['rec-timer', 'rec-pill-timer']) {
       const timer = $(id);
-      if (timer) timer.textContent = value;
+      if (timer && timer.textContent !== value) timer.textContent = value;
     }
   }
 
@@ -310,10 +310,7 @@
     pausedAt = 0;
     setRecordingVisual(false);
     hudSyncSeq += 1;
-    cancelAnimationFrame(rafId);
-    rafId = 0;
-    clearInterval(timerId);
-    timerId = 0;
+    stopCaptureLoop();
     gifMaxFrames = 0;
     if (unsubHud) { try { unsubHud(); } catch {} unsubHud = null; }
     window.suira?.recorder?.stopHud?.().catch?.(() => {});
@@ -448,13 +445,21 @@
     }
   }
 
+  function stopCaptureLoop() {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    clearInterval(timerId);
+    timerId = 0;
+  }
+
   function drawFrame() {
+    if (recordingPaused) return;
     if (!video || video.readyState < 2) {
       rafId = requestAnimationFrame(drawFrame);
       return;
     }
     const now = performance.now();
-    if(recordingPaused || now + 1 < nextFrameAt){
+    if (now + 1 < nextFrameAt) {
       rafId=requestAnimationFrame(drawFrame);
       return;
     }
@@ -560,12 +565,16 @@
 
   function startReviewLoop() {
     stopReviewLoop();
-    if (!reviewState) return;
+    if (!reviewState || exporting) return;
+    if (reviewState.paused) {
+      if (reviewState.kind === 'video') reviewVideo.pause();
+      paintCurrentReviewFrame();
+      return;
+    }
     if (reviewState.kind === 'gif') {
       let lastTick = performance.now();
       const renderGifPreview = (now) => {
         if (!reviewState || reviewState.kind !== 'gif' || exporting) return;
-        if (reviewState.paused) lastTick = now;
         const advance = Math.floor((now - lastTick) * reviewState.fps / 1000);
         if (advance > 0) {
           lastTick += advance * 1000 / reviewState.fps;
@@ -581,10 +590,10 @@
       reviewRafId = requestAnimationFrame(renderGifPreview);
       return;
     }
-    if (!reviewState.paused) reviewVideo.play().catch(() => {});
+    reviewVideo.play().catch(() => {});
     const renderVideoReview = () => {
       if (!reviewState || reviewState.kind !== 'video' || exporting) return;
-      if (!reviewState.paused && reviewVideo.readyState >= 2) {
+      if (reviewVideo.readyState >= 2) {
         if (reviewVideo.currentTime < reviewState.trimStart || reviewVideo.currentTime >= reviewState.trimEnd) {
           reviewVideo.currentTime = reviewState.trimStart;
         }
@@ -1151,6 +1160,7 @@
         if (recorder.state !== 'paused') return;
       }
       recordingPaused = true;
+      stopCaptureLoop();
       pausedAt = now;
       setRecordingPhase('paused');
       setStatus('\u5f55\u5236\u5df2\u6682\u505c');
@@ -1166,6 +1176,8 @@
     nextFrameAt = lastFrameAt = 0;
     pausedAt = 0;
     recordingPaused = false;
+    rafId = requestAnimationFrame(drawFrame);
+    timerId = setInterval(updateRecordingTimer, 200);
     setRecordingPhase('recording');
     setStatus('\u5df2\u7ee7\u7eed\u5f55\u5236');
     updateRecordingTimer();
@@ -1245,13 +1257,10 @@
   $('rec-review-radius')?.addEventListener('input', () => { updateRadiusReadout(); paintCurrentReviewFrame(); });
   $('rec-review-radius')?.addEventListener('change', () => { updateRadiusReadout(); paintCurrentReviewFrame(); });
   $('rec-play-toggle')?.addEventListener('click', () => {
-    if (!reviewState) return;
+    if (!reviewState || exporting) return;
     reviewState.paused = !reviewState.paused;
     $('rec-play-toggle').textContent = reviewState.paused ? '播放' : '暂停';
-    if (reviewState.kind === 'video') {
-      if (reviewState.paused) reviewVideo.pause();
-      else reviewVideo.play().catch(() => {});
-    }
+    startReviewLoop();
   });
   $('rec-discard')?.addEventListener('click', () => {
     if (!reviewState || exporting || !window.confirm('丢弃本次录制并重录？未保存的视频将无法恢复。')) return;
