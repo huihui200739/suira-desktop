@@ -1,5 +1,14 @@
 # Windows x64 打包前验收
 
+## 0.2.131 正式发布与线上复验
+
+[GitHub 正式版](https://github.com/huihui200739/suira-updates/releases/tag/v0.2.131)与[官网更新日志](https://suira.me/releases.html#v0.2.131)已同步。安装包和主程序均未签名。详见[发布清单](release-0.2.131.json)与[增量更新验证](updater-public-0.2.131-verification.json)。
+
+- 独立应用 ID 通过新装、覆盖安装、等待旧进程退出后更新及卸载验证。用户数据保留、文件占用回滚及默认关联检查通过。
+- 从官网固定入口下载 142,045,811 字节，SHA-256、SHA-512、解包主程序和 ASAR 均与发布清单一致。首次窗口测试中断后，以隔离配置重测通过图标、快捷面板、日历、Markdown、剪贴板和材质切换。
+- 解包程序启动 5 次，首屏、工作台就绪、首次打开面板的中位数分别为 2089、2145、346 毫秒，重复唤出面板中位数 15 毫秒。空闲回收后重新打开用时 349 毫秒。
+- 0.2.130 从正式更新源匿名增量下载 5,888,270 字节，合成包校验通过。0.2.131 检查更新显示已是最新，未触发正式版安装。
+
 ## 0.2.130 正式发布与线上复验
 
 [GitHub 正式版](https://github.com/huihui200739/suira-updates/releases/tag/v0.2.130)与[官网更新日志](https://suira.me/releases.html)已同步。安装包和主程序均未签名。详见[发布清单](release-0.2.130.json)与[增量更新验证](updater-public-0.2.130-verification.json)。

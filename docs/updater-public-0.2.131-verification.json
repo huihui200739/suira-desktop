@@ -1,0 +1,20 @@
+{
+  "version": "0.2.131",
+  "previousVersion": "0.2.130",
+  "checkedAt": "2027-01-02T09:42:49.553Z",
+  "anonymous": true,
+  "productionFeed": true,
+  "olderVersionDiscoversRelease": true,
+  "releaseNotesAvailable": true,
+  "downloadSha512": "UIy4g9QI/mJWXfIvLynwHdPuwSf3x+O3gu4X3csL/WkKqE+JsYmvWhjT4fsWMu9nJkT0f5qhGjrO0K1r1DhDqg==",
+  "currentVersionReportsLatest": true,
+  "isolatedDataAndCache": true,
+  "installationTriggered": false,
+  "differential": true,
+  "automaticRoute": true,
+  "transfer": {
+    "mode": "delta",
+    "bytes": 5888270,
+    "host": "www.suira.me"
+  }
+}
