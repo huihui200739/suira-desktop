@@ -26,7 +26,8 @@ function fixtures(name) {
     getData:async()=>({ok:true,alwaysOnTop:true,data:{
       url:document.createElement('canvas').toDataURL(),width:600,height:360,kind:'image'
     }}),
-    copy:async()=>({ok:!window.failCopy})
+    copy:async()=>({ok:!window.failCopy}),
+    ocrRegion:()=>new Promise(resolve=>{window.finishScan=resolve;})
   }, {get:(obj,key)=>obj[key] || (async()=>({ok:true}))});
 }
 
@@ -124,6 +125,9 @@ async function run(browser, name, width, height, scale, theme) {
       await inspect(page,['#field .icon-search','#create .icon-add','#cancel .icon-dismiss','#duration .icon-clock'],scale);
       assert.ok(await read("!!document.querySelector('#field input') && !!document.querySelector('#create span')"));
     } else {
+      await page.send('Emulation.setEmulatedMedia',{features:[
+        {name:'prefers-reduced-motion',value:'no-preference'}, {name:'prefers-color-scheme',value:theme}
+      ]});
       await read("document.querySelector('#copy').focus()");
       await inspect(page,['#copy svg','#more svg','#collapse svg','#close svg'],scale);
       const click="document.querySelector('#copy').click()";
@@ -132,13 +136,31 @@ async function run(browser, name, width, height, scale, theme) {
       await read(click);
       await frames();
       assert.ok(await read(check));
+      assert.equal(await read("getComputedStyle(document.querySelector('#copy svg path')).animationName"),'icon-check');
       await inspect(page,['#copy svg'],scale);
       await read("window.failCopy=true;"+click);
       await frames();
       assert.equal(await read(check),false);
+      await page.send('Emulation.setDeviceMetricsOverride',{width:520,height,deviceScaleFactor:scale,mobile:false});
+      await frames();
+      const startScan=`document.querySelector('#ocr-btn').click();
+        document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));true`;
+      const scanMotion=`getComputedStyle(document.querySelector('#ocr-btn svg path:last-child')).animationName`;
+      await read(startScan);
+      assert.equal(await read(scanMotion),'icon-scan');
+      await inspect(page,['#ocr-btn svg'],scale);
+      await read("document.querySelector('#collapse').click();true");
+      assert.deepEqual(await read(`Array.from(document.querySelectorAll('#restore svg path'),p=>getComputedStyle(p).animationName)`),
+        ['pin-expand','pin-expand-back']);
+      await read("document.querySelector('#restore').click();finishScan({ok:true,text:'stale'});true");
+      assert.ok(await read("document.querySelector('#pin-ocr-result').hidden && !document.querySelector('.icon-scanning')"));
       await page.send('Emulation.setEmulatedMedia',{features:[
         {name:'prefers-reduced-motion',value:'reduce'}, {name:'prefers-color-scheme',value:theme}
       ]});
+      await read(startScan);
+      assert.equal(await read(scanMotion),'none');
+      assert.ok(await read("document.querySelector('#ocr-btn').ariaBusy==='true' && getComputedStyle(document.querySelector('#pin-surface'),'::after').display==='none'"));
+      await read('finishScan({canceled:true});true');
       await read("window.failCopy=false;"+click);
       await frames();
       assert.ok(await read(check+" && !document.querySelector('#copy svg').getAnimations({subtree:true}).length"));
@@ -167,7 +189,7 @@ async function run(browser, name, width, height, scale, theme) {
             text.top>=3 && text.bottom<=29 && Math.abs(svg.y+svg.height/2-16)<1;
         })()`),'collapsed label or icon clipped at '+collapsedWidth);
       }
-      assert.equal(await read("document.querySelector('#restore svg').getAnimations().length"),0);
+      assert.equal(await read("document.querySelector('#restore svg').getAnimations({subtree:true}).length"),0);
       await read("document.querySelector('#restore').click()");
       await frames();
       assert.equal(await read("document.querySelector('#restore').hidden"),true);

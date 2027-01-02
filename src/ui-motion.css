@@ -169,6 +169,7 @@
   transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
   @starting-style { opacity: .6; translate: 0 7px; scale: .975; }
 }
+.global-toast > .fluent-icon { width:16px;height:16px;margin-right:6px;vertical-align:middle; }
 /* OCR 原图光束扫描动画：青白色细光带平滑扫过选区/钉图 */
 .is-ocr-scanning::after {
   content: '';
@@ -187,7 +188,7 @@
     transparent 100%
   );
   background-size: 260% 100%;
-  animation: suira-ocr-scan 1.25s var(--ease-out) infinite;
+  animation: suira-ocr-scan 1.25s var(--ease-out) 1 forwards;
 }
 @keyframes suira-ocr-scan {
   0% { background-position: 140% 0; }
@@ -247,6 +248,7 @@
 @keyframes panel-reveal { from { opacity:.72; } to { opacity:1; } }
 @keyframes copy-stroke { from { stroke-dashoffset:24; } to { stroke-dashoffset:0; } }
 @media (prefers-reduced-motion: reduce) {
+  .is-ocr-scanning::after { display:none; }
   *, *::before, *::after { animation:none!important;transition:none!important;scroll-behavior:auto!important; }
   .is-morph-progress::after { display:none; }
   [hidden].is-concealing { display: none !important; }

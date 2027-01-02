@@ -687,7 +687,15 @@ async function runChecks(send) {
     imageActions.at(-1).click();
     document.querySelector('#bar-share [data-image-action=save]').click();await new Promise(r=>setTimeout(r,60));
     const saved=window.__calls.saveImage==='img-1';
-    document.querySelector('[data-id="img-2"] [data-card-action=pin]').click();await new Promise(r=>setTimeout(r,60));
+    const pinButton=document.querySelector('[data-id="img-2"] [data-card-action=pin]');
+    pinButton.click();
+    await Promise.resolve();
+    const pinIcon=pinButton.querySelector('svg');
+    const pinMotion=pinIcon.getAnimations().find(a=>a.animationName==='icon-pin');
+    const pinConfirmed=Boolean(pinMotion)===matchMedia('(prefers-reduced-motion:no-preference)').matches &&
+      document.getElementById('bar-notice').textContent.includes('已钉在桌面');
+    if(pinMotion) await pinMotion.finished;
+    const pinSettled=!pinIcon.classList.contains('icon-pinned');
     const pinned=window.__calls.action?.id==='img-2' && window.__calls.action?.actionId==='image.pin';
     document.querySelector('[data-filter="text"]').click();await new Promise(r=>setTimeout(r,60));const textHidden=!document.querySelector('[data-card-action=crop], [data-card-action=pin], [data-card-action=save]');
     document.querySelector('[data-id="text-1"] [data-card-action=edit]').click();await new Promise(r=>setTimeout(r,60));
@@ -710,7 +718,7 @@ async function runChecks(send) {
     await new Promise(r=>setTimeout(r,80));
     const allActions=document.querySelector('#bar-action-strip [popover]').matches(':popover-open');
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-    return {activeMenu,allActions,compact,shown,opened,error,textHidden,direct,saved,pinned,textEdited,linkOpened,selectOnly,shared};
+    return {activeMenu,allActions,compact,shown,opened,error,textHidden,direct,saved,pinned,pinConfirmed,pinSettled,textEdited,linkOpened,selectOnly,shared};
   })()`);
   check('按卡片类型操作、圆点选中和分享目标正确',Object.values(editHistory).every(Boolean),JSON.stringify(editHistory));
   const batch = await evaluate(send, `(async()=>{
@@ -828,10 +836,22 @@ async function runChecks(send) {
     result.inputArrowsPreserved=document.querySelector('.is-selected').dataset.id==='text-1';
     await query('不存在的关键词');result.emptySearch=!ids().length && document.getElementById('bar-empty').dataset.mode==='filtered' && !pin();
     await query('');await filter('all');
+    const copy = () => document.querySelector('.bar-card.is-selected [data-card-action=copy]');
+    const previousCommit=window.__commitResult;
+    copy().click();await wait();
+    result.copyConfirmed=!!copy().querySelector('.icon-copied');
+    window.__commitResult={ok:false,error:'复制失败'};
+    copy().click();await wait();
+    result.copyFailed=!copy().querySelector('.icon-copied') && document.querySelector('#bar-notice.is-error')?.textContent.includes('未能复制');
+    window.__commitResult=previousCommit;
     pin().click();await wait();result.pinSaved=pin()?.getAttribute('aria-pressed')==='true';
+    result.heartConfirmed=!!pin().querySelector('svg.icon-favorited path');
+    pin().click();await wait();
+    result.heartRemoved=pin()?.getAttribute('aria-pressed')==='false' && !!pin().querySelector('svg.icon-unfavorited');
+    pin().click();await wait();
     await filter('favorite');result.favoriteFilter=ids().join()==='img-1';
     window.__pinThrow=true;pin().click();await wait();
-    result.pinFailure=document.getElementById('bar-notice').textContent.includes('收藏失败') && ids().join()==='img-1' && pin()?.getAttribute('aria-pressed')==='true';
+    result.pinFailure=document.getElementById('bar-notice').textContent.includes('收藏失败') && ids().join()==='img-1' && pin()?.getAttribute('aria-pressed')==='true' && !pin().querySelector('.icon-unfavorited');
     window.__pinThrow=false;pin().click();await wait();
     result.unpinRemovesFavorite=!ids().length && document.getElementById('bar-empty-title').textContent==='还没有收藏内容';
     await query('未命中');window.__fireShown();await wait();

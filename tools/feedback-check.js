@@ -70,6 +70,38 @@ async function main() {
     }
     console.log('PASS rapid settings changes, motion preference, busy state, stable size, rejected copy, retry and stale completion');
 
+    await e(`window.shelf = testGrid.querySelector('[data-shelf]');
+      window.statusToast = document.getElementById('global-toast');
+      window.fix = testGrid.querySelector('[data-fix]');
+      window.suira.content = {togglePin:suira.actions.run,list:async()=>[]};
+      window.originalRefresh = refreshLibrary;
+      refreshLibrary = async () => {};
+      true`);
+    for (const mode of ['no-preference','reduce']) {
+      await motion(mode);
+      await e('copyCount=0;shelf.click();shelf.click();true');
+      assert.deepEqual(await e("[copyCount,shelf.ariaBusy,!!statusToast.querySelector('.icon-task-added')]"),[1,'true',false]);
+      await e("complete({canceled:true});true");
+      assert.deepEqual(await e("[shelf.ariaBusy,!!statusToast.querySelector('.icon-task-added')]"),[null,false]);
+      await e("shelf.click();complete({ok:true});true");
+      assert.equal(await e("statusToast.querySelector('.icon-task-added').getAttribute('aria-hidden')"),'true');
+      assert.equal(await e("getComputedStyle(statusToast.querySelector('path:last-child')).animationName"),
+        mode==='reduce'?'none':'icon-check');
+      for (const pinned of [true,false]) {
+        await e(`fix.click();complete({ok:true,pinned:${pinned}});true`);
+        const heart=await e(`(() => {
+          const svg=statusToast.querySelector('svg');
+          return [svg.classList.contains('icon-${pinned?'':'un'}favorited'),getComputedStyle(svg.firstChild).fill!=='none',
+            getComputedStyle(svg).animationName!=='none'];
+        })()`);
+        assert.deepEqual(heart,[true,pinned,mode!=='reduce']);
+      }
+      await e("shelf.click();fail(Error('offline'));true");
+      assert.deepEqual(await e("[shelf.ariaBusy,statusToast.classList.contains('is-error'),!!statusToast.querySelector('svg')]"),[null,true,false]);
+    }
+    await e('refreshLibrary=originalRefresh;true');
+    console.log('PASS library task confirmation, favorite and unfavorite, failure and reduced motion');
+
     await send('Emulation.setDeviceMetricsOverride', { width:375,height:620,deviceScaleFactor:1.25,mobile:false });
     await e(`testCopy.focus();
       window.actionCount=0;

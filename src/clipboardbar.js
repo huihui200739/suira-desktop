@@ -41,13 +41,13 @@
     preview: ['放大预览（Space）', '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4M11 8v6M8 11h6"/>'],
     share: ['分享', '<path d="M12 15V3m-4 4 4-4 4 4M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/>'],
     open: ['在浏览器打开链接', '<path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1-1"/>'],
-    copy: ['复制（Ctrl+C）', '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>'],
+    copy: ['复制（Ctrl+C）'],
     plain: ['纯文本粘贴（Shift+Enter）', '<path d="M5 7h14M12 7v11M8 18h8M4 19 20 5"/>'],
     tag: ['分组标签', '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L4 14V4h10l6.6 6.6a2 2 0 0 1 0 2.8z"/><circle cx="8.5" cy="8.5" r="1.2"/>'],
     edit: ['编辑', '<path d="m5 16-1 4 4-1L20 7l-3-3zM15 6l3 3"/>'],
-    pin: ['钉在桌面', '<path d="m8 3 8 0-1 7 3 4H6l3-4zM12 14v7"/>'],
+    pin: ['钉在桌面'],
     save: ['下载原图', '<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>'],
-    favorite: ['收藏', '<path d="M12 20.5s-7-4.5-9-8.8C1.6 8.6 3.5 5 7 5c2 0 3.7 1.1 5 2.8C13.3 6.1 15 5 17 5c3.5 0 5.4 3.6 4 6.7-2 4.3-9 8.8-9 8.8z"/>'],
+    favorite: ['收藏'],
     more: ['更多操作（Ctrl+K）', '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>']
   };
 
@@ -279,7 +279,8 @@
       : action === 'select' ? ' class="card-select" aria-pressed="false"'
       : action === 'tag' ? ` aria-haspopup="dialog" aria-controls="bar-tag-popover" aria-expanded="false"${item.tags?.length ? ' aria-pressed="true"' : ''}`
       : action === 'more' && item.kind === 'image' ? ' aria-haspopup="dialog" aria-controls="bar-share" aria-expanded="false"' : '';
-    return `<button type="button" tabindex="-1" data-card-action="${action}"${extra} aria-label="${name}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`;
+    const glyph = icon ? `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>` : window.suiraIcons.svg(action);
+    return `<button type="button" tabindex="-1" data-card-action="${action}"${extra} aria-label="${name}" title="${name}">${glyph}</button>`;
   }
 
   function cardMarkup(item, index, displayedTime) {
@@ -1313,6 +1314,12 @@
     }
   }
 
+  // The virtualized card can be replaced or recycled while an IPC call is pending.
+  function visibleAction(id, action) {
+    return $$('.bar-card[data-id]').find(card => card.dataset.id === id)
+      ?.querySelector(`[data-card-action="${action}"]`);
+  }
+
   async function toggleSelectedPin() {
     const item = state.items[state.selected];
     if (!item || state.pinning || typeof state.contentApi?.togglePin !== 'function') return;
@@ -1325,7 +1332,13 @@
       // 与 content.onChanged 并发刷新时，以这次写入返回的状态为准。
       const stored = state.allItems.find(record => record.id === item.id);
       if (stored) stored.pinned = Boolean(result.pinned);
-      applyFilters(item.id, { reset: true, animate: state.filter === 'favorite' });
+      applyFilters(item.id, {
+        reset: true, animate: state.filter === 'favorite',
+        afterRender() {
+          visibleAction(item.id, 'favorite')?.querySelector('svg')?.classList.add(
+            result.pinned ? 'icon-favorited' : 'icon-unfavorited');
+        }
+      });
       showNotice(result.pinned ? '已收藏，可在「收藏」中找到' : '已取消收藏', false);
     } catch (error) { showNotice(errorText(error, '收藏失败'), true); }
     finally { state.pinning = false; syncSelection(); }
@@ -1783,8 +1796,14 @@
     // 预览内的 Ctrl+C 优先复制正在预览的记录。
     const item=target || (source==='preview'?state.previewItem:state.items[state.selected]);if(!item||state.committing||!state.returnApi)return;
     state.committing=true;syncSelection();
-    try{const result=await state.returnApi.commit({itemId:item.id,intent:'copy-only'});if(!result?.ok||!result.copied)throw Error(result?.error||'复制失败');showNotice(source === 'share' ? '已复制，可粘贴到要分享的应用' : '已复制，可继续浏览或按 Ctrl+V 粘贴',false,true);}
-    catch(error){showNotice(errorText(error,'复制失败'),true);}finally{state.committing=false;syncSelection();}
+    window.suiraIcons.copied(visibleAction(item.id, 'copy'), false);
+    try {
+      const result=await state.returnApi.commit({itemId:item.id,intent:'copy-only'});
+      if(!result?.ok||!result.copied)throw Error(result?.error||'复制失败');
+      window.suiraIcons.copied(visibleAction(item.id, 'copy'));
+      showNotice(source === 'share' ? '已复制，可粘贴到要分享的应用' : '已复制，可继续浏览或按 Ctrl+V 粘贴',false,true);
+    } catch(error) { showNotice(errorText(error,'复制失败'),true); }
+    finally { state.committing=false;syncSelection(); }
   }
 
   function onKeyDown(event) {
@@ -2199,7 +2218,17 @@
       if (result?.canceled) return;
       if (!result?.ok) throw new Error(result?.error || `${CARD_ACTIONS[action][0]}失败`);
       if (action === 'save') showNotice('图片已保存', false);
-      if (action === 'pin') showNotice('已钉在桌面', false);
+      if (action === 'pin') {
+        const icon = visibleAction(item.id, action)?.querySelector('svg');
+        if (icon && !icon.classList.contains('icon-pinned')) {
+          icon.classList.add('icon-pinned');
+          const clear = () => icon.classList.remove('icon-pinned');
+          const motion = icon.getAnimations().find(a => a.animationName === 'icon-pin');
+          if (motion) motion.finished.then(clear, clear);
+          else clear();
+        }
+        showNotice('已钉在桌面', false);
+      }
     } catch (error) {
       showNotice(errorText(error, '图片操作失败'), true);
     } finally {

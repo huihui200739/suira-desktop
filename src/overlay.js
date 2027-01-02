@@ -1845,6 +1845,7 @@ let selectionRev = 0;
 let privacyBlurBusy = false;
 const overlayLiveLayer = $('#overlay-live-layer');
 const ocrLiveDock = $('#ocr-live-dock');
+const ocrToolButton = $('[data-action="ocr"]');
 const ocrDockTranslateBtn = $('#ocr-dock-translate');
 const ocrDockLangEl = $('#ocr-dock-lang');
 const ocrDockConfigureBtn = $('#ocr-dock-configure');
@@ -1916,6 +1917,7 @@ function syncOcrLiveDock() {
 }
 
 function clearOverlayLive() {
+  window.suiraIcons.scanning(ocrToolButton, false);
   clearPendingAction('live');
   overlayLive.seq += 1;
   liveCopyRevision++;
@@ -2162,6 +2164,7 @@ async function startOverlayLiveText(autoTranslate = false, { fallbackToLegacy = 
   const dataUrl = selCanvas.toDataURL('image/png');
   const seq = ++overlayLive.seq;
   overlayLive.busy = true;
+  window.suiraIcons.scanning(ocrToolButton, true);
   selectionEl?.classList.add('is-ocr-scanning');
   showAction(autoTranslate ? '正在识别并翻译选区文字…' : '正在识别选区文字…', '', 'live');
   try {
@@ -2186,6 +2189,7 @@ async function startOverlayLiveText(autoTranslate = false, { fallbackToLegacy = 
     overlayLive.busy = false;
     renderOverlayLive();
     if (autoTranslate) {
+      window.suiraIcons.scanning(ocrToolButton, false);
       await runOverlayInPlaceTranslate({ force: true });
     } else {
       showAction(`已识别 ${overlayLive.boxes.length} 行文字 · 直接划选复制、点蓝钮看原图或按 Tab 打开小窗`);
@@ -2200,6 +2204,7 @@ async function startOverlayLiveText(autoTranslate = false, { fallbackToLegacy = 
   } finally {
     selCanvas.width = selCanvas.height = 0;
     if (seq === overlayLive.seq) {
+      window.suiraIcons.scanning(ocrToolButton, false);
       clearPendingAction('live');
       overlayLive.busy = false;
       if (!privacyBlurBusy) selectionEl?.classList.remove('is-ocr-scanning');
@@ -2952,6 +2957,10 @@ function updateOcrButtons() {
   $('#ocr-translation-copy').disabled = $('#ocr-translation-paste').disabled = !translationCurrent || !translationText.value.trim();
 }
 function resetTranslation() {
+  if (ocrBusy && !overlayLive.busy && !privacyBlurBusy) {
+    selectionEl?.classList.remove('is-ocr-scanning');
+    window.suiraIcons.scanning(ocrToolButton, false);
+  }
   ++ocrRevision;
   ocrBusy = false;
   translationCurrent = false;
@@ -2987,6 +2996,7 @@ async function startOcr({ forceDialog = false } = {}) {
   const token = ocrRevision;
   ocrBusy = true;
   updateOcrButtons();
+  window.suiraIcons.scanning(ocrToolButton, true);
   selectionEl?.classList.add('is-ocr-scanning');
   ocrResult.hidden = false;
   layoutOcrResult();
@@ -3016,6 +3026,7 @@ async function startOcr({ forceDialog = false } = {}) {
   } finally {
     if (token === ocrRevision) {
       ocrBusy = false;
+      window.suiraIcons.scanning(ocrToolButton, false);
       selectionEl?.classList.remove('is-ocr-scanning');
       updateOcrButtons();
     }

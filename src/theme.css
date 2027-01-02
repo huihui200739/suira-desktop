@@ -917,14 +917,26 @@ body { font-family: var(--font-ui); font-weight:400; font-variant-numeric:tabula
 }
 svg.fluent-icon { fill:none !important; stroke:currentColor !important; stroke-linejoin:round; stroke-linecap:round; stroke-width:var(--icon-stroke); }
 
+.icon-favorited > path { fill:currentColor; }
+.icon-scanning > path:last-child { d:path("M5 12H19"); }
 @media (prefers-reduced-motion: no-preference) {
-  .icon-copied > path { animation: icon-check 180ms ease-out; }
+  .icon-copied > path, .icon-task-added > path:last-child { animation: icon-check 210ms var(--ease-out); }
+  .icon-task-added > path:first-child { animation: icon-file-in 240ms var(--ease-out); }
+  .icon-favorited, .icon-unfavorited { transform-origin:center;animation:icon-heart 240ms var(--ease-out); }
+  .icon-unfavorited { animation-name:icon-heart-release; }
+  .icon-pinned { animation:icon-pin 220ms var(--ease-out); }
+  @keyframes icon-pin { from {transform:translate(2px,-2px)} 65% {transform:translate(-1px,1px)} to {transform:none} }
+  .icon-scanning > path:last-child { animation:icon-scan 820ms ease-in-out infinite alternate; }
+  @keyframes icon-scan { from {transform:translateY(-5px)} to {transform:translateY(5px)} }
+  @keyframes icon-file-in { from {transform:translateY(-2px)} 55% {transform:translateY(1px)} to {transform:none} }
+  @keyframes icon-heart { from {transform:scale(.8)} 55% {transform:scale(1.12)} to {transform:scale(1)} }
+  @keyframes icon-heart-release { 45% {transform:scale(.82)} }
   .icon-reveal {
     transform-origin:center;
     animation: icon-reveal 155ms ease-out;
   }
   :is(.ar-icon-tool, .bar-retry)[aria-busy="true"] svg { animation: icon-refresh 800ms linear infinite; }
-  @keyframes icon-check { from {stroke-dasharray:0 32} to {stroke-dasharray:32 32} }
+  @keyframes icon-check { from {stroke-dasharray:0 32} to {stroke-dasharray:24 32} }
   @keyframes icon-reveal { from {transform:scale(.76);opacity:.5} to {transform:scale(1);opacity:1} }
   @keyframes icon-refresh { to {transform:rotate(360deg)} }
 }

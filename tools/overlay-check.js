@@ -163,7 +163,7 @@ const check = (name, cond, detail) => {
   fs.writeFileSync(path.join(TMP, '__mock.js'), MOCK, 'utf8');
   fs.writeFileSync(path.join(TMP, 'overlay.html'), html, 'utf8');
   fs.mkdirSync(path.join(TMP, 'components'), { recursive: true });
-  for (const asset of ['components/display-scale.js', 'icons.js', 'translate-language.js', 'text-spacing.js', 'capture-mark.js', 'overlay-annotations.js', 'theme.css', 'ui-motion.css', 'ui-motion.js', 'overlay.css', 'overlay.js', 'image-editor.css', 'image-editor.js']) {
+  for (const asset of ['components/display-scale.js', 'components/live-text-layer.js', 'icons.js', 'translate-language.js', 'text-spacing.js', 'capture-mark.js', 'overlay-annotations.js', 'theme.css', 'ui-motion.css', 'ui-motion.js', 'overlay.css', 'overlay.js', 'image-editor.css', 'image-editor.js']) {
     fs.copyFileSync(path.join(ROOT, 'src', asset), path.join(TMP, asset));
   }
 
@@ -591,6 +591,23 @@ const check = (name, cond, detail) => {
     const sn = JSON.parse(selNow);
     check('重新建立 300x200 选区', sn.hidden === false && sn.w === 300 && sn.h === 200, selNow);
 
+    const scanFeedback = await evaluate(send, `(async () => {
+      const previous = window.suira.ocr;
+      const tool = document.querySelector('[data-action="ocr"]');
+      const scanning = () => tool.ariaBusy === 'true' && !!tool.querySelector('.icon-scanning');
+      let complete;
+      try {
+        window.suira.ocr = {redactBoxes:()=>new Promise(resolve=>{complete=resolve;})};
+        const pending=startOverlayLiveText();
+        if (!scanning() || !complete) return false;
+        clearOverlayLive();
+        if (scanning() || selectionEl.classList.contains('is-ocr-scanning')) return false;
+        complete({ok:true,boxes:[]});
+        await pending;
+        return !scanning() && !overlayLive.active;
+      } finally { window.suira.ocr = previous; }
+    })()`);
+    check('选区识别仅在请求期间显示扫描图标，取消后旧结果不再更新', scanFeedback === true, scanFeedback);
     // 直接调用 OCR：走真实 startOcr → capture.finish
     await evaluate(send, `document.querySelector('[data-action="ocr"]').click(), 'ok'`);
     await sleep(600);
@@ -601,6 +618,7 @@ const check = (name, cond, detail) => {
       actions: Array.from(document.querySelectorAll('.ocr-result-actions button')).map(function(b){return b.textContent.trim();})
     })`);
     check('OCR 结果面板打开并填入文字', JSON.parse(ocrPanel).hidden === false, ocrPanel);
+    check('识别完成后清除忙碌状态和扫描图标',await evaluate(send,`!document.querySelector('[data-action="ocr"][aria-busy], .icon-scanning, .is-ocr-scanning')`));
     check('OCR 结果面板有「查看原图」按钮', JSON.parse(ocrPanel).hasOriginal === true, ocrPanel);
 
     // 点「查看原图」

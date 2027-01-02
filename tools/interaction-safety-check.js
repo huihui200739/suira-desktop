@@ -307,7 +307,7 @@ if (!process.versions.electron) {
         pending.push({resolve,reject});
       });
       window.suira={
-        ocrWindow:{onData:cb=>window.load=cb,copyText:delay,copyImage:()=>delay('image')},
+        ocrWindow:{onData:cb=>window.load=cb,copyText:delay,copyImage:()=>delay('image'),toShelf:payload=>delay(payload.text)},
         ocr:{extractTable:payload=>delay(payload.copyFormat)}
       };
     },async e=>{
@@ -350,6 +350,27 @@ if (!process.versions.electron) {
       assert.deepEqual(await e('[calls.slice(8),statusEl.textContent]'),[['image','第七份'],'已复制全文']);
       await e("done(8,{ok:false,error:'旧译图复制失败'});true");
       assert.equal(await e('statusEl.textContent'),'已复制全文');
+      await e(`const shelf=el('shelf-btn'), transShelf=el('trans-shelf-btn'),
+        added=()=>!!document.querySelector('.icon-task-added'),
+        taskIcon=shelf.querySelector('svg').innerHTML;
+        shelf.click();shelf.click();true`);
+      assert.deepEqual(await e("[calls.length,shelf.ariaBusy,shelf.ariaDisabled,added(),!!copy.querySelector('.icon-copied')]"),
+        [11,'true','true',false,false]);
+      await e("done(10,{canceled:true});true");
+      assert.deepEqual(await e('[statusEl.textContent,shelf.ariaBusy,shelf.ariaDisabled,added()]'),['已取消',null,null,false]);
+      await e("shelf.click();done(11);true");
+      assert.deepEqual(await e('[statusEl.textContent,added(),shelf.querySelector("svg").innerHTML!==taskIcon]'),['已加入任务',true,true]);
+      await e("editor.value='改过';editor.dispatchEvent(new Event('input'));true");
+      assert.deepEqual(await e('[added(),shelf.querySelector("svg").innerHTML===taskIcon]'),[false,true]);
+      await e("shelf.click();load({seq:8,text:'另一份'});done(12);true");
+      assert.deepEqual(await e('[added(),statusEl.textContent]'),[false,'']);
+      await e("shelf.click();pending[13].reject(Error('写入失败'));true");
+      assert.deepEqual(await e('[added(),statusEl.dataset.tone,shelf.ariaBusy]'),[false,'error',null]);
+      await e("load({seq:9,mode:'translate',text:'原文',translatedText:'Hello'});transShelf.click();done(14);true");
+      assert.deepEqual(await e("[calls.at(-1),!!transShelf.querySelector('.icon-task-added')]"),['Hello',true]);
+      await e("document.querySelector('[data-tab=source]').click();true");
+      assert.equal(await e('added()'),false);
+      log('PASS task feedback on confirmed source and translation only, duplicate clicks, cancel, failure and stale results');
     });
     await runWindow('text', 'text-tools', () => {
       window.suira = {
@@ -415,6 +436,7 @@ if (!process.versions.electron) {
     await runWindow('pin', 'pin', () => {
       const url=document.createElement('canvas').toDataURL();
       window.pinApi = { getData: async () => ({ok:true,data:{kind:'image',url,width:300,height:150}}),
+        collapse: () => {}, ocrRegion: () => new Promise(resolve=>window.finishScan=resolve),
         readClipboardImage:async()=>({ok:true,dataUrl:url}),
         setPassthrough: async () => { calls.push('passthrough'); return {ok:true}; },
         copy: async () => ({ok:true}) };
@@ -422,6 +444,30 @@ if (!process.versions.electron) {
       await e("document.querySelector('#copy').addEventListener('click',()=>calls.push('copy'));document.querySelector('#copy').focus()");
       await key(' ',32);
       assert.deepEqual(await e('calls'), ['copy']);
+      await e(`let copyWrites=0,releaseCopy;
+        pinApi.copy=()=>new Promise(resolve=>{copyWrites++;releaseCopy=resolve});
+        const copyButton=document.querySelector('#copy');
+        copyButton.click();copyButton.click();true`);
+      assert.deepEqual(await e("[copyWrites,copyButton.ariaBusy,!!copyButton.querySelector('.icon-copied')]"),[1,'true',false]);
+      await e('releaseCopy({ok:false});true');
+      assert.deepEqual(await e("[copyButton.ariaBusy,!!copyButton.querySelector('.icon-copied')]"),[null,false]);
+      await e(`const pinButton=id=>document.getElementById(id),
+        startScan=()=>{pinButton('ocr-btn').click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))},
+        scanState=()=>[pinButton('ocr-btn').ariaBusy,!!document.querySelector('#ocr-btn .icon-scanning'),
+          pinButton('pin-surface').classList.contains('is-ocr-scanning')];
+        pinButton('pin-image').decode().then(startScan)`);
+      assert.deepEqual(await e('scanState()'),['true',true,true]);
+      await e("const oldScan=finishScan;pinButton('collapse').click();true");
+      assert.deepEqual(await e('scanState()'),[null,false,false]);
+      assert.ok(await e("pinButton('pin-notice').hidden"));
+      await e("pinButton('restore').click();startScan();oldScan({ok:true,text:'旧识别结果'});true");
+      assert.deepEqual(await e('scanState()'),['true',true,true]);
+      await e("finishScan({ok:false,error:'识别失败'});true");
+      assert.deepEqual(await e('scanState()'),[null,false,false]);
+      assert.ok(await e("pinButton('pin-ocr-result').hidden"));
+      await e("startScan();finishScan({ok:true,text:'本次文字'});true");
+      assert.deepEqual(await e('scanState()'),[null,false,false]);
+      assert.equal(await e("pinButton('pin-ocr-text').value"),'本次文字');
       await e("document.querySelector('#pin-image').decode().then(()=>document.querySelector('#diff-btn').click())");
       await until(()=>e("!document.querySelector('#pin-diff-bar').hidden"));
       await e("document.querySelector('[data-diff-mode=split]').click();const handle=document.querySelector('#pin-split-handle');handle.focus()");

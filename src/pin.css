@@ -125,6 +125,15 @@ body.is-passthrough.is-passthrough-ghost #pin-diff-canvas {
 }
 #restore [data-icon] { display:grid;place-items:center;color:var(--accent-deep); }
 #restore svg { width:14px;height:14px; }
+@media (prefers-reduced-motion:no-preference) {
+  #restore .icon-reveal, #collapse .icon-reveal { animation:none; }
+  #restore .icon-reveal path:first-child { animation:pin-expand 200ms var(--ease-out); }
+  #restore .icon-reveal path:last-child { animation:pin-expand-back 200ms var(--ease-out); }
+  #collapse .icon-reveal path:first-child { animation:pin-fold 200ms var(--ease-out); }
+  @keyframes pin-expand { from {transform:translate(-2.5px,2.5px)} }
+  @keyframes pin-expand-back { from {transform:translate(2.5px,-2.5px)} }
+  @keyframes pin-fold { from {transform:translateY(-2px)} 65% {transform:translateY(2px)} }
+}
 @media (hover:hover) {
   #restore:hover { background:var(--control-selected); }
 }

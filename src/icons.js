@@ -8,7 +8,9 @@
   const squareFrame = path('M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4');
   const lens = path('M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5ZM16 16L21 21');
   const drop = path('M12 2.3C10 5 4 10 4 13.7A8 8 0 0 0 20 13.7C20 10 14 5 12 2.3Z');
+  const taskFolder = path('M2 7Q2 4 5 4H9L12 6H19Q22 6 22 9V17Q22 20 19 20H5Q2 20 2 17Z');
   const drawings = {
+    favorite: path('M12 20.5s-7-4.5-9-8.8C1.6 8.6 3.5 5 7 5c2 0 3.7 1.1 5 2.8C13.3 6.1 15 5 17 5c3.5 0 5.4 3.6 4 6.7-2 4.3-9 8.8-9 8.8z'),
     image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 4-7 4 8"/>',
     subtract: path('M5 12h14'),
     add: path('M5 12h14M12 5v14'),
@@ -17,7 +19,8 @@
     opacity_down: drop + path('M9 14H15'),
     opacity_up: drop + path('M9 14H15M12 11V17'),
     collapse: path('M3 3L12 13L21 3') + path('M6 21H18'),
-    task_add: path('M2 7Q2 4 5 4H9L12 6H19Q22 6 22 9V17Q22 20 19 20H5Q2 20 2 17Z') + path('M9 13H15M12 10V16'),
+    task_add: taskFolder + path('M9 13H15M12 10V16'),
+    task_added: taskFolder + path('M8 13l3 3 5-6'),
     source_select: path('M9 20H6Q3 20 3 17V6Q3 3 6 3H18Q21 3 21 6V10') + path('M12 12L21 15L17 17L15 21Z'),
     retry: path('M21 11A9 9 0 1 0 20 16') + path('M15 11H21V5'),
     copy: rect(8,8,13,13,3) + path('M5 16q-2-.5-2-3V6q0-3 3-3h7q2.5 0 3 2'),
@@ -25,7 +28,7 @@
     dismiss: path('M6 6l12 12M18 6 6 18'),
     maximize: rect(5,5,14,14,2.5),
     restore: rect(4,8,12,12) + path('M8 5q0-1 2-1h8q2 0 2 2v8q0 2-1 2'),
-    arrow_expand: path('M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6'),
+    arrow_expand: path('M14 4h6v6m0-6-6 6') + path('M4 14v6h6m-6 0 6-6'),
     chevron_left: path('m15 6-6 6 6 6'),
     chevron_right: path('m9 6 6 6-6 6'),
     chevron_down: path('m6 9 6 6 6-6'),
@@ -86,24 +89,32 @@
     return name => markup(lookup(name) || missing);
   }
   const svg = createSet({});
-  // Keep the target and its accessible name stable during repeated copies.
+  // Swap only the glyph. Keep the focus target, label and original SVG nodes.
   const pending = new WeakMap();
-  function copied(button, success = true) {
+  function confirmIcon(button, success, drawing, className) {
     const icon = button?.querySelector?.('svg.fluent-icon');
     if (!icon) return;
     pending.get(icon)?.();
     if (!success) return;
     const original = [...icon.childNodes];
-    icon.innerHTML = drawings.check;
-    icon.classList.add('icon-copied');
+    icon.innerHTML = drawing;
+    icon.classList.add(className);
     const timer = setTimeout(restore, 1200);
     function restore() {
       clearTimeout(timer);
       pending.delete(icon);
-      icon.classList.remove('icon-copied');
+      icon.classList.remove(className);
       icon.replaceChildren(...original);
     }
     pending.set(icon, restore);
+  }
+  const copied = (button, success = true) => confirmIcon(button, success, drawings.check, 'icon-copied');
+  const taskAdded = (button, success = true) => confirmIcon(button, success, drawings.task_added, 'icon-task-added');
+  function scanning(button, busy) {
+    if (!button) return;
+    if (busy) button.setAttribute('aria-busy', 'true');
+    else button.removeAttribute('aria-busy');
+    button.querySelector('svg.fluent-icon')?.classList.toggle('icon-scanning', busy);
   }
   function mount(root = document) {
     root.querySelectorAll('[data-icon]').forEach(node => {
@@ -120,7 +131,7 @@
       else node.innerHTML = markup;
     });
   }
-  window.suiraIcons = Object.freeze({ svg, mount, copied, createSet, names: Object.freeze(Object.keys(drawings)) });
+  window.suiraIcons = Object.freeze({ svg, mount, copied, taskAdded, scanning, createSet, names: Object.freeze(Object.keys(drawings)) });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mount(), { once:true });
   else mount();
 })();

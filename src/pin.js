@@ -104,8 +104,7 @@
     $('passthrough-unlock').hidden = !passthrough;
     syncOverflowUi();
     if (passthrough) {
-      ocrSeq += 1;
-      exitOcrMode();
+      exitOcrMode(true);
       exitDiffMode();
       liveTextActive = false;
       inPlaceTranslated = false;
@@ -127,8 +126,20 @@
       if (!api.onPassthrough) applyPassthroughState(result.passthrough);
     } catch (error) { notify(error.message, true); }
   }
+  function setScanning(busy) {
+    $('pin-surface').classList.toggle('is-ocr-scanning', busy);
+    for (const id of ['ocr-btn', 'menu-ocr']) window.suiraIcons.scanning($(id), busy);
+  }
+  function invalidateScan() {
+    ocrSeq += 1;
+    if (pendingNotice && (liveBusy || $('pin-surface').classList.contains('is-ocr-scanning'))) {
+      pendingNotice = null;
+      $('pin-notice').hidden = true;
+    }
+    setScanning(false);
+  }
   function exitOcrMode(invalidate = false) {
-    if (invalidate) ocrSeq += 1;
+    if (invalidate) invalidateScan();
     ocrMode = false;
     ocrDrag = null;
     $('pin-ocr-overlay').hidden = true;
@@ -139,7 +150,7 @@
     if (textMode || collapsed) return;
     if (passthrough) togglePassthrough(false);
     hideMenu();
-    ocrSeq += 1;
+    invalidateScan();
     prevPressMoved = false;
     lastPressMoved = false;
     $('pin-ocr-result').hidden = true;
@@ -185,7 +196,7 @@
     canvas.width = canvas.height = 0;
     const seq = ++ocrSeq;
     exitOcrMode();
-    $('pin-surface').classList.add('is-ocr-scanning');
+    setScanning(true);
     const endNotice = showPending('正在识别文字…');
     try {
       const result = await api.ocrRegion(dataUrl);
@@ -200,12 +211,11 @@
       if (seq === ocrSeq && !collapsed && !passthrough) notify(error.message || '识别失败', true);
     } finally {
       endNotice();
-      if (seq === ocrSeq) $('pin-surface').classList.remove('is-ocr-scanning');
+      if (seq === ocrSeq) setScanning(false);
     }
   }
   function collapse(event) {
-    ocrSeq += 1;
-    exitOcrMode();
+    exitOcrMode(true);
     exitDiffMode();
     hideRuler();
     $('pin-ocr-result').hidden = true;
@@ -287,7 +297,6 @@
   });
 
   async function command(name, event) {
-    if (name === 'copy') window.suiraIcons.copied($('copy'), false);
     hideMenu();
     if (name === 'close') { api.close(); return; }
     if (name === 'collapse') { collapse(event); return; }
@@ -297,6 +306,12 @@
     if (name === 'diff') { toggleDiffMode(); return; }
     if (name === 'passthrough') { togglePassthrough(); return; }
     if (name === 'reset') { if (collapsed) collapse(); zoom(1); fade(1); notify('已恢复默认大小与透明度'); return; }
+    const copyButton = name === 'copy' ? $('copy') : null;
+    if (copyButton) {
+      if (copyButton.getAttribute('aria-busy') === 'true') return;
+      copyButton.setAttribute('aria-busy', 'true');
+      window.suiraIcons.copied(copyButton, false);
+    }
     try {
       if (!textMode && inPlaceTranslated && liveBoxes.length && window.SuiraLiveText) {
         if (name === 'copy' && api.copyImageData) {
@@ -304,7 +319,7 @@
           if (baked) {
             const r = await api.copyImageData(baked);
             if (!r?.ok) throw Error(r?.error || '复制译图失败');
-            window.suiraIcons.copied($('copy'));
+            window.suiraIcons.copied(copyButton);
             notify('已复制原地译文图片', false, true);
             return;
           }
@@ -324,10 +339,11 @@
       if (result?.canceled) return;
       if (!result?.ok) throw Error(result?.error || (name === 'save' ? '未能保存，请更换保存位置后重试。' :
         name === 'copy' ? '未能复制，请重试。' : '未能切换置顶，请重试。'));
-      if (name === 'copy') window.suiraIcons.copied($('copy'));
+      if (copyButton) window.suiraIcons.copied(copyButton);
       if (name === 'top') $('top-item').setAttribute('aria-checked', String(result.alwaysOnTop));
       else notify(name === 'copy' ? (textMode ? '文字已复制' : '图片已复制') : (textMode ? '文字已保存' : '图片已保存'), false, name === 'copy');
     } catch (error) { notify(error.message, true); }
+    finally { copyButton?.removeAttribute('aria-busy'); }
   }
 
   $('zoom-in').onclick = () => zoom(scale + .1);
@@ -401,13 +417,14 @@
       });
     }
   }
-  async function ensureLiveBoxes() {
+  async function ensureLiveBoxes(seq) {
     if (liveBoxes.length) return liveBoxes;
     const dataUrl = fullImagePng();
     if (!dataUrl) throw new Error('图片尚未加载');
-    $('pin-surface').classList.add('is-ocr-scanning');
+    setScanning(true);
     try {
       const res = await api.ocrRegion(dataUrl, { noCopy: true });
+      if (seq !== ocrSeq) return;
       if (!res?.ok) throw new Error(res?.error || '实况文本识别失败');
       const raw = Array.isArray(res.boxes) ? res.boxes : [];
       if (!raw.length) throw new Error('图片中未识别到可定位的文字');
@@ -415,7 +432,7 @@
       liveBoxes = enriched.map(b => ({ ...b, translated: '' }));
       return liveBoxes;
     } finally {
-      $('pin-surface').classList.remove('is-ocr-scanning');
+      if (seq === ocrSeq) setScanning(false);
     }
   }
   async function toggleLiveText() {
@@ -428,15 +445,17 @@
       return;
     }
     liveBusy = true;
+    const seq = ++ocrSeq;
     const endNotice = showPending('正在提取图片文字…');
     try {
-      await ensureLiveBoxes();
+      await ensureLiveBoxes(seq);
+      if (seq !== ocrSeq) return;
       liveTextActive = true;
       inPlaceTranslated = false;
       renderLiveLayer();
       notify(`实况文本就绪（${liveBoxes.length} 行），可直接在图上划选复制`);
     } catch (error) {
-      notify(error.message || '实况文本不可用', true);
+      if (seq === ocrSeq) notify(error.message || '实况文本不可用', true);
     } finally {
       endNotice();
       liveBusy = false;
@@ -452,9 +471,11 @@
       return;
     }
     liveBusy = true;
+    const seq = ++ocrSeq;
     const endNotice = showPending('正在识别并翻译图片文字…');
     try {
-      await ensureLiveBoxes();
+      await ensureLiveBoxes(seq);
+      if (seq !== ocrSeq) return;
       const needTranslate = liveBoxes.some(b => !b.translated && !b.translatedMerged);
       let partialWarning = '';
       if (needTranslate) {
@@ -463,6 +484,7 @@
           ? window.SuiraLiveText.packTranslationLines(groups)
           : liveBoxes.map(b => b.text).join('\n');
         const tr = await api.translate?.(packed);
+        if (seq !== ocrSeq) return;
         if (!tr?.ok) throw new Error(tr?.error || '请先在设置中下载离线翻译包');
         const unpacked = window.SuiraLiveText
           ? window.SuiraLiveText.unpackTranslationLines(typeof tr.rawText === 'string' ? tr.rawText : tr.text, groups)
@@ -483,7 +505,7 @@
       renderLiveLayer();
       notify(partialWarning || '已自动取底色覆盖译文 · 支持复制译图与按住对比', Boolean(partialWarning));
     } catch (error) {
-      notify(error.message || '原地翻译失败', true);
+      if (seq === ocrSeq) notify(error.message || '原地翻译失败', true);
     } finally {
       endNotice();
       liveBusy = false;

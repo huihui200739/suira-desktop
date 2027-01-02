@@ -61,10 +61,21 @@ function showActionToast(payload) {
   return false;
 }
 
-function showGlobalToast(message, type = '') {
+const toastIcons = {
+  task: () => [window.suiraIcons.svg('task_added'), 'icon-task-added'],
+  pin: () => [window.suiraIcons.svg('pin'), 'icon-pinned'],
+  favorite: () => [window.suiraIcons.svg('favorite'), 'icon-favorited'],
+  unfavorite: () => [window.suiraIcons.svg('favorite'), 'icon-unfavorited']
+};
+function showGlobalToast(message, type = '', icon = '') {
   const el = $('#global-toast');
   if (window.SuiraUI) {
     state.toastTimer = window.SuiraUI.notify(el,message,{error:type === 'error',copied:type === 'copied'});
+    if (el && Object.hasOwn(toastIcons, icon)) {
+      const [svg, effect] = toastIcons[icon]();
+      el.insertAdjacentHTML('afterbegin', svg);
+      el.firstElementChild.classList.add(effect);
+    }
     return;
   }
   el.textContent = message;
@@ -1282,7 +1293,7 @@ function ensureLibraryGridDelegation(grid) {
       }
       if (button.dataset.pin) {
         const result = await window.suira.actions.run(button.dataset.pin, 'image.pin');
-        if (result?.ok) showGlobalToast('已钉在桌面', 'success');
+        if (result?.ok) showGlobalToast('已钉在桌面', 'success', 'pin');
         else showGlobalToast(result?.error || '钉图失败', 'error');
         return;
       }
@@ -1291,22 +1302,23 @@ function ensureLibraryGridDelegation(grid) {
         if (!result?.ok) showGlobalToast(result?.error || '打开失败', 'error');
         return;
       }
-      if (button.dataset.shelf) {
-        window.SuiraUI?.deliverPulse?.(button.closest('.shelf-card, .library-card') || button, { direction: 'up' });
-        const result = await window.suira.actions.run(button.dataset.shelf, 'output.shelf');
-        if (result?.canceled) return;
-        if (result?.ok) showGlobalToast(result.message || '已加入任务', 'success');
-        else showGlobalToast(result?.error || '加入失败', 'error');
-        return;
-      }
-      if (button.dataset.fix) {
-        const result = await window.suira.content.togglePin(button.dataset.fix);
-        if (result?.ok) {
-          showGlobalToast(result.pinned ? '已收藏，不会被自动清理' : '已取消收藏', 'success');
-          await refreshLibrary();
-        } else {
-          showGlobalToast(result?.error || '操作失败', 'error');
-        }
+      if (button.dataset.shelf || button.dataset.fix) {
+        const shelf = button.dataset.shelf;
+        const failure = shelf ? '未能加入任务，请重试。' : '未能更新收藏，请重试。';
+        if (button.getAttribute('aria-busy') === 'true') return;
+        button.setAttribute('aria-busy', 'true');
+        try {
+          const result = shelf ? await window.suira.actions.run(shelf, 'output.shelf')
+            : await window.suira.content.togglePin(button.dataset.fix);
+          if (result?.canceled) return;
+          if (!result?.ok) { showGlobalToast(result?.error || failure, 'error'); return; }
+          if (shelf) showGlobalToast(result.message || '已加入任务', 'success', 'task');
+          else {
+            showGlobalToast(result.pinned ? '已收藏，不会被自动清理' : '已取消收藏', 'success', result.pinned ? 'favorite' : 'unfavorite');
+            await refreshLibrary().catch(() => showGlobalToast('收藏已更新，请刷新素材库。', 'error'));
+          }
+        } catch { showGlobalToast(failure, 'error'); }
+        finally { button.removeAttribute('aria-busy'); }
         return;
       }
       if (button.dataset.delete) {

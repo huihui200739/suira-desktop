@@ -54,7 +54,7 @@
 
   let statusTimer = null;
   let statusRevision = 0;
-  let copyFeedback = null;
+  let actionFeedback = null;
   let extracting = null;
   const tableProgress = '正在分析表格结构…';
   function renderStatus(message, tone = '') {
@@ -68,13 +68,13 @@
 
   function setStatus(message, tone = '') {
     statusRevision++;
-    if (copyFeedback?.button) window.suiraIcons?.copied(copyFeedback.button, false);
-    copyFeedback = null;
+    actionFeedback?.reset?.();
+    actionFeedback = null;
     clearTimeout(statusTimer);
     renderStatus(message, tone);
     if (message && tone !== 'error' && tone !== 'pending') {
       statusTimer = setTimeout(() => {
-        copyFeedback = null;
+        actionFeedback = null;
         if (extracting) renderStatus(tableProgress, 'pending');
         else renderStatus('');
       }, 2600);
@@ -90,7 +90,7 @@
   }
 
   function updateMeta() {
-    if (copyFeedback && !sameCopyView(copyFeedback)) {
+    if (actionFeedback && !sameActionView(actionFeedback)) {
       if (extracting) setStatus(tableProgress, 'pending');
       else setStatus('');
     }
@@ -707,23 +707,25 @@
   translateBtn?.addEventListener('click', () => { void executeTranslate({ force: false }); });
   retranslateBtn?.addEventListener('click', () => { void executeTranslate({ force: true, targetLang: state.targetLang }); });
 
-  function sameCopyView(view) {
+  function sameActionView(view) {
     return view.seq === state.seq && view.editRev === state.editRev && view.activeTab === state.activeTab;
   }
 
   async function copyWithFeedback(button, write, success, failure = '未能复制，请重试。') {
     const view = { seq:state.seq, editRev:state.editRev, activeTab:state.activeTab };
-    const request = ++statusRevision;
+    setStatus('正在复制…', 'pending');
+    actionFeedback = view;
+    const request = statusRevision;
     let result;
     try {
       result = await write();
     } catch (error) {
       result = { ok:false, error:error?.message };
     }
-    if (request !== statusRevision || !sameCopyView(view)) return;
+    if (request !== statusRevision || !sameActionView(view)) return;
     setStatus(result?.ok ? success : result?.error || failure, result?.ok ? 'ok' : 'error');
     if (result?.ok && button) window.suiraIcons?.copied(button);
-    copyFeedback = { ...view, button };
+    actionFeedback = { ...view, reset: () => window.suiraIcons?.copied(button, false) };
   }
 
   $('#ocr-copy-source-btn')?.addEventListener('click', () => {
@@ -745,26 +747,39 @@
   });
 
   let addingToShelf = false;
-  const addToShelf = async () => {
+  const addToShelf = async event => {
     if (addingToShelf) return;
-    const requestSeq = state.seq;
+    const button = event.currentTarget;
+    const view = { seq:state.seq, editRev:state.editRev, activeTab:state.activeTab };
     const isTrans = state.workspace === 'translate' && state.activeTab !== 'source';
     const text = (isTrans ? state.translatedText : state.sourceText).trim();
     if (!text) { setStatus('没有可加入的文字', 'error'); return; }
+    addingToShelf = true;
+    button.setAttribute('aria-busy', 'true');
+    button.setAttribute('aria-disabled', 'true');
+    setStatus('正在加入任务…', 'pending');
+    actionFeedback = view;
+    const revision = statusRevision;
     try {
-      addingToShelf = true;
       const res = await api?.toShelf?.({
         text,
         title: isTrans ? '截图译文' : '提取文字',
         translated: isTrans
       });
-      if (state.seq !== requestSeq) return;
+      if (revision !== statusRevision || !sameActionView(view)) return;
       if (res?.canceled) { setStatus('已取消'); return; }
-      if (res?.ok) setStatus(res.message || '已加入任务', 'ok');
-      else setStatus(res?.error || '未能加入任务，请重新选择任务。', 'error');
+      if (res?.ok) {
+        setStatus(res.message || '已加入任务', 'ok');
+        window.suiraIcons?.taskAdded(button);
+        actionFeedback = { ...view, reset: () => window.suiraIcons?.taskAdded(button, false) };
+      } else setStatus(res?.error || '未能加入任务，请重新选择任务。', 'error');
     } catch (error) {
-      if (state.seq === requestSeq) setStatus(error?.message || '未能加入任务，请重新选择任务。', 'error');
-    } finally { addingToShelf = false; }
+      if (revision === statusRevision && sameActionView(view)) setStatus(error?.message || '未能加入任务，请重新选择任务。', 'error');
+    } finally {
+      addingToShelf = false;
+      button.removeAttribute('aria-busy');
+      button.removeAttribute('aria-disabled');
+    }
   };
   $('#ocr-shelf-btn')?.addEventListener('click', addToShelf);
   $('#ocr-trans-shelf-btn')?.addEventListener('click', addToShelf);
