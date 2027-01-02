@@ -151,8 +151,22 @@ async function run(browser, name, width, height, scale, theme) {
         assert.equal(await read("document.querySelector('#copy svg').innerHTML"),original);
       }
       await read("document.querySelector('#collapse').click()");
-      await frames();
-      await inspect(page,['#restore svg'],scale);
+      for (const collapsedWidth of [88,80]) {
+        await page.send('Emulation.setDeviceMetricsOverride',{
+          width:collapsedWidth,height:32,deviceScaleFactor:scale,mobile:false
+        });
+        await frames();
+        await inspect(page,['#restore svg'],scale);
+        assert.ok(await read(`(() => {
+          const b=document.querySelector('#restore'), svg=b.querySelector('svg').getBoundingClientRect();
+          const range=document.createRange();
+          range.selectNodeContents(b.firstChild);
+          const text=range.getBoundingClientRect();
+          return b.textContent.trim()==='展开钉图' && b.offsetWidth===innerWidth && b.offsetHeight===32 &&
+            text.left>=4 && text.right<=svg.left && svg.right<=innerWidth-4 &&
+            text.top>=3 && text.bottom<=29 && Math.abs(svg.y+svg.height/2-16)<1;
+        })()`),'collapsed label or icon clipped at '+collapsedWidth);
+      }
       assert.equal(await read("document.querySelector('#restore svg').getAnimations().length"),0);
       await read("document.querySelector('#restore').click()");
       await frames();

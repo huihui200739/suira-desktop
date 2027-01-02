@@ -85,18 +85,34 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
     assert.deepEqual(await pin.evaluate('window.pinApi.bounds()'),tiny);
   }
   console.log('PASS 80×60 钉图两种菜单入口、完整标签、键盘导航和原位恢复');
+  async function collapsePin(width) {
+    await pin.evaluate("document.getElementById('collapse').click(),true");
+    await until(()=>pin.evaluate(`(() => {
+      const b=window.pinApi.bounds(), button=document.getElementById('restore');
+      return Math.abs(b.width-${width})<=1 && Math.abs(b.height-32)<=1 &&
+        Math.abs(innerWidth-${width})<=1 && Math.abs(innerHeight-32)<=1 &&
+        document.activeElement===button && button.scrollWidth<=button.clientWidth &&
+        button.scrollHeight<=button.clientHeight && [4,innerWidth/2,innerWidth-4].every(
+          x=>document.elementFromPoint(x,innerHeight/2)?.closest('#restore')===button);
+    })()`));
+  }
+  await collapsePin(80);
+  for(const type of ['keyDown','keyUp']) {
+    await pin.send('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+  }
+  await until(()=>pin.evaluate('innerWidth===80 && innerHeight===60'));
+  assert.deepEqual(await pin.evaluate('window.pinApi.bounds()'),tiny);
   await pin.evaluate('window.pinApi.resize(360, 240); window.pinApi.setOpacity(1)');
   await until(()=>pin.evaluate('innerWidth===360'));
   const bounds=()=>pin.evaluate('window.pinApi.bounds()');const original=await bounds();
-  await pin.evaluate(`document.getElementById('collapse').click(),true`);await until(async()=>Math.abs((await bounds()).height-60)<=1);
-  await until(()=>pin.evaluate('innerHeight<=61 && document.elementFromPoint(60,30)?.closest("#restore")!=null'));
+  await collapsePin(88);
   const small=await bounds();const start=await pin.evaluate('({x:Math.floor(innerWidth/2),y:Math.floor(innerHeight/2)})');
   const frame = () => pin.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
   await frame();
   await pin.send('Input.dispatchMouseEvent',{type:'mouseMoved',...start});
   await pin.send('Input.dispatchMouseEvent',{type:'mousePressed',...start,button:'left',buttons:1,clickCount:1});
   await frame();
-  await pin.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:start.x+28,y:27,button:'left',buttons:1});
+  await pin.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:start.x+28,y:start.y,button:'left',buttons:1});
   await until(async()=> (await bounds()).x > small.x+10);
   await pin.send('Input.dispatchMouseEvent',{type:'mouseReleased',...start,button:'left',buttons:0,clickCount:1});await wait(100);
   const moved=await bounds();
@@ -104,12 +120,12 @@ async function until(fn){for(let n=0;n<150;n++){try{const value=await fn();if(va
   assert.equal(await pin.evaluate(`document.body.classList.contains('is-collapsed')`),true,'拖动松手不能误展开');
   await pin.evaluate(`document.getElementById('restore').click(),true`);await until(async()=>Math.abs((await bounds()).height-original.height)<=1);
   const expanded=await bounds();assert.ok(Math.abs(expanded.x-moved.x)<=1);assert.ok(Math.abs(expanded.y-moved.y)<=1);assert.ok(Math.abs(expanded.width-original.width)<=1);
-  await pin.evaluate(`document.getElementById('collapse').click(),true`);await until(async()=>Math.abs((await bounds()).height-60)<=1);
+  await collapsePin(88);
   await pin.send('Input.dispatchMouseEvent',{type:'mousePressed',...start,button:'left',buttons:1,clickCount:1});
   await pin.send('Input.dispatchMouseEvent',{type:'mouseReleased',...start,button:'left',buttons:0,clickCount:1});
   await until(async()=>Math.abs((await bounds()).height-original.height)<=1);
   for(let n=0;n<3;n++){
-    await pin.evaluate(`document.getElementById('collapse').click(),true`);await until(async()=>Math.abs((await bounds()).height-60)<=1);
+    await collapsePin(88);
     await pin.evaluate(`document.getElementById('restore').click(),true`);await until(async()=>Math.abs((await bounds()).height-original.height)<=1);
     const size=await bounds();assert.ok(Math.abs(size.width-original.width)<=1);assert.ok(Math.abs(size.height-original.height)<=1);
   }

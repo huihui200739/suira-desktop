@@ -31,6 +31,18 @@ const pin = {getNativeWindowHandle:()=>handle};
 for (const enabled of [true, true, false, false]) assert.equal(windows.syncTopmost(pin, enabled), true);
 assert.deepEqual(levelChanges, [BigInt.asUintN(64, -1n), BigInt.asUintN(64, -2n)]);
 assert.equal(createPanelNative({platform:'linux'}).syncTopmost(pin, true), false);
+const compactCalls=[];
+native.SetWindowPos=(...args)=>{compactCalls.push(args);return 1;};
+const compact=createPanelNative({platform:'win32',load:()=>ffi});
+const bounds={x:-120,y:32,width:88,height:32};
+const screen={
+  dipToScreenPoint:point=>({x:point.x*1.5,y:point.y*1.5}),
+  getDisplayMatching:()=>({scaleFactor:1.5})
+};
+assert.equal(compact.setCompactBounds(pin,screen,bounds),true);
+assert.equal(compact.setCompactBounds(pin,{},bounds),false);
+assert.equal(compact.setCompactBounds(pin,screen,{...bounds,height:0}),false);
+assert.deepEqual(compactCalls,[[321n,0,-180,48,132,48,0x0614]]);
 native.GetProcessTimes=()=>0;const failed=createPanelNative({platform:'win32',load:()=>ffi});assert.equal(failed.foreground(),null);assert.equal(closed,3,'Process handles close on failed snapshots');
 assert.equal(createPanelNative({platform:'linux'}).foreground(),null);assert.equal(createPanelNative({platform:'win32',load:()=>{throw Error('missing');}}).foreground(),null);
 console.log('PASS fast foreground identity, native output buffers, handle lifetime and DWM transition control');

@@ -203,7 +203,7 @@
       if (seq === ocrSeq) $('pin-surface').classList.remove('is-ocr-scanning');
     }
   }
-  function collapse() {
+  function collapse(event) {
     ocrSeq += 1;
     exitOcrMode();
     exitDiffMode();
@@ -217,6 +217,7 @@
       $(id).querySelector('svg')?.classList.toggle('icon-reveal', collapsed === (id === 'restore'));
     }
     hideMenu();
+    if (event?.detail === 0) $(collapsed ? 'restore' : 'more').focus({ preventScroll: true });
   }
   function hideMenu(restore = false) {
     menu.hidden = true;
@@ -285,11 +286,11 @@
     endDrag(true);
   });
 
-  async function command(name) {
+  async function command(name, event) {
     if (name === 'copy') window.suiraIcons.copied($('copy'), false);
     hideMenu();
     if (name === 'close') { api.close(); return; }
-    if (name === 'collapse') { collapse(); return; }
+    if (name === 'collapse') { collapse(event); return; }
     if (name === 'ocr') { toggleOcrMode(); return; }
     if (name === 'live') { toggleLiveText(); return; }
     if (name === 'in-place-translate') { toggleInPlaceTranslate(); return; }
@@ -819,12 +820,12 @@
   $('copy').onclick = () => command('copy');
   $('close').onclick = () => command('close');
   $('collapse').onclick = collapse;
-  $('restore').onclick = event => { if (suppressRestore && event.detail > 0) { suppressRestore = false; return; } collapse(); };
+  $('restore').onclick = event => { if (suppressRestore && event.detail > 0) { suppressRestore = false; return; } collapse(event); };
   $('more').onclick = () => { if (menu.hidden) openMenu(); else hideMenu(); };
   menu.addEventListener('click', event => {
     const item = event.target.closest('[data-command],[data-adjust]');
     if (!item) return;
-    if (item.dataset.command) command(item.dataset.command);
+    if (item.dataset.command) command(item.dataset.command, event);
     else { hideMenu(true); $(item.dataset.adjust).click(); }
   });
   document.addEventListener('contextmenu', event => {

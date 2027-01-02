@@ -345,9 +345,9 @@ async function run() {
         await pin.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: cx, y: cy, button: 'left', buttons: 1, clickCount: 2 });
         await pin.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx, y: cy, button: 'left', buttons: 0, clickCount: 2 });
       }
-      await waitFor(async () => Math.abs((await bounds()).height - 60) <= 1, '拖完立刻主动双击未收起钉图');
+      await waitFor(async () => Math.abs((await bounds()).height - 32) <= 1, '拖完立刻主动双击未收起钉图');
     }
-    await checkDrag('收起的钉图', [{ x: 18, y: 10 }, { x: 70, y: 25 }]);
+    await checkDrag('收起的钉图', [{ x: 18, y: 8 }, { x: 44, y: 16 }, { x: 70, y: 25 }]);
     assert.ok(await pin.evaluate('document.body.classList.contains("is-collapsed")'), '拖动松手不能误展开');
     const collapsed = await bounds();
     await gesture(collapsed, []);

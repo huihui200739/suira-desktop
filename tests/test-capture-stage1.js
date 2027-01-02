@@ -389,10 +389,14 @@ function makeValidPngBuffer(w = 4, h = 4) {
   assert.deepEqual(sent.at(-1), ['pin:passthrough-changed', false]);
 
   await handlers.get('pin:passthrough')(ev, { enabled: true });
+  fakeWin.setOpacity(.4);
   listeners.get('pin:collapse')(ev, true);
+  assert.equal(fakeWin.getOpacity(),1);
+  assert.equal(pins.getSnapshots()[0].opacity,.4);
   assert.deepEqual(sent.at(-1), ['pin:passthrough-changed', false]);
   assert.equal((await handlers.get('pin:passthrough')(ev, { enabled: true })).ok, false);
   listeners.get('pin:collapse')(ev, false);
+  assert.equal(fakeWin.getOpacity(),.4);
 
   // Rejects bad URL and truncated PNG signature
   assert.equal((await handlers.get('pin:ocr')(ev, { dataUrl: 'http://evil.example/a.png' })).ok, false);
@@ -420,6 +424,11 @@ function makeValidPngBuffer(w = 4, h = 4) {
   const mainArea = { x:0, y:0, width:1920, height:1040 };
   const leftArea = { x:-1280, y:-100, width:1280, height:720 };
   const collapsed = fakeWin.getBounds();
+  assert.equal(collapsed.width,88);
+  assert.equal(collapsed.height,32);
+  fakeWin.setBounds({ ...collapsed, x:-30, y:1008 });
+  pins.recoverDisplays([{workArea:mainArea}]);
+  assert.equal(fakeWin.getBounds().x,-30,'A reachable collapsed pin should not jump on display changes');
   fakeWin.setBounds({ ...collapsed, x:-1090, y:-60 });
   assert.equal(pins.getSnapshots()[0].bounds.x, -1090);
   pins.recoverDisplays([{workArea:leftArea},{workArea:mainArea}]);
